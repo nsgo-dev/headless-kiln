@@ -7,6 +7,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // timemodFixtures holds the fixtures of modifier stacks that change over time (testdata/gen/make_timemod_fixtures.py).
@@ -68,6 +70,101 @@ func TestBlendTimeModifiersBakeMorphClip(t *testing.T) {
 	for _, w := range c.weights {
 		if v := w.values[4]; v[4] != 1 || slices.Max(append(slices.Clone(v[:4]), v[5:]...)) != 0 {
 			t.Fatalf("weights at frame 5: %v", v)
+		}
+	}
+}
+
+// TestBlendAnimatedModifiersBake reads meshes whose modifier stacks change over the scene's frames 1 to 12 through modifier properties their actions key, a Wave's height, a Displace's strength, a Hook's strength and a Mesh Cache's evaluation frame, and through a Build modifier, whose vertex count changes: the first four get a morph target per frame that moves the mesh to where Blender evaluates it, within 1e-4, and their actions are not reported; an Ocean whose time is keyed gets a morph target per frame too, though kiln's ocean is not Blender's; and the Build hangs a child per frame below its node, each drawing Blender's mesh at that frame, which the clip "simulation" shows one at a time.
+func TestBlendAnimatedModifiersBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod2_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod2_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(js, &raw); err != nil {
+		t.Fatal(err)
+	}
+	want := func(f int, name string) [][3]float64 {
+		var ps [][3]float64
+		if err := json.Unmarshal(raw[fmt.Sprint(f)][name], &ps); err != nil {
+			t.Fatal(err)
+		}
+		return ps
+	}
+	for _, tc := range []struct{ object, modifier string }{{"Pulsed", "Wave"}, {"Pushed", "Displace"}, {"Pulled", "Hook"}, {"Played", "MeshCache"}, {"Sea", "Ocean"}} {
+		_, d := simDraw(t, bi, tc.object)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != tc.modifier+" 5" {
+			t.Fatalf("%s: morph %+v, %d targets", tc.object, d.morph, len(d.mesh.targets))
+		}
+		if tc.object == "Sea" {
+			// kiln seeds the ocean's waves differently from Blender, so only the motion is held.
+			if tg := d.mesh.targets[11]; slices.Equal(tg.pos, d.mesh.targets[0].pos) {
+				t.Errorf("Sea: the ocean does not move")
+			}
+			continue
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", tc.object, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want(f, tc.object))
+		}
+	}
+	var n *ixNode
+	for o, on := range bi.nodes {
+		if o.Name == "Built" {
+			n = on
+		}
+	}
+	if n == nil || len(n.draws) != 0 || len(n.kids) != 13 || n.kids[12].name != "Built posed" {
+		t.Fatalf("Built: node %+v", n)
+	}
+	for f := 1; f <= 12; f++ {
+		k := n.kids[f-1]
+		ps := want(f, "Built")
+		var faces int
+		if err := json.Unmarshal(raw[fmt.Sprint(f)]["Built.faces"], &faces); err != nil {
+			t.Fatal(err)
+		}
+		if k.name != fmt.Sprintf("Built %d", f) || (len(ps) == 0) != (len(k.draws) == 0) {
+			t.Fatalf("Built frame %d: child %q with %d draws, Blender %d vertices", f, k.name, len(k.draws), len(ps))
+		}
+		if len(k.draws) == 0 {
+			continue
+		}
+		m := k.draws[0].mesh
+		tris := 0
+		for _, g := range m.groups {
+			tris += len(g) / 3
+		}
+		if tris != 2*faces {
+			t.Errorf("Built frame %d: %d triangles, Blender %d quads", f, tris, faces)
+		}
+		nearVertices(t, fmt.Sprintf("Built frame %d", f), func(i int) [3]float64 { return m.pos[i] }, m.points, ps)
+	}
+	i := slices.IndexFunc(bi.ix.clips, func(c ixClip) bool { return c.name == simClipName })
+	if i < 0 {
+		t.Fatal("no simulation clip")
+	}
+	for _, ch := range bi.ix.clips[i].channels {
+		if ch.node != n.kids[4] {
+			continue
+		}
+		// Frame 5 is the clip's ninth key: whole frames from 1 and each a thousandth of a frame before the next.
+		if c := bi.ix.clips[i]; math.Abs(c.times[8]-5.0/24) > 1e-9 || ch.matrices[8] != polymesh.Identity() || ch.matrices[7] != hiddenNode {
+			t.Errorf("Built 5: shown %v at %g s, hidden %v", ch.matrices[8], c.times[8], ch.matrices[7])
 		}
 	}
 }

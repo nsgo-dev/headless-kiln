@@ -2,6 +2,7 @@ package blend
 
 import (
 	"math"
+	"slices"
 )
 
 // Value is a typed view of one struct in a block: its bytes read through the SDNA struct the file gives it, so fields are found by name rather than by an offset fixed to one Blender version. The zero Value is invalid; every read of it, or of a field it lacks, returns the zero value.
@@ -146,6 +147,32 @@ func (v Value) Floats(names ...string) []float64 {
 		out[i], _ = v.f.num(fd.Type, v.data[o:o+fd.Elem])
 	}
 	return out
+}
+
+// WithNumber returns a copy of v whose numeric field name, element i of it for an array, holds x, rounded for an integer type, as an animated property sets a value at a frame over what the file saved; v and the file are left as they are. It returns v unchanged when v has no such numeric field.
+func (v Value) WithNumber(name string, i int, x float64) Value {
+	fd := v.field([]string{name})
+	if fd == nil || fd.Pointer || i < 0 || i >= fd.Count() {
+		return v
+	}
+	data := slices.Clone(v.data)
+	b, o, n := data[fd.Offset+i*fd.Elem:], v.f.Order, math.Round(x)
+	switch fd.Type {
+	case "float":
+		o.PutUint32(b, math.Float32bits(float32(x)))
+	case "double":
+		o.PutUint64(b, math.Float64bits(x))
+	case "char", "uchar", "int8_t", "uint8_t", "bool":
+		b[0] = byte(int64(n))
+	case "short", "ushort", "int16_t", "uint16_t":
+		o.PutUint16(b, uint16(int64(n)))
+	case "int", "uint", "int32_t", "uint32_t":
+		o.PutUint32(b, uint32(int64(n)))
+	default:
+		return v
+	}
+	v.data = data
+	return v
 }
 
 // String reads a char array field up to its first zero byte.
