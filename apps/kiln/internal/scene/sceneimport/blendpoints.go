@@ -21,15 +21,17 @@ const (
 	PointCloudSpheres = "spheres"
 )
 
-// ixPoints is a point cloud drawn as glTF points: each point's position, its colour (nil for none) and its custom attributes, the radius among them.
+// ixPoints is a point cloud drawn as glTF points, or curves drawn as glTF lines: each point's position, its colour (nil for none) and its custom attributes, the radius among them, and for curves the pairs of points each line joins and the number of curves.
 type ixPoints struct {
 	name   string
 	pos    [][3]float64
 	col    [][4]float64
 	custom []ixCustom
+	lines  []uint32
+	curves int
 }
 
-// builtPoints is a point cloud the builder placed on node, which ConvertBlend writes as a POINTS primitive of the node's glTF mesh.
+// builtPoints is a point cloud, or curves, the builder placed on node, which ConvertBlend writes as a POINTS, or LINES, primitive of the node's glTF mesh.
 type builtPoints struct {
 	node *scene3d.Node
 	name string
@@ -56,6 +58,11 @@ func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw 
 		// NSGo Game draws glTF points with their material from nsgo-game#4257 on (https://github.com/nsgo-dev/nsgo-game/issues/4257), but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
 		bi.bd.drop("material", o.Name, "the point cloud's material is left out of its glTF points; -point-cloud spheres draws the points as spheres with it")
 	}
+	return ixDraw{points: bi.glPoints(o, m)}
+}
+
+// glPoints returns the vertices of m, the points of object o, as glTF points or lines write them: their positions, the colour attribute o's material reads, else the first, as their colour, and their custom attributes.
+func (bi *blendImport) glPoints(o *blend.Object, m *blend.Mesh) *ixPoints {
 	ip := &ixPoints{name: m.Name, pos: make([][3]float64, len(m.Positions))}
 	for i, p := range m.Positions {
 		ip.pos[i] = [3]float64{float64(p[0]), float64(p[1]), float64(p[2])}
@@ -80,7 +87,7 @@ func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw 
 	for _, c := range bi.customAttributes(o, m) {
 		ip.custom = append(ip.custom, ixCustom{name: c.name, format: c.format, comps: c.comps, data: c.values})
 	}
-	return ixDraw{points: ip}
+	return ip
 }
 
 // pointMesh returns point cloud pc as a mesh of vertices alone: its positions, its colour attributes per vertex, and its radius and other attributes as point attributes whose names start with an underscore, which customAttributes writes. String attributes, and attributes whose names start with a dot, which are Blender's own, are left out.
@@ -182,9 +189,9 @@ func icosphere() ([][3]float32, [][3]int32) {
 	return verts, out
 }
 
-// addPointPrimitives works around ExportGLB writing no points (https://github.com/nsgo-dev/nsgo-game/issues/4867): scenemodel.Built.PointClouds, from nsgo-game#4257, is read from glTF but not written. Drop it once ExportGLB writes them.
+// addPointPrimitives works around ExportGLB writing no points or lines (https://github.com/nsgo-dev/nsgo-game/issues/4867): scenemodel.Built.PointClouds and Built.Lines, from nsgo-game#4257, are read from glTF but not written. Drop it once ExportGLB writes them.
 //
-// addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh.
+// addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points, or for curves one LINES primitive (mode 1) joining them by its indices: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh.
 func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) math3d.Vec3) ([]byte, []Drop, error) {
 	if len(pts) == 0 {
 		return glb, nil, nil
@@ -219,11 +226,11 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		byName[p.name] = append(byName[p.name], p)
 	}
 	bin := g.bin
-	addView := func(data []byte) int {
+	addView := func(data []byte, target int) int {
 		for len(bin)%4 != 0 {
 			bin = append(bin, 0)
 		}
-		v, _ := json.Marshal(map[string]any{"buffer": 0, "byteOffset": len(bin), "byteLength": len(data), "target": 34962})
+		v, _ := json.Marshal(map[string]any{"buffer": 0, "byteOffset": len(bin), "byteLength": len(data), "target": target})
 		bin = append(bin, data...)
 		views = append(views, v)
 		return len(views) - 1
@@ -234,7 +241,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		for _, v := range vals {
 			data = binary.LittleEndian.AppendUint32(data, math.Float32bits(v))
 		}
-		a := map[string]any{"bufferView": addView(data), "componentType": 5126, "count": len(vals) / comps, "type": accessorTypes[comps]}
+		a := map[string]any{"bufferView": addView(data, 34962), "componentType": 5126, "count": len(vals) / comps, "type": accessorTypes[comps]}
 		if bounds {
 			lo, hi := slices.Clone(vals[:comps]), slices.Clone(vals[:comps])
 			for i, v := range vals {
@@ -251,7 +258,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		for _, v := range vals {
 			data = binary.LittleEndian.AppendUint16(data, uint16(math.Round(float64(max(0, min(1, v)))*65535)))
 		}
-		raw, _ := json.Marshal(map[string]any{"bufferView": addView(data), "componentType": 5123, "normalized": true, "count": len(vals) / comps, "type": accessorTypes[comps]})
+		raw, _ := json.Marshal(map[string]any{"bufferView": addView(data, 34962), "componentType": 5123, "normalized": true, "count": len(vals) / comps, "type": accessorTypes[comps]})
 		accessors = append(accessors, raw)
 		return len(accessors) - 1
 	}
@@ -280,7 +287,17 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 				attrs[c.name] = addFloats(c.data, c.comps, false)
 			}
 		}
-		raw, _ := json.Marshal(map[string]any{"name": p.name, "primitives": []any{map[string]any{"attributes": attrs, "mode": 0}}})
+		prim := map[string]any{"attributes": attrs, "mode": 0}
+		if p.lines != nil {
+			data := make([]byte, 0, 4*len(p.lines))
+			for _, i := range p.lines {
+				data = binary.LittleEndian.AppendUint32(data, i)
+			}
+			raw, _ := json.Marshal(map[string]any{"bufferView": addView(data, 34963), "componentType": 5125, "count": len(p.lines), "type": "SCALAR"})
+			accessors = append(accessors, raw)
+			prim["indices"], prim["mode"] = len(accessors)-1, 1
+		}
+		raw, _ := json.Marshal(map[string]any{"name": p.name, "primitives": []any{prim}})
 		meshes = append(meshes, raw)
 		meshOf[p] = len(meshes) - 1
 		return meshOf[p]
@@ -289,7 +306,11 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 	for _, name := range names {
 		want, got := byName[name], free[name]
 		if len(got) != len(want) {
-			drops = append(drops, Drop{Kind: "point_cloud", Target: name, Detail: "the point cloud is left out of the GLB: another node there has its name"})
+			kind, what := "point_cloud", "the point cloud is"
+			if want[0].pts.lines != nil {
+				kind, what = "curves", "the curves are"
+			}
+			drops = append(drops, Drop{Kind: kind, Target: name, Detail: what + " left out of the GLB: another node there has its name"})
 			continue
 		}
 		for k, p := range want {

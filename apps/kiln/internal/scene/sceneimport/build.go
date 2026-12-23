@@ -46,7 +46,9 @@ type Report struct {
 	Polygons  int      `json:"polygons"`
 	Triangles int      `json:"triangles"`
 	// Points counts the points a .blend file's point clouds draw as glTF points.
-	Points    int `json:"points,omitempty"`
+	Points int `json:"points,omitempty"`
+	// Curves counts the curves a .blend file's Curves objects draw as glTF lines.
+	Curves    int `json:"curves,omitempty"`
 	Materials int `json:"materials"`
 	Textures  int `json:"textures"`
 	Skins     int `json:"skins"`
@@ -117,7 +119,7 @@ type ixDraw struct {
 	colorMats map[int]bool
 	// morph names the mesh's targets and their default weights; clips key its weights by it.
 	morph *ixMorph
-	// points, when set, is a point cloud the drawable draws as glTF points instead of a mesh.
+	// points, when set, is a point cloud, or curves, the drawable draws as glTF points, or lines, instead of a mesh.
 	points *ixPoints
 }
 
@@ -313,7 +315,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 			return nil, nil, err
 		}
 	}
-	if rep.Triangles == 0 && rep.Points == 0 {
+	if rep.Triangles == 0 && rep.Points == 0 && rep.Curves == 0 {
 		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF", "blend": ".blend"}[rep.Format])
 	}
 	used := map[int]bool{}
@@ -391,7 +393,11 @@ func (bd *builder) normal(n [3]float64) math3d.Vec3 {
 func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) error {
 	if d.points != nil {
 		bd.points = append(bd.points, builtPoints{node: n.node, name: n.name, pts: d.points})
-		bd.rep.Points += len(d.points.pos)
+		if d.points.lines != nil {
+			bd.rep.Curves += d.points.curves
+		} else {
+			bd.rep.Points += len(d.points.pos)
+		}
 		return nil
 	}
 	m := d.mesh

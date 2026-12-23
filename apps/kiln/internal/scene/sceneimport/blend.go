@@ -894,7 +894,7 @@ func (bi *blendImport) addJoints(o *blend.Object, n *ixNode) {
 	bi.joints[o] = out
 }
 
-// draw returns the drawable of mesh or point cloud object o, made once however many nodes draw it, and false for an object without a mesh or points to draw.
+// draw returns the drawable of mesh, point cloud or Curves object o, made once however many nodes draw it, and false for an object without a mesh, points or curves to draw.
 func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	if d, ok := bi.draws[o]; ok {
 		return d, true
@@ -903,6 +903,11 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	switch {
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
 		d = bi.pointCloud(o, o.PointCloud)
+	case o.Curves != nil && len(o.Curves.Positions) > 0:
+		var ok bool
+		if d, ok = bi.curves(o); !ok {
+			return ixDraw{}, false
+		}
 	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):
 		// An empty mesh draws what its modifiers make, as a Volume to Mesh modifier does.
 		m := bi.modifiedMeshes[o]
