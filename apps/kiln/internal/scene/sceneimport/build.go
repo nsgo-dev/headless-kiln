@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/psd"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -956,19 +957,10 @@ func (t *textures) load(file, user string) *scenemodel.Texture {
 
 // decode decodes image data named name as the texture cached under key, reporting data it cannot decode.
 func (t *textures) decode(key, name string, data []byte, user string) *scenemodel.Texture {
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := decodeImage(data)
 	if err != nil {
-		// A Radiance HDR or OpenEXR image keeps its floats, which a .blend's environment and image textures read as they are.
-		hdr, herr := render3d.DecodeHDR(bytes.NewReader(data))
-		if herr != nil {
-			t.drop("texture_format", user, fmt.Sprintf("%s: not a PNG, JPEG, BMP, TIFF, WebP, Radiance HDR or OpenEXR image the reader decodes", name))
-			return nil
-		}
-		fi := &blendshader.FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}
-		for i, c := range hdr.RGB {
-			fi.Pix[i*4], fi.Pix[i*4+1], fi.Pix[i*4+2], fi.Pix[i*4+3] = c[0], c[1], c[2], 1
-		}
-		img = fi
+		t.drop("texture_format", user, fmt.Sprintf("%s: %v", name, err))
+		return nil
 	}
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	t.cache[key] = tex
@@ -977,6 +969,42 @@ func (t *textures) decode(key, name string, data []byte, user string) *scenemode
 	}
 	t.report.Textures++
 	return tex
+}
+
+// decodeImage decodes an image file: PNG, JPEG, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, and a Radiance HDR or OpenEXR image as floats, which a .blend's environment and image textures read as they are.
+func decodeImage(data []byte) (image.Image, error) {
+	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		return img, nil
+	}
+	switch {
+	case bytes.HasPrefix(data, []byte("8BPS")):
+		f, err := psd.Decode(data)
+		if err != nil {
+			return nil, err
+		}
+		if f.Composite == nil {
+			return nil, fmt.Errorf("the Photoshop document has no merged composite; save it with Maximize Compatibility on")
+		}
+		return f.Composite, nil
+	case bytes.HasPrefix(data, []byte("DDS ")):
+		d, err := render3d.DecodeDDSBytes(data)
+		if err != nil {
+			return nil, err
+		}
+		return d.DecodeRGBA(0, 0)
+	}
+	if hdr, err := render3d.DecodeHDR(bytes.NewReader(data)); err == nil {
+		fi := &blendshader.FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}
+		for i, c := range hdr.RGB {
+			fi.Pix[i*4], fi.Pix[i*4+1], fi.Pix[i*4+2], fi.Pix[i*4+3] = c[0], c[1], c[2], 1
+		}
+		return fi, nil
+	}
+	// TGA has no signature, so it is tried last.
+	if img, err := render3d.DecodeTGABytes(data); err == nil {
+		return img, nil
+	}
+	return nil, fmt.Errorf("not a PNG, JPEG, BMP, TIFF, WebP, PSD, DDS, TGA, Radiance HDR or OpenEXR image the reader decodes")
 }
 
 // smoothNormals returns m's area-weighted vertex normals, +Y for a vertex no face with area touches.
