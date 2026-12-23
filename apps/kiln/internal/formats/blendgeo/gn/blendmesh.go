@@ -9,6 +9,9 @@ import (
 // FromBlend returns the mesh component of .blend mesh m: its positions, topology and generic attributes, the UV maps, sharp faces and material indices of files that store them outside the generic attributes, and its vertex groups as float point attributes, as geometry nodes read them by name.
 func FromBlend(m *blend.Mesh) *Mesh {
 	out := &Mesh{Edges: m.Edges, FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Src: m}
+	if len(out.FaceOffsets) == 0 {
+		out.FaceOffsets = []int32{0}
+	}
 	pos := NewArray(TVector, len(m.Positions))
 	for i, p := range m.Positions {
 		pos.SetVec(i, Vec3{X: p[0], Y: p[1], Z: p[2]})
