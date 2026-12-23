@@ -455,7 +455,7 @@ func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b
 // TestVolumeFilters holds Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median, and the inactive values Set Grid Background leaves, to Blender's grids.
 func TestVolumeFilters(t *testing.T) { checkGeometryFixture(t, "grid/volfilter_b52") }
 
-// TestVolumeDistribute holds Distribute Points in Grid, in Grid and Random mode, to Blender.
+// TestVolumeDistribute holds Distribute Points in Grid and in Volume, in Grid and Random mode, to Blender.
 func TestVolumeDistribute(t *testing.T) { checkGeometryFixture(t, "grid/voldist_b52") }
 
 // TestVolumeAdvect holds Grid Advect, by each integration scheme and limiter, to Blender's grids.
