@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerates blendsky/testdata/blender_sky.json: renders a few skies with Blender's Cycles at 16x8 through an equirectangular camera and keeps each pixel's ray direction and colour.
-# Usage: gen_golden.sh /path/to/apps/kiln/internal/formats/blend/blendsky [blender]
+# Usage: gen_golden.sh /path/to/apps/kiln/internal/formats/blendsky [blender]
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$1

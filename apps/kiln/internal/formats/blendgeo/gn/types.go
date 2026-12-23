@@ -3,7 +3,7 @@ package gn
 import (
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Type is a socket's data type, numbered as Blender stores it in a socket's type field.

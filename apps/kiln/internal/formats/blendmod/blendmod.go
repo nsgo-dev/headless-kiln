@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Modifiers evaluate the deform modifiers by blend.Modifier.Kind, as blend.Modifiers do the others: each takes the object, the mesh the modifiers before it made and the modifier, and returns the mesh with its vertices, and its shape keys' positions, moved. A setting an evaluator does not cover is an error naming it, which the importer reports.

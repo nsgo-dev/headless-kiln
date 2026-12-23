@@ -3,7 +3,7 @@ package blendshader
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // vec is one socket value: a float in X, a vector, or a colour's RGB (Cycles carries no alpha on colour links).

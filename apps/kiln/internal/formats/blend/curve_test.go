@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // curveGolden is what testdata/gen/make_curve_fixtures.py records of the mesh Blender evaluates for each curve and surface object.

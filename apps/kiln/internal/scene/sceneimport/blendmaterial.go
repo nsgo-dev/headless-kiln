@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacequery"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"

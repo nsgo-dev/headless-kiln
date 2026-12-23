@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"

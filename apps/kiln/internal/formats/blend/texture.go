@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc/legacytex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc/legacytex"
 )
 
 // The bits of a texture's stored flag.

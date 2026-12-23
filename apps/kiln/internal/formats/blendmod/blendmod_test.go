@@ -83,7 +83,7 @@ type deformGolden struct {
 
 func loadFixture(t *testing.T) (*blend.Scene, deformGolden) {
 	t.Helper()
-	data, err := os.ReadFile("../testdata/deform/deform_b52.blend")
+	data, err := os.ReadFile("../blend/testdata/deform/deform_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func loadFixture(t *testing.T) (*blend.Scene, deformGolden) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../testdata/golden.json")
+	raw, err := os.ReadFile("../blend/testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}

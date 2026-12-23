@@ -3,7 +3,7 @@ package blendshader
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // The remaining shaders, reduced to glTF's lobes as Cycles' svm/closure.h sets up their closures: the Sheen BSDF to the sheen lobe, the Translucent BSDF to diffuse transmission, the Subsurface Scattering node to the subsurface lobe, and the BSDFs glTF has no lobe for (Toon, Hair, Principled Hair) to the nearest one, reported. Volume shaders give the extinction glTF's volume attenuation draws; the shaders of worlds and lights, Background and Emission, give the light they emit. The input nodes Cycles fills only on curves, points, particles and volume grids read as Cycles reads them on a mesh.

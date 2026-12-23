@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendtext"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtext"
 )
 
 // Scene is what Read takes from a .blend file: the objects of its active scene with their world transforms, meshes, materials and armatures, and what it could not read.

@@ -17,7 +17,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"

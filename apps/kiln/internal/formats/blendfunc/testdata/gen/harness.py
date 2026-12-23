@@ -2,7 +2,7 @@
 
 Each suite script evaluates Blender nodes through geometry nodes on a point cloud whose positions and named point attributes hold the inputs, stores every output as a named point attribute and writes ../<suite>.json: base64 little-endian float32 arrays, so values round-trip exactly.
 
-Run a suite from apps/kiln/internal/formats/blend/blendfunc:
+Run a suite from apps/kiln/internal/formats/blendfunc:
 
     timeout 300 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python testdata/gen/<suite>.py
 """

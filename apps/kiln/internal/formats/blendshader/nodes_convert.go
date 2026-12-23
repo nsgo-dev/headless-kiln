@@ -1,6 +1,6 @@
 package blendshader
 
-import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 
 // Converter nodes, evaluated by package blendfunc's ports of Cycles' svm/math_util.h, svm/map_range.h and svm/clamp.h.
 

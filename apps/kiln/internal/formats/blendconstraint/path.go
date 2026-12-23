@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // Follow Path flags (bFollowPathConstraint.followflag).

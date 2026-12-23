@@ -3,7 +3,7 @@ package legacytex
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Type is a Texture data-block's type, numbered as Blender stores it (Tex.type).

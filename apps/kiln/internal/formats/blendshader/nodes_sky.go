@@ -1,7 +1,7 @@
 package blendshader
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendsky"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsky"
 )
 
 func init() {

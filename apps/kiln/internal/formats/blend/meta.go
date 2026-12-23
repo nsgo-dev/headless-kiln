@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendmeta"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendmeta"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 

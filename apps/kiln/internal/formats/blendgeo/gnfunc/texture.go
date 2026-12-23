@@ -1,7 +1,7 @@
 package gnfunc
 
 import (
-	bf "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	bf "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 

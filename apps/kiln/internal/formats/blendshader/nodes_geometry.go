@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Geometry input nodes, ported from Cycles' svm/geometry.h, svm/tex_coord.h (the Tangent node), svm/wireframe.h and the tangent geom/primitive.h makes from Generated coordinates, with the mesh attributes Blender's Cycles sync computes for them (intern/cycles/blender/mesh.cpp: pointiness and random per island) and the object data it passes (intern/cycles/blender/object.cpp). A bake looks at each point along its normal from outside, so the incoming direction is the shading normal and no point is backfacing.

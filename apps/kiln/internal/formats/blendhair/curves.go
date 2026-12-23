@@ -7,7 +7,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // Evaluated is curves evaluated as Blender draws them: each curve's evaluated points in one run, with the curves' point attributes interpolated to them and their curve attributes given to every point of their curve.

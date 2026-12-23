@@ -7,7 +7,7 @@ import (
 	"math"
 	"unicode"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // Character style flags (CharInfo.flag).

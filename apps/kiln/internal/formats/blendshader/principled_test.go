@@ -31,7 +31,7 @@ type principledGolden struct {
 
 // TestPrincipledFactors compiles the plain Principled BSDF materials of package blend's fixtures, saved by Blender 2.93, 4.2 and 5.2, and checks the factors and base colour image they convert to against what Blender reports.
 func TestPrincipledFactors(t *testing.T) {
-	dir := filepath.Join("..", "testdata")
+	dir := filepath.Join("..", "blend", "testdata")
 	data, err := os.ReadFile(filepath.Join(dir, "golden.json"))
 	if err != nil {
 		t.Fatal(err)
