@@ -31,6 +31,8 @@ type idProp struct {
 	str    string
 	id     blend.Value
 	isBool bool
+	// ints says the property holds whole numbers: an integer or boolean, or an array of them.
+	ints bool
 }
 
 // readIDProps reads the properties of ID property group g by name.
@@ -47,7 +49,7 @@ func readIDProps(g blend.Value) map[string]idProp {
 		switch ip.typ {
 		case idpInt, idpBool:
 			ip.nums = []float64{float64(int32(val))}
-			ip.isBool = ip.typ == idpBool
+			ip.isBool, ip.ints = ip.typ == idpBool, true
 		case idpFloat:
 			ip.nums = []float64{float64(math.Float32frombits(val))}
 		case idpDouble:
@@ -74,6 +76,7 @@ func readIDProps(g blend.Value) map[string]idProp {
 					ip.nums = append(ip.nums, float64(x))
 				}
 			case idpInt, idpBool:
+				ip.ints = true
 				for _, x := range f.Int32s(b) {
 					ip.nums = append(ip.nums, float64(x))
 				}
@@ -91,6 +94,25 @@ func readIDProps(g blend.Value) map[string]idProp {
 		out[p.String("name")] = ip
 	}
 	return out
+}
+
+// HasInput reports whether the settings of Geometry Nodes modifier md hold the number ID property id, such as Socket_2, that an input of its node group is saved in and an action or driver can set (blend.Modifier.Inputs).
+func HasInput(md blend.Modifier, id string) bool {
+	p, ok := readIDProps(md.Value.Sub("settings").Get("properties"))[id]
+	return ok && len(p.nums) > 0
+}
+
+// animatedInput is the value an action or driver setting the number ID property p to v gives it: v truncated toward zero for whole numbers, and for a boolean on when v is 1 or more, as Blender sets an animated property.
+func animatedInput(p idProp, v float64) float64 {
+	switch {
+	case p.isBool && v >= 1:
+		return 1
+	case p.isBool:
+		return 0
+	case p.ints:
+		return math.Trunc(v)
+	}
+	return v
 }
 
 func cstr(b []byte) string {
@@ -149,9 +171,18 @@ func propValue(p idProp, is *IfaceSocket) (Value, bool) {
 	return FieldValue(Single(a)), true
 }
 
-// ModifierInputs returns the inputs the modifier gives tree t, by identifier: geometry g for the first geometry input, and for the others the modifier's value, or the attribute a field input is set to read.
+// ModifierInputs returns the inputs the modifier gives tree t, by identifier: geometry g for the first geometry input, and for the others the modifier's value, the one an action or driver sets at the frame where md.Inputs holds it, or the attribute a field input is set to read.
 func ModifierInputs(t *Tree, md blend.Modifier, g *Geometry) map[string]Value {
 	props := readIDProps(md.Value.Sub("settings").Get("properties"))
+	for ch, v := range md.Inputs {
+		p, ok := props[ch.Path]
+		if !ok || ch.Index < 0 || ch.Index >= len(p.nums) {
+			continue
+		}
+		p.nums = slices.Clone(p.nums)
+		p.nums[ch.Index] = animatedInput(p, v)
+		props[ch.Path] = p
+	}
 	in := map[string]Value{}
 	geometry := false
 	for _, is := range t.Inputs {
