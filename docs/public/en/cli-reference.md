@@ -3338,6 +3338,7 @@ kiln clothsim [flags] [input]
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
+| `-device device` | `cpu` | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 0.25% of the sheet's size on average; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
 | `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
 | `-format format` | `glb` | output format: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o |
@@ -3372,7 +3373,7 @@ kiln clothsim [flags] [input]
 | `-substeps substeps` | `4` | PBD solver substeps per frame (1-64) |
 | `-target-volume volume` |  | volume in cubic metres the pressure holds (0 is the rest volume) |
 | `-tear-max n` |  | at most n springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold) |
-| `-tear-threshold ratio` |  | stretch ratio (> 1) past which a spring breaks; the mesh splits along edges whose spring broke (0 is off) |
+| `-tear-threshold ratio` |  | stretch ratio (> 1) past which a spring breaks; the mesh splits along edges whose spring broke, and pinned cloth may stretch that far from its pins (0 is off) |
 | `-thickness thickness` | `0.01` | collision surface offset thickness in metres (>= 0), also the clearance from the -body's capsules |
 | `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0, relative to wind speed) |
 | `-warmup frames` |  | settle frames (0-600) simulated before the first captured frame; with -body they move it from its rest pose to the clip's first frame |

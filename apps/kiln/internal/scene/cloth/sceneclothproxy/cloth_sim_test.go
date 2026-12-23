@@ -170,6 +170,31 @@ func TestClothSimPinnedFlagAndWindTurbulence(t *testing.T) {
 	}
 }
 
+// TestClothSimPinnedStretchIndependentOfResolution hangs the windless 2.2 m curtain at three grid sizes: its tethers must hold it within clothTetherSlack of its rest height and keep its columns' edges near their rest length, where the per-edge PBD stiffness alone let a 64x64 curtain stretch 47% and a 128x128 one 148% (#3115).
+func TestClothSimPinnedStretchIndependentOfResolution(t *testing.T) {
+	const height = 2.2
+	for _, res := range []int{24, 64, 128} {
+		r, err := SimulateCloth(ClothSimOptions{Preset: ClothPresetCurtain, ResX: res, ResY: res, Frames: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := r.Scene.Built.Drawables[0].Parts[0].Mesh.Positions
+		extent := float64(r.Stats.BoundsMax[1] - r.Stats.BoundsMin[1])
+		// The mean stretch of the edges that run down the sheet's columns.
+		nx, strain := res+1, 0.0
+		for iy := range res {
+			for ix := range nx {
+				strain += float64(p[iy*nx+ix].Sub(p[(iy+1)*nx+ix]).Len())*float64(res)/height - 1
+			}
+		}
+		strain /= float64(res * nx)
+		t.Logf("%dx%d: height %.4f m, mean column edge stretch %.2f%%", res, res, extent, 100*strain)
+		if extent > height*(1+clothTetherSlack)+1e-3 || strain > clothTetherSlack+1e-3 {
+			t.Errorf("%dx%d curtain hangs %.3f m with its column edges %.1f%% past rest, want at most %.3f m and %.0f%%", res, res, extent, 100*strain, height*(1+clothTetherSlack), 100*clothTetherSlack)
+		}
+	}
+}
+
 func TestClothSimFloorAndObstacleBVHCollision(t *testing.T) {
 	// 1. Floor collision test: unpinned drape falling onto y = 0.
 	floorRes, err := SimulateCloth(ClothSimOptions{

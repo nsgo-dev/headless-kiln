@@ -314,10 +314,7 @@ type clothCollider struct {
 	lo, hi   [3]float64
 }
 
-// SimulateCloth runs a deterministic Position-Based Dynamics (PBD) cloth simulation on either
-// an imported mesh or a built-in cloth preset, with structural/shear/bending constraints,
-// wind + Perlin turbulence, optional BVH obstacle and floor collisions, and exports either a
-// static draped GLB or a morph-target animated GLB with a glTF weights animation channel.
+// SimulateCloth runs a deterministic Position-Based Dynamics (PBD) cloth simulation on either an imported mesh or a built-in cloth preset, with structural/shear/bending constraints, long-range tethers to the pins, wind + Perlin turbulence, optional BVH obstacle and floor collisions, and exports either a static draped GLB or a morph-target animated GLB with a glTF weights animation channel.
 func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	norm, err := normalizeClothSimOptions(opts)
 	if err != nil {
@@ -386,6 +383,16 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			constraints[i].restLength *= 1 - norm.shrinkMin
 		}
 	}
+	// Tethers keep pinned cloth from stretching away from its pins however fine its grid; a tearing one may stretch as far as its threshold, so it can still tear.
+	tetherSlack := clothTetherSlack
+	if norm.tear != nil {
+		tetherSlack = max(tetherSlack, norm.tear.threshold-1)
+	}
+	var flat [][3]float64
+	if meshData.IsGrid {
+		flat = meshData.Particles
+	}
+	tethers := buildClothTethers(flat, 1-norm.shrinkMin, tetherSlack, constraints, pinned)
 	var pressure *scenevertex.InternalClothPressure
 	if norm.pressure != nil {
 		pressure = scenevertex.NewClothPressure(norm.pressure, meshData)
@@ -454,7 +461,7 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			return nil, fmt.Errorf("clothsim: the GPU solver has no %s", gap)
 		}
 		stiff := [clothConstraintInternal + 1]float64{norm.stiffness, norm.stiffness * 0.75, norm.stiffness * 0.35, norm.stiffness}
-		if cg, err = newClothGPU(opts.Hardware, pos, invMass, constraints, stiff, norm, dtFrame); err != nil {
+		if cg, err = newClothGPU(opts.Hardware, pos, invMass, constraints, tethers, stiff, norm, dtFrame); err != nil {
 			return nil, err
 		}
 		defer cg.close()
@@ -554,6 +561,7 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 						pos[c.b][2] -= d[2] * corr * wb
 					}
 				}
+				projectClothTethers(pos, tethers)
 				if pressure != nil {
 					pressure.Project(pos, invMass, norm.gravity)
 				}
@@ -588,6 +596,15 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			if tear != nil && tear.Step(&pos, &prev, &vel, &invMass) {
 				constraints = tear.active
 				nParticles = len(pos)
+				// A tear reroutes the tethers round the rip, and a piece torn off every pin loses its own.
+				pinnedNow := make([]bool, nParticles)
+				for i, w := range invMass {
+					pinnedNow[i] = w == 0
+				}
+				if flat != nil {
+					flat = tear.pad(slices.Clone(meshData.Particles), nParticles)
+				}
+				tethers = buildClothTethers(flat, 1-norm.shrinkMin, tetherSlack, constraints, pinnedNow)
 			}
 		}
 	}
