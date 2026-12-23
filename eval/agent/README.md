@@ -29,6 +29,13 @@ Each run writes to `~/worktrees/kiln-agent-eval-runs/<run-id>/` (`--runs-dir` mo
 
 Machine checks (`type`): `exists`, `kiln_check` (`kiln check` exits 0, with optional `args` such as `-budget mobile`), `stat` (a fact about a model within `min`/`max`, `ranges` or `equals`), `ratio` (a fact relative to an input), `image` (PNG, JPEG or GIF size, count and GIF frames) and `mentions` (a text output names given words or a fact about an input). Facts come from `kiln inspect -features -json` (`triangles`, `vertices`, `materials`, `bones`, `height`, `size_x`, `size_z`, `max_extent`, `min_y`, `watertight`, `shells`) and from the glTF JSON (`animations`, `skins`, `images`).
 
+## Task changes
+
+Changes to a task's checks, which make its results differ from runs before them:
+
+- 2026-12-23, `23-mobile-budget`: the mobile LOD is held to kiln's own mobile budget, the limits `kiln check -budget mobile` holds it to, instead of a fixed 5,000 triangles.
+- 2026-12-23, `25-goblin-from-concept`: the model needs at least 2 materials instead of 3, since a character can carry its colours in fewer; whether the colours match the concept is left to the judge.
+
 ## What is measured
 
 - The agent runs as `claude -p` with `--dangerously-skip-permissions`, no user settings, MCP servers or skills, a turn cap, a per-task dollar cap and a timeout; `kiln` on its `PATH` is a wrapper (`kiln_wrapper.py`) that logs every call's arguments, exit code, time and output tails before passing them through, so the kiln usage figures are the same for every agent.
