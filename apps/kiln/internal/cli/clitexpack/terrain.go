@@ -93,7 +93,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&scale, "scale", sceneterraingen.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
 	fs.Float64Var(&height, "height", sceneterraingen.DefaultTerrainHeight, "maximum terrain elevation in `metres` (> 0)")
 	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainSize, 'f', -1, 64), "world footprint `W` or WxD in metres (e.g. 64 or 64x32)")
-	fs.StringVar(&resStr, "res", strconv.Itoa(sceneterraingen.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or NxN (%d-%d per axis)", sceneterraingen.MinTerrainRes, sceneterraingen.MaxTerrainRes))
+	fs.StringVar(&resStr, "resolution", strconv.Itoa(sceneterraingen.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or NxN (%d-%d per axis)", sceneterraingen.MinTerrainRes, sceneterraingen.MaxTerrainRes))
 	fs.IntVar(&erode, "erode", 0, fmt.Sprintf("deterministic hydraulic erosion water droplets `N` (0-%d)", sceneterraingen.MaxTerrainErodeDroplets))
 	fs.IntVar(&erodeRadius, "erode-radius", sceneterraingen.DefaultTerrainErodeRadius, fmt.Sprintf("Gaussian hydraulic erosion brush radius in `cells` (1-%d)", sceneterraingen.MaxTerrainErodeRadius))
 	fs.IntVar(&thermal, "thermal", 0, fmt.Sprintf("thermal erosion passes `N` (0-%d) that slump slopes steeper than -talus into scree", sceneterraingen.MaxTerrainThermalIterations))
@@ -158,7 +158,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		resX, resZ, err := parseTerrainRes(resStr)
 		if err != nil {
-			return clicore.Usagef("-res: %v", err)
+			return clicore.Usagef("-resolution: %v", err)
 		}
 		sizeX, sizeZ, err := parseTerrainSize(sizeStr)
 		if err != nil {

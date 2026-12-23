@@ -42,7 +42,7 @@ func muvcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON         bool
 	)
 
-	fs.IntVar(&uvChannel, "uv-channel", 0, "UV channel `index` to inspect: 0 (TEXCOORD_0) or 1 (TEXCOORD_1 lightmap)")
+	fs.IntVar(&uvChannel, "channel", 0, "UV channel `index` to inspect: 0 (TEXCOORD_0) or 1 (TEXCOORD_1 lightmap)")
 	fs.IntVar(&texSize, "tex-size", 1024, "reference square texture resolution in `pixels` (>= 16) for texel density")
 	fs.BoolVar(&checkOverlaps, "check-overlaps", true, "detect strictly interior-overlapping UV triangle pairs")
 	fs.BoolVar(&requireUnitBox, "require-unit-box", false, "fail if UVs are missing or any UV falls outside [0,1]x[0,1]")
@@ -61,7 +61,7 @@ func muvcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("meshuvcheck takes one input GLB file, got %d arguments", len(args))
 		}
 		if uvChannel != 0 && uvChannel != 1 {
-			return clicore.Usagef("-uv-channel must be 0 or 1, got %d", uvChannel)
+			return clicore.Usagef("-channel must be 0 or 1, got %d", uvChannel)
 		}
 		if texSize < 16 {
 			return clicore.Usagef("-tex-size must be >= 16, got %d", texSize)
@@ -75,7 +75,7 @@ func muvcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if lightmapRes == 0 && (clicore.FlagSet(fs, "min-gutter-px") || clicore.FlagSet(fs, "min-chart-px") || texelSnap) {
 			return clicore.Usagef("-min-gutter-px, -min-chart-px and -require-texel-snap need -lightmap-res")
 		}
-		if lightmapRes > 0 && !clicore.FlagSet(fs, "uv-channel") {
+		if lightmapRes > 0 && !clicore.FlagSet(fs, "channel") {
 			uvChannel = 1
 		}
 		if math.IsNaN(minCoverage) || math.IsInf(minCoverage, 0) || minCoverage < 0 || minCoverage > 1 {

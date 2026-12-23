@@ -1056,7 +1056,7 @@ kiln bake [flags] <scene.yaml>
 | `-no-probes` |  | skip baking a LightProbeGrid for dynamic objects |
 | `-o file` |  | output \*.lightmaps.yaml sidecar file relative to the scene directory (defaults to scene lightmaps: or \<scene>.lightmaps.yaml) |
 | `-padding texels` | `2` | chart gutter padding in texels |
-| `-res texels` | `512` | lightmap atlas resolution in texels |
+| `-resolution texels` | `512` | lightmap atlas resolution in texels |
 | `-samples N` | `64` | path-tracing samples per texel N |
 | `-seed seed` | `1` | deterministic path-tracer RNG seed |
 | `-texels-per-unit N` | `8` | lightmap texels per world unit N |
@@ -1212,7 +1212,7 @@ kiln assets [flags] search <words...> | get <source>:<id> | thumb <source>:<id> 
 | `-o dir` |  | get: asset dir (default assets/\<source>-\<id>); thumb: PNG file (default out/\<source>-\<id>.png) |
 | `-open` |  | key set: open the key page in the browser without asking |
 | `-refresh` |  | ignore cached search and metadata responses (cached for 24 hours under \<user cache dir>/kiln/assets) |
-| `-res resolution` | `1k` | texture and HDRI resolution: 1k, 2k or 4k |
+| `-resolution resolution` | `1k` | texture and HDRI resolution: 1k, 2k or 4k |
 | `-source source` | `all` | search source: polyhaven, ambientcg, sketchfab, polypizza, smithsonian, nasa, objaverse, fuel, or all: every source that needs no key and those whose key is set |
 | `-type type` |  | search only this asset type: model, material or hdri |
 
@@ -1323,7 +1323,6 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
 | `-center` | `true` | center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level, and a .blend file staged with -look blend) |
-| `-evaluate string` | `viewport` | settings a .blend file is evaluated with: viewport, as Blender's glTF exporter evaluates it, or render, as Blender renders it, with each modifier on or off as in renders, the render levels of Subdivision Surface and Multiresolution, the render steps and resolutions of Screw and Ocean, the render resolutions of curves, surfaces, texts and metaballs, Geometry Nodes' Is Viewport off, and the objects and collections disabled in renders left undrawn |
 | `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml (default false for a .map, which has floors of its own, and a .blend file staged with -look blend) |
 | `-ground` | `true` | place the bottom of the imported model at Y=0 (default false for a .map and a .blend file staged with -look blend) |
@@ -1368,7 +1367,6 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
-| `-evaluate string` | `viewport` | settings a .blend file is evaluated with: viewport, as Blender's glTF exporter evaluates it, or render, as Blender renders it, with each modifier on or off as in renders, the render levels of Subdivision Surface and Multiresolution, the render steps and resolutions of Screw and Ocean, the render resolutions of curves, surfaces, texts and metaballs, Geometry Nodes' Is Viewport off, and the objects and collections disabled in renders left undrawn |
 | `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
@@ -1397,9 +1395,9 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-remeshed.glb) |
 | `-octree-depth depth` | `4` | -mode blocks, smooth or sharp: octree depth, 2^depth cells along each axis (1-24) |
 | `-octree-scale fraction` | `0.9` | -mode blocks, smooth or sharp: the input's largest extent over the octree's fraction (above 0, at most 0.99) |
-| `-preserve-borders` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
+| `-pin-boundaries` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
-| `-recompute-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
+| `-recalc-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
 | `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
 | `-remove-disconnected fraction` |  | -mode blocks, smooth or sharp: drop each piece whose face count plus one is below this fraction of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default) |
 | `-resolution cells` | `64` | voxel grid resolution cells along the longest axis (12-1024); excludes -voxel-size |
@@ -1475,12 +1473,12 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-min-tris triangles` |  | fewest triangles a decimated level keeps, shared among the parts by their triangles (0 sets no floor) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |
 | `-out-dir directory` |  | output directory for per-level \<stem>\_LOD\<n>.glb files and lods.json manifest (default out/\<stem>-lods when -o is unset) |
+| `-pin-boundaries` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error |
 | `-pixel-error pixels` | `1.5` | screen-space geometric error pixels at 1080p used to calibrate screenSize thresholds |
 | `-pixel-pop N` |  | set each level's screenSize from rendered pops instead of surface deviation: render it against the level before it, clay-shaded on the CPU, from -pixel-views turntable views at -pixel-steps screen sizes, and switch at the largest size where fewer than N pixels change at 1080p (0 disables) |
 | `-pixel-steps N` | `7` | -pixel-pop screen sizes N measured, spaced evenly in log scale from 1/64 of the screen height to all of it (2-16) |
 | `-pixel-views N` | `3` | -pixel-pop turntable views N (1-16) |
 | `-prefix prefix` |  | file name prefix of the -out-dir level files, \<prefix>\_LOD\<n>.glb (default the input's stem) |
-| `-preserve-borders` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error |
 | `-preset name` | `prop` | LOD ratio preset name (hero, prop, foliage or mobile); ignored when -ratios is set |
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25,0.1 |
 | `-vertex-ao` |  | bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch |
@@ -1960,11 +1958,11 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add` |  | blend: add -factor times -blend-from's offset to -target instead of interpolating toward it |
-| `-anim file` |  | corrective: animation YAML file to pose the rig (an embedded clip is -clip) |
+| `-anim name` |  | corrective: embedded glTF animation clip name or animation YAML file to pose the rig |
 | `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
 | `-bind-max-dist metres` |  | transfer, propagate: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
 | `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
-| `-clip clip` |  | corrective, from-pose: embedded glTF animation clip to pose the rig with |
+| `-clip clip` |  | from-pose: embedded glTF animation clip to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
 | `-drop-bones` |  | from-poses: remove from the skin the posed joints the shapes fully replace, folding their weights into their parent joint, so morphs alone drive the face |
 | `-factor factor` | `1` | blend: blend factor; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away) |
@@ -1978,7 +1976,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-match mode` | `index` | join: vertex correspondence mode: index (same parts and vertex order) or position (nearest source vertex within -tolerance) |
 | `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
 | `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
-| `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<t>) |
+| `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<time>) |
 | `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body\_\*) |
 | `-normal-tolerance lengths` | `0.01` | compress: the same for normal and tangent deltas, in unit lengths |
 | `-normals` |  | join: also write NORMAL deltas |
@@ -1995,9 +1993,10 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-strict` |  | from-poses: fail when a member of -set gets no shape |
 | `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
 | `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
-| `-t seconds` |  | corrective, from-pose: pose time in seconds on -clip or -anim (corrective: excludes -frame) |
+| `-t seconds` |  | corrective: animation time in seconds to pose the rig (excludes -frame) |
 | `-target name` |  | split, mirror: source morph target name; blend: morph target to change; normalize: optional comma-separated target names (empty affects all) |
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
+| `-time seconds` |  | from-pose: pose time in seconds on -clip |
 | `-to models` |  | propagate: comma-separated outfit models (.glb, .gltf, .obj, .stl or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
 | `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
@@ -2306,7 +2305,7 @@ kiln terrain [flags]
 | `-octaves N` | `6` | noise octave count N (1-12) |
 | `-out-dir directory` |  | output directory for -export files |
 | `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
-| `-res N` | `128` | grid vertex resolution N or NxN (2-1024 per axis) |
+| `-resolution N` | `128` | grid vertex resolution N or NxN (2-1024 per axis) |
 | `-scale scale` | `1` | procedural noise frequency scale (> 0) |
 | `-seed seed` |  | deterministic integer seed for noise and hydraulic erosion |
 | `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
@@ -2461,7 +2460,7 @@ kiln water [flags]
 | `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
 | `-o .glb` |  | optional output .glb Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the \_WAVE\_MASK VEC4 attribute instead of COLOR\_0 |
 | `-preset preset` | `ocean` | wave spectrum preset: calm, ocean, choppy, stylized |
-| `-res N` | `128` | mesh grid vertex resolution N or NxN (2-1024 per axis) |
+| `-resolution N` | `128` | mesh grid vertex resolution N or NxN (2-1024 per axis) |
 | `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
 | `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
 | `-tex-size pixels` | `512` | baked texture width and height in pixels (16-4096) |
@@ -3339,7 +3338,6 @@ kiln clothsim [flags] [input]
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
-| `-device device` | `cpu` | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 2% of the sheet's size, and finer sheets stretch less than the cpu's, whose six Gauss-Seidel sweeps converge less on them; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
 | `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
 | `-format format` | `glb` | output format: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o |
@@ -3360,7 +3358,7 @@ kiln clothsim [flags] [input]
 | `-pressure-factor factor` | `1` | Blender's pressure\_factor, the same factor as -pressure-scale under its Python name |
 | `-pressure-scale factor` | `1` | Blender's Pressure Scale factor (>= 0) on the volume term and -pressure |
 | `-pressure-vgroup channel` |  | weight the pressure per vertex of the input mesh by a channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
-| `-res NX,NY` | `24,24` | grid subdivisions NX,NY (2-256 per axis) for built-in presets |
+| `-resolution NX,NY` | `24,24` | grid subdivisions NX,NY (2-256 per axis) for built-in presets |
 | `-seed seed` |  | deterministic integer seed for wind Perlin turbulence |
 | `-self-collision` |  | keep the cloth from passing through itself with vertex-face and edge-edge contacts, as Blender's Self Collisions |
 | `-self-distance metres` | `0.015` | Blender's Self Collision Distance: metres \[0.001, 1\] the cloth keeps between its own layers |
@@ -3454,7 +3452,7 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 | `-clip name` |  | bake/save: glTF clip name to sample, or a 0-based index for bake (bake takes the only clip, needs -clip when there are several and bakes the rest pose when there are none; save defaults to rest pose) |
 | `-dir direction` | `+to-` | symmetrize: mirror direction across X=0 (+to- or -to+) |
 | `-fps N` | `12` | bake/save: frame rate N used with -frame (1-240) |
-| `-frame frame` |  | bake/save: 1-based frame n at t=(n-1)/fps; excludes -t |
+| `-frame frame` |  | bake: 0-based frame at frame/fps (overrides -time when >= 0); save: 1-based frame at (frame-1)/fps (excludes -t) |
 | `-ground` |  | bake: snap baked static mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask names` |  | apply: comma-separated bone names or presets (upper\_body, lower\_body, arms, legs, head, spine, left, right, all) |
@@ -3465,12 +3463,13 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 | `-parent name` |  | add-bone: parent bone name (defaults to skeleton root); reparent: new parent bone name |
 | `-pos x,y,z` |  | add-bone: local translation x,y,z relative to -parent (default 0,0,0) |
 | `-pose file` |  | apply: input \*.pose.yaml file to apply |
-| `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -t and -frame when set) |
+| `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -time when set) |
 | `-recalc-normals` |  | bake: recompute smooth area-weighted vertex normals from the baked triangle positions |
 | `-recalc-tangents` | `true` | bake: recompute vertex tangents for triangle primitives with normals and UV0 |
 | `-rot rx,ry,rz` |  | add-bone: local Euler XYZ rotation rx,ry,rz in degrees relative to -parent (default 0,0,0) |
 | `-scale factor` |  | rescale: uniform factor for the model, its armature and clips (0.01 turns a centimetre rig into metres) |
-| `-t seconds` |  | bake/save: sample time in seconds within -clip (bake clamps it to the clip); excludes -frame |
+| `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | bake: sample time in seconds clamped to \[0, clipDuration\] |
 
 ## kiln grip
 
@@ -4100,20 +4099,20 @@ kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-all` |  | run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals |
+| `-all` |  | run full game-mesh cleanup: weld, clean, fill-holes, fix-winding and weighted-normals |
 | `-clean` |  | remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-holes` |  | detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan |
+| `-fix-winding` |  | propagate consistent winding per connected shell, flip closed shells to point strictly outward and recompute smooth normals (left to -weighted-normals when it is set) |
 | `-hard-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) above which -weighted-normals splits sharp edges |
+| `-ignore-seams` | `true` | with -weld-tol, merge vertices across UV seams; false merges only vertices whose UVs also match |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-uv-seams` |  | with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match |
 | `-max-hole-edges N` | `32` | maximum boundary edge count N for a hole loop to be filled by -fill-holes |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-repaired.glb) |
-| `-recalc-normals` |  | propagate consistent winding per connected shell and flip closed shells to point strictly outward |
 | `-weight-mode mode` | `area` | face weighting mode for -weighted-normals: area, angle or combined |
 | `-weight-power f` | `1` | exponent f (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces |
 | `-weighted-normals` |  | compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle |
-| `-weld eps` | `-1` | weld vertices within eps (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
+| `-weld-tol metres` | `-1` | weld vertices within metres using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
 
 ## kiln cave
 
@@ -5543,13 +5542,13 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-mirrored.glb) |
 | `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
+| `-recalc-normals` |  | recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam |
 | `-recalc-tangents` |  | recompute glTF tangents after mirroring |
-| `-recompute-normals` |  | recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam |
 | `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
 | `-snap` |  | Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tolerance, and vertices within -tolerance of the plane onto it, keeping topology and every other attribute |
 | `-tolerance tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit and -snap |
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
-| `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
+| `-weld-tol eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 | `-world` |  | mirror across the plane in world space, through each part's node transform, instead of in the part's own space |
 
 ## kiln dock
@@ -5769,7 +5768,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-subdiv.glb) |
 | `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
 | `-poke-offset metres` |  | move each centre -scheme poke adds along its face normal by metres (negative pushes it in) |
-| `-recompute-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
+| `-recalc-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
 | `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
@@ -5961,7 +5960,7 @@ kiln glbopt [flags] <input.glb>
 | `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |
 | `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
-| `-strip-uv2` |  | strip secondary UV channel (TEXCOORD\_1) |
+| `-strip-uv1` |  | strip secondary UV channel (TEXCOORD\_1) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at -jpeg-quality and keeps normal maps and images with alpha PNG; auto, which writes opaque base colour and emissive maps as JPEG and every other map as PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-textures-only` |  | rewrite only the textures of a .glb input as the texture flags ask, keeping the rest of the file as it is and skipping every geometry pass; -max-kb, -meshopt and -meshopt-khr still apply |
 
@@ -6010,9 +6009,9 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 | `-nonsolid #rrggbb` |  | comma-separated #rrggbb colours whose .voxel.yaml blocks are nonSolid, out of collision and default raycasts |
 | `-o file` |  | output file: voxel art .glb, a MagicaVoxel .vox of the voxels and a palette of at most 255 colours, or an NSGo Game voxel world .voxel.yaml with one block type per colour (default out/\<name>-voxel.glb) |
 | `-palette N` |  | quantize voxel colors into at most N palette entries via median-cut + k-means (0 preserves exact colors, max 256) |
-| `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
+| `-resolution N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
 | `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
-| `-voxel-size units` |  | voxel edge in world units: for a .glb or .vox, the voxel cell in metres, overriding -res; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox) |
+| `-voxel-size units` |  | voxel edge in world units: for a .glb or .vox, the voxel cell in metres, overriding -resolution; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox) |
 
 ## kiln udim
 
@@ -6810,7 +6809,7 @@ kiln merge [flags] <a.glb> [more.glb...]
 | `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0) |
 | `-merge-by-material` | `true` | merge compatible primitives sharing the same material into one draw call |
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
-| `-recompute-normals` |  | recompute smooth area-weighted vertex normals of each merged primitive |
+| `-recalc-normals` |  | recompute smooth area-weighted vertex normals of each merged primitive |
 | `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
 
 ## kiln desert
@@ -9354,7 +9353,7 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-points i,j,k:dx,dy,dz;...` |  | control point offsets in metres as i,j,k:dx,dy,dz;..., added to the preset |
 | `-points-file file` |  | JSON file with an array of {"i","j","k","offset":\[dx,dy,dz\]} control point offsets |
 | `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective |
-| `-res u,v,w` | `2,2,2` | control points along x,y,z as u,v,w, each 1-64 |
+| `-resolution u,v,w` | `2,2,2` | control points along x,y,z as u,v,w, each 1-64 |
 | `-strength strength` | `0.5` | preset and cage strength in \[-10, 10\]; for twist, the far end's turn in half turns |
 | `-top-scale-x scale` | `1` | cage: X scale of the top 4 lattice box corners about its centre (> 0) |
 | `-top-scale-z scale` | `1` | cage: Z scale of the top 4 lattice box corners about its centre (> 0) |
@@ -10285,19 +10284,19 @@ kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-factor factor` | `0.5` | smoothing factor in \[0, 1\] |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
-| `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
 | `-invert-vgroup` |  | invert the -vgroup weights |
 | `-iterations iterations` | `5` | smoothing iterations (0-200), Blender's Repeat |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name prefix` | `corrective` | -all: morph target name prefix; targets are \<prefix>.\<clip>.\<frame> |
 | `-o .glb` |  | output .glb (default out/\<name>-corrective.glb) |
 | `-only-smooth` |  | output the smoothed deformation without restoring rest detail |
-| `-pin-boundary` |  | keep open boundary vertices from smoothing |
+| `-pin-boundaries` |  | keep open boundary vertices from smoothing |
 | `-pose file` |  | \*.pose.yaml file (from kiln pose save) to pose the rig with instead of -clip |
 | `-rest source` | `original` | rest source the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose) |
 | `-scale multiplier` | `1` | multiplier of the restored rest detail, compensating for scale |
 | `-smooth type` | `simple` | smooth type: simple or length-weight |
-| `-t seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
 ## kiln splineik
@@ -10497,14 +10496,14 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | `-all` |  | bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
 | `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
-| `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
 | `-invert-vgroup` |  | invert the -vgroup weights |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix amount` | `1` | amount in \[0, 1\] from linear blend (0) to dual quaternion skinning (1); Blender has no such control |
 | `-name prefix` | `dqs` | -all: morph target name prefix; targets are \<prefix>.\<clip>.\<frame> |
 | `-o .glb` |  | output .glb (default out/\<name>-dqs.glb) |
 | `-pose file` |  | \*.pose.yaml file (from kiln pose save) to pose the rig with instead of -clip |
-| `-t seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
 ## kiln animbreakdown
@@ -10615,7 +10614,7 @@ kiln smokesim [flags]
 | `-normals` |  | also write a \_normal.png sheet of view-space normals from the density gradient |
 | `-o .png` |  | output sprite sheet .png; the atlas JSON, import sidecar and any \_normal.png and \_motion.png are written beside it (required) |
 | `-pressure-iters int` | `64` | red-black Gauss-Seidel pressure iterations per step (1-128) |
-| `-res int` | `64` | simulation cells along the domain's longest side (8-128) |
+| `-resolution int` | `64` | simulation cells along the domain's longest side (8-128) |
 | `-seed seed` |  | turbulence noise seed |
 | `-self-shadow` | `true` | shadow the smoke by its own density |
 | `-sixway` |  | also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: \_sixway\_positive.png (light from the right, top and back, opacity in A) and \_sixway\_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a \_sixway.json of the channels and engine setup |
@@ -12175,8 +12174,8 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
 | `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
 | `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
+| `-recalc-normals` |  | recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-| `-recompute-normals` |  | recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split |
 
 ## kiln bowling
 
@@ -13180,16 +13179,16 @@ kiln weld [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
 | `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-degenerates` |  | keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were |
-| `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart |
+| `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart |
 | `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
 | `-o file` |  | output GLB file (required) |
 | `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
 | `-recalc-tangents` | `true` | recompute glTF tangents after welding |
 | `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
+| `-weld-tol meters` | `0.0001` | spatial merge threshold in meters (>0) |
 
 ## kiln windmill
 

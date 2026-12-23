@@ -64,7 +64,7 @@ func defineWater(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&amplitude, "amplitude", 0, "wave vertical amplitude in `metres` (0 uses preset default)")
 	fs.Float64Var(&choppiness, "choppiness", 0, "horizontal Gerstner crest `choppiness` (0 uses preset default)")
 	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultWaterSize, 'f', -1, 64), "world footprint `W` or WxD in metres (e.g. 64 or 64x32)")
-	fs.StringVar(&resStr, "res", strconv.Itoa(sceneterraingen.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or NxN (%d-%d per axis)", sceneterraingen.MinWaterRes, sceneterraingen.MaxWaterRes))
+	fs.StringVar(&resStr, "resolution", strconv.Itoa(sceneterraingen.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or NxN (%d-%d per axis)", sceneterraingen.MinWaterRes, sceneterraingen.MaxWaterRes))
 	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultWaterUVScale, "UV0 repeat `factor` across the water mesh (> 0)")
 	fs.StringVar(&out, "o", "", "optional output `.glb` Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the "+sceneterraingen.WaveMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.StringVar(&normalOut, "normal-out", "", "optional output seamless tileable tangent-space wave normal `.png`")
@@ -97,7 +97,7 @@ func defineWater(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		resX, resZ, err := parseTerrainRes(resStr)
 		if err != nil {
-			return clicore.Usagef("-res: %v", err)
+			return clicore.Usagef("-resolution: %v", err)
 		}
 		sizeX, sizeZ, err := parseTerrainSize(sizeStr)
 		if err != nil {

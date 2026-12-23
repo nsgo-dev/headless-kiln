@@ -28,7 +28,7 @@ func TestMeshBridgeCLIOperations(t *testing.T) {
 		"-segments", "4",
 		"-smooth", "0.5",
 		"-twist", "1",
-		"-recompute-normals=true",
+		"-recalc-normals=true",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != clicore.ExitOK {

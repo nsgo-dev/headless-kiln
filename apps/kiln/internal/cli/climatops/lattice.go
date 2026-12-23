@@ -56,7 +56,7 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-lattice.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&resStr, "res", "2,2,2", "control points along x,y,z as `u,v,w`, each 1-64")
+	fs.StringVar(&resStr, "resolution", "2,2,2", "control points along x,y,z as `u,v,w`, each 1-64")
 	fs.StringVar(&interp, "interp", defaults.Interp, "`interpolation` between control points: linear, smooth (smoothstep), cardinal, catmull-rom or bspline")
 	fs.StringVar(&preset, "preset", defaults.Preset, "procedural control-point `displacement`: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective")
 	fs.StringVar(&axis, "axis", defaults.Axis, "preset long `axis`: x, y or z")
@@ -81,7 +81,7 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		opts := authormeshchair.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength, Cage: cage}
 		var err error
 		if opts.Res, err = authormeshchair.ParseLatticeRes(resStr); err != nil {
-			return clicore.Usagef("-res: %v", err)
+			return clicore.Usagef("-resolution: %v", err)
 		}
 		if opts.Points, err = authormeshchair.ParseLatticePoints(pointsStr); err != nil {
 			return clicore.Usagef("-points: %v", err)

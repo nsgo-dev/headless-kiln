@@ -103,7 +103,7 @@ func TestMeshTangentCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"meshtangent", inPath,
 		"-weight", "angle",
-		"-uv-channel", "0",
+		"-channel", "0",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -142,7 +142,7 @@ func TestMeshTangentCLIOperations(t *testing.T) {
 		"meshtangent", inPath,
 		"-weight", "area",
 		"-flip-handedness",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-o", outFlipped,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshtangent plain exit %d, stderr=%s", code, stderr.String())
@@ -236,7 +236,7 @@ func TestMeshTangentCLIErrors(t *testing.T) {
 		{"meshtangent", inPath},
 		{"meshtangent", inPath, inPath, "-o", outPath},
 		{"meshtangent", inPath, "-weight", "bogus", "-o", outPath},
-		{"meshtangent", inPath, "-uv-channel", "3", "-o", outPath},
+		{"meshtangent", inPath, "-channel", "3", "-o", outPath},
 		{"meshtangent", filepath.Join(dir, "missing.glb"), "-o", outPath},
 	}
 	for _, argv := range cases {

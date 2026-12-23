@@ -66,7 +66,7 @@ func TestSmokesimEngineNSGo(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"smokesim", "-o", filepath.Join(dir, "text.png"), "-res", "16", "-frames", "3", "-cell-size", "16", "-engine", "nsgo"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"smokesim", "-o", filepath.Join(dir, "text.png"), "-resolution", "16", "-frames", "3", "-cell-size", "16", "-engine", "nsgo"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	if text := stdout.String(); !strings.Contains(text, "text.scene.yaml (smokeDomain \"smoke\"") || !strings.Contains(text, "-pressure-iters 64 (dropped)") {
@@ -86,7 +86,7 @@ func TestSmokesimEngineNSGoUsage(t *testing.T) {
 		{[]string{"-engine", "nsgo", "-fog-fit", "-fog-frame", "5"}, "-fog-frame takes a frame from 0 to 4"},
 	} {
 		var stdout, stderr bytes.Buffer
-		args := append([]string{"smokesim", "-o", filepath.Join(dir, "s.png"), "-res", "16", "-frames", "5"}, tc.args...)
+		args := append([]string{"smokesim", "-o", filepath.Join(dir, "s.png"), "-resolution", "16", "-frames", "5"}, tc.args...)
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage || !strings.Contains(stderr.String(), tc.want) {
 			t.Fatalf("%v: exit %d, stderr %q, want %q", tc.args, code, stderr.String(), tc.want)
 		}

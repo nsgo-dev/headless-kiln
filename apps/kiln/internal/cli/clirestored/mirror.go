@@ -73,11 +73,11 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&sideStr, "side", string(authormeshchair.MirrorSidePositive), "kept `side` of the symmetry plane when bisecting: + or -")
 	fs.Float64Var(&planeOffset, "plane-offset", 0, "symmetry plane `offset` along -axis in metres")
 	fs.BoolVar(&bisect, "bisect", false, "clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles")
-	fs.Float64Var(&weldEps, "weld-eps", authormeshchair.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
+	fs.Float64Var(&weldEps, "weld-tol", authormeshchair.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
 	fs.BoolVar(&flipU, "flip-u", false, "flip mirrored UV.u coordinate as 1 - u")
 	fs.BoolVar(&flipV, "flip-v", false, "flip mirrored UV.v coordinate as 1 - v")
 	fs.Float64Var(&uvOffsetU, "uv-offset-u", 0, "add `offset` to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts)")
-	fs.BoolVar(&recompute, "recompute-normals", false, "recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam")
+	fs.BoolVar(&recompute, "recalc-normals", false, "recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam")
 	fs.BoolVar(&tangents, "recalc-tangents", false, "recompute glTF tangents after mirroring")
 	fs.BoolVar(&world, "world", false, "mirror across the plane in world space, through each part's node transform, instead of in the part's own space")
 	mirrorBonesFlag(fs, &groups)
@@ -108,7 +108,7 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-plane-offset must be a finite number, got %v", planeOffset)
 		}
 		if math.IsNaN(weldEps) || math.IsInf(weldEps, 0) {
-			return clicore.Usagef("-weld-eps must be a finite number, got %v", weldEps)
+			return clicore.Usagef("-weld-tol must be a finite number, got %v", weldEps)
 		}
 		if math.IsNaN(uvOffsetU) || math.IsInf(uvOffsetU, 0) {
 			return clicore.Usagef("-uv-offset-u must be a finite number, got %v", uvOffsetU)
@@ -124,7 +124,7 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-mirror-groups cannot be combined with -audit")
 		}
 		if snap && (bisect || bonesSet || flipU || flipV || uvOffsetU != 0 || recompute || tangents || world) {
-			return clicore.Usagef("-snap moves vertices without mirroring; drop -bisect, -mirror-groups, -flip-u, -flip-v, -uv-offset-u, -recompute-normals, -recalc-tangents and -world")
+			return clicore.Usagef("-snap moves vertices without mirroring; drop -bisect, -mirror-groups, -flip-u, -flip-v, -uv-offset-u, -recalc-normals, -recalc-tangents and -world")
 		}
 		if audit && out != "" {
 			return clicore.Usagef("-o cannot be combined with -audit")

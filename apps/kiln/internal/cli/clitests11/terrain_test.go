@@ -25,7 +25,7 @@ func TestTerrainCLIProceduralAndExports(t *testing.T) {
 	code := cliassetgraph.Run([]string{
 		"terrain",
 		"-preset", "mountains",
-		"-res", "32",
+		"-resolution", "32",
 		"-size", "64x48",
 		"-height", "16",
 		"-seed", "42",
@@ -110,7 +110,7 @@ func TestTerrainCLIProceduralAndExports(t *testing.T) {
 	code = cliassetgraph.Run([]string{
 		"terrain",
 		"-heightmap", heightPath,
-		"-res", "32x32",
+		"-resolution", "32x32",
 		"-size", "64",
 		"-height", "16",
 		"-o", out2,
@@ -141,7 +141,7 @@ func TestTerrainCLIUsageErrors(t *testing.T) {
 		{"missing -o", []string{"terrain"}, clicore.ExitUsage, "-o"},
 		{"bad -o ext", []string{"terrain", "-o", filepath.Join(dir, "t.obj")}, clicore.ExitUsage, ".glb"},
 		{"bad splatmap ext", []string{"terrain", "-o", glbPath, "-splatmap", "s.jpg"}, clicore.ExitUsage, ".png"},
-		{"bad res", []string{"terrain", "-o", glbPath, "-res", "abc"}, clicore.ExitUsage, "-res"},
+		{"bad res", []string{"terrain", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
 		{"bad size", []string{"terrain", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
 		{"positional arg", []string{"terrain", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
 		{"unknown preset", []string{"terrain", "-o", glbPath, "-preset", "mars"}, clicore.ExitFailed, "unknown terrain preset"},
@@ -168,7 +168,7 @@ func TestTerrainCLIThermalAndFlattenFeedTiles(t *testing.T) {
 	heightPath := filepath.Join(dir, "height16.png")
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"terrain", "-preset", "mountains", "-res", "33", "-size", "64", "-height", "20", "-seed", "9",
+		"terrain", "-preset", "mountains", "-resolution", "33", "-size", "64", "-height", "20", "-seed", "9",
 		"-thermal", "40", "-talus", "32", "-flatten", "0,0,6,8", "-flatten-blend", "3",
 		"-height-out", heightPath, "-o", filepath.Join(dir, "t.glb"), "-json",
 	}, nil, &stdout, &stderr)
@@ -224,7 +224,7 @@ func TestTerrainCLIFromASCII(t *testing.T) {
 	run := func(extra ...string) clitexpack.TerrainResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		args := append([]string{"terrain", "-heightmap", asc, "-res", "5x4", "-o", filepath.Join(dir, "valley.glb"), "-json"}, extra...)
+		args := append([]string{"terrain", "-heightmap", asc, "-resolution", "5x4", "-o", filepath.Join(dir, "valley.glb"), "-json"}, extra...)
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("kiln terrain exited %d; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}

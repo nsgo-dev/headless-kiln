@@ -25,7 +25,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("help bake exit %d", code)
 	}
-	for _, flagName := range []string{"-res", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-o", "-device", "-json"} {
+	for _, flagName := range []string{"-resolution", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-o", "-device", "-json"} {
 		if !strings.Contains(stdout, flagName) {
 			t.Errorf("help bake missing %s:\n%s", flagName, stdout)
 		}
@@ -47,7 +47,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	clitest1.DecodeOne(t, stdout, &docBefore)
 
 	// Bake with fast test parameters (low res + samples for speed, deterministic seed).
-	code, stdout, stderr = clitest1.RunCapture(t, "bake", scenePath, "-res", "64", "-texels-per-unit", "4", "-samples", "8", "-bounces", "2", "-seed", "1", "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "bake", scenePath, "-resolution", "64", "-texels-per-unit", "4", "-samples", "8", "-bounces", "2", "-seed", "1", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln bake: exit %d, stderr=%s, stdout=%s", code, stderr, stdout)
 	}
@@ -82,7 +82,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	}
 
 	// Determinism: second run writes byte-identical files.
-	code, _, stderr = clitest1.RunCapture(t, "bake", scenePath, "-res", "64", "-texels-per-unit", "4", "-samples", "8", "-bounces", "2", "-seed", "1")
+	code, _, stderr = clitest1.RunCapture(t, "bake", scenePath, "-resolution", "64", "-texels-per-unit", "4", "-samples", "8", "-bounces", "2", "-seed", "1")
 	if code != clicore.ExitOK {
 		t.Fatalf("second bake: exit %d, stderr=%s", code, stderr)
 	}
@@ -142,7 +142,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	if err := os.WriteFile(sceneNoProbe, []byte(clitest1.BakeRoomScene), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr = clitest1.RunCapture(t, "bake", sceneNoProbe, "-res", "64", "-texels-per-unit", "4", "-samples", "4", "-no-probes", "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "bake", sceneNoProbe, "-resolution", "64", "-texels-per-unit", "4", "-samples", "4", "-no-probes", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("bake -no-probes: exit %d, stderr=%s", code, stderr)
 	}
@@ -245,7 +245,7 @@ layers:
 	}
 	imgBefore := clitest1.ReadPNG(t, outBefore)
 
-	code, _, stderr = clitest1.RunCapture(t, "bake", scenePath, "-res", "64", "-texels-per-unit", "4", "-samples", "16", "-bounces", "2", "-seed", "1")
+	code, _, stderr = clitest1.RunCapture(t, "bake", scenePath, "-resolution", "64", "-texels-per-unit", "4", "-samples", "16", "-bounces", "2", "-seed", "1")
 	if code != clicore.ExitOK {
 		t.Fatalf("bake emissive: %s", stderr)
 	}

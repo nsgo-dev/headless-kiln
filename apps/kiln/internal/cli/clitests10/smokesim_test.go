@@ -142,7 +142,7 @@ func TestSmokesimUsageErrors(t *testing.T) {
 		{[]string{"smokesim", "-o", out, "-emitter", "cone"}, "unknown shape"},
 		{[]string{"smokesim", "-o", out, "-emitter", "mesh:"}, "needs a file"},
 		{[]string{"smokesim", "-o", out, "-domain", "1,0,1"}, "-domain"},
-		{[]string{"smokesim", "-o", out, "-res", "512"}, "resolution"},
+		{[]string{"smokesim", "-o", out, "-resolution", "512"}, "resolution"},
 		{[]string{"smokesim", "-o", out, "-buoyancy-heat", "NaN"}, "buoyancy"},
 		{[]string{"smokesim", "-o", out, "-loop-frames", "2"}, "needs -loop"},
 		{[]string{"smokesim", "-o", out, "-loop", "-frames", "4", "-loop-frames", "5"}, "-loop-frames"},

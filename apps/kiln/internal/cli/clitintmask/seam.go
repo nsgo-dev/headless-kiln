@@ -45,7 +45,7 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out             string
 		all             bool
 		weldEps         float64
-		keepUVSeams     bool
+		ignoreSeams     bool
 		clean           bool
 		fillHoles       bool
 		maxHoleEdges    int
@@ -58,13 +58,13 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-repaired.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.BoolVar(&all, "all", false, "run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals")
-	fs.Float64Var(&weldEps, "weld", -1, "weld vertices within `eps` (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set)")
-	fs.BoolVar(&keepUVSeams, "keep-uv-seams", false, "with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match")
+	fs.BoolVar(&all, "all", false, "run full game-mesh cleanup: weld, clean, fill-holes, fix-winding and weighted-normals")
+	fs.Float64Var(&weldEps, "weld-tol", -1, "weld vertices within `metres` using spatial hashing (0 welds exact duplicates; negative disables unless -all is set)")
+	fs.BoolVar(&ignoreSeams, "ignore-seams", true, "with -weld-tol, merge vertices across UV seams; false merges only vertices whose UVs also match")
 	fs.BoolVar(&clean, "clean", false, "remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices")
 	fs.BoolVar(&fillHoles, "fill-holes", false, "detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan")
 	fs.IntVar(&maxHoleEdges, "max-hole-edges", authormeshchair.DefaultSeamMaxHoleEdges, "maximum boundary edge count `N` for a hole loop to be filled by -fill-holes")
-	fs.BoolVar(&recalcNormals, "recalc-normals", false, "propagate consistent winding per connected shell and flip closed shells to point strictly outward")
+	fs.BoolVar(&recalcNormals, "fix-winding", false, "propagate consistent winding per connected shell, flip closed shells to point strictly outward and recompute smooth normals (left to -weighted-normals when it is set)")
 	fs.BoolVar(&weightedNormals, "weighted-normals", false, "compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle")
 	fs.Float64Var(&hardAngleDeg, "hard-angle", authormeshchair.DefaultSeamHardAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which -weighted-normals splits sharp edges")
 	fs.StringVar(&weightModeStr, "weight-mode", string(authormeshchair.SeamWeightArea), "face weighting `mode` for -weighted-normals: area, angle or combined")
@@ -77,12 +77,12 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		weldFlagSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "weld" {
+			if f.Name == "weld-tol" {
 				weldFlagSet = true
 			}
 		})
 		if weldFlagSet && (math.IsNaN(weldEps) || math.IsInf(weldEps, 0) || weldEps < 0) {
-			return clicore.Usagef("-weld must be non-negative, got %v", weldEps)
+			return clicore.Usagef("-weld-tol must be non-negative, got %v", weldEps)
 		}
 		if maxHoleEdges < 3 {
 			return clicore.Usagef("-max-hole-edges must be at least 3, got %d", maxHoleEdges)
@@ -109,7 +109,7 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		doWeightedNormals := weightedNormals || all
 
 		if !doWeld && !doClean && !doFillHoles && !doRecalcNormals && !doWeightedNormals {
-			return clicore.Usagef("seam needs -all or at least one operation (-weld, -clean, -fill-holes, -recalc-normals, -weighted-normals)")
+			return clicore.Usagef("seam needs -all or at least one operation (-weld-tol, -clean, -fill-holes, -fix-winding, -weighted-normals)")
 		}
 
 		inPath := args[0]
@@ -143,7 +143,7 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rep, err := authorseamrepair.RepairBuiltSeams(sc.Built, authormeshchair.SeamRepairOptions{
 			Weld:            doWeld,
 			WeldEpsilon:     effectiveWeldEps,
-			KeepUVSeams:     keepUVSeams,
+			KeepUVSeams:     !ignoreSeams,
 			Clean:           doClean,
 			FillHoles:       doFillHoles,
 			MaxHoleEdges:    maxHoleEdges,

@@ -42,8 +42,8 @@ func TestMeshDecimateCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"meshdecimate", inPath,
 		"-ratio", "0.5",
-		"-preserve-borders",
-		"-recompute-normals",
+		"-pin-boundaries",
+		"-recalc-normals",
 		"-json",
 		"-o", outLOD1,
 	}, nil, &stdout, &stderr); code != ExitOK {

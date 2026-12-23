@@ -97,7 +97,7 @@ func TestMeshJitterCLIOperations(t *testing.T) {
 		"-frequency", "2.5",
 		"-seed", "17",
 		"-lock-base",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {

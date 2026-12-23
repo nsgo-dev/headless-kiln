@@ -182,7 +182,7 @@ func TestWeldCLI(t *testing.T) {
 		}
 	}
 
-	// 3. Usage errors: missing -o and invalid -dist.
+	// 3. Usage errors: missing -o and invalid -weld-tol.
 	{
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{"weld", smoothIn}, strings.NewReader(""), &stdout, &stderr)
@@ -192,7 +192,7 @@ func TestWeldCLI(t *testing.T) {
 	}
 	{
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"weld", smoothIn, "-o", filepath.Join(dir, "x.glb"), "-dist", "0"}, strings.NewReader(""), &stdout, &stderr)
+		code := Run([]string{"weld", smoothIn, "-o", filepath.Join(dir, "x.glb"), "-weld-tol", "0"}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitUsage {
 			t.Fatalf("dist=0 exit code = %d, want %d", code, ExitUsage)
 		}
@@ -213,7 +213,7 @@ func TestWeldCLIKeepDegenerates(t *testing.T) {
 	m.Indices = []uint32{0, 1, 2, 3, 4, 5}
 	mwldExportMeshGLB(t, in, m)
 	for _, keep := range []bool{false, true} {
-		args := []string{"weld", in, "-dist", "0.01", "-normal-deg", "180", "-ignore-uv", "-recalc-tangents=false", "-o", filepath.Join(dir, "out.glb"), "-json"}
+		args := []string{"weld", in, "-weld-tol", "0.01", "-normal-deg", "180", "-ignore-uv", "-recalc-tangents=false", "-o", filepath.Join(dir, "out.glb"), "-json"}
 		if keep {
 			args = append(args, "-keep-degenerates")
 		}

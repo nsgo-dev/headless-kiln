@@ -35,8 +35,8 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&weightMode, "weight", defaults.WeightMode, "triangle tangent weighting `mode`: angle (MikkTSpace), area, or uniform")
 	fs.BoolVar(&flipHandedness, "flip-handedness", defaults.FlipHandedness, "negate tangent handedness w (+1 <-> -1) for opposite bitangent sign conventions")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth angle-weighted vertex normals before tangent generation")
-	fs.IntVar(&uvChannel, "uv-channel", defaults.UVChannel, "UV attribute `channel` to derive tangents from (0 or 1)")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth angle-weighted vertex normals before tangent generation")
+	fs.IntVar(&uvChannel, "channel", defaults.UVChannel, "UV attribute `channel` to derive tangents from (0 or 1)")
 	fs.BoolVar(&overwrite, "overwrite", defaults.Overwrite, "recompute tangents on submeshes that already have them (false keeps the input's tangents)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -57,7 +57,7 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-weight must be angle, area, or uniform, got %q", weightMode)
 		}
 		if uvChannel != 0 && uvChannel != 1 {
-			return clikit.Usagef("-uv-channel must be 0 or 1, got %d", uvChannel)
+			return clikit.Usagef("-channel must be 0 or 1, got %d", uvChannel)
 		}
 
 		opts := authormeshtelevision.DefaultMeshTangentOptions()

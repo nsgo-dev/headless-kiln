@@ -115,7 +115,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(sceneclothproxy.ClothPresets(), ", "), sceneclothproxy.DefaultClothPreset))
 	fs.StringVar(&sizeStr, "size", "", "cloth sheet `W,H` in metres for built-in presets (empty uses preset default)")
-	fs.StringVar(&resStr, "res", fmt.Sprintf("%d,%d", sceneclothproxy.DefaultClothResX, sceneclothproxy.DefaultClothResY), fmt.Sprintf("grid subdivisions `NX,NY` (%d-%d per axis) for built-in presets", sceneclothproxy.MinClothRes, sceneclothproxy.MaxClothRes))
+	fs.StringVar(&resStr, "resolution", fmt.Sprintf("%d,%d", sceneclothproxy.DefaultClothResX, sceneclothproxy.DefaultClothResY), fmt.Sprintf("grid subdivisions `NX,NY` (%d-%d per axis) for built-in presets", sceneclothproxy.MinClothRes, sceneclothproxy.MaxClothRes))
 	fs.StringVar(&colorHex, "color", "", "double-sided PBR base color `#rrggbb` (empty uses preset default or input material)")
 	fs.Float64Var(&stiffness, "stiffness", sceneclothproxy.DefaultClothStiffness, "PBD constraint `stiffness` in [0, 1]")
 	fs.Float64Var(&damping, "damping", sceneclothproxy.DefaultClothDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", sceneclothproxy.MinClothDamping, sceneclothproxy.MaxClothDamping))
@@ -319,7 +319,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 
 		resX, resY, err := parseClothPairInt(resStr)
 		if err != nil {
-			return clicore.Usagef("-res: %v", err)
+			return clicore.Usagef("-resolution: %v", err)
 		}
 		var sizeW, sizeH float64
 		if strings.TrimSpace(sizeStr) != "" {

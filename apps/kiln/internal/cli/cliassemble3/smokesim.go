@@ -58,7 +58,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	)
 	fs.StringVar(&out, "o", "", "output sprite sheet `.png`; the atlas JSON, import sidecar and any _normal.png and _motion.png are written beside it (required)")
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "atlas JSON `format`: texturepacker (JSON Hash with an Aseprite frame tag, which NSGo Game's sprite.LoadAtlas reads) or kiln")
-	fs.IntVar(&res, "res", 64, fmt.Sprintf("simulation cells along the domain's longest side (8-%d)", smokesim.MaxRes))
+	fs.IntVar(&res, "resolution", 64, fmt.Sprintf("simulation cells along the domain's longest side (8-%d)", smokesim.MaxRes))
 	fs.StringVar(&domainStr, "domain", "1,2,1", "domain size `x,y,z` in metres; y is up and the emitter sits on its floor")
 	fs.IntVar(&frames, "frames", 32, "frames to bake (1-1024)")
 	fs.IntVar(&fps, "fps", 24, "frame rate; the simulation steps 1/fps/substeps seconds at a time, fps*substeps at most 240")

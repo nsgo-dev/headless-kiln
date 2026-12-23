@@ -95,7 +95,7 @@ func TestMeshAlignCLIOperations(t *testing.T) {
 		"-mode", "nearest",
 		"-texel-size", "256",
 		"-ground",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {

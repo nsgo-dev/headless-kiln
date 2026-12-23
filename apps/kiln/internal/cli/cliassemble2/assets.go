@@ -40,7 +40,7 @@ func defineAssets(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&limit, "limit", 10, "search results `N` to list, 1-100")
 	fs.BoolVar(&refresh, "refresh", false, "ignore cached search and metadata responses (cached for 24 hours under <user cache dir>/kiln/assets)")
 	fs.StringVar(&out, "o", "", "get: asset `dir` (default assets/<source>-<id>); thumb: PNG file (default out/<source>-<id>.png)")
-	fs.StringVar(&res, "res", "1k", "texture and HDRI `resolution`: 1k, 2k or 4k")
+	fs.StringVar(&res, "resolution", "1k", "texture and HDRI `resolution`: 1k, 2k or 4k")
 	fs.StringVar(&format, "format", "glb", "model `format`: glb converts the download through kiln's model loader, gltf keeps the source's own files")
 	fs.Int64Var(&maxMB, "max-mb", assets.DefaultMaxBytes>>20, "largest download in `MiB`, also for what archives expand to")
 	fs.BoolVar(&openPage, "open", false, "key set: open the key page in the browser without asking")
@@ -121,7 +121,7 @@ func defineAssets(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			res = strings.ToLower(res)
 			if res != "1k" && res != "2k" && res != "4k" {
-				return clicore.Usagef("-res must be 1k, 2k or 4k, got %q", res)
+				return clicore.Usagef("-resolution must be 1k, 2k or 4k, got %q", res)
 			}
 			if format != "glb" && format != "gltf" {
 				return clicore.Usagef("-format must be glb or gltf, got %q", format)

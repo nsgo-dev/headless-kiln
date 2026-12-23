@@ -37,7 +37,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		dedupVerts      bool
 		posEps          float64
 		stripDegen      bool
-		stripUV2        bool
+		stripUV1        bool
 		stripColors     bool
 		stripTangents   bool
 		cacheOpt        bool
@@ -56,7 +56,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&dedupVerts, "dedup-verts", true, "weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon")
 	fs.Float64Var(&posEps, "pos-eps", authorglb.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
 	fs.BoolVar(&stripDegen, "strip-degen", true, "remove zero-area and index-degenerate triangles and unreferenced vertices")
-	fs.BoolVar(&stripUV2, "strip-uv2", false, "strip secondary UV channel (TEXCOORD_1)")
+	fs.BoolVar(&stripUV1, "strip-uv1", false, "strip secondary UV channel (TEXCOORD_1)")
 	fs.BoolVar(&stripColors, "strip-colors", false, "strip vertex color attributes (COLOR_0)")
 	fs.BoolVar(&stripTangents, "strip-tangents", false, "strip vertex tangent attributes (TANGENT)")
 	fs.BoolVar(&cacheOpt, "cache-opt", true, "reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality")
@@ -118,7 +118,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			var geometry []string
 			fs.Visit(func(f *flag.Flag) {
 				switch f.Name {
-				case "merge-by-material", "dedup-verts", "pos-eps", "strip-degen", "strip-uv2", "strip-colors", "strip-tangents", "cache-opt", "max-verts", "max-draw-calls", "max-joints":
+				case "merge-by-material", "dedup-verts", "pos-eps", "strip-degen", "strip-uv1", "strip-colors", "strip-tangents", "cache-opt", "max-verts", "max-draw-calls", "max-joints":
 					geometry = append(geometry, "-"+f.Name)
 				}
 			})
@@ -192,7 +192,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			PosEps:            posEps,
 			StripDegen:        stripDegen,
 			AreaEps:           authorglb.DefaultGLBOptAreaEps,
-			StripUV2:          stripUV2,
+			StripUV2:          stripUV1,
 			StripColors:       stripColors,
 			StripTangents:     stripTangents,
 			CacheOpt:          cacheOpt,

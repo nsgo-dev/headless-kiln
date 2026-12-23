@@ -63,7 +63,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		device      string
 		asJSON      bool
 	)
-	fsFlags.IntVar(&res, "res", 512, "lightmap atlas resolution in `texels`")
+	fsFlags.IntVar(&res, "resolution", 512, "lightmap atlas resolution in `texels`")
 	fsFlags.Float64Var(&tpu, "texels-per-unit", 8, "lightmap texels per world unit `N`")
 	fsFlags.IntVar(&samples, "samples", 64, "path-tracing samples per texel `N`")
 	fsFlags.IntVar(&bounces, "bounces", 2, "indirect light bounces `N` (0 for direct static light only)")
@@ -82,7 +82,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("bake takes one scene file, got %d arguments", len(args))
 		}
 		if res <= 0 {
-			return clicore.Usagef("-res must be positive, got %d", res)
+			return clicore.Usagef("-resolution must be positive, got %d", res)
 		}
 		if tpu <= 0 {
 			return clicore.Usagef("-texels-per-unit must be positive, got %v", tpu)

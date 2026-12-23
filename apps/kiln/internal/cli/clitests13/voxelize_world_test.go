@@ -160,7 +160,7 @@ func TestVoxelizeWorldMesh(t *testing.T) {
 	var runs [2][]byte
 	for i := range runs {
 		out := filepath.Join(dir, "corner"+string(rune('a'+i))+".voxel.yaml")
-		rep := runWorld(t, in, "-res", "12", "-palette", "4", "-chunk-size", "8", "-o", out)
+		rep := runWorld(t, in, "-resolution", "12", "-palette", "4", "-chunk-size", "8", "-o", out)
 		r := rep.World
 		if rep.VoxelizeReport == nil || r.Voxels != rep.VoxelCount || r.Size != rep.GridDims || r.VoxelSize != float32(rep.VoxelSize) || r.Chunks < 2 || rep.Bytes == 0 {
 			t.Fatalf("result %+v, world %+v", rep, r)
@@ -194,7 +194,7 @@ func TestVoxelizeWorldMesh(t *testing.T) {
 	for _, args := range [][]string{
 		{in, "-chunk-size", "8", "-o", filepath.Join(dir, "x.glb")},
 		{in, "-material-by", "kind", "-o", filepath.Join(dir, "x.vox")},
-		{vox, "-res", "8", "-o", world},
+		{vox, "-resolution", "8", "-o", world},
 		{in, "-baked-ao", "-o", world},
 		{in, "-chunk-size", "12", "-o", world},
 		{in, "-material-by", "shade", "-o", world},

@@ -21,7 +21,7 @@ func TestTerrainCLINoiseControls(t *testing.T) {
 		return code, stdout.String(), stderr.String()
 	}
 
-	code, out, errOut := run("terrain", "-preset", "plateau", "-res", "33", "-seed", "5",
+	code, out, errOut := run("terrain", "-preset", "plateau", "-resolution", "33", "-seed", "5",
 		"-noise", "hetero", "-warp", "0.4", "-terraces", "4", "-falloff", "square", "-falloff-width", "0.25",
 		"-o", filepath.Join(dir, "t.glb"), "-json")
 	if code != clicore.ExitOK {
@@ -40,7 +40,7 @@ func TestTerrainCLINoiseControls(t *testing.T) {
 	}
 
 	// Without the flags the preset keeps its own choices and the report carries no noise block.
-	code, out, _ = run("terrain", "-preset", "canyon", "-res", "17", "-o", filepath.Join(dir, "c.glb"), "-json")
+	code, out, _ = run("terrain", "-preset", "canyon", "-resolution", "17", "-o", filepath.Join(dir, "c.glb"), "-json")
 	if code != clicore.ExitOK || strings.Contains(out, `"noise"`) {
 		t.Fatalf("default terrain reported noise controls (exit %d): %s", code, out)
 	}
@@ -65,7 +65,7 @@ func TestTerrainCLINoiseControls(t *testing.T) {
 		{[]string{"-falloff", "diamond"}, "falloff"},
 		{[]string{"-falloff", "radial", "-falloff-width", "1.5"}, "falloff width"},
 	} {
-		args := append([]string{"terrain", "-res", "9", "-o", filepath.Join(dir, "bad.glb")}, tc.args...)
+		args := append([]string{"terrain", "-resolution", "9", "-o", filepath.Join(dir, "bad.glb")}, tc.args...)
 		if code, _, errOut := run(args...); code == clicore.ExitOK || !strings.Contains(errOut, tc.want) {
 			t.Fatalf("%v: exit %d, stderr %q, want %q", tc.args, code, errOut, tc.want)
 		}

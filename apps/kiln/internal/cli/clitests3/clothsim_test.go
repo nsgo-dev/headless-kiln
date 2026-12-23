@@ -81,7 +81,7 @@ func TestClothSimCLIStaticDrapeAndCollide(t *testing.T) {
 		"clothsim",
 		"-preset", "drape",
 		"-size", "1.6,1.6",
-		"-res", "12,12",
+		"-resolution", "12,12",
 		"-collide", boxPath,
 		"-floor-y", "0",
 		"-thickness", "0.015",
@@ -117,7 +117,7 @@ func TestClothSimCLIAnimatedFlagAndVATPipeline(t *testing.T) {
 	code := cliassetgraph.Run([]string{
 		"clothsim",
 		"-preset", "flag",
-		"-res", "8,6",
+		"-resolution", "8,6",
 		"-wind", "5,0,0.3",
 		"-turbulence", "0.4",
 		"-seed", "7",
@@ -167,7 +167,7 @@ func TestClothSimCLIInputMeshAndUsageErrors(t *testing.T) {
 
 	// Generate a base cloth mesh first.
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"clothsim", "-preset", "banner", "-res", "6,6", "-frames", "1", "-gravity", "0", "-o", basePath}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"clothsim", "-preset", "banner", "-resolution", "6,6", "-frames", "1", "-gravity", "0", "-o", basePath}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("base clothsim exit %d: %s", code, stderr.String())
 	}
 
@@ -191,7 +191,7 @@ func TestClothSimCLIInputMeshAndUsageErrors(t *testing.T) {
 		{"clothsim", "-o", filepath.Join(dir, "out.obj")},
 		{"clothsim", "-loop", "-o", filepath.Join(dir, "out.glb")},
 		{"clothsim", basePath, "-preset", "flag", "-o", filepath.Join(dir, "out.glb")},
-		{"clothsim", "-res", "bad", "-o", filepath.Join(dir, "out.glb")},
+		{"clothsim", "-resolution", "bad", "-o", filepath.Join(dir, "out.glb")},
 		{"clothsim", "-wind", "1,2", "-o", filepath.Join(dir, "out.glb")},
 	} {
 		stdout.Reset()

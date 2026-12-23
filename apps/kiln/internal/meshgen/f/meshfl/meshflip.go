@@ -34,7 +34,7 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&mode, "mode", string(authormeshglobe.MeshFlipModeOutward), "orientation `mode`: outward, inward or flip")
 	fs.Float64Var(&weldTol, "weld-tol", authormeshglobe.DefaultMeshFlipWeldTol, "spatial weld tolerance in `metres` for connected-shell adjacency (> 0)")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recalculate angle-weighted smooth/creased vertex normals after winding orientation")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", false, "recalculate angle-weighted smooth/creased vertex normals after winding orientation")
 	fs.Float64Var(&creaseDeg, "crease-deg", authormeshglobe.DefaultMeshFlipCreaseDeg, "crease angle threshold in `degrees` [0..180] for normal recomputation")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

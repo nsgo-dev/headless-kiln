@@ -49,7 +49,7 @@ func readTexvolumeMeta(t *testing.T, path string) (clitintmask.TexvolumeMeta, []
 func TestTexvolumeNubis(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "clouds")
-	doc := runTexvolume(t, "-res", "32", "-frequency", "4", "-octaves", "2", "-seed", "5", "-o", out, "-weather", filepath.Join(dir, "weather.png"), "-weather-size", "32")
+	doc := runTexvolume(t, "-resolution", "32", "-frequency", "4", "-octaves", "2", "-seed", "5", "-o", out, "-weather", filepath.Join(dir, "weather.png"), "-weather-size", "32")
 	if !doc.OK || len(doc.Files) != 3 || doc.Weather == "" {
 		t.Fatalf("doc %+v", doc)
 	}
@@ -138,9 +138,9 @@ func TestTexvolumeNubis(t *testing.T) {
 
 	// The same seed gives the same bytes and another seed other noise.
 	out2 := filepath.Join(dir, "again")
-	runTexvolume(t, "-res", "32", "-frequency", "4", "-octaves", "2", "-seed", "5", "-o", out2)
+	runTexvolume(t, "-resolution", "32", "-frequency", "4", "-octaves", "2", "-seed", "5", "-o", out2)
 	out3 := filepath.Join(dir, "other")
-	runTexvolume(t, "-res", "32", "-frequency", "4", "-octaves", "2", "-seed", "6", "-o", out3)
+	runTexvolume(t, "-resolution", "32", "-frequency", "4", "-octaves", "2", "-seed", "6", "-o", out3)
 	for _, f := range []string{"shape.png", "detail.png", "curl.png"} {
 		a, _ := os.ReadFile(filepath.Join(out, f))
 		b, _ := os.ReadFile(filepath.Join(out2, f))
@@ -153,7 +153,7 @@ func TestTexvolumeNubis(t *testing.T) {
 
 func TestTexvolumeRawAndChannels(t *testing.T) {
 	dir := t.TempDir()
-	doc := runTexvolume(t, "-type", "worley", "-channels", "2", "-res", "16x16x8", "-frequency", "2", "-format", "raw-float", "-o", dir)
+	doc := runTexvolume(t, "-type", "worley", "-channels", "2", "-resolution", "16x16x8", "-frequency", "2", "-format", "raw-float", "-o", dir)
 	meta, _ := readTexvolumeMeta(t, doc.Meta)
 	tex := meta.Textures[0]
 	if tex.File != "worley.raw" || len(tex.Channels) != 2 || tex.Channels[1].Frequency != 4 || tex.Atlas != nil {
@@ -172,7 +172,7 @@ func TestTexvolumeRawAndChannels(t *testing.T) {
 		t.Fatalf("raw voxel 37 G = %v, want %v", got, g[37])
 	}
 
-	doc = runTexvolume(t, "-type", "curl", "-res", "32x32x1", "-format", "raw-half", "-o", filepath.Join(dir, "curl"))
+	doc = runTexvolume(t, "-type", "curl", "-resolution", "32x32x1", "-format", "raw-half", "-o", filepath.Join(dir, "curl"))
 	meta, _ = readTexvolumeMeta(t, doc.Meta)
 	if tex := meta.Textures[0]; tex.File != "curl-half.raw" || tex.Encoding.Type != "float16" || len(tex.Channels) != 3 {
 		t.Fatalf("curl %+v", tex)
@@ -245,10 +245,10 @@ func TestTexvolumeUsage(t *testing.T) {
 		{"-type", "worley", "-channels", "5"},
 		{"-type", "fog"},
 		{"-format", "dds"},
-		{"-res", "2"},
-		{"-res", "16x16"},
-		{"-res", "8"},
-		{"-type", "worley", "-res", "16", "-frequency", "9"},
+		{"-resolution", "2"},
+		{"-resolution", "16x16"},
+		{"-resolution", "8"},
+		{"-type", "worley", "-resolution", "16", "-frequency", "9"},
 		{"-octaves", "9"},
 		{"-weather", "w.exr"},
 	} {

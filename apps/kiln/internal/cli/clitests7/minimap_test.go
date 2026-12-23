@@ -21,7 +21,7 @@ func TestMinimapCLIGLBAllStylesAndOutputs(t *testing.T) {
 	dir := t.TempDir()
 	// Build a deterministic terrain .glb with slopes and elevation variation.
 	terrainGLB := filepath.Join(dir, "level.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "20", "-height", "6", "-res", "24", "-seed", "7", "-o", terrainGLB); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "20", "-height", "6", "-resolution", "24", "-seed", "7", "-o", terrainGLB); code != clicore.ExitOK {
 		t.Fatalf("terrain generation failed (%d): %s", code, stderr)
 	}
 

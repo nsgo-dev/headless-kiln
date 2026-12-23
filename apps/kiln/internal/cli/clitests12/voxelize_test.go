@@ -35,7 +35,7 @@ func TestCLIVoxelize_EndToEndAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
 		"voxelize", inPath,
-		"-res", "12",
+		"-resolution", "12",
 		"-solid",
 		"-greedy",
 		"-palette", "8",
@@ -99,7 +99,7 @@ func TestCLIVoxelize_GreedyVsNonGreedyFlag(t *testing.T) {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
 		out := filepath.Join(dir, name+".glb")
-		code := cliassetgraph.Run([]string{"voxelize", inPath, "-res", "10", "-greedy=" + greedy, "-o", out, "-json"}, nil, &stdout, &stderr)
+		code := cliassetgraph.Run([]string{"voxelize", inPath, "-resolution", "10", "-greedy=" + greedy, "-o", out, "-json"}, nil, &stdout, &stderr)
 		if code != clicore.ExitOK {
 			t.Fatalf("greedy=%s failed (code %d): %s", greedy, code, stderr.String())
 		}
@@ -124,7 +124,7 @@ func TestCLIVoxelize_TextOutputAndUsageErrors(t *testing.T) {
 	clitest2.WriteHitboxTestBoxesGLB(t, inPath, [][6]float32{{0, 0, 0, 1, 1, 1}})
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"voxelize", inPath, "-res", "8", "-o", outPath}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"voxelize", inPath, "-resolution", "8", "-o", outPath}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("text mode failed (code %d): %s", code, stderr.String())
 	}
@@ -134,7 +134,7 @@ func TestCLIVoxelize_TextOutputAndUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"voxelize"},
-		{"voxelize", inPath, "-res", "1"},
+		{"voxelize", inPath, "-resolution", "1"},
 		{"voxelize", inPath, "-palette", "-1"},
 		{"voxelize", inPath, "-o", filepath.Join(dir, "bad.obj")},
 	}
@@ -201,7 +201,7 @@ func TestCLIVoxelize_KeepMaterialsBevelAndVoxelSize(t *testing.T) {
 
 	// A solid 4x4x4 block hull keeps only the 96 outer faces of its 64 voxels.
 	out := filepath.Join(dir, "cube-blocks.glb")
-	doc := run(cubePath, "-keep-materials", "-res", "4", "-bevel", "0.05", "-o", out)
+	doc := run(cubePath, "-keep-materials", "-resolution", "4", "-bevel", "0.05", "-o", out)
 	if b := doc.Blocks; b == nil || doc.VoxelizeReport != nil || b.GridX != 4 || b.GridY != 4 || b.GridZ != 4 || math.Abs(b.VoxelSize-0.25) > 1e-9 ||
 		b.VoxelsOccupied != 64 || b.FacesEmitted != 96 || b.InternalFacesCulled != 288 || b.TrianglesAfter != 192 || !b.Solid || !b.KeepMaterials || b.Bevel != 0.05 {
 		t.Fatalf("unexpected blocks report: %+v", doc.Blocks)
@@ -243,17 +243,17 @@ func TestCLIVoxelize_KeepMaterialsBevelAndVoxelSize(t *testing.T) {
 	if len(g.Materials) != 2 || g.Materials[0].BaseColorFactor != (math3d.Vec4{X: 1, W: 1}) || g.Materials[1].MetallicFactor != 1 || g.Materials[1].RoughnessFactor != 0.3 {
 		t.Errorf("materials = %+v, want the red and the steel one", g.Materials)
 	}
-	doc = run(pairPath, "-keep-materials", "-res", "8", "-o", filepath.Join(dir, "pair.vox"))
+	doc = run(pairPath, "-keep-materials", "-resolution", "8", "-o", filepath.Join(dir, "pair.vox"))
 	if doc.Vox == nil || doc.Vox.Voxels != 128 || doc.Vox.Palette != 2 || doc.Vox.Size != [3]int{8, 4, 4} {
 		t.Fatalf("unexpected .vox report: %+v", doc.Vox)
 	}
-	doc = run(pairPath, "-keep-materials", "-res", "8", "-material-by", "kind", "-o", filepath.Join(dir, "pair.voxel.yaml"))
+	doc = run(pairPath, "-keep-materials", "-resolution", "8", "-material-by", "kind", "-o", filepath.Join(dir, "pair.voxel.yaml"))
 	if doc.Blocks == nil || doc.World == nil || doc.World.Voxels != 128 || len(doc.World.Blocks) != 2 {
 		t.Fatalf("unexpected world report: blocks %+v world %+v", doc.Blocks, doc.World)
 	}
 
 	// -voxel-size sets the cell of the sampled-colour voxels too, overriding -res; a hollow cube keeps 56 of its 64 voxels.
-	doc = run(cubePath, "-voxel-size", "0.25", "-solid=false", "-res", "16", "-o", filepath.Join(dir, "shell.glb"))
+	doc = run(cubePath, "-voxel-size", "0.25", "-solid=false", "-resolution", "16", "-o", filepath.Join(dir, "shell.glb"))
 	if r := doc.VoxelizeReport; r == nil || r.GridDims != [3]int{4, 4, 4} || r.VoxelSize != 0.25 || r.VoxelCount != 56 || r.Resolution != 4 {
 		t.Fatalf("unexpected -voxel-size report: %+v", doc.VoxelizeReport)
 	}

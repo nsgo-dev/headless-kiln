@@ -74,7 +74,7 @@ func TestSeamCLIAllAndJSON(t *testing.T) {
 	clitest2.WriteTransformedTestGLB(t, inPath, "cube", makeCLIMessyOpenCube(), math3d.TransformIdentity())
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"seam", inPath, "-o", outPath, "-all", "-weld", "0.001", "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"seam", inPath, "-o", outPath, "-all", "-weld-tol", "0.001", "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln seam -all exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -126,10 +126,10 @@ func TestSeamCLITextAndWeightedNormals(t *testing.T) {
 	code := cliassetgraph.Run([]string{
 		"seam", inPath,
 		"-o", outPath,
-		"-weld", "0.001",
+		"-weld-tol", "0.001",
 		"-clean",
 		"-fill-holes",
-		"-recalc-normals",
+		"-fix-winding",
 		"-weighted-normals",
 		"-weight-mode", "combined",
 		"-weight-power", "2",

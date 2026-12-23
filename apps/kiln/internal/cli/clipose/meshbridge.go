@@ -41,7 +41,7 @@ func mbrgDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&smooth, "smooth", defaults.Smooth, "cubic Hermite / bulge profile `smooth` factor in [-1, 1] (> 0 curves outward, < 0 pinches inward)")
 	fs.IntVar(&twist, "twist", defaults.Twist, "integer vertex `twist` offset around Loop B")
 	fs.BoolVar(&allPairs, "all-pairs", defaults.AllPairs, "greedily bridge all mutually closest open boundary loop pairs instead of only the closest pair")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth area-weighted normals on the bridged geometry")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth area-weighted normals on the bridged geometry")
 	fs.BoolVar(&merge, "merge", defaults.Merge, "weld each loop pair onto one shared ring instead of adding faces (loops need equal vertex counts)")
 	fs.Float64Var(&mergeFactor, "merge-factor", defaults.MergeFactor, "merged ring position `factor` in [0, 1] from Loop A to Loop B")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")

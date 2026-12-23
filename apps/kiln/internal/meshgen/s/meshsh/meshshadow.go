@@ -41,7 +41,7 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&ratio, "ratio", defaults.Ratio, "target fraction of welded triangles to retain in (0, 1]")
 	fs.IntVar(&targetTris, "target-tris", defaults.TargetTris, "explicit target triangle `count` (>= 0; overrides -ratio when > 0)")
 	fs.IntVar(&minTris, "min-tris", defaults.MinTris, "minimum triangle `count` preserved during decimation (>= 1)")
-	fs.Float64Var(&weld, "weld", defaults.WeldEpsilon, "spatial vertex weld radius in `meters` (>= 0)")
+	fs.Float64Var(&weld, "weld-tol", defaults.WeldEpsilon, "spatial vertex weld radius in `meters` (>= 0)")
 	fs.Float64Var(&bias, "bias", defaults.Bias, "inward normal shadow `bias` in [-0.5, 0.5] (positive shrinks inward)")
 	fs.IntVar(&minPartTris, "min-part-tris", defaults.MinPartTris, "drop loose connected parts with fewer than this many `triangles` (>= 0)")
 	fs.StringVar(&material, "material", defaults.MaterialName, "single matte material `name` for the shadow proxy")
@@ -65,7 +65,7 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-min-tris must be >= 1, got %d", minTris)
 		}
 		if math.IsNaN(weld) || math.IsInf(weld, 0) || weld < 0 {
-			return clikit.Usagef("-weld must be finite and >= 0, got %v", weld)
+			return clikit.Usagef("-weld-tol must be finite and >= 0, got %v", weld)
 		}
 		if math.IsNaN(bias) || math.IsInf(bias, 0) || bias < -0.5 || bias > 0.5 {
 			return clikit.Usagef("-bias must be in [-0.5, 0.5], got %v", bias)

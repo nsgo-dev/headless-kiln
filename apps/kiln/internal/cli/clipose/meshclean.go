@@ -55,10 +55,10 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		asJSON               bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
-	fs.Float64Var(&weld, "weld", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
-	fs.Float64Var(&uvEps, "uv-eps", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld")
-	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld")
-	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld distance even across hard edges and UV seams")
+	fs.Float64Var(&weld, "weld-tol", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
+	fs.Float64Var(&uvEps, "uv-eps", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
+	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld-tol")
+	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld-tol distance even across hard edges and UV seams")
 	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false")
 	fs.BoolVar(&removeDuplicates, "remove-duplicates", true, "remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate)")
 	fs.Float64Var(&minArea, "min-area", authornormal.DefaultMeshCleanMinArea, "minimum triangle area in `m^2` kept by -remove-degenerate")
@@ -77,7 +77,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("meshclean takes one input model file, got %d arguments", len(args))
 		}
 		if math.IsNaN(weld) || math.IsInf(weld, 0) || weld < 0 {
-			return clicore.Usagef("-weld must be >= 0, got %v", weld)
+			return clicore.Usagef("-weld-tol must be >= 0, got %v", weld)
 		}
 		if math.IsNaN(uvEps) || math.IsInf(uvEps, 0) || uvEps < 0 {
 			return clicore.Usagef("-uv-eps must be >= 0, got %v", uvEps)

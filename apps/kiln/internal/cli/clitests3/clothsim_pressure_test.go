@@ -37,7 +37,7 @@ func TestClothSimCLIWithoutPressureFlagsIsUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	// The output stem names the mesh node, so both runs write cloth.glb.
 	plain, zero := filepath.Join(dir, "a", "cloth.glb"), filepath.Join(dir, "b", "cloth.glb")
-	base := []string{"-preset", "flag", "-res", "6,4", "-frames", "6", "-wind", "3,0,0.5"}
+	base := []string{"-preset", "flag", "-resolution", "6,4", "-frames", "6", "-wind", "3,0,0.5"}
 	doc := clitest1.RunClothSimJSON(t, append(base, "-o", plain)...)
 	if doc.Stats.Pressure != nil || doc.Stats.InternalSprings != 0 {
 		t.Fatalf("plain clothsim reports pressure: %+v", doc.Stats)

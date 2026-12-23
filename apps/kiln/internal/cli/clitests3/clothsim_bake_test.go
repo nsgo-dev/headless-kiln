@@ -214,11 +214,11 @@ func TestClothSimCLIDevice(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cpu := runClothSimJSON(t, "-preset", "curtain", "-res", "8,8", "-frames", "6", "-device", "cpu", "-o", cpuOut)
+	cpu := runClothSimJSON(t, "-preset", "curtain", "-resolution", "8,8", "-frames", "6", "-device", "cpu", "-o", cpuOut)
 	if cpu.Device != "cpu" || cpu.DeviceFallback != "" {
 		t.Fatalf("-device cpu: device %q, fallback %q", cpu.Device, cpu.DeviceFallback)
 	}
-	auto := runClothSimJSON(t, "-preset", "curtain", "-res", "8,8", "-frames", "6", "-device", "auto", "-o", autoOut)
+	auto := runClothSimJSON(t, "-preset", "curtain", "-resolution", "8,8", "-frames", "6", "-device", "auto", "-o", autoOut)
 	if auto.Device != "cpu" || auto.DeviceFallback == "" {
 		t.Fatalf("-device auto without a GPU: device %q, fallback %q", auto.Device, auto.DeviceFallback)
 	}
@@ -233,7 +233,7 @@ func TestClothSimCLIDevice(t *testing.T) {
 	if !bytes.Equal(a, b) {
 		t.Fatal("-device auto without a GPU wrote other bytes than -device cpu")
 	}
-	wind := runClothSimJSON(t, "-preset", "flag", "-res", "8,8", "-frames", "6", "-wind", "3,0,0", "-device", "auto", "-o", filepath.Join(dir, "wind.glb"))
+	wind := runClothSimJSON(t, "-preset", "flag", "-resolution", "8,8", "-frames", "6", "-wind", "3,0,0", "-device", "auto", "-o", filepath.Join(dir, "wind.glb"))
 	if wind.Device != "cpu" || !strings.Contains(wind.DeviceFallback, "aerodynamic wind") {
 		t.Fatalf("-device auto -wind: device %q, fallback %q", wind.Device, wind.DeviceFallback)
 	}

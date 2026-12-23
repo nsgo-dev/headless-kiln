@@ -163,7 +163,7 @@ func TestBisectCLIUsageErrors(t *testing.T) {
 	}
 }
 
-// TestBisectCLIRecomputeNormals cuts a cube whose normals all point along +X: -recompute-normals gives every face its own flat normal again, since the cube's faces keep their split vertices.
+// TestBisectCLIRecomputeNormals cuts a cube whose normals all point along +X: -recalc-normals gives every face its own flat normal again, since the cube's faces keep their split vertices.
 func TestBisectCLIRecomputeNormals(t *testing.T) {
 	dir := t.TempDir()
 	cube := makeCLIBisectUnitCube()
@@ -177,7 +177,7 @@ func TestBisectCLIRecomputeNormals(t *testing.T) {
 		out := filepath.Join(dir, "out.glb")
 		argv := []string{"bisect", in, "-plane", "y", "-offset", "0.5", "-o", out}
 		if recompute {
-			argv = append(argv, "-recompute-normals")
+			argv = append(argv, "-recalc-normals")
 		}
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(argv, nil, &stdout, &stderr); code != clicore.ExitOK {
@@ -199,9 +199,9 @@ func TestBisectCLIRecomputeNormals(t *testing.T) {
 		return worst
 	}
 	if got := faceAgreement(false); got > 0.5 {
-		t.Fatalf("without -recompute-normals the +X normals should disagree with the faces, worst dot %v", got)
+		t.Fatalf("without -recalc-normals the +X normals should disagree with the faces, worst dot %v", got)
 	}
 	if got := faceAgreement(true); got < 0.999 {
-		t.Fatalf("-recompute-normals left a normal off its face, worst dot %v", got)
+		t.Fatalf("-recalc-normals left a normal off its face, worst dot %v", got)
 	}
 }
