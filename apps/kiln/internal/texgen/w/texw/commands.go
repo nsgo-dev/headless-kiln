@@ -8,7 +8,6 @@ var Generators = []*clikit.Command{
 	TexwallpaperCommand,
 	TexwarningCommand,
 	TexwaterCommand,
-	TexwaternormalCommand,
 	TexwaveCommand,
 	TexwearCommand,
 	TexweldedseamCommand,

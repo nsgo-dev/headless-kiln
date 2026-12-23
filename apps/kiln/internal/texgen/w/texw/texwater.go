@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -12,14 +13,19 @@ import (
 
 var TexwaterCommand = &clikit.Command{
 	Name:    "texwater",
-	Summary: "Synthesize seamless tileable water surface textures, wave heightmaps, and tangent-space normal maps",
+	Summary: "Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps",
 	Define:  twtrDefine,
 }
 
 type twtrResult struct {
 	clikit.Result
-	mediatexwear.TexWaterReport
+	*mediatexwear.TexWaterReport
+	// Gerstner is the report of a -preset normal map, which takes the place of the surface's.
+	Gerstner *mediatexwear.TexWaterNormalReport `json:"gerstner,omitempty"`
 }
+
+// twtrPresets are the Gerstner-wave and ripple normal map presets -preset selects, drawn by mediatexwear.TexWaterNormal instead of the -mode surface.
+var twtrPresets = []string{"ocean", "pond", "rain", "river"}
 
 func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -37,7 +43,13 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seed         int64
 		out          string
 		asJSON       bool
+		preset       string
+		waves        int
+		strength     float64
+		windAngle    float64
+		flipY        bool
 	)
+	gerstner := mediatexwear.DefaultTexWaterNormalOptions()
 
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexWaterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexWaterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
@@ -51,8 +63,13 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&deepColor, "deep-color", "", "optional deep water `#RRGGBB` hex override")
 	fs.StringVar(&shallowColor, "shallow-color", "", "optional shallow water `#RRGGBB` hex override")
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWaterSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output water texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output water texture PNG `file` (required; a -preset normal map may also be JPEG)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&preset, "preset", "", "write a square, loop-animatable Gerstner-wave and ripple tangent-space normal map of this water `preset` ("+strings.Join(twtrPresets, ", ")+") instead of the -mode surface, 32..2048 pixels a side, taking -phase, -seed, -waves, -strength, -wind-angle and -flip-y")
+	fs.IntVar(&waves, "waves", gerstner.Waves, "with -preset, the number of harmonic wave components or rain `drops` (2..48)")
+	fs.Float64Var(&strength, "strength", gerstner.Strength, "with -preset, the normal slope `intensity` (> 0)")
+	fs.Float64Var(&windAngle, "wind-angle", gerstner.WindAngle, "with -preset, the dominant wave travel `angle` in degrees")
+	fs.BoolVar(&flipY, "flip-y", gerstner.FlipY, "with -preset, negate green Y for the DirectX -Y normal convention")
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -60,6 +77,16 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex water requires -o <output.png>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if strings.TrimSpace(preset) != "" {
+			return twtrGerstner(a, set, out, preset, width, height, waves, strength, windAngle, phase, flipY, seed, asJSON)
+		}
+		for _, name := range []string{"waves", "strength", "wind-angle", "flip-y"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies to a -preset normal map", name)
+			}
 		}
 		if normalMap && heightMap {
 			return clikit.Usagef("gen tex water cannot use -normal-map and -heightmap together")
@@ -112,7 +139,7 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := twtrResult{
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texwater"},
-			TexWaterReport: report,
+			TexWaterReport: &report,
 		}
 		if !asJSON {
 			kind := "albedo"
@@ -127,6 +154,58 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// twtrGerstner writes the -preset normal map, a square of -width (and -height) pixels drawn by mediatexwear.TexWaterNormal; the -mode surface's own flags do not apply to it.
+func twtrGerstner(a *clikit.IO, set map[string]bool, out, preset string, width, height, waves int, strength, windAngle, phase float64, flipY bool, seed int64, asJSON bool) error {
+	for _, name := range []string{"mode", "scale", "choppiness", "foam", "normal-map", "heightmap", "deep-color", "shallow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to a -preset normal map", name)
+		}
+	}
+	p := strings.ToLower(strings.TrimSpace(preset))
+	if !slices.Contains(twtrPresets, p) {
+		return clikit.Usagef("-preset must be %s, got %q", strings.Join(twtrPresets, ", "), preset)
+	}
+	if width != height {
+		return clikit.Usagef("a -preset normal map is square: -width %d and -height %d differ", width, height)
+	}
+	if width < 32 || width > 2048 {
+		return clikit.Usagef("a -preset normal map is 32 to 2048 pixels a side, got %d", width)
+	}
+	if waves < 2 || waves > 48 {
+		return clikit.Usagef("-waves must be between 2 and 48, got %d", waves)
+	}
+	if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 {
+		return clikit.Usagef("-strength must be finite and > 0, got %v", strength)
+	}
+	if math.IsNaN(windAngle) || math.IsInf(windAngle, 0) {
+		return clikit.Usagef("-wind-angle must be finite, got %v", windAngle)
+	}
+	if math.IsNaN(phase) || math.IsInf(phase, 0) {
+		return clikit.Usagef("-phase must be finite, got %v", phase)
+	}
+	report, err := mediatexwear.TexWaterNormalFile(out, mediatexwear.TexWaterNormalOptions{
+		Size:      width,
+		Preset:    p,
+		Waves:     waves,
+		Strength:  strength,
+		WindAngle: windAngle,
+		Phase:     phase,
+		FlipY:     flipY,
+		Seed:      seed,
+	})
+	if err != nil {
+		return err
+	}
+	doc := twtrResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "texwater"}, Gerstner: &report}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, waves=%d, strength=%.2f, phase=%.3f, flipY=%t, avgZ=%.3f, maxSlope=%.3f, seamErr=%.4f)\n",
+			report.Output, report.Size, report.Size, report.Preset, report.Waves,
+			report.Strength, report.Phase, report.FlipY,
+			report.AvgZ, report.MaxSlope, report.SeamError)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func twtrCheckIntRange(name string, v, lo, hi int) error {
