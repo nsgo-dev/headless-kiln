@@ -124,6 +124,7 @@ jobs:
           (cd apps/kiln && go build -trimpath -ldflags="-s -w" -o "$dir/kiln$ext" ./cmd/kiln)
           (cd apps/preview && go build -trimpath -ldflags="-s -w" -o "$dir/kiln-preview$ext" ./cmd/kiln-preview)
           cp LICENSE README.md "$dir/"
+          .github/scripts/third-party-notices.sh > "$dir/THIRD_PARTY_NOTICES.txt"
           if [ "$GOOS" = windows ]; then
             (cd "$RUNNER_TEMP" && zip -qr "dist/$name.zip" "$name")
           else

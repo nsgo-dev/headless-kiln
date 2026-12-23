@@ -1,5 +1,7 @@
 package scenemesh
 
+// It follows mikktspace.c (Morten S. Mikkelsen, 2011), altered from the original and distributed under its zlib license, as LICENSE in this package records.
+
 import (
 	"fmt"
 	"math"
