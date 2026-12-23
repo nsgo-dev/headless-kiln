@@ -76,7 +76,7 @@ func TestAnimBreakdownCLIUsageErrors(t *testing.T) {
 		}
 	}
 	code, stdout, _ := clitest1.RunCapture(t, "animbreakdown", in, "-time", "0.2", "-joints", "Tail", "-o", out, "-json")
-	if code != clicore.ExitFailed || !strings.Contains(stdout, "no node named Tail") {
+	if code != clicore.ExitFailed || !strings.Contains(stdout, "no node matches Tail") {
 		t.Fatalf("unknown joint exit=%d stdout=%s", code, stdout)
 	}
 }

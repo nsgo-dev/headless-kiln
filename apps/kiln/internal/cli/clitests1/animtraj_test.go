@@ -166,7 +166,7 @@ func TestAnimTrajCLIJSONAndCSV(t *testing.T) {
 
 	// 2. CSV export with -nodes filter and human-readable stdout.
 	outCSV := filepath.Join(dir, "traj.csv")
-	code, stdout, stderr = clitest1.RunCapture(t, "animtraj", inPath, "-fps", "10", "-nodes", "Foot_L", "-format", "csv", "-o", outCSV)
+	code, stdout, stderr = clitest1.RunCapture(t, "animtraj", inPath, "-fps", "10", "-joints", "Foot_L", "-format", "csv", "-o", outCSV)
 	if code != clicore.ExitOK {
 		t.Fatalf("animtraj -format csv failed (%d): stderr=%s stdout=%s", code, stderr, stdout)
 	}

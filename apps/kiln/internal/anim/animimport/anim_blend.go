@@ -64,8 +64,7 @@ type AnimBlendOptions struct {
 	BlendSec float64
 	// Weight is the 0..1 blend factor of clip B in mix mode (DefaultAnimBlendOptions sets 0.5).
 	Weight float64
-	// MaskPrefixes optionally restricts mix blending to nodes whose name starts with one of the prefixes;
-	// non-matching nodes keep 100% clip A.
+	// MaskPrefixes optionally restricts mix blending to nodes whose name matches one of these joint globs (animcore.MatchJoint); non-matching nodes keep 100% clip A.
 	MaskPrefixes []string
 	// FPS is the uniform sampling rate for the baked output clip (0 defaults to 30.0).
 	FPS float64
@@ -510,13 +509,7 @@ func ablnNodeMatchesPrefixes(doc *gltf.Document, nodeIdx int, lowerPrefixes []st
 	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
 		return false
 	}
-	nameLower := strings.ToLower(doc.Nodes[nodeIdx].Name)
-	for _, prefix := range lowerPrefixes {
-		if strings.HasPrefix(nameLower, prefix) {
-			return true
-		}
-	}
-	return false
+	return animcore.MatchAnyJoint(lowerPrefixes, doc.Nodes[nodeIdx].Name)
 }
 
 func ablnRestValue(doc *gltf.Document, nodeIdx int, path gltf.TargetPath, stride int) []float32 {

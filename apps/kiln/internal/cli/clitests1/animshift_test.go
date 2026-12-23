@@ -145,7 +145,7 @@ func TestAnimShiftCLIEndToEnd(t *testing.T) {
 
 	code, stdout, stderr := clitest1.RunCapture(t,
 		"animshift", inPath,
-		"-mask", "Hips",
+		"-joints", "Hips",
 		"-tx", "1", "-ty", "0.08", "-tz", "-0.5",
 		"-ry", "90", "-rotate-order", "post",
 		"-sx", "2", "-sy", "2", "-sz", "2",

@@ -42,7 +42,7 @@ type AnimStaggerOptions struct {
 	Reverse bool
 	// Wrap selects how delayed tracks handle clip boundaries: "loop" (default) or "shift".
 	Wrap string
-	// Mask is an optional comma-separated case-insensitive substring filter on target node names.
+	// Mask is an optional comma-separated list of joint globs (animcore.MatchJoint) filtering target node names.
 	Mask string
 	// Channels is a comma-separated subset of "translation", "rotation", "scale", "weights", or "all" (default "all").
 	Channels string
@@ -364,13 +364,7 @@ func astgNodeMatchesMask(doc *gltf.Document, nodeIdx int, tokens []string) bool 
 	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
 		return false
 	}
-	lower := strings.ToLower(doc.Nodes[nodeIdx].Name)
-	for _, tok := range tokens {
-		if strings.Contains(lower, tok) {
-			return true
-		}
-	}
-	return false
+	return animcore.MatchAnyJoint(tokens, doc.Nodes[nodeIdx].Name)
 }
 
 func astgComputeNodeDepths(doc *gltf.Document) []int {

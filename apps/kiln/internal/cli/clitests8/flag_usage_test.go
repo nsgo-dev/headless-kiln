@@ -141,12 +141,15 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		old := strings.TrimPrefix(args[1], "-")
 		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[args[0]][old] + "\n"; !strings.Contains(stderr, line) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
+		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)
 	}
 	if _, _, stderr := clitest1.RunCapture(t, "export", "-replace", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("export's -only is not animconcat's, yet -replace points at it: %q", stderr)

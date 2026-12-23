@@ -41,7 +41,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&order, "order", "hierarchy", "node ordering `mode`: hierarchy, name, or index")
 	fs.BoolVar(&reverse, "reverse", false, "reverse the selected node ordering (e.g. tip-to-base wave)")
 	fs.StringVar(&wrap, "wrap", "loop", "boundary wrap `mode`: loop (cyclic within duration) or shift (extend duration)")
-	fs.StringVar(&mask, "mask", "", "comma-separated case-insensitive `substrings` filtering target node names")
+	fs.StringVar(&mask, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted)")
 	fs.StringVar(&channels, "channels", "all", "comma-separated `paths` to stagger: translation, rotation, scale, weights, or all")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

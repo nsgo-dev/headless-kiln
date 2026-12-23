@@ -19,7 +19,7 @@ func TestFCurveCLIEndToEnd(t *testing.T) {
 	out := filepath.Join(dir, "walk_twos.glb")
 	clitest1.WriteAnimSnapTestGLB(t, in)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "fcurve", in, "-mod", "stepped:step=2", "-mod", "noise:strength=0.02", "-node", "Ro*", "-path", "translation", "-fps", "24", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "fcurve", in, "-mod", "stepped:step=2", "-mod", "noise:strength=0.02", "-joints", "Ro*", "-channels", "translation", "-fps", "24", "-o", out, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("fcurve exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -72,8 +72,7 @@ func TestFCurveCLIErrors(t *testing.T) {
 		{[]string{in, "-mod", "limits:max=1", "-o", out}, "-mod"},
 		{[]string{in, "-mod", "stepped:step=-2", "-o", out}, "-mod"},
 		{[]string{in, "-mod", "cycles:mode=pingpong", "-o", out}, "-mod"},
-		{[]string{in, "-mod", "noise", "-path", "color", "-o", out}, "-path"},
-		{[]string{in, "-mod", "noise", "-node", "[", "-o", out}, "-node"},
+		{[]string{in, "-mod", "noise", "-channels", "color", "-o", out}, "-channels"},
 		{[]string{in, "-mod", "noise", "-fps", "500", "-o", out}, "-fps"},
 		{[]string{in, "-mod", "noise", "-end", "-1", "-o", out}, "-end"},
 		{[]string{"walk.gltf", "-mod", "noise", "-o", out}, ".glb"},
@@ -145,7 +144,7 @@ func TestFCurveCLIExportNSGo(t *testing.T) {
 		{[]string{"-export", "nsgo", "-o", dir}, "-key"},
 		{[]string{"-key", "a = 0:0", "-o", dir}, "-export"},
 		{[]string{"-export", "nsgo", "-key", "a = 0:0,1", "-o", dir}, "-key"},
-		{[]string{"-export", "nsgo", "-key", "a = 0:0", "-node", "Root", "-o", dir}, "-node"},
+		{[]string{"-export", "nsgo", "-key", "a = 0:0", "-joints", "Root", "-o", dir}, "-joints"},
 		{[]string{"-export", "nsgo", "-key", "a = 0:0"}, "-o"},
 		{[]string{"walk.glb", "-export", "nsgo", "-key", "a = 0:0", "-o", dir}, "-key"},
 	} {

@@ -185,7 +185,7 @@ func TestAnimAddCLIExtractAndApply(t *testing.T) {
 	}
 
 	// Apply with weight, mask-prefix, and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animadd", extPath, "-mode", "apply", "-base-clip", "idle", "-add-clip", "flinch_additive", "-weight", "0.5", "-mask-prefix", "Arm", "-name", "idle_arm_flinch", "-o", appPath)
+	code, stdout, stderr = clitest1.RunCapture(t, "animadd", extPath, "-mode", "apply", "-base-clip", "idle", "-add-clip", "flinch_additive", "-weight", "0.5", "-joints", "Arm*", "-name", "idle_arm_flinch", "-o", appPath)
 	if code != clicore.ExitOK {
 		t.Fatalf("apply exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

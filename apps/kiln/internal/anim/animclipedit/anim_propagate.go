@@ -47,7 +47,7 @@ type AnimPropagateOptions struct {
 	At []float64
 	// Rest writes each node's rest transform or default morph weights instead of the pose at Time, as Blender's Clear Transforms does.
 	Rest bool
-	// Joints limits editing to channels that target nodes with these names; empty edits every node.
+	// Joints limits editing to channels that target nodes matching these joint globs (animcore.MatchJoint); empty edits every node.
 	Joints []string
 	// Channels is a comma-separated subset of translation, rotation, scale, weights, or all (the default).
 	Channels string
@@ -150,7 +150,7 @@ func PropagatePoseGLB(inPath, outPath string, opts AnimPropagateOptions) (AnimPr
 		for _, j := range opts.Joints {
 			found := false
 			for ni, n := range doc.Nodes {
-				if n.Name == j {
+				if animcore.MatchJoint(j, n.Name) {
 					nodeSet[ni] = true
 					found = true
 				}
@@ -160,7 +160,7 @@ func PropagatePoseGLB(inPath, outPath string, opts AnimPropagateOptions) (AnimPr
 			}
 		}
 		if len(missing) > 0 {
-			return rep, fmt.Errorf("animpropagate: no node named %s", strings.Join(missing, ", "))
+			return rep, fmt.Errorf("animpropagate: no node matches %s", strings.Join(missing, ", "))
 		}
 	}
 

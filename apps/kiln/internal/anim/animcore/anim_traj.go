@@ -36,7 +36,7 @@ type AnimTrajOptions struct {
 	Clip string
 	// FPS is the sample rate in frames per second (1..240, default 30.0).
 	FPS float64
-	// Nodes optionally restricts tracking to the named nodes; empty tracks all animated or skin joint nodes.
+	// Nodes optionally restricts tracking to the nodes matching these joint globs (MatchJoint); empty tracks all animated or skin joint nodes.
 	Nodes []string
 	// ContactHeight is the Y threshold in meters at or below which a tracked node is eligible for ground contact (default 0.08).
 	ContactHeight float64
@@ -353,17 +353,16 @@ func AtrjResolveTrackedNodes(doc *gltf.Document, clip *gltf.Animation, requested
 		for _, name := range wanted {
 			matched := false
 			for i := range doc.Nodes {
-				if doc.Nodes[i].Name == name || AtrjNodeName(doc, i) == name {
+				if MatchJoint(name, doc.Nodes[i].Name) || MatchJoint(name, AtrjNodeName(doc, i)) {
 					if !seen[i] {
 						seen[i] = true
 						out = append(out, i)
 					}
 					matched = true
-					break
 				}
 			}
 			if !matched {
-				return nil, fmt.Errorf("animtraj: node %q not found in GLB", name)
+				return nil, fmt.Errorf("animtraj: no node matches %q", name)
 			}
 		}
 		return out, nil

@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"path"
 	"path/filepath"
 	"strings"
 
@@ -52,8 +51,8 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.Var(&mods, "mod", "modifier `spec` kind[:key=value,...], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat|offset|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout=")
 	fs.StringVar(&clip, "clip", "", "animation clip `name` to modify (all clips when omitted)")
-	fs.StringVar(&node, "node", "*", "node name `glob` selecting the channels to modify")
-	fs.StringVar(&paths, "path", "all", "comma-separated channel `paths`: translation, rotation, scale, weights or all")
+	fs.StringVar(&node, "joints", "*", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes whose channels to modify")
+	fs.StringVar(&paths, "channels", "all", "comma-separated channel `paths`: translation, rotation, scale, weights or all")
 	fs.Float64Var(&fps, "fps", 0, "bake `rate` in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30)")
 	fs.Float64Var(&end, "end", 0, "extend the bake to this time in `seconds` so cycles repeat past the clip's end")
 	fs.Int64Var(&seed, "seed", 0, "noise `seed`")
@@ -90,11 +89,8 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			parsed = append(parsed, m)
 		}
-		if _, err := path.Match(node, ""); err != nil {
-			return clicore.Usagef("-node %q is not a valid glob: %v", node, err)
-		}
 		if _, err := animrootmotion.ParseFCurvePaths(paths); err != nil {
-			return clicore.Usagef("-path: %v", err)
+			return clicore.Usagef("-channels: %v", err)
 		}
 		if fps != 0 && (math.IsNaN(fps) || fps < 1 || fps > 240) {
 			return clicore.Usagef("-fps must be 0 or between 1 and 240, got %v", fps)
@@ -141,7 +137,7 @@ func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export s
 	}
 	var glbOnly []string
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "clip" || f.Name == "node" || f.Name == "path" {
+		if f.Name == "clip" || f.Name == "joints" || f.Name == "channels" {
 			glbOnly = append(glbOnly, "-"+f.Name)
 		}
 	})

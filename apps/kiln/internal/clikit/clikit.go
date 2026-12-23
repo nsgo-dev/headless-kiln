@@ -335,16 +335,40 @@ var RenamedFlags = map[string]string{
 
 // CommandRenamedFlags maps a command to the flags it alone renamed, from old name to new, when other commands still take the old name in another sense, such as softbody's -drop, now -drop-height, next to parts filter's -drop. The command answers the old name as RenamedFlags does.
 var CommandRenamedFlags = map[string]map[string]string{
+	"animadd":     {"mask-prefix": "joints"},
+	"animblend":   {"mask-prefix": "joints"},
+	"animclamp":   {"mask": "joints"},
 	"animclip":    {"keep-source": "append"},
 	"animconcat":  {"replace": "only"},
+	"animfilter":  {"include": "joints", "exclude": "joints-exclude", "include-descendants": "joints-descendants", "exclude-descendants": "joints-exclude-descendants", "paths": "channels"},
 	"animmerge":   {"keep-base-clips": "append"},
 	"animmirror":  {"keep-original": "append"},
+	"animscale":   {"node": "joints"},
+	"animshift":   {"mask": "joints"},
 	"animsnap":    {"dedup": "merge-keys"},
 	"animsplit":   {"keep-source": "append"},
+	"animstagger": {"mask": "joints"},
+	"animtraj":    {"nodes": "joints"},
+	"fcurve":      {"node": "joints", "path": "channels"},
 	"retargetmap": {"map": "pair-map", "bonemap": "map-out"},
 	"settle":      {"restitution": "bounciness"},
 	"softbody":    {"drop": "drop-height", "impulse": "velocity"},
 }
+
+// RenamedFlagNotes adds to the hint of a CommandRenamedFlags rename, keyed "<command> -<old name>", what changed besides the name, such as a -mask of substrings that became -joints, which takes globs.
+var RenamedFlagNotes = map[string]string{
+	"animadd -mask-prefix":   jointsPrefixNote,
+	"animblend -mask-prefix": jointsPrefixNote,
+	"animclamp -mask":        jointsSubstringNote,
+	"animscale -node":        jointsSubstringNote,
+	"animshift -mask":        jointsSubstringNote,
+	"animstagger -mask":      jointsSubstringNote,
+}
+
+const (
+	jointsSubstringNote = "it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm"
+	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
+)
 
 // RenamedFlagError is an unknown flag the command takes under another name: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
 type RenamedFlagError struct {
@@ -371,12 +395,16 @@ func renamedFlag(fs *flag.FlagSet, err error) error {
 		return err
 	}
 	var e *RenamedFlagError
-	name, renamed := CommandRenamedFlags[strings.TrimPrefix(fs.Name(), "kiln ")][old]
+	cmd := strings.TrimPrefix(fs.Name(), "kiln ")
+	name, renamed := CommandRenamedFlags[cmd][old]
 	if !renamed {
 		name, renamed = RenamedFlags[old]
 	}
 	if renamed && fs.Lookup(name) != nil {
 		e = &RenamedFlagError{Old: old, New: name}
+		if note := RenamedFlagNotes[cmd+" -"+old]; note != "" {
+			e.Hint = "-" + old + " is now -" + name + "; " + note
+		}
 	} else if e = sizeFlagFor(fs, old); e == nil {
 		return err
 	}

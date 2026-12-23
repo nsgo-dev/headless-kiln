@@ -47,7 +47,7 @@ func aaddDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&addClip, "add-clip", "", "additive delta clip `name` to layer in apply mode")
 	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <base>_additive or <base>_plus_<add>)")
 	fs.Float64Var(&weight, "weight", 1.0, "additive layer `weight` in 0..2 (apply mode)")
-	fs.StringVar(&maskPrefix, "mask-prefix", "", "comma-separated bone/node name `prefixes` that receive the additive layer in apply mode")
+	fs.StringVar(&maskPrefix, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes that receive the additive layer in apply mode")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform sample `rate` in frames per second for the baked output clip")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation clip with the same output name if present")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")

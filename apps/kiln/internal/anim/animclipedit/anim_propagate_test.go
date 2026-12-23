@@ -208,7 +208,7 @@ func TestAnimPropagateErrors(t *testing.T) {
 		{AnimPropagateOptions{Mode: AnimPropagateModeTo, Time: 0.5, HasTime: true, To: 0.25}, "end time"},
 		{AnimPropagateOptions{Mode: AnimPropagateModeKeys, Time: 0.5, HasTime: true}, "go together"},
 		{AnimPropagateOptions{Mode: AnimPropagateModeNext, Time: 1, HasTime: true}, "selects no key"},
-		{AnimPropagateOptions{Mode: AnimPropagateModeNext, Time: 0, HasTime: true, Joints: []string{"Tail"}}, "no node named Tail"},
+		{AnimPropagateOptions{Mode: AnimPropagateModeNext, Time: 0, HasTime: true, Joints: []string{"Tail"}}, "no node matches Tail"},
 		{AnimPropagateOptions{Clip: "", Mode: AnimPropagateModeNext, Time: 0, HasTime: true}, "name one with -clip"},
 	} {
 		opts := tc.opts

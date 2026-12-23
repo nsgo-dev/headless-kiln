@@ -38,7 +38,7 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
-	fs.StringVar(&mask, "mask", "", "comma-separated case-insensitive `substrings` filtering target node names")
+	fs.StringVar(&mask, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted)")
 	fs.Float64Var(&minX, "min-x", 0, "minimum translation X `bound`")
 	fs.Float64Var(&maxX, "max-x", 0, "maximum translation X `bound`")
 	fs.Float64Var(&minY, "min-y", 0, "minimum translation Y `bound` (e.g. 0 to clamp feet above the floor)")

@@ -323,7 +323,7 @@ func TestAnimStaggerNameAndReverse(t *testing.T) {
 		Order:   "name",
 		Reverse: true,
 		Wrap:    "loop",
-		Mask:    "tail",
+		Mask:    "tail*",
 	})
 	if err != nil {
 		t.Fatalf("StaggerAnimGLB: %v", err)

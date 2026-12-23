@@ -45,7 +45,7 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <clipA>_to_<clipB> for crossfade or <clipA>_mix_<clipB> for mix)")
 	fs.Float64Var(&blendSec, "blend-sec", 0.3, "crossfade overlap duration in `seconds` (crossfade mode)")
 	fs.Float64Var(&weight, "weight", 0.5, "clip B blend `weight` in 0..1 (mix mode)")
-	fs.StringVar(&maskPrefix, "mask-prefix", "", "comma-separated bone/node name `prefixes` that receive clip B in mix mode (non-matching nodes keep 100% clip A)")
+	fs.StringVar(&maskPrefix, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B in mix mode (non-matching nodes keep 100% clip A)")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform sample `rate` in frames per second for the baked output clip")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation clip with the same output name if present")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
