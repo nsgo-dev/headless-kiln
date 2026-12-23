@@ -201,6 +201,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh craftstation` | `meshforge` |
 | `gen mesh chandelier` | `meshchandeliers` |
 | `gen mesh mechlegs` | `meshmechleg` |
+| `gen mesh grandfatherclock` | `meshgrandfather` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

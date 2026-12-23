@@ -21,8 +21,8 @@ func TestMeshGrandfatherAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "grandfather",
-				"-style", style,
+				"gen", "mesh", "grandfatherclock",
+				"-style", map[string]string{"georgian": "georgian", "gothic": "gothic-mansion", "steampunk": "steampunk"}[style],
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -122,7 +122,7 @@ func TestMeshGrandfatherFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "grandfather",
+			"gen", "mesh", "grandfatherclock",
 			"-style", "georgian",
 			"-width", "0.64",
 			"-depth", "0.38",
@@ -223,21 +223,22 @@ func TestMeshGrandfatherCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "grandfather"},
-		{"gen", "mesh", "grandfather", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-width", "0.20", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-width", "2.50", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-depth", "-0.5", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-depth", "1.50", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-height", "-1", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-height", "0.90", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-height", "6.00", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-hour", "-0.5", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-hour", "13.0", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-swing", "-20", "-o", outPath},
-		{"gen", "mesh", "grandfather", "-swing", "20", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian"},
+		{"gen", "mesh", "grandfatherclock", "-style", "steampunk", "-minute", "30", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-width", "0.20", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-width", "2.50", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-depth", "1.50", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-height", "0.90", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-height", "6.00", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-hour", "-0.5", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-hour", "13.0", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-swing", "-20", "-o", outPath},
+		{"gen", "mesh", "grandfatherclock", "-style", "georgian", "-swing", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {
