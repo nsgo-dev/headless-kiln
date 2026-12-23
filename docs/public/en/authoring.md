@@ -184,6 +184,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh ambulance` | `meshambulancevan` |
 | `gen mesh quadbike` | `meshatv` |
 | `gen mesh firetruck` | `meshfireengine` |
+| `gen mesh garbage` | `meshgarbagetruck` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

@@ -23,12 +23,6 @@ const (
 	mgrbtDefaultSeed  = int64(1)
 )
 
-var MeshgarbagetruckCommand = &clikit.Command{
-	Name:    "meshgarbagetruck",
-	Summary: "Generate procedural municipal garbage truck GLBs (rearloader, frontloader, sideloader)",
-	Define:  mgrbtDefine,
-}
-
 type mgrbtOptions struct {
 	Style  string
 	Width  float64
@@ -62,81 +56,88 @@ type mgrbtResult struct {
 	mgrbtReport
 }
 
-func mgrbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		active  bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mgrbtStyles maps the -preset values of gen mesh garbage that build the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck kiln gen mesh garbagetruck made, before it was merged into garbage, to that builder's own style names.
+var mgrbtStyles = map[string]string{"rear-compactor": "rearloader", "front-dumpster": "frontloader", "sideloader": "sideloader"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgrbtDefaultStyle, "garbage truck `style`: rearloader, frontloader, or sideloader")
-	fs.Float64Var(&width, "width", 0, "truck `width` in meters (0 uses style default: 2.55 rearloader, 2.60 frontloader, 2.50 sideloader)")
-	fs.Float64Var(&depth, "depth", 0, "truck `length` along Z in meters (0 uses style default: 9.20 rearloader, 9.80 frontloader, 8.60 sideloader)")
-	fs.Float64Var(&height, "height", 0, "truck `height` in meters (0 uses style default: 3.35 rearloader, 3.65 frontloader, 3.25 sideloader)")
-	fs.BoolVar(&active, "active", false, "deploy/lift rear hopper blade, front forks, or side grabber arm")
-	fs.BoolVar(&lit, "lit", true, "enable glowing headlights, taillights, and amber roof strobe beacons")
-	fs.Int64Var(&seed, "seed", mgrbtDefaultSeed, "deterministic PRNG `seed` for trim, beacon, and equipment detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mgrbtOnly are the flags that only those presets read.
+var mgrbtOnly = []string{"active", "lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh garbagetruck takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh garbagetruck needs -o <output.glb>")
-		}
+// mgrbtFlags are those presets' own flags.
+type mgrbtFlags struct {
+	active bool
+	lit    bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "rearloader", "frontloader", "sideloader":
-		default:
-			return clikit.Usagef("-style must be rearloader, frontloader, or sideloader, got %q", style)
-		}
+func (f *mgrbtFlags) define(fs *flag.FlagSet) {
+	fs.BoolVar(&f.active, "active", false, "with -preset rear-compactor, front-dumpster or sideloader, deploy the rear hopper blade, front forks or side grabber arm")
+	fs.BoolVar(&f.lit, "lit", true, "with -preset rear-compactor, front-dumpster or sideloader, light the headlights, taillights and amber roof strobe beacons")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
+// mgrbtArgs are the garbage flags those presets read besides their own.
+type mgrbtArgs struct {
+	preset                string
+	width, length, height float64
+	seed                  int64
+	out                   string
+	asJSON                bool
+	flags                 mgrbtFlags
+}
 
-		opts := mgrbtOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Active: active,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mgrbtWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mgrbtResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgarbagetruck"},
-			mgrbtReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, active=%t, lit=%t, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height,
-				rep.Active, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mgrbtPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mgrbtRun builds -preset rear-compactor, front-dumpster or sideloader with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, and seed 1.
+func mgrbtRun(a *clikit.IO, set map[string]bool, v mgrbtArgs) error {
+	for _, name := range []string{"tailgate-angle", "arm-angle", "wheel-radius", "segments", "cab-color", "body-color", "steel-color", "tire-color", "glass-color", "light-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	width := mgrbtPick(set, "width", v.width, 0)
+	depth := mgrbtPick(set, "length", v.length, 0)
+	height := mgrbtPick(set, "height", v.height, 0)
+	seed := mgrbtPick(set, "seed", v.seed, mgrbtDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0 with -preset %s, got %v", v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-length must be finite and >= 0 with -preset %s, got %v", v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0 with -preset %s, got %v", v.preset, height)
+	}
+
+	opts := mgrbtOptions{
+		Style:  mgrbtStyles[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Active: v.flags.active,
+		Lit:    v.flags.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mgrbtWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mgrbtResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgarbage"},
+		mgrbtReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, size=%.2fx%.2fx%.2fm, active=%t, lit=%t, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height,
+			rep.Active, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // mgrbtRNG is a deterministic splitmix64 PRNG.
@@ -1471,7 +1472,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 	switch style {
 	case "rearloader", "frontloader", "sideloader":
 	default:
-		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: unsupported style %q", style)
+		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbage: unsupported style %q", style)
 	}
 
 	w, d, h := mgrbtResolveDims(mgrbtOptions{
@@ -1701,7 +1702,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("garbagetruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: build scene graph: %w", err)
+		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbage: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1737,7 +1738,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 
 func mgrbtWriteGLB(outPath string, opts mgrbtOptions) (mgrbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrbtReport{}, errors.New("gen mesh garbagetruck: output path is required")
+		return mgrbtReport{}, errors.New("gen mesh garbage: output path is required")
 	}
 
 	built, rep, err := mgrbtBuild(opts)
@@ -1747,14 +1748,14 @@ func mgrbtWriteGLB(outPath string, opts mgrbtOptions) (mgrbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: export glb: %w", err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbage: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: mkdir: %w", err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbage: mkdir: %w", err)
 	}
 	if err := mgrbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: write %s: %w", outPath, err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbage: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
