@@ -84,7 +84,7 @@ func TestBlendFieldsAndLiquid(t *testing.T) {
 	if len(sb.Fields) != 6 || math.Abs(strengthOf(sb.Fields, scenesculpt.ForceFieldWind)-1) > 1e-6 {
 		t.Errorf("softbody fields %+v, want 6 with wind at 0.5 of 2", sb.Fields)
 	}
-	for _, want := range []string{"Floor: kiln softbody collides with its ground alone", "where Blender simulates Jelly alone", "acts on both sides of its plane"} {
+	for _, want := range []string{"Floor: kiln softbody collides with its ground alone", "acts on both sides of its plane"} {
 		if !warned(sb.Diagnostics, "blend-force-field", want) {
 			t.Errorf("softbody: no warning of %q in %+v", want, sb.Diagnostics)
 		}
@@ -106,5 +106,24 @@ func TestBlendFieldsAndLiquid(t *testing.T) {
 		if !warned(lq.Diagnostics, "blend-liquid", want) {
 			t.Errorf("liquidsim: no warning of %q in %+v", want, lq.Diagnostics)
 		}
+	}
+}
+
+// TestSoftbodyBlendSimulatesSoftBodiesAlone holds kiln softbody to simulating only a .blend file's objects with a Soft Body modifier, as Blender does: in the fields scene the 42-vertex icosphere Jelly, and not its floor, rigid body crate, liquid tank and flows. A file without a soft body fails.
+func TestSoftbodyBlendSimulatesSoftBodiesAlone(t *testing.T) {
+	dir := t.TempDir()
+	sims, err := filepath.Abs(blendSims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, sb, out := clitest3.RunSoftBody(t, filepath.Join(sims, "fields_b52.blend"), "-json", "-frames", "2", "-o", filepath.Join(dir, "soft.glb"))
+	if code != clicore.ExitOK {
+		t.Fatalf("softbody exited %d: %s", code, out)
+	}
+	if st := sb.Stats; st == nil || st.Particles != 42 || st.Triangles != 80 {
+		t.Fatalf("softbody simulated %+v, want Jelly's 42 points and 80 triangles alone", sb.Stats)
+	}
+	if code, _, out := clitest3.RunSoftBody(t, filepath.Join(sims, "rigid_b52.blend"), "-json", "-frames", "2", "-o", filepath.Join(dir, "none.glb")); code == clicore.ExitOK || !strings.Contains(out, "no object with a Soft Body modifier") {
+		t.Fatalf("softbody on a file without a soft body exited %d: %s", code, out)
 	}
 }
