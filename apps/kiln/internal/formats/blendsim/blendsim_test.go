@@ -303,3 +303,152 @@ func TestFluidKinds(t *testing.T) {
 		t.Fatalf("OBJ face out of range: %v", err)
 	}
 }
+
+// readRigid reads testdata/<name>.blend and the world matrix Blender gave each body at each frame, by frame and object.
+func readRigid(t *testing.T, name string) (*blend.Scene, map[string]map[string]blend.Mat4) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name+".blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{FileName: name + ".blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join("testdata", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows map[string]map[string][16]float64
+	if err := json.Unmarshal(js, &rows); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]blend.Mat4{}
+	for f, obs := range rows {
+		want[f] = map[string]blend.Mat4{}
+		for o, r := range obs {
+			var m blend.Mat4
+			for i := range 16 {
+				m[4*(i%4)+i/4] = r[i]
+			}
+			want[f][o] = m
+		}
+	}
+	return sc, want
+}
+
+// TestRigidMatchesBlender places the bodies of a baked rigid body pile at frames before, inside and after its cache as Blender does, and leaves the passive ground where it is.
+func TestRigidMatchesBlender(t *testing.T) {
+	sc, want := readRigid(t, "rigid_b52")
+	w, err := ReadRigidWorld(sc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w == nil || w.Cache == nil || len(w.Bodies) != 5 || !w.Enabled {
+		t.Fatalf("world %+v", w)
+	}
+	if w.Gravity[0] != 0 || w.Gravity[1] != 0 || math.Abs(w.Gravity[2]+9.81) > 1e-6 || w.Substeps != 10 {
+		t.Errorf("gravity %v", w.Gravity)
+	}
+	for f, obs := range want {
+		frame, err := strconv.ParseFloat(f, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, m := range obs {
+			got, ok, err := w.BodyTransform(object(t, sc, name), frame)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if name == "Ground" {
+				if ok {
+					t.Errorf("the cache moved the passive ground")
+				}
+				continue
+			}
+			if !ok {
+				t.Fatalf("%s at frame %s: not cached", name, f)
+			}
+			for i := range 16 {
+				if math.Abs(got[i]-m[i]) > 1e-4 {
+					t.Fatalf("%s at frame %s: %v, Blender %v", name, f, got, m)
+				}
+			}
+		}
+	}
+}
+
+// TestRigidSettings reads the bodies of every shape and the constraints of every kind of an unbaked world, with the settings the fixture gives them.
+func TestRigidSettings(t *testing.T) {
+	sc, err := blend.ReadOptions(mustRead(t, "joints_b52.blend"), blend.Options{FileName: "joints_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := ReadRigidWorld(sc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Cache != nil {
+		t.Fatal("an unbaked world has a cache")
+	}
+	bodies := map[string]*RigidBody{}
+	for _, b := range w.Bodies {
+		bodies[b.Object.Name] = b
+	}
+	for name, shape := range map[string]string{"Box": "box", "Sphere": "sphere", "Capsule": "capsule", "Cylinder": "cylinder", "Cone": "cone", "ConvexHull": "convex_hull", "Mesh": "mesh", "Compound": "compound", "CompoundPart": "sphere", "Ground": "convex_hull", "Pusher": "convex_hull"} {
+		if b := bodies[name]; b == nil || b.Shape != shape {
+			t.Errorf("%s: %+v, want shape %s", name, b, shape)
+		}
+	}
+	if b := bodies["Cone"]; b.Mass != 5 || math.Abs(b.Friction-0.7) > 1e-6 || math.Abs(b.Restitution-0.3) > 1e-6 || math.Abs(b.LinearDamping-0.2) > 1e-6 || math.Abs(b.AngularDamping-0.3) > 1e-6 || b.Passive || !b.Enabled {
+		t.Errorf("cone %+v", b)
+	}
+	if !bodies["Ground"].Passive || bodies["Ground"].Kinematic || !bodies["Pusher"].Passive || !bodies["Pusher"].Kinematic {
+		t.Errorf("ground %+v, pusher %+v", bodies["Ground"], bodies["Pusher"])
+	}
+	if !bodies["Box"].Deactivation || bodies["Cone"].Deactivation || !bodies["Sphere"].UseMargin || math.Abs(bodies["Sphere"].Margin-0.1) > 1e-6 {
+		t.Errorf("box %+v, sphere %+v", bodies["Box"], bodies["Sphere"])
+	}
+	if bodies["Capsule"].Collections != 1|1<<2 || bodies["Cone"].Collections != 1 || bodies["Cylinder"].MeshSource == bodies["Cone"].MeshSource {
+		t.Errorf("capsule %+v, cylinder %+v", bodies["Capsule"], bodies["Cylinder"])
+	}
+	cons := map[string]*RigidConstraint{}
+	for _, c := range w.Constraints {
+		cons[c.Kind] = c
+	}
+	if len(cons) != 8 {
+		t.Fatalf("constraints %v", cons)
+	}
+	for kind, pair := range map[string][2]string{"fixed": {"Box", "Pusher"}, "point": {"Sphere", "Capsule"}, "motor": {"Compound", "Box"}} {
+		if c := cons[kind]; c.Body1 == nil || c.Body2 == nil || c.Body1.Name != pair[0] || c.Body2.Name != pair[1] || !c.Enabled {
+			t.Errorf("%s joins %v and %v", kind, c.Body1, c.Body2)
+		}
+	}
+	if cons["point"].DisableCollisions || !cons["fixed"].DisableCollisions {
+		t.Error("disable_collisions")
+	}
+	if c := cons["hinge"]; c.LimitAng != [3]bool{false, false, true} || math.Abs(c.AngLower[2]+0.5) > 1e-6 || math.Abs(c.AngUpper[2]-0.75) > 1e-6 {
+		t.Errorf("hinge %+v", c)
+	}
+	if c := cons["slider"]; c.LimitLin != [3]bool{true, false, false} || math.Abs(c.LinLower[0]+0.25) > 1e-6 || math.Abs(c.LinUpper[0]-0.5) > 1e-6 {
+		t.Errorf("slider %+v", c)
+	}
+	if c := cons["generic"]; c.LimitLin != [3]bool{true, true, false} || c.LimitAng != [3]bool{false, false, true} || math.Abs(c.LinUpper[1]-0.2) > 1e-6 {
+		t.Errorf("generic %+v", c)
+	}
+	if c := cons["generic_spring"]; c.SpringLin != [3]bool{true, false, false} || c.SpringAng != [3]bool{false, true, false} || c.StiffnessLin[0] != 40 || c.StiffnessAng[1] != 20 || c.DampingLin[0] != 0.5 || c.DampingAng[1] != 0.25 {
+		t.Errorf("spring %+v", c)
+	}
+	if c := cons["motor"]; !c.MotorAng || c.MotorLin || c.MotorAngVelocity != 2 || c.MotorAngMaxImpulse != 3 || !c.Breaking || c.BreakingThreshold != 50 {
+		t.Errorf("motor %+v", c)
+	}
+}
+
+func mustRead(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
