@@ -774,7 +774,6 @@ func mglfBuildBag(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSub
 	}
 }
 
-
 func mglfBuildTeebox(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSubmesh) {
 	turf := slots[mglfSlotTurf]
 	sand := slots[mglfSlotSand]
