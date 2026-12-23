@@ -1,0 +1,35 @@
+// Package gnmesh evaluates the mesh operations, topology and sampling nodes of Blender's geometry nodes: the topology lookups (Corners of Vertex, Face and Edge, Edges of Vertex and Corner, Face of Corner, Vertex of Corner, Offset Corner in Face) and the mesh measures (Edge Angle, Edge Neighbors, Edge Vertices, Face Area, Is Face Planar, Face Neighbors, Vertex Neighbors, Mesh Island).
+//
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_topo_fixtures.py, without reference to Blender's source code.
+package gnmesh
+
+import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+
+// Nodes returns the node types the package evaluates.
+func Nodes() gn.Registry {
+	index := func(keys ...string) map[string]gn.Implicit {
+		m := map[string]gn.Implicit{}
+		for _, k := range keys {
+			m[k] = gn.ImplicitIndex
+		}
+		return m
+	}
+	return gn.Registry{
+		"GeometryNodeCornersOfVertex":          {Exec: cornersOfVertex, Implicit: index("Vertex Index")},
+		"GeometryNodeCornersOfFace":            {Exec: cornersOfFace, Implicit: index("Face Index")},
+		"GeometryNodeCornersOfEdge":            {Exec: cornersOfEdge, Implicit: index("Edge Index")},
+		"GeometryNodeEdgesOfVertex":            {Exec: edgesOfVertex, Implicit: index("Vertex Index")},
+		"GeometryNodeEdgesOfCorner":            {Exec: edgesOfCorner, Implicit: index("Corner Index")},
+		"GeometryNodeFaceOfCorner":             {Exec: faceOfCorner, Implicit: index("Corner Index")},
+		"GeometryNodeVertexOfCorner":           {Exec: vertexOfCorner, Implicit: index("Corner Index")},
+		"GeometryNodeOffsetCornerInFace":       {Exec: offsetCornerInFace, Implicit: index("Corner Index")},
+		"GeometryNodeInputMeshEdgeAngle":       {Exec: edgeAngle},
+		"GeometryNodeInputMeshEdgeNeighbors":   {Exec: edgeNeighbors},
+		"GeometryNodeInputMeshEdgeVertices":    {Exec: edgeVertices},
+		"GeometryNodeInputMeshFaceArea":        {Exec: faceArea},
+		"GeometryNodeInputMeshFaceIsPlanar":    {Exec: faceIsPlanar},
+		"GeometryNodeInputMeshFaceNeighbors":   {Exec: faceNeighbors},
+		"GeometryNodeInputMeshVertexNeighbors": {Exec: vertexNeighbors},
+		"GeometryNodeInputMeshIsland":          {Exec: meshIsland},
+	}
+}
