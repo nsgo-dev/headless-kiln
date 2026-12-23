@@ -335,3 +335,11 @@ func TestSampling(t *testing.T) { checkGeometryFixture(t, "sample_b52") }
 
 // TestCurveFrames holds the normals of curves, Set Curve Normal, Curve to Points and Curve to Mesh with profiles to Blender.
 func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "frame_b52") }
+
+func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "tri_b52") }
+
+func TestSortElements(t *testing.T) { checkGeometryFixture(t, "sort_b52") }
+
+func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "normal_b52") }
+
+func TestSubdivideMesh(t *testing.T) { checkGeometryFixture(t, "subdiv_b52") }
