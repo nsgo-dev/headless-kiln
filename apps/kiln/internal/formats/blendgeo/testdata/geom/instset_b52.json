@@ -1,0 +1,4317 @@
+{
+"objects": {
+"CaptureStored": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"c": {
+"data": "AACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"RemoveRadius": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetCurveNormal": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"normal_mode": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetCurveRadius": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetCurveTilt": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+},
+"tilt": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetHandlePositions": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAIA/AAAAAAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "Yxk2vzrNkz46zRO/eoLaPwAAAADzBDW/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetID": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"id": {
+"data": "AQAAAAEAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetIDNested": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"id": {
+"data": "AQAAAAEAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetMaterialIndex": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"material_index": {
+"data": "AQAAAAEAAAABAAAAAQAAAAIAAAACAAAA",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetPointRadius": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetPosition": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAKBAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAADAQAAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetPositionNested": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAKBAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAADAQAAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetShadeSmooth": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetShadeSmoothEdge": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AQEBAQEBAQEBAQEB",
+"domain": "EDGE",
+"type": "BOOLEAN"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetShadeSmoothNested": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetSplineCyclic": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SetSplineResolution": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "BQAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreCorner": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBAAAAgQAAAMEAAAEBAAABQQAAAYEAAAHBAAACAQAAAiEAAAJBAAACYQAAAoEAAAKhAAACwQAAAuEAAAMBAAADIQAAA0EAAANhA",
+"domain": "CORNER",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreCurve": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"g": {
+"data": "AACAPw==",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreEdge": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBAAAAgQAAAMEAAAEBAAABQQAAAYEAAAHBA",
+"domain": "EDGE",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreFace": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBA",
+"domain": "FACE",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreInstance": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreInstanceNested": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StoreInstanceRealized": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAIAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAAAADAvwAAAL8AAIA/AAAAAAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAAAAAAvwAAAD8AAIA/AAAAQAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAADAAAAAwAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAADAAAAAwAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAIA/AACAPwAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAABAAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAEAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAADQAAAA4AAAAPAAAADAAAAAwAAAARAAAAEgAAABAAAAASAAAAFAAAABUAAAATAAAAFgAAABUAAAAXAAAADgAAABAAAAATAAAAFgAAAA0AAAAPAAAAFwAAABQAAAARAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAACAAAAAoAAAALAAAACQAAAAgAAAAJAAAADQAAAAwAAAAMAAAADQAAAA8AAAAOAAAACgAAAA4AAAAPAAAACwAAAAgAAAAMAAAADgAAAAoAAAAJAAAACwAAAA8AAAANAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAACAAAAAkAAAAIAAAACgAAAAoAAAALAAAACQAAAAsAAAAIAAAADAAAAAkAAAANAAAADAAAAA0AAAAMAAAADgAAAA0AAAAPAAAADgAAAA8AAAAKAAAADgAAAAsAAAAPAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAKA/AACgPwAAoD8AAKA/AACgPwAAoD8AAKA/AACgPw==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAL8AAMA/AAAAPwAAAL8AAMA/AAAAvwAAAD8AAMA/AAAAPwAAAD8AAMA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEBAQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+16,
+24,
+12,
+48
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"g": {
+"data": "AACAPwAAgD8AAKA/AACgPw==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD3NzMw9zczMPQ==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+},
+"StorePoint": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBAAAAgQAAAMEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StorePointNested": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAAA==",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBAAAAgQAAAMEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+8,
+12,
+6,
+24
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"g": {
+"data": "AACAPwAAoD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+}
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"StorePointRealized": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAIAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"g": {
+"data": "AACAPwAAoD8AAIA/AACgPw==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AADAvwAAAL8AAAAAAAAAAAAAAAAAAAAAAADAvwAAAL8AAIA/AAAAAAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AAAAvwAAAD8AAAAAAAAAQAAAAAAAAAAAAAAAvwAAAD8AAIA/AAAAQAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAMAAAADAAAAAwAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAMAAAADAAAAAwAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAIA/AACAPwAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "EAAAABAAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAEAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAAAAAAFAAAABgAAAAQAAAAGAAAACAAAAAkAAAAHAAAACgAAAAkAAAALAAAAAgAAAAQAAAAHAAAACgAAAAEAAAADAAAACwAAAAgAAAAFAAAADQAAAA4AAAAPAAAADAAAAAwAAAARAAAAEgAAABAAAAASAAAAFAAAABUAAAATAAAAFgAAABUAAAAXAAAADgAAABAAAAATAAAAFgAAAA0AAAAPAAAAFwAAABQAAAARAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAIAAAADAAAAAQAAAAAAAAABAAAABQAAAAQAAAAEAAAABQAAAAcAAAAGAAAAAgAAAAYAAAAHAAAAAwAAAAAAAAAEAAAABgAAAAIAAAABAAAAAwAAAAcAAAAFAAAACAAAAAoAAAALAAAACQAAAAgAAAAJAAAADQAAAAwAAAAMAAAADQAAAA8AAAAOAAAACgAAAA4AAAAPAAAACwAAAAgAAAAMAAAADgAAAAoAAAAJAAAACwAAAA8AAAANAAAA",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAAAAAAAAgAAAAIAAAADAAAAAQAAAAMAAAAAAAAABAAAAAEAAAAFAAAABAAAAAUAAAAEAAAABgAAAAUAAAAHAAAABgAAAAcAAAACAAAABgAAAAMAAAAHAAAACAAAAAkAAAAIAAAACgAAAAoAAAALAAAACQAAAAsAAAAIAAAADAAAAAkAAAANAAAADAAAAA0AAAAMAAAADgAAAA0AAAAPAAAADgAAAA8AAAAKAAAADgAAAAsAAAAPAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"g": {
+"data": "AACAPwAAoD8AAMA/AADgPwAAAEAAABBAAAAgQAAAMEAAAIA/AACgPwAAwD8AAOA/AAAAQAAAEEAAACBAAAAwQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAL8AAMA/AAAAPwAAAL8AAMA/AAAAvwAAAD8AAMA/AAAAPwAAAD8AAMA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEBAQEBAQEB",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+16,
+24,
+12,
+48
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA==",
+"materials": [
+null
+]
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"g": {
+"data": "AACAPwAAoD8AAIA/AACgPw==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPc3MzD3NzMw9zczMPQ==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+},
+"version": "5.2.0 LTS"
+}

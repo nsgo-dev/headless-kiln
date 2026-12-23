@@ -128,8 +128,14 @@ func instanceOnPoints(x *gn.Exec) error {
 		whole := int32(-1)
 		var picks *gn.Instances
 		if inst.Instances != nil && len(inst.Instances.Refs) > 0 {
-			picks = inst.Instances
-			refs = append(refs, picks.References...)
+			// The instances' references are kept only when some point picks one; otherwise each point places the whole geometry, its instances among it.
+			for i := range ctx.N {
+				if vals[0].Bool(i) && vals[1].Bool(i) {
+					picks = inst.Instances
+					refs = append(refs, picks.References...)
+					break
+				}
+			}
 		}
 		var idx []int32
 		var xf []gn.Mat4
