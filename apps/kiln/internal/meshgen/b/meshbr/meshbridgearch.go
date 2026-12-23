@@ -19,7 +19,7 @@ import (
 
 var MeshbridgearchCommand = &clikit.Command{
 	Name:    "meshbridgearch",
-	Summary: "Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs",
+	Summary: "Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs, and medieval, taiko and Venetian footbridges",
 	Define:  mbrgaDefine,
 }
 
@@ -90,13 +90,13 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbrgaDefaultStyle, "bridge `style`: stone, steel, or timber")
-	fs.Float64Var(&length, "length", 0, "overall bridge `length` along X in meters (0 uses style default)")
-	fs.Float64Var(&width, "width", 0, "roadway `width` along Z in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "bridge `height` along Y in meters (0 uses style default)")
+	fs.StringVar(&style, "style", mbrgaDefaultStyle, "bridge `style`: stone, steel, timber, or one of "+strings.Join(mabgStyleNames, ", ")+", the medieval stone humpback, Japanese taiko-bashi and Venetian marble canal footbridges")
+	fs.Float64Var(&length, "length", 0, "overall bridge `length` along X in meters (0 uses style default; 4..30, default 10, with "+strings.Join(mabgStyleNames, ", ")+")")
+	fs.Float64Var(&width, "width", 0, "roadway `width` along Z in meters (0 uses style default; 1.2..10, default 3.2, with "+strings.Join(mabgStyleNames, ", ")+")")
+	fs.Float64Var(&height, "height", 0, "bridge `height` along Y in meters (0 uses style default; 1.2..10, default 3.2, with "+strings.Join(mabgStyleNames, ", ")+")")
 	fs.IntVar(&arches, "arches", 0, "arch span `count` (1..6; 0 uses style default)")
 	fs.StringVar(&material, "material", "", "material `preset`: granite, sandstone, weathered, riveted, rusted, vermilion, or cedar (empty uses style default)")
-	fs.BoolVar(&lit, "lit", false, "add bridge lanterns with warm emissive glow")
+	fs.BoolVar(&lit, "lit", false, "add bridge lanterns with warm emissive glow (default true with "+strings.Join(mabgStyleNames, ", ")+")")
 	fs.Int64Var(&seed, "seed", mbrgaDefaultSeed, "deterministic PRNG `seed` for masonry, plank, and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,10 +110,15 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if _, ok := mabgStyleValues[style]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return mabgRun(a, set, mabgArgs{style: style, length: length, width: width, height: height, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		switch style {
 		case "stone", "steel", "timber":
 		default:
-			return clikit.Usagef("-style must be stone, steel, or timber, got %q", style)
+			return clikit.Usagef("-style must be stone, steel, timber, or %s, got %q", strings.Join(mabgStyleNames, ", "), style)
 		}
 
 		material = strings.ToLower(strings.TrimSpace(material))

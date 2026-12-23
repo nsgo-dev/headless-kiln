@@ -1,4 +1,4 @@
-package meshar
+package meshbr
 
 import (
 	"bytes"
@@ -15,12 +15,13 @@ import (
 
 func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 	cases := []struct {
+		value        string
 		style        string
 		wantMaterial string
 	}{
-		{"medieval", "ashlar_granite"},
-		{"japanese", "vermilion_lacquer"},
-		{"venetian", "carrara_marble"},
+		{"medieval", "medieval", "ashlar_granite"},
+		{"taiko-footbridge", "japanese", "vermilion_lacquer"},
+		{"venetian", "venetian", "carrara_marble"},
 	}
 
 	dir := t.TempDir()
@@ -29,11 +30,11 @@ func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "archbridge",
+				"gen", "mesh", "bridgearch",
 				"-o", outPath,
-				"-style", tc.style,
-				"-width", "12",
-				"-depth", "3.6",
+				"-style", tc.value,
+				"-length", "12",
+				"-width", "3.6",
 				"-height", "3.4",
 				"-seed", "7",
 				"-json",
@@ -161,8 +162,8 @@ func TestMeshArchBridgeDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "archbridge", "-o", out, "-style", "venetian",
-			"-width", "11", "-depth", "3.4", "-height", "3.1", "-seed", "42",
+			"gen", "mesh", "bridgearch", "-o", out, "-style", "venetian",
+			"-length", "11", "-width", "3.4", "-height", "3.1", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -226,15 +227,16 @@ func TestMeshArchBridgeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "archbridge"}},
-		{"extra_arg", []string{"gen", "mesh", "archbridge", "-o", outPath, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "archbridge", "-o", outPath, "-style", "suspension"}},
-		{"bad_width_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-width", "1.0"}},
-		{"bad_width_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-width", "50.0"}},
-		{"bad_depth_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-depth", "0.2"}},
-		{"bad_depth_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-depth", "20.0"}},
-		{"bad_height_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-height", "0.5"}},
-		{"bad_height_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-height", "25.0"}},
+		{"missing_out", []string{"gen", "mesh", "bridgearch", "-style", "medieval"}},
+		{"extra_arg", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "bridgearch", "-o", outPath, "-style", "suspension"}},
+		{"bad_length_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-length", "1.0"}},
+		{"bad_length_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-length", "50.0"}},
+		{"bad_width_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-width", "0.2"}},
+		{"bad_width_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-width", "20.0"}},
+		{"bad_height_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-height", "0.5"}},
+		{"arches_on_venetian", []string{"gen", "mesh", "bridgearch", "-style", "venetian", "-o", outPath, "-arches", "2"}},
+		{"bad_height_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-height", "25.0"}},
 	}
 
 	for _, tc := range cases {

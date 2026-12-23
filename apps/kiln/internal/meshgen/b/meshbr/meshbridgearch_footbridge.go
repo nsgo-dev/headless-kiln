@@ -1,12 +1,10 @@
-package meshar
+package meshbr
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -36,12 +34,6 @@ const (
 	mabgMinHeight = 1.2
 	mabgMaxHeight = 10.0
 )
-
-var MesharchbridgeCommand = &clikit.Command{
-	Name:    "mesharchbridge",
-	Summary: "Generate procedural pedestrian arch bridge GLBs (medieval stone humpback, japanese taiko-bashi, venetian marble canal footbridge)",
-	Define:  mabgDefine,
-}
 
 type mabgOptions struct {
 	Style  string
@@ -74,75 +66,84 @@ type mabgResult struct {
 	mabgReport
 }
 
-func mabgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		lamps   bool
-		seed    int64
-		asJSON  bool
-	)
+// mabgStyleValues are the -style values of gen mesh bridgearch that build the footbridges kiln gen mesh archbridge built before it was merged into bridgearch, each naming the archbridge style it builds.
+var mabgStyleValues = map[string]string{
+	"medieval":         mabgStyleMedieval,
+	"taiko-footbridge": mabgStyleJapanese,
+	"venetian":         mabgStyleVenetian,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mabgDefaultStyle, "arch bridge `style`: medieval, japanese, or venetian")
-	fs.Float64Var(&width, "width", mabgDefaultWidth, "bridge span length along X in `meters` (4..30)")
-	fs.Float64Var(&depth, "depth", mabgDefaultDepth, "bridge walkway breadth along Z in `meters` (1.2..10)")
-	fs.Float64Var(&height, "height", mabgDefaultHeight, "arch crown height in `meters` (1.2..10)")
-	fs.BoolVar(&lamps, "lamps", mabgDefaultLamps, "include bridgehead lanterns or canal lamp posts with emissive glow")
-	fs.Int64Var(&seed, "seed", mabgDefaultSeed, "deterministic variation `seed`")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mabgStyleNames lists mabgStyleValues in help order.
+var mabgStyleNames = []string{"medieval", "taiko-footbridge", "venetian"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh archbridge takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh archbridge needs -o <output.glb>")
-		}
+// mabgArgs are the bridgearch flags the archbridge styles read.
+type mabgArgs struct {
+	style                 string
+	length, width, height float64
+	lit                   bool
+	seed                  int64
+	out                   string
+	asJSON                bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mabgValidStyle(style) {
-			return clikit.Usagef("-style must be medieval, japanese, or venetian, got %q", style)
+// mabgRun builds an archbridge style with its own builder: -length is its span, the old -width along X, -width its walkway breadth, the old -depth along Z, and -lit its -lamps, while -height and -seed keep their names, each taking archbridge's default when unset and its range when set.
+func mabgRun(a *clikit.IO, set map[string]bool, v mabgArgs) error {
+	for _, name := range []string{"arches", "material"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mabgMinWidth || width > mabgMaxWidth {
-			return clikit.Usagef("-width must be in [%.1f, %.1f], got %v", mabgMinWidth, mabgMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mabgMinDepth || depth > mabgMaxDepth {
-			return clikit.Usagef("-depth must be in [%.1f, %.1f], got %v", mabgMinDepth, mabgMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mabgMinHeight || height > mabgMaxHeight {
-			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", mabgMinHeight, mabgMaxHeight, height)
-		}
-
-		opts := mabgOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Lamps:  lamps,
-			Seed:   seed,
-		}
-
-		rep, err := mabgWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mabgResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "mesharchbridge"},
-			mabgReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2fm, depth=%.2fm, height=%.2fm, lamps=%t, mats=%d, verts=%d, tris=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Lamps, len(rep.Materials), rep.Vertices, rep.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	width, depth, height := mabgDefaultWidth, mabgDefaultDepth, mabgDefaultHeight
+	if set["length"] {
+		width = v.length
+	}
+	if set["width"] {
+		depth = v.width
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mabgMinWidth || width > mabgMaxWidth {
+		return clikit.Usagef("-length must be in [%.1f, %.1f] with -style %s, got %v", mabgMinWidth, mabgMaxWidth, v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mabgMinDepth || depth > mabgMaxDepth {
+		return clikit.Usagef("-width must be in [%.1f, %.1f] with -style %s, got %v", mabgMinDepth, mabgMaxDepth, v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mabgMinHeight || height > mabgMaxHeight {
+		return clikit.Usagef("-height must be in [%.1f, %.1f] with -style %s, got %v", mabgMinHeight, mabgMaxHeight, v.style, height)
+	}
+	lamps := mabgDefaultLamps
+	if set["lit"] {
+		lamps = v.lit
+	}
+	seed := mabgDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mabgOptions{
+		Style:  mabgStyleValues[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Lamps:  lamps,
+		Seed:   seed,
+	}
+
+	rep, err := mabgWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mabgResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshbridgearch"},
+		mabgReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, length=%.2fm, width=%.2fm, height=%.2fm, lit=%t, mats=%d, verts=%d, tris=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Lamps, len(rep.Materials), rep.Vertices, rep.Triangles)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mabgValidStyle(s string) bool {
