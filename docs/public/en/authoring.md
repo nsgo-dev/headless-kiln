@@ -178,6 +178,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex ceramic` | `textile` |
 | `gen tex water` | `texwaternormal` |
 | `gen tex foliagecard` | `texfoliage` |
+| `gen tex spark` | `texradial` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

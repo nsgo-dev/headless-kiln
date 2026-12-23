@@ -4,23 +4,39 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexsandstone"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsparkCommand = &clikit.Command{
 	Name:    "texspark",
-	Summary: "Generate procedural game VFX particle, flare, shockwave, slash-arc, and magic-rune sprite textures",
+	Summary: "Generate procedural game VFX particle, flare, shockwave, slash-arc, magic-rune, radial glow, starburst, vortex, and halo sprite textures",
 	Define:  tspkDefine,
 }
 
 type tspkResult struct {
 	clikit.Result
-	mediatexspecaa.TexSparkReport
+	*mediatexspecaa.TexSparkReport
+	// Radial is the report of a radial shape's sprite, which takes the place of the spark's.
+	Radial *mediatexsandstone.TexRadialReport `json:"radial,omitempty"`
 }
+
+// tspkRadialShapes are the radial shapes, drawn by mediatexsandstone.GenerateTexRadialFile, by their -shape names; its ring is glow-ring, beside the spark's own ring.
+var tspkRadialShapes = map[string]mediatexsandstone.TexRadialShape{
+	"glow":      mediatexsandstone.TexRadialShapeGlow,
+	"glow-ring": mediatexsandstone.TexRadialShapeRing,
+	"starburst": mediatexsandstone.TexRadialShapeStarburst,
+	"vortex":    mediatexsandstone.TexRadialShapeVortex,
+	"halo":      mediatexsandstone.TexRadialShapeHalo,
+}
+
+// tspkRadialShapeNames lists the radial shapes in the order -shape's help gives them.
+var tspkRadialShapeNames = []string{"glow", "glow-ring", "starburst", "vortex", "halo"}
 
 func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -40,9 +56,12 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seed        int64
 		out         string
 		asJSON      bool
+		falloff     float64
+		radius      float64
+		twist       float64
 	)
 
-	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(mediatexspecaa.ListTexSparkShapes(), ", ")+")")
+	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(slices.Concat(mediatexspecaa.ListTexSparkShapes(), tspkRadialShapeNames), ", ")+"); the radial shapes "+strings.Join(tspkRadialShapeNames, ", ")+" are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset")
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSparkWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSparkHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
 	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
@@ -58,6 +77,9 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSparkSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output VFX sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.Float64Var(&falloff, "falloff", mediatexsandstone.DefaultTexRadialFalloff, fmt.Sprintf("radial shapes: falloff `exponent` (%g..%g)", mediatexsandstone.MinTexRadialFalloff, mediatexsandstone.MaxTexRadialFalloff))
+	fs.Float64Var(&radius, "radius", mediatexsandstone.DefaultTexRadialRadius, fmt.Sprintf("glow-ring and halo: peak `radius` in normalized [0, 1] (%g..%g)", mediatexsandstone.MinTexRadialRadius, mediatexsandstone.MaxTexRadialRadius))
+	fs.Float64Var(&twist, "twist", mediatexsandstone.DefaultTexRadialTwist, fmt.Sprintf("vortex: spiral `twist` factor (%g..%g)", mediatexsandstone.MinTexRadialTwist, mediatexsandstone.MaxTexRadialTwist))
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -83,6 +105,14 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		if rs, ok := tspkRadialShapes[strings.ToLower(strings.TrimSpace(shapeStr))]; ok {
+			return tspkRadial(a, set, out, rs, width, height, colorHex, coreHex, thickness, arms, noiseAmt, opaqueBg, falloff, radius, twist, seed, asJSON)
+		}
+		for _, name := range []string{"falloff", "radius", "twist"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies to the radial shapes, %s", name, strings.Join(tspkRadialShapeNames, ", "))
+			}
+		}
 		shape, err := mediatexspecaa.ParseTexSparkShape(shapeStr)
 		if err != nil {
 			return clikit.Usagef("-shape: %v", err)
@@ -138,7 +168,7 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tspkResult{
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texspark"},
-			TexSparkReport: report,
+			TexSparkReport: &report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%s %dx%d, cov=%.3f, borderAlpha=%.4f, peakLuma=%.3f, premul=%t, opaqueBg=%t)\n",
@@ -148,6 +178,85 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// tspkRadial writes a radial shape's sprite through mediatexsandstone.GenerateTexRadialFile: -color is its outer glow, -core-color its core, -arms its rays, and -opaque-bg its additive RGB on opaque black. -softness, -angle and -premultiply do not apply.
+func tspkRadial(a *clikit.IO, set map[string]bool, out string, shape mediatexsandstone.TexRadialShape, width, height int, colorHex, coreHex string, thickness float64, arms int, noiseAmt float64, opaqueBg bool, falloff, radius, twist float64, seed int64, asJSON bool) error {
+	for _, name := range []string{"softness", "angle", "premultiply"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to the radial shape %s", name, shape)
+		}
+	}
+	if !set["color"] {
+		colorHex = mediatexsandstone.DefaultTexRadialOuterColor
+	}
+	if !set["core-color"] {
+		coreHex = mediatexsandstone.DefaultTexRadialInnerColor
+	}
+	if err := tspkCheckHex("color", colorHex); err != nil {
+		return err
+	}
+	if err := tspkCheckHex("core-color", coreHex); err != nil {
+		return err
+	}
+	if !set["thickness"] {
+		thickness = mediatexsandstone.DefaultTexRadialThickness
+	}
+	if !set["noise"] {
+		noiseAmt = mediatexsandstone.DefaultTexRadialNoise
+	}
+	if !set["arms"] {
+		arms = mediatexsandstone.DefaultTexRadialRays
+	}
+	if err := tspkCheckIntRange("width", width, mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim); err != nil {
+		return err
+	}
+	if err := tspkCheckIntRange("height", height, mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim); err != nil {
+		return err
+	}
+	for _, c := range []struct {
+		name   string
+		v      float64
+		lo, hi float64
+	}{
+		{"falloff", falloff, mediatexsandstone.MinTexRadialFalloff, mediatexsandstone.MaxTexRadialFalloff},
+		{"radius", radius, mediatexsandstone.MinTexRadialRadius, mediatexsandstone.MaxTexRadialRadius},
+		{"thickness", thickness, mediatexsandstone.MinTexRadialThickness, mediatexsandstone.MaxTexRadialThickness},
+		{"twist", twist, mediatexsandstone.MinTexRadialTwist, mediatexsandstone.MaxTexRadialTwist},
+		{"noise", noiseAmt, mediatexsandstone.MinTexRadialNoise, mediatexsandstone.MaxTexRadialNoise},
+	} {
+		if err := tspkCheckFloatRange(c.name, c.v, c.lo, c.hi); err != nil {
+			return err
+		}
+	}
+	if err := tspkCheckIntRange("arms", arms, mediatexsandstone.MinTexRadialRays, mediatexsandstone.MaxTexRadialRays); err != nil {
+		return err
+	}
+	report, err := mediatexsandstone.GenerateTexRadialFile(out, mediatexsandstone.TexRadialOptions{
+		Width:      width,
+		Height:     height,
+		Shape:      shape,
+		Falloff:    falloff,
+		Radius:     radius,
+		Thickness:  thickness,
+		Rays:       arms,
+		Twist:      twist,
+		Noise:      noiseAmt,
+		InnerColor: coreHex,
+		OuterColor: colorHex,
+		Alpha:      !opaqueBg,
+		Seed:       seed,
+	})
+	if err != nil {
+		return err
+	}
+	doc := tspkResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "texspark"}, Radial: &report}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, shape=%s, alpha=%t, mean=%.4f, peak=%.4f, borderMaxAlpha=%.4f)\n",
+			report.Output, report.Width, report.Height, report.Shape, report.Alpha,
+			report.MeanIntensity, report.PeakIntensity, report.BorderMaxAlpha)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tspkParseSize(raw string) (int, int, error) {
