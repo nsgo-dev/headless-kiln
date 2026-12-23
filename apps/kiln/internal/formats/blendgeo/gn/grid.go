@@ -162,11 +162,25 @@ func (g *Grid) splitTile(k gridTile, t tileValue, keep [3]int32) {
 	}
 }
 
-// SetTile adds a tile of extent voxels a side, 8, 128 or 4096, at origin, a multiple of it, to a grid that holds nothing there.
+// SetTile makes the block of extent voxels a side, 8, 128 or 4096, at origin, a multiple of it, one tile, replacing the leaves and smaller tiles the grid held there.
 func (g *Grid) SetTile(origin [3]int32, extent int32, v GridValue, on bool) {
 	level := 1
 	for TileExtent(level) < extent && level < maxTileLvl {
 		level++
+	}
+	if level == 1 {
+		delete(g.leaves, origin)
+	} else {
+		for k := range g.leaves {
+			if align(k, tileLog(level)) == origin {
+				delete(g.leaves, k)
+			}
+		}
+		for k := range g.tiles {
+			if k.level < level && align(k.origin, tileLog(level)) == origin {
+				delete(g.tiles, k)
+			}
+		}
 	}
 	g.tiles[gridTile{origin, level}] = tileValue{v, on}
 }

@@ -1,4 +1,4 @@
-"""Shared helpers for the volume fixture generators: a Case is an object whose tree ends in geometry it builds up, a Volume Cube and its density grid, and density fields that vary over a cube."""
+"""Shared helpers for the volume fixture generators: a Case is an object whose tree ends in geometry it builds up, a Volume Cube and its density grid, density fields that vary over a cube, and Field to Grid."""
 
 import random
 
@@ -74,3 +74,16 @@ def steps(c):
     sep = c.n("ShaderNodeSeparateXYZ", {0: c.n("GeometryNodeInputPosition").outputs[0]})
     r = c.n("ShaderNodeMath", {0: sep.outputs[0]}, operation="ROUND").outputs[0]
     return c.n("ShaderNodeMath", {0: r, 1: 0.25, 2: 0.25}, operation="MULTIPLY_ADD").outputs[0]
+
+
+def to_grid(c, topology, items, dt_topology="FLOAT"):
+    """A Field to Grid node over topology with items, each (name, data type, field socket or value), and its output sockets by name."""
+    ftg = c.n("GeometryNodeFieldToGrid", data_type=dt_topology)
+    c.t.link(topology, ftg.inputs["Topology"])
+    for name, dt, src in items:
+        ftg.grid_items.new(dt, name)
+        if isinstance(src, bpy.types.NodeSocket):
+            c.t.link(src, ftg.inputs[name])
+        else:
+            ftg.inputs[name].default_value = src
+    return {name: ftg.outputs[name] for name, _, _ in items}

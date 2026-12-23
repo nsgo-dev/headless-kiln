@@ -414,6 +414,9 @@ func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "curve/topology_b
 // TestVolumeOperations holds Field to Grid, Voxel Index, the grid derivatives, Voxelize Grid and Clip Grid to Blender's grids.
 func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b52") }
 
+// TestVolumeFilters holds Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median, and the inactive values Set Grid Background leaves, to Blender's grids.
+func TestVolumeFilters(t *testing.T) { checkGeometryFixture(t, "grid/volfilter_b52") }
+
 // geomAlign, when a test sets it, has each mesh's elements matched to Blender's by position before they are compared, for nodes whose element order is their algorithm's own.
 var geomAlign bool
 
