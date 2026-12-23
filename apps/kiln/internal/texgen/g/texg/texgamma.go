@@ -13,7 +13,7 @@ import (
 var TexgammaCommand = &clikit.Command{
 	Name:    "texgamma",
 	Args:    "<input-image>",
-	Summary: "Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709 luma, Rec.709-to-sRGB)",
+	Summary: "Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709-to-sRGB)",
 	Define:  tgamDefine,
 }
 
@@ -32,7 +32,7 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&opStr, "op", string(mediatexheight2normal.TexGammaSRGBToLinear), "color-space `operation`: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb")
+	fs.StringVar(&opStr, "op", string(mediatexheight2normal.TexGammaSRGBToLinear), "color-space `operation`: srgb-to-linear, linear-to-srgb, pow, exposure or rec709-to-srgb")
 	fs.Float64Var(&gamma, "gamma", 2.2, "power-law `exponent` (0.05..10.0) for -op pow")
 	fs.Float64Var(&ev, "ev", 0.0, "exposure `stops` (-10..10) applied in linear light for -op exposure")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the input alpha channel unchanged (false sets output alpha to 255)")
@@ -45,6 +45,9 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texgamma needs -o <output-image>")
+		}
+		if s := strings.ToLower(strings.TrimSpace(opStr)); s == "luma" || s == "rgb-to-luma" {
+			return clikit.Usagef("-op %s was removed: kiln texgrayscale -in %s -o <output.png> writes the same Rec.709 luma", opStr, args[0])
 		}
 		op, err := mediatexheight2normal.ParseTexGammaOp(opStr)
 		if err != nil {

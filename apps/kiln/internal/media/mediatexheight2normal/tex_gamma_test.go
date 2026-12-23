@@ -27,11 +27,10 @@ func TestTexGammaParseAndListOps(t *testing.T) {
 			t.Fatalf("ParseTexGammaOp(%q) = %q, want %q", op, parsed, op)
 		}
 	}
-	if op, err := ParseTexGammaOp("rgb-to-luma"); err != nil || op != TexGammaLuma {
-		t.Fatalf("ParseTexGammaOp(rgb-to-luma) = (%q, %v), want (%q, nil)", op, err, TexGammaLuma)
-	}
-	if _, err := ParseTexGammaOp("bogus"); err == nil {
-		t.Fatalf("expected error for unknown op")
+	for _, s := range []string{"bogus", "luma", "rgb-to-luma"} {
+		if _, err := ParseTexGammaOp(s); err == nil {
+			t.Fatalf("expected error for op %q", s)
+		}
 	}
 }
 
@@ -174,14 +173,15 @@ func TestTexGammaExposureLinearDoubling(t *testing.T) {
 	}
 }
 
-func TestTexGammaLumaRec709(t *testing.T) {
+// TestTexGrayscaleKeepsTexGammaLuma holds kiln texgrayscale's default mode to the Rec.709 luma texgamma's removed -op luma wrote, which its usage error points at.
+func TestTexGrayscaleKeepsTexGammaLuma(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 4, 1))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 0, B: 0, A: 120})
 	src.SetNRGBA(1, 0, color.NRGBA{R: 0, G: 255, B: 0, A: 180})
 	src.SetNRGBA(2, 0, color.NRGBA{R: 0, G: 0, B: 255, A: 240})
 	src.SetNRGBA(3, 0, color.NRGBA{R: 100, G: 150, B: 200, A: 255})
 
-	out, _, err := ConvertTextureGamma(src, TexGammaOptions{Op: TexGammaLuma})
+	out, _, err := TexGrayscale(src, DefaultTexGrayscaleOptions())
 	if err != nil {
 		t.Fatalf("luma: %v", err)
 	}
