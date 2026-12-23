@@ -25,7 +25,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 		"-height", "1.6",
 		"-segments", "3",
 		"-pickets", "12",
-		"-lit", "#2b3036",
+		"-panel-color", "#2b3036",
 		"-post-color", "#14171a",
 		"-json",
 		"-o", outIron,
@@ -101,7 +101,7 @@ func TestMeshFenceCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "fence", "-lit", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "fence", "-panel-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color exit %d, want ExitFailed (stderr=%s)", code, stderr.String())
 	}
 }

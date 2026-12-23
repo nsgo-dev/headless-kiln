@@ -16,7 +16,7 @@ func TestWorksiteCLIJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"worksite", "-lit", "crane-base", "-seed", "19", "-o", out, "-json",
+		"worksite", "-type", "crane-base", "-seed", "19", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -51,10 +51,10 @@ func TestWorksiteCLIAllKinds(t *testing.T) {
 		out := filepath.Join(dir, string(kind)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"worksite", "-lit", string(kind), "-seed", "5", "-o", out,
+			"worksite", "-type", string(kind), "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("worksite -lit %s: exit=%d stderr=%s", kind, code, stderr.String())
+			t.Fatalf("worksite -type %s: exit=%d stderr=%s", kind, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), string(kind)) {
 			t.Errorf("stdout missing kind %q: %q", kind, stdout.String())
@@ -72,7 +72,7 @@ func TestWorksiteCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"worksite", "-lit", "scaffold-frame",
+		"worksite", "-type", "scaffold-frame",
 		"-width", "6.0", "-depth", "2.0", "-height", "6.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -98,7 +98,7 @@ func TestWorksiteCLIUsageErrors(t *testing.T) {
 		{"missing output", []string{"worksite"}},
 		{"positional arg", []string{"worksite", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"worksite", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown kind", []string{"worksite", "-lit", "excavator", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown kind", []string{"worksite", "-type", "excavator", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"worksite", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"worksite", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"worksite", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -16,7 +16,7 @@ func TestVikingCLISingleJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"viking", "-lit", "dragon-prow", "-seed", "19", "-o", out, "-json",
+		"viking", "-type", "dragon-prow", "-seed", "19", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -51,10 +51,10 @@ func TestVikingCLIAllKinds(t *testing.T) {
 		out := filepath.Join(dir, string(kind)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"viking", "-lit", string(kind), "-seed", "5", "-o", out,
+			"viking", "-type", string(kind), "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("viking -lit %s: exit=%d stderr=%s", kind, code, stderr.String())
+			t.Fatalf("viking -type %s: exit=%d stderr=%s", kind, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), string(kind)) {
 			t.Errorf("stdout missing kind %q: %q", kind, stdout.String())
@@ -72,7 +72,7 @@ func TestVikingCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"viking", "-lit", "timber-gate", "-width", "6.0", "-depth", "2.0", "-height", "5.0",
+		"viking", "-type", "timber-gate", "-width", "6.0", "-depth", "2.0", "-height", "5.0",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -97,7 +97,7 @@ func TestVikingCLIUsageErrors(t *testing.T) {
 		{"missing output", []string{"viking"}},
 		{"positional arg", []string{"viking", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"viking", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown kind", []string{"viking", "-lit", "laser-sword", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown kind", []string{"viking", "-type", "laser-sword", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"viking", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"viking", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"viking", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

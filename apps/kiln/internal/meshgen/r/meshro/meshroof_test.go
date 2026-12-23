@@ -27,7 +27,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 		"-thickness", "0.14",
 		"-trim=true",
 		"-uv-scale", "1.5",
-		"-lit", "#7a3026",
+		"-base-color", "#7a3026",
 		"-trim-color", "#332820",
 		"-json",
 		"-o", outPagoda,
@@ -99,7 +99,7 @@ func TestMeshRoofCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "roof", "-lit", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "roof", "-base-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

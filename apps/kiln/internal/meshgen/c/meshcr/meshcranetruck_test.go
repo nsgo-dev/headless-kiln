@@ -109,7 +109,7 @@ func TestMeshCraneTruckVariations(t *testing.T) {
 		t.Fatalf("slew build: %v", err)
 	}
 	if slewRep.BoundsMax[0] <= lowRep.BoundsMax[0]+1.0 {
-		t.Fatalf("expected -lit 90 maxX (%.2f) > -lit 0 maxX (%.2f) + 1.0", slewRep.BoundsMax[0], lowRep.BoundsMax[0])
+		t.Fatalf("expected -yaw 90 maxX (%.2f) > -yaw 0 maxX (%.2f) + 1.0", slewRep.BoundsMax[0], lowRep.BoundsMax[0])
 	}
 
 	// Stowed outriggers should narrow lateral X footprint vs deployed outriggers.
@@ -201,7 +201,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 		"-depth", "11.0",
 		"-height", "3.6",
 		"-elev", "50",
-		"-lit", "35",
+		"-yaw", "35",
 		"-outriggers",
 		"-lit",
 		"-seed", "11",
@@ -244,7 +244,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 		"gen", "mesh", "cranetruck",
 		"-style", "utility",
 		"-elev", "35",
-		"-lit", "-45",
+		"-yaw", "-45",
 		"-o", outUtility,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh cranetruck utility exit %d, stderr=%s", code, stderr.String())
@@ -285,8 +285,8 @@ func TestMeshCraneTruckCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "cranetruck", "-height", "-0.2", "-o", outPath},
 		{"gen", "mesh", "cranetruck", "-elev", "5", "-o", outPath},
 		{"gen", "mesh", "cranetruck", "-elev", "80", "-o", outPath},
-		{"gen", "mesh", "cranetruck", "-lit", "-181", "-o", outPath},
-		{"gen", "mesh", "cranetruck", "-lit", "181", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-yaw", "-181", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-yaw", "181", "-o", outPath},
 	}
 
 	for _, args := range cases {
