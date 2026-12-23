@@ -13,7 +13,7 @@ import (
 
 var MeshkayakCommand = &clikit.Command{
 	Name:    "meshkayak",
-	Summary: "Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing)",
+	Summary: "Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing, sea-touring, playboat, sit-on-top)",
 	Define:  mkykDefine,
 }
 
@@ -44,10 +44,10 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "kayak `preset`: touring, whitewater, tandem, inuit, or fishing")
-	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters in [1.5, 8.0] (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "hull beam `width` in meters in [0.40, 1.50] (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "hull `depth` in meters in [0.18, 0.70] (0 uses preset default)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "kayak `preset`: touring, whitewater, tandem, inuit, fishing, or one of "+strings.Join(mkykbPresetNames, ", ")+", the touring sea kayak with hatches and rudder, the whitewater playboat with grab handles and bumpers, and the sit-on-top fishing kayak with rod holders and tackle crate")
+	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters in [1.5, 8.0], or [1.5, 7.5] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&width, "width", defaults.Width, "hull beam `width` in meters in [0.40, 1.50], or [0.40, 1.80] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "hull `depth` in meters in [0.18, 0.70], or [0.22, 0.90] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
 	fs.Float64Var(&rocker, "rocker", defaults.Rocker, "bow and stern `rocker` upturn factor in [0.0, 0.50] (< 0 uses preset default)")
 	fs.IntVar(&cockpits, "cockpits", defaults.Cockpits, "number of `cockpits` in [1, 2] (0 uses preset default)")
 	fs.BoolVar(&paddle, "paddle", defaults.Paddle, "include resting double-bladed paddle on deck")
@@ -70,10 +70,15 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		if _, ok := mkykbPresets[preset]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return mkykbRun(a, set, mkykbArgs{preset: preset, width: width, length: length, depth: depth, paddle: paddle, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		switch preset {
 		case "touring", "whitewater", "tandem", "inuit", "fishing":
 		default:
-			return clikit.Usagef("-preset must be touring, whitewater, tandem, inuit, or fishing, got %q", preset)
+			return clikit.Usagef("-preset must be touring, whitewater, tandem, inuit, fishing, or %s, got %q", strings.Join(mkykbPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 1.5 || length > 8.0)) {

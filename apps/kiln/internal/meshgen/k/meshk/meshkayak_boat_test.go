@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func TestMeshKayakBoatAllStylesValidAndGrounded(t *testing.T) {
+func TestMeshKayakPresetAllStylesValidAndGrounded(t *testing.T) {
 	styles := []string{"touring", "whitewater", "fishing"}
 	for _, style := range styles {
 		t.Run(style, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestMeshKayakBoatAllStylesValidAndGrounded(t *testing.T) {
 	}
 }
 
-func TestMeshKayakBoatPaddleToggleAndCustomDimensions(t *testing.T) {
+func TestMeshKayakPresetPaddleToggleAndCustomDimensions(t *testing.T) {
 	for _, style := range []string{"touring", "whitewater", "fishing"} {
 		t.Run(style, func(t *testing.T) {
 			_, withPaddle, err := mkykbBuild(mkykbOptions{
@@ -116,7 +116,7 @@ func TestMeshKayakBoatPaddleToggleAndCustomDimensions(t *testing.T) {
 	}
 }
 
-func TestMeshKayakBoatDeterminism(t *testing.T) {
+func TestMeshKayakPresetDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
@@ -148,22 +148,22 @@ func TestMeshKayakBoatDeterminism(t *testing.T) {
 	}
 }
 
-func TestMeshKayakBoatCLIOperations(t *testing.T) {
+func TestMeshKayakPresetCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outTouring := filepath.Join(dir, "touring_kayak.glb")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "kayakboat",
-		"-style", "touring",
+		"gen", "mesh", "kayak",
+		"-preset", "sea-touring",
 		"-width", "0.64",
-		"-depth", "4.90",
-		"-height", "0.39",
+		"-length", "4.90",
+		"-depth", "0.39",
 		"-seed", "99",
 		"-json",
 		"-o", outTouring,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh kayakboat touring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh kayak touring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mkykbResult
@@ -195,21 +195,21 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "kayakboat",
-		"-style", "whitewater",
+		"gen", "mesh", "kayak",
+		"-preset", "playboat",
 		"-paddle=false",
 		"-o", outWW,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh kayakboat whitewater exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kayak whitewater exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWW) ||
-		!strings.Contains(stdout.String(), "style=whitewater") ||
+		!strings.Contains(stdout.String(), "preset=playboat") ||
 		!strings.Contains(stdout.String(), "paddle=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
 
-func TestMeshKayakBoatCLIUsageErrors(t *testing.T) {
+func TestMeshKayakPresetCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "err.glb")
 
@@ -217,16 +217,17 @@ func TestMeshKayakBoatCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"gen", "mesh", "kayakboat"}},
-		{"extra positional arg", []string{"gen", "mesh", "kayakboat", "-o", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "kayakboat", "-style", "catamaran", "-o", out}},
-		{"width zero", []string{"gen", "mesh", "kayakboat", "-width", "0", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "kayakboat", "-width", "0.2", "-o", out}},
-		{"width too large", []string{"gen", "mesh", "kayakboat", "-width", "3.0", "-o", out}},
-		{"depth too small", []string{"gen", "mesh", "kayakboat", "-depth", "0.8", "-o", out}},
-		{"depth too large", []string{"gen", "mesh", "kayakboat", "-depth", "12.0", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "kayakboat", "-height", "0.1", "-o", out}},
-		{"height too large", []string{"gen", "mesh", "kayakboat", "-height", "2.0", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "kayak", "-preset", "sea-touring"}},
+		{"extra positional arg", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "kayak", "-preset", "catamaran", "-o", out}},
+		{"width zero", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-width", "0", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-width", "0.2", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-width", "3.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-length", "0.8", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-length", "12.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-depth", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-depth", "2.0", "-o", out}},
+		{"kayak-only flag", []string{"gen", "mesh", "kayak", "-preset", "playboat", "-cockpits", "2", "-o", out}},
 	}
 
 	for _, tc := range cases {

@@ -2,7 +2,6 @@ package meshk
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -30,12 +29,6 @@ const (
 	mkykbMinHeight = 0.22
 	mkykbMaxHeight = 0.90
 )
-
-var MeshkayakboatCommand = &clikit.Command{
-	Name:    "meshkayakboat",
-	Summary: "Generate procedural kayak watercraft GLBs (touring, whitewater, fishing) with stowed double-bladed paddle",
-	Define:  mkykbDefine,
-}
 
 type mkykbOptions struct {
 	Style  string
@@ -78,82 +71,84 @@ func mkykbStyleDefaults(style string) (width, depth, height float64) {
 	}
 }
 
-func mkykbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		paddle  bool
-		seed    int64
-		asJSON  bool
-	)
+// mkykbPresets are the -preset values of gen mesh kayak that build the kayaks kiln gen mesh kayakboat built before it was merged into kayak, each naming the kayakboat style it builds.
+var mkykbPresets = map[string]string{
+	"sea-touring": "touring",
+	"playboat":    "whitewater",
+	"sit-on-top":  "fishing",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mkykbDefaultStyle, "kayak `style`: touring, whitewater, or fishing")
-	fs.Float64Var(&width, "width", 0, "kayak hull beam `width` along X in meters (0.40..1.80; 0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "kayak hull length `depth` along Z in meters (1.50..7.50; 0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "kayak hull `height` along Y in meters (0.22..0.90; 0 uses style default)")
-	fs.BoolVar(&paddle, "paddle", mkykbDefaultPaddle, "include double-bladed feathered paddle stowed on deck")
-	fs.Int64Var(&seed, "seed", mkykbDefaultSeed, "deterministic PRNG `seed` for rigging and stow variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mkykbPresetNames lists mkykbPresets in help order.
+var mkykbPresetNames = []string{"sea-touring", "playboat", "sit-on-top"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh kayakboat takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh kayakboat needs -o <output.glb>")
-		}
+// mkykbArgs are the kayak flags the kayakboat presets read.
+type mkykbArgs struct {
+	preset               string
+	width, length, depth float64
+	paddle               bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "touring", "whitewater", "fishing":
-		default:
-			return clikit.Usagef("-style must be touring, whitewater, or fishing, got %q", style)
+// mkykbRun builds a kayakboat preset with its own builder: -width is its beam, -length its hull length and -depth its height, each taking the style's default when unset and kayakboat's range when set.
+func mkykbRun(a *clikit.IO, set map[string]bool, v mkykbArgs) error {
+	for _, name := range []string{"rocker", "cockpits", "segments", "hull-color", "deck-color", "trim-color", "seat-color", "paddle-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		visited := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			visited[f.Name] = true
-		})
-
-		if visited["width"] && (!mkykbIsFinite(width) || width < mkykbMinWidth || width > mkykbMaxWidth) {
-			return clikit.Usagef("-width must be finite and in [%.2f, %.2f], got %v", mkykbMinWidth, mkykbMaxWidth, width)
-		}
-		if visited["depth"] && (!mkykbIsFinite(depth) || depth < mkykbMinDepth || depth > mkykbMaxDepth) {
-			return clikit.Usagef("-depth must be finite and in [%.2f, %.2f], got %v", mkykbMinDepth, mkykbMaxDepth, depth)
-		}
-		if visited["height"] && (!mkykbIsFinite(height) || height < mkykbMinHeight || height > mkykbMaxHeight) {
-			return clikit.Usagef("-height must be finite and in [%.2f, %.2f], got %v", mkykbMinHeight, mkykbMaxHeight, height)
-		}
-
-		opts := mkykbOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Paddle: paddle,
-			Seed:   seed,
-		}
-
-		rep, err := mkykbWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mkykbResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshkayakboat"},
-			mkykbReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, paddle=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Paddle, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	var width, depth, height float64
+	if set["width"] {
+		width = v.width
+		if !mkykbIsFinite(width) || width < mkykbMinWidth || width > mkykbMaxWidth {
+			return clikit.Usagef("-width must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinWidth, mkykbMaxWidth, v.preset, width)
+		}
+	}
+	if set["length"] {
+		depth = v.length
+		if !mkykbIsFinite(depth) || depth < mkykbMinDepth || depth > mkykbMaxDepth {
+			return clikit.Usagef("-length must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinDepth, mkykbMaxDepth, v.preset, depth)
+		}
+	}
+	if set["depth"] {
+		height = v.depth
+		if !mkykbIsFinite(height) || height < mkykbMinHeight || height > mkykbMaxHeight {
+			return clikit.Usagef("-depth must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinHeight, mkykbMaxHeight, v.preset, height)
+		}
+	}
+	paddle := mkykbDefaultPaddle
+	if set["paddle"] {
+		paddle = v.paddle
+	}
+	seed := mkykbDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mkykbOptions{
+		Style:  mkykbPresets[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Paddle: paddle,
+		Seed:   seed,
+	}
+
+	rep, err := mkykbWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mkykbResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshkayak"},
+		mkykbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, paddle=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Width, rep.Depth, rep.Height, rep.Paddle, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mkykbNormalizeOptions(opts mkykbOptions) (mkykbOptions, error) {
