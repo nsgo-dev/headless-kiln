@@ -262,6 +262,16 @@ func TestBlendPointCloudCommands(t *testing.T) {
 	if code, st, stderr := clitest1.RunCapture(t, "check", imp.Scene); code != clicore.ExitOK {
 		t.Errorf("check: exit %d\n%s\n%s", code, st, stderr)
 	}
+	// NSGo Game draws glTF points, so the default import frames and previews them without warnings.
+	code, st, stderr = clitest1.RunCapture(t, "import", in, "-o", filepath.Join(dir, "points.scene.yaml"), "-preview", filepath.Join(dir, "points.png"), "-size", "16x9", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var pts clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &pts)
+	if len(pts.Diagnostics) > 0 || pts.Bounds == nil || pts.Bounds.Max[1]-pts.Bounds.Min[1] <= 0 {
+		t.Errorf("import of glTF points: diagnostics %+v, bounds %+v", pts.Diagnostics, pts.Bounds)
+	}
 	for _, args := range [][]string{{"convert", in, "-point-cloud", "quads"}, {"convert", filepath.Join(dir, "spheres.glb"), "-point-cloud", "spheres"}} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage", args, code)

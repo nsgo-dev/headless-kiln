@@ -7,7 +7,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
-	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // checkModels inspects every built object that loads a glTF/OBJ/STL model through s.Assets.Model (already cached by scenemodel.Build) and reports content that the renderer still drops or ignores.
@@ -77,14 +76,8 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 	}
 
 	var sum scenefbx.DroppedModelSummary
-	switch {
-	case o.ModelMesh != "":
-		mi := scenemodel.FindMesh(doc, o.ModelMesh)
-		if mi < 0 || mi >= len(doc.Meshes) {
-			return diag.Diagnostic{}, false
-		}
-		scenefbx.InspectMeshPrims(&doc.Meshes[mi], &sum)
-	default:
+	// A single mesh drawn by modelMesh has no skin or light to drop; NSGo Game draws every primitive mode, points and lines included.
+	if o.ModelMesh == "" {
 		nodes := scenefbx.ModelBuiltNodes(doc, o.ModelNode)
 		nodeSet := make(map[int]bool, len(nodes))
 		for _, ni := range nodes {
@@ -106,9 +99,6 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 					sum.DroppedSkins++
 				}
 			}
-			if gn.Mesh >= 0 && gn.Mesh < len(doc.Meshes) {
-				scenefbx.InspectMeshPrims(&doc.Meshes[gn.Mesh], &sum)
-			}
 			if !o.ModelLights && (gn.Light >= 0 || scenefbx.HasPunctualLightExt(gn)) {
 				sum.UnimportedLts++
 			}
@@ -120,15 +110,6 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 	var fixes []string
 	severity := diag.Info
 
-	if sum.PointLinePrims > 0 {
-		severity = diag.Warning
-		items = append(items, scenefbx.Plural(sum.PointLinePrims, "point/line primitive", "point/line primitives"))
-		if sum.TrianglePrims == 0 {
-			fixes = append(fixes, "convert points or lines to triangle meshes (the model currently draws nothing)")
-		} else {
-			fixes = append(fixes, "convert points or lines to triangle meshes if they should be visible")
-		}
-	}
 	if sum.DroppedSkins > 0 {
 		severity = diag.Warning
 		items = append(items, scenefbx.Plural(sum.DroppedSkins, "skin with joints outside the built subtree", "skins with joints outside the built subtree"))
@@ -144,9 +125,7 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 	}
 
 	msg := fmt.Sprintf("model %q has %s that the renderer ignores", o.Model, scenefbx.JoinEnglish(items))
-	if sum.PointLinePrims > 0 && sum.TrianglePrims == 0 {
-		msg += "; it has no triangle primitives, so it draws nothing"
-	} else if sum.DroppedSkins > 0 {
+	if sum.DroppedSkins > 0 {
 		msg += "; dropped skins draw rigidly at their node"
 	}
 

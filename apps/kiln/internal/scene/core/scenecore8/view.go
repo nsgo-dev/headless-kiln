@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// TargetBounds computes the world-space AABB of objectID (including all descendant drawables), or of all visible drawables in b when objectID is empty.
+// TargetBounds computes the world-space AABB of objectID (including all descendant drawables, point clouds and lines), or of all visible drawables, point clouds and lines in b when objectID is empty.
 // Returns (bounds, found, err) where err is non-nil only when objectID does not exist in b.
 func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, error) {
 	if b == nil {
@@ -46,6 +46,27 @@ func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, erro
 		}
 		if lb, ok := scenecore7.DrawableWorldBounds(d); ok {
 			include(lb)
+		}
+	}
+	// Point clouds and lines, such as glTF POINTS and LINES primitives, are framed by their positions.
+	includePoints := func(n *scene3d.Node, pos []math3d.Vec3) {
+		if n == nil || len(pos) == 0 || !scenecore4.NodeChainVisible(n) || root != nil && !scenecore4.IsDescendantOrSelf(n, root) {
+			return
+		}
+		world := n.WorldMatrix()
+		for _, p := range pos {
+			wp := world.TransformPoint(p)
+			include(math3d.AABB{Min: wp, Max: wp})
+		}
+	}
+	for _, pc := range b.PointClouds {
+		if pc != nil {
+			includePoints(pc.Node, pc.Cloud.Positions)
+		}
+	}
+	for _, l := range b.Lines {
+		if l != nil {
+			includePoints(l.Node, l.Mesh.Positions)
 		}
 	}
 	if !have && root != nil {
