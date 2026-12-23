@@ -71,7 +71,7 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh has %d vertices at frame %d and %d at the scene's frame; the mesh keeps the scene's frame", len(m.Positions), f, len(base)))
 			return morph
 		}
-		normals := m.CornerNormals(bi.sc.Version)
+		normals := bi.cornerNormals(m)
 		t := ixTarget{pos: make([][3]float64, len(im.points)), nrm: make([][3]float64, len(im.points))}
 		for i, v := range im.points {
 			a, b := m.Positions[v], base[v]
