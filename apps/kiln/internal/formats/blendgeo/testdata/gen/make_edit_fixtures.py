@@ -11,37 +11,7 @@ import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-from curvelib import handles, index, joined, math, node, obj, quad, spiral, to  # noqa: E402
-
-
-def equal(t, i):
-    n = t.node("FunctionNodeCompare", data_type="INT", operation="EQUAL")
-    t.link(index(t), n.inputs[0])
-    n.inputs[1].default_value = i
-    return n.outputs[0]
-
-
-def typed(pattern):
-    """A Bezier curve whose points have the left and right handle types of pattern, made from a source."""
-    def build(t, src=spiral):
-        g = to(t, src(t), "Bezier")
-        for i, (left, right) in enumerate(pattern):
-            g = handles(t, g, left, ("LEFT",), sel=equal(t, i))
-            g = handles(t, g, right, ("RIGHT",), sel=equal(t, i))
-        return node(t, g, "GeometryNodeSetCurveTilt", links={"Tilt": math(t, "MULTIPLY", index(t), 0.4)})
-    return build
-
-
-mixed = typed([("FREE", "AUTO"), ("AUTO", "VECTOR"), ("VECTOR", "ALIGN"), ("ALIGN", "FREE"), ("AUTO", "AUTO"), ("VECTOR", "VECTOR")])
-mixed2 = typed([("ALIGN", "VECTOR"), ("VECTOR", "AUTO"), ("FREE", "ALIGN"), ("AUTO", "FREE"), ("AUTO", "VECTOR"), ("ALIGN", "AUTO")])
-
-
-def auto(src):
-    return lambda t: handles(t, to(t, src(t), "Bezier"), "AUTO")
-
-
-def weighted(t):
-    return node(t, joined(t), "GeometryNodeSetNURBSWeight", links={"Weight": math(t, "ADD", index(t), 0.5)})
+from curvelib import auto, handles, index, joined, math, mixed, mixed2, node, obj, quad, spiral, to, weighted  # noqa: E402
 
 
 def two(t):

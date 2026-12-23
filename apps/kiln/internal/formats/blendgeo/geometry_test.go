@@ -346,3 +346,6 @@ func TestSubdivideMesh(t *testing.T) { checkGeometryFixture(t, "subdiv_b52") }
 
 // TestCurveEdits holds Reverse, Resample, Subdivide and Trim Curve to Blender.
 func TestCurveEdits(t *testing.T) { checkGeometryFixture(t, "edit_b52") }
+
+// TestCurveFillets holds Fillet Curve and Delete and Separate Geometry on curves to Blender.
+func TestCurveFillets(t *testing.T) { checkGeometryFixture(t, "fillet_b52") }
