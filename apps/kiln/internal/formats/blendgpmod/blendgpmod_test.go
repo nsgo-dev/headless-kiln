@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -22,6 +23,10 @@ type golden struct {
 			Points [][]float64
 		}
 	}
+	// Frames are the frames objects are evaluated at other than 1.
+	Frames map[string]float64
+	// Keys are, for the objects with a Time Offset modifier, the frame of the key each layer shows at frames -2 to 25.
+	Keys map[string][][]int
 }
 
 func readFixture(t *testing.T, name string) (*blend.Scene, golden) {
@@ -57,23 +62,29 @@ func compare(t *testing.T, name string, noted ...string) {
 		t.Run(o.Name, func(t *testing.T) {
 			for _, md := range o.Modifiers {
 				if Modifiers[md.Kind] == nil {
-					if _, notes := Apply(o, 0, o.GreasePencil.Drawings[0]); len(notes) == 0 {
+					if _, notes := Apply(o, 0, o.GreasePencil.Drawings[0], Key{}); len(notes) == 0 {
 						t.Errorf("no note for the %s modifier, which is not evaluated", md.Kind)
 					}
 					return
 				}
 			}
+			frame := 1.0
+			if f, ok := g.Frames[o.Name]; ok {
+				frame = f
+			}
 			for li, l := range o.GreasePencil.Layers {
 				gl := layers[li]
-				wantNotes := false
+				skip := false
 				for _, p := range noted {
-					wantNotes = wantNotes || p == o.Name || p == o.Name+"/"+l.Name
+					skip = skip || p == o.Name || p == o.Name+"/"+l.Name
 				}
-				d, notes := Apply(o, li, o.GreasePencil.Drawings[l.At(1)])
-				if (len(notes) > 0) != wantNotes {
+				// Build may note that it is not animated, and is compared all the same.
+				build := slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "greasepencilbuild" })
+				d, notes := Apply(o, li, o.GreasePencil.Drawings[l.At(frame)], Key{Shown: true, Frame: frame, Start: l.Frames[0].Frame})
+				if (len(notes) > 0) != skip && !(build && !skip) {
 					t.Errorf("layer %s notes %q", l.Name, notes)
 				}
-				if wantNotes {
+				if skip {
 					continue
 				}
 				if len(d.Strokes) != len(gl.Strokes) {
@@ -121,6 +132,41 @@ func near(got []float32, want []float64, tol float64) bool {
 
 func TestModifiersMatchBlender(t *testing.T) {
 	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B", "EnvelopeDeform")
+}
+
+// TestTimeOffsetMatchesBlender checks the key each layer of the objects with a Time Offset modifier shows at every frame from -2 to 25 against Blender's.
+func TestTimeOffsetMatchesBlender(t *testing.T) {
+	sc, g := readFixture(t, "gpmod_b52")
+	if len(g.Keys) == 0 {
+		t.Fatal("no Time Offset objects in the fixture")
+	}
+	for _, o := range sc.Objects {
+		want, ok := g.Keys[o.Name]
+		if !ok {
+			continue
+		}
+		for li, l := range o.GreasePencil.Layers {
+			for i, key := range want[li] {
+				f, notes := Frame(o, li, float64(i-2), sc.FrameStart, sc.FrameEnd)
+				// TimeStack's second modifier is noted and left out.
+				if (len(notes) > 0) != (o.Name == "TimeStack") {
+					t.Errorf("%s: notes %q", o.Name, notes)
+				}
+				if o.Name == "TimeStack" {
+					continue
+				}
+				got := -1
+				for _, k := range l.Frames {
+					if float64(k.Frame) <= f {
+						got = k.Frame
+					}
+				}
+				if got != key {
+					t.Errorf("%s layer %s frame %d: key %d, Blender %d", o.Name, l.Name, i-2, got, key)
+				}
+			}
+		}
+	}
 }
 
 func TestLayerAndMaterialPass(t *testing.T) {

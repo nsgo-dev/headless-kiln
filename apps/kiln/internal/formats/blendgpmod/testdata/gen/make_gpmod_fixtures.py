@@ -1,4 +1,4 @@
-# Builds testdata/gpmod_<suffix>.blend, one Grease Pencil object per modifier setting, all sharing one drawing of two layers (an open wave with varying radius, opacity and vertex colour, a short 3D stroke, a cyclic filled square and an open stroke, the second layer moved and turned), and gpmod_<suffix>.json, the strokes Blender evaluates for each object at frame 1, layer by layer, so blendgpmod's output can be held to Blender's.
+# Builds testdata/gpmod_<suffix>.blend, one Grease Pencil object per modifier setting, all sharing one drawing of two layers (an open wave with varying radius, opacity and vertex colour, a short 3D stroke, a cyclic filled square and an open stroke, the second layer moved and turned), and gpmod_<suffix>.json, the strokes Blender evaluates for each object at frame 1 (or the frame FRAMES gives), layer by layer, so blendgpmod's output can be held to Blender's. The Time Offset objects share another drawing of two layers keyed at frames 1, 4, 6 and 9, and the file records for each the key every layer shows at frames -2 to 25.
 #
 #   timeout 300 Blender -b --factory-startup --python make_gpmod_fixtures.py -- <testdata dir> <suffix>
 import bpy
@@ -195,16 +195,72 @@ obj("EnvelopeFillsSkip", "GREASE_PENCIL_ENVELOPE", mode="FILLS", spread=3, skip=
 obj("EnvelopeDeform", "GREASE_PENCIL_ENVELOPE", mode="DEFORM", spread=3, thickness=0.5)
 obj("Outline", "GREASE_PENCIL_OUTLINE", thickness=2, sample_length=0.0)
 obj("Noise", "GREASE_PENCIL_NOISE", factor=0.5, factor_strength=0.3, factor_thickness=0.2, seed=3)
-obj("BuildSequential", "GREASE_PENCIL_BUILD", mode="SEQUENTIAL", start_delay=0, length=10)
+FRAMES = {}
 
-golden = {"blender": bpy.app.version_string, "objects": {}}
-scene.frame_set(1)
-dg = bpy.context.evaluated_depsgraph_get()
+
+def at(frame, ob):
+    FRAMES[ob.name] = frame
+
+
+at(4, obj("BuildSequential", "GREASE_PENCIL_BUILD", mode="SEQUENTIAL", start_delay=0, length=10))
+at(6, obj("BuildShrink", "GREASE_PENCIL_BUILD", transition="SHRINK", length=10))
+at(5, obj("BuildVanish", "GREASE_PENCIL_BUILD", transition="FADE", length=10))
+at(4, obj("BuildConcurrent", "GREASE_PENCIL_BUILD", mode="CONCURRENT", length=8))
+at(6, obj("BuildConcurrentEnd", "GREASE_PENCIL_BUILD", mode="CONCURRENT", concurrent_time_alignment="END", length=8))
+at(3, obj("BuildConcurrentShrink", "GREASE_PENCIL_BUILD", mode="CONCURRENT", transition="SHRINK", length=8))
+at(3, obj("BuildConcurrentVanish", "GREASE_PENCIL_BUILD", mode="CONCURRENT", transition="FADE", length=8))
+at(5, obj("BuildDelay", "GREASE_PENCIL_BUILD", start_delay=2, length=6))
+at(3, obj("BuildRestrictOut", "GREASE_PENCIL_BUILD", length=6, use_restrict_frame_range=True, frame_start=5, frame_end=9))
+at(6, obj("BuildRestrictIn", "GREASE_PENCIL_BUILD", length=6, use_restrict_frame_range=True, frame_start=5, frame_end=9))
+obj("BuildPercentage", "GREASE_PENCIL_BUILD", time_mode="PERCENTAGE", percentage_factor=0.55)
+at(5, obj("BuildFade", "GREASE_PENCIL_BUILD", length=10, use_fading=True, fade_factor=0.5, fade_opacity_strength=0.6, fade_thickness_strength=0.4))
+at(5, obj("BuildFadeShrink", "GREASE_PENCIL_BUILD", transition="SHRINK", length=10, use_fading=True, fade_factor=0.2, fade_opacity_strength=1.0, fade_thickness_strength=0.7))
+at(4, obj("BuildPaper", "GREASE_PENCIL_BUILD", length=6, material_filter="Paper"))
+
+# The Time Offset objects share a drawing whose single point sits at x = the frame of its key, so the key a layer shows reads back from the evaluated point.
+timebase = bpy.data.grease_pencils.new("TimeBase")
+for lname in ("T1", "T2"):
+    layer = timebase.layers.new(lname)
+    for kf in (1, 4, 6, 9):
+        d = layer.frames.new(kf).drawing
+        d.add_strokes([1])
+        d.strokes[0].points[0].position = (kf, 0, 0)
+TIMES = []
+
+
+def timed(name, *mods):
+    ob = bpy.data.objects.new(name, timebase)
+    scene.collection.objects.link(ob)
+    for props in mods:
+        m = ob.modifiers.new("Time", "GREASE_PENCIL_TIME")
+        for k, v in props.items():
+            setattr(m, k, v)
+    TIMES.append(ob)
+
+
+timed("TimePlain", {})
+timed("TimeOffset", {"offset": 2})
+timed("TimeNoLoop", {"offset": 2, "use_keep_loop": False})
+timed("TimeScale", {"frame_scale": 0.5})
+timed("TimeScaleOffset", {"offset": 1, "frame_scale": 2.0})
+timed("TimeReverse", {"mode": "REVERSE"})
+timed("TimeReverseOffset", {"mode": "REVERSE", "offset": 3, "frame_scale": 1.5})
+timed("TimeFix", {"mode": "FIX", "offset": 5})
+timed("TimePingPong", {"mode": "PINGPONG"})
+timed("TimePingPongRange", {"mode": "PINGPONG", "offset": 2, "use_custom_frame_range": True, "frame_start": 2, "frame_end": 8})
+timed("TimeCustom", {"use_custom_frame_range": True, "frame_start": 3, "frame_end": 7})
+timed("TimeCustomReverse", {"mode": "REVERSE", "use_custom_frame_range": True, "frame_start": 3, "frame_end": 7})
+timed("TimeLayer", {"offset": 3, "tree_node_filter": "T2"})
+timed("TimeStack", {"offset": 2}, {"mode": "REVERSE"})
+
+golden = {"blender": bpy.app.version_string, "objects": {}, "keys": {}}
 for ob in OBJECTS:
-    ev = ob.evaluated_get(dg).data
+    frame = FRAMES.get(ob.name, 1)
+    scene.frame_set(frame)
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
     layers = []
     for layer in ev.layers:
-        fr = layer.get_frame_at(1)
+        fr = layer.get_frame_at(frame)
         strokes = []
         if fr:
             for s in fr.drawing.strokes:
@@ -215,9 +271,21 @@ for ob in OBJECTS:
         layers.append({"name": layer.name, "strokes": strokes})
     golden["objects"][ob.name] = layers
 
+for frame in range(-2, 26):
+    scene.frame_set(frame)
+    dg = bpy.context.evaluated_depsgraph_get()
+    for ob in TIMES:
+        keys = golden["keys"].setdefault(ob.name, [[] for _ in ob.data.layers])
+        for li, layer in enumerate(ob.evaluated_get(dg).data.layers):
+            fr = layer.current_frame()
+            keys[li].append(round(fr.drawing.strokes[0].points[0].position[0]) if fr and len(fr.drawing.strokes) else -1)
+scene.frame_set(1)
+
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"gpmod_{SUFFIX}.blend"), compress=True)
 # One line per object keeps the golden file short and its diffs readable.
 with open(os.path.join(OUT, f"gpmod_{SUFFIX}.json"), "w") as f:
     f.write('{"blender": %s, "objects": {\n' % json.dumps(golden["blender"]))
     f.write(",\n".join("%s: %s" % (json.dumps(k), json.dumps(v, separators=(",", ":"))) for k, v in golden["objects"].items()))
+    f.write("\n}, \"frames\": %s, \"keys\": {\n" % json.dumps(FRAMES))
+    f.write(",\n".join("%s: %s" % (json.dumps(k), json.dumps(v, separators=(",", ":"))) for k, v in golden["keys"].items()))
     f.write("\n}}\n")

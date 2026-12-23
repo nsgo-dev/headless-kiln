@@ -29,6 +29,7 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencilarmature": armature,
 	"greasepencilmulti":    multiply,
 	"greasepencilenvelope": envelope,
+	"greasepencilbuild":    build,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
@@ -76,7 +77,9 @@ type Eval struct {
 	Layer int
 	// Drawing is the drawing as the modifiers so far have made it.
 	Drawing *blend.Drawing
-	notes   []string
+	// Key says when the drawing is shown.
+	Key   Key
+	notes []string
 }
 
 // Note records something the evaluation does differently from Blender, once.
@@ -87,11 +90,11 @@ func (e *Eval) Note(format string, args ...any) {
 	}
 }
 
-// Apply returns drawing d, shown by layer li of Grease Pencil object o, after the object's Grease Pencil modifiers on in the viewport, and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. d itself is not changed.
-func Apply(o *blend.Object, li int, d *blend.Drawing) (*blend.Drawing, []string) {
-	e := &Eval{Object: o, Layer: li, Drawing: clone(d)}
+// Apply returns drawing d, shown by layer li of Grease Pencil object o as k says, after the object's Grease Pencil modifiers on in the viewport, and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. Time Offset modifiers, which choose the drawing rather than change it, are Frame's. d itself is not changed.
+func Apply(o *blend.Object, li int, d *blend.Drawing, k Key) (*blend.Drawing, []string) {
+	e := &Eval{Object: o, Layer: li, Drawing: clone(d), Key: k}
 	for _, md := range o.Modifiers {
-		if !md.Viewport {
+		if !md.Viewport || md.Kind == "greasepenciltime" {
 			continue
 		}
 		fn := Modifiers[md.Kind]

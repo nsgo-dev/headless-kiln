@@ -23,10 +23,27 @@ const (
 
 // gpKey is one key of a Grease Pencil layer as the import draws it: the node that draws its drawing, shown while the layer shows the key.
 type gpKey struct {
-	node  *ixNode
+	node   *ixNode
+	object *blend.Object
+	// li indexes layer in the object's Grease Pencil data.
+	li    int
 	layer *blend.GreasePencilLayer
 	// frame is the key's frame.
 	frame int
+}
+
+// gpLayerFrame returns the frame whose drawing layer li of Grease Pencil object o shows at frame, after its Time Offset modifiers, reporting what they leave out.
+func (bi *blendImport) gpLayerFrame(o *blend.Object, li int, frame float64) float64 {
+	f, notes := blendgpmod.Frame(o, li, frame, bi.sc.FrameStart, bi.sc.FrameEnd)
+	for _, note := range notes {
+		bi.bd.drop("modifier", o.Name, note+"; export glTF from Blender to keep it")
+	}
+	return f
+}
+
+// gpKeyShows reports whether k's layer shows it at frame.
+func (bi *blendImport) gpKeyShows(k gpKey, frame float64) bool {
+	return gpShows(k.layer, k.frame, bi.gpLayerFrame(k.object, k.li, frame))
 }
 
 // gpKeyAt returns the frame of the key layer l shows at frame, false when it shows none: before its first key, or from an end key on.
@@ -47,7 +64,7 @@ func gpShows(l *blend.GreasePencilLayer, key int, frame float64) bool {
 	return ok && k == key
 }
 
-// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes after the object's Grease Pencil modifiers (blendgpmod) as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed; a key's node is scaled to nothing while its layer does not show it.
+// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes after the object's Grease Pencil modifiers (blendgpmod) as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed, both after the object's Time Offset modifiers; a key's node is scaled to nothing while its layer does not show it.
 func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 	gp := o.GreasePencil
 	frame := float64(bi.sc.FrameStart)
@@ -60,20 +77,30 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 		if l.Hidden {
 			continue
 		}
-		for _, k := range l.Frames {
+		lf := bi.gpLayerFrame(o, li, frame)
+		for ki, k := range l.Frames {
 			if k.Drawing < 0 || gp.Drawings[k.Drawing] == nil {
 				continue
 			}
-			d, ok := draws[k.Drawing<<16|li]
+			key := blendgpmod.Key{Shown: gpShows(l, k.Frame, lf), Frame: frame, Start: k.Frame}
+			if ki+1 < len(l.Frames) {
+				key.End = l.Frames[ki+1].Frame
+			}
+			// A drawing is evaluated once per layer, and again for the key shown, which Build changes.
+			id := k.Drawing<<17 | li<<1
+			if key.Shown {
+				id |= 1
+			}
+			d, ok := draws[id]
 			if !ok {
-				dr, notes := blendgpmod.Apply(o, li, gp.Drawings[k.Drawing])
+				dr, notes := blendgpmod.Apply(o, li, gp.Drawings[k.Drawing], key)
 				for _, note := range notes {
 					bi.bd.drop("modifier", o.Name, note+"; export glTF from Blender to keep it")
 				}
 				if len(dr.Strokes) > 0 {
 					d = bi.gpDraw(o, dr, l)
 				}
-				draws[k.Drawing<<16|li] = d
+				draws[id] = d
 			}
 			if d.mesh == nil {
 				continue
@@ -82,12 +109,12 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 			if len(l.Frames) > 1 {
 				name = fmt.Sprintf("%s frame %d", l.Name, k.Frame)
 			}
-			kn := &ixNode{name: name, m: gpShown(l, gpShows(l, k.Frame, frame))}
+			kn := &ixNode{name: name, m: gpShown(l, key.Shown)}
 			if len(d.mesh.pos) > 0 {
 				kn.draws = append(kn.draws, d)
 			}
 			n.kids = append(n.kids, kn)
-			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, layer: l, frame: k.Frame})
+			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, object: o, li: li, layer: l, frame: k.Frame})
 		}
 	}
 	bi.bd.drop("grease_pencil", o.Name, "the strokes are meshed as round tubes of each point's radius and the fills as flat polygons, lit as meshes; Blender draws strokes as flat ribbons facing the view")
@@ -381,7 +408,7 @@ func perpendicular(t [3]float64) [3]float64 {
 // gpClipSuffix ends the name of the clip that plays a Grease Pencil object's keys.
 const gpClipSuffix = " drawings"
 
-// gpClips adds for each Grease Pencil object whose layers change drawing within the scene's frame range a clip, named after the object with gpClipSuffix, that shows each key's node while its layer shows the key and scales it to nothing otherwise, over the frame range at the scene's frame rate. Each frame's state holds until just before the next, so a drawing swaps at once as Blender swaps it, not over a frame. Animation of the Grease Pencil data itself, such as a layer's opacity, is reported.
+// gpClips adds for each Grease Pencil object whose layers change drawing within the scene's frame range a clip, named after the object with gpClipSuffix, that shows each key's node while its layer shows the key, after the object's Time Offset modifiers, and scales it to nothing otherwise, over the frame range at the scene's frame rate. Each frame's state holds until just before the next, so a drawing swaps at once as Blender swaps it, not over a frame. Animation of the Grease Pencil data itself, such as a layer's opacity, is reported.
 func (bi *blendImport) gpClips() {
 	fps := bi.sc.FPS
 	if fps <= 0 {
@@ -412,7 +439,7 @@ func (bi *blendImport) gpClips() {
 		changes := false
 		for _, k := range keys {
 			for f := start + 1; f <= end && !changes; f++ {
-				changes = gpShows(k.layer, k.frame, float64(f)) != gpShows(k.layer, k.frame, float64(f-1))
+				changes = bi.gpKeyShows(k, float64(f)) != bi.gpKeyShows(k, float64(f-1))
 			}
 		}
 		if !changes {
@@ -431,7 +458,7 @@ func (bi *blendImport) gpClips() {
 		for _, k := range keys {
 			ch := ixChannel{node: k.node}
 			for _, f := range frames {
-				ch.matrices = append(ch.matrices, gpShown(k.layer, gpShows(k.layer, k.frame, f)))
+				ch.matrices = append(ch.matrices, gpShown(k.layer, bi.gpKeyShows(k, f)))
 			}
 			c.channels = append(c.channels, ch)
 		}
