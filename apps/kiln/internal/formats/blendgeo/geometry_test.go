@@ -458,6 +458,9 @@ func TestVolumeFilters(t *testing.T) { checkGeometryFixture(t, "grid/volfilter_b
 // TestVolumeDistribute holds Distribute Points in Grid, in Grid and Random mode, to Blender.
 func TestVolumeDistribute(t *testing.T) { checkGeometryFixture(t, "grid/voldist_b52") }
 
+// TestVolumeAdvect holds Grid Advect, by each integration scheme and limiter, to Blender's grids.
+func TestVolumeAdvect(t *testing.T) { checkGeometryFixture(t, "grid/voladvect_b52") }
+
 // geomAlign, when a test sets it, has each mesh's elements matched to Blender's by position before they are compared, for nodes whose element order is their algorithm's own.
 var geomAlign bool
 
