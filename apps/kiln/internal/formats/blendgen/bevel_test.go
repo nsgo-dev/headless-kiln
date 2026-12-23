@@ -30,12 +30,13 @@ type bevelGolden struct {
 	Seam      []bool
 	Sharp     []bool
 	FF        []float64
+	CN        [][][3]float64
 }
 
-// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments or of two with different offsets, and edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them.
-var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights", "SkewAbsolute", "LongPercent2"}
+// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments or of two with different offsets, and edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, and Harden Normals where two bevels meet among smooth faces.
+var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights", "SkewAbsolute", "LongPercent2", "CubeHardenSmooth"}
 
-// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading and attributes, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
+// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading, attributes and Harden Normals' normals, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
 func TestBevelMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/bevel_b52.json.gz")
 	if err != nil {
@@ -98,6 +99,7 @@ func TestBevelMatchesBlender(t *testing.T) {
 			}
 			used := make([]bool, m.Faces())
 			uv, col, ff := m.UVs[0].Data, m.Colors[0].Data, bevelAttr(t, m, "ff")
+			normals := m.CornerNormals(502)
 			for i, p := range w.Polygons {
 				found, shift := -1, 0
 				for g := range m.Faces() {
@@ -112,6 +114,16 @@ func TestBevelMatchesBlender(t *testing.T) {
 					continue
 				}
 				used[found] = true
+				// Harden Normals' normals within Blender's 16-bit storage of them.
+				if w.CN != nil {
+					lo, hi := m.Face(found)
+					for k := range p {
+						c := lo + (shift+k)%(hi-lo)
+						if d := dist3(f64(normals[c]), w.CN[i][k]); d > 1e-3 {
+							t.Errorf("face %v corner %d has normal %v, want %v", p, k, normals[c], w.CN[i][k])
+						}
+					}
+				}
 				// The middle face of a corner patch of an odd number of segments takes one of its vertex's faces' slots, and its face attributes, by a rule of Blender's not reproduced.
 				if !odd || res.Faces[found] != BevelVertexFace {
 					if mat := at(m.MaterialIndex, found); mat != w.Materials[i] {

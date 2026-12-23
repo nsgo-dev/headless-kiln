@@ -18,6 +18,8 @@ const (
 	bevelNoClamp       = 8192
 	bevelHardenNormals = -32768
 	bevelAffectEdges   = 1
+	bevelMarkSeam      = 1
+	bevelMarkSharp     = 2
 
 	bevelOffset   = 0
 	bevelWidth    = 1
@@ -26,7 +28,7 @@ const (
 	bevelAbsolute = 4
 )
 
-// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, as BevelMesh bevels them. Other settings are errors naming them.
+// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, with Mark Seam, Mark Sharp and Harden Normals, as BevelMesh bevels them. Other settings are errors naming them.
 func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	out, err := bevelModifier(o, m, md)
 	if err != nil {
@@ -45,10 +47,8 @@ func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled
 		return nil, fmt.Errorf("bevel: the width type %d is not evaluated", v.Int("val_flags"))
 	case v.Int("profile_type") != 0:
 		return nil, errors.New("bevel: the custom profile is not evaluated")
-	case int16(v.Int("flags"))&bevelHardenNormals != 0:
-		return nil, errors.New("bevel: Harden Normals is not evaluated")
-	case v.Int("edge_flags") != 0:
-		return nil, errors.New("bevel: marking seams or sharp edges is not evaluated")
+	case v.Int("edge_flags")&^(bevelMarkSeam|bevelMarkSharp) != 0:
+		return nil, fmt.Errorf("bevel: the edge flags %d are not evaluated", v.Int("edge_flags"))
 	case v.Int("face_str_mode") != 0:
 		return nil, errors.New("bevel: face strength is not evaluated")
 	case v.Int("miter_inner") != 0 || v.Int("miter_outer") != 0:
@@ -56,7 +56,7 @@ func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled
 	case v.Int("vmesh_method") != 0:
 		return nil, errors.New("bevel: the Cutoff vertex mesh is not evaluated")
 	}
-	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat"))}
+	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0}
 	edges := meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
 	opts.Edges = make([][2]int32, 0, len(edges))
 	switch lim := v.Int("lim_flags"); lim {
@@ -194,6 +194,10 @@ type BevelOptions struct {
 	Clamp bool
 	// Material is the slot of the new faces, -1 to take the slot of the face each comes from.
 	Material int32
+	// MarkSeam and MarkSharp carry seams and sharp marks across a corner patch: where two or more of its vertex's edges have the mark, the profiles of the others take it too.
+	MarkSeam, MarkSharp bool
+	// HardenNormals gives the mesh custom normals that keep the original faces shaded as they were, without the new faces, and shade the new faces smoothly into them: a corner of a bevel along a face takes that face's normal, a point inside a profile the mean of the normals of the two faces of the bevel either side of it, and the middle of a corner patch its faces' normals weighted by their angles there.
+	HardenNormals bool
 	// CopyPoints gives each new vertex the point attributes of the vertex it is made from, as the Mesh Bevel node does, rather than interpolating them as the modifier does.
 	CopyPoints bool
 }
@@ -241,7 +245,19 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 			return nil, err
 		}
 	}
-	out := &Bevelled{Mesh: b.carry(), Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
+	res := b.carry()
+	if opts.MarkSeam {
+		b.markPatches(res, true)
+	}
+	if opts.MarkSharp {
+		b.markPatches(res, false)
+	}
+	if opts.HardenNormals {
+		if err := b.hardenNormals(res); err != nil {
+			return nil, err
+		}
+	}
+	out := &Bevelled{Mesh: res, Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
 	for i, e := range b.out.Edges {
 		k := edgeKey(e[0], e[1])
 		out.Outer[i], out.Mid[i] = b.outer[k], b.mid[k]
@@ -293,6 +309,12 @@ type beveller struct {
 	vertFrom     map[int32]vertSource
 	// reach is how far along each edge, from the first vertex to the second, the new vertices made at the first reach.
 	reach map[[2]int32]float64
+	// harden names, for each corner of out, the faces of out whose normals Harden Normals gives it: one face, the mean of two, -1 for the middle of a corner patch and -2 for a corner of an original face. stripFace is the first face of out along each bevelled edge, its segments following from the edge's first face, and patchEnds each patched vertex's profiles.
+	harden    [][2]int32
+	stripFace map[[2]int32]int32
+	patchEnds map[int32][]patchEnd
+	// ends holds the vertex at each bevel's end, by its profile's two ends, once for each bevel that ends on that profile.
+	ends map[[2]int32][]int32
 }
 
 // reached records that a new vertex made at v reaches d along its edge to vertex to.
@@ -446,6 +468,7 @@ func (b *beveller) run() error {
 	// Faces: the original ones, their corners at bevelled vertices replaced, then each edge's strip, then each corner patch.
 	out := &blend.Mesh{Name: m.Name, Materials: m.Materials}
 	b.srcFace, b.cornerAt, b.cornerFace, b.edgeSource, b.profileEdges, b.stripEdge = nil, nil, nil, map[[2]int32]int32{}, map[[2]int32]int32{}, nil
+	b.harden, b.stripFace, b.patchEnds, b.ends = nil, map[[2]int32]int32{}, map[int32][]patchEnd{}, map[[2]int32][]int32{}
 	// stripEdge is the edge of m along whose bevel emit's faces lie, -1 for none.
 	stripEdge := int32(-1)
 	// emit adds a face of vertices vs made from face src, each corner taking the values of face from[i], or src when from is nil, at the point at[i], or at its own vertex when at is nil.
@@ -461,6 +484,7 @@ func (b *beveller) run() error {
 				f = from[i]
 			}
 			b.cornerAt, b.cornerFace = append(b.cornerAt, p), append(b.cornerFace, f)
+			b.harden = append(b.harden, [2]int32{-2, -2})
 		}
 		b.srcFace = append(b.srcFace, src)
 		b.stripEdge = append(b.stripEdge, stripEdge)
@@ -533,6 +557,8 @@ func (b *beveller) run() error {
 		if err != nil {
 			return err
 		}
+		b.ends[edgeKey(pu[0], pu[len(pu)-1])] = append(b.ends[edgeKey(pu[0], pu[len(pu)-1])], u)
+		b.ends[edgeKey(pv[0], pv[len(pv)-1])] = append(b.ends[edgeKey(pv[0], pv[len(pv)-1])], v)
 		n := b.opts.Segments
 		// Each face of the strip takes the attributes of the face it lies nearer, the middle one of an odd number the right face's.
 		left, right := b.face[c1], b.face[c2]
@@ -554,6 +580,18 @@ func (b *beveller) run() error {
 			}
 			return b.onEdge(b.position(id), k), 0, false
 		}
+		base := int32(len(b.kinds))
+		b.stripFace[k] = base
+		// A corner on the profile's first or last point takes the normal of the face it lies in, and one inside it the mean of the faces either side.
+		hardenAt := func(i int) [2]int32 {
+			switch i {
+			case 0:
+				return [2]int32{b.face[c1], -1}
+			case n:
+				return [2]int32{b.face[c2], -1}
+			}
+			return [2]int32{base + int32(i) - 1, base + int32(i)}
+		}
 		for i := range n {
 			j := i
 			if !fromLeft {
@@ -574,6 +612,10 @@ func (b *beveller) run() error {
 			}
 			stripEdge = b.edgeIndex[k]
 			emit(vs, src, BevelEdgeFace, ps, fs)
+			h := b.harden[len(b.harden)-4:]
+			for c := range h {
+				h[c] = hardenAt(is[c])
+			}
 		}
 		stripEdge = -1
 		for _, end := range [2]struct {
@@ -820,6 +862,7 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 		}
 		ends = append(ends, prof)
 		ring = append(ring, prof[:len(prof)-1]...)
+		b.patchEnds[v] = append(b.patchEnds[v], patchEnd{e, prof})
 	}
 	// The patch's own face, as Blender's evidently is, is the last face along the vertex's first edge, which also gives a patch's middle its point values, on the edge that face leaves the vertex by.
 	first := b.firstFace(v)
@@ -837,6 +880,9 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 			from[i] = meetFace[id]
 		}
 		emit(vs, src, BevelVertexFace, nil, from)
+		for i, id := range vs {
+			b.harden[len(b.harden)-len(vs)+i] = [2]int32{meetFace[id], -1}
+		}
 	case 2:
 		// A corner whose profiles share their centre, such as a box's, is a patch of a sphere about it.
 		var centre vec3
@@ -894,6 +940,9 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 				}
 				p, q := ring[(i+len(ring)-1)%len(ring)], ring[(i+1)%len(ring)]
 				emit([]int32{p, id, q, x}, src, BevelVertexFace, []vec3{b.onEdge(b.position(p), midEdge[p]), b.position(id), b.onEdge(b.position(q), midEdge[q]), b.onEdge(b.position(x), in)}, nil)
+				// The middle of a profile takes the mean of the two faces of its bevel, and the patch's middle is weighed from its faces.
+				mean := func(id int32) [2]int32 { f := b.stripFace[midEdge[id]]; return [2]int32{f, f + 1} }
+				copy(b.harden[len(b.harden)-4:], [][2]int32{mean(p), {meetFace[id], -1}, mean(q), {-1, -1}})
 			} else {
 				b.mid[edgeKey(id, x)] = true
 			}

@@ -92,6 +92,15 @@ def block(name, base, weights=None):
     return me
 
 
+def pyramid(name):
+    """A square pyramid whose apex, vertex 0, joins four faces."""
+    me = bpy.data.meshes.new(name)
+    v = [(0, 0, 1), (1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)]
+    me.from_pydata(v, [], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (4, 3, 2, 1)])
+    me.update()
+    return me
+
+
 def cylinder(name, n=16):
     """A closed cylinder of radius 1 and height 2 with n sides."""
     me = bpy.data.meshes.new(name)
@@ -190,6 +199,25 @@ for name, invert in (("CubeGroup", False), ("CubeGroupInvert", True)):
     for v, w in ((0, 1.0), (1, 1.0), (2, 0.5), (3, 0.4)):
         limit.add([v], w, "REPLACE")
     ob.modifiers["Bevel"].vertex_group = "Limit"
+# Mark Seam and Mark Sharp carry the marks of two or more of a corner's edges onto the profiles of the others, on a box's corners and the four-edged apex of a pyramid.
+def marks(ob, field, edges):
+    """Sets the mark field on exactly the edges of ob's mesh between the vertex pairs given."""
+    for e in ob.data.edges:
+        setattr(e, field, sorted(e.vertices) in [sorted(x) for x in edges])
+
+
+marks(obj("CubeMarkSeam", cube("CubeMarkSeam"), limit_method="NONE", segments=2, mark_seam=True), "use_seam", [(0, 2), (0, 1), (6, 7), (3, 7), (5, 7)])
+marks(obj("CubeMarkSharp", cube("CubeMarkSharp"), limit_method="NONE", segments=1, mark_sharp=True), "use_edge_sharp", [(0, 2), (0, 1), (6, 7), (3, 7)])
+ob = obj("PyramidMarkSeam", pyramid("PyramidMarkSeam"), limit_method="NONE", segments=1, mark_seam=True, mark_sharp=True)
+marks(ob, "use_seam", [(0, 1), (0, 2)])
+marks(ob, "use_edge_sharp", [(0, 1), (0, 3), (1, 2)])
+# Harden Normals keeps the original faces' shading and shades the bevels smoothly into them, on flat and smooth faces; kiln reports two bevels meeting among smooth faces.
+obj("CubeHarden", cube("CubeHarden"), limit_method="NONE", segments=2, harden_normals=True)
+obj("CubeHardenSmooth", cube("CubeHardenSmooth", {0: 1.0, 1: 1.0}, smooth=True), limit_method="WEIGHT", segments=3, profile=0.3, harden_normals=True)
+obj("CubeOneEdgeHarden", cube("CubeOneEdgeHarden", {0: 1.0}), limit_method="WEIGHT", segments=4, profile=0.3, harden_normals=True)
+obj("CubeOneEdgeHardenSmooth", cube("CubeOneEdgeHardenSmooth", {0: 1.0}, smooth=True), limit_method="WEIGHT", segments=3, harden_normals=True)
+obj("CubeHardenSmooth2", cube("CubeHardenSmooth2", smooth=True), limit_method="NONE", segments=2, harden_normals=True)
+obj("PrismHarden", prism("PrismHarden"), limit_method="NONE", segments=1, harden_normals=True)
 # Settings kiln reports: affecting vertices.
 obj("CubeVertices", cube("CubeVertices"), True, limit_method="NONE", affect="VERTICES")
 
@@ -219,6 +247,8 @@ for ob in bpy.data.objects:
         "Sharp": [e.use_edge_sharp for e in me.edges],
         "FF": [round(d.value, 6) for d in me.attributes["ff"].data],
     }
+    if ob.modifiers["Bevel"].harden_normals:
+        golden[ob.name]["CN"] = [[[round(x, 6) for x in me.corner_normals[i].vector] for i in p.loop_indices] for p in me.polygons]
     ob.evaluated_get(dg).to_mesh_clear()
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "bevel_b52.blend"), compress=True)
