@@ -36,12 +36,6 @@ const (
 	msbmhDefaultSeed   = int64(1)
 )
 
-var MeshsubmarinehullCommand = &clikit.Command{
-	Name:    "meshsubmarinehull",
-	Summary: "Generate procedural naval and research submarine exterior hull GLBs (nuclear, wwii, research)",
-	Define:  msbmhDefine,
-}
-
 type msbmhOptions struct {
 	Style    string
 	Length   float64
@@ -106,84 +100,103 @@ func msbmhDefaultMaterialForStyle(style string) string {
 	}
 }
 
-func msbmhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		length   float64
-		beam     float64
-		height   float64
-		material string
-		cradle   bool
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// msbmhStyles are the -style values of gen mesh submarine that build the hulls kiln gen mesh submarinehull built before it was merged into submarine, each naming the submarinehull style it builds.
+var msbmhStyles = map[string]string{
+	"nuclear":              msbmhStyleNuclear,
+	"wwii":                 msbmhStyleWWII,
+	"bathyscaphe-explorer": msbmhStyleResearch,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", msbmhDefaultStyle, "submarine `style`: nuclear, wwii, or research")
-	fs.Float64Var(&length, "length", 0, "overall Z-axis hull `length` in meters (0 uses style default)")
-	fs.Float64Var(&beam, "beam", 0, "overall X-axis hull `beam` in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall Y-axis `height` in meters including sail and cradle (0 uses style default)")
-	fs.StringVar(&material, "material", "", "material `preset`: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default)")
-	fs.BoolVar(&cradle, "cradle", msbmhDefaultCradle, "include drydock timber-and-steel keel cradle blocks supporting the hull")
-	fs.BoolVar(&lit, "lit", msbmhDefaultLit, "enable emissive port/starboard navigation lights, masthead beacon, and floodlights")
-	fs.Int64Var(&seed, "seed", msbmhDefaultSeed, "deterministic PRNG `seed` for mast, hatch, and vent layout variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// msbmhStyleNames lists msbmhStyles in help order.
+var msbmhStyleNames = []string{"nuclear", "wwii", "bathyscaphe-explorer"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh submarinehull takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh submarinehull needs -o <output.glb>")
-		}
+// msubVariantOnly are the flags gen mesh submarine reads only for the styles merged from submarinehull and submersible.
+var msubVariantOnly = []string{"beam", "height", "material", "cradle", "arms", "seed"}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !msbmhValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be nuclear, wwii, or research, got %q", style)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if matNorm != "" && !msbmhValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be stealth, kriegsmarine, yellow, weathered, or arctic, got %q", material)
-		}
-		if !msbmhIsFinite(length) || length < 0 {
-			return clikit.Usagef("-length must be finite and >= 0, got %v", length)
-		}
-		if !msbmhIsFinite(beam) || beam < 0 {
-			return clikit.Usagef("-beam must be finite and >= 0, got %v", beam)
-		}
-		if !msbmhIsFinite(height) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
+// msubVariantFlags are the flags of the styles merged from submarinehull and submersible.
+type msubVariantFlags struct {
+	beam, height float64
+	material     string
+	cradle, arms bool
+	seed         int64
+}
 
-		opts := msbmhOptions{
-			Style:    styleNorm,
-			Length:   length,
-			Beam:     beam,
-			Height:   height,
-			Material: matNorm,
-			Cradle:   cradle,
-			Lit:      lit,
-			Seed:     seed,
-		}
+func (f *msubVariantFlags) define(fs *flag.FlagSet) {
+	hull := strings.Join(msbmhStyleNames, ", ")
+	sub := strings.Join(msbmsStyleNames, ", ")
+	fs.Float64Var(&f.beam, "beam", 0, fmt.Sprintf("with %s, overall X-axis hull `beam` in meters (0 uses style default); with %s, %.1f..%.1f, default %.1f", hull, sub, msbmsMinWidth, msbmsMaxWidth, msbmsDefaultWidth))
+	fs.Float64Var(&f.height, "height", 0, fmt.Sprintf("with %s, overall Y-axis `height` in meters including sail and cradle (0 uses style default); with %s, %.1f..%.1f, default %.1f", hull, sub, msbmsMinHeight, msbmsMaxHeight, msbmsDefaultHeight))
+	fs.StringVar(&f.material, "material", "", "with "+hull+", material `preset`: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default)")
+	fs.BoolVar(&f.cradle, "cradle", msbmhDefaultCradle, "with "+hull+", include drydock timber-and-steel keel cradle blocks supporting the hull")
+	fs.BoolVar(&f.arms, "arms", msbmsDefaultArms, "with "+sub+", deploy twin articulated hydraulic manipulator arms")
+	fs.Int64Var(&f.seed, "seed", msbmhDefaultSeed, "with "+hull+", "+sub+", deterministic PRNG `seed` for layout and pose variation")
+}
 
-		rep, err := msbmhWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
+// msubVariantArgs are the submarine flags the styles merged from submarinehull and submersible read.
+type msubVariantArgs struct {
+	style  string
+	length float64
+	lit    bool
+	out    string
+	asJSON bool
+	own    msubVariantFlags
+}
 
-		doc := msbmhResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmarinehull"},
-			msbmhReport: rep,
+// msbmhRun builds a submarinehull style with its own builder: -length, -beam, -height, -material, -cradle, -lit and -seed keep their names and submarinehull's defaults.
+func msbmhRun(a *clikit.IO, set map[string]bool, v msubVariantArgs) error {
+	for _, name := range []string{"arms", "hull-color", "trim-color", "glass-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, cradle=%t, lit=%t, mats=%d, verts=%d, tris=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Beam, rep.Height, rep.Length, rep.Cradle, rep.Lit, rep.Materials, rep.Vertices, rep.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	var length float64
+	if set["length"] {
+		length = v.length
+	}
+	lit := msbmhDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	beam, height, material := v.own.beam, v.own.height, v.own.material
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if matNorm != "" && !msbmhValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be stealth, kriegsmarine, yellow, weathered, or arctic, got %q", material)
+	}
+	if !msbmhIsFinite(length) || length < 0 {
+		return clikit.Usagef("-length must be finite and >= 0, got %v", length)
+	}
+	if !msbmhIsFinite(beam) || beam < 0 {
+		return clikit.Usagef("-beam must be finite and >= 0, got %v", beam)
+	}
+	if !msbmhIsFinite(height) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+
+	opts := msbmhOptions{
+		Style:    msbmhStyles[v.style],
+		Length:   length,
+		Beam:     beam,
+		Height:   height,
+		Material: matNorm,
+		Cradle:   v.own.cradle,
+		Lit:      lit,
+		Seed:     v.own.seed,
+	}
+
+	rep, err := msbmhWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := msbmhResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmarine"},
+		msbmhReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, cradle=%t, lit=%t, mats=%d, verts=%d, tris=%d)\n",
+			rep.Output, v.style, rep.Material, rep.Beam, rep.Height, rep.Length, rep.Cradle, rep.Lit, rep.Materials, rep.Vertices, rep.Triangles)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type msbmhNormalizedOpts struct {

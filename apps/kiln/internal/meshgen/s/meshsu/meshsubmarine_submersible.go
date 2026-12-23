@@ -2,7 +2,6 @@ package meshsu
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -34,12 +33,6 @@ const (
 	msbmsMinHeight = 1.0
 	msbmsMaxHeight = 10.0
 )
-
-var MeshsubmersibleCommand = &clikit.Command{
-	Name:    "meshsubmersible",
-	Summary: "Generate procedural deep-sea research submersible, vintage bathysphere, and ROV exploration pod GLBs (research, bathysphere, rover)",
-	Define:  msbmsDefine,
-}
 
 type msbmsOptions struct {
 	Style  string
@@ -73,80 +66,70 @@ type msbmsResult struct {
 	msbmsReport
 }
 
-func msbmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		arms    bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// msbmsStyles are the -style values of gen mesh submarine that build the submersibles kiln gen mesh submersible built before it was merged into submarine, each naming the submersible style it builds.
+var msbmsStyles = map[string]string{
+	"research-submersible": "research",
+	"bathysphere":          "bathysphere",
+	"rover":                "rover",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", msbmsDefaultStyle, "submersible `style`: research, bathysphere, or rover")
-	fs.Float64Var(&width, "width", msbmsDefaultWidth, "overall hull beam `width` in meters (1.0..12.0)")
-	fs.Float64Var(&depth, "depth", msbmsDefaultDepth, "overall hull length `depth` in meters (1.2..16.0)")
-	fs.Float64Var(&height, "height", msbmsDefaultHeight, "overall hull `height` in meters (1.0..10.0)")
-	fs.BoolVar(&arms, "arms", msbmsDefaultArms, "deploy twin articulated hydraulic manipulator arms")
-	fs.BoolVar(&lit, "lit", msbmsDefaultLit, "enable glowing underwater LED floodlights and interior cabin glow")
-	fs.Int64Var(&seed, "seed", msbmsDefaultSeed, "deterministic PRNG `seed` for structural and arm pose variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// msbmsStyleNames lists msbmsStyles in help order.
+var msbmsStyleNames = []string{"research-submersible", "bathysphere", "rover"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh submersible takes no positional arguments, got %d", len(args))
+// msbmsRun builds a submersible style with its own builder: -beam is its width and -length its hull length, and -height, -arms, -lit and -seed keep their names, each taking submersible's default when unset and its range when set.
+func msbmsRun(a *clikit.IO, set map[string]bool, v msubVariantArgs) error {
+	for _, name := range []string{"material", "cradle", "hull-color", "trim-color", "glass-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh submersible needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "research", "bathysphere", "rover":
-		default:
-			return clikit.Usagef("-style must be research, bathysphere, or rover, got %q", style)
-		}
-
-		if !msbmsIsFinite(width) || width < msbmsMinWidth || width > msbmsMaxWidth {
-			return clikit.Usagef("-width must be in [%.1f, %.1f], got %v", msbmsMinWidth, msbmsMaxWidth, width)
-		}
-		if !msbmsIsFinite(depth) || depth < msbmsMinDepth || depth > msbmsMaxDepth {
-			return clikit.Usagef("-depth must be in [%.1f, %.1f], got %v", msbmsMinDepth, msbmsMaxDepth, depth)
-		}
-		if !msbmsIsFinite(height) || height < msbmsMinHeight || height > msbmsMaxHeight {
-			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", msbmsMinHeight, msbmsMaxHeight, height)
-		}
-
-		opts := msbmsOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Arms:   arms,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := msbmsWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := msbmsResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmersible"},
-			msbmsReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, arms=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Arms, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	pickFloat := func(name string, flagValue, rDefault float64) float64 {
+		if set[name] {
+			return flagValue
+		}
+		return rDefault
+	}
+	width := pickFloat("beam", v.own.beam, msbmsDefaultWidth)
+	depth := pickFloat("length", v.length, msbmsDefaultDepth)
+	height := pickFloat("height", v.own.height, msbmsDefaultHeight)
+	lit := msbmsDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	if !msbmsIsFinite(width) || width < msbmsMinWidth || width > msbmsMaxWidth {
+		return clikit.Usagef("-beam must be in [%.1f, %.1f] with -style %s, got %v", msbmsMinWidth, msbmsMaxWidth, v.style, width)
+	}
+	if !msbmsIsFinite(depth) || depth < msbmsMinDepth || depth > msbmsMaxDepth {
+		return clikit.Usagef("-length must be in [%.1f, %.1f] with -style %s, got %v", msbmsMinDepth, msbmsMaxDepth, v.style, depth)
+	}
+	if !msbmsIsFinite(height) || height < msbmsMinHeight || height > msbmsMaxHeight {
+		return clikit.Usagef("-height must be in [%.1f, %.1f] with -style %s, got %v", msbmsMinHeight, msbmsMaxHeight, v.style, height)
+	}
+
+	opts := msbmsOptions{
+		Style:  msbmsStyles[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Arms:   v.own.arms,
+		Lit:    lit,
+		Seed:   v.own.seed,
+	}
+
+	rep, err := msbmsWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := msbmsResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmarine"},
+		msbmsReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, arms=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Arms, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type msbmsMaterials struct {

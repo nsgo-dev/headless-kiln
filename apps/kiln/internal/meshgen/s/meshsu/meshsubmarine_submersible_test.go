@@ -144,10 +144,10 @@ func TestMeshSubmersibleDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"gen", "mesh", "submersible",
-			"-style", "research",
-			"-width", "2.8",
-			"-depth", "4.8",
+			"gen", "mesh", "submarine",
+			"-style", "research-submersible",
+			"-beam", "2.8",
+			"-length", "4.8",
 			"-height", "2.5",
 			"-arms=true",
 			"-lit=true",
@@ -185,10 +185,10 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "submersible",
-		"-style", "research",
-		"-width", "2.6",
-		"-depth", "4.6",
+		"gen", "mesh", "submarine",
+		"-style", "research-submersible",
+		"-beam", "2.6",
+		"-length", "4.6",
 		"-height", "2.4",
 		"-arms=true",
 		"-lit=true",
@@ -196,7 +196,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outResearch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh submersible research exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh submarine research exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msbmsResult
@@ -230,13 +230,13 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"gen", "mesh", "submersible",
+			"gen", "mesh", "submarine",
 			"-style", style,
 			"-arms=false",
 			"-lit=false",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh submersible %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh submarine %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+style) ||
@@ -259,15 +259,16 @@ func TestMeshSubmersibleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "submersible"},
-		{"gen", "mesh", "submersible", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "submersible", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "submersible", "-width", "0.5", "-o", outPath},
-		{"gen", "mesh", "submersible", "-width", "20", "-o", outPath},
-		{"gen", "mesh", "submersible", "-depth", "0.8", "-o", outPath},
-		{"gen", "mesh", "submersible", "-depth", "25", "-o", outPath},
-		{"gen", "mesh", "submersible", "-height", "0.5", "-o", outPath},
-		{"gen", "mesh", "submersible", "-height", "15", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible"},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-beam", "0.5", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-beam", "20", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-length", "0.8", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-length", "25", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "research-submersible", "-height", "15", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "rover", "-cradle=false", "-o", outPath},
 	}
 
 	for _, args := range cases {
