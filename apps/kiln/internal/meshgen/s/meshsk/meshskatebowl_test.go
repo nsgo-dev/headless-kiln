@@ -92,7 +92,7 @@ func TestMeshSkateBowlStylesAndMeshValidity(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshskatebowl %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh skatebowl %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc msktbResult

@@ -76,7 +76,7 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpmpDefaultPreset, "pump `preset`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi")
 	fs.Float64Var(&scale, "scale", mpmpDefaultScale, "uniform mesh `scale` factor (0.05..50)")
 	fs.BoolVar(&hose, "hose", mpmpDefaultHose, "include fuel, suction, or transfer hose and nozzle")
@@ -87,11 +87,11 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpump takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pump takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpump needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pump needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -176,7 +176,7 @@ func mpmpNormalizeOptions(opts mpmpOptions) (mpmpNormalizedOpts, error) {
 	switch preset {
 	case "gas", "pumpjack", "centrifugal", "handpump", "dewatering", "scifi":
 	default:
-		return mpmpNormalizedOpts{}, fmt.Errorf("meshpump: unsupported preset %q", preset)
+		return mpmpNormalizedOpts{}, fmt.Errorf("gen mesh pump: unsupported preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -184,7 +184,7 @@ func mpmpNormalizeOptions(opts mpmpOptions) (mpmpNormalizedOpts, error) {
 		scale = mpmpDefaultScale
 	}
 	if !mpmpIsFinite(scale) || scale < mpmpMinScale || scale > mpmpMaxScale {
-		return mpmpNormalizedOpts{}, fmt.Errorf("meshpump: scale must be in [%.2f, %.1f], got %v", mpmpMinScale, mpmpMaxScale, scale)
+		return mpmpNormalizedOpts{}, fmt.Errorf("gen mesh pump: scale must be in [%.2f, %.1f], got %v", mpmpMinScale, mpmpMaxScale, scale)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -194,7 +194,7 @@ func mpmpNormalizeOptions(opts mpmpOptions) (mpmpNormalizedOpts, error) {
 	switch color {
 	case "red", "yellow", "blue", "rusted", "green", "scifi":
 	default:
-		return mpmpNormalizedOpts{}, fmt.Errorf("meshpump: unsupported color %q", color)
+		return mpmpNormalizedOpts{}, fmt.Errorf("gen mesh pump: unsupported color %q", color)
 	}
 
 	return mpmpNormalizedOpts{
@@ -473,7 +473,7 @@ func mpmpBuild(opts mpmpOptions) (*scenemodel.Built, mpmpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pump_" + cfg.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mpmpReport{}, fmt.Errorf("meshpump: build scene graph: %w", err)
+		return nil, mpmpReport{}, fmt.Errorf("gen mesh pump: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -541,7 +541,7 @@ func mpmpBuild(opts mpmpOptions) (*scenemodel.Built, mpmpReport, error) {
 
 func mpmpWriteGLB(outPath string, opts mpmpOptions) (mpmpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpmpReport{}, errors.New("meshpump: output path is required")
+		return mpmpReport{}, errors.New("gen mesh pump: output path is required")
 	}
 	built, rep, err := mpmpBuild(opts)
 	if err != nil {
@@ -549,13 +549,13 @@ func mpmpWriteGLB(outPath string, opts mpmpOptions) (mpmpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpmpReport{}, fmt.Errorf("meshpump: export glb: %w", err)
+		return mpmpReport{}, fmt.Errorf("gen mesh pump: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpmpReport{}, fmt.Errorf("meshpump: mkdir: %w", err)
+		return mpmpReport{}, fmt.Errorf("gen mesh pump: mkdir: %w", err)
 	}
 	if err := mpmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpmpReport{}, fmt.Errorf("meshpump: write %s: %w", outPath, err)
+		return mpmpReport{}, fmt.Errorf("gen mesh pump: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

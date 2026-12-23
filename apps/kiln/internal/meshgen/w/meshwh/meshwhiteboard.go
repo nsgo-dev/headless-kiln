@@ -79,7 +79,7 @@ func mwbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwbdDefaultPreset, "board `preset`: rolling, detective, chalkboard, heist, flipchart, or smartboard")
 	fs.Float64Var(&scale, "scale", mwbdDefaultScale, "overall scale `multiplier` (> 0)")
 	fs.IntVar(&notes, "notes", mwbdDefaultNotes, "number of sticky `notes` or pinned clue cards (0..16)")
@@ -91,11 +91,11 @@ func mwbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwhiteboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh whiteboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwhiteboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh whiteboard needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1268,13 +1268,13 @@ func mwbdSurfaceMaterial(preset string) scenemodel.Material {
 
 func mwbdBuildScene(opts mwbdOptions) (*scenemodel.Built, mwbdReport, error) {
 	if !mwbdValidPreset(opts.Preset) {
-		return nil, mwbdReport{}, fmt.Errorf("meshwhiteboard: unknown preset %q", opts.Preset)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: unknown preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mwbdReport{}, fmt.Errorf("meshwhiteboard: invalid scale %v", opts.Scale)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: invalid scale %v", opts.Scale)
 	}
 	if opts.Notes < 0 || opts.Notes > mwbdMaxNotes {
-		return nil, mwbdReport{}, fmt.Errorf("meshwhiteboard: notes out of range: %d", opts.Notes)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: notes out of range: %d", opts.Notes)
 	}
 
 	finish := opts.Finish
@@ -1282,7 +1282,7 @@ func mwbdBuildScene(opts mwbdOptions) (*scenemodel.Built, mwbdReport, error) {
 		finish = mwbdDefaultFinishForPreset(opts.Preset)
 	}
 	if !mwbdValidFinish(finish) {
-		return nil, mwbdReport{}, fmt.Errorf("meshwhiteboard: unknown finish %q", finish)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: unknown finish %q", finish)
 	}
 
 	rng := mwbdNewRNG(opts.Seed)
@@ -1445,7 +1445,7 @@ func mwbdBuildScene(opts mwbdOptions) (*scenemodel.Built, mwbdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("whiteboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwbdReport{}, fmt.Errorf("meshwhiteboard: build scene graph: %w", err)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1525,7 +1525,7 @@ func mwbdCleanVec3(v [3]float64) [3]float64 {
 
 func mwbdWriteGLB(outPath string, opts mwbdOptions) (mwbdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwbdReport{}, errors.New("meshwhiteboard: output path is required")
+		return mwbdReport{}, errors.New("gen mesh whiteboard: output path is required")
 	}
 
 	built, rep, err := mwbdBuildScene(opts)
@@ -1535,14 +1535,14 @@ func mwbdWriteGLB(outPath string, opts mwbdOptions) (mwbdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwbdReport{}, fmt.Errorf("meshwhiteboard: export glb: %w", err)
+		return mwbdReport{}, fmt.Errorf("gen mesh whiteboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwbdReport{}, fmt.Errorf("meshwhiteboard: mkdir: %w", err)
+		return mwbdReport{}, fmt.Errorf("gen mesh whiteboard: mkdir: %w", err)
 	}
 	if err := mwbdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwbdReport{}, fmt.Errorf("meshwhiteboard: write %s: %w", outPath, err)
+		return mwbdReport{}, fmt.Errorf("gen mesh whiteboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

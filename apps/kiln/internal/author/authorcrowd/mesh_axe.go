@@ -158,11 +158,11 @@ func maxeParseColor(s, fallback string) (string, [3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshaxe: color %q must be #RRGGBB", s)
+		return "", [3]float32{}, fmt.Errorf("gen mesh axe: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshaxe: invalid hex color %q", s)
+		return "", [3]float32{}, fmt.Errorf("gen mesh axe: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -184,17 +184,17 @@ func maxeNormalizeOptions(opts MeshAxeOptions) (maxeNormalizedOpts, error) {
 	switch style {
 	case MeshAxeStyleBattleaxe, MeshAxeStyleGreataxe, MeshAxeStyleHatchet, MeshAxeStyleHalberd, MeshAxeStyleSciFi:
 	default:
-		return maxeNormalizedOpts{}, fmt.Errorf("meshaxe: unsupported style %q (want battleaxe, greataxe, hatchet, halberd, or scifi)", opts.Style)
+		return maxeNormalizedOpts{}, fmt.Errorf("gen mesh axe: unsupported style %q (want battleaxe, greataxe, hatchet, halberd, or scifi)", opts.Style)
 	}
 
 	if !maxeIsFinite(opts.Length) || opts.Length < 0 {
-		return maxeNormalizedOpts{}, fmt.Errorf("meshaxe: length must be finite and >= 0, got %v", opts.Length)
+		return maxeNormalizedOpts{}, fmt.Errorf("gen mesh axe: length must be finite and >= 0, got %v", opts.Length)
 	}
 	length := opts.Length
 	if length == 0 {
 		length = maxeDefaultLengthForStyle(style)
 	} else if length < maxeMinLength || length > maxeMaxLength {
-		return maxeNormalizedOpts{}, fmt.Errorf("meshaxe: length must be in [%.2f, %.2f] or 0 for default, got %v", maxeMinLength, maxeMaxLength, opts.Length)
+		return maxeNormalizedOpts{}, fmt.Errorf("gen mesh axe: length must be in [%.2f, %.2f] or 0 for default, got %v", maxeMinLength, maxeMaxLength, opts.Length)
 	}
 
 	headSize := opts.HeadSize
@@ -202,7 +202,7 @@ func maxeNormalizeOptions(opts MeshAxeOptions) (maxeNormalizedOpts, error) {
 		headSize = maxeDefaultHeadSize
 	}
 	if !maxeIsFinite(headSize) || headSize < maxeMinHeadSize || headSize > maxeMaxHeadSize {
-		return maxeNormalizedOpts{}, fmt.Errorf("meshaxe: head-size must be in [%.1f, %.1f], got %v", maxeMinHeadSize, maxeMaxHeadSize, opts.HeadSize)
+		return maxeNormalizedOpts{}, fmt.Errorf("gen mesh axe: head-size must be in [%.1f, %.1f], got %v", maxeMinHeadSize, maxeMaxHeadSize, opts.HeadSize)
 	}
 
 	bladeDef := maxeDefaultBladeHex
@@ -1325,7 +1325,7 @@ func BuildMeshAxe(opts MeshAxeOptions) (*scenemodel.Built, MeshAxeReport, error)
 	}
 
 	if len(sceneParts) == 0 {
-		return nil, MeshAxeReport{}, fmt.Errorf("meshaxe: style %q produced no geometry", cfg.style)
+		return nil, MeshAxeReport{}, fmt.Errorf("gen mesh axe: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "mesh_axe_" + string(cfg.style)
@@ -1372,7 +1372,7 @@ func BuildMeshAxe(opts MeshAxeOptions) (*scenemodel.Built, MeshAxeReport, error)
 func WriteMeshAxeGLB(outPath string, opts MeshAxeOptions) (MeshAxeReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshAxeReport{}, fmt.Errorf("meshaxe: output path is empty")
+		return MeshAxeReport{}, fmt.Errorf("gen mesh axe: output path is empty")
 	}
 	built, report, err := BuildMeshAxe(opts)
 	if err != nil {
@@ -1380,7 +1380,7 @@ func WriteMeshAxeGLB(outPath string, opts MeshAxeOptions) (MeshAxeReport, error)
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAxeReport{}, fmt.Errorf("meshaxe: export GLB: %w", err)
+		return MeshAxeReport{}, fmt.Errorf("gen mesh axe: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshAxeReport{}, err

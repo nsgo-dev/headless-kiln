@@ -114,23 +114,23 @@ func mtrmNormalizeOptions(opts MeshTrumpetOptions) (mtrmNormalizedOpts, error) {
 	switch preset {
 	case "jazz", "herald", "bugle", "frenchhorn", "flugelhorn":
 	default:
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: unsupported preset %q (want jazz, herald, bugle, frenchhorn, or flugelhorn)", opts.Preset)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: unsupported preset %q (want jazz, herald, bugle, frenchhorn, or flugelhorn)", opts.Preset)
 	}
 
 	if !mtrmIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: scale must be finite and > 0, got %v", opts.Scale)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mtrmIsFinite(opts.Length) || opts.Length <= 0 {
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: length must be finite and > 0, got %v", opts.Length)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mtrmIsFinite(opts.BellRadius) || opts.BellRadius <= 0 {
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: bell-radius must be finite and > 0, got %v", opts.BellRadius)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: bell-radius must be finite and > 0, got %v", opts.BellRadius)
 	}
 	if opts.Valves < mtrmMinValves || opts.Valves > mtrmMaxValves {
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: valves must be in [%d, %d], got %d", mtrmMinValves, mtrmMaxValves, opts.Valves)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: valves must be in [%d, %d], got %d", mtrmMinValves, mtrmMaxValves, opts.Valves)
 	}
 	if opts.Segments < mtrmMinSegments || opts.Segments > mtrmMaxSegments {
-		return mtrmNormalizedOpts{}, fmt.Errorf("meshtrumpet: segments must be in [%d, %d], got %d", mtrmMinSegments, mtrmMaxSegments, opts.Segments)
+		return mtrmNormalizedOpts{}, fmt.Errorf("gen mesh trumpet: segments must be in [%d, %d], got %d", mtrmMinSegments, mtrmMaxSegments, opts.Segments)
 	}
 
 	brassColor, err := mtrmParseOptionalHex(opts.BrassColor, mtrmDefaultBrassColor, "brass-color")
@@ -178,7 +178,7 @@ func mtrmParseOptionalHex(raw, fallback, label string) ([3]float64, error) {
 	}
 	rgb, err := mtrmParseHexRGBLinear(s)
 	if err != nil {
-		return [3]float64{}, fmt.Errorf("meshtrumpet: %s: %w", label, err)
+		return [3]float64{}, fmt.Errorf("gen mesh trumpet: %s: %w", label, err)
 	}
 	return rgb, nil
 }
@@ -270,7 +270,7 @@ func BuildMeshTrumpet(opts MeshTrumpetOptions) (*scenemodel.Built, MeshTrumpetRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trumpet")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTrumpetReport{}, fmt.Errorf("meshtrumpet: build scene graph: %w", err)
+		return nil, MeshTrumpetReport{}, fmt.Errorf("gen mesh trumpet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -339,7 +339,7 @@ func BuildMeshTrumpet(opts MeshTrumpetOptions) (*scenemodel.Built, MeshTrumpetRe
 // WriteMeshTrumpetGLB generates a procedural trumpet prop and writes it atomically to outPath.
 func WriteMeshTrumpetGLB(outPath string, opts MeshTrumpetOptions) (MeshTrumpetReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTrumpetReport{}, errors.New("meshtrumpet: output path is required")
+		return MeshTrumpetReport{}, errors.New("gen mesh trumpet: output path is required")
 	}
 
 	built, rep, err := BuildMeshTrumpet(opts)
@@ -349,14 +349,14 @@ func WriteMeshTrumpetGLB(outPath string, opts MeshTrumpetOptions) (MeshTrumpetRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTrumpetReport{}, fmt.Errorf("meshtrumpet: export glb: %w", err)
+		return MeshTrumpetReport{}, fmt.Errorf("gen mesh trumpet: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTrumpetReport{}, fmt.Errorf("meshtrumpet: mkdir: %w", err)
+		return MeshTrumpetReport{}, fmt.Errorf("gen mesh trumpet: mkdir: %w", err)
 	}
 	if err := mtrmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTrumpetReport{}, fmt.Errorf("meshtrumpet: write %s: %w", outPath, err)
+		return MeshTrumpetReport{}, fmt.Errorf("gen mesh trumpet: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

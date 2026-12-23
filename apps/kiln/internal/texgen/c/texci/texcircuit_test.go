@@ -29,7 +29,7 @@ func TestTexCircuitCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcircuit exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex circuit exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrcResult
@@ -72,7 +72,7 @@ func TestTexCircuitCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcircuit text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex circuit text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "preset=blueprint") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

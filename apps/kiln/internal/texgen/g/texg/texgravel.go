@@ -58,10 +58,10 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgravel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex gravel takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texgravel requires -o <output.png>")
+			return clikit.Usagef("gen tex gravel requires -o <output.png>")
 		}
 
 		style, err := mediatexheight2normal.ParseTexGravelStyle(styleStr)

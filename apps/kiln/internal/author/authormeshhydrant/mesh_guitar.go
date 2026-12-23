@@ -184,7 +184,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 	}
 	spec, ok := mgtrPresetDefaults(preset)
 	if !ok {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: unsupported preset %q (want electric, acoustic, flyingv, bass, or lute)", opts.Preset)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: unsupported preset %q (want electric, acoustic, flyingv, bass, or lute)", opts.Preset)
 	}
 
 	length := opts.Length
@@ -192,7 +192,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		length = spec.length
 	}
 	if !mgtrIsFinite(length) || length < mgtrMinLength || length > mgtrMaxLength {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: length must be finite and in [%.2f, %.2f], got %v", mgtrMinLength, mgtrMaxLength, opts.Length)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: length must be finite and in [%.2f, %.2f], got %v", mgtrMinLength, mgtrMaxLength, opts.Length)
 	}
 
 	bodyWidth := opts.BodyWidth
@@ -200,7 +200,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		bodyWidth = spec.bodyWidth * (length / spec.length)
 	}
 	if !mgtrIsFinite(bodyWidth) || bodyWidth < mgtrMinBodyWidth || bodyWidth > mgtrMaxBodyWidth {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: body-width must be finite and in [%.2f, %.2f], got %v", mgtrMinBodyWidth, mgtrMaxBodyWidth, opts.BodyWidth)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: body-width must be finite and in [%.2f, %.2f], got %v", mgtrMinBodyWidth, mgtrMaxBodyWidth, opts.BodyWidth)
 	}
 
 	bodyDepth := opts.BodyDepth
@@ -208,7 +208,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		bodyDepth = spec.bodyDepth * (length / spec.length)
 	}
 	if !mgtrIsFinite(bodyDepth) || bodyDepth < mgtrMinBodyDepth || bodyDepth > mgtrMaxBodyDepth {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: body-depth must be finite and in [%.3f, %.2f], got %v", mgtrMinBodyDepth, mgtrMaxBodyDepth, opts.BodyDepth)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: body-depth must be finite and in [%.3f, %.2f], got %v", mgtrMinBodyDepth, mgtrMaxBodyDepth, opts.BodyDepth)
 	}
 
 	strCount := opts.Strings
@@ -216,7 +216,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		strCount = spec.strings
 	}
 	if strCount < mgtrMinStrings || strCount > mgtrMaxStrings {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: strings must be in [%d, %d], got %d", mgtrMinStrings, mgtrMaxStrings, opts.Strings)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: strings must be in [%d, %d], got %d", mgtrMinStrings, mgtrMaxStrings, opts.Strings)
 	}
 
 	fretCount := opts.Frets
@@ -224,7 +224,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		fretCount = spec.frets
 	}
 	if fretCount < mgtrMinFrets || fretCount > mgtrMaxFrets {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: frets must be in [%d, %d], got %d", mgtrMinFrets, mgtrMaxFrets, opts.Frets)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: frets must be in [%d, %d], got %d", mgtrMinFrets, mgtrMaxFrets, opts.Frets)
 	}
 
 	segments := opts.Segments
@@ -232,7 +232,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		segments = mgtrDefaultSegments
 	}
 	if segments < mgtrMinSegments || segments > mgtrMaxSegments {
-		return mgtrNormalizedOpts{}, fmt.Errorf("meshguitar: segments must be in [%d, %d], got %d", mgtrMinSegments, mgtrMaxSegments, opts.Segments)
+		return mgtrNormalizedOpts{}, fmt.Errorf("gen mesh guitar: segments must be in [%d, %d], got %d", mgtrMinSegments, mgtrMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -242,7 +242,7 @@ func mgtrNormalizeOptions(opts MeshGuitarOptions) (mgtrNormalizedOpts, error) {
 		}
 		rgb, err := mgtrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshguitar: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh guitar: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -401,7 +401,7 @@ func BuildMeshGuitar(opts MeshGuitarOptions) (*scenemodel.Built, MeshGuitarRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("guitar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGuitarReport{}, fmt.Errorf("meshguitar: build scene graph: %w", err)
+		return nil, MeshGuitarReport{}, fmt.Errorf("gen mesh guitar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -473,7 +473,7 @@ func BuildMeshGuitar(opts MeshGuitarOptions) (*scenemodel.Built, MeshGuitarRepor
 // WriteMeshGuitarGLB generates a procedural guitar or lute prop and writes it atomically to outPath.
 func WriteMeshGuitarGLB(outPath string, opts MeshGuitarOptions) (MeshGuitarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGuitarReport{}, errors.New("meshguitar: output path is required")
+		return MeshGuitarReport{}, errors.New("gen mesh guitar: output path is required")
 	}
 
 	built, rep, err := BuildMeshGuitar(opts)
@@ -483,14 +483,14 @@ func WriteMeshGuitarGLB(outPath string, opts MeshGuitarOptions) (MeshGuitarRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGuitarReport{}, fmt.Errorf("meshguitar: export glb: %w", err)
+		return MeshGuitarReport{}, fmt.Errorf("gen mesh guitar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGuitarReport{}, fmt.Errorf("meshguitar: mkdir: %w", err)
+		return MeshGuitarReport{}, fmt.Errorf("gen mesh guitar: mkdir: %w", err)
 	}
 	if err := mgtrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGuitarReport{}, fmt.Errorf("meshguitar: write %s: %w", outPath, err)
+		return MeshGuitarReport{}, fmt.Errorf("gen mesh guitar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

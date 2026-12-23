@@ -154,10 +154,10 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 			"-lit=true",
 			"-seed", "77",
 			"-json",
-			"-out", out,
+			"-o", out,
 		}
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshoperatingtable exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+			t.Fatalf("gen mesh operatingtable exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}
 		var doc moptTblResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -204,9 +204,9 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 		"gen", "mesh", "operatingtable",
 		"-preset", "abandoned",
 		"-lit=false",
-		"-out", outAb,
+		"-o", outAb,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshoperatingtable abandoned exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh operatingtable abandoned exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAb) || !strings.Contains(stdout.String(), "preset=abandoned") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -219,11 +219,11 @@ func TestMeshOperatingTableCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "operatingtable"},
-		{"gen", "mesh", "operatingtable", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "operatingtable", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "operatingtable", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "operatingtable", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "operatingtable", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "operatingtable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "operatingtable", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "operatingtable", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "operatingtable", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "operatingtable", "-finish", "gold", "-o", outPath},
 	}
 
 	for _, args := range cases {

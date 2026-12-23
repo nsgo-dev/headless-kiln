@@ -31,7 +31,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDoric,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpillar doric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pillar doric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mplrResult
@@ -70,7 +70,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-o", outBroken,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpillar broken exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pillar broken exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBroken) || !strings.Contains(stdout.String(), "style=broken") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

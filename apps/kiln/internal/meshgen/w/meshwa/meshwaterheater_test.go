@@ -33,7 +33,7 @@ func TestMeshWaterHeaterStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -139,7 +139,7 @@ func TestMeshWaterHeaterDeterminismAndVariations(t *testing.T) {
 			"-depth", "1.05",
 			"-height", "1.65",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("boiler run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -224,12 +224,12 @@ func TestMeshWaterHeaterUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "waterheater"}},
-		{"invalid style", []string{"gen", "mesh", "waterheater", "-style", "solar", "-out", out}},
-		{"invalid material", []string{"gen", "mesh", "waterheater", "-material", "wood", "-out", out}},
-		{"width too small", []string{"gen", "mesh", "waterheater", "-width", "0.05", "-out", out}},
-		{"depth too large", []string{"gen", "mesh", "waterheater", "-depth", "9.0", "-out", out}},
-		{"height negative", []string{"gen", "mesh", "waterheater", "-height", "-1.0", "-out", out}},
-		{"extra positional arg", []string{"gen", "mesh", "waterheater", "-out", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "waterheater", "-style", "solar", "-o", out}},
+		{"invalid material", []string{"gen", "mesh", "waterheater", "-material", "wood", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "waterheater", "-width", "0.05", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "waterheater", "-depth", "9.0", "-o", out}},
+		{"height negative", []string{"gen", "mesh", "waterheater", "-height", "-1.0", "-o", out}},
+		{"extra positional arg", []string{"gen", "mesh", "waterheater", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

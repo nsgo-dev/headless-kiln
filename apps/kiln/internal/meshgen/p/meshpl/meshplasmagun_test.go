@@ -177,7 +177,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCannon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshplasmagun cannon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh plasmagun cannon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mplgResult
@@ -212,7 +212,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 		"-style", "pistol",
 		"-o", outPistol,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshplasmagun pistol exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh plasmagun pistol exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPistol) ||
 		!strings.Contains(stdout.String(), "style=pistol") ||
@@ -231,7 +231,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 			"-finish", fin,
 			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshplasmagun finish=%s exit %d, stderr=%s", fin, code, stderr.String())
+			t.Fatalf("gen mesh plasmagun finish=%s exit %d, stderr=%s", fin, code, stderr.String())
 		}
 	}
 	for _, en := range []string{"cyan", "green", "magenta"} {
@@ -244,7 +244,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 			"-energy", en,
 			"-o", outEn,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshplasmagun energy=%s exit %d, stderr=%s", en, code, stderr.String())
+			t.Fatalf("gen mesh plasmagun energy=%s exit %d, stderr=%s", en, code, stderr.String())
 		}
 	}
 }

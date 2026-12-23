@@ -31,7 +31,7 @@ func TestTexGrayscaleCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texgrayscale",
 		"-in", inPath,
-		"-out", lumaOut,
+		"-o", lumaOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texgrayscale luma exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -56,7 +56,7 @@ func TestTexGrayscaleCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texgrayscale",
 		"-in", inPath,
-		"-out", mixOut,
+		"-o", mixOut,
 		"-mode", "weights",
 		"-weights", "1,0,0",
 		"-auto-normalize",
@@ -89,12 +89,12 @@ func TestTexGrayscaleCLIUsageAndRuntimeErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texgrayscale"},
 		{"texgrayscale", "-in", inPath},
-		{"texgrayscale", "-out", outPath},
-		{"texgrayscale", "extra.png", "-in", inPath, "-out", outPath},
-		{"texgrayscale", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texgrayscale", "-in", inPath, "-out", outPath, "-weights", "1,0"},
-		{"texgrayscale", "-in", inPath, "-out", outPath, "-weights", "1,foo,0"},
-		{"texgrayscale", "-in", inPath, "-out", outPath, "-weights", "NaN,0,0"},
+		{"texgrayscale", "-o", outPath},
+		{"texgrayscale", "extra.png", "-in", inPath, "-o", outPath},
+		{"texgrayscale", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texgrayscale", "-in", inPath, "-o", outPath, "-weights", "1,0"},
+		{"texgrayscale", "-in", inPath, "-o", outPath, "-weights", "1,foo,0"},
+		{"texgrayscale", "-in", inPath, "-o", outPath, "-weights", "NaN,0,0"},
 	}
 
 	for _, args := range usageCases {
@@ -106,7 +106,7 @@ func TestTexGrayscaleCLIUsageAndRuntimeErrors(t *testing.T) {
 
 	// Bad -tint returns ExitFailed with JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgrayscale", "-in", inPath, "-out", outPath, "-tint", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texgrayscale", "-in", inPath, "-o", outPath, "-tint", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad -tint: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}
 	var errDoc clikit.Result

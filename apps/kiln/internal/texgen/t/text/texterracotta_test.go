@@ -21,7 +21,7 @@ func TestTexTerracottaCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "terracotta",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -262,7 +262,7 @@ func TestTexTerracottaOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "terracotta",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "octagon",
 		"-size", "32",
 		"-repeat", "2",
@@ -287,7 +287,7 @@ func TestTexTerracottaOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "terracotta",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -311,16 +311,16 @@ func TestTexTerracottaCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "terracotta", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "terracotta", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "terracotta", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "terracotta", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "terracotta", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "terracotta", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "terracotta", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "terracotta", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "terracotta", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "terracotta", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "terracotta", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "terracotta", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "terracotta", "-o", out, "-style", "marble", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "terracotta", "-o", out, "-tint", "notacolor", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "terracotta", "-o", out, "-tint", "#12345", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "terracotta", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "terracotta", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "terracotta", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "terracotta", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "terracotta", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "terracotta", "-o", out, "-wear", "1.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

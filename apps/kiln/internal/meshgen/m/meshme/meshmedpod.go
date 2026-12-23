@@ -104,11 +104,11 @@ func mmpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmedpod takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh medpod takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmedpod needs -o <output.glb>")
+			return clikit.Usagef("gen mesh medpod needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1263,7 +1263,7 @@ func mmpdBuildScene(opts mmpdOptions) (*scenemodel.Built, mmpdReport, error) {
 	case mmpdStyleField:
 		mmpdBuildField(opts, rng, b)
 	default:
-		return nil, mmpdReport{}, fmt.Errorf("meshmedpod: unsupported style %q", opts.Style)
+		return nil, mmpdReport{}, fmt.Errorf("gen mesh medpod: unsupported style %q", opts.Style)
 	}
 
 	matDefs := mmpdMaterials(opts.Style, b)
@@ -1343,7 +1343,7 @@ func mmpdBuildScene(opts mmpdOptions) (*scenemodel.Built, mmpdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("medpod")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmpdReport{}, fmt.Errorf("meshmedpod: build scene graph: %w", err)
+		return nil, mmpdReport{}, fmt.Errorf("gen mesh medpod: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1389,7 +1389,7 @@ func mmpdCleanVec3(v [3]float64) [3]float64 {
 
 func mmpdWriteGLB(outPath string, opts mmpdOptions) (mmpdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmpdReport{}, errors.New("meshmedpod: output path is required")
+		return mmpdReport{}, errors.New("gen mesh medpod: output path is required")
 	}
 	built, rep, err := mmpdBuildScene(opts)
 	if err != nil {
@@ -1397,13 +1397,13 @@ func mmpdWriteGLB(outPath string, opts mmpdOptions) (mmpdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmpdReport{}, fmt.Errorf("meshmedpod: export glb: %w", err)
+		return mmpdReport{}, fmt.Errorf("gen mesh medpod: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmpdReport{}, fmt.Errorf("meshmedpod: mkdir: %w", err)
+		return mmpdReport{}, fmt.Errorf("gen mesh medpod: mkdir: %w", err)
 	}
 	if err := mmpdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmpdReport{}, fmt.Errorf("meshmedpod: write %s: %w", outPath, err)
+		return mmpdReport{}, fmt.Errorf("gen mesh medpod: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

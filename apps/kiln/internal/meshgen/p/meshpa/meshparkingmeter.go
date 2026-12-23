@@ -86,7 +86,7 @@ func mpkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpkmDefaultPreset, "parking meter `preset`: classic, double, kiosk, ev, barrier, or retro")
 	fs.Float64Var(&scale, "scale", mpkmDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.BoolVar(&expired, "expired", mpkmDefaultExpired, "show red expired flag/warning instead of green active indicator")
@@ -97,11 +97,11 @@ func mpkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshparkingmeter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh parkingmeter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshparkingmeter needs -out <output.glb>")
+			return clikit.Usagef("gen mesh parkingmeter needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1173,13 +1173,13 @@ func mpkmBuildMaterials(opts mpkmOptions, rng *mpkmRNG) [mpkmMatCount]scenemodel
 
 func mpkmBuild(opts mpkmOptions) (*scenemodel.Built, mpkmReport, error) {
 	if !mpkmValidPreset(opts.Preset) {
-		return nil, mpkmReport{}, fmt.Errorf("meshparkingmeter: invalid preset %q", opts.Preset)
+		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mpkmReport{}, fmt.Errorf("meshparkingmeter: invalid scale %v", opts.Scale)
+		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid scale %v", opts.Scale)
 	}
 	if !mpkmValidColor(opts.Color) {
-		return nil, mpkmReport{}, fmt.Errorf("meshparkingmeter: invalid color %q", opts.Color)
+		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid color %q", opts.Color)
 	}
 
 	b := mpkmNewBuilder(opts)
@@ -1247,7 +1247,7 @@ func mpkmBuild(opts mpkmOptions) (*scenemodel.Built, mpkmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("parking_meter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpkmReport{}, fmt.Errorf("meshparkingmeter: build scene graph: %w", err)
+		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1315,7 +1315,7 @@ func mpkmBuild(opts mpkmOptions) (*scenemodel.Built, mpkmReport, error) {
 
 func mpkmWriteGLB(outPath string, opts mpkmOptions) (mpkmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpkmReport{}, errors.New("meshparkingmeter: output path is required")
+		return mpkmReport{}, errors.New("gen mesh parkingmeter: output path is required")
 	}
 
 	built, rep, err := mpkmBuild(opts)
@@ -1325,14 +1325,14 @@ func mpkmWriteGLB(outPath string, opts mpkmOptions) (mpkmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpkmReport{}, fmt.Errorf("meshparkingmeter: export glb: %w", err)
+		return mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpkmReport{}, fmt.Errorf("meshparkingmeter: mkdir: %w", err)
+		return mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: mkdir: %w", err)
 	}
 	if err := mpkmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpkmReport{}, fmt.Errorf("meshparkingmeter: write %s: %w", outPath, err)
+		return mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

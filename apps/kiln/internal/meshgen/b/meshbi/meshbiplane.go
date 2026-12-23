@@ -101,11 +101,11 @@ func mbplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbiplane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh biplane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbiplane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh biplane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -227,7 +227,7 @@ func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {
 	switch style {
 	case "fighter", "stunt", "duster":
 	default:
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: unsupported style %q", opts.Style)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mbplnStyleDefaults(style)
@@ -242,16 +242,16 @@ func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {
 		h = defH
 	}
 	if !mbplnIsFinite(w) || w < mbplnMinWidth || w > mbplnMaxWidth {
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: width out of range: %v", w)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: width out of range: %v", w)
 	}
 	if !mbplnIsFinite(d) || d < mbplnMinDepth || d > mbplnMaxDepth {
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: depth out of range: %v", d)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: depth out of range: %v", d)
 	}
 	if !mbplnIsFinite(h) || h < mbplnMinHeight || h > mbplnMaxHeight {
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: height out of range: %v", h)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: height out of range: %v", h)
 	}
 	if !mbplnIsFinite(opts.Prop) {
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: prop angle must be finite: %v", opts.Prop)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: prop angle must be finite: %v", opts.Prop)
 	}
 
 	opts.Style = style
@@ -425,7 +425,7 @@ func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("biplane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbplnReport{}, fmt.Errorf("meshbiplane: build scene graph: %w", err)
+		return nil, mbplnReport{}, fmt.Errorf("gen mesh biplane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -493,7 +493,7 @@ func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {
 
 func mbplnWriteGLB(outPath string, opts mbplnOptions) (mbplnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbplnReport{}, errors.New("meshbiplane: output path is required")
+		return mbplnReport{}, errors.New("gen mesh biplane: output path is required")
 	}
 	built, rep, err := mbplnBuild(opts)
 	if err != nil {
@@ -501,13 +501,13 @@ func mbplnWriteGLB(outPath string, opts mbplnOptions) (mbplnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbplnReport{}, fmt.Errorf("meshbiplane: export glb: %w", err)
+		return mbplnReport{}, fmt.Errorf("gen mesh biplane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbplnReport{}, fmt.Errorf("meshbiplane: mkdir: %w", err)
+		return mbplnReport{}, fmt.Errorf("gen mesh biplane: mkdir: %w", err)
 	}
 	if err := mbplnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbplnReport{}, fmt.Errorf("meshbiplane: write %s: %w", outPath, err)
+		return mbplnReport{}, fmt.Errorf("gen mesh biplane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

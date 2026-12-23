@@ -198,23 +198,23 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	spec, ok := msfaStyleDefaults(style)
 	if !ok {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: unsupported style %q (want modern, chesterfield, sectional, loveseat, or daybed)", opts.Style)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: unsupported style %q (want modern, chesterfield, sectional, loveseat, or daybed)", opts.Style)
 	}
 
 	if !msfaIsFinite(opts.Length) || opts.Length < msfaMinLength || opts.Length > msfaMaxLength {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: length must be in [%.2f, %.2f], got %v", msfaMinLength, msfaMaxLength, opts.Length)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: length must be in [%.2f, %.2f], got %v", msfaMinLength, msfaMaxLength, opts.Length)
 	}
 	if !msfaIsFinite(opts.Depth) || opts.Depth < msfaMinDepth || opts.Depth > msfaMaxDepth {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: depth must be in [%.2f, %.2f], got %v", msfaMinDepth, msfaMaxDepth, opts.Depth)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: depth must be in [%.2f, %.2f], got %v", msfaMinDepth, msfaMaxDepth, opts.Depth)
 	}
 	if !msfaIsFinite(opts.Height) || opts.Height < msfaMinHeight || opts.Height > msfaMaxHeight {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: height must be in [%.2f, %.2f], got %v", msfaMinHeight, msfaMaxHeight, opts.Height)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: height must be in [%.2f, %.2f], got %v", msfaMinHeight, msfaMaxHeight, opts.Height)
 	}
 	if opts.Seats < msfaMinSeats || opts.Seats > msfaMaxSeats {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: seats must be in [%d, %d], got %d", msfaMinSeats, msfaMaxSeats, opts.Seats)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: seats must be in [%d, %d], got %d", msfaMinSeats, msfaMaxSeats, opts.Seats)
 	}
 	if opts.Pillows < msfaMinPillows || opts.Pillows > msfaMaxPillows {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: pillows must be in [%d, %d], got %d", msfaMinPillows, msfaMaxPillows, opts.Pillows)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: pillows must be in [%d, %d], got %d", msfaMinPillows, msfaMaxPillows, opts.Pillows)
 	}
 
 	fabricHex := strings.TrimSpace(opts.FabricColor)
@@ -223,7 +223,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	fabricColor, err := msfaParseHexRGBLinear(fabricHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: fabric-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: fabric-color: %w", err)
 	}
 
 	pillowHex := strings.TrimSpace(opts.PillowColor)
@@ -232,7 +232,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	pillowColor, err := msfaParseHexRGBLinear(pillowHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: pillow-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: pillow-color: %w", err)
 	}
 
 	legHex := strings.TrimSpace(opts.LegColor)
@@ -241,7 +241,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	legColor, err := msfaParseHexRGBLinear(legHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("meshsofa: leg-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: leg-color: %w", err)
 	}
 
 	return msfaNormalizedOpts{
@@ -401,14 +401,14 @@ func BuildMeshSofa(opts MeshSofaOptions) (*scenemodel.Built, MeshSofaReport, err
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshSofaReport{}, errors.New("meshsofa: generated empty mesh")
+		return nil, MeshSofaReport{}, errors.New("gen mesh sofa: generated empty mesh")
 	}
 
 	nodeName := "sofa_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSofaReport{}, fmt.Errorf("meshsofa: build scene graph: %w", err)
+		return nil, MeshSofaReport{}, fmt.Errorf("gen mesh sofa: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -443,7 +443,7 @@ func BuildMeshSofa(opts MeshSofaOptions) (*scenemodel.Built, MeshSofaReport, err
 // WriteMeshSofaGLB generates a sofa GLB and writes it atomically to outPath.
 func WriteMeshSofaGLB(outPath string, opts MeshSofaOptions) (MeshSofaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSofaReport{}, errors.New("meshsofa: output path is required")
+		return MeshSofaReport{}, errors.New("gen mesh sofa: output path is required")
 	}
 
 	built, rep, err := BuildMeshSofa(opts)
@@ -453,14 +453,14 @@ func WriteMeshSofaGLB(outPath string, opts MeshSofaOptions) (MeshSofaReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSofaReport{}, fmt.Errorf("meshsofa: export glb: %w", err)
+		return MeshSofaReport{}, fmt.Errorf("gen mesh sofa: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSofaReport{}, fmt.Errorf("meshsofa: mkdir: %w", err)
+		return MeshSofaReport{}, fmt.Errorf("gen mesh sofa: mkdir: %w", err)
 	}
 	if err := msfaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSofaReport{}, fmt.Errorf("meshsofa: write glb: %w", err)
+		return MeshSofaReport{}, fmt.Errorf("gen mesh sofa: write glb: %w", err)
 	}
 
 	rep.Output = outPath

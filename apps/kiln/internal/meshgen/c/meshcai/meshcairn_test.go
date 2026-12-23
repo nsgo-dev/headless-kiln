@@ -34,7 +34,7 @@ func TestMeshCairnAllStylesAndMeshValidity(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshcairn %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh cairn %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcrnCairnResult

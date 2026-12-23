@@ -60,10 +60,10 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfoam takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex foam takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texfoam requires -o <output.png>")
+			return clikit.Usagef("gen tex foam requires -o <output.png>")
 		}
 
 		preset, err := mediatexfoam.ParseTexFoamPreset(presetStr)

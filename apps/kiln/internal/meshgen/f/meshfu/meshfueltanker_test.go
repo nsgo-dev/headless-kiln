@@ -34,14 +34,14 @@ func TestMeshFuelTankerAllStyles(t *testing.T) {
 				"-style", tc.style,
 				"-material", tc.material,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}
 			if tc.lit {
 				args = append(args, "-lit")
 			}
 			var stdout, stderr bytes.Buffer
 			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshfueltanker %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh fueltanker %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfltkResult
@@ -227,9 +227,9 @@ func TestMeshFuelTankerPlainOutput(t *testing.T) {
 		"-material", "olive",
 		"-lit",
 		"-seed", "9",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfueltanker plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fueltanker plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=airfield") ||
@@ -244,12 +244,12 @@ func TestMeshFuelTankerUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "fueltanker"},
-		{"gen", "mesh", "fueltanker", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "fueltanker", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "fueltanker", "-material", "titanium", "-out", outPath},
-		{"gen", "mesh", "fueltanker", "-length", "-1", "-out", outPath},
-		{"gen", "mesh", "fueltanker", "-width", "-2", "-out", outPath},
-		{"gen", "mesh", "fueltanker", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fueltanker", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "fueltanker", "-material", "titanium", "-o", outPath},
+		{"gen", "mesh", "fueltanker", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "fueltanker", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "fueltanker", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

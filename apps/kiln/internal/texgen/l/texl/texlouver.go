@@ -121,7 +121,7 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
 	fs.StringVar(&style, "style", tlovrDefaultStyle, "architectural louver `style` ("+strings.Join(tlovrStyles, ", ")+")")
 	fs.IntVar(&size, "size", tlovrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tlovrMinSize, tlovrMaxSize))
 	fs.IntVar(&repeat, "repeat", tlovrDefaultRepeat, fmt.Sprintf("louver slat or blister `repeats` per tile (%d..%d)", tlovrMinRepeat, tlovrMaxRepeat))
@@ -132,11 +132,11 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texlouver takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex louver takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texlouver requires -out <prefix>")
+			return clikit.Usagef("gen tex louver requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

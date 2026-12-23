@@ -38,7 +38,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCombine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharvester combine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh harvester combine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhrvResult
@@ -76,7 +76,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 		"-header-width", "8.4",
 		"-o", outSpice,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharvester spice exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh harvester spice exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpice) || !strings.Contains(stdout.String(), "preset=spice") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

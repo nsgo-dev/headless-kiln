@@ -36,7 +36,7 @@ func TestMeshSleepingBagPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -126,7 +126,7 @@ func TestMeshSleepingBagFlagsAndColors(t *testing.T) {
 			"gen", "mesh", "sleepingbag",
 			"-preset", "mummy",
 			"-color", col,
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s exit %d, stderr=%s", col, code, stderr.String())
 		}
@@ -211,11 +211,11 @@ func TestMeshSleepingBagUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "sleepingbag"},
-		{"gen", "mesh", "sleepingbag", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "sleepingbag", "-preset", "hammock", "-out", outPath},
-		{"gen", "mesh", "sleepingbag", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "sleepingbag", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "sleepingbag", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "sleepingbag", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sleepingbag", "-preset", "hammock", "-o", outPath},
+		{"gen", "mesh", "sleepingbag", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "sleepingbag", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "sleepingbag", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

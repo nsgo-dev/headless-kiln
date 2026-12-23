@@ -35,7 +35,7 @@ func TestMeshPortalGateAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshportalgate %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh portalgate %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpgtResult
@@ -141,7 +141,7 @@ func TestMeshPortalGateDeterminismAndFlags(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "portalgate", "-style", "demonic", "-seed", "99", "-chevrons", "9", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshportalgate determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh portalgate determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -162,7 +162,7 @@ func TestMeshPortalGateDeterminismAndFlags(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "portalgate", "-style", "waygate", "-active=false", "-steps=false", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportalgate plain run exit %d: %s", code, stderr.String())
+		t.Fatalf("gen mesh portalgate plain run exit %d: %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=waygate") || !strings.Contains(stdout.String(), "active=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

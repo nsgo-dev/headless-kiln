@@ -87,7 +87,7 @@ func tsynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&mode, "mode", tsynModeQuilt, "synthesis `mode`: quilt (image quilting into a tile that wraps on both axes) or stochastic (Gaussianized texture, inverse histogram LUT, stochastic.json and shaders for histogram-preserving stochastic tiling of a tileable texture)")
 	fs.StringVar(&inPath, "in", "", "sample or base colour image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "quilt: output PNG `file`; each companion is written beside it as <name>_<companion>.png (required)")
+	fs.StringVar(&outPath, "o", "", "quilt: output PNG `file`; each companion is written beside it as <name>_<companion>.png (required)")
 	fs.StringVar(&outDir, "out-dir", "", "stochastic: output `directory` for <map>_gauss.png, <map>_lut.png, stochastic.json and shaders/ (required)")
 	fs.Var(&companions, "companion", "companion map `name=file` the size of -in (normal, roughness, height...), repeatable: quilt cuts it along the same patches and seams, stochastic Gaussianizes it as linear data for the same grid")
 	fs.IntVar(&width, "width", 0, "quilt: tile width in `pixels` (0: twice the sample's)")
@@ -133,7 +133,7 @@ func tsynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		if mode == tsynModeQuilt {
 			if strings.TrimSpace(outPath) == "" {
-				return clikit.Usagef("texsynth -mode quilt needs -out for the tile")
+				return clikit.Usagef("texsynth -mode quilt needs -o for the tile")
 			}
 			if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 {
 				return clikit.Usagef("-tolerance must be >= 0, got %v", tolerance)

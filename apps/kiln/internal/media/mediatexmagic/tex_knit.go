@@ -74,7 +74,7 @@ func ParseTexKnitStyle(raw string) (TexKnitStyle, error) {
 	case TexKnitStockinette, TexKnitRib, TexKnitCable, TexKnitNordic, TexKnitWicker:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texknit style %q (want %s)", raw, strings.Join(ListTexKnitStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex knit style %q (want %s)", raw, strings.Join(ListTexKnitStyles(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexKnitMode(raw string) (TexKnitMode, error) {
 	case TexKnitModeAlbedo, TexKnitModeHeight, TexKnitModeRoughness, TexKnitModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texknit mode %q (want %s)", raw, strings.Join(ListTexKnitModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex knit mode %q (want %s)", raw, strings.Join(ListTexKnitModes(), ", "))
 	}
 }
 

@@ -31,7 +31,7 @@ func TestTexPatternCLIOperations(t *testing.T) {
 		"-height-out", heightPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpattern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex pattern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tpatResult
@@ -59,7 +59,7 @@ func TestTexPatternCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "pattern", "-type", "weave", "-width", "64", "-height", "64", "-o", weaveOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpattern text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex pattern text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), weaveOut) || !strings.Contains(stdout.String(), "type=weave") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

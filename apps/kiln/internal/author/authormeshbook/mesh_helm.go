@@ -109,19 +109,19 @@ func mhlmCleanZero64(v float64) float64 {
 func mhlmParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshhelm: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh helm: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshhelm: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh helm: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshhelm: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh helm: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshhelm: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh helm: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -145,11 +145,11 @@ func mhlmNormalizeOptions(o *MeshHelmOptions) (shellCol, trimCol, accentCol math
 	case mhlmStyleGreathelm, mhlmStyleViking, mhlmStyleSpartan, mhlmStyleKabuto, mhlmStyleScifi:
 	default:
 		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf(
-			"meshhelm: unsupported style %q (want greathelm, viking, spartan, kabuto, or scifi)", o.Style)
+			"gen mesh helm: unsupported style %q (want greathelm, viking, spartan, kabuto, or scifi)", o.Style)
 	}
 	if !mhlmIsFinite(o.Radius) || o.Radius < mhlmMinRadius || o.Radius > mhlmMaxRadius {
 		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf(
-			"meshhelm: radius %g must be in [%g, %g]", o.Radius, mhlmMinRadius, mhlmMaxRadius)
+			"gen mesh helm: radius %g must be in [%g, %g]", o.Radius, mhlmMinRadius, mhlmMaxRadius)
 	}
 	if strings.TrimSpace(o.ShellColor) == "" {
 		o.ShellColor = mhlmDefaultShellColor
@@ -1380,7 +1380,7 @@ func BuildMeshHelm(opts MeshHelmOptions) (*scenemodel.Built, MeshHelmReport, err
 // WriteMeshHelmGLB generates a procedural helmet and writes it atomically to outPath as a GLB file.
 func WriteMeshHelmGLB(outPath string, opts MeshHelmOptions) (MeshHelmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHelmReport{}, errors.New("meshhelm: output path is required")
+		return MeshHelmReport{}, errors.New("gen mesh helm: output path is required")
 	}
 	built, rep, err := BuildMeshHelm(opts)
 	if err != nil {
@@ -1388,13 +1388,13 @@ func WriteMeshHelmGLB(outPath string, opts MeshHelmOptions) (MeshHelmReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHelmReport{}, fmt.Errorf("meshhelm: export glb: %w", err)
+		return MeshHelmReport{}, fmt.Errorf("gen mesh helm: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHelmReport{}, fmt.Errorf("meshhelm: mkdir: %w", err)
+		return MeshHelmReport{}, fmt.Errorf("gen mesh helm: mkdir: %w", err)
 	}
 	if err := mhlmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHelmReport{}, fmt.Errorf("meshhelm: write %s: %w", outPath, err)
+		return MeshHelmReport{}, fmt.Errorf("gen mesh helm: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

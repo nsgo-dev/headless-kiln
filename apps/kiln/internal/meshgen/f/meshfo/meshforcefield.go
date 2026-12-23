@@ -91,11 +91,11 @@ func mffdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshforcefield takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh forcefield takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshforcefield needs -o <output.glb>")
+			return clikit.Usagef("gen mesh forcefield needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -184,7 +184,7 @@ func mffdBuildMaterials(style, energyHex, frameHex string) ([mffdMatCount]scenem
 	if strings.TrimSpace(frameHex) != "" {
 		parsed, err := mffdParseHexColor(frameHex)
 		if err != nil {
-			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("meshforcefield: invalid -frame-color %q: %w", frameHex, err)
+			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("gen mesh forcefield: invalid -frame-color %q: %w", frameHex, err)
 		}
 		armorCol = parsed
 	}
@@ -201,7 +201,7 @@ func mffdBuildMaterials(style, energyHex, frameHex string) ([mffdMatCount]scenem
 	if strings.TrimSpace(energyHex) != "" {
 		parsed, err := mffdParseHexColor(energyHex)
 		if err != nil {
-			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("meshforcefield: invalid -energy-color %q: %w", energyHex, err)
+			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("gen mesh forcefield: invalid -energy-color %q: %w", energyHex, err)
 		}
 		energyCol = parsed
 	}
@@ -287,16 +287,16 @@ func mffdBuildForceField(opts mffdOptions) (*scenemodel.Built, mffdReport, error
 		style = mffdDefaultStyle
 	}
 	if !mffdValidStyle(style) {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: invalid style %q", style)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: invalid style %q", style)
 	}
 	if !mffdIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: width must be finite and >= 0, got %v", opts.Width)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mffdIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: height must be finite and >= 0, got %v", opts.Height)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mffdIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: depth must be finite and >= 0, got %v", opts.Depth)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 
 	defW, defH, defD := mffdDefaultDims(style)
@@ -355,13 +355,13 @@ func mffdBuildForceField(opts mffdOptions) (*scenemodel.Built, mffdReport, error
 		matNames = append(matNames, mat.Name)
 	}
 	if len(parts) == 0 {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: style %q produced no geometry", style)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forcefield")
 	if err := root.AddChild(node); err != nil {
-		return nil, mffdReport{}, fmt.Errorf("meshforcefield: build scene graph: %w", err)
+		return nil, mffdReport{}, fmt.Errorf("gen mesh forcefield: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -426,7 +426,7 @@ func mffdBuildForceField(opts mffdOptions) (*scenemodel.Built, mffdReport, error
 
 func mffdWriteGLB(outPath string, opts mffdOptions) (mffdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mffdReport{}, errors.New("meshforcefield: output path is required")
+		return mffdReport{}, errors.New("gen mesh forcefield: output path is required")
 	}
 	built, rep, err := mffdBuildForceField(opts)
 	if err != nil {
@@ -434,13 +434,13 @@ func mffdWriteGLB(outPath string, opts mffdOptions) (mffdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mffdReport{}, fmt.Errorf("meshforcefield: export glb: %w", err)
+		return mffdReport{}, fmt.Errorf("gen mesh forcefield: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mffdReport{}, fmt.Errorf("meshforcefield: mkdir: %w", err)
+		return mffdReport{}, fmt.Errorf("gen mesh forcefield: mkdir: %w", err)
 	}
 	if err := mffdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mffdReport{}, fmt.Errorf("meshforcefield: write %s: %w", outPath, err)
+		return mffdReport{}, fmt.Errorf("gen mesh forcefield: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

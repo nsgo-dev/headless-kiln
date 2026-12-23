@@ -124,7 +124,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsndwDefaultStyle, "sandstone masonry `style` ("+strings.Join(tsndwValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsndwMinSize, tsndwMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndwDefaultRepeat, fmt.Sprintf("masonry course `repeat` factor per tile (%d..%d)", tsndwMinRepeat, tsndwMaxRepeat))
@@ -135,11 +135,11 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsandstonewall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sandstonewall takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texsandstonewall requires -out <dir>")
+			return clikit.Usagef("gen tex sandstonewall requires -o <dir>")
 		}
 
 		style, err := tsndwParseStyle(styleStr)

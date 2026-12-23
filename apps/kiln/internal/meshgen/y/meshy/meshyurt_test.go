@@ -199,7 +199,7 @@ func TestMeshYurtCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSteppe,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshyurt steppe exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh yurt steppe exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc myrtResult
@@ -240,7 +240,7 @@ func TestMeshYurtCLIOperations(t *testing.T) {
 		"-ropes=false",
 		"-o", outNordic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshyurt nordic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh yurt nordic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outNordic) ||
 		!strings.Contains(stdout.String(), "style=nordic") ||

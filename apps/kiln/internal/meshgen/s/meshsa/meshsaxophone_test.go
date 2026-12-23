@@ -35,7 +35,7 @@ func TestMeshSaxophoneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAlto,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsaxophone alto exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh saxophone alto exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msaxResult
@@ -73,7 +73,7 @@ func TestMeshSaxophoneCLIOperations(t *testing.T) {
 		"-stand=false",
 		"-o", outBari,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsaxophone baritone exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh saxophone baritone exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBari) || !strings.Contains(stdout.String(), "preset=baritone") || !strings.Contains(stdout.String(), "stand=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

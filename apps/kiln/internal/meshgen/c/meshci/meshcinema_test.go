@@ -37,7 +37,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outArtDeco,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcinema artdeco exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cinema artdeco exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnmResult
@@ -75,7 +75,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 		"-blade-height", "0",
 		"-o", outDriveIn,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcinema drivein exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cinema drivein exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDriveIn) || !strings.Contains(stdout.String(), "preset=drivein") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

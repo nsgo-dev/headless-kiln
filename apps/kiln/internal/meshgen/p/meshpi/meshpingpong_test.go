@@ -177,9 +177,9 @@ func TestMeshPingPongCLIOperations(t *testing.T) {
 		"-color", "blue",
 		"-seed", "7",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpingpong arena exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pingpong arena exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpgpResult
@@ -211,9 +211,9 @@ func TestMeshPingPongCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "pingpong",
 		"-preset", "outdoor",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpingpong outdoor exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pingpong outdoor exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=outdoor") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -226,15 +226,15 @@ func TestMeshPingPongCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "pingpong"},
-		{"gen", "mesh", "pingpong", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-paddles", "-1", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-paddles", "5", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-balls", "13", "-out", outPath},
-		{"gen", "mesh", "pingpong", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "pingpong", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-paddles", "-1", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-paddles", "5", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-balls", "13", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-color", "magenta", "-o", outPath},
 	}
 
 	for _, args := range cases {

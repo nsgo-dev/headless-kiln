@@ -109,11 +109,11 @@ func mctmrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcatamaran takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh catamaran takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcatamaran needs -o <output.glb>")
+			return clikit.Usagef("gen mesh catamaran needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -437,7 +437,7 @@ func mctmrBuild(opts mctmrOptions) (*scenemodel.Built, mctmrReport, error) {
 	switch style {
 	case "beach", "cruiser", "polynesian":
 	default:
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: unsupported style %q", opts.Style)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mctmrDefaultDimensions(style)
@@ -455,16 +455,16 @@ func mctmrBuild(opts mctmrOptions) (*scenemodel.Built, mctmrReport, error) {
 	}
 
 	if !mctmrIsFinite(width) || width < mctmrMinWidth || width > mctmrMaxWidth {
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: width out of range: %v", width)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: width out of range: %v", width)
 	}
 	if !mctmrIsFinite(depth) || depth < mctmrMinDepth || depth > mctmrMaxDepth {
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: depth out of range: %v", depth)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: depth out of range: %v", depth)
 	}
 	if !mctmrIsFinite(height) || height < mctmrMinHeight || height > mctmrMaxHeight {
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: height out of range: %v", height)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: height out of range: %v", height)
 	}
 	if !mctmrIsFinite(opts.Rudders) || opts.Rudders < mctmrMinRudderDeg || opts.Rudders > mctmrMaxRudderDeg {
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: rudders angle out of range: %v", opts.Rudders)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: rudders angle out of range: %v", opts.Rudders)
 	}
 
 	mats := &mctmrMaterials{
@@ -517,7 +517,7 @@ func mctmrBuild(opts mctmrOptions) (*scenemodel.Built, mctmrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("catamaran")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctmrReport{}, fmt.Errorf("meshcatamaran: build scene graph: %w", err)
+		return nil, mctmrReport{}, fmt.Errorf("gen mesh catamaran: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -586,7 +586,7 @@ func mctmrBuild(opts mctmrOptions) (*scenemodel.Built, mctmrReport, error) {
 
 func mctmrWriteGLB(outPath string, opts mctmrOptions) (mctmrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mctmrReport{}, errors.New("meshcatamaran: output path is required")
+		return mctmrReport{}, errors.New("gen mesh catamaran: output path is required")
 	}
 	built, rep, err := mctmrBuild(opts)
 	if err != nil {
@@ -594,13 +594,13 @@ func mctmrWriteGLB(outPath string, opts mctmrOptions) (mctmrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctmrReport{}, fmt.Errorf("meshcatamaran: export glb: %w", err)
+		return mctmrReport{}, fmt.Errorf("gen mesh catamaran: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctmrReport{}, fmt.Errorf("meshcatamaran: mkdir: %w", err)
+		return mctmrReport{}, fmt.Errorf("gen mesh catamaran: mkdir: %w", err)
 	}
 	if err := mctmrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctmrReport{}, fmt.Errorf("meshcatamaran: write %s: %w", outPath, err)
+		return mctmrReport{}, fmt.Errorf("gen mesh catamaran: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

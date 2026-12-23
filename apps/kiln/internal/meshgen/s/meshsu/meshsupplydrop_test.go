@@ -204,9 +204,9 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "7",
 		"-json",
-		"-out", outGLB,
+		"-o", outGLB,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsupplydrop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh supplydrop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mspldResult
@@ -239,7 +239,7 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 		"gen", "mesh", "supplydrop",
 		"-style", "carepackage",
 		"-open", "0.5",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain mode exit %d, stderr=%s", code, stderr.String())
 	}
@@ -257,14 +257,14 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 	// Usage errors
 	badCases := [][]string{
 		{"gen", "mesh", "supplydrop"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "extra"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-style", "unknown"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-material", "neon"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-open", "1.5"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-open", "-0.1"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-width", "0.1"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-depth", "9.0"},
-		{"gen", "mesh", "supplydrop", "-out", outPlain, "-height", "10.0"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "extra"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-style", "unknown"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-material", "neon"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-open", "1.5"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-open", "-0.1"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-width", "0.1"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-depth", "9.0"},
+		{"gen", "mesh", "supplydrop", "-o", outPlain, "-height", "10.0"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

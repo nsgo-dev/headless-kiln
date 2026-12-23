@@ -235,7 +235,7 @@ func TestMeshCatamaranCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatamaran json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh catamaran json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mctmrResult
@@ -261,7 +261,7 @@ func TestMeshCatamaranCLIOperations(t *testing.T) {
 		"-sails=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatamaran plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh catamaran plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "style=polynesian") ||

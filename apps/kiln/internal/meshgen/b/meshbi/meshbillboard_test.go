@@ -33,7 +33,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClump,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbillboard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh billboard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblbResult
@@ -74,7 +74,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 		"-wind-colors=false",
 		"-o", outStar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbillboard star exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh billboard star exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStar) || !strings.Contains(stdout.String(), "layout=star") || !strings.Contains(stdout.String(), "tris=16") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

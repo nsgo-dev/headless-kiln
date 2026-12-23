@@ -39,7 +39,7 @@ func TestMeshGasStationStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -154,7 +154,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 			"-islands", "2",
 			"-material", "desert",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("retro run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -212,7 +212,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 		"-lit=false",
 		"-material", "standard",
 		"-json",
-		"-out", outUnlit,
+		"-o", outUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -237,7 +237,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 		"-islands", "2",
 		"-material", "weathered",
 		"-seed", "42",
-		"-out", outMatAlt,
+		"-o", outMatAlt,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("weathered run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -259,13 +259,13 @@ func TestMeshGasStationFlagValidation(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "gasstation", "-json"}},
-		{"bad style", []string{"gen", "mesh", "gasstation", "-style", "futuristic", "-out", out, "-json"}},
-		{"length too small", []string{"gen", "mesh", "gasstation", "-length", "2.0", "-out", out, "-json"}},
-		{"width too large", []string{"gen", "mesh", "gasstation", "-width", "50.0", "-out", out, "-json"}},
-		{"height too small", []string{"gen", "mesh", "gasstation", "-height", "1.5", "-out", out, "-json"}},
-		{"islands out of range", []string{"gen", "mesh", "gasstation", "-islands", "4", "-out", out, "-json"}},
-		{"bad material", []string{"gen", "mesh", "gasstation", "-material", "marble", "-out", out, "-json"}},
-		{"extra positional", []string{"gen", "mesh", "gasstation", "-out", out, "extra", "-json"}},
+		{"bad style", []string{"gen", "mesh", "gasstation", "-style", "futuristic", "-o", out, "-json"}},
+		{"length too small", []string{"gen", "mesh", "gasstation", "-length", "2.0", "-o", out, "-json"}},
+		{"width too large", []string{"gen", "mesh", "gasstation", "-width", "50.0", "-o", out, "-json"}},
+		{"height too small", []string{"gen", "mesh", "gasstation", "-height", "1.5", "-o", out, "-json"}},
+		{"islands out of range", []string{"gen", "mesh", "gasstation", "-islands", "4", "-o", out, "-json"}},
+		{"bad material", []string{"gen", "mesh", "gasstation", "-material", "marble", "-o", out, "-json"}},
+		{"extra positional", []string{"gen", "mesh", "gasstation", "-o", out, "extra", "-json"}},
 	}
 
 	for _, tc := range cases {

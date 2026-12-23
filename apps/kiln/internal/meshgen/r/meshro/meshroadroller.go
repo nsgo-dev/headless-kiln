@@ -97,11 +97,11 @@ func mrrlrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroadroller takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh roadroller takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroadroller needs -o <output.glb>")
+			return clikit.Usagef("gen mesh roadroller needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -301,7 +301,7 @@ func mrrlrBuild(opts mrrlrOptions) (*scenemodel.Built, mrrlrReport, error) {
 	case "steamroller":
 		mrrlrBuildSteamroller(&subs, opts, rng)
 	default:
-		return nil, mrrlrReport{}, fmt.Errorf("meshroadroller: unsupported style %q", opts.Style)
+		return nil, mrrlrReport{}, fmt.Errorf("gen mesh roadroller: unsupported style %q", opts.Style)
 	}
 
 	// Measure natural bounds.
@@ -331,7 +331,7 @@ func mrrlrBuild(opts mrrlrOptions) (*scenemodel.Built, mrrlrReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mrrlrReport{}, errors.New("meshroadroller: generated empty geometry")
+		return nil, mrrlrReport{}, errors.New("gen mesh roadroller: generated empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -424,7 +424,7 @@ func mrrlrBuild(opts mrrlrOptions) (*scenemodel.Built, mrrlrReport, error) {
 	nodeName := "roadroller_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrrlrReport{}, fmt.Errorf("meshroadroller: build scene graph: %w", err)
+		return nil, mrrlrReport{}, fmt.Errorf("gen mesh roadroller: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -497,7 +497,7 @@ func mrrlrResolveScales(natW, natH, natD, wantW, wantH, wantD float64) (float64,
 
 func mrrlrWriteGLB(outPath string, opts mrrlrOptions) (mrrlrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrrlrReport{}, errors.New("meshroadroller: output path is required")
+		return mrrlrReport{}, errors.New("gen mesh roadroller: output path is required")
 	}
 
 	built, rep, err := mrrlrBuild(opts)
@@ -507,14 +507,14 @@ func mrrlrWriteGLB(outPath string, opts mrrlrOptions) (mrrlrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrrlrReport{}, fmt.Errorf("meshroadroller: export glb: %w", err)
+		return mrrlrReport{}, fmt.Errorf("gen mesh roadroller: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrrlrReport{}, fmt.Errorf("meshroadroller: mkdir: %w", err)
+		return mrrlrReport{}, fmt.Errorf("gen mesh roadroller: mkdir: %w", err)
 	}
 	if err := mrrlrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrrlrReport{}, fmt.Errorf("meshroadroller: write %s: %w", outPath, err)
+		return mrrlrReport{}, fmt.Errorf("gen mesh roadroller: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

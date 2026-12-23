@@ -187,7 +187,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
+	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
 	fs.StringVar(&styleStr, "style", string(tcrkaStyleTarSeal), "cracked asphalt surface `style` ("+strings.Join(tcrkaListStyles(), ", ")+")")
 	fs.IntVar(&size, "size", tcrkaDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrkaMinSize, tcrkaMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrkaDefaultRepeat, fmt.Sprintf("crack network and patch `repeat` count per tile (%d..%d)", tcrkaMinRepeat, tcrkaMaxRepeat))
@@ -198,11 +198,11 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcrackedasphalt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex crackedasphalt takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texcrackedasphalt requires -out <path>")
+			return clikit.Usagef("gen tex crackedasphalt requires -o <path>")
 		}
 
 		style, err := tcrkaParseStyle(styleStr)

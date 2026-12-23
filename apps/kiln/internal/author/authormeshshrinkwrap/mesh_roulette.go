@@ -132,32 +132,32 @@ func mrltNormalizeOptions(opts MeshRouletteOptions) (mrltNormalizedOpts, error) 
 	switch preset {
 	case "casino", "wheel", "saloon", "modern", "scifi":
 	default:
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: unsupported preset %q (want casino, wheel, saloon, modern, or scifi)", opts.Preset)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: unsupported preset %q (want casino, wheel, saloon, modern, or scifi)", opts.Preset)
 	}
 
 	if !mrltIsFinite(opts.Length) || opts.Length <= 0 {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: length must be finite and > 0, got %v", opts.Length)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mrltIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: width must be finite and > 0, got %v", opts.Width)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mrltIsFinite(opts.Height) || opts.Height <= 0 {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: height must be finite and > 0, got %v", opts.Height)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mrltIsFinite(opts.WheelRadius) || opts.WheelRadius <= 0 {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if opts.Pockets < mrltMinPockets || opts.Pockets > mrltMaxPockets {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: pockets must be in [%d, %d], got %d", mrltMinPockets, mrltMaxPockets, opts.Pockets)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: pockets must be in [%d, %d], got %d", mrltMinPockets, mrltMaxPockets, opts.Pockets)
 	}
 	if !mrltIsFinite(opts.SpinAngle) {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: spin-angle must be finite, got %v", opts.SpinAngle)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: spin-angle must be finite, got %v", opts.SpinAngle)
 	}
 	if opts.Chips < mrltMinChips || opts.Chips > mrltMaxChips {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: chips must be in [%d, %d], got %d", mrltMinChips, mrltMaxChips, opts.Chips)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: chips must be in [%d, %d], got %d", mrltMinChips, mrltMaxChips, opts.Chips)
 	}
 	if opts.Segments < mrltMinSegments || opts.Segments > mrltMaxSegments {
-		return mrltNormalizedOpts{}, fmt.Errorf("meshroulette: segments must be in [%d, %d], got %d", mrltMinSegments, mrltMaxSegments, opts.Segments)
+		return mrltNormalizedOpts{}, fmt.Errorf("gen mesh roulette: segments must be in [%d, %d], got %d", mrltMinSegments, mrltMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, def string) ([3]float64, error) {
@@ -167,7 +167,7 @@ func mrltNormalizeOptions(opts MeshRouletteOptions) (mrltNormalizedOpts, error) 
 		}
 		c, err := mrltParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshroulette: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh roulette: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -363,7 +363,7 @@ func BuildMeshRoulette(opts MeshRouletteOptions) (*scenemodel.Built, MeshRoulett
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("roulette")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRouletteReport{}, fmt.Errorf("meshroulette: build scene graph: %w", err)
+		return nil, MeshRouletteReport{}, fmt.Errorf("gen mesh roulette: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func BuildMeshRoulette(opts MeshRouletteOptions) (*scenemodel.Built, MeshRoulett
 // WriteMeshRouletteGLB generates a procedural roulette model and writes it atomically to outPath.
 func WriteMeshRouletteGLB(outPath string, opts MeshRouletteOptions) (MeshRouletteReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRouletteReport{}, errors.New("meshroulette: output path is required")
+		return MeshRouletteReport{}, errors.New("gen mesh roulette: output path is required")
 	}
 
 	built, rep, err := BuildMeshRoulette(opts)
@@ -446,14 +446,14 @@ func WriteMeshRouletteGLB(outPath string, opts MeshRouletteOptions) (MeshRoulett
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRouletteReport{}, fmt.Errorf("meshroulette: export glb: %w", err)
+		return MeshRouletteReport{}, fmt.Errorf("gen mesh roulette: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRouletteReport{}, fmt.Errorf("meshroulette: mkdir: %w", err)
+		return MeshRouletteReport{}, fmt.Errorf("gen mesh roulette: mkdir: %w", err)
 	}
 	if err := mrltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRouletteReport{}, fmt.Errorf("meshroulette: write %s: %w", outPath, err)
+		return MeshRouletteReport{}, fmt.Errorf("gen mesh roulette: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

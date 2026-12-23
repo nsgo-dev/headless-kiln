@@ -29,7 +29,7 @@ func TestTexTileCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("textile exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex tile exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc ttilResult
@@ -67,7 +67,7 @@ func TestTexTileCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("textile heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex tile heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "pattern=moroccan") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

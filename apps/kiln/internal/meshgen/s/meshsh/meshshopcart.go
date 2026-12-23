@@ -75,7 +75,7 @@ func mshpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output `.glb` file (required)")
+	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
 	fs.StringVar(&style, "style", mshpcDefaultStyle, "cart `style`: grocery, flatbed, or double")
 	fs.StringVar(&material, "material", mshpcDefaultMaterial, "material `preset`: chrome, galvanized, painted, or weathered")
 	fs.Float64Var(&length, "length", mshpcDefaultLength, "overall cart length in `metres` (> 0)")
@@ -87,14 +87,14 @@ func mshpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshopcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shopcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshopcart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shopcart needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -138,13 +138,13 @@ func mshpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshshopcart: export glb: %w", err)
+			return fmt.Errorf("gen mesh shopcart: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshshopcart: mkdir: %w", err)
+			return fmt.Errorf("gen mesh shopcart: mkdir: %w", err)
 		}
 		if err := mshpcWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshshopcart: write glb: %w", err)
+			return fmt.Errorf("gen mesh shopcart: write glb: %w", err)
 		}
 
 		doc := mshpcResult{
@@ -410,7 +410,7 @@ func mshpcBuild(opts mshpcOptions) (*scenemodel.Built, mshpcStats, error) {
 	nodeName := "shopcart_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mshpcStats{}, fmt.Errorf("meshshopcart: scene graph: %w", err)
+		return nil, mshpcStats{}, fmt.Errorf("gen mesh shopcart: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

@@ -30,7 +30,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBridge,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroad bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh road bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrodResult
@@ -67,7 +67,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 		"-steps", "6",
 		"-o", outCustom,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroad custom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh road custom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCustom) ||
 		!strings.Contains(stdout.String(), "preset=custom") ||

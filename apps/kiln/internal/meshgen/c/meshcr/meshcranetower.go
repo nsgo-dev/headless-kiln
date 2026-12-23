@@ -104,7 +104,7 @@ func mcrntwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcrntwDefaultStyle, "tower crane `style`: hammerhead, luffing, or gantry")
 	fs.Float64Var(&height, "height", 0, "mast or portal `height` in meters (0 uses style default; 12..120)")
 	fs.Float64Var(&jib, "jib", 0, "main jib or boom `length` in meters (0 uses style default; 12..100)")
@@ -118,11 +118,11 @@ func mcrntwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcranetower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cranetower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcranetower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cranetower needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -357,29 +357,29 @@ func mcrntwBuildCraneTower(opts mcrntwOptions) (*scenemodel.Built, mcrntwReport,
 		style = mcrntwDefaultStyle
 	}
 	if !mcrntwValidStyle(style) {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: invalid style %q", style)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: invalid style %q", style)
 	}
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
 	if matPreset == "" {
 		matPreset = mcrntwDefaultMaterial
 	}
 	if !mcrntwValidMaterial(matPreset) {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: invalid material %q", matPreset)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: invalid material %q", matPreset)
 	}
 	if !mcrntwIsFinite(opts.Height) || (opts.Height != 0 && (opts.Height < mcrntwMinHeight || opts.Height > mcrntwMaxHeight)) {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: height must be 0 or in [%.1f, %.1f], got %v", mcrntwMinHeight, mcrntwMaxHeight, opts.Height)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: height must be 0 or in [%.1f, %.1f], got %v", mcrntwMinHeight, mcrntwMaxHeight, opts.Height)
 	}
 	if !mcrntwIsFinite(opts.Jib) || (opts.Jib != 0 && (opts.Jib < mcrntwMinJib || opts.Jib > mcrntwMaxJib)) {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: jib must be 0 or in [%.1f, %.1f], got %v", mcrntwMinJib, mcrntwMaxJib, opts.Jib)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: jib must be 0 or in [%.1f, %.1f], got %v", mcrntwMinJib, mcrntwMaxJib, opts.Jib)
 	}
 	if !mcrntwIsFinite(opts.Width) || (opts.Width != 0 && (opts.Width < mcrntwMinWidth || opts.Width > mcrntwMaxWidth)) {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: width must be 0 or in [%.1f, %.1f], got %v", mcrntwMinWidth, mcrntwMaxWidth, opts.Width)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: width must be 0 or in [%.1f, %.1f], got %v", mcrntwMinWidth, mcrntwMaxWidth, opts.Width)
 	}
 	if !mcrntwIsFinite(opts.Yaw) || opts.Yaw < mcrntwMinYaw || opts.Yaw > mcrntwMaxYaw {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: yaw must be finite and in [%.0f, %.0f], got %v", mcrntwMinYaw, mcrntwMaxYaw, opts.Yaw)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: yaw must be finite and in [%.0f, %.0f], got %v", mcrntwMinYaw, mcrntwMaxYaw, opts.Yaw)
 	}
 	if !mcrntwIsFinite(opts.Trolley) || opts.Trolley < 0.0 || opts.Trolley > 1.0 {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: trolley must be finite and in [0.0, 1.0], got %v", opts.Trolley)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: trolley must be finite and in [0.0, 1.0], got %v", opts.Trolley)
 	}
 
 	defH, defJ, defW := mcrntwDefaultDims(style)
@@ -437,13 +437,13 @@ func mcrntwBuildCraneTower(opts mcrntwOptions) (*scenemodel.Built, mcrntwReport,
 		matNames = append(matNames, mat.Name)
 	}
 	if len(parts) == 0 {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: style %q produced no geometry", style)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cranetower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrntwReport{}, fmt.Errorf("meshcranetower: build scene graph: %w", err)
+		return nil, mcrntwReport{}, fmt.Errorf("gen mesh cranetower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -511,7 +511,7 @@ func mcrntwBuildCraneTower(opts mcrntwOptions) (*scenemodel.Built, mcrntwReport,
 
 func mcrntwWriteGLB(outPath string, opts mcrntwOptions) (mcrntwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrntwReport{}, errors.New("meshcranetower: output path is required")
+		return mcrntwReport{}, errors.New("gen mesh cranetower: output path is required")
 	}
 	built, rep, err := mcrntwBuildCraneTower(opts)
 	if err != nil {
@@ -519,13 +519,13 @@ func mcrntwWriteGLB(outPath string, opts mcrntwOptions) (mcrntwReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrntwReport{}, fmt.Errorf("meshcranetower: export glb: %w", err)
+		return mcrntwReport{}, fmt.Errorf("gen mesh cranetower: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrntwReport{}, fmt.Errorf("meshcranetower: mkdir: %w", err)
+		return mcrntwReport{}, fmt.Errorf("gen mesh cranetower: mkdir: %w", err)
 	}
 	if err := mcrntwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrntwReport{}, fmt.Errorf("meshcranetower: write %s: %w", outPath, err)
+		return mcrntwReport{}, fmt.Errorf("gen mesh cranetower: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

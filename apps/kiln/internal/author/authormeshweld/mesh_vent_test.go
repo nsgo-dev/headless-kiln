@@ -229,7 +229,7 @@ func TestMeshVentDeterminism(t *testing.T) {
 		t.Fatalf("read 2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshvent GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
+		t.Fatalf("gen mesh vent GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
 	}
 }
 

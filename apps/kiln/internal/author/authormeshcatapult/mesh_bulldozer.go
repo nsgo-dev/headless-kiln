@@ -53,7 +53,7 @@ func ParseMeshBulldozerPreset(s string) (string, error) {
 			return valid, nil
 		}
 	}
-	return "", fmt.Errorf("meshbulldozer: unknown preset %q (want one of: %s)", s, strings.Join(mbldValidPresets, ", "))
+	return "", fmt.Errorf("gen mesh bulldozer: unknown preset %q (want one of: %s)", s, strings.Join(mbldValidPresets, ", "))
 }
 
 type mbldPresetDefaults struct {
@@ -144,11 +144,11 @@ func ParseMeshBulldozerColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshbulldozer: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh bulldozer: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshbulldozer: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh bulldozer: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -271,13 +271,13 @@ func mbldNormalizeOptions(opts MeshBulldozerOptions) (mbldNormalizedOpts, error)
 
 	resolveDim := func(name string, val, fallback float64) (float64, error) {
 		if !mbldIsFinite(val) || val < 0 {
-			return 0, fmt.Errorf("meshbulldozer: %s must be finite and >= 0, got %v", name, val)
+			return 0, fmt.Errorf("gen mesh bulldozer: %s must be finite and >= 0, got %v", name, val)
 		}
 		if val == 0 {
 			val = fallback
 		}
 		if val < mbldMinDim || val > mbldMaxDim {
-			return 0, fmt.Errorf("meshbulldozer: %s must be in [%.1f, %.1f], got %v", name, mbldMinDim, mbldMaxDim, val)
+			return 0, fmt.Errorf("gen mesh bulldozer: %s must be in [%.1f, %.1f], got %v", name, mbldMinDim, mbldMaxDim, val)
 		}
 		return val, nil
 	}
@@ -304,7 +304,7 @@ func mbldNormalizeOptions(opts MeshBulldozerOptions) (mbldNormalizedOpts, error)
 	}
 
 	if !mbldIsFinite(opts.BladeLift) || opts.BladeLift < 0 || opts.BladeLift > mbldMaxLift {
-		return mbldNormalizedOpts{}, fmt.Errorf("meshbulldozer: blade-lift must be finite and in [0, %.1f], got %v", mbldMaxLift, opts.BladeLift)
+		return mbldNormalizedOpts{}, fmt.Errorf("gen mesh bulldozer: blade-lift must be finite and in [0, %.1f], got %v", mbldMaxLift, opts.BladeLift)
 	}
 
 	segments := opts.Segments
@@ -312,7 +312,7 @@ func mbldNormalizeOptions(opts MeshBulldozerOptions) (mbldNormalizedOpts, error)
 		segments = DefaultMeshBulldozerSegments
 	}
 	if segments < mbldMinSegments || segments > mbldMaxSegments {
-		return mbldNormalizedOpts{}, fmt.Errorf("meshbulldozer: segments must be in [%d, %d], got %d", mbldMinSegments, mbldMaxSegments, segments)
+		return mbldNormalizedOpts{}, fmt.Errorf("gen mesh bulldozer: segments must be in [%d, %d], got %d", mbldMinSegments, mbldMaxSegments, segments)
 	}
 
 	resolveColor := func(name, raw, fallback string) (string, [3]float32, error) {
@@ -322,7 +322,7 @@ func mbldNormalizeOptions(opts MeshBulldozerOptions) (mbldNormalizedOpts, error)
 		}
 		lin, cErr := ParseMeshBulldozerColor(s)
 		if cErr != nil {
-			return "", [3]float32{}, fmt.Errorf("meshbulldozer: %s: %w", name, cErr)
+			return "", [3]float32{}, fmt.Errorf("gen mesh bulldozer: %s: %w", name, cErr)
 		}
 		if !strings.HasPrefix(s, "#") {
 			s = "#" + s
@@ -408,7 +408,7 @@ func BuildMeshBulldozer(opts MeshBulldozerOptions) (*scenemodel.Built, MeshBulld
 	allBufs := []*mbldBuilder{mats.paint, mats.track, mats.steel, mats.chrome, mats.glass, mats.light}
 	minY, maxY := mbldCombinedYRange(allBufs...)
 	if math.IsInf(minY, 0) || math.IsNaN(minY) || maxY <= minY {
-		return nil, MeshBulldozerReport{}, errors.New("meshbulldozer: generated empty geometry")
+		return nil, MeshBulldozerReport{}, errors.New("gen mesh bulldozer: generated empty geometry")
 	}
 
 	// Ground strictly at Y = 0.
@@ -489,7 +489,7 @@ func BuildMeshBulldozer(opts MeshBulldozerOptions) (*scenemodel.Built, MeshBulld
 	dozerNode := scene3d.NewNode("bulldozer_" + cfg.preset)
 	dozerNode.SetLocalBounds(localBounds)
 	if err := root.AddChild(dozerNode); err != nil {
-		return nil, MeshBulldozerReport{}, fmt.Errorf("meshbulldozer: build scene graph: %w", err)
+		return nil, MeshBulldozerReport{}, fmt.Errorf("gen mesh bulldozer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -535,7 +535,7 @@ func BuildMeshBulldozer(opts MeshBulldozerOptions) (*scenemodel.Built, MeshBulld
 // WriteMeshBulldozerGLB generates a procedural bulldozer and writes a deterministic GLB atomically to outPath.
 func WriteMeshBulldozerGLB(outPath string, opts MeshBulldozerOptions) (MeshBulldozerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBulldozerReport{}, errors.New("meshbulldozer: output path is required")
+		return MeshBulldozerReport{}, errors.New("gen mesh bulldozer: output path is required")
 	}
 
 	built, rep, err := BuildMeshBulldozer(opts)
@@ -545,14 +545,14 @@ func WriteMeshBulldozerGLB(outPath string, opts MeshBulldozerOptions) (MeshBulld
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBulldozerReport{}, fmt.Errorf("meshbulldozer: export glb: %w", err)
+		return MeshBulldozerReport{}, fmt.Errorf("gen mesh bulldozer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBulldozerReport{}, fmt.Errorf("meshbulldozer: mkdir: %w", err)
+		return MeshBulldozerReport{}, fmt.Errorf("gen mesh bulldozer: mkdir: %w", err)
 	}
 	if err := mbldWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBulldozerReport{}, fmt.Errorf("meshbulldozer: write %s: %w", outPath, err)
+		return MeshBulldozerReport{}, fmt.Errorf("gen mesh bulldozer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

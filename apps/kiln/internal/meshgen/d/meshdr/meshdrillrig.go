@@ -86,7 +86,7 @@ func mdrlrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mdrlrDefaultStyle, "drill rig `style`: core, quarry, or asteroid")
 	fs.StringVar(&material, "material", mdrlrDefaultMaterial, "material `preset`: industrial, weathered, military, or scifi (empty uses style default)")
 	fs.Float64Var(&width, "width", mdrlrDefaultWidth, "overall rig footprint `width` in meters (1.2..16.0)")
@@ -98,11 +98,11 @@ func mdrlrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdrillrig takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh drillrig takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdrillrig needs -out <output.glb>")
+			return clikit.Usagef("gen mesh drillrig needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -189,24 +189,24 @@ func mdrlrBuild(opts mdrlrOptions) (*scenemodel.Built, mdrlrReport, error) {
 	switch style {
 	case "core", "quarry", "asteroid":
 	default:
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: unsupported style %q", opts.Style)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: unsupported style %q", opts.Style)
 	}
 
 	matPreset := mdrlrResolveMaterialPreset(style, opts.Material)
 	switch matPreset {
 	case "industrial", "weathered", "military", "scifi":
 	default:
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: unsupported material preset %q", opts.Material)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: unsupported material preset %q", opts.Material)
 	}
 
 	if !mdrlrIsFinite(opts.Width) || opts.Width < mdrlrMinWidth || opts.Width > mdrlrMaxWidth {
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: width out of range: %v", opts.Width)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: width out of range: %v", opts.Width)
 	}
 	if !mdrlrIsFinite(opts.Depth) || opts.Depth < mdrlrMinDepth || opts.Depth > mdrlrMaxDepth {
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: depth out of range: %v", opts.Depth)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: depth out of range: %v", opts.Depth)
 	}
 	if !mdrlrIsFinite(opts.Height) || opts.Height < mdrlrMinHeight || opts.Height > mdrlrMaxHeight {
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: height out of range: %v", opts.Height)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: height out of range: %v", opts.Height)
 	}
 
 	mats := &mdrlrMaterials{
@@ -256,7 +256,7 @@ func mdrlrBuild(opts mdrlrOptions) (*scenemodel.Built, mdrlrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("drillrig")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrlrReport{}, fmt.Errorf("meshdrillrig: build scene graph: %w", err)
+		return nil, mdrlrReport{}, fmt.Errorf("gen mesh drillrig: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -325,7 +325,7 @@ func mdrlrBuild(opts mdrlrOptions) (*scenemodel.Built, mdrlrReport, error) {
 
 func mdrlrWriteGLB(outPath string, opts mdrlrOptions) (mdrlrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdrlrReport{}, errors.New("meshdrillrig: output path is required")
+		return mdrlrReport{}, errors.New("gen mesh drillrig: output path is required")
 	}
 	built, rep, err := mdrlrBuild(opts)
 	if err != nil {
@@ -333,13 +333,13 @@ func mdrlrWriteGLB(outPath string, opts mdrlrOptions) (mdrlrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrlrReport{}, fmt.Errorf("meshdrillrig: export glb: %w", err)
+		return mdrlrReport{}, fmt.Errorf("gen mesh drillrig: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdrlrReport{}, fmt.Errorf("meshdrillrig: mkdir: %w", err)
+		return mdrlrReport{}, fmt.Errorf("gen mesh drillrig: mkdir: %w", err)
 	}
 	if err := mdrlrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdrlrReport{}, fmt.Errorf("meshdrillrig: write %s: %w", outPath, err)
+		return mdrlrReport{}, fmt.Errorf("gen mesh drillrig: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

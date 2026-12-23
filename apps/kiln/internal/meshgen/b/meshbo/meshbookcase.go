@@ -109,11 +109,11 @@ func mbkcsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbookcase takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bookcase takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbookcase needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bookcase needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -200,19 +200,19 @@ type mbkcsSlots struct {
 
 func mbkcsBuild(opts mbkcsOptions) (*scenemodel.Built, mbkcsReport, error) {
 	if opts.Width < mbkcsMinWidth || opts.Width > mbkcsMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: width must be in [%.2f, %.2f]", mbkcsMinWidth, mbkcsMaxWidth)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: width must be in [%.2f, %.2f]", mbkcsMinWidth, mbkcsMaxWidth)
 	}
 	if opts.Depth < mbkcsMinDepth || opts.Depth > mbkcsMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: depth must be in [%.2f, %.2f]", mbkcsMinDepth, mbkcsMaxDepth)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: depth must be in [%.2f, %.2f]", mbkcsMinDepth, mbkcsMaxDepth)
 	}
 	if opts.Height < mbkcsMinHeight || opts.Height > mbkcsMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: height must be in [%.2f, %.2f]", mbkcsMinHeight, mbkcsMaxHeight)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: height must be in [%.2f, %.2f]", mbkcsMinHeight, mbkcsMaxHeight)
 	}
 	if opts.Fill < 0 || opts.Fill > 1 || math.IsNaN(opts.Fill) || math.IsInf(opts.Fill, 0) {
-		return nil, mbkcsReport{}, errors.New("meshbookcase: fill must be in [0.0, 1.0]")
+		return nil, mbkcsReport{}, errors.New("gen mesh bookcase: fill must be in [0.0, 1.0]")
 	}
 	if opts.Shelves < mbkcsMinShelves || opts.Shelves > mbkcsMaxShelves {
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: shelves must be in [%d, %d]", mbkcsMinShelves, mbkcsMaxShelves)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: shelves must be in [%d, %d]", mbkcsMinShelves, mbkcsMaxShelves)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -226,7 +226,7 @@ func mbkcsBuild(opts mbkcsOptions) (*scenemodel.Built, mbkcsReport, error) {
 	case "rustic":
 		mbkcsBuildRustic(&s, opts, rng)
 	default:
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: unknown style %q", opts.Style)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: unknown style %q", opts.Style)
 	}
 
 	builders := []*mbkcsBuilder{
@@ -242,7 +242,7 @@ func mbkcsBuild(opts mbkcsOptions) (*scenemodel.Built, mbkcsReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mbkcsReport{}, errors.New("meshbookcase: generated empty geometry")
+		return nil, mbkcsReport{}, errors.New("gen mesh bookcase: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -301,7 +301,7 @@ func mbkcsBuild(opts mbkcsOptions) (*scenemodel.Built, mbkcsReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mbkcsReport{}, fmt.Errorf("meshbookcase: attach node: %w", err)
+		return nil, mbkcsReport{}, fmt.Errorf("gen mesh bookcase: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -336,7 +336,7 @@ func mbkcsBuild(opts mbkcsOptions) (*scenemodel.Built, mbkcsReport, error) {
 
 func mbkcsWriteGLB(outPath string, opts mbkcsOptions) (mbkcsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbkcsReport{}, errors.New("meshbookcase: output path is required")
+		return mbkcsReport{}, errors.New("gen mesh bookcase: output path is required")
 	}
 
 	built, rep, err := mbkcsBuild(opts)
@@ -346,14 +346,14 @@ func mbkcsWriteGLB(outPath string, opts mbkcsOptions) (mbkcsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbkcsReport{}, fmt.Errorf("meshbookcase: export glb: %w", err)
+		return mbkcsReport{}, fmt.Errorf("gen mesh bookcase: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbkcsReport{}, fmt.Errorf("meshbookcase: mkdir: %w", err)
+		return mbkcsReport{}, fmt.Errorf("gen mesh bookcase: mkdir: %w", err)
 	}
 	if err := mbkcsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbkcsReport{}, fmt.Errorf("meshbookcase: write %s: %w", outPath, err)
+		return mbkcsReport{}, fmt.Errorf("gen mesh bookcase: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

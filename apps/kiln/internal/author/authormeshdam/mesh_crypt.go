@@ -164,23 +164,23 @@ func mcrpNormalizeOptions(opts MeshCryptOptions) (mcrpNormalizedOpts, error) {
 	switch preset {
 	case "catacomb", "royal", "ossuary", "pharaoh", "barrow":
 	default:
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: unsupported preset %q (want catacomb, royal, ossuary, pharaoh, or barrow)", opts.Preset)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: unsupported preset %q (want catacomb, royal, ossuary, pharaoh, or barrow)", opts.Preset)
 	}
 
 	if !mcrpIsFinite(opts.Length) || opts.Length < mcrpMinDim || opts.Length > mcrpMaxDim {
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: length must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Length)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: length must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Length)
 	}
 	if !mcrpIsFinite(opts.Width) || opts.Width < mcrpMinDim || opts.Width > mcrpMaxDim {
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: width must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Width)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: width must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Width)
 	}
 	if !mcrpIsFinite(opts.Height) || opts.Height < mcrpMinDim || opts.Height > mcrpMaxDim {
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: height must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Height)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: height must be in [%.1f, %.1f], got %v", mcrpMinDim, mcrpMaxDim, opts.Height)
 	}
 	if opts.Niches < mcrpMinNiches || opts.Niches > mcrpMaxNiches {
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: niches must be in [%d, %d], got %d", mcrpMinNiches, mcrpMaxNiches, opts.Niches)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: niches must be in [%d, %d], got %d", mcrpMinNiches, mcrpMaxNiches, opts.Niches)
 	}
 	if opts.Segments < mcrpMinSegments || opts.Segments > mcrpMaxSegments {
-		return mcrpNormalizedOpts{}, fmt.Errorf("meshcrypt: segments must be in [%d, %d], got %d", mcrpMinSegments, mcrpMaxSegments, opts.Segments)
+		return mcrpNormalizedOpts{}, fmt.Errorf("gen mesh crypt: segments must be in [%d, %d], got %d", mcrpMinSegments, mcrpMaxSegments, opts.Segments)
 	}
 
 	pal := mcrpPresetPalette(preset)
@@ -191,7 +191,7 @@ func mcrpNormalizeOptions(opts MeshCryptOptions) (mcrpNormalizedOpts, error) {
 		}
 		c, err := mcrpParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcrypt: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh crypt: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -407,7 +407,7 @@ func BuildMeshCrypt(opts MeshCryptOptions) (*scenemodel.Built, MeshCryptReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("crypt")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCryptReport{}, fmt.Errorf("meshcrypt: build scene graph: %w", err)
+		return nil, MeshCryptReport{}, fmt.Errorf("gen mesh crypt: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -477,7 +477,7 @@ func BuildMeshCrypt(opts MeshCryptOptions) (*scenemodel.Built, MeshCryptReport, 
 // WriteMeshCryptGLB generates a procedural burial crypt dungeon room and writes it atomically to outPath.
 func WriteMeshCryptGLB(outPath string, opts MeshCryptOptions) (MeshCryptReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCryptReport{}, errors.New("meshcrypt: output path is required")
+		return MeshCryptReport{}, errors.New("gen mesh crypt: output path is required")
 	}
 
 	built, rep, err := BuildMeshCrypt(opts)
@@ -487,14 +487,14 @@ func WriteMeshCryptGLB(outPath string, opts MeshCryptOptions) (MeshCryptReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCryptReport{}, fmt.Errorf("meshcrypt: export glb: %w", err)
+		return MeshCryptReport{}, fmt.Errorf("gen mesh crypt: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCryptReport{}, fmt.Errorf("meshcrypt: mkdir: %w", err)
+		return MeshCryptReport{}, fmt.Errorf("gen mesh crypt: mkdir: %w", err)
 	}
 	if err := mcrpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCryptReport{}, fmt.Errorf("meshcrypt: write %s: %w", outPath, err)
+		return MeshCryptReport{}, fmt.Errorf("gen mesh crypt: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -218,9 +218,9 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 		"-finish", "damp",
 		"-seed", "7",
 		"-json",
-		"-out", outCorridor,
+		"-o", outCorridor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatacombs corridor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh catacombs corridor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mctcResult
@@ -254,9 +254,9 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 		"gen", "mesh", "catacombs",
 		"-preset", "sarcophagus",
 		"-finish", "mossy",
-		"-out", outSarc,
+		"-o", outSarc,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatacombs sarcophagus exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh catacombs sarcophagus exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSarc) || !strings.Contains(stdout.String(), "preset=sarcophagus") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -271,9 +271,9 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 		"-preset", "sarcophagus",
 		"-gate=false",
 		"-json",
-		"-out", outSarcNoGate,
+		"-o", outSarcNoGate,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatacombs sarcophagus -gate=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh catacombs sarcophagus -gate=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var docNoGate mctcResult
 	if err := json.Unmarshal(stdout.Bytes(), &docNoGate); err != nil {
@@ -290,15 +290,15 @@ func TestMeshCatacombsCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "catacombs"},
-		{"gen", "mesh", "catacombs", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-out", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "catacombs", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-scale", "101", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-bays", "0", "-out", outPath},
-		{"gen", "mesh", "catacombs", "-bays", "6", "-out", outPath},
+		{"gen", "mesh", "catacombs", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "catacombs", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-scale", "101", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-bays", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

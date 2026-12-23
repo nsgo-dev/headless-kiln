@@ -57,11 +57,11 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroad takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh road takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroad needs -o <output.glb>")
+			return clikit.Usagef("gen mesh road needs -o <output.glb>")
 		}
 
 		var pts [][3]float64

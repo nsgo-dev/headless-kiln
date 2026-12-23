@@ -132,26 +132,26 @@ func msltNormalizeOptions(opts MeshSlotmachineOptions) (msltNormalizedOpts, erro
 	switch preset {
 	case "vegas", "modern", "antique", "pachinko", "cyberpunk":
 	default:
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: unsupported preset %q (want vegas, modern, antique, pachinko, or cyberpunk)", opts.Preset)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: unsupported preset %q (want vegas, modern, antique, pachinko, or cyberpunk)", opts.Preset)
 	}
 
 	if !msltIsFinite(opts.Width) || opts.Width <= 0 {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: width must be finite and > 0, got %v", opts.Width)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !msltIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: depth must be finite and > 0, got %v", opts.Depth)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !msltIsFinite(opts.Height) || opts.Height <= 0 {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: height must be finite and > 0, got %v", opts.Height)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Reels < msltMinReels || opts.Reels > msltMaxReels {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: reels must be in [%d, %d], got %d", msltMinReels, msltMaxReels, opts.Reels)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: reels must be in [%d, %d], got %d", msltMinReels, msltMaxReels, opts.Reels)
 	}
 	if !msltIsFinite(opts.LeverAngle) || opts.LeverAngle < msltMinLeverAngle || opts.LeverAngle > msltMaxLeverAngle {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: lever-angle must be in [%.0f, %.0f], got %v", msltMinLeverAngle, msltMaxLeverAngle, opts.LeverAngle)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: lever-angle must be in [%.0f, %.0f], got %v", msltMinLeverAngle, msltMaxLeverAngle, opts.LeverAngle)
 	}
 	if opts.Segments < msltMinSegments || opts.Segments > msltMaxSegments {
-		return msltNormalizedOpts{}, fmt.Errorf("meshslotmachine: segments must be in [%d, %d], got %d", msltMinSegments, msltMaxSegments, opts.Segments)
+		return msltNormalizedOpts{}, fmt.Errorf("gen mesh slotmachine: segments must be in [%d, %d], got %d", msltMinSegments, msltMaxSegments, opts.Segments)
 	}
 
 	defCab, defChr, defReel, defNA, defNB := msltPresetDefaults(preset)
@@ -163,7 +163,7 @@ func msltNormalizeOptions(opts MeshSlotmachineOptions) (msltNormalizedOpts, erro
 		}
 		c, err := msltParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshslotmachine: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh slotmachine: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -314,7 +314,7 @@ func BuildMeshSlotmachine(opts MeshSlotmachineOptions) (*scenemodel.Built, MeshS
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("slotmachine")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSlotmachineReport{}, fmt.Errorf("meshslotmachine: build scene graph: %w", err)
+		return nil, MeshSlotmachineReport{}, fmt.Errorf("gen mesh slotmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -385,7 +385,7 @@ func BuildMeshSlotmachine(opts MeshSlotmachineOptions) (*scenemodel.Built, MeshS
 // WriteMeshSlotmachineGLB generates a procedural slot machine prop and writes it atomically to outPath.
 func WriteMeshSlotmachineGLB(outPath string, opts MeshSlotmachineOptions) (MeshSlotmachineReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSlotmachineReport{}, errors.New("meshslotmachine: output path is required")
+		return MeshSlotmachineReport{}, errors.New("gen mesh slotmachine: output path is required")
 	}
 
 	built, rep, err := BuildMeshSlotmachine(opts)
@@ -395,14 +395,14 @@ func WriteMeshSlotmachineGLB(outPath string, opts MeshSlotmachineOptions) (MeshS
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSlotmachineReport{}, fmt.Errorf("meshslotmachine: export glb: %w", err)
+		return MeshSlotmachineReport{}, fmt.Errorf("gen mesh slotmachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSlotmachineReport{}, fmt.Errorf("meshslotmachine: mkdir: %w", err)
+		return MeshSlotmachineReport{}, fmt.Errorf("gen mesh slotmachine: mkdir: %w", err)
 	}
 	if err := msltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSlotmachineReport{}, fmt.Errorf("meshslotmachine: write %s: %w", outPath, err)
+		return MeshSlotmachineReport{}, fmt.Errorf("gen mesh slotmachine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

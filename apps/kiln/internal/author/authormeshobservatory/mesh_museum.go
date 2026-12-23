@@ -124,50 +124,50 @@ func mmsmNormalizeOptions(opts MeshMuseumOptions) (mmsmNormalizedOpts, error) {
 	switch preset {
 	case "pyramid", "classical", "spiral", "victorian", "gallery":
 	default:
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: unsupported preset %q (want pyramid, classical, spiral, victorian, or gallery)", opts.Preset)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: unsupported preset %q (want pyramid, classical, spiral, victorian, or gallery)", opts.Preset)
 	}
 
 	if !mmsmIsFinite(opts.Length) || opts.Length <= 0 {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: length must be finite and > 0, got %v", opts.Length)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mmsmIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: width must be finite and > 0, got %v", opts.Width)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmsmIsFinite(opts.Height) || opts.Height <= 0 {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: height must be finite and > 0, got %v", opts.Height)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Columns < mmsmMinColumns || opts.Columns > mmsmMaxColumns {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: columns must be in [%d, %d], got %d", mmsmMinColumns, mmsmMaxColumns, opts.Columns)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: columns must be in [%d, %d], got %d", mmsmMinColumns, mmsmMaxColumns, opts.Columns)
 	}
 	if opts.Banners < mmsmMinBanners || opts.Banners > mmsmMaxBanners {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: banners must be in [%d, %d], got %d", mmsmMinBanners, mmsmMaxBanners, opts.Banners)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: banners must be in [%d, %d], got %d", mmsmMinBanners, mmsmMaxBanners, opts.Banners)
 	}
 	if opts.Pedestals < mmsmMinPedestals || opts.Pedestals > mmsmMaxPedestals {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: pedestals must be in [%d, %d], got %d", mmsmMinPedestals, mmsmMaxPedestals, opts.Pedestals)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: pedestals must be in [%d, %d], got %d", mmsmMinPedestals, mmsmMaxPedestals, opts.Pedestals)
 	}
 	if opts.Segments < mmsmMinSegments || opts.Segments > mmsmMaxSegments {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: segments must be in [%d, %d], got %d", mmsmMinSegments, mmsmMaxSegments, opts.Segments)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: segments must be in [%d, %d], got %d", mmsmMinSegments, mmsmMaxSegments, opts.Segments)
 	}
 
 	stoneColor, err := mmsmParseColorOrDefault(opts.StoneColor, mmsmDefaultStoneColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: stone-color: %w", err)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: stone-color: %w", err)
 	}
 	glassColor, err := mmsmParseColorOrDefault(opts.GlassColor, mmsmDefaultGlassColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: glass-color: %w", err)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: glass-color: %w", err)
 	}
 	metalColor, err := mmsmParseColorOrDefault(opts.MetalColor, mmsmDefaultMetalColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: metal-color: %w", err)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: metal-color: %w", err)
 	}
 	bannerColor, err := mmsmParseColorOrDefault(opts.BannerColor, mmsmDefaultBannerColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: banner-color: %w", err)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: banner-color: %w", err)
 	}
 	accentColor, err := mmsmParseColorOrDefault(opts.AccentColor, mmsmDefaultAccentColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("meshmuseum: accent-color: %w", err)
+		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: accent-color: %w", err)
 	}
 
 	return mmsmNormalizedOpts{
@@ -269,7 +269,7 @@ func BuildMeshMuseum(opts MeshMuseumOptions) (*scenemodel.Built, MeshMuseumRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("museum")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMuseumReport{}, fmt.Errorf("meshmuseum: build scene graph: %w", err)
+		return nil, MeshMuseumReport{}, fmt.Errorf("gen mesh museum: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -340,7 +340,7 @@ func BuildMeshMuseum(opts MeshMuseumOptions) (*scenemodel.Built, MeshMuseumRepor
 // WriteMeshMuseumGLB generates a procedural museum building or gallery interior and writes it atomically to outPath.
 func WriteMeshMuseumGLB(outPath string, opts MeshMuseumOptions) (MeshMuseumReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMuseumReport{}, errors.New("meshmuseum: output path is required")
+		return MeshMuseumReport{}, errors.New("gen mesh museum: output path is required")
 	}
 
 	built, rep, err := BuildMeshMuseum(opts)
@@ -350,14 +350,14 @@ func WriteMeshMuseumGLB(outPath string, opts MeshMuseumOptions) (MeshMuseumRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMuseumReport{}, fmt.Errorf("meshmuseum: export glb: %w", err)
+		return MeshMuseumReport{}, fmt.Errorf("gen mesh museum: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMuseumReport{}, fmt.Errorf("meshmuseum: mkdir: %w", err)
+		return MeshMuseumReport{}, fmt.Errorf("gen mesh museum: mkdir: %w", err)
 	}
 	if err := mmsmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMuseumReport{}, fmt.Errorf("meshmuseum: write %s: %w", outPath, err)
+		return MeshMuseumReport{}, fmt.Errorf("gen mesh museum: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

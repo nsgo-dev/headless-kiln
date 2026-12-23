@@ -121,12 +121,12 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	switch style {
 	case "farm", "pumpkin", "dummy", "armorstand", "archery":
 	default:
-		return mscrwNormalizedOpts{}, fmt.Errorf("meshscarecrow: unsupported style %q (want farm, pumpkin, dummy, armorstand, or archery)", opts.Style)
+		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: unsupported style %q (want farm, pumpkin, dummy, armorstand, or archery)", opts.Style)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mscrwNormalizedOpts{}, fmt.Errorf("meshscarecrow: height must be finite and > 0, got %v", opts.Height)
+		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: height must be finite and > 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mscrwDefaultHeight
@@ -138,7 +138,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	woodColor, woodCanon, err := mscrwParseHexColor(woodHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("meshscarecrow: invalid wood-color %q: %w", opts.WoodColor, err)
+		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid wood-color %q: %w", opts.WoodColor, err)
 	}
 
 	clothHex := strings.TrimSpace(opts.ClothColor)
@@ -147,7 +147,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	clothColor, clothCanon, err := mscrwParseHexColor(clothHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("meshscarecrow: invalid cloth-color %q: %w", opts.ClothColor, err)
+		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid cloth-color %q: %w", opts.ClothColor, err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -156,7 +156,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	accentColor, accentCanon, err := mscrwParseHexColor(accentHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("meshscarecrow: invalid accent-color %q: %w", opts.AccentColor, err)
+		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid accent-color %q: %w", opts.AccentColor, err)
 	}
 
 	// Hat applies only to farm and pumpkin styles; glow applies only to pumpkin.
@@ -211,14 +211,14 @@ func BuildMeshScarecrow(opts MeshScarecrowOptions) (*scenemodel.Built, MeshScare
 	}
 
 	if len(wood.pos) == 0 || len(cloth.pos) == 0 || len(accent.pos) == 0 {
-		return nil, MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly to target height.
 	bMin, bMax := mscrwCombinedBounds(builders...)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: degenerate height for style %q", cfg.style)
+		return nil, MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -365,7 +365,7 @@ func BuildMeshScarecrow(opts MeshScarecrowOptions) (*scenemodel.Built, MeshScare
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: attach node: %w", err)
+		return nil, MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -408,7 +408,7 @@ func BuildMeshScarecrow(opts MeshScarecrowOptions) (*scenemodel.Built, MeshScare
 // WriteMeshScarecrowGLB generates a scarecrow prop mesh and writes it atomically to outPath.
 func WriteMeshScarecrowGLB(outPath string, opts MeshScarecrowOptions) (MeshScarecrowReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshScarecrowReport{}, errors.New("meshscarecrow: output path is required")
+		return MeshScarecrowReport{}, errors.New("gen mesh scarecrow: output path is required")
 	}
 
 	built, rep, err := BuildMeshScarecrow(opts)
@@ -418,14 +418,14 @@ func WriteMeshScarecrowGLB(outPath string, opts MeshScarecrowOptions) (MeshScare
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: export glb: %w", err)
+		return MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: mkdir: %w", err)
+		return MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: mkdir: %w", err)
 	}
 	if err := mscrwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshScarecrowReport{}, fmt.Errorf("meshscarecrow: write %s: %w", outPath, err)
+		return MeshScarecrowReport{}, fmt.Errorf("gen mesh scarecrow: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

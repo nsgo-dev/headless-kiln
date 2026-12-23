@@ -81,7 +81,7 @@ func mrybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mrybDefaultPreset, "royal bed `preset`: fourposter, baroque, gothic, oriental, noble, or dais")
 	fs.Float64Var(&scale, "scale", mrybDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&curtains, "curtains", true, "include tied-back corner canopy drapes (defaults false for noble unless set)")
@@ -93,11 +93,11 @@ func mrybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroyalbed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh royalbed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroyalbed needs -out <output.glb>")
+			return clikit.Usagef("gen mesh royalbed needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1425,7 +1425,7 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 	case "dais":
 		mrybBuildDais(&bs, opts, yBase, rng)
 	default:
-		return nil, mrybReport{}, fmt.Errorf("meshroyalbed: unsupported preset %q", opts.Preset)
+		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: unsupported preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale.
@@ -1521,14 +1521,14 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mrybReport{}, fmt.Errorf("meshroyalbed: preset %q produced no geometry", opts.Preset)
+		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: preset %q produced no geometry", opts.Preset)
 	}
 
 	nodeName := "royalbed_" + opts.Preset
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrybReport{}, fmt.Errorf("meshroyalbed: build scene graph: %w", err)
+		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1563,7 +1563,7 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 
 func mrybWriteGLB(outPath string, opts mrybOptions) (mrybReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrybReport{}, errors.New("meshroyalbed: output path is required")
+		return mrybReport{}, errors.New("gen mesh royalbed: output path is required")
 	}
 	built, rep, err := mrybBuildScene(opts)
 	if err != nil {
@@ -1571,13 +1571,13 @@ func mrybWriteGLB(outPath string, opts mrybOptions) (mrybReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrybReport{}, fmt.Errorf("meshroyalbed: export glb: %w", err)
+		return mrybReport{}, fmt.Errorf("gen mesh royalbed: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrybReport{}, fmt.Errorf("meshroyalbed: mkdir: %w", err)
+		return mrybReport{}, fmt.Errorf("gen mesh royalbed: mkdir: %w", err)
 	}
 	if err := mrybWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrybReport{}, fmt.Errorf("meshroyalbed: write %s: %w", outPath, err)
+		return mrybReport{}, fmt.Errorf("gen mesh royalbed: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

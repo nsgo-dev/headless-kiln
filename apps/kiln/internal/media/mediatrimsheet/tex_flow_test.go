@@ -12,7 +12,7 @@ import (
 func TestTexFlowParseAndList(t *testing.T) {
 	modes := ListTexFlowModes()
 	if len(modes) != 6 {
-		t.Fatalf("expected 6 texflow modes, got %d (%v)", len(modes), modes)
+		t.Fatalf("expected 6 gen tex flow modes, got %d (%v)", len(modes), modes)
 	}
 	for _, name := range modes {
 		got, err := ParseTexFlowMode("  " + name + " ")

@@ -78,8 +78,8 @@ func TestMeshMixingBoardFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsA := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outA}
-	argsB := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -99,7 +99,7 @@ func TestMeshMixingBoardFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshmixingboard is not deterministic: %d vs %d bytes", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh mixingboard is not deterministic: %d vs %d bytes", len(bytesA), len(bytesB))
 	}
 
 	// -lit=false disables emissive materials while keeping geometry grounded.
@@ -180,9 +180,9 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 		"-stand=true",
 		"-seed", "7",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmixingboard broadcast exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mixingboard broadcast exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmxbResult
@@ -216,9 +216,9 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 		"-preset", "lighting",
 		"-lit=false",
 		"-stand=false",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmixingboard lighting exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mixingboard lighting exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=lighting") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -231,15 +231,15 @@ func TestMeshMixingBoardCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mixingboard"},
-		{"gen", "mesh", "mixingboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-out", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "mixingboard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-finish", "chrome", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-channels", "4", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-channels", "32", "-out", outPath},
-		{"gen", "mesh", "mixingboard", "-channels", "-2", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "mixingboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "4", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "32", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -72,7 +72,7 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwldDefaultPreset, "welder `preset`: mig, oxy, robot, spot, portable, or plasma")
 	fs.Float64Var(&scale, "scale", mwldDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&helmet, "helmet", mwldDefaultHelmet, "include a welding hood/helmet resting on the unit")
@@ -83,11 +83,11 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwelder takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh welder takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwelder needs -out <output.glb>")
+			return clikit.Usagef("gen mesh welder needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1217,7 +1217,7 @@ func mwldBuildScene(opts mwldOptions) (*scenemodel.Built, mwldReport, error) {
 	case "plasma":
 		mwldBuildPlasma(mats, opts, rng)
 	default:
-		return nil, mwldReport{}, fmt.Errorf("meshwelder: unsupported preset %q", opts.Preset)
+		return nil, mwldReport{}, fmt.Errorf("gen mesh welder: unsupported preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.
@@ -1344,7 +1344,7 @@ func mwldBuildScene(opts mwldOptions) (*scenemodel.Built, mwldReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("welder_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwldReport{}, fmt.Errorf("meshwelder: build scene graph: %w", err)
+		return nil, mwldReport{}, fmt.Errorf("gen mesh welder: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1416,13 +1416,13 @@ func mwldWriteGLB(outPath string, opts mwldOptions) (mwldReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwldReport{}, fmt.Errorf("meshwelder: export glb: %w", err)
+		return mwldReport{}, fmt.Errorf("gen mesh welder: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwldReport{}, fmt.Errorf("meshwelder: mkdir: %w", err)
+		return mwldReport{}, fmt.Errorf("gen mesh welder: mkdir: %w", err)
 	}
 	if err := mwldWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwldReport{}, fmt.Errorf("meshwelder: write %s: %w", outPath, err)
+		return mwldReport{}, fmt.Errorf("gen mesh welder: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

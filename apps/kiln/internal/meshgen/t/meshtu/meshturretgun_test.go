@@ -33,7 +33,7 @@ func TestMeshTurretGunAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshturretgun %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh turretgun %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtgnResult

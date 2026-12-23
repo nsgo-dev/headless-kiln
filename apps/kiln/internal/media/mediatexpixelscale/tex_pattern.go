@@ -75,7 +75,7 @@ func ParseTexPatternType(raw string) (TexPatternType, error) {
 		TexPatternPolka:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texpattern type %q (want %s)", raw, strings.Join(ListTexPatternTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex pattern type %q (want %s)", raw, strings.Join(ListTexPatternTypes(), ", "))
 	}
 }
 

@@ -127,7 +127,7 @@ func mdghNormalizeOptions(opts MeshDoghouseOptions) (mdghNormalizedOpts, error) 
 	switch style {
 	case "classic", "cottage", "coop", "hutch", "modern":
 	default:
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: style must be classic, cottage, coop, hutch, or modern, got %q", opts.Style)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: style must be classic, cottage, coop, hutch, or modern, got %q", opts.Style)
 	}
 
 	defW, defD, defH := MeshDoghouseStyleDefaults(style)
@@ -143,13 +143,13 @@ func mdghNormalizeOptions(opts MeshDoghouseOptions) (mdghNormalizedOpts, error) 
 	}
 
 	if !mdghIsFinite(w) || w < mdghMinDim || w > mdghMaxDim {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: width must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Width)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: width must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Width)
 	}
 	if !mdghIsFinite(d) || d < mdghMinDim || d > mdghMaxDim {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: depth must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Depth)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: depth must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Depth)
 	}
 	if !mdghIsFinite(h) || h < mdghMinDim || h > mdghMaxDim {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: height must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Height)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: height must be 0 or in [%v, %v], got %v", mdghMinDim, mdghMaxDim, opts.Height)
 	}
 
 	defWall, defRoof, defTrim := mdghStyleDefaultColors(style)
@@ -168,15 +168,15 @@ func mdghNormalizeOptions(opts MeshDoghouseOptions) (mdghNormalizedOpts, error) 
 
 	wallCol, err := mdghParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: wall-color: %w", err)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: wall-color: %w", err)
 	}
 	roofCol, err := mdghParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: roof-color: %w", err)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: roof-color: %w", err)
 	}
 	trimCol, err := mdghParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("meshdoghouse: trim-color: %w", err)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: trim-color: %w", err)
 	}
 
 	return mdghNormalizedOpts{
@@ -223,7 +223,7 @@ func BuildMeshDoghouse(opts MeshDoghouseOptions) (*scenemodel.Built, MeshDoghous
 // atomically to outPath.
 func WriteMeshDoghouseGLB(outPath string, opts MeshDoghouseOptions) (MeshDoghouseReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDoghouseReport{}, errors.New("meshdoghouse: output path is required")
+		return MeshDoghouseReport{}, errors.New("gen mesh doghouse: output path is required")
 	}
 
 	built, rep, err := BuildMeshDoghouse(opts)
@@ -233,14 +233,14 @@ func WriteMeshDoghouseGLB(outPath string, opts MeshDoghouseOptions) (MeshDoghous
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDoghouseReport{}, fmt.Errorf("meshdoghouse: export glb: %w", err)
+		return MeshDoghouseReport{}, fmt.Errorf("gen mesh doghouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDoghouseReport{}, fmt.Errorf("meshdoghouse: mkdir: %w", err)
+		return MeshDoghouseReport{}, fmt.Errorf("gen mesh doghouse: mkdir: %w", err)
 	}
 	if err := mdghWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDoghouseReport{}, fmt.Errorf("meshdoghouse: write %s: %w", outPath, err)
+		return MeshDoghouseReport{}, fmt.Errorf("gen mesh doghouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -366,7 +366,7 @@ func (b *mdghBuilder) Finalize(cfg mdghNormalizedOpts) (*scenemodel.Built, MeshD
 		}
 	}
 	if !hasVerts {
-		return nil, MeshDoghouseReport{}, errors.New("meshdoghouse: generated empty geometry")
+		return nil, MeshDoghouseReport{}, errors.New("gen mesh doghouse: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -429,7 +429,7 @@ func (b *mdghBuilder) Finalize(cfg mdghNormalizedOpts) (*scenemodel.Built, MeshD
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("doghouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDoghouseReport{}, fmt.Errorf("meshdoghouse: build scene graph: %w", err)
+		return nil, MeshDoghouseReport{}, fmt.Errorf("gen mesh doghouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

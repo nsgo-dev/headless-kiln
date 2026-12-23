@@ -41,7 +41,7 @@ func TestMeshHelipadPropStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("%s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -150,7 +150,7 @@ func TestMeshHelipadPropDeterminismAndVariations(t *testing.T) {
 			"-width", "20",
 			"-height", "1.6",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("military run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -233,13 +233,13 @@ func TestMeshHelipadPropValidationErrors(t *testing.T) {
 
 	badCases := [][]string{
 		{"gen", "mesh", "helipadprop"},
-		{"gen", "mesh", "helipadprop", "-out", out, "extra-arg"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-style", "unknown"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-shape", "hex"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-material", "wood"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-diameter", "2.0"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-width", "50.0"},
-		{"gen", "mesh", "helipadprop", "-out", out, "-height", "0.05"},
+		{"gen", "mesh", "helipadprop", "-o", out, "extra-arg"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-shape", "hex"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-material", "wood"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-diameter", "2.0"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-width", "50.0"},
+		{"gen", "mesh", "helipadprop", "-o", out, "-height", "0.05"},
 	}
 
 	for _, args := range badCases {

@@ -116,7 +116,7 @@ func TestMeshATMFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshatm GLB output is not deterministic")
+		t.Fatalf("gen mesh atm GLB output is not deterministic")
 	}
 
 	// Scale doubles height linearly and keeps grounded at y=0.
@@ -195,9 +195,9 @@ func TestMeshATMCLIOperations(t *testing.T) {
 		"-color", "green",
 		"-seed", "7",
 		"-json",
-		"-out", outBank,
+		"-o", outBank,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshatm bank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh atm bank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc matmResult
@@ -229,8 +229,8 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	outDriveup := filepath.Join(dir, "driveup.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "atm", "-preset", "driveup", "-out", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshatm driveup exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "atm", "-preset", "driveup", "-o", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen mesh atm driveup exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDriveup) || !strings.Contains(stdout.String(), "preset=driveup") || !strings.Contains(stdout.String(), "canopy=true") {
 		t.Fatalf("unexpected driveup stdout: %q", stdout.String())
@@ -241,8 +241,8 @@ func TestMeshATMCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"gen", "mesh", "atm", "-preset", preset, "-lit=false", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshatm %s exit %d, stderr=%s", preset, code, stderr.String())
+		if code := Run([]string{"gen", "mesh", "atm", "-preset", preset, "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("gen mesh atm %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
 		if _, err := os.Stat(out); err != nil {
 			t.Fatalf("missing output for %s: %v", preset, err)
@@ -256,11 +256,11 @@ func TestMeshATMCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "atm"},
-		{"gen", "mesh", "atm", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "atm", "-preset", "vault", "-out", outPath},
-		{"gen", "mesh", "atm", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "atm", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "atm", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "atm", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "atm", "-preset", "vault", "-o", outPath},
+		{"gen", "mesh", "atm", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "atm", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "atm", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -181,7 +181,7 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outYatai,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstreetvendor yatai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh streetvendor yatai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstvResult
@@ -217,7 +217,7 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 		"-style", "crepe",
 		"-o", outCrepe,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstreetvendor crepe exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh streetvendor crepe exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=crepe") || !strings.Contains(stdout.String(), "stools=false") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())

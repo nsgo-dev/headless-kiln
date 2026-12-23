@@ -35,9 +35,9 @@ func TestMeshSurfboardAllPresets(t *testing.T) {
 				"gen", "mesh", "surfboard",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshsurfboard %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh surfboard %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msrfResult
@@ -238,7 +238,7 @@ func TestMeshSurfboardFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "surfboard", "-preset", "rack", "-boards", "5", "-stripe", "tropical", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, argsBase...), "-out", out)
+		args := append(append([]string{}, argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
@@ -267,7 +267,7 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 		"-fins", "1",
 		"-stripe", "neon",
 		"-scale", "1.2",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: stderr=%s", code, stderr.String())
 	}
@@ -277,15 +277,15 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "surfboard"},
-		{"gen", "mesh", "surfboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-preset", "kayak", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-fins", "0", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-fins", "5", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-boards", "1", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-boards", "7", "-out", outPath},
-		{"gen", "mesh", "surfboard", "-stripe", "plaid", "-out", outPath},
+		{"gen", "mesh", "surfboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-preset", "kayak", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-fins", "0", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-fins", "5", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-boards", "1", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-boards", "7", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-stripe", "plaid", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

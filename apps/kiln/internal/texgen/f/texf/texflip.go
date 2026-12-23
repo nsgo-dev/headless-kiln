@@ -36,7 +36,7 @@ func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&horizontal, "horizontal", defaults.Horizontal, "mirror horizontally (left-right)")
 	fs.BoolVar(&vertical, "vertical", defaults.Vertical, "mirror vertically (top-bottom)")
 	fs.IntVar(&rotate, "rotate", defaults.Rotate, "clockwise rotation `degrees` (0, 90, 180 or 270; negative multiples of 90 accepted)")
@@ -56,7 +56,7 @@ func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texflip needs -out <output.png>")
+			return clikit.Usagef("texflip needs -o <output.png>")
 		}
 		if rotate%90 != 0 {
 			return clikit.Usagef("-rotate must be a multiple of 90 degrees (0, 90, 180 or 270), got %d", rotate)

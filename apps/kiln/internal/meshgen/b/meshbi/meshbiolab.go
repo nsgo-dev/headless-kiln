@@ -92,11 +92,11 @@ func mblbBioDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbiolab takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh biolab takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbiolab needs -o <output.glb>")
+			return clikit.Usagef("gen mesh biolab needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -182,7 +182,7 @@ func mblbResolveConfig(opts mblbOptions) (mblbConfig, error) {
 		style = mblbDefaultStyle
 	}
 	if !mblbValidStyle(style) {
-		return mblbConfig{}, fmt.Errorf("meshbiolab: unknown style %q", style)
+		return mblbConfig{}, fmt.Errorf("gen mesh biolab: unknown style %q", style)
 	}
 	defW, defD, defH := mblbDefaultDimensions(style)
 	w := opts.Width
@@ -198,16 +198,16 @@ func mblbResolveConfig(opts mblbOptions) (mblbConfig, error) {
 		h = defH
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mblbConfig{}, fmt.Errorf("meshbiolab: invalid width %v", w)
+		return mblbConfig{}, fmt.Errorf("gen mesh biolab: invalid width %v", w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return mblbConfig{}, fmt.Errorf("meshbiolab: invalid depth %v", d)
+		return mblbConfig{}, fmt.Errorf("gen mesh biolab: invalid depth %v", d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mblbConfig{}, fmt.Errorf("meshbiolab: invalid height %v", h)
+		return mblbConfig{}, fmt.Errorf("gen mesh biolab: invalid height %v", h)
 	}
 	if opts.Vials < 0 || opts.Vials > 12 {
-		return mblbConfig{}, fmt.Errorf("meshbiolab: vials must be in [0, 12], got %d", opts.Vials)
+		return mblbConfig{}, fmt.Errorf("gen mesh biolab: vials must be in [0, 12], got %d", opts.Vials)
 	}
 	return mblbConfig{
 		style:    style,
@@ -1370,7 +1370,7 @@ func mblbBuild(opts mblbOptions) (*scenemodel.Built, mblbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("biolab")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblbReport{}, fmt.Errorf("meshbiolab: build scene graph: %w", err)
+		return nil, mblbReport{}, fmt.Errorf("gen mesh biolab: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1478,7 +1478,7 @@ func mblbWriteFileAtomic(path string, data []byte) error {
 
 func mblbWriteGLB(outPath string, opts mblbOptions) (mblbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblbReport{}, errors.New("meshbiolab: output path is required")
+		return mblbReport{}, errors.New("gen mesh biolab: output path is required")
 	}
 
 	built, rep, err := mblbBuild(opts)
@@ -1488,14 +1488,14 @@ func mblbWriteGLB(outPath string, opts mblbOptions) (mblbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblbReport{}, fmt.Errorf("meshbiolab: export glb: %w", err)
+		return mblbReport{}, fmt.Errorf("gen mesh biolab: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblbReport{}, fmt.Errorf("meshbiolab: mkdir: %w", err)
+		return mblbReport{}, fmt.Errorf("gen mesh biolab: mkdir: %w", err)
 	}
 	if err := mblbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblbReport{}, fmt.Errorf("meshbiolab: write %s: %w", outPath, err)
+		return mblbReport{}, fmt.Errorf("gen mesh biolab: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

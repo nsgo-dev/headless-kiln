@@ -84,11 +84,11 @@ func mchpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcheesepress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cheesepress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcheesepress needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cheesepress needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1416,7 +1416,7 @@ func mchpBuild(opts mchpOptions) (*scenemodel.Built, mchpReport, error) {
 	case "rack":
 		mchpBuildRack(p, rng)
 	default:
-		return nil, mchpReport{}, fmt.Errorf("meshcheesepress: unsupported style %q", opts.Style)
+		return nil, mchpReport{}, fmt.Errorf("gen mesh cheesepress: unsupported style %q", opts.Style)
 	}
 
 	mchpNormalizeAndScale(p.all(), targetW, targetD, targetH)
@@ -1524,7 +1524,7 @@ func mchpBuild(opts mchpOptions) (*scenemodel.Built, mchpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cheesepress")
 	if err := root.AddChild(node); err != nil {
-		return nil, mchpReport{}, fmt.Errorf("meshcheesepress: build scene graph: %w", err)
+		return nil, mchpReport{}, fmt.Errorf("gen mesh cheesepress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1565,7 +1565,7 @@ func mchpBuild(opts mchpOptions) (*scenemodel.Built, mchpReport, error) {
 
 func mchpWriteGLB(outPath string, opts mchpOptions) (mchpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mchpReport{}, errors.New("meshcheesepress: output path is required")
+		return mchpReport{}, errors.New("gen mesh cheesepress: output path is required")
 	}
 
 	built, rep, err := mchpBuild(opts)
@@ -1575,14 +1575,14 @@ func mchpWriteGLB(outPath string, opts mchpOptions) (mchpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mchpReport{}, fmt.Errorf("meshcheesepress: export glb: %w", err)
+		return mchpReport{}, fmt.Errorf("gen mesh cheesepress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mchpReport{}, fmt.Errorf("meshcheesepress: mkdir: %w", err)
+		return mchpReport{}, fmt.Errorf("gen mesh cheesepress: mkdir: %w", err)
 	}
 	if err := mchpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mchpReport{}, fmt.Errorf("meshcheesepress: write %s: %w", outPath, err)
+		return mchpReport{}, fmt.Errorf("gen mesh cheesepress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -40,7 +40,7 @@ func TestMeshCryoPodRackStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -164,7 +164,7 @@ func TestMeshCryoPodRackDeterminismAndVariations(t *testing.T) {
 			"-bays", "5",
 			"-open", "0.5",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("colony run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -276,19 +276,19 @@ func TestMeshCryoPodRackUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cryopodrack"},
-		{"gen", "mesh", "cryopodrack", "extra.glb", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-material", "unknown", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-width", "0.5", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-width", "20", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-depth", "0.4", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-depth", "15", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-height", "0.5", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-height", "12", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-bays", "1", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-bays", "7", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "cryopodrack", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "cryopodrack", "extra.glb", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-width", "0.5", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-width", "20", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-depth", "0.4", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-depth", "15", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-height", "0.5", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-height", "12", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-bays", "1", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-bays", "7", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "cryopodrack", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

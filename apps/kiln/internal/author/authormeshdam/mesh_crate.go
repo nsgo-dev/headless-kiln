@@ -135,17 +135,17 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	switch style {
 	case "crate", "barrel", "chest", "pallet", "scifi":
 	default:
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: unsupported style %q (want crate, barrel, chest, pallet, or scifi)", opts.Style)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: unsupported style %q (want crate, barrel, chest, pallet, or scifi)", opts.Style)
 	}
 
 	if !mcrtIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: width must be finite and > 0, got %v", opts.Width)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcrtIsFinite(opts.Height) || opts.Height <= 0 {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: height must be finite and > 0, got %v", opts.Height)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mcrtIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: depth must be finite and > 0, got %v", opts.Depth)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: depth must be finite and > 0, got %v", opts.Depth)
 	}
 
 	pal := mcrtPaletteForStyle(style)
@@ -156,7 +156,7 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	}
 	bodyColor, err := mcrtParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: color: %w", err)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -165,7 +165,7 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	}
 	trimColor, err := mcrtParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("meshcrate: trim-color: %w", err)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: trim-color: %w", err)
 	}
 
 	return mcrtNormalizedOpts{
@@ -299,7 +299,7 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 	nodeName := "meshcrate_" + cfg.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCrateReport{}, fmt.Errorf("meshcrate: build scene graph: %w", err)
+		return nil, MeshCrateReport{}, fmt.Errorf("gen mesh crate: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -331,7 +331,7 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 // WriteMeshCrateGLB generates a storage prop mesh and writes it atomically to outPath.
 func WriteMeshCrateGLB(outPath string, opts MeshCrateOptions) (MeshCrateReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCrateReport{}, errors.New("meshcrate: output path is required")
+		return MeshCrateReport{}, errors.New("gen mesh crate: output path is required")
 	}
 
 	built, rep, err := BuildMeshCrate(opts)
@@ -341,14 +341,14 @@ func WriteMeshCrateGLB(outPath string, opts MeshCrateOptions) (MeshCrateReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCrateReport{}, fmt.Errorf("meshcrate: export glb: %w", err)
+		return MeshCrateReport{}, fmt.Errorf("gen mesh crate: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCrateReport{}, fmt.Errorf("meshcrate: mkdir: %w", err)
+		return MeshCrateReport{}, fmt.Errorf("gen mesh crate: mkdir: %w", err)
 	}
 	if err := mcrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCrateReport{}, fmt.Errorf("meshcrate: write %s: %w", outPath, err)
+		return MeshCrateReport{}, fmt.Errorf("gen mesh crate: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

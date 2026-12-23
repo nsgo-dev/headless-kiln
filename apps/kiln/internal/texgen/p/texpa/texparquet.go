@@ -60,10 +60,10 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texparquet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex parquet takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texparquet requires -o <output.png>")
+			return clikit.Usagef("gen tex parquet requires -o <output.png>")
 		}
 		if err := tpqtCheckIntRange("width", width, mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim); err != nil {
 			return err

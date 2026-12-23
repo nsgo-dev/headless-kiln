@@ -222,29 +222,29 @@ func mcnmNormalizeOptions(opts MeshCinemaOptions) (mcnmNormalizedOpts, error) {
 	switch preset {
 	case "artdeco", "drivein", "multiplex", "indie", "cyberpunk":
 	default:
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: unsupported preset %q (want artdeco, drivein, multiplex, indie, or cyberpunk)", opts.Preset)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: unsupported preset %q (want artdeco, drivein, multiplex, indie, or cyberpunk)", opts.Preset)
 	}
 
 	if !mcnmIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: width must be finite and > 0, got %v", opts.Width)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcnmIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: depth must be finite and > 0, got %v", opts.Depth)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcnmIsFinite(opts.Height) || opts.Height <= 0 {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: height must be finite and > 0, got %v", opts.Height)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mcnmIsFinite(opts.MarqueeDepth) || opts.MarqueeDepth <= 0 {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: marquee-depth must be finite and > 0, got %v", opts.MarqueeDepth)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: marquee-depth must be finite and > 0, got %v", opts.MarqueeDepth)
 	}
 	if !mcnmIsFinite(opts.BladeHeight) || opts.BladeHeight < 0 {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: blade-height must be finite and >= 0, got %v", opts.BladeHeight)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: blade-height must be finite and >= 0, got %v", opts.BladeHeight)
 	}
 	if opts.Posters < mcnmMinPosters || opts.Posters > mcnmMaxPosters {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: posters must be in [%d, %d], got %d", mcnmMinPosters, mcnmMaxPosters, opts.Posters)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: posters must be in [%d, %d], got %d", mcnmMinPosters, mcnmMaxPosters, opts.Posters)
 	}
 	if opts.Segments < mcnmMinSegments || opts.Segments > mcnmMaxSegments {
-		return mcnmNormalizedOpts{}, fmt.Errorf("meshcinema: segments must be in [%d, %d], got %d", mcnmMinSegments, mcnmMaxSegments, opts.Segments)
+		return mcnmNormalizedOpts{}, fmt.Errorf("gen mesh cinema: segments must be in [%d, %d], got %d", mcnmMinSegments, mcnmMaxSegments, opts.Segments)
 	}
 
 	pal := mcnmPaletteForPreset(preset)
@@ -255,7 +255,7 @@ func mcnmNormalizeOptions(opts MeshCinemaOptions) (mcnmNormalizedOpts, error) {
 		}
 		c, err := mcnmParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcinema: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh cinema: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -417,7 +417,7 @@ func BuildMeshCinema(opts MeshCinemaOptions) (*scenemodel.Built, MeshCinemaRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cinema")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCinemaReport{}, fmt.Errorf("meshcinema: build scene graph: %w", err)
+		return nil, MeshCinemaReport{}, fmt.Errorf("gen mesh cinema: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -488,7 +488,7 @@ func BuildMeshCinema(opts MeshCinemaOptions) (*scenemodel.Built, MeshCinemaRepor
 // WriteMeshCinemaGLB generates a procedural cinema building and writes it atomically to outPath.
 func WriteMeshCinemaGLB(outPath string, opts MeshCinemaOptions) (MeshCinemaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCinemaReport{}, errors.New("meshcinema: output path is required")
+		return MeshCinemaReport{}, errors.New("gen mesh cinema: output path is required")
 	}
 
 	built, rep, err := BuildMeshCinema(opts)
@@ -498,14 +498,14 @@ func WriteMeshCinemaGLB(outPath string, opts MeshCinemaOptions) (MeshCinemaRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCinemaReport{}, fmt.Errorf("meshcinema: export glb: %w", err)
+		return MeshCinemaReport{}, fmt.Errorf("gen mesh cinema: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCinemaReport{}, fmt.Errorf("meshcinema: mkdir: %w", err)
+		return MeshCinemaReport{}, fmt.Errorf("gen mesh cinema: mkdir: %w", err)
 	}
 	if err := mcnmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCinemaReport{}, fmt.Errorf("meshcinema: write %s: %w", outPath, err)
+		return MeshCinemaReport{}, fmt.Errorf("gen mesh cinema: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

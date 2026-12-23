@@ -102,11 +102,11 @@ func mswlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshseawall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh seawall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshseawall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh seawall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1192,7 +1192,7 @@ func mswlBuildTetrapod(g *mswlGeom, opts mswlOptions, rng *mswlRNG) {
 
 func mswlBuildModel(opts mswlOptions) (*scenemodel.Built, mswlReport, error) {
 	if !mswlValidStyle(opts.Style) {
-		return nil, mswlReport{}, fmt.Errorf("meshseawall: unsupported style %q", opts.Style)
+		return nil, mswlReport{}, fmt.Errorf("gen mesh seawall: unsupported style %q", opts.Style)
 	}
 
 	rng := mswlNewRNG(opts.Seed)
@@ -1288,13 +1288,13 @@ func mswlBuildModel(opts mswlOptions) (*scenemodel.Built, mswlReport, error) {
 		}
 	}
 	if totalVerts == 0 {
-		return nil, mswlReport{}, errors.New("meshseawall: generated empty mesh")
+		return nil, mswlReport{}, errors.New("gen mesh seawall: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("seawall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mswlReport{}, fmt.Errorf("meshseawall: build scene graph: %w", err)
+		return nil, mswlReport{}, fmt.Errorf("gen mesh seawall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1371,7 +1371,7 @@ func mswlWriteFileAtomic(path string, data []byte) error {
 
 func mswlWriteGLB(outPath string, opts mswlOptions) (mswlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mswlReport{}, errors.New("meshseawall: output path is required")
+		return mswlReport{}, errors.New("gen mesh seawall: output path is required")
 	}
 
 	built, rep, err := mswlBuildModel(opts)
@@ -1381,14 +1381,14 @@ func mswlWriteGLB(outPath string, opts mswlOptions) (mswlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mswlReport{}, fmt.Errorf("meshseawall: export glb: %w", err)
+		return mswlReport{}, fmt.Errorf("gen mesh seawall: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mswlReport{}, fmt.Errorf("meshseawall: mkdir: %w", err)
+		return mswlReport{}, fmt.Errorf("gen mesh seawall: mkdir: %w", err)
 	}
 	if err := mswlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mswlReport{}, fmt.Errorf("meshseawall: write %s: %w", outPath, err)
+		return mswlReport{}, fmt.Errorf("gen mesh seawall: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

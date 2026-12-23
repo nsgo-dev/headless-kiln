@@ -29,7 +29,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVTOL,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhelicopter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh helicopter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhlcResult
@@ -67,7 +67,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 		"-glow=false",
 		"-o", outCargo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhelicopter cargo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh helicopter cargo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCargo) ||
 		!strings.Contains(stdout.String(), "style=cargo") ||

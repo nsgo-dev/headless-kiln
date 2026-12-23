@@ -34,7 +34,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output space skybox PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output space skybox PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `preset` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
@@ -46,10 +46,10 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texnebula takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex nebula takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texnebula requires -out <output.png>")
+			return clikit.Usagef("gen tex nebula requires -o <output.png>")
 		}
 		if width < mediatexnormal2height.MinTexNebulaDim || width > mediatexnormal2height.MaxTexNebulaDim {
 			return clikit.Usagef("-width must be between %d and %d, got %d", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim, width)

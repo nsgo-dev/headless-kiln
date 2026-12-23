@@ -40,9 +40,9 @@ func TestMeshLuggageCartAllStyles(t *testing.T) {
 				"-luggage", "3",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshluggagecart %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh luggagecart %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mlggcResult
@@ -149,7 +149,7 @@ func TestMeshLuggageCartLuggageAndMaterials(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "luggagecart", "-style", "vintage", "-luggage", "4", "-material", "aged", "-out", outPlain,
+		"gen", "mesh", "luggagecart", "-style", "vintage", "-luggage", "4", "-material", "aged", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -168,7 +168,7 @@ func TestMeshLuggageCartDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "luggagecart", "-style", "airport", "-luggage", "3", "-material", "chrome", "-seed", "42", "-out", out,
+			"gen", "mesh", "luggagecart", "-style", "airport", "-luggage", "3", "-material", "chrome", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -193,14 +193,14 @@ func TestMeshLuggageCartUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "luggagecart"},
-		{"gen", "mesh", "luggagecart", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-length", "0", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-luggage", "-1", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-luggage", "5", "-out", outPath},
-		{"gen", "mesh", "luggagecart", "-material", "plastic", "-out", outPath},
+		{"gen", "mesh", "luggagecart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-luggage", "-1", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-luggage", "5", "-o", outPath},
+		{"gen", "mesh", "luggagecart", "-material", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

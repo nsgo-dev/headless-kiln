@@ -28,7 +28,7 @@ func TestTexDecalCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdecal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex decal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tdclResult
@@ -68,7 +68,7 @@ func TestTexDecalCLIOperations(t *testing.T) {
 		"-type", "glass-crack",
 		"-o", glassOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdecal text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex decal text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), glassOut) || !strings.Contains(stdout.String(), "type=glass-crack") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

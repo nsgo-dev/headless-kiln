@@ -100,11 +100,11 @@ func mcorrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclockworkorrery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh clockworkorrery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclockworkorrery needs -o <output.glb>")
+			return clikit.Usagef("gen mesh clockworkorrery needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -267,7 +267,7 @@ func mcorrBuildScene(opts mcorrOptions) (*scenemodel.Built, mcorrReport, error) 
 	case "arcane":
 		mcorrBuildArcane(ms, opts, rng)
 	default:
-		return nil, mcorrReport{}, fmt.Errorf("meshclockworkorrery: unsupported style %q", opts.style)
+		return nil, mcorrReport{}, fmt.Errorf("gen mesh clockworkorrery: unsupported style %q", opts.style)
 	}
 
 	mcorrFitAndGroundAll(ms, opts.width, opts.depth, opts.height)
@@ -411,14 +411,14 @@ func mcorrBuildScene(opts mcorrOptions) (*scenemodel.Built, mcorrReport, error) 
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mcorrReport{}, errors.New("meshclockworkorrery: generated empty scene")
+		return nil, mcorrReport{}, errors.New("gen mesh clockworkorrery: generated empty scene")
 	}
 
 	root := scene3d.NewNode("main")
 	nodeName := "clockwork_orrery_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcorrReport{}, fmt.Errorf("meshclockworkorrery: build scene graph: %w", err)
+		return nil, mcorrReport{}, fmt.Errorf("gen mesh clockworkorrery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -492,15 +492,15 @@ func mcorrWriteGLB(outPath string, opts mcorrOptions) (mcorrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcorrReport{}, fmt.Errorf("meshclockworkorrery: export glb: %w", err)
+		return mcorrReport{}, fmt.Errorf("gen mesh clockworkorrery: export glb: %w", err)
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return mcorrReport{}, fmt.Errorf("meshclockworkorrery: mkdir %s: %w", dir, err)
+			return mcorrReport{}, fmt.Errorf("gen mesh clockworkorrery: mkdir %s: %w", dir, err)
 		}
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mcorrReport{}, fmt.Errorf("meshclockworkorrery: write %s: %w", outPath, err)
+		return mcorrReport{}, fmt.Errorf("gen mesh clockworkorrery: write %s: %w", outPath, err)
 	}
 	return rep, nil
 }

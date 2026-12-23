@@ -196,7 +196,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outResearch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsubmersible research exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh submersible research exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msbmsResult
@@ -236,7 +236,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 			"-lit=false",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshsubmersible %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh submersible %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+style) ||

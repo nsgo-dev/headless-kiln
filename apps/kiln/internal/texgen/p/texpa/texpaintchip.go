@@ -104,7 +104,7 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
 	fs.StringVar(&styleStr, "style", tpntcDefaultStyle, "chipped paint surface `style` (industrial, wood, military)")
 	fs.IntVar(&size, "size", tpntcDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", tpntcMinSize, tpntcMaxSize))
 	fs.IntVar(&repeat, "repeat", tpntcDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tpntcMinRepeat, tpntcMaxRepeat))
@@ -115,11 +115,11 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpaintchip takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex paintchip takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texpaintchip requires -out <directory>")
+			return clikit.Usagef("gen tex paintchip requires -o <directory>")
 		}
 
 		style, err := tpntcParseStyle(styleStr)

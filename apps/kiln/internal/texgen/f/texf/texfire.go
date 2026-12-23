@@ -50,10 +50,10 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfire takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex fire takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texfire requires -o <output.png>")
+			return clikit.Usagef("gen tex fire requires -o <output.png>")
 		}
 
 		mode, err := mediatexfoam.ParseTexFireMode(modeStr)

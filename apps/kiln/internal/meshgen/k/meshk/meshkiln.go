@@ -89,7 +89,7 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mklnDefaultPreset, "kiln `preset`: beehive, bottle, studio, anagama, brickoven, or rotary")
 	fs.Float64Var(&scale, "scale", mklnDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&glow, "glow", mklnDefaultGlow, "include glowing firemouth coals, embers, or burner glow")
@@ -101,11 +101,11 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkiln takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kiln takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkiln needs -out <output.glb>")
+			return clikit.Usagef("gen mesh kiln needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -161,7 +161,7 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mklnWriteGLB(outPath string, opts mklnOptions) (mklnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mklnReport{}, errors.New("meshkiln: output path is required")
+		return mklnReport{}, errors.New("gen mesh kiln: output path is required")
 	}
 
 	built, rep, err := mklnBuild(opts)
@@ -171,14 +171,14 @@ func mklnWriteGLB(outPath string, opts mklnOptions) (mklnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mklnReport{}, fmt.Errorf("meshkiln: export glb: %w", err)
+		return mklnReport{}, fmt.Errorf("gen mesh kiln: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mklnReport{}, fmt.Errorf("meshkiln: mkdir: %w", err)
+		return mklnReport{}, fmt.Errorf("gen mesh kiln: mkdir: %w", err)
 	}
 	if err := mklnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mklnReport{}, fmt.Errorf("meshkiln: write %s: %w", outPath, err)
+		return mklnReport{}, fmt.Errorf("gen mesh kiln: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -235,7 +235,7 @@ func mklnBuild(opts mklnOptions) (*scenemodel.Built, mklnReport, error) {
 	case "rotary":
 		mklnBuildRotary(subs, opts, rng)
 	default:
-		return nil, mklnReport{}, fmt.Errorf("meshkiln: unsupported preset %q", opts.Preset)
+		return nil, mklnReport{}, fmt.Errorf("gen mesh kiln: unsupported preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on Y=0 and apply uniform scale.
@@ -270,7 +270,7 @@ func mklnBuild(opts mklnOptions) (*scenemodel.Built, mklnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("kiln")
 	if err := root.AddChild(node); err != nil {
-		return nil, mklnReport{}, fmt.Errorf("meshkiln: build scene graph: %w", err)
+		return nil, mklnReport{}, fmt.Errorf("gen mesh kiln: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

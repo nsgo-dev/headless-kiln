@@ -88,11 +88,11 @@ func mglfcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgolfcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh golfcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgolfcart needs -o <output.glb>")
+			return clikit.Usagef("gen mesh golfcart needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -162,17 +162,17 @@ func mglfcNormalizeOptions(opts mglfcOptions) (mglfcNormalizedOpts, error) {
 	switch style {
 	case "course", "utility", "shuttle":
 	default:
-		return mglfcNormalizedOpts{}, fmt.Errorf("meshgolfcart: unsupported style %q", opts.Style)
+		return mglfcNormalizedOpts{}, fmt.Errorf("gen mesh golfcart: unsupported style %q", opts.Style)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return mglfcNormalizedOpts{}, fmt.Errorf("meshgolfcart: width must be finite and >= 0, got %v", opts.Width)
+		return mglfcNormalizedOpts{}, fmt.Errorf("gen mesh golfcart: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return mglfcNormalizedOpts{}, fmt.Errorf("meshgolfcart: depth must be finite and >= 0, got %v", opts.Depth)
+		return mglfcNormalizedOpts{}, fmt.Errorf("gen mesh golfcart: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return mglfcNormalizedOpts{}, fmt.Errorf("meshgolfcart: height must be finite and >= 0, got %v", opts.Height)
+		return mglfcNormalizedOpts{}, fmt.Errorf("gen mesh golfcart: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	return mglfcNormalizedOpts{
@@ -413,7 +413,7 @@ func mglfcBuild(opts mglfcOptions) (*scenemodel.Built, mglfcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("golfcart")
 	if err := root.AddChild(node); err != nil {
-		return nil, mglfcReport{}, fmt.Errorf("meshgolfcart: build scene graph: %w", err)
+		return nil, mglfcReport{}, fmt.Errorf("gen mesh golfcart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -485,7 +485,7 @@ func mglfcBuild(opts mglfcOptions) (*scenemodel.Built, mglfcReport, error) {
 
 func mglfcWriteGLB(outPath string, opts mglfcOptions) (mglfcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mglfcReport{}, errors.New("meshgolfcart: output path is required")
+		return mglfcReport{}, errors.New("gen mesh golfcart: output path is required")
 	}
 
 	built, rep, err := mglfcBuild(opts)
@@ -495,14 +495,14 @@ func mglfcWriteGLB(outPath string, opts mglfcOptions) (mglfcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mglfcReport{}, fmt.Errorf("meshgolfcart: export glb: %w", err)
+		return mglfcReport{}, fmt.Errorf("gen mesh golfcart: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mglfcReport{}, fmt.Errorf("meshgolfcart: mkdir: %w", err)
+		return mglfcReport{}, fmt.Errorf("gen mesh golfcart: mkdir: %w", err)
 	}
 	if err := mglfcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mglfcReport{}, fmt.Errorf("meshgolfcart: write %s: %w", outPath, err)
+		return mglfcReport{}, fmt.Errorf("gen mesh golfcart: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

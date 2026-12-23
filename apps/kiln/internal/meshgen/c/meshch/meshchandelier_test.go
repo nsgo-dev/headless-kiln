@@ -32,7 +32,7 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchandelier exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chandelier exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchdResult
@@ -72,7 +72,7 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", candOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchandelier candelabra exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chandelier candelabra exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=candelabra") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())

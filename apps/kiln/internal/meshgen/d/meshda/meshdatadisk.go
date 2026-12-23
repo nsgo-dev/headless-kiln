@@ -95,11 +95,11 @@ func mddkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdatadisk takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh datadisk takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdatadisk needs -o <output.glb>")
+			return clikit.Usagef("gen mesh datadisk needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -299,7 +299,7 @@ func mddkBuild(opts mddkOptions) (*scenemodel.Built, mddkReport, error) {
 	case "holocron":
 		mddkBuildHolocron(&subs, opts, rng)
 	default:
-		return nil, mddkReport{}, fmt.Errorf("meshdatadisk: unsupported style %q", opts.Style)
+		return nil, mddkReport{}, fmt.Errorf("gen mesh datadisk: unsupported style %q", opts.Style)
 	}
 
 	// Measure natural bounds.
@@ -329,7 +329,7 @@ func mddkBuild(opts mddkOptions) (*scenemodel.Built, mddkReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mddkReport{}, errors.New("meshdatadisk: generated empty geometry")
+		return nil, mddkReport{}, errors.New("gen mesh datadisk: generated empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -423,7 +423,7 @@ func mddkBuild(opts mddkOptions) (*scenemodel.Built, mddkReport, error) {
 	nodeName := "datadisk_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mddkReport{}, fmt.Errorf("meshdatadisk: build scene graph: %w", err)
+		return nil, mddkReport{}, fmt.Errorf("gen mesh datadisk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mddkResolveScales(natW, natH, natD, wantW, wantH, wantD float64) (float64, 
 
 func mddkWriteGLB(outPath string, opts mddkOptions) (mddkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mddkReport{}, errors.New("meshdatadisk: output path is required")
+		return mddkReport{}, errors.New("gen mesh datadisk: output path is required")
 	}
 
 	built, rep, err := mddkBuild(opts)
@@ -506,14 +506,14 @@ func mddkWriteGLB(outPath string, opts mddkOptions) (mddkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mddkReport{}, fmt.Errorf("meshdatadisk: export glb: %w", err)
+		return mddkReport{}, fmt.Errorf("gen mesh datadisk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mddkReport{}, fmt.Errorf("meshdatadisk: mkdir: %w", err)
+		return mddkReport{}, fmt.Errorf("gen mesh datadisk: mkdir: %w", err)
 	}
 	if err := mddkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mddkReport{}, fmt.Errorf("meshdatadisk: write %s: %w", outPath, err)
+		return mddkReport{}, fmt.Errorf("gen mesh datadisk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

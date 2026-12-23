@@ -82,11 +82,11 @@ func mnnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshneonpanel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh neonpanel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshneonpanel needs -o <output.glb>")
+			return clikit.Usagef("gen mesh neonpanel needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1148,7 +1148,7 @@ func mnnpBuild(opts mnnpOptions) (*scenemodel.Built, mnnpReport, error) {
 	switch style {
 	case "vertical", "marquee", "wall":
 	default:
-		return nil, mnnpReport{}, fmt.Errorf("meshneonpanel: unsupported style %q", style)
+		return nil, mnnpReport{}, fmt.Errorf("gen mesh neonpanel: unsupported style %q", style)
 	}
 
 	w, d, h := mnnpResolveDims(mnnpOptions{
@@ -1324,7 +1324,7 @@ func mnnpBuild(opts mnnpOptions) (*scenemodel.Built, mnnpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("neonpanel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mnnpReport{}, fmt.Errorf("meshneonpanel: build scene graph: %w", err)
+		return nil, mnnpReport{}, fmt.Errorf("gen mesh neonpanel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1357,7 +1357,7 @@ func mnnpBuild(opts mnnpOptions) (*scenemodel.Built, mnnpReport, error) {
 
 func mnnpWriteGLB(outPath string, opts mnnpOptions) (mnnpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mnnpReport{}, errors.New("meshneonpanel: output path is required")
+		return mnnpReport{}, errors.New("gen mesh neonpanel: output path is required")
 	}
 
 	built, rep, err := mnnpBuild(opts)
@@ -1367,14 +1367,14 @@ func mnnpWriteGLB(outPath string, opts mnnpOptions) (mnnpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mnnpReport{}, fmt.Errorf("meshneonpanel: export glb: %w", err)
+		return mnnpReport{}, fmt.Errorf("gen mesh neonpanel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mnnpReport{}, fmt.Errorf("meshneonpanel: mkdir: %w", err)
+		return mnnpReport{}, fmt.Errorf("gen mesh neonpanel: mkdir: %w", err)
 	}
 	if err := mnnpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mnnpReport{}, fmt.Errorf("meshneonpanel: write %s: %w", outPath, err)
+		return mnnpReport{}, fmt.Errorf("gen mesh neonpanel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

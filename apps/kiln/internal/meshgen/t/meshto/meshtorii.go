@@ -78,7 +78,7 @@ func mtorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtorDefaultPreset, "torii `preset`: myojin, shinmei, ryobu, stone, corridor, or ruined")
 	fs.Float64Var(&scale, "scale", mtorDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&count, "count", mtorDefaultCount, "number of sequential `gates` (1..6; corridor defaults to 5)")
@@ -90,11 +90,11 @@ func mtorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtorii takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh torii takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtorii needs -out <output.glb>")
+			return clikit.Usagef("gen mesh torii needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -794,7 +794,7 @@ func mtorBuild(opts mtorOptions) (*scenemodel.Built, mtorReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("torii")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtorReport{}, fmt.Errorf("meshtorii: build scene graph: %w", err)
+		return nil, mtorReport{}, fmt.Errorf("gen mesh torii: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1417,7 +1417,7 @@ func mtorCleanVec3(v [3]float64) [3]float64 {
 
 func mtorWriteGLB(outPath string, opts mtorOptions) (mtorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtorReport{}, errors.New("meshtorii: output path is required")
+		return mtorReport{}, errors.New("gen mesh torii: output path is required")
 	}
 
 	built, rep, err := mtorBuild(opts)
@@ -1427,30 +1427,30 @@ func mtorWriteGLB(outPath string, opts mtorOptions) (mtorReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtorReport{}, fmt.Errorf("meshtorii: export glb: %w", err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mtorReport{}, fmt.Errorf("meshtorii: mkdir: %w", err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshtorii-*.tmp")
 	if err != nil {
-		return mtorReport{}, fmt.Errorf("meshtorii: temp file: %w", err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mtorReport{}, fmt.Errorf("meshtorii: write %s: %w", outPath, err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: write %s: %w", outPath, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mtorReport{}, fmt.Errorf("meshtorii: close %s: %w", outPath, err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: close %s: %w", outPath, err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mtorReport{}, fmt.Errorf("meshtorii: rename %s: %w", outPath, err)
+		return mtorReport{}, fmt.Errorf("gen mesh torii: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

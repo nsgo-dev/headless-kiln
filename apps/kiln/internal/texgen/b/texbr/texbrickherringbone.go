@@ -117,7 +117,7 @@ func tbrkhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tbrkhDefaultStyle, "herringbone brick paver `style` ("+strings.Join(tbrkhStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrkhDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrkhMinSize, tbrkhMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrkhDefaultRepeat, fmt.Sprintf("periodic herringbone `repeat` count per tile (%d..%d)", tbrkhMinRepeat, tbrkhMaxRepeat))
@@ -128,11 +128,11 @@ func tbrkhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbrickherringbone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex brickherringbone takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texbrickherringbone requires -out <dir>")
+			return clikit.Usagef("gen tex brickherringbone requires -o <dir>")
 		}
 
 		style, err := tbrkhParseStyle(styleStr)

@@ -100,7 +100,7 @@ func msvblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msvblDefaultStyle, "cabinet `style`: enterprise, liquid, or mainframe")
 	fs.StringVar(&material, "material", msvblDefaultMaterial, "surface `material` preset: obsidian, titanium, cleanroom, or retro")
 	fs.Float64Var(&width, "width", msvblDefaultWidth, "overall cabinet `width` along X in meters (> 0)")
@@ -114,11 +114,11 @@ func msvblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshserverblade takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh serverblade takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshserverblade needs -out <output.glb>")
+			return clikit.Usagef("gen mesh serverblade needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -931,7 +931,7 @@ func msvblBuild(opts msvblOptions) (*scenemodel.Built, msvblReport, error) {
 
 	// Ensure bodyH was positive (sanity guard against degenerate builds).
 	if bodyH <= 0 || len(parts) == 0 {
-		return nil, msvblReport{}, fmt.Errorf("meshserverblade: failed to construct geometry")
+		return nil, msvblReport{}, fmt.Errorf("gen mesh serverblade: failed to construct geometry")
 	}
 
 	root := scene3d.NewNode("root")
@@ -1654,13 +1654,13 @@ func msvblWriteGLB(outPath string, opts msvblOptions) (msvblReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msvblReport{}, fmt.Errorf("meshserverblade: export glb: %w", err)
+		return msvblReport{}, fmt.Errorf("gen mesh serverblade: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msvblReport{}, fmt.Errorf("meshserverblade: mkdir: %w", err)
+		return msvblReport{}, fmt.Errorf("gen mesh serverblade: mkdir: %w", err)
 	}
 	if err := msvblWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msvblReport{}, fmt.Errorf("meshserverblade: write %s: %w", outPath, err)
+		return msvblReport{}, fmt.Errorf("gen mesh serverblade: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

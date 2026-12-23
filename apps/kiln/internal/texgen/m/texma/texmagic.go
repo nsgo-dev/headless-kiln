@@ -54,10 +54,10 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmagic takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex magic takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texmagic requires -o <output.png>")
+			return clikit.Usagef("gen tex magic requires -o <output.png>")
 		}
 		mode, err := mediatexmagic.ParseTexMagicMode(modeStr)
 		if err != nil {

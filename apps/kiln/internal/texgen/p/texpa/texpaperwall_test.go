@@ -22,7 +22,7 @@ func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "paperwall",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -114,7 +114,7 @@ func TestTexPaperWallTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "paperwall",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "washi",
 		"-size", "32",
 		"-repeat", "2",
@@ -241,16 +241,16 @@ func TestTexPaperWallCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "paperwall"},
-		{"gen", "tex", "paperwall", "extra-arg", "-out", outDir},
-		{"gen", "tex", "paperwall", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "paperwall", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "paperwall", "extra-arg", "-o", outDir},
+		{"gen", "tex", "paperwall", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "paperwall", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {
@@ -263,7 +263,7 @@ func TestTexPaperWallCLIValidation(t *testing.T) {
 	// Verify -h works as help and exits 0.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"gen", "tex", "paperwall", "-h"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpaperwall -h exit=%d want ExitOK; stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex paperwall -h exit=%d want ExitOK; stderr=%s", code, stderr.String())
 	}
 }
 

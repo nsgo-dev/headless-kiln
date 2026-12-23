@@ -102,7 +102,7 @@ func mtrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtrprDefaultStyle, "torpedo rack `style`: wwii, modern, or scifi")
 	fs.IntVar(&tiers, "tiers", mtrprDefaultTiers, "number of vertical storage `tiers` (1..4)")
 	fs.IntVar(&slots, "slots", mtrprDefaultSlots, "number of horizontal torpedo `slots` per tier (1..4)")
@@ -119,11 +119,11 @@ func mtrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtorpedorack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh torpedorack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtorpedorack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh torpedorack needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -295,7 +295,7 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		style = mtrprDefaultStyle
 	}
 	if !mtrprValidStyle(style) {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: unsupported style %q", opts.Style)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: unsupported style %q", opts.Style)
 	}
 
 	tiers := opts.Tiers
@@ -303,7 +303,7 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		tiers = mtrprDefaultTiers
 	}
 	if tiers < mtrprMinTiers || tiers > mtrprMaxTiers {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: tiers must be in [%d, %d], got %d", mtrprMinTiers, mtrprMaxTiers, tiers)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: tiers must be in [%d, %d], got %d", mtrprMinTiers, mtrprMaxTiers, tiers)
 	}
 
 	slots := opts.Slots
@@ -311,7 +311,7 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		slots = mtrprDefaultSlots
 	}
 	if slots < mtrprMinSlots || slots > mtrprMaxSlots {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: slots must be in [%d, %d], got %d", mtrprMinSlots, mtrprMaxSlots, slots)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: slots must be in [%d, %d], got %d", mtrprMinSlots, mtrprMaxSlots, slots)
 	}
 
 	capacity := tiers * slots
@@ -320,11 +320,11 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		if torpedoes == -1 {
 			torpedoes = capacity
 		} else {
-			return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: torpedoes must be -1 or in [0, %d], got %d", capacity, opts.Torpedoes)
+			return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: torpedoes must be -1 or in [0, %d], got %d", capacity, opts.Torpedoes)
 		}
 	}
 	if torpedoes > capacity {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: torpedoes %d exceeds rack capacity %d", torpedoes, capacity)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: torpedoes %d exceeds rack capacity %d", torpedoes, capacity)
 	}
 
 	loading := strings.ToLower(strings.TrimSpace(opts.Loading))
@@ -332,7 +332,7 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		loading = mtrprDefaultLoading
 	}
 	if !mtrprValidLoading(loading) {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: unsupported loading state %q", opts.Loading)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: unsupported loading state %q", opts.Loading)
 	}
 
 	matIn := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -340,20 +340,20 @@ func mtrprNormalizeOptions(opts mtrprOptions) (mtrprNormalizedOpts, error) {
 		matIn = mtrprDefaultMaterial
 	}
 	if !mtrprValidMaterial(matIn) {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: unsupported material %q", opts.Material)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: unsupported material %q", opts.Material)
 	}
 	matResolved := mtrprResolveMaterial(style, matIn)
 
 	defW, defL, defH := mtrprStyleDefaults(style, tiers, slots, opts.Hoist)
 	w, l, h := opts.Width, opts.Length, opts.Height
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > mtrprMaxWidth {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: invalid width %v", opts.Width)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(l) || math.IsInf(l, 0) || l < 0 || l > mtrprMaxLength {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: invalid length %v", opts.Length)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: invalid length %v", opts.Length)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h > mtrprMaxHeight {
-		return mtrprNormalizedOpts{}, fmt.Errorf("meshtorpedorack: invalid height %v", opts.Height)
+		return mtrprNormalizedOpts{}, fmt.Errorf("gen mesh torpedorack: invalid height %v", opts.Height)
 	}
 	if w == 0 {
 		w = defW
@@ -586,7 +586,7 @@ func mtrprBuild(opts mtrprOptions) (*scenemodel.Built, mtrprReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("torpedorack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrprReport{}, fmt.Errorf("meshtorpedorack: build scene graph: %w", err)
+		return nil, mtrprReport{}, fmt.Errorf("gen mesh torpedorack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -661,7 +661,7 @@ func mtrprBuild(opts mtrprOptions) (*scenemodel.Built, mtrprReport, error) {
 
 func mtrprWriteGLB(outPath string, opts mtrprOptions) (mtrprReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrprReport{}, errors.New("meshtorpedorack: output path is required")
+		return mtrprReport{}, errors.New("gen mesh torpedorack: output path is required")
 	}
 
 	built, rep, err := mtrprBuild(opts)
@@ -671,14 +671,14 @@ func mtrprWriteGLB(outPath string, opts mtrprOptions) (mtrprReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrprReport{}, fmt.Errorf("meshtorpedorack: export glb: %w", err)
+		return mtrprReport{}, fmt.Errorf("gen mesh torpedorack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrprReport{}, fmt.Errorf("meshtorpedorack: mkdir: %w", err)
+		return mtrprReport{}, fmt.Errorf("gen mesh torpedorack: mkdir: %w", err)
 	}
 	if err := mtrprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrprReport{}, fmt.Errorf("meshtorpedorack: write %s: %w", outPath, err)
+		return mtrprReport{}, fmt.Errorf("gen mesh torpedorack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

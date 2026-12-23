@@ -38,7 +38,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&width, "width", 0, "target output panel `width` in pixels (>0, required)")
 	fs.IntVar(&height, "height", 0, "target output panel `height` in pixels (>0, required)")
 	fs.IntVar(&border, "border", 0, "uniform border inset in `pixels` applied to any unspecified -left/-right/-top/-bottom")
@@ -59,7 +59,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("tex9slice requires -in <input-image>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("tex9slice requires -out <output.png>")
+			return clikit.Usagef("tex9slice requires -o <output.png>")
 		}
 		if width <= 0 {
 			return clikit.Usagef("-width must be > 0, got %d", width)

@@ -22,7 +22,7 @@ func TestTexQuiltAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "quilt",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -171,7 +171,7 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "quilt",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "diamond",
 		"-size", "48",
 		"-repeat", "3",
@@ -179,7 +179,7 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 		"-wear", "0.1",
 		"-seed", "9",
 	}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texquilt text mode exit=%d stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex quilt text mode exit=%d stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=diamond") || !strings.Contains(stdout.String(), "tint=ivory") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -195,13 +195,13 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "quilt",
-		"-out", hexPrefix,
+		"-o", hexPrefix,
 		"-style", "channel",
 		"-size", "48",
 		"-tint", "#c03020",
 		"-json",
 	}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texquilt hex tint exit=%d stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex quilt hex tint exit=%d stderr=%s", code, stderr.String())
 	}
 	var hexDoc tqultResult
 	if err := json.Unmarshal(stdout.Bytes(), &hexDoc); err != nil {
@@ -230,16 +230,16 @@ func TestTexQuiltCLIValidationErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "quilt"},
-		{"gen", "tex", "quilt", "extra-positional", "-out", outPrefix},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-style", "unknown"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-size", "8"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-size", "8192"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-repeat", "0"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-repeat", "64"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-wear", "-0.1"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-wear", "1.5"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-tint", "not-a-color"},
-		{"gen", "tex", "quilt", "-out", outPrefix, "-tint", "#12345"},
+		{"gen", "tex", "quilt", "extra-positional", "-o", outPrefix},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-size", "8"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-size", "8192"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-repeat", "0"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-repeat", "64"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-tint", "not-a-color"},
+		{"gen", "tex", "quilt", "-o", outPrefix, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -70,7 +70,7 @@ func ParseTexCarpetPattern(raw string) (TexCarpetPattern, error) {
 	case TexCarpetHotel, TexCarpetPersian, TexCarpetTatami, TexCarpetShag, TexCarpetRunner:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcarpet pattern %q (want %s)", raw, strings.Join(ListTexCarpetPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex carpet pattern %q (want %s)", raw, strings.Join(ListTexCarpetPatterns(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexCarpetPreset(raw string) (TexCarpetPreset, error) {
 		TexCarpetTatamiStraw, TexCarpetEmeraldVelvet, TexCarpetCharcoalOffice:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcarpet preset %q (want %s)", raw, strings.Join(ListTexCarpetPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex carpet preset %q (want %s)", raw, strings.Join(ListTexCarpetPresets(), ", "))
 	}
 }
 

@@ -99,11 +99,11 @@ func mbhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbeehivebox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh beehivebox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbeehivebox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh beehivebox needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -717,7 +717,7 @@ func mbhbBuild(opts mbhbOptions) (*scenemodel.Built, mbhbReport, error) {
 	case "topbar":
 		mbhbBuildTopbar(mats, opts, rng)
 	default:
-		return nil, mbhbReport{}, fmt.Errorf("meshbeehivebox: unknown style %q", opts.Style)
+		return nil, mbhbReport{}, fmt.Errorf("gen mesh beehivebox: unknown style %q", opts.Style)
 	}
 
 	// Measure raw bounds.
@@ -747,7 +747,7 @@ func mbhbBuild(opts mbhbOptions) (*scenemodel.Built, mbhbReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mbhbReport{}, errors.New("meshbeehivebox: generated empty geometry")
+		return nil, mbhbReport{}, errors.New("gen mesh beehivebox: generated empty geometry")
 	}
 
 	rawW := bMax[0] - bMin[0]
@@ -906,7 +906,7 @@ func mbhbBuild(opts mbhbOptions) (*scenemodel.Built, mbhbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("beehivebox")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbhbReport{}, fmt.Errorf("meshbeehivebox: build scene graph: %w", err)
+		return nil, mbhbReport{}, fmt.Errorf("gen mesh beehivebox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -969,7 +969,7 @@ func mbhbBuild(opts mbhbOptions) (*scenemodel.Built, mbhbReport, error) {
 
 func mbhbWriteGLB(outPath string, opts mbhbOptions) (mbhbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbhbReport{}, errors.New("meshbeehivebox: output path is required")
+		return mbhbReport{}, errors.New("gen mesh beehivebox: output path is required")
 	}
 
 	built, rep, err := mbhbBuild(opts)
@@ -979,14 +979,14 @@ func mbhbWriteGLB(outPath string, opts mbhbOptions) (mbhbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbhbReport{}, fmt.Errorf("meshbeehivebox: export glb: %w", err)
+		return mbhbReport{}, fmt.Errorf("gen mesh beehivebox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbhbReport{}, fmt.Errorf("meshbeehivebox: mkdir: %w", err)
+		return mbhbReport{}, fmt.Errorf("gen mesh beehivebox: mkdir: %w", err)
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mbhbReport{}, fmt.Errorf("meshbeehivebox: write glb: %w", err)
+		return mbhbReport{}, fmt.Errorf("gen mesh beehivebox: write glb: %w", err)
 	}
 
 	rep.Output = outPath

@@ -156,7 +156,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outEVA,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspacesuit eva exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh spacesuit eva exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msspResult
@@ -191,7 +191,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 		"-accent", "gold",
 		"-o", outHeavy,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspacesuit heavy exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh spacesuit heavy exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outHeavy) || !strings.Contains(plain, "style=heavy") || !strings.Contains(plain, "accent=gold") {

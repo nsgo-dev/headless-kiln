@@ -56,10 +56,10 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdots takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex dots takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texdots requires -o <output.png>")
+			return clikit.Usagef("gen tex dots requires -o <output.png>")
 		}
 
 		pattern, err := mediatexfoam.ParseTexDotsPattern(patternStr)

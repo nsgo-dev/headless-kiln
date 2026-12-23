@@ -208,9 +208,9 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 		"-paper=true",
 		"-seed", "7",
 		"-json",
-		"-out", outCopier,
+		"-o", outCopier,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprinteroffice copier exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh printeroffice copier exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprntResult
@@ -246,9 +246,9 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 		"gen", "mesh", "printeroffice",
 		"-style", "plotter",
 		"-lit=false",
-		"-out", outPlotter,
+		"-o", outPlotter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprinteroffice plotter exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh printeroffice plotter exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlotter) || !strings.Contains(stdout.String(), "style=plotter") || !strings.Contains(stdout.String(), "material=charcoal") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -258,7 +258,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "printeroffice", "-h"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprinteroffice -h exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh printeroffice -h exit %d, stderr=%s", code, stderr.String())
 	}
 }
 
@@ -268,14 +268,14 @@ func TestMeshPrinterOfficeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "printeroffice"},
-		{"gen", "mesh", "printeroffice", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-style", "laserjet", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-style", "jammed", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-style", "copier_jammed", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-material", "marble", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-depth", "-0.5", "-out", outPath},
-		{"gen", "mesh", "printeroffice", "-height", "99", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "laserjet", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "jammed", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "copier_jammed", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "printeroffice", "-height", "99", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -417,8 +417,8 @@ func TestMeshPrinterOfficeNewStylesFlags(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	out := filepath.Join(dir, "cli_desktop.glb")
-	if code := Run([]string{"gen", "mesh", "printeroffice", "-style", "desktop", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprinteroffice desktop exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "printeroffice", "-style", "desktop", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen mesh printeroffice desktop exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=desktop") || !strings.Contains(stdout.String(), "material=office") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

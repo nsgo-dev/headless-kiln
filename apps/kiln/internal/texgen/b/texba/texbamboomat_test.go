@@ -54,7 +54,7 @@ func TestTexBambooMatAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "bamboomat",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", tc.name,
 				"-size", "64",
 				"-repeat", "3",
@@ -63,7 +63,7 @@ func TestTexBambooMatAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("texbamboomat %s exit=%d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex bamboomat %s exit=%d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc tbmbmResult
@@ -185,14 +185,14 @@ func TestTexBambooMatDeterminismAndTextOutput(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "bamboomat",
-			"-out", run.out,
+			"-o", run.out,
 			"-style", "woven",
 			"-size", "48",
 			"-repeat", "2",
 			"-seed", run.seed,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("texbamboomat failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex bamboomat failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), run.out) || !strings.Contains(stdout.String(), "style=woven") {
 			t.Fatalf("unexpected text output: %q", stdout.String())
@@ -236,7 +236,7 @@ func TestTexBambooMatWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "bamboomat",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "woven",
 		"-size", "48",
 		"-tint", "#22a855",
@@ -271,16 +271,16 @@ func TestTexBambooMatUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "bamboomat"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "extra-arg"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "bamboomat", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "extra-arg"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "bamboomat", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

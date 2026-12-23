@@ -105,11 +105,11 @@ func mtkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshticketbooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ticketbooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshticketbooth needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ticketbooth needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1235,7 +1235,7 @@ func mtkbBuildScene(opts mtkbOptions) (*scenemodel.Built, mtkbReport, error) {
 	case "park":
 		b.buildPark(opts, rng)
 	default:
-		return nil, mtkbReport{}, fmt.Errorf("meshticketbooth: unsupported style %q", opts.Style)
+		return nil, mtkbReport{}, fmt.Errorf("gen mesh ticketbooth: unsupported style %q", opts.Style)
 	}
 
 	// Ground geometry at Y = 0 if floating-point rounding shifted minY slightly.
@@ -1350,7 +1350,7 @@ func mtkbBuildScene(opts mtkbOptions) (*scenemodel.Built, mtkbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ticket_booth")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtkbReport{}, fmt.Errorf("meshticketbooth: build scene graph: %w", err)
+		return nil, mtkbReport{}, fmt.Errorf("gen mesh ticketbooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1429,7 +1429,7 @@ func mtkbCleanVec3(v [3]float64) [3]float64 {
 
 func mtkbWriteGLB(outPath string, opts mtkbOptions) (mtkbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtkbReport{}, errors.New("meshticketbooth: output path is required")
+		return mtkbReport{}, errors.New("gen mesh ticketbooth: output path is required")
 	}
 
 	built, rep, err := mtkbBuildScene(opts)
@@ -1439,14 +1439,14 @@ func mtkbWriteGLB(outPath string, opts mtkbOptions) (mtkbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtkbReport{}, fmt.Errorf("meshticketbooth: export glb: %w", err)
+		return mtkbReport{}, fmt.Errorf("gen mesh ticketbooth: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtkbReport{}, fmt.Errorf("meshticketbooth: mkdir: %w", err)
+		return mtkbReport{}, fmt.Errorf("gen mesh ticketbooth: mkdir: %w", err)
 	}
 	if err := mtkbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtkbReport{}, fmt.Errorf("meshticketbooth: write %s: %w", outPath, err)
+		return mtkbReport{}, fmt.Errorf("gen mesh ticketbooth: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

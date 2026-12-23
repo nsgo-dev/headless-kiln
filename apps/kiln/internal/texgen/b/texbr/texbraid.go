@@ -168,10 +168,10 @@ func txbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbraid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex braid takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texbraid requires -o <output.png>")
+			return clikit.Usagef("gen tex braid requires -o <output.png>")
 		}
 
 		set := map[string]bool{}

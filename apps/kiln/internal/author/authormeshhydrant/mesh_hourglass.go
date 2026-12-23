@@ -132,12 +132,12 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	switch style {
 	case "brass", "wood", "gothic", "giant", "modern":
 	default:
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: unsupported style %q (want brass, wood, gothic, giant, or modern)", opts.Style)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: unsupported style %q (want brass, wood, gothic, giant, or modern)", opts.Style)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: height must be finite and >= 0, got %v", opts.Height)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mhrgDefaultHeightForStyle(style)
@@ -145,7 +145,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 
 	progress := opts.Progress
 	if math.IsNaN(progress) || math.IsInf(progress, 0) || progress < 0 || progress > 1 {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: progress must be between 0 and 1, got %v", opts.Progress)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: progress must be between 0 and 1, got %v", opts.Progress)
 	}
 
 	pillars := opts.Pillars
@@ -153,7 +153,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 		pillars = mhrgDefaultPillars
 	}
 	if pillars < mhrgMinPillars || pillars > mhrgMaxPillars {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: pillars must be between %d and %d, got %d", mhrgMinPillars, mhrgMaxPillars, pillars)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: pillars must be between %d and %d, got %d", mhrgMinPillars, mhrgMaxPillars, pillars)
 	}
 
 	glow := opts.Glow
@@ -167,7 +167,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	frameColor, frameCanon, err := mhrgParseHexColor(frameHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: invalid frame-color %q: %w", opts.FrameColor, err)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid frame-color %q: %w", opts.FrameColor, err)
 	}
 
 	sandHex := strings.TrimSpace(opts.SandColor)
@@ -176,7 +176,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	sandColor, sandCanon, err := mhrgParseHexColor(sandHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: invalid sand-color %q: %w", opts.SandColor, err)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid sand-color %q: %w", opts.SandColor, err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -185,7 +185,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	glassColor, glassCanon, err := mhrgParseHexColor(glassHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("meshhourglass: invalid glass-color %q: %w", opts.GlassColor, err)
+		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid glass-color %q: %w", opts.GlassColor, err)
 	}
 
 	return mhrgNormalizedOpts{
@@ -236,7 +236,7 @@ func BuildMeshHourglass(opts MeshHourglassOptions) (*scenemodel.Built, MeshHourg
 	mhrgBuildSand(sand, bulbSpec, cfg.progress)
 
 	if len(frame.pos) == 0 || len(glass.pos) == 0 || len(sand.pos) == 0 {
-		return nil, MeshHourglassReport{}, fmt.Errorf("meshhourglass: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly to target height.
@@ -247,7 +247,7 @@ func BuildMeshHourglass(opts MeshHourglassOptions) (*scenemodel.Built, MeshHourg
 	bMin, bMax := mhrgCombinedBounds(allBuilders...)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshHourglassReport{}, fmt.Errorf("meshhourglass: degenerate height for style %q", cfg.style)
+		return nil, MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -287,7 +287,7 @@ func BuildMeshHourglass(opts MeshHourglassOptions) (*scenemodel.Built, MeshHourg
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshHourglassReport{}, fmt.Errorf("meshhourglass: attach node: %w", err)
+		return nil, MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -330,7 +330,7 @@ func BuildMeshHourglass(opts MeshHourglassOptions) (*scenemodel.Built, MeshHourg
 // WriteMeshHourglassGLB generates an hourglass prop mesh and writes it atomically to outPath.
 func WriteMeshHourglassGLB(outPath string, opts MeshHourglassOptions) (MeshHourglassReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHourglassReport{}, errors.New("meshhourglass: output path is required")
+		return MeshHourglassReport{}, errors.New("gen mesh hourglass: output path is required")
 	}
 
 	built, rep, err := BuildMeshHourglass(opts)
@@ -340,14 +340,14 @@ func WriteMeshHourglassGLB(outPath string, opts MeshHourglassOptions) (MeshHourg
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHourglassReport{}, fmt.Errorf("meshhourglass: export glb: %w", err)
+		return MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHourglassReport{}, fmt.Errorf("meshhourglass: mkdir: %w", err)
+		return MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: mkdir: %w", err)
 	}
 	if err := mhrgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHourglassReport{}, fmt.Errorf("meshhourglass: write %s: %w", outPath, err)
+		return MeshHourglassReport{}, fmt.Errorf("gen mesh hourglass: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

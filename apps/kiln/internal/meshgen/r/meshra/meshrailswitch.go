@@ -87,11 +87,11 @@ func mrswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrailswitch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh railswitch takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrailswitch needs -o <output.glb>")
+			return clikit.Usagef("gen mesh railswitch needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -192,16 +192,16 @@ func mrswBuild(opts mrswOptions) (*scenemodel.Built, mrswReport, error) {
 	switch style {
 	case "harp", "minecart", "motor":
 	default:
-		return nil, mrswReport{}, fmt.Errorf("meshrailswitch: invalid style %q", opts.Style)
+		return nil, mrswReport{}, fmt.Errorf("gen mesh railswitch: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mrswReport{}, fmt.Errorf("meshrailswitch: invalid width %v", opts.Width)
+		return nil, mrswReport{}, fmt.Errorf("gen mesh railswitch: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mrswReport{}, fmt.Errorf("meshrailswitch: invalid depth %v", opts.Depth)
+		return nil, mrswReport{}, fmt.Errorf("gen mesh railswitch: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mrswReport{}, fmt.Errorf("meshrailswitch: invalid height %v", opts.Height)
+		return nil, mrswReport{}, fmt.Errorf("gen mesh railswitch: invalid height %v", opts.Height)
 	}
 
 	rng := mrswNewRNG(opts.Seed)
@@ -384,7 +384,7 @@ func mrswBuild(opts mrswOptions) (*scenemodel.Built, mrswReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("rail_switch_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrswReport{}, fmt.Errorf("meshrailswitch: build scene graph: %w", err)
+		return nil, mrswReport{}, fmt.Errorf("gen mesh railswitch: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -454,7 +454,7 @@ func mrswBuild(opts mrswOptions) (*scenemodel.Built, mrswReport, error) {
 
 func mrswWriteGLB(outPath string, opts mrswOptions) (mrswReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrswReport{}, errors.New("meshrailswitch: output path is required")
+		return mrswReport{}, errors.New("gen mesh railswitch: output path is required")
 	}
 	built, rep, err := mrswBuild(opts)
 	if err != nil {
@@ -462,13 +462,13 @@ func mrswWriteGLB(outPath string, opts mrswOptions) (mrswReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrswReport{}, fmt.Errorf("meshrailswitch: export glb: %w", err)
+		return mrswReport{}, fmt.Errorf("gen mesh railswitch: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrswReport{}, fmt.Errorf("meshrailswitch: mkdir: %w", err)
+		return mrswReport{}, fmt.Errorf("gen mesh railswitch: mkdir: %w", err)
 	}
 	if err := mrswWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrswReport{}, fmt.Errorf("meshrailswitch: write %s: %w", outPath, err)
+		return mrswReport{}, fmt.Errorf("gen mesh railswitch: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

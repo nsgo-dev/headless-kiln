@@ -75,7 +75,7 @@ func ParseTexFlowMode(raw string) (TexFlowMode, error) {
 		TexFlowWaves:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texflow mode %q (want %s)", raw, strings.Join(ListTexFlowModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex flow mode %q (want %s)", raw, strings.Join(ListTexFlowModes(), ", "))
 	}
 }
 

@@ -36,7 +36,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBooth,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarnival booth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh carnival booth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrvResult
@@ -76,7 +76,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 		"-bulbs", "24",
 		"-o", outFunhouse,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarnival funhouse exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh carnival funhouse exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFunhouse) || !strings.Contains(stdout.String(), "preset=funhouse") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

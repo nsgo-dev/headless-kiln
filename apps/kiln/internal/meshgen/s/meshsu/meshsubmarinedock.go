@@ -92,11 +92,11 @@ func msbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubmarinedock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh submarinedock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubmarinedock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh submarinedock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -177,7 +177,7 @@ func msbdResolveConfig(opts msbdOptions) (msbdConfig, error) {
 		style = msbdDefaultStyle
 	}
 	if !msbdValidStyle(style) {
-		return msbdConfig{}, fmt.Errorf("meshsubmarinedock: unknown style %q", style)
+		return msbdConfig{}, fmt.Errorf("gen mesh submarinedock: unknown style %q", style)
 	}
 	dw, dd, dh := msbdDefaultDims(style)
 	w := opts.Width
@@ -193,13 +193,13 @@ func msbdResolveConfig(opts msbdOptions) (msbdConfig, error) {
 		h = dh
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return msbdConfig{}, fmt.Errorf("meshsubmarinedock: invalid width %v", w)
+		return msbdConfig{}, fmt.Errorf("gen mesh submarinedock: invalid width %v", w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return msbdConfig{}, fmt.Errorf("meshsubmarinedock: invalid depth %v", d)
+		return msbdConfig{}, fmt.Errorf("gen mesh submarinedock: invalid depth %v", d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return msbdConfig{}, fmt.Errorf("meshsubmarinedock: invalid height %v", h)
+		return msbdConfig{}, fmt.Errorf("gen mesh submarinedock: invalid height %v", h)
 	}
 	// Clamp minimum practical dimensions so sub-assemblies stay well-formed.
 	if w < 6.0 {
@@ -1234,7 +1234,7 @@ func msbdBuild(opts msbdOptions) (*scenemodel.Built, msbdReport, error) {
 	case "berth":
 		msbdBuildBerth(ms, cfg, rng)
 	default:
-		return nil, msbdReport{}, fmt.Errorf("meshsubmarinedock: unsupported style %q", cfg.style)
+		return nil, msbdReport{}, fmt.Errorf("gen mesh submarinedock: unsupported style %q", cfg.style)
 	}
 
 	ms.ground()
@@ -1360,7 +1360,7 @@ func msbdBuild(opts msbdOptions) (*scenemodel.Built, msbdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("submarinedock")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbdReport{}, fmt.Errorf("meshsubmarinedock: build scene graph: %w", err)
+		return nil, msbdReport{}, fmt.Errorf("gen mesh submarinedock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1468,7 +1468,7 @@ func msbdWriteFileAtomic(path string, data []byte) error {
 
 func msbdWriteGLB(outPath string, opts msbdOptions) (msbdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbdReport{}, errors.New("meshsubmarinedock: output path is required")
+		return msbdReport{}, errors.New("gen mesh submarinedock: output path is required")
 	}
 
 	built, rep, err := msbdBuild(opts)
@@ -1478,14 +1478,14 @@ func msbdWriteGLB(outPath string, opts msbdOptions) (msbdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbdReport{}, fmt.Errorf("meshsubmarinedock: export glb: %w", err)
+		return msbdReport{}, fmt.Errorf("gen mesh submarinedock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msbdReport{}, fmt.Errorf("meshsubmarinedock: mkdir: %w", err)
+		return msbdReport{}, fmt.Errorf("gen mesh submarinedock: mkdir: %w", err)
 	}
 	if err := msbdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbdReport{}, fmt.Errorf("meshsubmarinedock: write %s: %w", outPath, err)
+		return msbdReport{}, fmt.Errorf("gen mesh submarinedock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

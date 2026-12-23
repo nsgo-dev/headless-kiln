@@ -86,7 +86,7 @@ func ParseTexVoronoiFeature(raw string) (TexVoronoiFeature, error) {
 		TexVoronoiCrackle:
 		return f, nil
 	default:
-		return "", fmt.Errorf("unknown texvoronoi feature %q (want %s)", raw, strings.Join(ListTexVoronoiFeatures(), ", "))
+		return "", fmt.Errorf("unknown gen tex voronoi feature %q (want %s)", raw, strings.Join(ListTexVoronoiFeatures(), ", "))
 	}
 }
 
@@ -110,7 +110,7 @@ func ParseTexVoronoiMetric(raw string) (TexVoronoiMetric, error) {
 		TexVoronoiMinkowski:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texvoronoi metric %q (want %s)", raw, strings.Join(ListTexVoronoiMetrics(), ", "))
+		return "", fmt.Errorf("unknown gen tex voronoi metric %q (want %s)", raw, strings.Join(ListTexVoronoiMetrics(), ", "))
 	}
 }
 

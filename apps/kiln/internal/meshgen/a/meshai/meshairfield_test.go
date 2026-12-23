@@ -35,7 +35,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshairfield modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh airfield modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mafdResult
@@ -73,7 +73,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 		"-light-pairs", "4",
 		"-o", outBush,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshairfield bush exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh airfield bush exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBush) || !strings.Contains(stdout.String(), "preset=bush") || !strings.Contains(stdout.String(), "windsock=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

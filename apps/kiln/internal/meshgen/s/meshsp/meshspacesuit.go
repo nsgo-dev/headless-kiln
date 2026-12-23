@@ -104,11 +104,11 @@ func msspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspacesuit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spacesuit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspacesuit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh spacesuit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -196,7 +196,7 @@ func msspBuild(opts msspOptions) (*scenemodel.Built, msspReport, error) {
 	switch style {
 	case "eva", "locker", "heavy":
 	default:
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: unsupported style %q", opts.Style)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: unsupported style %q", opts.Style)
 	}
 
 	accent := strings.ToLower(strings.TrimSpace(opts.Accent))
@@ -206,20 +206,20 @@ func msspBuild(opts msspOptions) (*scenemodel.Built, msspReport, error) {
 	switch accent {
 	case "orange", "blue", "red", "gold":
 	default:
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: unsupported accent %q", opts.Accent)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: unsupported accent %q", opts.Accent)
 	}
 
 	if !msspIsFinite(opts.Width) || opts.Width < msspMinWidth || opts.Width > msspMaxWidth {
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: width out of range: %v", opts.Width)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: width out of range: %v", opts.Width)
 	}
 	if !msspIsFinite(opts.Depth) || opts.Depth < msspMinDepth || opts.Depth > msspMaxDepth {
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: depth out of range: %v", opts.Depth)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: depth out of range: %v", opts.Depth)
 	}
 	if !msspIsFinite(opts.Height) || opts.Height < msspMinHeight || opts.Height > msspMaxHeight {
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: height out of range: %v", opts.Height)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: height out of range: %v", opts.Height)
 	}
 	if opts.Segments < msspMinSegments || opts.Segments > msspMaxSegments {
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: segments out of range: %d", opts.Segments)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: segments out of range: %d", opts.Segments)
 	}
 
 	mats := &msspMaterials{
@@ -354,7 +354,7 @@ func msspBuild(opts msspOptions) (*scenemodel.Built, msspReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spacesuit")
 	if err := root.AddChild(node); err != nil {
-		return nil, msspReport{}, fmt.Errorf("meshspacesuit: build scene graph: %w", err)
+		return nil, msspReport{}, fmt.Errorf("gen mesh spacesuit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -424,7 +424,7 @@ func msspBuild(opts msspOptions) (*scenemodel.Built, msspReport, error) {
 
 func msspWriteGLB(outPath string, opts msspOptions) (msspReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msspReport{}, errors.New("meshspacesuit: output path is required")
+		return msspReport{}, errors.New("gen mesh spacesuit: output path is required")
 	}
 	built, rep, err := msspBuild(opts)
 	if err != nil {
@@ -432,13 +432,13 @@ func msspWriteGLB(outPath string, opts msspOptions) (msspReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msspReport{}, fmt.Errorf("meshspacesuit: export glb: %w", err)
+		return msspReport{}, fmt.Errorf("gen mesh spacesuit: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msspReport{}, fmt.Errorf("meshspacesuit: mkdir: %w", err)
+		return msspReport{}, fmt.Errorf("gen mesh spacesuit: mkdir: %w", err)
 	}
 	if err := msspWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msspReport{}, fmt.Errorf("meshspacesuit: write %s: %w", outPath, err)
+		return msspReport{}, fmt.Errorf("gen mesh spacesuit: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

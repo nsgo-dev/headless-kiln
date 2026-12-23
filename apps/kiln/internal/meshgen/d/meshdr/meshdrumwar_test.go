@@ -200,7 +200,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOdaiko,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrumwar odaiko exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh drumwar odaiko exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdrmwResult
@@ -238,7 +238,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 		"-sticks=false",
 		"-o", outTribal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrumwar tribal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh drumwar tribal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTribal) ||
 		!strings.Contains(stdout.String(), "style=tribal") ||

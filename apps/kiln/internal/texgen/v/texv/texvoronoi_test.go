@@ -31,7 +31,7 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texvoronoi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex voronoi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tvorResult
@@ -56,7 +56,7 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "voronoi", "-feature", "crackle", "-size", "64", "-o", crackleOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texvoronoi text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex voronoi text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), crackleOut) || !strings.Contains(stdout.String(), "feature=crackle") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -104,7 +104,7 @@ func TestTexVoronoiCLIOctavesAndNormalize(t *testing.T) {
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"gen", "tex", "voronoi", "-size", "32", "-scale", "4", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texvoronoi %v: exit %d, stderr=%s", args, code, stderr.String())
+			t.Fatalf("gen tex voronoi %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		var doc tvorResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -141,7 +141,7 @@ func TestTexVoronoiCLIOctavesAndNormalize(t *testing.T) {
 	for _, args := range [][]string{{"-octaves", "0"}, {"-octaves", "7"}, {"-size", "4097"}} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"gen", "tex", "voronoi", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr); code != ExitUsage {
-			t.Fatalf("texvoronoi %v: exit %d, want ExitUsage", args, code)
+			t.Fatalf("gen tex voronoi %v: exit %d, want ExitUsage", args, code)
 		}
 	}
 }

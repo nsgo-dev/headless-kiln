@@ -92,11 +92,11 @@ func mdlvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdeliveryvan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh deliveryvan takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdeliveryvan needs -o <output.glb>")
+			return clikit.Usagef("gen mesh deliveryvan needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1617,12 +1617,12 @@ func mdlvnBuild(opts mdlvnOptions) (*scenemodel.Built, mdlvnReport, error) {
 	case "camper":
 		mdlvnBuildCamper(mats, rng, opts)
 	default:
-		return nil, mdlvnReport{}, fmt.Errorf("meshdeliveryvan: unsupported style %q", opts.style)
+		return nil, mdlvnReport{}, fmt.Errorf("gen mesh deliveryvan: unsupported style %q", opts.style)
 	}
 
 	bMin, bMax, ok := mats.bounds()
 	if !ok {
-		return nil, mdlvnReport{}, errors.New("meshdeliveryvan: generated empty geometry")
+		return nil, mdlvnReport{}, errors.New("gen mesh deliveryvan: generated empty geometry")
 	}
 
 	// Ground strictly at Y = 0.
@@ -1806,7 +1806,7 @@ func mdlvnBuild(opts mdlvnOptions) (*scenemodel.Built, mdlvnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("deliveryvan")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdlvnReport{}, fmt.Errorf("meshdeliveryvan: build scene graph: %w", err)
+		return nil, mdlvnReport{}, fmt.Errorf("gen mesh deliveryvan: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1855,7 +1855,7 @@ func mdlvnCleanVec3(v [3]float64) [3]float64 {
 
 func mdlvnWriteGLB(outPath string, opts mdlvnOptions) (mdlvnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdlvnReport{}, errors.New("meshdeliveryvan: output path is required")
+		return mdlvnReport{}, errors.New("gen mesh deliveryvan: output path is required")
 	}
 
 	built, rep, err := mdlvnBuild(opts)
@@ -1865,14 +1865,14 @@ func mdlvnWriteGLB(outPath string, opts mdlvnOptions) (mdlvnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdlvnReport{}, fmt.Errorf("meshdeliveryvan: export glb: %w", err)
+		return mdlvnReport{}, fmt.Errorf("gen mesh deliveryvan: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdlvnReport{}, fmt.Errorf("meshdeliveryvan: mkdir: %w", err)
+		return mdlvnReport{}, fmt.Errorf("gen mesh deliveryvan: mkdir: %w", err)
 	}
 	if err := mdlvnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdlvnReport{}, fmt.Errorf("meshdeliveryvan: write %s: %w", outPath, err)
+		return mdlvnReport{}, fmt.Errorf("gen mesh deliveryvan: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

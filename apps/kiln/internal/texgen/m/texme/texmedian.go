@@ -35,7 +35,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&radius, "radius", 1, "neighborhood half-size `radius` in pixels (1..16)")
 	fs.Float64Var(&percentile, "percentile", 0.5, "rank order `percentile` in [0, 1] (0=erosion, 0.5=median, 1=dilation)")
 	fs.Float64Var(&threshold, "threshold", 0.0, "despeckle RGB difference `threshold` in [0, 1] (>0 replaces only outlier fireflies)")
@@ -52,7 +52,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmedian requires -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texmedian requires -out for the output file")
+			return clikit.Usagef("texmedian requires -o for the output file")
 		}
 		if radius < 1 || radius > 16 {
 			return clikit.Usagef("-radius must be between 1 and 16, got %d", radius)

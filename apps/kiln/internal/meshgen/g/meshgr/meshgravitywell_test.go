@@ -213,7 +213,7 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCore,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgravitywell core exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gravitywell core exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrwResult
@@ -244,7 +244,7 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "gravitywell", "-style", "lift", "-o", outLift}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgravitywell lift exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gravitywell lift exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=lift") {
 		t.Fatalf("expected human summary with style=lift, got %q", stdout.String())

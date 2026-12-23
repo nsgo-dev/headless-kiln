@@ -109,7 +109,7 @@ func mextsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mextsDefaultStyle, "exit sign `style`: american, runningman, or scifi")
 	fs.StringVar(&mount, "mount", mextsDefaultMount, "mounting hardware `type`: ceiling, wall, or chain")
 	fs.StringVar(&arrow, "arrow", mextsDefaultArrow, "directional chevron `arrow`: none, left, right, or both")
@@ -124,11 +124,11 @@ func mextsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshexitsign takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh exitsign takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshexitsign needs -out <output.glb>")
+			return clikit.Usagef("gen mesh exitsign needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1253,7 +1253,7 @@ func mextsBuildScene(opts mextsOptions) (*scenemodel.Built, mextsReport, error) 
 	case mextsStyleSciFi:
 		mextsBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mextsReport{}, fmt.Errorf("meshexitsign: unsupported style %q", opts.Style)
+		return nil, mextsReport{}, fmt.Errorf("gen mesh exitsign: unsupported style %q", opts.Style)
 	}
 
 	mextsNormalizeAndScale(mats, opts.Width, opts.Depth, opts.Height)
@@ -1405,7 +1405,7 @@ func mextsBuildScene(opts mextsOptions) (*scenemodel.Built, mextsReport, error) 
 	nodeName := "exitsign_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mextsReport{}, fmt.Errorf("meshexitsign: build scene graph: %w", err)
+		return nil, mextsReport{}, fmt.Errorf("gen mesh exitsign: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1482,13 +1482,13 @@ func mextsWriteGLB(outPath string, opts mextsOptions) (mextsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mextsReport{}, fmt.Errorf("meshexitsign: export glb: %w", err)
+		return mextsReport{}, fmt.Errorf("gen mesh exitsign: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mextsReport{}, fmt.Errorf("meshexitsign: mkdir: %w", err)
+		return mextsReport{}, fmt.Errorf("gen mesh exitsign: mkdir: %w", err)
 	}
 	if err := mextsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mextsReport{}, fmt.Errorf("meshexitsign: write %s: %w", outPath, err)
+		return mextsReport{}, fmt.Errorf("gen mesh exitsign: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

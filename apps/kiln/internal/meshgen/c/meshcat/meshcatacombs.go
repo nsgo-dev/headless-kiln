@@ -100,7 +100,7 @@ func mctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output `.glb` file (required)")
+	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
 	fs.StringVar(&preset, "preset", mctcDefaultPreset, "catacombs `preset`: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed")
 	fs.Float64Var(&scale, "scale", mctcDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&bays, "bays", mctcDefaultBays, "number of repeating tunnel or wall `bays` (1..5)")
@@ -113,14 +113,14 @@ func mctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcatacombs takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh catacombs takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcatacombs needs -out <output.glb>")
+			return clikit.Usagef("gen mesh catacombs needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1478,7 +1478,7 @@ func mctcBuild(opts mctcOptions) (*scenemodel.Built, mctcReport, error) {
 	case mctcPresetCollapsed:
 		mctcBuildCollapsed(opts, rng, bufs)
 	default:
-		return nil, mctcReport{}, fmt.Errorf("meshcatacombs: unknown preset %q", opts.Preset)
+		return nil, mctcReport{}, fmt.Errorf("gen mesh catacombs: unknown preset %q", opts.Preset)
 	}
 
 	pal := mctcFinishPalette(opts.Finish)
@@ -1559,7 +1559,7 @@ func mctcBuild(opts mctcOptions) (*scenemodel.Built, mctcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("catacombs")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctcReport{}, fmt.Errorf("meshcatacombs: build scene graph: %w", err)
+		return nil, mctcReport{}, fmt.Errorf("gen mesh catacombs: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1656,7 +1656,7 @@ func mctcWriteFileAtomic(path string, data []byte) error {
 
 func mctcWriteGLB(outPath string, opts mctcOptions) (mctcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mctcReport{}, errors.New("meshcatacombs: output path is required")
+		return mctcReport{}, errors.New("gen mesh catacombs: output path is required")
 	}
 	built, rep, err := mctcBuild(opts)
 	if err != nil {
@@ -1664,13 +1664,13 @@ func mctcWriteGLB(outPath string, opts mctcOptions) (mctcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctcReport{}, fmt.Errorf("meshcatacombs: export glb: %w", err)
+		return mctcReport{}, fmt.Errorf("gen mesh catacombs: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctcReport{}, fmt.Errorf("meshcatacombs: mkdir: %w", err)
+		return mctcReport{}, fmt.Errorf("gen mesh catacombs: mkdir: %w", err)
 	}
 	if err := mctcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctcReport{}, fmt.Errorf("meshcatacombs: write %s: %w", outPath, err)
+		return mctcReport{}, fmt.Errorf("gen mesh catacombs: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -207,7 +207,7 @@ func TestMeshBarricadeWallDeterminism(t *testing.T) {
 			"-lit=true",
 			"-material", "weathered",
 			"-seed", "123",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -253,9 +253,9 @@ func TestMeshBarricadeWallCLIOperations(t *testing.T) {
 		"-material", "tactical",
 		"-seed", "9",
 		"-json",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarricadewall scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh barricadewall scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrcwResult
@@ -296,9 +296,9 @@ func TestMeshBarricadeWallCLIOperations(t *testing.T) {
 		"-struts=false",
 		"-lit=false",
 		"-material", "military",
-		"-out", outSandbag,
+		"-o", outSandbag,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarricadewall sandbag exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh barricadewall sandbag exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSandbag) ||
 		!strings.Contains(stdout.String(), "style=sandbag") ||
@@ -322,18 +322,18 @@ func TestMeshBarricadeWallCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "barricadewall"},
-		{"gen", "mesh", "barricadewall", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-width", "20", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-depth", "0.1", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-depth", "10", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-height", "0.2", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-height", "12", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-damage", "-0.1", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-damage", "1.5", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-toprail", "spikes", "-out", outPath},
-		{"gen", "mesh", "barricadewall", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-depth", "10", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-height", "12", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-damage", "-0.1", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-toprail", "spikes", "-o", outPath},
+		{"gen", "mesh", "barricadewall", "-material", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

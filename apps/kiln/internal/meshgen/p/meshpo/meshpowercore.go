@@ -99,11 +99,11 @@ func mpwcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpowercore takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh powercore takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpowercore needs -o <output.glb>")
+			return clikit.Usagef("gen mesh powercore needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -458,7 +458,7 @@ func mpwcBuild(opts mpwcOptions) (*scenemodel.Built, mpwcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("powercore")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpwcReport{}, fmt.Errorf("meshpowercore: build scene graph: %w", err)
+		return nil, mpwcReport{}, fmt.Errorf("gen mesh powercore: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -532,13 +532,13 @@ func mpwcWriteGLB(outPath string, opts mpwcOptions) (mpwcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpwcReport{}, fmt.Errorf("meshpowercore: export glb: %w", err)
+		return mpwcReport{}, fmt.Errorf("gen mesh powercore: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpwcReport{}, fmt.Errorf("meshpowercore: mkdir: %w", err)
+		return mpwcReport{}, fmt.Errorf("gen mesh powercore: mkdir: %w", err)
 	}
 	if err := mpwcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpwcReport{}, fmt.Errorf("meshpowercore: write %s: %w", outPath, err)
+		return mpwcReport{}, fmt.Errorf("gen mesh powercore: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

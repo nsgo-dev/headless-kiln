@@ -124,7 +124,7 @@ func tmsbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmsbkDefaultStyle, "tree bark surface `style` ("+strings.Join(tmsbkStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmsbkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmsbkMinSize, tmsbkMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsbkDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tmsbkMinRepeat, tmsbkMaxRepeat))
@@ -135,11 +135,11 @@ func tmsbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmossybark takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex mossybark takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texmossybark requires -out <prefix>")
+			return clikit.Usagef("gen tex mossybark requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

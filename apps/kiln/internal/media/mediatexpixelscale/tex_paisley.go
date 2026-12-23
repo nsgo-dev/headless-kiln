@@ -76,7 +76,7 @@ func ParseTexPaisleyPreset(raw string) (TexPaisleyPreset, error) {
 	case TexPaisleyKashmir, TexPaisleyBandana, TexPaisleyBrocade, TexPaisleyIndigo, TexPaisleyPsychedelic:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texpaisley preset %q (want %s)", raw, strings.Join(ListTexPaisleyPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex paisley preset %q (want %s)", raw, strings.Join(ListTexPaisleyPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexPaisleyMode(raw string) (TexPaisleyMode, error) {
 	case TexPaisleyAlbedo, TexPaisleyNormal, TexPaisleyRoughness, TexPaisleyHeight, TexPaisleyAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texpaisley mode %q (want %s)", raw, strings.Join(ListTexPaisleyModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex paisley mode %q (want %s)", raw, strings.Join(ListTexPaisleyModes(), ", "))
 	}
 }
 

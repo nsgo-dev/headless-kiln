@@ -172,7 +172,7 @@ func TestMeshConsoleDeskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBridge,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconsoledesk bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh consoledesk bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnsdResult
@@ -210,7 +210,7 @@ func TestMeshConsoleDeskCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outSec,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconsoledesk security exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh consoledesk security exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSec) || !strings.Contains(stdout.String(), "style=security") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

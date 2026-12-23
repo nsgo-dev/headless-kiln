@@ -23,7 +23,7 @@ func TestTexCarbonWeaveCLIAndStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "carbonweave",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -109,7 +109,7 @@ func TestTexCarbonWeaveCLIAndStyles(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "carbonweave",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "twill",
 		"-size", "32",
 		"-repeat", "2",
@@ -160,9 +160,9 @@ func TestTexCarbonWeaveSeamlessAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b")
 	outC := filepath.Join(dir, "c")
 
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-out", outA, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-out", outB, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-out", outC, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "100"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-o", outA, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-o", outB, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonweave", "-o", outC, "-style", "forged", "-size", "64", "-repeat", "4", "-seed", "100"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		aBytes, err := os.ReadFile(outA + suffix)
@@ -225,15 +225,15 @@ func TestTexCarbonWeaveCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "carbonweave"},
-		{"gen", "tex", "carbonweave", "extra-arg", "-out", outPrefix},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-style", "unknown"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-size", "8"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-size", "8192"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-repeat", "0"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-repeat", "128"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-tint", "magenta-invalid"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-wear", "-0.1"},
-		{"gen", "tex", "carbonweave", "-out", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "carbonweave", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-size", "8"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-size", "8192"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-repeat", "0"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-repeat", "128"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-tint", "magenta-invalid"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "carbonweave", "-o", outPrefix, "-wear", "1.5"},
 	}
 
 	for _, args := range cases {

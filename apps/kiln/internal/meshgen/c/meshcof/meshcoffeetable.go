@@ -87,7 +87,7 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcfftDefaultStyle, "coffee table `style`: modern, rustic, or kotatsu")
 	fs.StringVar(&material, "material", "", "hardwood `material` preset: walnut, oak, cherry, cedar, or ebony (default depends on style)")
 	fs.Float64Var(&width, "width", 0, "table `width` in meters (0 uses style default)")
@@ -101,11 +101,11 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcoffeetable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh coffeetable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcoffeetable needs -out <output.glb>")
+			return clikit.Usagef("gen mesh coffeetable needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -199,7 +199,7 @@ func mcfftNormalizeOptions(opts mcfftOptions) (mcfftNormalizedOpts, error) {
 	switch style {
 	case "modern", "rustic", "kotatsu":
 	default:
-		return mcfftNormalizedOpts{}, fmt.Errorf("meshcoffeetable: unsupported style %q", opts.Style)
+		return mcfftNormalizedOpts{}, fmt.Errorf("gen mesh coffeetable: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defMat := mcfftStyleDefaults(style)
@@ -211,17 +211,17 @@ func mcfftNormalizeOptions(opts mcfftOptions) (mcfftNormalizedOpts, error) {
 	switch mat {
 	case "walnut", "oak", "cherry", "cedar", "ebony":
 	default:
-		return mcfftNormalizedOpts{}, fmt.Errorf("meshcoffeetable: unsupported material %q", opts.Material)
+		return mcfftNormalizedOpts{}, fmt.Errorf("gen mesh coffeetable: unsupported material %q", opts.Material)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return mcfftNormalizedOpts{}, fmt.Errorf("meshcoffeetable: width must be finite and >= 0, got %v", opts.Width)
+		return mcfftNormalizedOpts{}, fmt.Errorf("gen mesh coffeetable: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return mcfftNormalizedOpts{}, fmt.Errorf("meshcoffeetable: depth must be finite and >= 0, got %v", opts.Depth)
+		return mcfftNormalizedOpts{}, fmt.Errorf("gen mesh coffeetable: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return mcfftNormalizedOpts{}, fmt.Errorf("meshcoffeetable: height must be finite and >= 0, got %v", opts.Height)
+		return mcfftNormalizedOpts{}, fmt.Errorf("gen mesh coffeetable: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	w, d, h := opts.Width, opts.Depth, opts.Height
@@ -458,7 +458,7 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("coffeetable")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcfftReport{}, fmt.Errorf("meshcoffeetable: build scene graph: %w", err)
+		return nil, mcfftReport{}, fmt.Errorf("gen mesh coffeetable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -532,7 +532,7 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 
 func mcfftWriteGLB(outPath string, opts mcfftOptions) (mcfftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcfftReport{}, errors.New("meshcoffeetable: output path is required")
+		return mcfftReport{}, errors.New("gen mesh coffeetable: output path is required")
 	}
 
 	built, rep, err := mcfftBuild(opts)
@@ -542,14 +542,14 @@ func mcfftWriteGLB(outPath string, opts mcfftOptions) (mcfftReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcfftReport{}, fmt.Errorf("meshcoffeetable: export glb: %w", err)
+		return mcfftReport{}, fmt.Errorf("gen mesh coffeetable: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcfftReport{}, fmt.Errorf("meshcoffeetable: mkdir: %w", err)
+		return mcfftReport{}, fmt.Errorf("gen mesh coffeetable: mkdir: %w", err)
 	}
 	if err := mcfftWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcfftReport{}, fmt.Errorf("meshcoffeetable: write %s: %w", outPath, err)
+		return mcfftReport{}, fmt.Errorf("gen mesh coffeetable: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

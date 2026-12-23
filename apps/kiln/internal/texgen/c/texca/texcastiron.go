@@ -98,7 +98,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "seasoned", "cast iron surface `style` ("+strings.Join(tcstiStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcstiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcstiMinSize, tcstiMaxSize))
 	fs.IntVar(&repeat, "repeat", tcstiDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcstiMinRepeat, tcstiMaxRepeat))
@@ -109,11 +109,11 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcastiron takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex castiron takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcastiron requires -out <dir>")
+			return clikit.Usagef("gen tex castiron requires -o <dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

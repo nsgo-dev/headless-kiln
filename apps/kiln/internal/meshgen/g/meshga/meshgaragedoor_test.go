@@ -39,7 +39,7 @@ func TestMeshGarageDoorStylesAndValidity(t *testing.T) {
 				"-material", "default",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -149,7 +149,7 @@ func TestMeshGarageDoorDeterminismAndVariations(t *testing.T) {
 			"-height", "3.2",
 			"-open", "0.4",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("glazed run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -254,17 +254,17 @@ func TestMeshGarageDoorUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "garagedoor"},
-		{"gen", "mesh", "garagedoor", "extra.glb", "-out", out},
-		{"gen", "mesh", "garagedoor", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "garagedoor", "-material", "titanium", "-out", out},
-		{"gen", "mesh", "garagedoor", "-width", "1.0", "-out", out},
-		{"gen", "mesh", "garagedoor", "-width", "12.0", "-out", out},
-		{"gen", "mesh", "garagedoor", "-depth", "0.10", "-out", out},
-		{"gen", "mesh", "garagedoor", "-depth", "5.0", "-out", out},
-		{"gen", "mesh", "garagedoor", "-height", "1.0", "-out", out},
-		{"gen", "mesh", "garagedoor", "-height", "9.0", "-out", out},
-		{"gen", "mesh", "garagedoor", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "garagedoor", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "garagedoor", "extra.glb", "-o", out},
+		{"gen", "mesh", "garagedoor", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "garagedoor", "-material", "titanium", "-o", out},
+		{"gen", "mesh", "garagedoor", "-width", "1.0", "-o", out},
+		{"gen", "mesh", "garagedoor", "-width", "12.0", "-o", out},
+		{"gen", "mesh", "garagedoor", "-depth", "0.10", "-o", out},
+		{"gen", "mesh", "garagedoor", "-depth", "5.0", "-o", out},
+		{"gen", "mesh", "garagedoor", "-height", "1.0", "-o", out},
+		{"gen", "mesh", "garagedoor", "-height", "9.0", "-o", out},
+		{"gen", "mesh", "garagedoor", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "garagedoor", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

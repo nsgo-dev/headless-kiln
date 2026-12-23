@@ -166,29 +166,29 @@ func mmslNormalizeOptions(opts MeshMausoleumOptions) (mmslNormalizedOpts, error)
 	switch preset {
 	case "classical", "gothic", "egyptian", "rotunda", "ruined":
 	default:
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: unsupported preset %q (want classical, gothic, egyptian, rotunda, or ruined)", opts.Preset)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: unsupported preset %q (want classical, gothic, egyptian, rotunda, or ruined)", opts.Preset)
 	}
 
 	if !mmslIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: width must be finite and > 0, got %v", opts.Width)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmslIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: depth must be finite and > 0, got %v", opts.Depth)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mmslIsFinite(opts.Height) || opts.Height <= 0 {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: height must be finite and > 0, got %v", opts.Height)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Steps < mmslMinSteps || opts.Steps > mmslMaxSteps {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: steps must be in [%d, %d], got %d", mmslMinSteps, mmslMaxSteps, opts.Steps)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: steps must be in [%d, %d], got %d", mmslMinSteps, mmslMaxSteps, opts.Steps)
 	}
 	if opts.Columns < mmslMinColumns || opts.Columns > mmslMaxColumns {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: columns must be in [%d, %d], got %d", mmslMinColumns, mmslMaxColumns, opts.Columns)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: columns must be in [%d, %d], got %d", mmslMinColumns, mmslMaxColumns, opts.Columns)
 	}
 	if !mmslIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: door-open must be in [0, 1], got %v", opts.DoorOpen)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: door-open must be in [0, 1], got %v", opts.DoorOpen)
 	}
 	if opts.Segments < mmslMinSegments || opts.Segments > mmslMaxSegments {
-		return mmslNormalizedOpts{}, fmt.Errorf("meshmausoleum: segments must be in [%d, %d], got %d", mmslMinSegments, mmslMaxSegments, opts.Segments)
+		return mmslNormalizedOpts{}, fmt.Errorf("gen mesh mausoleum: segments must be in [%d, %d], got %d", mmslMinSegments, mmslMaxSegments, opts.Segments)
 	}
 
 	pal := mmslPresetPalette(preset)
@@ -199,7 +199,7 @@ func mmslNormalizeOptions(opts MeshMausoleumOptions) (mmslNormalizedOpts, error)
 		}
 		c, err := mmslParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshmausoleum: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh mausoleum: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -396,7 +396,7 @@ func BuildMeshMausoleum(opts MeshMausoleumOptions) (*scenemodel.Built, MeshMauso
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mausoleum")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMausoleumReport{}, fmt.Errorf("meshmausoleum: build scene graph: %w", err)
+		return nil, MeshMausoleumReport{}, fmt.Errorf("gen mesh mausoleum: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -467,7 +467,7 @@ func BuildMeshMausoleum(opts MeshMausoleumOptions) (*scenemodel.Built, MeshMauso
 // WriteMeshMausoleumGLB generates a procedural mausoleum landmark and writes it atomically to outPath.
 func WriteMeshMausoleumGLB(outPath string, opts MeshMausoleumOptions) (MeshMausoleumReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMausoleumReport{}, errors.New("meshmausoleum: output path is required")
+		return MeshMausoleumReport{}, errors.New("gen mesh mausoleum: output path is required")
 	}
 
 	built, rep, err := BuildMeshMausoleum(opts)
@@ -477,14 +477,14 @@ func WriteMeshMausoleumGLB(outPath string, opts MeshMausoleumOptions) (MeshMauso
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMausoleumReport{}, fmt.Errorf("meshmausoleum: export glb: %w", err)
+		return MeshMausoleumReport{}, fmt.Errorf("gen mesh mausoleum: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMausoleumReport{}, fmt.Errorf("meshmausoleum: mkdir: %w", err)
+		return MeshMausoleumReport{}, fmt.Errorf("gen mesh mausoleum: mkdir: %w", err)
 	}
 	if err := mmslWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMausoleumReport{}, fmt.Errorf("meshmausoleum: write %s: %w", outPath, err)
+		return MeshMausoleumReport{}, fmt.Errorf("gen mesh mausoleum: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

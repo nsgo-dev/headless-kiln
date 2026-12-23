@@ -73,7 +73,7 @@ func ParseTexPaperMode(raw string) (TexPaperMode, error) {
 	case TexPaperParchment, TexPaperCardboard, TexPaperCrumpled, TexPaperWashi, TexPaperLedger:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texpaper mode %q (want %s)", raw, strings.Join(ListTexPaperModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex paper mode %q (want %s)", raw, strings.Join(ListTexPaperModes(), ", "))
 	}
 }
 
@@ -101,7 +101,7 @@ func ParseTexPaperPreset(raw string) (TexPaperPreset, error) {
 		TexPaperPresetRiceWhite:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texpaper preset %q (want %s)", raw, strings.Join(ListTexPaperPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex paper preset %q (want %s)", raw, strings.Join(ListTexPaperPresets(), ", "))
 	}
 }
 

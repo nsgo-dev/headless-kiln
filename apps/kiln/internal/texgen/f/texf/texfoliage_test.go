@@ -26,7 +26,7 @@ func TestTexFoliageCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfoliage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex foliage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tflgResult
@@ -63,7 +63,7 @@ func TestTexFoliageCLIOperations(t *testing.T) {
 		"-alpha-mask",
 		"-o", maskOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfoliage text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex foliage text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), maskOut) || !strings.Contains(stdout.String(), "type=fern") || !strings.Contains(stdout.String(), "alphaMask=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

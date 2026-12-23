@@ -35,7 +35,7 @@ func TestMeshFireHydrantStylesAndValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -146,7 +146,7 @@ func TestMeshFireHydrantDeterminismAndVariations(t *testing.T) {
 			"-material", "weathered",
 			"-bollards",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("american run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -225,11 +225,11 @@ func TestMeshFireHydrantUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "firehydrant"}},
-		{"positional_arg", []string{"gen", "mesh", "firehydrant", "-out", out, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "firehydrant", "-out", out, "-style", "roman"}},
-		{"bad_material", []string{"gen", "mesh", "firehydrant", "-out", out, "-material", "neon"}},
-		{"height_too_low", []string{"gen", "mesh", "firehydrant", "-out", out, "-height", "0.10"}},
-		{"radius_too_high", []string{"gen", "mesh", "firehydrant", "-out", out, "-radius", "1.50"}},
+		{"positional_arg", []string{"gen", "mesh", "firehydrant", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "firehydrant", "-o", out, "-style", "roman"}},
+		{"bad_material", []string{"gen", "mesh", "firehydrant", "-o", out, "-material", "neon"}},
+		{"height_too_low", []string{"gen", "mesh", "firehydrant", "-o", out, "-height", "0.10"}},
+		{"radius_too_high", []string{"gen", "mesh", "firehydrant", "-o", out, "-radius", "1.50"}},
 	}
 
 	for _, tc := range cases {

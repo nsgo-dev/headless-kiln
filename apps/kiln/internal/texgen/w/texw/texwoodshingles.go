@@ -104,7 +104,7 @@ func twdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", twdshDefaultStyle, "wood shingle roofing `style` ("+strings.Join(twdshStyles, ", ")+")")
 	fs.IntVar(&size, "size", twdshDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", twdshMinSize, twdshMaxSize))
 	fs.IntVar(&repeat, "repeat", twdshDefaultRepeat, fmt.Sprintf("periodic course `repeat` count per tile (%d..%d)", twdshMinRepeat, twdshMaxRepeat))
@@ -115,11 +115,11 @@ func twdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwoodshingles takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex woodshingles takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texwoodshingles requires -out <dir>")
+			return clikit.Usagef("gen tex woodshingles requires -o <dir>")
 		}
 
 		style, err := twdshParseStyle(styleStr)

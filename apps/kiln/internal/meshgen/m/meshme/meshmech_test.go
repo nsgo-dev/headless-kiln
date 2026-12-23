@@ -36,7 +36,7 @@ func TestMeshMechCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAssault,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmech assault exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mech assault exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmchResult
@@ -74,7 +74,7 @@ func TestMeshMechCLIOperations(t *testing.T) {
 		"-torso-yaw", "-30",
 		"-o", outSpider,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmech spider exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mech spider exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpider) || !strings.Contains(stdout.String(), "preset=spider") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

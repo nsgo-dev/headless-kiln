@@ -70,7 +70,7 @@ func ParseTexScalesPattern(raw string) (TexScalesPattern, error) {
 	case TexScalesDragon, TexScalesFish, TexScalesShingles, TexScalesArmor:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texscales pattern %q (want %s)", raw, strings.Join(ListTexScalesPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex scales pattern %q (want %s)", raw, strings.Join(ListTexScalesPatterns(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexScalesPreset(raw string) (TexScalesPreset, error) {
 		TexScalesSlateRoof, TexScalesCedarShingle, TexScalesSteelLamellar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texscales preset %q (want %s)", raw, strings.Join(ListTexScalesPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex scales preset %q (want %s)", raw, strings.Join(ListTexScalesPresets(), ", "))
 	}
 }
 

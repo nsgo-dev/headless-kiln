@@ -96,11 +96,11 @@ func mmhdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmechhead takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mechhead takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmechhead needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mechhead needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1080,7 +1080,7 @@ func mmhdBuild(opts mmhdOptions) (*scenemodel.Built, mmhdReport, error) {
 	case "titan":
 		mmhdBuildTitan(mats, opts.segments, rng)
 	default:
-		return nil, mmhdReport{}, fmt.Errorf("meshmechhead: unsupported style %q", opts.style)
+		return nil, mmhdReport{}, fmt.Errorf("gen mesh mechhead: unsupported style %q", opts.style)
 	}
 
 	mmhdFitAndGround(mats.all(), opts.width, opts.height, opts.depth)
@@ -1180,7 +1180,7 @@ func mmhdBuild(opts mmhdOptions) (*scenemodel.Built, mmhdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mechhead")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmhdReport{}, fmt.Errorf("meshmechhead: build scene graph: %w", err)
+		return nil, mmhdReport{}, fmt.Errorf("gen mesh mechhead: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1258,7 +1258,7 @@ func mmhdCleanVec3(v [3]float64) [3]float64 {
 
 func mmhdWriteGLB(outPath string, opts mmhdOptions) (mmhdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmhdReport{}, errors.New("meshmechhead: output path is required")
+		return mmhdReport{}, errors.New("gen mesh mechhead: output path is required")
 	}
 
 	built, rep, err := mmhdBuild(opts)
@@ -1268,14 +1268,14 @@ func mmhdWriteGLB(outPath string, opts mmhdOptions) (mmhdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmhdReport{}, fmt.Errorf("meshmechhead: export glb: %w", err)
+		return mmhdReport{}, fmt.Errorf("gen mesh mechhead: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmhdReport{}, fmt.Errorf("meshmechhead: mkdir: %w", err)
+		return mmhdReport{}, fmt.Errorf("gen mesh mechhead: mkdir: %w", err)
 	}
 	if err := mmhdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmhdReport{}, fmt.Errorf("meshmechhead: write %s: %w", outPath, err)
+		return mmhdReport{}, fmt.Errorf("gen mesh mechhead: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -98,11 +98,11 @@ func mtgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshturretgun takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh turretgun takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshturretgun needs -o <output.glb>")
+			return clikit.Usagef("gen mesh turretgun needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -170,7 +170,7 @@ func mtgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mtgnWriteGLB(outPath string, opts mtgnOptions) (mtgnResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtgnResult{}, errors.New("meshturretgun: output path is required")
+		return mtgnResult{}, errors.New("gen mesh turretgun: output path is required")
 	}
 
 	built, rep, err := mtgnBuildScene(opts)
@@ -180,14 +180,14 @@ func mtgnWriteGLB(outPath string, opts mtgnOptions) (mtgnResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtgnResult{}, fmt.Errorf("meshturretgun: export glb: %w", err)
+		return mtgnResult{}, fmt.Errorf("gen mesh turretgun: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtgnResult{}, fmt.Errorf("meshturretgun: mkdir: %w", err)
+		return mtgnResult{}, fmt.Errorf("gen mesh turretgun: mkdir: %w", err)
 	}
 	if err := mtgnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtgnResult{}, fmt.Errorf("meshturretgun: write %s: %w", outPath, err)
+		return mtgnResult{}, fmt.Errorf("gen mesh turretgun: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -315,7 +315,7 @@ func mtgnBuildScene(opts mtgnOptions) (*scenemodel.Built, mtgnResult, error) {
 	case mtgnStylePlasma:
 		mtgnBuildPlasma(ms, opts, rng)
 	default:
-		return nil, mtgnResult{}, fmt.Errorf("meshturretgun: unsupported style %q", opts.style)
+		return nil, mtgnResult{}, fmt.Errorf("gen mesh turretgun: unsupported style %q", opts.style)
 	}
 
 	// Ground the entire turret cleanly on y = 0.
@@ -421,7 +421,7 @@ func mtgnBuildScene(opts mtgnOptions) (*scenemodel.Built, mtgnResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("turretgun")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtgnResult{}, fmt.Errorf("meshturretgun: build scene graph: %w", err)
+		return nil, mtgnResult{}, fmt.Errorf("gen mesh turretgun: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

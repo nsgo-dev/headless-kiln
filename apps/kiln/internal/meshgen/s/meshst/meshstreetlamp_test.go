@@ -37,10 +37,10 @@ func TestMeshStreetLampAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshstreetlamp %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh streetlamp %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
 			}
 
 			var doc mstlResult
@@ -191,7 +191,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 			"-finish", "cyber",
 			"-scale", "1.25",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("cyber run failed (exit %d): %s", code, stderr.String())
@@ -223,7 +223,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 			"-finish", fin,
 			"-arms", "2",
 			"-banner",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed (exit %d): %s", fin, code, stderr.String())
 		}
@@ -239,14 +239,14 @@ func TestMeshStreetLampUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "streetlamp"}},
-		{"bad ext", []string{"gen", "mesh", "streetlamp", "-out", filepath.Join(dir, "lamp.obj")}},
-		{"positional arg", []string{"gen", "mesh", "streetlamp", "extra", "-out", outPath}},
-		{"bad preset", []string{"gen", "mesh", "streetlamp", "-preset", "medieval", "-out", outPath}},
-		{"bad finish", []string{"gen", "mesh", "streetlamp", "-finish", "gold", "-out", outPath}},
-		{"scale too low", []string{"gen", "mesh", "streetlamp", "-scale", "0.05", "-out", outPath}},
-		{"scale too high", []string{"gen", "mesh", "streetlamp", "-scale", "12", "-out", outPath}},
-		{"arms zero", []string{"gen", "mesh", "streetlamp", "-arms", "0", "-out", outPath}},
-		{"arms three", []string{"gen", "mesh", "streetlamp", "-arms", "3", "-out", outPath}},
+		{"bad ext", []string{"gen", "mesh", "streetlamp", "-o", filepath.Join(dir, "lamp.obj")}},
+		{"positional arg", []string{"gen", "mesh", "streetlamp", "extra", "-o", outPath}},
+		{"bad preset", []string{"gen", "mesh", "streetlamp", "-preset", "medieval", "-o", outPath}},
+		{"bad finish", []string{"gen", "mesh", "streetlamp", "-finish", "gold", "-o", outPath}},
+		{"scale too low", []string{"gen", "mesh", "streetlamp", "-scale", "0.05", "-o", outPath}},
+		{"scale too high", []string{"gen", "mesh", "streetlamp", "-scale", "12", "-o", outPath}},
+		{"arms zero", []string{"gen", "mesh", "streetlamp", "-arms", "0", "-o", outPath}},
+		{"arms three", []string{"gen", "mesh", "streetlamp", "-arms", "3", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

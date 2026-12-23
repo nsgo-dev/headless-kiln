@@ -97,11 +97,11 @@ func mabgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharchbridge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh archbridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharchbridge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh archbridge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1521,7 +1521,7 @@ func mabgBuild(opts mabgOptions) (*scenemodel.Built, mabgReport, error) {
 	case mabgStyleVenetian:
 		mabgBuildVenetian(&bufs, opts, rng)
 	default:
-		return nil, mabgReport{}, fmt.Errorf("mesharchbridge: unknown style %q", opts.Style)
+		return nil, mabgReport{}, fmt.Errorf("gen mesh archbridge: unknown style %q", opts.Style)
 	}
 
 	slots := mabgSlots(&bufs)
@@ -1655,7 +1655,7 @@ func mabgWriteGLB(outPath string, opts mabgOptions) (mabgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mabgReport{}, fmt.Errorf("mesharchbridge: export glb: %w", err)
+		return mabgReport{}, fmt.Errorf("gen mesh archbridge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mabgReport{}, err

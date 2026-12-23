@@ -28,7 +28,7 @@ func TestTexBorderCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texborder",
 		"-in", inPath,
-		"-out", outJSON,
+		"-o", outJSON,
 		"-style", "bevel",
 		"-rarity", "legendary",
 		"-thickness", "4",
@@ -71,7 +71,7 @@ func TestTexBorderCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texborder",
 		"-in", inPath,
-		"-out", outPlain,
+		"-o", outPlain,
 		"-style", "solid",
 		"-rarity", "epic",
 		"-color", "#ff0000",
@@ -102,14 +102,14 @@ func TestTexBorderCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texborder"},
 		{"texborder", "-in", inPath},
-		{"texborder", "-out", outPath},
-		{"texborder", "-in", inPath, "-out", outPath, "extra"},
-		{"texborder", "-in", inPath, "-out", outPath, "-style", "unknown"},
-		{"texborder", "-in", inPath, "-out", outPath, "-rarity", "unknown"},
-		{"texborder", "-in", inPath, "-out", outPath, "-color", "not-a-color"},
-		{"texborder", "-in", inPath, "-out", outPath, "-bg-color", "#123"},
-		{"texborder", "-in", inPath, "-out", outPath, "-thickness", "0"},
-		{"texborder", "-in", inPath, "-out", outPath, "-radius", "-1"},
+		{"texborder", "-o", outPath},
+		{"texborder", "-in", inPath, "-o", outPath, "extra"},
+		{"texborder", "-in", inPath, "-o", outPath, "-style", "unknown"},
+		{"texborder", "-in", inPath, "-o", outPath, "-rarity", "unknown"},
+		{"texborder", "-in", inPath, "-o", outPath, "-color", "not-a-color"},
+		{"texborder", "-in", inPath, "-o", outPath, "-bg-color", "#123"},
+		{"texborder", "-in", inPath, "-o", outPath, "-thickness", "0"},
+		{"texborder", "-in", inPath, "-o", outPath, "-radius", "-1"},
 	}
 
 	for _, args := range cases {

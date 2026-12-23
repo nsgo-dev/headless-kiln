@@ -60,10 +60,10 @@ func tbonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex bone takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texbone requires -o <output.png>")
+			return clikit.Usagef("gen tex bone requires -o <output.png>")
 		}
 
 		preset, err := mediaexr.ParseTexBonePreset(presetStr)

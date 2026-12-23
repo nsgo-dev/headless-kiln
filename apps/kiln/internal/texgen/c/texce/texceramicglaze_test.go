@@ -20,7 +20,7 @@ func TestTexCeramicGlazeCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "ceramicglaze",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -120,7 +120,7 @@ func TestTexCeramicGlazeTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "ceramicglaze",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "subway",
 		"-size", "32",
 		"-repeat", "2",
@@ -212,7 +212,7 @@ func TestTexCeramicGlazeWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "ceramicglaze",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "stoneware",
 		"-size", "32",
 		"-tint", "#39c",
@@ -287,16 +287,16 @@ func TestTexCeramicGlazeValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "ceramicglaze"}},
-		{"positional arg", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-style", "porcelain"}},
-		{"bad tint length", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-tint", "#12345"}},
-		{"bad tint hex", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-tint", "#ZZZZZZ"}},
-		{"size too small", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "ceramicglaze", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-style", "porcelain"}},
+		{"bad tint length", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-tint", "#12345"}},
+		{"bad tint hex", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-tint", "#ZZZZZZ"}},
+		{"size too small", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "ceramicglaze", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

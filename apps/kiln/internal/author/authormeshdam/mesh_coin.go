@@ -96,13 +96,13 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 	switch style {
 	case "pickup", "stack", "pile", "ancient", "credchip":
 	default:
-		return mcinNormalizedOpts{}, fmt.Errorf("meshcoin: unsupported style %q (want pickup, stack, pile, ancient, or credchip)", opts.Style)
+		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: unsupported style %q (want pickup, stack, pile, ancient, or credchip)", opts.Style)
 	}
 
 	defRadius, defMetal, defAccent := mcinStyleDefaults(style)
 
 	if !mcinIsFinite(opts.Radius) || opts.Radius < 0 {
-		return mcinNormalizedOpts{}, fmt.Errorf("meshcoin: radius must be finite and >= 0, got %v", opts.Radius)
+		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	radius := opts.Radius
 	if radius == 0 {
@@ -111,7 +111,7 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 
 	count := opts.Count
 	if count < mcinMinCount || count > mcinMaxCount {
-		return mcinNormalizedOpts{}, fmt.Errorf("meshcoin: count must be in [%d, %d], got %d", mcinMinCount, mcinMaxCount, count)
+		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: count must be in [%d, %d], got %d", mcinMinCount, mcinMaxCount, count)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -120,7 +120,7 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 	}
 	metalColor, err := mcinParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mcinNormalizedOpts{}, fmt.Errorf("meshcoin: metal-color: %w", err)
+		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: metal-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -129,7 +129,7 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 	}
 	accentColor, err := mcinParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mcinNormalizedOpts{}, fmt.Errorf("meshcoin: accent-color: %w", err)
+		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: accent-color: %w", err)
 	}
 
 	return mcinNormalizedOpts{
@@ -221,7 +221,7 @@ func BuildMeshCoin(opts MeshCoinOptions) (*scenemodel.Built, MeshCoinReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("coin")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCoinReport{}, fmt.Errorf("meshcoin: build scene graph: %w", err)
+		return nil, MeshCoinReport{}, fmt.Errorf("gen mesh coin: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -254,7 +254,7 @@ func BuildMeshCoin(opts MeshCoinOptions) (*scenemodel.Built, MeshCoinReport, err
 // WriteMeshCoinGLB generates a coin mesh and writes it atomically to outPath.
 func WriteMeshCoinGLB(outPath string, opts MeshCoinOptions) (MeshCoinReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCoinReport{}, errors.New("meshcoin: output path is required")
+		return MeshCoinReport{}, errors.New("gen mesh coin: output path is required")
 	}
 
 	built, rep, err := BuildMeshCoin(opts)
@@ -264,14 +264,14 @@ func WriteMeshCoinGLB(outPath string, opts MeshCoinOptions) (MeshCoinReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCoinReport{}, fmt.Errorf("meshcoin: export glb: %w", err)
+		return MeshCoinReport{}, fmt.Errorf("gen mesh coin: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCoinReport{}, fmt.Errorf("meshcoin: mkdir: %w", err)
+		return MeshCoinReport{}, fmt.Errorf("gen mesh coin: mkdir: %w", err)
 	}
 	if err := mcinWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCoinReport{}, fmt.Errorf("meshcoin: write %s: %w", outPath, err)
+		return MeshCoinReport{}, fmt.Errorf("gen mesh coin: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

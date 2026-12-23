@@ -127,19 +127,19 @@ func mbokCleanZero(v float64) float64 {
 func mbokParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshbook: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh book: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshbook: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh book: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshbook: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh book: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshbook: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh book: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -162,20 +162,20 @@ func mbokResolveOptions(opts MeshBookOptions) (mbokResolvedOpts, error) {
 	switch style {
 	case "tome", "open", "grimoire", "stack", "scroll":
 	default:
-		return mbokResolvedOpts{}, fmt.Errorf("meshbook: unknown style %q (want tome, open, grimoire, stack, or scroll)", opts.Style)
+		return mbokResolvedOpts{}, fmt.Errorf("gen mesh book: unknown style %q (want tome, open, grimoire, stack, or scroll)", opts.Style)
 	}
 
 	if !mbokIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbokResolvedOpts{}, fmt.Errorf("meshbook: width must be finite and > 0, got %v", opts.Width)
+		return mbokResolvedOpts{}, fmt.Errorf("gen mesh book: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mbokIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbokResolvedOpts{}, fmt.Errorf("meshbook: height must be finite and > 0, got %v", opts.Height)
+		return mbokResolvedOpts{}, fmt.Errorf("gen mesh book: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbokIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mbokResolvedOpts{}, fmt.Errorf("meshbook: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mbokResolvedOpts{}, fmt.Errorf("gen mesh book: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if opts.Count < mbokMinCount || opts.Count > mbokMaxCount {
-		return mbokResolvedOpts{}, fmt.Errorf("meshbook: count must be between %d and %d, got %d", mbokMinCount, mbokMaxCount, opts.Count)
+		return mbokResolvedOpts{}, fmt.Errorf("gen mesh book: count must be between %d and %d, got %d", mbokMinCount, mbokMaxCount, opts.Count)
 	}
 
 	coverHex := strings.TrimSpace(opts.CoverColor)
@@ -1254,7 +1254,7 @@ func BuildMeshBook(opts MeshBookOptions) (*scenemodel.Built, MeshBookReport, err
 func WriteMeshBookGLB(outPath string, opts MeshBookOptions) (MeshBookReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBookReport{}, fmt.Errorf("meshbook: output path is required")
+		return MeshBookReport{}, fmt.Errorf("gen mesh book: output path is required")
 	}
 	built, report, err := BuildMeshBook(opts)
 	if err != nil {
@@ -1262,7 +1262,7 @@ func WriteMeshBookGLB(outPath string, opts MeshBookOptions) (MeshBookReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBookReport{}, fmt.Errorf("meshbook: export glb: %w", err)
+		return MeshBookReport{}, fmt.Errorf("gen mesh book: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBookReport{}, err

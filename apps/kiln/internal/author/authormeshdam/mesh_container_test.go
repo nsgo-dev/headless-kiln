@@ -267,8 +267,8 @@ func TestMeshContainerValidationErrors(t *testing.T) {
 			if err == nil {
 				t.Fatalf("%s: expected error, got nil", tc.name)
 			}
-			if !strings.HasPrefix(err.Error(), "meshcontainer:") {
-				t.Fatalf("%s: expected meshcontainer: prefix, got %q", tc.name, err.Error())
+			if !strings.HasPrefix(err.Error(), "gen mesh container:") {
+				t.Fatalf("%s: expected gen mesh container: prefix, got %q", tc.name, err.Error())
 			}
 		})
 	}

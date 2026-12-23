@@ -100,7 +100,7 @@ func martgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "artillery `style`: howitzer, wwii, or railgun")
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 1.2..8.0)")
 	fs.Float64Var(&length, "length", defaults.Length, "target overall `length` in meters (0 uses style default; 2.5..16.0)")
@@ -112,11 +112,11 @@ func martgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshartillerygun takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh artillerygun takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshartillerygun needs -out <output.glb>")
+			return clikit.Usagef("gen mesh artillerygun needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -301,19 +301,19 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	switch style {
 	case "howitzer", "wwii", "railgun":
 	default:
-		return nil, martgReport{}, fmt.Errorf("meshartillerygun: unknown style %q", opts.Style)
+		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, martgReport{}, errors.New("meshartillerygun: width must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh artillerygun: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length < 0 {
-		return nil, martgReport{}, errors.New("meshartillerygun: length must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh artillerygun: length must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, martgReport{}, errors.New("meshartillerygun: height must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh artillerygun: height must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Elev) || math.IsInf(opts.Elev, 0) || opts.Elev < -5.0 || opts.Elev > 70.0 {
-		return nil, martgReport{}, fmt.Errorf("meshartillerygun: elev must be in [-5, 70], got %v", opts.Elev)
+		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: elev must be in [-5, 70], got %v", opts.Elev)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -323,7 +323,7 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	switch matPreset {
 	case "olive", "desert", "german_gray", "winter", "scifi_dark", "scifi_white":
 	default:
-		return nil, martgReport{}, fmt.Errorf("meshartillerygun: unknown material preset %q", opts.Material)
+		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: unknown material preset %q", opts.Material)
 	}
 
 	rng := martgNewRNG(opts.Seed)
@@ -496,7 +496,7 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	nodeName := "artillery_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, martgReport{}, fmt.Errorf("meshartillerygun: build scene graph: %w", err)
+		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -551,14 +551,14 @@ func martgWriteGLB(outPath string, opts martgOptions) (martgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return martgReport{}, fmt.Errorf("meshartillerygun: export glb: %w", err)
+		return martgReport{}, fmt.Errorf("gen mesh artillerygun: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return martgReport{}, fmt.Errorf("meshartillerygun: mkdir: %w", err)
+		return martgReport{}, fmt.Errorf("gen mesh artillerygun: mkdir: %w", err)
 	}
 	if err := martgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return martgReport{}, fmt.Errorf("meshartillerygun: write %s: %w", outPath, err)
+		return martgReport{}, fmt.Errorf("gen mesh artillerygun: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

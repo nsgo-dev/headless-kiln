@@ -75,7 +75,7 @@ func mamoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mamoDefaultPreset, "ammo box `preset`: can, crate, open, belted, scifi, or stack")
 	fs.Float64Var(&scale, "scale", mamoDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&openLid, "open", false, "open lid or hatch to reveal internal ammo")
@@ -86,11 +86,11 @@ func mamoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshammobox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ammobox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshammobox needs -out <output.glb>")
+			return clikit.Usagef("gen mesh ammobox needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1286,7 +1286,7 @@ func mamoBuildScene(opts mamoOptions) (*scenemodel.Built, mamoReport, error) {
 	case "stack":
 		mamoBuildPresetStack(ms, effectiveOpts, rng)
 	default:
-		return nil, mamoReport{}, fmt.Errorf("meshammobox: unknown preset %q", effectiveOpts.Preset)
+		return nil, mamoReport{}, fmt.Errorf("gen mesh ammobox: unknown preset %q", effectiveOpts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y=0
@@ -1452,7 +1452,7 @@ func mamoBuildScene(opts mamoOptions) (*scenemodel.Built, mamoReport, error) {
 	nodeName := "ammobox_" + effectiveOpts.Preset
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mamoReport{}, fmt.Errorf("meshammobox: build scene graph: %w", err)
+		return nil, mamoReport{}, fmt.Errorf("gen mesh ammobox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1531,7 +1531,7 @@ func mamoCleanVec3(v [3]float64) [3]float64 {
 
 func mamoWriteGLB(outPath string, opts mamoOptions) (mamoReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mamoReport{}, errors.New("meshammobox: output path is required")
+		return mamoReport{}, errors.New("gen mesh ammobox: output path is required")
 	}
 
 	built, rep, err := mamoBuildScene(opts)
@@ -1541,14 +1541,14 @@ func mamoWriteGLB(outPath string, opts mamoOptions) (mamoReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mamoReport{}, fmt.Errorf("meshammobox: export glb: %w", err)
+		return mamoReport{}, fmt.Errorf("gen mesh ammobox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mamoReport{}, fmt.Errorf("meshammobox: mkdir: %w", err)
+		return mamoReport{}, fmt.Errorf("gen mesh ammobox: mkdir: %w", err)
 	}
 	if err := mamoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mamoReport{}, fmt.Errorf("meshammobox: write %s: %w", outPath, err)
+		return mamoReport{}, fmt.Errorf("gen mesh ammobox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

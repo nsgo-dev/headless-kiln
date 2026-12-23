@@ -28,7 +28,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfire exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex fire exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tfirResult
@@ -67,7 +67,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 		"-alpha=false",
 		"-o", addOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfire text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex fire text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), addOut) || !strings.Contains(stdout.String(), "mode=fireball") || !strings.Contains(stdout.String(), "palette=fel") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

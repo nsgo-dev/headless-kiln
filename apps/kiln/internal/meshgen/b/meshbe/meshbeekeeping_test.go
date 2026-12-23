@@ -206,7 +206,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outApiary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeekeeping apiary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh beekeeping apiary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbkpgResult
@@ -245,7 +245,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 			"-open=true",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbeekeeping %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh beekeeping %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())

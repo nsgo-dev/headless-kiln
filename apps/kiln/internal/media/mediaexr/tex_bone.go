@@ -74,7 +74,7 @@ func ParseTexBonePreset(raw string) (TexBonePreset, error) {
 	case TexBoneWeathered, TexBoneIvory, TexBonePorous, TexBoneFossil, TexBoneOssuary:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texbone preset %q (want %s)", raw, strings.Join(ListTexBonePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex bone preset %q (want %s)", raw, strings.Join(ListTexBonePresets(), ", "))
 	}
 }
 
@@ -96,7 +96,7 @@ func ParseTexBoneMode(raw string) (TexBoneMode, error) {
 	case TexBoneAlbedo, TexBoneNormal, TexBoneRoughness, TexBoneHeight, TexBoneAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texbone mode %q (want %s)", raw, strings.Join(ListTexBoneModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex bone mode %q (want %s)", raw, strings.Join(ListTexBoneModes(), ", "))
 	}
 }
 

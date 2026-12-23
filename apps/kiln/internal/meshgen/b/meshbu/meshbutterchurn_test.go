@@ -53,7 +53,7 @@ func TestMeshButterChurnAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbutterchurn %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh butterchurn %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbtcResult
@@ -272,7 +272,7 @@ func TestMeshButterChurnDeterminism(t *testing.T) {
 		t.Fatalf("read b.glb: %v", err)
 	}
 	if !bytes.Equal(rawA, rawB) {
-		t.Fatalf("meshbutterchurn output not deterministic: lenA=%d lenB=%d", len(rawA), len(rawB))
+		t.Fatalf("gen mesh butterchurn output not deterministic: lenA=%d lenB=%d", len(rawA), len(rawB))
 	}
 }
 

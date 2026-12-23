@@ -115,26 +115,26 @@ func msledNormalizeOptions(opts MeshSledOptions) (msledNormalizedOpts, error) {
 	switch preset {
 	case "flyer", "toboggan", "skeleton", "snowracer", "pulk":
 	default:
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: unsupported preset %q (want flyer, toboggan, skeleton, snowracer, or pulk)", opts.Preset)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: unsupported preset %q (want flyer, toboggan, skeleton, snowracer, or pulk)", opts.Preset)
 	}
 
 	if !msledIsFinite(opts.Length) || opts.Length <= 0 {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: length must be finite and > 0, got %v", opts.Length)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !msledIsFinite(opts.Width) || opts.Width <= 0 {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: width must be finite and > 0, got %v", opts.Width)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !msledIsFinite(opts.Height) || opts.Height <= 0 {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: height must be finite and > 0, got %v", opts.Height)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Slats < msledMinSlats || opts.Slats > msledMaxSlats {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: slats must be in [%d, %d], got %d", msledMinSlats, msledMaxSlats, opts.Slats)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: slats must be in [%d, %d], got %d", msledMinSlats, msledMaxSlats, opts.Slats)
 	}
 	if !msledIsFinite(opts.CurlRadius) || opts.CurlRadius <= 0 {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: curl-radius must be finite and > 0, got %v", opts.CurlRadius)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: curl-radius must be finite and > 0, got %v", opts.CurlRadius)
 	}
 	if opts.Segments < msledMinSegments || opts.Segments > msledMaxSegments {
-		return msledNormalizedOpts{}, fmt.Errorf("meshsled: segments must be in [%d, %d], got %d", msledMinSegments, msledMaxSegments, opts.Segments)
+		return msledNormalizedOpts{}, fmt.Errorf("gen mesh sled: segments must be in [%d, %d], got %d", msledMinSegments, msledMaxSegments, opts.Segments)
 	}
 
 	woodColor, err := msledParseColorOrDefault(opts.WoodColor, msledDefaultWoodColor, "wood-color")
@@ -178,7 +178,7 @@ func msledParseColorOrDefault(raw, def, label string) ([3]float64, error) {
 	}
 	c, err := msledParseHexRGBLinear(s)
 	if err != nil {
-		return [3]float64{}, fmt.Errorf("meshsled: %s: %w", label, err)
+		return [3]float64{}, fmt.Errorf("gen mesh sled: %s: %w", label, err)
 	}
 	return c, nil
 }
@@ -279,7 +279,7 @@ func BuildMeshSled(opts MeshSledOptions) (*scenemodel.Built, MeshSledReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sled")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSledReport{}, fmt.Errorf("meshsled: build scene graph: %w", err)
+		return nil, MeshSledReport{}, fmt.Errorf("gen mesh sled: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -349,7 +349,7 @@ func BuildMeshSled(opts MeshSledOptions) (*scenemodel.Built, MeshSledReport, err
 // WriteMeshSledGLB generates a procedural snow sled and writes it atomically to outPath.
 func WriteMeshSledGLB(outPath string, opts MeshSledOptions) (MeshSledReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSledReport{}, errors.New("meshsled: output path is required")
+		return MeshSledReport{}, errors.New("gen mesh sled: output path is required")
 	}
 
 	built, rep, err := BuildMeshSled(opts)
@@ -359,14 +359,14 @@ func WriteMeshSledGLB(outPath string, opts MeshSledOptions) (MeshSledReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSledReport{}, fmt.Errorf("meshsled: export glb: %w", err)
+		return MeshSledReport{}, fmt.Errorf("gen mesh sled: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSledReport{}, fmt.Errorf("meshsled: mkdir: %w", err)
+		return MeshSledReport{}, fmt.Errorf("gen mesh sled: mkdir: %w", err)
 	}
 	if err := msledWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSledReport{}, fmt.Errorf("meshsled: write %s: %w", outPath, err)
+		return MeshSledReport{}, fmt.Errorf("gen mesh sled: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

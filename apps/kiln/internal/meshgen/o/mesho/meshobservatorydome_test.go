@@ -270,7 +270,7 @@ func TestMeshObservatoryDomeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobservatorydome modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh observatorydome modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mobdmResult
@@ -296,7 +296,7 @@ func TestMeshObservatoryDomeCLIOperations(t *testing.T) {
 		"-style", "classic",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobservatorydome classic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh observatorydome classic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=classic") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

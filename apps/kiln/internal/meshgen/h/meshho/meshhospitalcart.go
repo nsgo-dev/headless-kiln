@@ -81,7 +81,7 @@ func mhspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mhspcDefaultStyle, "hospital cart `style`: crash, surgical, or scifi")
 	fs.StringVar(&material, "material", "", "material `preset`: er-red, stainless, scifi-white, icu-blue, or worn (default: style preset)")
 	fs.Float64Var(&width, "width", mhspcDefaultWidth, "overall cart `width` in meters (> 0)")
@@ -94,11 +94,11 @@ func mhspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhospitalcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hospitalcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhospitalcart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hospitalcart needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1613,7 +1613,7 @@ func mhspcBuildScene(opts mhspcOptions) (*scenemodel.Built, mhspcReport, error) 
 	nodeName := "hospitalcart_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mhspcReport{}, fmt.Errorf("meshhospitalcart: build scene graph: %w", err)
+		return nil, mhspcReport{}, fmt.Errorf("gen mesh hospitalcart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1662,13 +1662,13 @@ func mhspcWriteGLB(outPath string, opts mhspcOptions) (mhspcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhspcReport{}, fmt.Errorf("meshhospitalcart: export glb: %w", err)
+		return mhspcReport{}, fmt.Errorf("gen mesh hospitalcart: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhspcReport{}, fmt.Errorf("meshhospitalcart: mkdir: %w", err)
+		return mhspcReport{}, fmt.Errorf("gen mesh hospitalcart: mkdir: %w", err)
 	}
 	if err := mhspcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhspcReport{}, fmt.Errorf("meshhospitalcart: write %s: %w", outPath, err)
+		return mhspcReport{}, fmt.Errorf("gen mesh hospitalcart: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -99,11 +99,11 @@ func mchlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchairlift takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chairlift takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchairlift needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chairlift needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1605,7 +1605,7 @@ func mchlfBuild(opts mchlfOptions) (*scenemodel.Built, mchlfReport, error) {
 	case "vintage":
 		mchlfBuildVintage(rig, opts, rng)
 	default:
-		return nil, mchlfReport{}, fmt.Errorf("meshchairlift: unknown style %q", opts.Style)
+		return nil, mchlfReport{}, fmt.Errorf("gen mesh chairlift: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly so lowest footrest or seat frame rests at Y = 0.
@@ -1664,7 +1664,7 @@ func mchlfBuild(opts mchlfOptions) (*scenemodel.Built, mchlfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chairlift")
 	if err := root.AddChild(node); err != nil {
-		return nil, mchlfReport{}, fmt.Errorf("meshchairlift: build scene graph: %w", err)
+		return nil, mchlfReport{}, fmt.Errorf("gen mesh chairlift: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1742,7 +1742,7 @@ func mchlfCleanVec3(v [3]float64) [3]float64 {
 
 func mchlfWriteGLB(outPath string, opts mchlfOptions) (mchlfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mchlfReport{}, errors.New("meshchairlift: output path is required")
+		return mchlfReport{}, errors.New("gen mesh chairlift: output path is required")
 	}
 	built, rep, err := mchlfBuild(opts)
 	if err != nil {
@@ -1750,13 +1750,13 @@ func mchlfWriteGLB(outPath string, opts mchlfOptions) (mchlfReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mchlfReport{}, fmt.Errorf("meshchairlift: export glb: %w", err)
+		return mchlfReport{}, fmt.Errorf("gen mesh chairlift: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mchlfReport{}, fmt.Errorf("meshchairlift: mkdir: %w", err)
+		return mchlfReport{}, fmt.Errorf("gen mesh chairlift: mkdir: %w", err)
 	}
 	if err := mchlfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mchlfReport{}, fmt.Errorf("meshchairlift: write %s: %w", outPath, err)
+		return mchlfReport{}, fmt.Errorf("gen mesh chairlift: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

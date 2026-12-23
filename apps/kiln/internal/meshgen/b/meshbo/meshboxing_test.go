@@ -38,7 +38,7 @@ func TestMeshBoxingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRing,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboxing ring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boxing ring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbxgResult
@@ -77,7 +77,7 @@ func TestMeshBoxingCLIOperations(t *testing.T) {
 		"-stools=false",
 		"-o", outOctagon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboxing octagon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh boxing octagon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOctagon) || !strings.Contains(stdout.String(), "preset=octagon") || !strings.Contains(stdout.String(), "stairs=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

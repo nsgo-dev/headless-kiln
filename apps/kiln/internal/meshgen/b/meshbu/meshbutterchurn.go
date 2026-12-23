@@ -91,11 +91,11 @@ func mbtcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbutterchurn takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh butterchurn takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbutterchurn needs -o <output.glb>")
+			return clikit.Usagef("gen mesh butterchurn needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1396,10 +1396,10 @@ func mbtcNormalizeAndScale(subs []*mbtcSubmesh, targetW, targetD, targetH float6
 
 func mbtcBuild(opts mbtcOptions) (*scenemodel.Built, mbtcReport, error) {
 	if !mbtcValidStyle(opts.Style) {
-		return nil, mbtcReport{}, fmt.Errorf("meshbutterchurn: unknown style %q", opts.Style)
+		return nil, mbtcReport{}, fmt.Errorf("gen mesh butterchurn: unknown style %q", opts.Style)
 	}
 	if opts.Hoops < mbtcMinHoops || opts.Hoops > mbtcMaxHoops {
-		return nil, mbtcReport{}, fmt.Errorf("meshbutterchurn: hoops must be in [%d, %d], got %d", mbtcMinHoops, mbtcMaxHoops, opts.Hoops)
+		return nil, mbtcReport{}, fmt.Errorf("gen mesh butterchurn: hoops must be in [%d, %d], got %d", mbtcMinHoops, mbtcMaxHoops, opts.Hoops)
 	}
 
 	finish := mbtcResolveFinish(opts.Style, opts.Finish)
@@ -1533,7 +1533,7 @@ func mbtcBuild(opts mbtcOptions) (*scenemodel.Built, mbtcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("butterchurn")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbtcReport{}, fmt.Errorf("meshbutterchurn: build scene graph: %w", err)
+		return nil, mbtcReport{}, fmt.Errorf("gen mesh butterchurn: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1574,7 +1574,7 @@ func mbtcBuild(opts mbtcOptions) (*scenemodel.Built, mbtcReport, error) {
 
 func mbtcWriteGLB(outPath string, opts mbtcOptions) (mbtcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbtcReport{}, errors.New("meshbutterchurn: output path is required")
+		return mbtcReport{}, errors.New("gen mesh butterchurn: output path is required")
 	}
 
 	built, rep, err := mbtcBuild(opts)
@@ -1584,14 +1584,14 @@ func mbtcWriteGLB(outPath string, opts mbtcOptions) (mbtcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbtcReport{}, fmt.Errorf("meshbutterchurn: export glb: %w", err)
+		return mbtcReport{}, fmt.Errorf("gen mesh butterchurn: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbtcReport{}, fmt.Errorf("meshbutterchurn: mkdir: %w", err)
+		return mbtcReport{}, fmt.Errorf("gen mesh butterchurn: mkdir: %w", err)
 	}
 	if err := mbtcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbtcReport{}, fmt.Errorf("meshbutterchurn: write %s: %w", outPath, err)
+		return mbtcReport{}, fmt.Errorf("gen mesh butterchurn: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

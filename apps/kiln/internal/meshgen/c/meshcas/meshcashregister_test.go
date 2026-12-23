@@ -38,7 +38,7 @@ func TestMeshCashRegisterAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -191,7 +191,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 		"-scanner",
 		"-finish", "brass",
 		"-seed", "1234",
-		"-out", outA,
+		"-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed: code=%d stderr=%s", code, stderrA.String())
 	}
@@ -206,7 +206,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 		"-scanner",
 		"-finish", "brass",
 		"-seed", "1234",
-		"-out", outB,
+		"-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed: code=%d stderr=%s", code, stderrB.String())
 	}
@@ -230,11 +230,11 @@ func TestMeshCashRegisterUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cashregister"},
-		{"gen", "mesh", "cashregister", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cashregister", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "cashregister", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "cashregister", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "cashregister", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "cashregister", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cashregister", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "cashregister", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "cashregister", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "cashregister", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

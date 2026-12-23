@@ -101,11 +101,11 @@ func mfengDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfireengine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fireengine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfireengine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh fireengine needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -348,7 +348,7 @@ func mfengBuild(opts mfengOptions) (*scenemodel.Built, mfengReport, error) {
 	case "crash":
 		mfengBuildCrash(opts, rng, b)
 	default:
-		return nil, mfengReport{}, fmt.Errorf("meshfireengine: unsupported style %q", opts.Style)
+		return nil, mfengReport{}, fmt.Errorf("gen mesh fireengine: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mfengStyleDefaults(opts.Style)
@@ -402,7 +402,7 @@ func mfengBuild(opts mfengOptions) (*scenemodel.Built, mfengReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fire_engine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfengReport{}, fmt.Errorf("meshfireengine: build scene graph: %w", err)
+		return nil, mfengReport{}, fmt.Errorf("gen mesh fireengine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -476,10 +476,10 @@ func mfengWriteGLB(outPath string, opts mfengOptions) (mfengReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfengReport{}, fmt.Errorf("meshfireengine: export glb: %w", err)
+		return mfengReport{}, fmt.Errorf("gen mesh fireengine: export glb: %w", err)
 	}
 	if err := mfengWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfengReport{}, fmt.Errorf("meshfireengine: write %s: %w", outPath, err)
+		return mfengReport{}, fmt.Errorf("gen mesh fireengine: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

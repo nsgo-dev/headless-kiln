@@ -106,11 +106,11 @@ func mdstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdestroyer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh destroyer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdestroyer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh destroyer needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -371,7 +371,7 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 	switch style {
 	case "stealth", "ww2", "corvette":
 	default:
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: unsupported style %q", style)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: unsupported style %q", style)
 	}
 
 	width := opts.Width
@@ -379,7 +379,7 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 		width = mdstrDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mdstrMinWidth || width > mdstrMaxWidth {
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: invalid width %v", width)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: invalid width %v", width)
 	}
 
 	depth := opts.Depth
@@ -387,7 +387,7 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 		depth = mdstrDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mdstrMinDepth || depth > mdstrMaxDepth {
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: invalid depth %v", depth)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: invalid depth %v", depth)
 	}
 
 	height := opts.Height
@@ -395,12 +395,12 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 		height = mdstrDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mdstrMinHeight || height > mdstrMaxHeight {
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: invalid height %v", height)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: invalid height %v", height)
 	}
 
 	turret := opts.Turret
 	if math.IsNaN(turret) || math.IsInf(turret, 0) || turret < mdstrMinTurret || turret > mdstrMaxTurret {
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: invalid turret angle %v", turret)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: invalid turret angle %v", turret)
 	}
 
 	rng := mdstrNewRNG(opts.Seed)
@@ -470,13 +470,13 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mdstrReport{}, errors.New("meshdestroyer: generated empty mesh")
+		return nil, mdstrReport{}, errors.New("gen mesh destroyer: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("destroyer")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdstrReport{}, fmt.Errorf("meshdestroyer: build scene graph: %w", err)
+		return nil, mdstrReport{}, fmt.Errorf("gen mesh destroyer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -541,7 +541,7 @@ func mdstrBuild(opts mdstrOptions) (*scenemodel.Built, mdstrReport, error) {
 
 func mdstrWriteGLB(outPath string, opts mdstrOptions) (mdstrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdstrReport{}, errors.New("meshdestroyer: output path is required")
+		return mdstrReport{}, errors.New("gen mesh destroyer: output path is required")
 	}
 
 	built, rep, err := mdstrBuild(opts)
@@ -551,14 +551,14 @@ func mdstrWriteGLB(outPath string, opts mdstrOptions) (mdstrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdstrReport{}, fmt.Errorf("meshdestroyer: export glb: %w", err)
+		return mdstrReport{}, fmt.Errorf("gen mesh destroyer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdstrReport{}, fmt.Errorf("meshdestroyer: mkdir: %w", err)
+		return mdstrReport{}, fmt.Errorf("gen mesh destroyer: mkdir: %w", err)
 	}
 	if err := mdstrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdstrReport{}, fmt.Errorf("meshdestroyer: write %s: %w", outPath, err)
+		return mdstrReport{}, fmt.Errorf("gen mesh destroyer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

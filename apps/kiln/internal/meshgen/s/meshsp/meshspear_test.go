@@ -29,7 +29,7 @@ func TestMeshSpearCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSpear,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspear spear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh spear spear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msprResult
@@ -67,7 +67,7 @@ func TestMeshSpearCLIOperations(t *testing.T) {
 		"-blade-color", "#38e8ff",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspear scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh spear scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "style=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

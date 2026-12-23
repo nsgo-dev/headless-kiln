@@ -75,7 +75,7 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlthDefaultPreset, "lathe `preset`: engine, cnc, vintage, wood, bench, or scifi")
 	fs.Float64Var(&scale, "scale", mlthDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&workpiece, "workpiece", mlthDefaultWorkpiece, "include mounted metal or wood workpiece in chuck")
@@ -86,11 +86,11 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlathe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lathe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlathe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lathe needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -123,7 +123,7 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshlathe: export glb: %w", err)
+			return fmt.Errorf("gen mesh lathe: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return err
@@ -360,13 +360,13 @@ func mlthSelectPalette(preset, color string) mlthPalette {
 
 func mlthBuild(opts mlthOptions) (*scenemodel.Built, mlthReport, error) {
 	if !mlthValidPreset(opts.Preset) {
-		return nil, mlthReport{}, fmt.Errorf("meshlathe: invalid preset %q", opts.Preset)
+		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid preset %q", opts.Preset)
 	}
 	if !mlthValidColor(opts.Color) {
-		return nil, mlthReport{}, fmt.Errorf("meshlathe: invalid color %q", opts.Color)
+		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid color %q", opts.Color)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mlthReport{}, fmt.Errorf("meshlathe: invalid scale %v", opts.Scale)
+		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid scale %v", opts.Scale)
 	}
 
 	mats := mlthNewMaterials()
@@ -529,7 +529,7 @@ func mlthBuild(opts mlthOptions) (*scenemodel.Built, mlthReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lathe")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlthReport{}, fmt.Errorf("meshlathe: build scene graph: %w", err)
+		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

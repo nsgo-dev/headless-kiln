@@ -51,11 +51,11 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharena takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh arena takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharena needs -o <output.glb>")
+			return clikit.Usagef("gen mesh arena needs -o <output.glb>")
 		}
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {
 			return clikit.Usagef("-radius must be finite and > 0, got %v", radius)

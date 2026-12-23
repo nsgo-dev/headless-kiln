@@ -155,29 +155,29 @@ func mvdcNormalizeOptions(opts MeshViaductOptions) (mvdcNormalizedOpts, error) {
 	switch preset {
 	case "railway", "highway", "truss", "ruined", "maglev":
 	default:
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: unsupported preset %q (want railway, highway, truss, ruined, or maglev)", opts.Preset)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: unsupported preset %q (want railway, highway, truss, ruined, or maglev)", opts.Preset)
 	}
 
 	if opts.Spans < mvdcMinSpans || opts.Spans > mvdcMaxSpans {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: spans must be in [%d, %d], got %d", mvdcMinSpans, mvdcMaxSpans, opts.Spans)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: spans must be in [%d, %d], got %d", mvdcMinSpans, mvdcMaxSpans, opts.Spans)
 	}
 	if !mvdcIsFinite(opts.SpanLength) || opts.SpanLength <= 0 {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: span-length must be finite and > 0, got %v", opts.SpanLength)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: span-length must be finite and > 0, got %v", opts.SpanLength)
 	}
 	if !mvdcIsFinite(opts.Height) || opts.Height <= 0 {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: height must be finite and > 0, got %v", opts.Height)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mvdcIsFinite(opts.DeckWidth) || opts.DeckWidth <= 0 {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: deck-width must be finite and > 0, got %v", opts.DeckWidth)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: deck-width must be finite and > 0, got %v", opts.DeckWidth)
 	}
 	if !mvdcIsFinite(opts.CurveAngle) || opts.CurveAngle < -mvdcMaxCurveAngle || opts.CurveAngle > mvdcMaxCurveAngle {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: curve-angle must be in [-%.0f, %.0f], got %v", mvdcMaxCurveAngle, mvdcMaxCurveAngle, opts.CurveAngle)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: curve-angle must be in [-%.0f, %.0f], got %v", mvdcMaxCurveAngle, mvdcMaxCurveAngle, opts.CurveAngle)
 	}
 	if !mvdcIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: damage must be in [0, 1], got %v", opts.Damage)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: damage must be in [0, 1], got %v", opts.Damage)
 	}
 	if opts.Segments < mvdcMinSegments || opts.Segments > mvdcMaxSegments {
-		return mvdcNormalizedOpts{}, fmt.Errorf("meshviaduct: segments must be in [%d, %d], got %d", mvdcMinSegments, mvdcMaxSegments, opts.Segments)
+		return mvdcNormalizedOpts{}, fmt.Errorf("gen mesh viaduct: segments must be in [%d, %d], got %d", mvdcMinSegments, mvdcMaxSegments, opts.Segments)
 	}
 
 	pal := mvdcPresetPalette(preset)
@@ -188,7 +188,7 @@ func mvdcNormalizeOptions(opts MeshViaductOptions) (mvdcNormalizedOpts, error) {
 		}
 		c, err := mvdcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshviaduct: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh viaduct: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -384,7 +384,7 @@ func BuildMeshViaduct(opts MeshViaductOptions) (*scenemodel.Built, MeshViaductRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("viaduct")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshViaductReport{}, fmt.Errorf("meshviaduct: build scene graph: %w", err)
+		return nil, MeshViaductReport{}, fmt.Errorf("gen mesh viaduct: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -454,7 +454,7 @@ func BuildMeshViaduct(opts MeshViaductOptions) (*scenemodel.Built, MeshViaductRe
 // WriteMeshViaductGLB generates a procedural viaduct megastructure and writes it atomically to outPath.
 func WriteMeshViaductGLB(outPath string, opts MeshViaductOptions) (MeshViaductReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshViaductReport{}, errors.New("meshviaduct: output path is required")
+		return MeshViaductReport{}, errors.New("gen mesh viaduct: output path is required")
 	}
 
 	built, rep, err := BuildMeshViaduct(opts)
@@ -464,14 +464,14 @@ func WriteMeshViaductGLB(outPath string, opts MeshViaductOptions) (MeshViaductRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshViaductReport{}, fmt.Errorf("meshviaduct: export glb: %w", err)
+		return MeshViaductReport{}, fmt.Errorf("gen mesh viaduct: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshViaductReport{}, fmt.Errorf("meshviaduct: mkdir: %w", err)
+		return MeshViaductReport{}, fmt.Errorf("gen mesh viaduct: mkdir: %w", err)
 	}
 	if err := mvdcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshViaductReport{}, fmt.Errorf("meshviaduct: write %s: %w", outPath, err)
+		return MeshViaductReport{}, fmt.Errorf("gen mesh viaduct: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

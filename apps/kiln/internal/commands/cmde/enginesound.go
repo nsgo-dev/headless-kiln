@@ -60,7 +60,7 @@ func enginesoundDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&o.Rate, "rate", o.Rate, "sample rate in `Hz`")
 	fs.Float64Var(&o.Crossfade, "crossfade", o.Crossfade, "`share` of each pitch interval between neighbouring steps that they crossfade over (0..1)")
 	fs.Uint64Var(&o.Seed, "seed", o.Seed, "random `seed`; the same flags and seed write the same bytes")
-	fs.StringVar(&outDir, "out", ".", "output `dir` for the loops and <name>.engine.yaml")
+	fs.StringVar(&outDir, "o", ".", "output `dir` for the loops and <name>.engine.yaml")
 	fs.StringVar(&name, "name", "", "file name `prefix` of the loops and manifest; empty uses the preset's name")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -35,7 +35,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCoastal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlighthouse coastal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lighthouse coastal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlthResult
@@ -73,7 +73,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 		"-height", "32.0",
 		"-o", outPharos,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlighthouse pharos exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lighthouse pharos exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPharos) || !strings.Contains(stdout.String(), "preset=pharos") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

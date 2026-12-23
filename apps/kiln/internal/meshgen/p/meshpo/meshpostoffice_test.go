@@ -38,7 +38,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpostoffice classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh postoffice classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpstResult
@@ -78,7 +78,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 		"-flagpole=false",
 		"-o", outBritish,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpostoffice british exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh postoffice british exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBritish) || !strings.Contains(stdout.String(), "preset=british") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

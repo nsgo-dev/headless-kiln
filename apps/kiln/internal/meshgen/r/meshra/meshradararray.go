@@ -96,11 +96,11 @@ func mrdraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshradararray takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh radararray takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshradararray needs -o <output.glb>")
+			return clikit.Usagef("gen mesh radararray needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -233,19 +233,19 @@ func mrdraBuildModel(opts mrdraOptions) (*scenemodel.Built, mrdraReport, error) 
 		style = mrdraDefaultStyle
 	}
 	if !mrdraValidStyle(style) {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: unsupported style %q", opts.Style)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: unsupported style %q", opts.Style)
 	}
 	if err := mrdraValidateDim("width", opts.Width); err != nil {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: %w", err)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: %w", err)
 	}
 	if err := mrdraValidateDim("depth", opts.Depth); err != nil {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: %w", err)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: %w", err)
 	}
 	if err := mrdraValidateDim("height", opts.Height); err != nil {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: %w", err)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: %w", err)
 	}
 	if err := mrdraValidateYaw(opts.Yaw); err != nil {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: %w", err)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: %w", err)
 	}
 
 	bufs := mrdraNewBuffers()
@@ -411,7 +411,7 @@ func mrdraBuildModel(opts mrdraOptions) (*scenemodel.Built, mrdraReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("radararray")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrdraReport{}, fmt.Errorf("meshradararray: build scene graph: %w", err)
+		return nil, mrdraReport{}, fmt.Errorf("gen mesh radararray: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -481,7 +481,7 @@ func mrdraBuildModel(opts mrdraOptions) (*scenemodel.Built, mrdraReport, error) 
 
 func mrdraWriteGLB(outPath string, opts mrdraOptions) (mrdraReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrdraReport{}, errors.New("meshradararray: output path is required")
+		return mrdraReport{}, errors.New("gen mesh radararray: output path is required")
 	}
 
 	built, rep, err := mrdraBuildModel(opts)
@@ -491,14 +491,14 @@ func mrdraWriteGLB(outPath string, opts mrdraOptions) (mrdraReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrdraReport{}, fmt.Errorf("meshradararray: export glb: %w", err)
+		return mrdraReport{}, fmt.Errorf("gen mesh radararray: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrdraReport{}, fmt.Errorf("meshradararray: mkdir %s: %w", filepath.Dir(outPath), err)
+		return mrdraReport{}, fmt.Errorf("gen mesh radararray: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
 	if err := mrdraWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrdraReport{}, fmt.Errorf("meshradararray: write %s: %w", outPath, err)
+		return mrdraReport{}, fmt.Errorf("gen mesh radararray: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -67,7 +67,7 @@ func ParseTexGravelStyle(raw string) (TexGravelStyle, error) {
 	case TexGravelCrushed, TexGravelRiver, TexGravelBallast, TexGravelScree, TexGravelShingle:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texgravel style %q (want %s)", raw, strings.Join(ListTexGravelStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex gravel style %q (want %s)", raw, strings.Join(ListTexGravelStyles(), ", "))
 	}
 }
 
@@ -88,7 +88,7 @@ func ParseTexGravelMode(raw string) (TexGravelMode, error) {
 	case TexGravelModeAlbedo, TexGravelModeHeight, TexGravelModeRoughness, TexGravelModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgravel mode %q (want %s)", raw, strings.Join(ListTexGravelModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex gravel mode %q (want %s)", raw, strings.Join(ListTexGravelModes(), ", "))
 	}
 }
 

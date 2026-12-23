@@ -24,7 +24,7 @@ func TestTexFleeceCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "fleece",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -251,7 +251,7 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "fleece",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "polar",
 		"-size", "32",
 		"-repeat", "2",
@@ -276,7 +276,7 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "fleece",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "sherpa",
 		"-size", "32",
 		"-repeat", "2",
@@ -299,16 +299,16 @@ func TestTexFleeceCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "fleece", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "fleece", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "fleece", "-out", out, "-style", "denim", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "fleece", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "fleece", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "fleece", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "fleece", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "fleece", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "fleece", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "fleece", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "fleece", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "fleece", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "fleece", "-o", out, "-style", "denim", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "fleece", "-o", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "fleece", "-o", out, "-tint", "#12345", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "fleece", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "fleece", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "fleece", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "fleece", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "fleece", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "fleece", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

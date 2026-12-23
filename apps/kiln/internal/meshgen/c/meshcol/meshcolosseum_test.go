@@ -34,7 +34,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcolosseum roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh colosseum roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclsResult
@@ -74,7 +74,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 		"-height", "15",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcolosseum scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh colosseum scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

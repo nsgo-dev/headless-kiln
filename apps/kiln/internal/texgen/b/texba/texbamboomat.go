@@ -110,7 +110,7 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", string(tbmbmStyleWoven), "bamboo mat material `style` (woven, charred, reed)")
 	fs.IntVar(&size, "size", tbmbmDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbmbmMinSize, tbmbmMaxSize))
 	fs.IntVar(&repeat, "repeat", tbmbmDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tbmbmMinRepeat, tbmbmMaxRepeat))
@@ -121,11 +121,11 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbamboomat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex bamboomat takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texbamboomat requires -out <directory>")
+			return clikit.Usagef("gen tex bamboomat requires -o <directory>")
 		}
 
 		style, err := tbmbmParseStyle(styleStr)

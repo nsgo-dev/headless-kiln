@@ -105,7 +105,7 @@ func TestTexBrassPlateCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "brassplate",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -322,7 +322,7 @@ func TestTexBrassPlateOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "brassplate",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "perlage",
 		"-size", "32",
 		"-repeat", "2",
@@ -347,7 +347,7 @@ func TestTexBrassPlateOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "brassplate",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "naval",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -369,15 +369,15 @@ func TestTexBrassPlateCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "brassplate", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "brassplate", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "brassplate", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "brassplate", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "brassplate", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "brassplate", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "brassplate", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "brassplate", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "brassplate", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "brassplate", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "brassplate", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "brassplate", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "brassplate", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "brassplate", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "brassplate", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "brassplate", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "brassplate", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "brassplate", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "brassplate", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

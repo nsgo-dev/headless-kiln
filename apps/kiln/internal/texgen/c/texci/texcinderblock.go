@@ -97,7 +97,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for cinderblock PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for cinderblock PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", tcndbDefaultStyle, "cinderblock wall `style` ("+strings.Join(tcndbStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcndbDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcndbMinSize, tcndbMaxSize))
 	fs.IntVar(&repeat, "repeat", tcndbDefaultRepeat, fmt.Sprintf("running-bond block column `repeats` per tile (%d..%d)", tcndbMinRepeat, tcndbMaxRepeat))
@@ -108,11 +108,11 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcinderblock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex cinderblock takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcinderblock requires -out <dir>")
+			return clikit.Usagef("gen tex cinderblock requires -o <dir>")
 		}
 
 		style, err := tcndbParseStyle(styleStr)

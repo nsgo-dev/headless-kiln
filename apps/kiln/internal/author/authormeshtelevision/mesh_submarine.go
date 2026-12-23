@@ -170,14 +170,14 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	switch style {
 	case "research", "naval", "nautilus", "bathyscaphe", "scifi":
 	default:
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: unsupported style %q (want research, naval, nautilus, bathyscaphe, or scifi)", opts.Style)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: unsupported style %q (want research, naval, nautilus, bathyscaphe, or scifi)", opts.Style)
 	}
 
 	spec := msubSpecForStyle(style)
 
 	length := opts.Length
 	if !msubIsFinite(length) || length < 0 {
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: length must be finite and >= 0, got %v", opts.Length)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.defaultLength
@@ -189,7 +189,7 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	hullCol, err := msubParseHexRGBLinear(hullHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: hull-color: %w", err)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: hull-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -198,7 +198,7 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	trimCol, err := msubParseHexRGBLinear(trimHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: trim-color: %w", err)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: trim-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -207,12 +207,12 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	glassCol, err := msubParseHexRGBLinear(glassHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: glass-color: %w", err)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: glass-color: %w", err)
 	}
 
 	lightCol, err := msubParseHexRGBLinear(spec.lightHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("meshsubmarine: light-color: %w", err)
+		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: light-color: %w", err)
 	}
 
 	return msubNormalizedOpts{
@@ -280,7 +280,7 @@ func BuildMeshSubmarine(opts MeshSubmarineOptions) (*scenemodel.Built, MeshSubma
 		}
 	}
 	if math.IsInf(bMin[0], 0) {
-		return nil, MeshSubmarineReport{}, fmt.Errorf("meshsubmarine: style %q produced no geometry", cfg.style)
+		return nil, MeshSubmarineReport{}, fmt.Errorf("gen mesh submarine: style %q produced no geometry", cfg.style)
 	}
 
 	cx := float32((bMin[0] + bMax[0]) * 0.5)
@@ -439,7 +439,7 @@ func BuildMeshSubmarine(opts MeshSubmarineOptions) (*scenemodel.Built, MeshSubma
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSubmarineReport{}, fmt.Errorf("meshsubmarine: build scene graph: %w", err)
+		return nil, MeshSubmarineReport{}, fmt.Errorf("gen mesh submarine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -471,7 +471,7 @@ func BuildMeshSubmarine(opts MeshSubmarineOptions) (*scenemodel.Built, MeshSubma
 // WriteMeshSubmarineGLB generates a procedural submarine mesh and writes it atomically to outPath.
 func WriteMeshSubmarineGLB(outPath string, opts MeshSubmarineOptions) (MeshSubmarineReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSubmarineReport{}, errors.New("meshsubmarine: output path is required")
+		return MeshSubmarineReport{}, errors.New("gen mesh submarine: output path is required")
 	}
 
 	built, rep, err := BuildMeshSubmarine(opts)
@@ -481,14 +481,14 @@ func WriteMeshSubmarineGLB(outPath string, opts MeshSubmarineOptions) (MeshSubma
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSubmarineReport{}, fmt.Errorf("meshsubmarine: export glb: %w", err)
+		return MeshSubmarineReport{}, fmt.Errorf("gen mesh submarine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSubmarineReport{}, fmt.Errorf("meshsubmarine: mkdir: %w", err)
+		return MeshSubmarineReport{}, fmt.Errorf("gen mesh submarine: mkdir: %w", err)
 	}
 	if err := msubWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSubmarineReport{}, fmt.Errorf("meshsubmarine: write %s: %w", outPath, err)
+		return MeshSubmarineReport{}, fmt.Errorf("gen mesh submarine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

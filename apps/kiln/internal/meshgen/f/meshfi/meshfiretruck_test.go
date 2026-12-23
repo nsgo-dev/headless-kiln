@@ -33,7 +33,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLadder,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfiretruck ladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh firetruck ladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mftrResult
@@ -70,7 +70,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 		"-preset", "airport",
 		"-o", outAirport,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfiretruck airport exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh firetruck airport exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAirport) || !strings.Contains(stdout.String(), "preset=airport") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

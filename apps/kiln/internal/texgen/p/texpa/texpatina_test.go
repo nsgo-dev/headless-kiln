@@ -21,7 +21,7 @@ func TestTexPatinaAllStylesAndSeamless(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "patina",
-				"-out", out,
+				"-o", out,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -187,7 +187,7 @@ func TestTexPatinaDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "patina",
-			"-out", out,
+			"-o", out,
 			"-style", "riveted",
 			"-size", "48",
 			"-repeat", "2",
@@ -239,15 +239,15 @@ func TestTexPatinaCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "patina", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "patina", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "patina", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "patina", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "patina", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "patina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "patina", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"bad-wear-low", []string{"gen", "tex", "patina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"bad-wear-high", []string{"gen", "tex", "patina", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "patina", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "patina", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "patina", "-o", out, "-style", "marble", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "patina", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "patina", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "patina", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "patina", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"bad-wear-low", []string{"gen", "tex", "patina", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"bad-wear-high", []string{"gen", "tex", "patina", "-o", out, "-wear", "1.2", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "patina", "-o", out, "-tint", "not-a-color", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

@@ -25,7 +25,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("help bake exit %d", code)
 	}
-	for _, flagName := range []string{"-res", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-out", "-device", "-json"} {
+	for _, flagName := range []string{"-res", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-o", "-device", "-json"} {
 		if !strings.Contains(stdout, flagName) {
 			t.Errorf("help bake missing %s:\n%s", flagName, stdout)
 		}

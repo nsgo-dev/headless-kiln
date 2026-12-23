@@ -69,7 +69,7 @@ func ParseTexFabricWeave(raw string) (TexFabricWeave, error) {
 	case TexFabricPlain, TexFabricTwill, TexFabricTartan, TexFabricQuilted, TexFabricChainmail:
 		return w, nil
 	default:
-		return "", fmt.Errorf("unknown texfabric weave %q (want %s)", raw, strings.Join(ListTexFabricWeaves(), ", "))
+		return "", fmt.Errorf("unknown gen tex fabric weave %q (want %s)", raw, strings.Join(ListTexFabricWeaves(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexFabricPreset(raw string) (TexFabricPreset, error) {
 		TexFabricPresetCrimsonTartan, TexFabricPresetGambeson, TexFabricPresetSteelMail:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfabric preset %q (want %s)", raw, strings.Join(ListTexFabricPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex fabric preset %q (want %s)", raw, strings.Join(ListTexFabricPresets(), ", "))
 	}
 }
 

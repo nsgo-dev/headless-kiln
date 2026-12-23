@@ -119,7 +119,7 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+")")
 	fs.IntVar(&size, "size", tchlkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchlkMinSize, tchlkMaxSize))
 	fs.IntVar(&repeat, "repeat", tchlkDefaultRepeat, fmt.Sprintf("mesh cell `repeats` per tile (%d..%d)", tchlkMinRepeat, tchlkMaxRepeat))
@@ -130,11 +130,11 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texchainlink takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex chainlink takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texchainlink requires -out <prefix>")
+			return clikit.Usagef("gen tex chainlink requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

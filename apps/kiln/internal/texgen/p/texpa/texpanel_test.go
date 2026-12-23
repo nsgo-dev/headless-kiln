@@ -29,7 +29,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpanel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex panel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tpnlResult
@@ -71,7 +71,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpanel heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex panel heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) ||
 		!strings.Contains(stdout.String(), "mode=greeble") ||
@@ -100,7 +100,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 		"-o", emissiveOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpanel emissive exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex panel emissive exit %d, stderr=%s", code, stderr.String())
 	}
 	var emDoc tpnlResult
 	if err := json.Unmarshal(stdout.Bytes(), &emDoc); err != nil {

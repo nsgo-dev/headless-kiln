@@ -34,7 +34,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outConcert,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharp concert exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh harp concert exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhrpResult
@@ -73,7 +73,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 		"-glow-color", "#00ffaa",
 		"-o", outLaser,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharp laser exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh harp laser exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLaser) || !strings.Contains(stdout.String(), "preset=laser") || !strings.Contains(stdout.String(), "strings=14") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

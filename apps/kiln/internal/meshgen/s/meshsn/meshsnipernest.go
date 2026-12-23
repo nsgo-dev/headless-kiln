@@ -99,7 +99,7 @@ func msnpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msnpnDefaultStyle, "sniper nest `style`: urban, forest, or desert")
 	fs.Float64Var(&width, "width", 0, "overall nest `width` in meters (0 uses style default; 1.2..10.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall nest `depth` in meters (0 uses style default; 1.4..12.0)")
@@ -112,11 +112,11 @@ func msnpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsnipernest takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh snipernest takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsnipernest needs -out <output.glb>")
+			return clikit.Usagef("gen mesh snipernest needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -296,7 +296,7 @@ func msnpnBuild(opts msnpnOptions) (*scenemodel.Built, msnpnReport, error) {
 	switch style {
 	case "urban", "forest", "desert":
 	default:
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: unsupported style %q", opts.Style)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defMat := msnpnStyleDefaults(style)
@@ -313,13 +313,13 @@ func msnpnBuild(opts msnpnOptions) (*scenemodel.Built, msnpnReport, error) {
 		h = defH
 	}
 	if !msnpnIsFinite(w) || w < msnpnMinWidth || w > msnpnMaxWidth {
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: width out of range: %v", w)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: width out of range: %v", w)
 	}
 	if !msnpnIsFinite(d) || d < msnpnMinDepth || d > msnpnMaxDepth {
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: depth out of range: %v", d)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: depth out of range: %v", d)
 	}
 	if !msnpnIsFinite(h) || h < msnpnMinHeight || h > msnpnMaxHeight {
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: height out of range: %v", h)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: height out of range: %v", h)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -329,7 +329,7 @@ func msnpnBuild(opts msnpnOptions) (*scenemodel.Built, msnpnReport, error) {
 	switch matPreset {
 	case "urban", "woodland", "arid", "winter", "night":
 	default:
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: unsupported material preset %q", opts.Material)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: unsupported material preset %q", opts.Material)
 	}
 
 	mats := &msnpnMaterials{
@@ -479,7 +479,7 @@ func msnpnBuild(opts msnpnOptions) (*scenemodel.Built, msnpnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("snipernest")
 	if err := root.AddChild(node); err != nil {
-		return nil, msnpnReport{}, fmt.Errorf("meshsnipernest: build scene graph: %w", err)
+		return nil, msnpnReport{}, fmt.Errorf("gen mesh snipernest: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -549,7 +549,7 @@ func msnpnBuild(opts msnpnOptions) (*scenemodel.Built, msnpnReport, error) {
 
 func msnpnWriteGLB(outPath string, opts msnpnOptions) (msnpnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msnpnReport{}, errors.New("meshsnipernest: output path is required")
+		return msnpnReport{}, errors.New("gen mesh snipernest: output path is required")
 	}
 	built, rep, err := msnpnBuild(opts)
 	if err != nil {
@@ -557,13 +557,13 @@ func msnpnWriteGLB(outPath string, opts msnpnOptions) (msnpnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msnpnReport{}, fmt.Errorf("meshsnipernest: export glb: %w", err)
+		return msnpnReport{}, fmt.Errorf("gen mesh snipernest: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msnpnReport{}, fmt.Errorf("meshsnipernest: mkdir: %w", err)
+		return msnpnReport{}, fmt.Errorf("gen mesh snipernest: mkdir: %w", err)
 	}
 	if err := msnpnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msnpnReport{}, fmt.Errorf("meshsnipernest: write %s: %w", outPath, err)
+		return msnpnReport{}, fmt.Errorf("gen mesh snipernest: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

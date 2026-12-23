@@ -112,7 +112,7 @@ func TestMeshTennisDeterminism(t *testing.T) {
 			"-benches",
 			"-balls", "16",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -155,9 +155,9 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 		"-surface", "hard",
 		"-seed", "7",
 		"-json",
-		"-out", outCourt,
+		"-o", outCourt,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtennis court exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tennis court exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtnsResult
@@ -190,9 +190,9 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 		"gen", "mesh", "tennis",
 		"-preset", "grass",
 		"-balls", "0",
-		"-out", outGrass,
+		"-o", outGrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtennis grass exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tennis grass exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outGrass) || !strings.Contains(plain, "preset=grass") ||
@@ -209,9 +209,9 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 		"-preset", "clay",
 		"-benches=false",
 		"-json",
-		"-out", outClay,
+		"-o", outClay,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtennis clay exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tennis clay exit %d, stderr=%s", code, stderr.String())
 	}
 	var clayDoc mtnsResult
 	if err := json.Unmarshal(stdout.Bytes(), &clayDoc); err != nil {
@@ -228,15 +228,15 @@ func TestMeshTennisCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "tennis"},
-		{"gen", "mesh", "tennis", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "tennis", "-preset", "badpreset", "-out", outPath},
-		{"gen", "mesh", "tennis", "-surface", "mud", "-out", outPath},
-		{"gen", "mesh", "tennis", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "tennis", "-width", "50", "-out", outPath},
-		{"gen", "mesh", "tennis", "-net-height", "0.1", "-out", outPath},
-		{"gen", "mesh", "tennis", "-net-height", "5.0", "-out", outPath},
-		{"gen", "mesh", "tennis", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "tennis", "-balls", "201", "-out", outPath},
+		{"gen", "mesh", "tennis", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tennis", "-preset", "badpreset", "-o", outPath},
+		{"gen", "mesh", "tennis", "-surface", "mud", "-o", outPath},
+		{"gen", "mesh", "tennis", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "tennis", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "tennis", "-net-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "tennis", "-net-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "tennis", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "tennis", "-balls", "201", "-o", outPath},
 	}
 
 	for _, args := range cases {

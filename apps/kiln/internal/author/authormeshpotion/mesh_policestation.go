@@ -233,13 +233,13 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	switch preset {
 	case "precinct", "modern", "koban", "sheriff", "cyberpunk":
 	default:
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: unsupported preset %q (want precinct, modern, koban, sheriff, or cyberpunk)", opts.Preset)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: unsupported preset %q (want precinct, modern, koban, sheriff, or cyberpunk)", opts.Preset)
 	}
 
 	spec := mpolDefaultsForPreset(preset)
 
 	if !mpolIsFinite(opts.Width) || opts.Width < 0 {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: width must be finite and >= 0, got %v", opts.Width)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: width must be finite and >= 0, got %v", opts.Width)
 	}
 	width := opts.Width
 	if width == 0 {
@@ -247,7 +247,7 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	}
 
 	if !mpolIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: depth must be finite and >= 0, got %v", opts.Depth)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	depth := opts.Depth
 	if depth == 0 {
@@ -255,7 +255,7 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	}
 
 	if !mpolIsFinite(opts.Height) || opts.Height < 0 {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: height must be finite and >= 0, got %v", opts.Height)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: height must be finite and >= 0, got %v", opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -263,7 +263,7 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	}
 
 	if opts.Stories < 0 || opts.Stories > mpolMaxStories {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: stories must be in [0, %d], got %d", mpolMaxStories, opts.Stories)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: stories must be in [0, %d], got %d", mpolMaxStories, opts.Stories)
 	}
 	stories := opts.Stories
 	if stories == 0 {
@@ -274,7 +274,7 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	}
 
 	if !mpolIsFinite(opts.AntennaHeight) || opts.AntennaHeight < 0 {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: antenna-height must be finite and >= 0, got %v", opts.AntennaHeight)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: antenna-height must be finite and >= 0, got %v", opts.AntennaHeight)
 	}
 	antennaHeight := opts.AntennaHeight
 	if antennaHeight == 0 {
@@ -282,11 +282,11 @@ func mpolNormalizeOptions(opts MeshPolicestationOptions) (mpolNormalizedOpts, er
 	}
 
 	if opts.Bollards < mpolMinBollards || opts.Bollards > mpolMaxBollards {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: bollards must be in [%d, %d], got %d", mpolMinBollards, mpolMaxBollards, opts.Bollards)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: bollards must be in [%d, %d], got %d", mpolMinBollards, mpolMaxBollards, opts.Bollards)
 	}
 
 	if opts.Segments < mpolMinSegments || opts.Segments > mpolMaxSegments {
-		return mpolNormalizedOpts{}, fmt.Errorf("meshpolicestation: segments must be in [%d, %d], got %d", mpolMinSegments, mpolMaxSegments, opts.Segments)
+		return mpolNormalizedOpts{}, fmt.Errorf("gen mesh policestation: segments must be in [%d, %d], got %d", mpolMinSegments, mpolMaxSegments, opts.Segments)
 	}
 
 	wallHex, wallLin, err := mpolResolveColor("wall-color", opts.WallColor, spec.wallColor)
@@ -346,7 +346,7 @@ func mpolResolveColor(flagName, raw, fallback string) (string, [3]float64, error
 	}
 	lin, err := mpolParseHexRGBLinear(s)
 	if err != nil {
-		return "", [3]float64{}, fmt.Errorf("meshpolicestation: %s: %w", flagName, err)
+		return "", [3]float64{}, fmt.Errorf("gen mesh policestation: %s: %w", flagName, err)
 	}
 	return strings.ToLower(s), lin, nil
 }
@@ -474,7 +474,7 @@ func BuildMeshPolicestation(opts MeshPolicestationOptions) (*scenemodel.Built, M
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("policestation")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPolicestationReport{}, fmt.Errorf("meshpolicestation: build scene graph: %w", err)
+		return nil, MeshPolicestationReport{}, fmt.Errorf("gen mesh policestation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -550,7 +550,7 @@ func BuildMeshPolicestation(opts MeshPolicestationOptions) (*scenemodel.Built, M
 // WriteMeshPolicestationGLB generates a procedural police station building and writes it atomically to outPath.
 func WriteMeshPolicestationGLB(outPath string, opts MeshPolicestationOptions) (MeshPolicestationReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPolicestationReport{}, errors.New("meshpolicestation: output path is required")
+		return MeshPolicestationReport{}, errors.New("gen mesh policestation: output path is required")
 	}
 
 	built, rep, err := BuildMeshPolicestation(opts)
@@ -560,14 +560,14 @@ func WriteMeshPolicestationGLB(outPath string, opts MeshPolicestationOptions) (M
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPolicestationReport{}, fmt.Errorf("meshpolicestation: export glb: %w", err)
+		return MeshPolicestationReport{}, fmt.Errorf("gen mesh policestation: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPolicestationReport{}, fmt.Errorf("meshpolicestation: mkdir: %w", err)
+		return MeshPolicestationReport{}, fmt.Errorf("gen mesh policestation: mkdir: %w", err)
 	}
 	if err := mpolWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPolicestationReport{}, fmt.Errorf("meshpolicestation: write %s: %w", outPath, err)
+		return MeshPolicestationReport{}, fmt.Errorf("gen mesh policestation: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

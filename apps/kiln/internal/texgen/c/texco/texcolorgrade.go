@@ -39,7 +39,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&out, "out", "", "output PNG or JPEG `file` (required)")
+	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatexpack.TexColorGradePresetNone, "look `preset` (none, cinematic, warm, cold, noir, vintage or cyberpunk)")
 	fs.Float64Var(&exposure, "exposure", 0, "exposure shift in `stops` (-5..5)")
 	fs.Float64Var(&temperature, "temperature", 0, "white-balance temperature `shift` (-1 cool blue .. +1 warm amber)")
@@ -60,7 +60,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcolorgrade needs -in <input-image>")
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texcolorgrade needs -out <output-image>")
+			return clikit.Usagef("texcolorgrade needs -o <output-image>")
 		}
 
 		opts, err := mediatexpack.TexColorGradePresetOptions(preset)

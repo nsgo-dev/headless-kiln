@@ -35,9 +35,9 @@ func TestMeshBollardPresetsAndMeshValidity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"gen", "mesh", "bollard", "-preset", tc.name, "-json", "-out", outPath}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "bollard", "-preset", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbollard %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh bollard %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mblxResult
@@ -134,10 +134,10 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 		"-color", "bronze",
 		"-seed", "42",
 		"-json",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("custom meshbollard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("custom gen mesh bollard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblxResult
@@ -160,7 +160,7 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "bollard", "-preset", "light", "-lit=false", "-json", "-out", outUnlit}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "bollard", "-preset", "light", "-lit=false", "-json", "-o", outUnlit}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit light exit %d, stderr=%s", code, stderr.String())
 	}
 	var unlitDoc mblxResult
@@ -176,7 +176,7 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 		outCol := filepath.Join(dir, "col_"+col+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"gen", "mesh", "bollard", "-preset", "victorian", "-color", col, "-out", outCol}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "bollard", "-preset", "victorian", "-color", col, "-o", outCol}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s exit %d, stderr=%s", col, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outCol) || !strings.Contains(stdout.String(), "color="+col) {
@@ -190,8 +190,8 @@ func TestMeshBollardDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-out", outA}
-	argsB := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -222,15 +222,15 @@ func TestMeshBollardUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "bollard"},
-		{"gen", "mesh", "bollard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "bollard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "bollard", "-color", "purple", "-out", outPath},
-		{"gen", "mesh", "bollard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "bollard", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "bollard", "-count", "0", "-out", outPath},
-		{"gen", "mesh", "bollard", "-count", "6", "-out", outPath},
-		{"gen", "mesh", "bollard", "-spacing", "0", "-out", outPath},
-		{"gen", "mesh", "bollard", "-spacing", "-0.5", "-out", outPath},
+		{"gen", "mesh", "bollard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bollard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bollard", "-color", "purple", "-o", outPath},
+		{"gen", "mesh", "bollard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "bollard", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "bollard", "-count", "0", "-o", outPath},
+		{"gen", "mesh", "bollard", "-count", "6", "-o", outPath},
+		{"gen", "mesh", "bollard", "-spacing", "0", "-o", outPath},
+		{"gen", "mesh", "bollard", "-spacing", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

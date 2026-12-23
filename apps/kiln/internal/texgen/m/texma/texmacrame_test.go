@@ -22,7 +22,7 @@ func TestTexMacrameCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "macrame",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -226,7 +226,7 @@ func TestTexMacrameTintsAndOutputModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "macrame",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "diamond",
 		"-size", "32",
 		"-repeat", "2",
@@ -251,7 +251,7 @@ func TestTexMacrameTintsAndOutputModes(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "macrame",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "cargo",
 		"-size", "32",
 		"-repeat", "2",
@@ -272,16 +272,16 @@ func TestTexMacrameCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "macrame"},
-		{"gen", "tex", "macrame", "extra", "-out", out},
-		{"gen", "tex", "macrame", "-out", out, "-style", "unknown"},
-		{"gen", "tex", "macrame", "-out", out, "-size", "8"},
-		{"gen", "tex", "macrame", "-out", out, "-size", "8192"},
-		{"gen", "tex", "macrame", "-out", out, "-repeat", "0"},
-		{"gen", "tex", "macrame", "-out", out, "-repeat", "64"},
-		{"gen", "tex", "macrame", "-out", out, "-wear", "-0.1"},
-		{"gen", "tex", "macrame", "-out", out, "-wear", "1.5"},
-		{"gen", "tex", "macrame", "-out", out, "-tint", "notacolor"},
-		{"gen", "tex", "macrame", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "macrame", "extra", "-o", out},
+		{"gen", "tex", "macrame", "-o", out, "-style", "unknown"},
+		{"gen", "tex", "macrame", "-o", out, "-size", "8"},
+		{"gen", "tex", "macrame", "-o", out, "-size", "8192"},
+		{"gen", "tex", "macrame", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "macrame", "-o", out, "-repeat", "64"},
+		{"gen", "tex", "macrame", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "macrame", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "macrame", "-o", out, "-tint", "notacolor"},
+		{"gen", "tex", "macrame", "-o", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

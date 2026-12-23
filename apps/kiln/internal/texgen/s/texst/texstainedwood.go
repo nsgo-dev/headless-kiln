@@ -136,7 +136,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
+	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
 	fs.StringVar(&style, "style", tstnwDefaultStyle, "stained wood `style` ("+strings.Join(tstnwValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tstnwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tstnwMinSize, tstnwMaxSize))
 	fs.IntVar(&repeat, "repeat", tstnwDefaultRepeat, fmt.Sprintf("periodic plank courses or siding boards `repeats` per tile (%d..%d)", tstnwMinRepeat, tstnwMaxRepeat))
@@ -147,11 +147,11 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texstainedwood takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex stainedwood takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texstainedwood requires -out <prefix-or-dir>")
+			return clikit.Usagef("gen tex stainedwood requires -o <prefix-or-dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

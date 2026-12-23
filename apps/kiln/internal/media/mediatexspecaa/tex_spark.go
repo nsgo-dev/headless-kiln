@@ -77,7 +77,7 @@ func ParseTexSparkShape(raw string) (TexSparkShape, error) {
 		TexSparkSpark:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texspark shape %q (want %s)", raw, strings.Join(ListTexSparkShapes(), ", "))
+		return "", fmt.Errorf("unknown gen tex spark shape %q (want %s)", raw, strings.Join(ListTexSparkShapes(), ", "))
 	}
 }
 

@@ -36,7 +36,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCarnival,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshferriswheel carnival exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ferriswheel carnival exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrwResult
@@ -74,7 +74,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 		"-preset", "cyberpunk",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshferriswheel cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ferriswheel cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "preset=cyberpunk") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

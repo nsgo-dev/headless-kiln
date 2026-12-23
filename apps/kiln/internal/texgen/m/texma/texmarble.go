@@ -54,10 +54,10 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmarble takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex marble takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texmarble requires -o <output.png>")
+			return clikit.Usagef("gen tex marble requires -o <output.png>")
 		}
 
 		pattern, err := mediatexnormal2height.ParseTexMarblePattern(patternStr)

@@ -80,7 +80,7 @@ func ParseTexBrickMode(raw string) (TexBrickMode, error) {
 	case TexBrickColor, TexBrickHeight, TexBrickMortar, TexBrickID:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texbrick mode %q (want %s)", raw, strings.Join(ListTexBrickModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex brick mode %q (want %s)", raw, strings.Join(ListTexBrickModes(), ", "))
 	}
 }
 

@@ -37,7 +37,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgramophone victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gramophone victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrmResult
@@ -74,7 +74,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgramophone steampunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gramophone steampunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSteampunk) || !strings.Contains(stdout.String(), "preset=steampunk") || !strings.Contains(stdout.String(), "submeshes=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

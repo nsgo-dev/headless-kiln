@@ -55,11 +55,11 @@ func mscfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshscaffolding takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh scaffolding takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshscaffolding needs -o <output.glb>")
+			return clikit.Usagef("gen mesh scaffolding needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshScaffoldingOptions{
@@ -78,7 +78,7 @@ func mscfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshScaffoldingGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshscaffolding: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh scaffolding: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

@@ -87,11 +87,11 @@ func mlnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlanternpost takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lanternpost takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlanternpost needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lanternpost needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1351,7 +1351,7 @@ func mlnpBuild(opts mlnpOptions) (*scenemodel.Built, mlnpReport, error) {
 	case "elven":
 		mlnpBuildElven(ms, opts, rng)
 	default:
-		return nil, mlnpReport{}, fmt.Errorf("meshlanternpost: unknown style %q", opts.Style)
+		return nil, mlnpReport{}, fmt.Errorf("gen mesh lanternpost: unknown style %q", opts.Style)
 	}
 
 	subs := ms.allSubmeshes()
@@ -1587,7 +1587,7 @@ func mlnpBuild(opts mlnpOptions) (*scenemodel.Built, mlnpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lanternpost")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlnpReport{}, fmt.Errorf("meshlanternpost: build scene graph: %w", err)
+		return nil, mlnpReport{}, fmt.Errorf("gen mesh lanternpost: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1656,7 +1656,7 @@ func mlnpBuild(opts mlnpOptions) (*scenemodel.Built, mlnpReport, error) {
 
 func mlnpWriteGLB(outPath string, opts mlnpOptions) (mlnpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlnpReport{}, errors.New("meshlanternpost: output path is required")
+		return mlnpReport{}, errors.New("gen mesh lanternpost: output path is required")
 	}
 	built, rep, err := mlnpBuild(opts)
 	if err != nil {
@@ -1664,13 +1664,13 @@ func mlnpWriteGLB(outPath string, opts mlnpOptions) (mlnpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlnpReport{}, fmt.Errorf("meshlanternpost: export glb: %w", err)
+		return mlnpReport{}, fmt.Errorf("gen mesh lanternpost: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlnpReport{}, fmt.Errorf("meshlanternpost: mkdir: %w", err)
+		return mlnpReport{}, fmt.Errorf("gen mesh lanternpost: mkdir: %w", err)
 	}
 	if err := mlnpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlnpReport{}, fmt.Errorf("meshlanternpost: write %s: %w", outPath, err)
+		return mlnpReport{}, fmt.Errorf("gen mesh lanternpost: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

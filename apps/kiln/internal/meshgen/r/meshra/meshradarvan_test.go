@@ -189,7 +189,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outNews,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradarvan news exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh radarvan news exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrdrvResult
@@ -229,7 +229,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outMil,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradarvan military exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh radarvan military exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMil) || !strings.Contains(stdout.String(), "style=military") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

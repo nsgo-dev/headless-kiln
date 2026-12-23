@@ -213,7 +213,7 @@ func TestMeshTankTurretDeterminism(t *testing.T) {
 			"-open", "0.65",
 			"-lit",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -257,9 +257,9 @@ func TestMeshTankTurretCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "19",
 		"-json",
-		"-out", outMBT,
+		"-o", outMBT,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtankturret mbt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tankturret mbt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtnktxResult
@@ -294,9 +294,9 @@ func TestMeshTankTurretCLIOperations(t *testing.T) {
 		"-elev", "20",
 		"-open", "0.8",
 		"-lit=false",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtankturret scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tankturret scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outSciFi) || !strings.Contains(plain, "style=scifi") || !strings.Contains(plain, "elev=20.0") || !strings.Contains(plain, "lit=false") {
@@ -310,21 +310,21 @@ func TestMeshTankTurretCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "tankturret"},
-		{"gen", "mesh", "tankturret", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-style", "artillery", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-material", "neon", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-width", "0.5", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-width", "12.0", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-length", "1.0", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-length", "15.0", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-height", "0.2", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-height", "6.0", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-elev", "-25", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-elev", "60", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-elev", "NaN", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "tankturret", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "tankturret", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-style", "artillery", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-material", "neon", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-width", "12.0", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-length", "1.0", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-length", "15.0", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-elev", "-25", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-elev", "60", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-elev", "NaN", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "tankturret", "-open", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

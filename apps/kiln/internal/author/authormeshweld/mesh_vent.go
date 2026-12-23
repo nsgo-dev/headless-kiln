@@ -102,22 +102,22 @@ func mvntNormalizeOptions(opts MeshVentOptions) (mvntNormalizedOpts, error) {
 	switch style {
 	case "duct", "rooftop", "acunit", "louver", "turbine":
 	default:
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: unsupported style %q (want duct, rooftop, acunit, louver, or turbine)", opts.Style)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: unsupported style %q (want duct, rooftop, acunit, louver, or turbine)", opts.Style)
 	}
 
 	defW, defH, defL := mvntStyleDefaultDims(style)
 
 	if !mvntIsFinite(opts.Width) || opts.Width < 0 {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: width must be finite and >= 0, got %v", opts.Width)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mvntIsFinite(opts.Height) || opts.Height < 0 {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: height must be finite and >= 0, got %v", opts.Height)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mvntIsFinite(opts.Length) || opts.Length < 0 {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: length must be finite and >= 0, got %v", opts.Length)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if !mvntIsFinite(opts.FanAngle) {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: fan-angle must be finite, got %v", opts.FanAngle)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: fan-angle must be finite, got %v", opts.FanAngle)
 	}
 
 	width := opts.Width
@@ -139,7 +139,7 @@ func mvntNormalizeOptions(opts MeshVentOptions) (mvntNormalizedOpts, error) {
 	}
 	bodyColor, err := mvntParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: body-color: %w", err)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: body-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -148,7 +148,7 @@ func mvntNormalizeOptions(opts MeshVentOptions) (mvntNormalizedOpts, error) {
 	}
 	trimColor, err := mvntParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mvntNormalizedOpts{}, fmt.Errorf("meshvent: trim-color: %w", err)
+		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: trim-color: %w", err)
 	}
 
 	return mvntNormalizedOpts{
@@ -239,7 +239,7 @@ func BuildMeshVent(opts MeshVentOptions) (*scenemodel.Built, MeshVentReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("vent")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshVentReport{}, fmt.Errorf("meshvent: build scene graph: %w", err)
+		return nil, MeshVentReport{}, fmt.Errorf("gen mesh vent: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -273,7 +273,7 @@ func BuildMeshVent(opts MeshVentOptions) (*scenemodel.Built, MeshVentReport, err
 // WriteMeshVentGLB generates a procedural HVAC vent/fan mesh and writes it atomically to outPath.
 func WriteMeshVentGLB(outPath string, opts MeshVentOptions) (MeshVentReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshVentReport{}, errors.New("meshvent: output path is required")
+		return MeshVentReport{}, errors.New("gen mesh vent: output path is required")
 	}
 
 	built, rep, err := BuildMeshVent(opts)
@@ -283,14 +283,14 @@ func WriteMeshVentGLB(outPath string, opts MeshVentOptions) (MeshVentReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshVentReport{}, fmt.Errorf("meshvent: export glb: %w", err)
+		return MeshVentReport{}, fmt.Errorf("gen mesh vent: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshVentReport{}, fmt.Errorf("meshvent: mkdir: %w", err)
+		return MeshVentReport{}, fmt.Errorf("gen mesh vent: mkdir: %w", err)
 	}
 	if err := mvntWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshVentReport{}, fmt.Errorf("meshvent: write %s: %w", outPath, err)
+		return MeshVentReport{}, fmt.Errorf("gen mesh vent: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

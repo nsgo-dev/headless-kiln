@@ -38,7 +38,7 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&out, "out", "", "output Perlin noise PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output Perlin noise PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPerlinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPerlinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
 	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexPerlinMode, "noise synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPerlinModes(), ", ")+")")
@@ -54,10 +54,10 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texperlin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex perlin takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texperlin requires -out <output.png>")
+			return clikit.Usagef("gen tex perlin requires -o <output.png>")
 		}
 		if err := tprlCheckIntRange("width", width, mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim); err != nil {
 			return err

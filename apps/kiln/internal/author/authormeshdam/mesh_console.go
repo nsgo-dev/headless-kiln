@@ -166,29 +166,29 @@ func mcnsNormalizeOptions(opts MeshConsoleOptions) (mcnsNormalizedOpts, error) {
 	switch preset {
 	case "bridge", "nuclear", "studio", "radar", "retro":
 	default:
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: unsupported preset %q (want bridge, nuclear, studio, radar, or retro)", opts.Preset)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: unsupported preset %q (want bridge, nuclear, studio, radar, or retro)", opts.Preset)
 	}
 
 	if !mcnsIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: width must be finite and > 0, got %v", opts.Width)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcnsIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: depth must be finite and > 0, got %v", opts.Depth)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcnsIsFinite(opts.Height) || opts.Height <= 0 {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: height must be finite and > 0, got %v", opts.Height)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Screens < mcnsMinScreens || opts.Screens > mcnsMaxScreens {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: screens must be in [%d, %d], got %d", mcnsMinScreens, mcnsMaxScreens, opts.Screens)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: screens must be in [%d, %d], got %d", mcnsMinScreens, mcnsMaxScreens, opts.Screens)
 	}
 	if opts.Buttons < mcnsMinButtons || opts.Buttons > mcnsMaxButtons {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: buttons must be in [%d, %d], got %d", mcnsMinButtons, mcnsMaxButtons, opts.Buttons)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: buttons must be in [%d, %d], got %d", mcnsMinButtons, mcnsMaxButtons, opts.Buttons)
 	}
 	if opts.Faders < mcnsMinFaders || opts.Faders > mcnsMaxFaders {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: faders must be in [%d, %d], got %d", mcnsMinFaders, mcnsMaxFaders, opts.Faders)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: faders must be in [%d, %d], got %d", mcnsMinFaders, mcnsMaxFaders, opts.Faders)
 	}
 	if opts.Segments < mcnsMinSegments || opts.Segments > mcnsMaxSegments {
-		return mcnsNormalizedOpts{}, fmt.Errorf("meshconsole: segments must be in [%d, %d], got %d", mcnsMinSegments, mcnsMaxSegments, opts.Segments)
+		return mcnsNormalizedOpts{}, fmt.Errorf("gen mesh console: segments must be in [%d, %d], got %d", mcnsMinSegments, mcnsMaxSegments, opts.Segments)
 	}
 
 	pal := mcnsPresetPalette(preset)
@@ -199,7 +199,7 @@ func mcnsNormalizeOptions(opts MeshConsoleOptions) (mcnsNormalizedOpts, error) {
 		}
 		c, err := mcnsParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshconsole: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh console: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -417,7 +417,7 @@ func BuildMeshConsole(opts MeshConsoleOptions) (*scenemodel.Built, MeshConsoleRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("console")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshConsoleReport{}, fmt.Errorf("meshconsole: build scene graph: %w", err)
+		return nil, MeshConsoleReport{}, fmt.Errorf("gen mesh console: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -487,7 +487,7 @@ func BuildMeshConsole(opts MeshConsoleOptions) (*scenemodel.Built, MeshConsoleRe
 // WriteMeshConsoleGLB generates a procedural control console prop and writes it atomically to outPath.
 func WriteMeshConsoleGLB(outPath string, opts MeshConsoleOptions) (MeshConsoleReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshConsoleReport{}, errors.New("meshconsole: output path is required")
+		return MeshConsoleReport{}, errors.New("gen mesh console: output path is required")
 	}
 
 	built, rep, err := BuildMeshConsole(opts)
@@ -497,14 +497,14 @@ func WriteMeshConsoleGLB(outPath string, opts MeshConsoleOptions) (MeshConsoleRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshConsoleReport{}, fmt.Errorf("meshconsole: export glb: %w", err)
+		return MeshConsoleReport{}, fmt.Errorf("gen mesh console: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshConsoleReport{}, fmt.Errorf("meshconsole: mkdir: %w", err)
+		return MeshConsoleReport{}, fmt.Errorf("gen mesh console: mkdir: %w", err)
 	}
 	if err := mcnsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshConsoleReport{}, fmt.Errorf("meshconsole: write %s: %w", outPath, err)
+		return MeshConsoleReport{}, fmt.Errorf("gen mesh console: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -106,7 +106,7 @@ func TestTexCarbonHoneycombCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "carbonhoneycomb",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -330,7 +330,7 @@ func TestTexCarbonHoneycombOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "carbonhoneycomb",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "aluminum",
 		"-size", "32",
 		"-repeat", "2",
@@ -355,7 +355,7 @@ func TestTexCarbonHoneycombOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "carbonhoneycomb",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "armor",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -377,15 +377,15 @@ func TestTexCarbonHoneycombCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "carbonhoneycomb", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "carbonhoneycomb", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

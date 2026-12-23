@@ -34,7 +34,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outShinto,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshrine shinto exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shrine shinto exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mshrnResult
@@ -74,7 +74,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 		"-glow-color", "#44e0ff",
 		"-o", outWaypoint,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshrine waypoint exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shrine waypoint exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWaypoint) || !strings.Contains(stdout.String(), "preset=waypoint") || !strings.Contains(stdout.String(), "lanterns=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

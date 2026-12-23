@@ -89,7 +89,7 @@ func mmllmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mmllmDefaultStyle, "milling machine `style`: knee, cnc, or boring")
 	fs.StringVar(&material, "material", "", "body paint `material` preset: enamel, industrial, machinist, weathered, or cleanroom (empty uses style default)")
 	fs.Float64Var(&width, "width", mmllmDefaultWidth, "overall machine width along X in `metres` (0.9..4.5)")
@@ -102,11 +102,11 @@ func mmllmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmillmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh millmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmillmachine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh millmachine needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1303,13 +1303,13 @@ func mmllmBodyMaterial(preset string) (scenemodel.Material, scenemodel.Material)
 
 func mmllmBuild(opts mmllmOptions) (*scenemodel.Built, mmllmReport, error) {
 	if !mmllmValidStyle(opts.Style) {
-		return nil, mmllmReport{}, fmt.Errorf("meshmillmachine: unsupported style %q", opts.Style)
+		return nil, mmllmReport{}, fmt.Errorf("gen mesh millmachine: unsupported style %q", opts.Style)
 	}
 	if opts.Material == "" {
 		opts.Material = mmllmDefaultMaterialForStyle(opts.Style)
 	}
 	if !mmllmValidMaterial(opts.Material) {
-		return nil, mmllmReport{}, fmt.Errorf("meshmillmachine: unsupported material %q", opts.Material)
+		return nil, mmllmReport{}, fmt.Errorf("gen mesh millmachine: unsupported material %q", opts.Material)
 	}
 
 	parts := mmllmNewParts()
@@ -1462,7 +1462,7 @@ func mmllmBuild(opts mmllmOptions) (*scenemodel.Built, mmllmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("millmachine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmllmReport{}, fmt.Errorf("meshmillmachine: build scene graph: %w", err)
+		return nil, mmllmReport{}, fmt.Errorf("gen mesh millmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1544,7 +1544,7 @@ func mmllmCleanVec3(v [3]float64) [3]float64 {
 
 func mmllmWriteGLB(outPath string, opts mmllmOptions) (mmllmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmllmReport{}, errors.New("meshmillmachine: output path is required")
+		return mmllmReport{}, errors.New("gen mesh millmachine: output path is required")
 	}
 
 	built, rep, err := mmllmBuild(opts)
@@ -1554,14 +1554,14 @@ func mmllmWriteGLB(outPath string, opts mmllmOptions) (mmllmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmllmReport{}, fmt.Errorf("meshmillmachine: export glb: %w", err)
+		return mmllmReport{}, fmt.Errorf("gen mesh millmachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmllmReport{}, fmt.Errorf("meshmillmachine: mkdir: %w", err)
+		return mmllmReport{}, fmt.Errorf("gen mesh millmachine: mkdir: %w", err)
 	}
 	if err := mmllmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmllmReport{}, fmt.Errorf("meshmillmachine: write %s: %w", outPath, err)
+		return mmllmReport{}, fmt.Errorf("gen mesh millmachine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

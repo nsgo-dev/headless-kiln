@@ -35,7 +35,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"texcontactsheet",
-		"-out", outPos,
+		"-o", outPos,
 		"-cols", "2",
 		"-padding", "2",
 		"-margin", "4",
@@ -105,7 +105,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcontactsheet",
 		"-in-dir", framesDir,
-		"-out", outDirSheet,
+		"-o", outDirSheet,
 		"-pot",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcontactsheet -in-dir exit %d, stderr=%s", code, stderr.String())
@@ -136,14 +136,14 @@ func TestTexContactSheetCLIErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texcontactsheet"},
 		{"texcontactsheet", inPath},
-		{"texcontactsheet", "-out", outPath},
-		{"texcontactsheet", "-out", outPath, "-cols", "-1", inPath},
-		{"texcontactsheet", "-out", outPath, "-cell-width", "-1", inPath},
-		{"texcontactsheet", "-out", outPath, "-cell-height", "-1", inPath},
-		{"texcontactsheet", "-out", outPath, "-padding", "-1", inPath},
-		{"texcontactsheet", "-out", outPath, "-margin", "-1", inPath},
-		{"texcontactsheet", "-out", outPath, "-align", "diagonal", inPath},
-		{"texcontactsheet", "-out", outPath, "-bg-color", "magenta", inPath},
+		{"texcontactsheet", "-o", outPath},
+		{"texcontactsheet", "-o", outPath, "-cols", "-1", inPath},
+		{"texcontactsheet", "-o", outPath, "-cell-width", "-1", inPath},
+		{"texcontactsheet", "-o", outPath, "-cell-height", "-1", inPath},
+		{"texcontactsheet", "-o", outPath, "-padding", "-1", inPath},
+		{"texcontactsheet", "-o", outPath, "-margin", "-1", inPath},
+		{"texcontactsheet", "-o", outPath, "-align", "diagonal", inPath},
+		{"texcontactsheet", "-o", outPath, "-bg-color", "magenta", inPath},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -158,7 +158,7 @@ func TestTexContactSheetCLIErrors(t *testing.T) {
 		t.Fatalf("mkdir empty: %v", err)
 	}
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcontactsheet", "-in-dir", emptyDir, "-out", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texcontactsheet", "-in-dir", emptyDir, "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("empty -in-dir: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

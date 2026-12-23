@@ -79,7 +79,7 @@ func mmxbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output `.glb` file path (required)")
+	fs.StringVar(&outPath, "o", "", "output `.glb` file path (required)")
 	fs.StringVar(&preset, "preset", mmxbDefaultPreset, "console `preset`: studio, live, broadcast, compact, lighting, or vintage")
 	fs.Float64Var(&scale, "scale", mmxbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&channels, "channels", 0, "number of channel `strips` (0 uses preset default, else 8..24)")
@@ -91,14 +91,14 @@ func mmxbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmixingboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mixingboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmixingboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mixingboard needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -133,13 +133,13 @@ func mmxbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshmixingboard: export glb: %w", err)
+			return fmt.Errorf("gen mesh mixingboard: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshmixingboard: mkdir: %w", err)
+			return fmt.Errorf("gen mesh mixingboard: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshmixingboard: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh mixingboard: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -443,7 +443,7 @@ func mmxbBuild(opts mmxbOptions) (*scenemodel.Built, mmxbReport, error) {
 	case "vintage":
 		mmxbBuildVintage(opts, rng, b)
 	default:
-		return nil, mmxbReport{}, fmt.Errorf("meshmixingboard: unknown preset %q", opts.preset)
+		return nil, mmxbReport{}, fmt.Errorf("gen mesh mixingboard: unknown preset %q", opts.preset)
 	}
 
 	// Ground strictly at y = 0 and apply uniform scale.
@@ -552,7 +552,7 @@ func mmxbBuild(opts mmxbOptions) (*scenemodel.Built, mmxbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mixingboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmxbReport{}, fmt.Errorf("meshmixingboard: build scene graph: %w", err)
+		return nil, mmxbReport{}, fmt.Errorf("gen mesh mixingboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

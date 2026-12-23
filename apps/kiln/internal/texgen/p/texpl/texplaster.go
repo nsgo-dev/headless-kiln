@@ -50,10 +50,10 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texplaster takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex plaster takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texplaster requires -o <output.png>")
+			return clikit.Usagef("gen tex plaster requires -o <output.png>")
 		}
 
 		mode, err := mediatexsandstone.ParseTexPlasterMode(modeStr)

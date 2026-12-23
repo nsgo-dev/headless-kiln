@@ -47,7 +47,7 @@ func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "corkboard",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -288,7 +288,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "corkboard",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "tiles",
 		"-size", "32",
 		"-repeat", "2",
@@ -313,7 +313,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "corkboard",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -335,15 +335,15 @@ func TestTexCorkboardCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "corkboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "corkboard", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "corkboard", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "corkboard", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "corkboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "corkboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "corkboard", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "corkboard", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "corkboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "corkboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "corkboard", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "corkboard", "-o", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "corkboard", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "corkboard", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "corkboard", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "corkboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "corkboard", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "corkboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "corkboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

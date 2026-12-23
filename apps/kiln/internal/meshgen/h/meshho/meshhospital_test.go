@@ -37,7 +37,7 @@ func TestMeshHospitalCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhospital modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hospital modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhspResult
@@ -76,7 +76,7 @@ func TestMeshHospitalCLIOperations(t *testing.T) {
 		"-helipad=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhospital scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hospital scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "helipad=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

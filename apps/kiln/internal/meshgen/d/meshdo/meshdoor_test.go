@@ -30,7 +30,7 @@ func TestMeshDoorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPanel,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdoor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh door exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdorResult
@@ -67,7 +67,7 @@ func TestMeshDoorCLIOperations(t *testing.T) {
 		"-hardware-color", "#00e5ff",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdoor scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh door scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) ||
 		!strings.Contains(stdout.String(), "style=scifi") ||

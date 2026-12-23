@@ -37,7 +37,7 @@ func TestMeshGantryBridgeAllStylesAndValidity(t *testing.T) {
 				"-material", tc.material,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -140,7 +140,7 @@ func TestMeshGantryBridgeFlagsAndDeterminism(t *testing.T) {
 			"-width", "2.6",
 			"-height", "6.2",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -186,12 +186,12 @@ func TestMeshGantryBridgeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "gantrybridge"},
-		{"gen", "mesh", "gantrybridge", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "gantrybridge", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "gantrybridge", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "gantrybridge", "-span", "-1", "-out", outPath},
-		{"gen", "mesh", "gantrybridge", "-width", "-2", "-out", outPath},
-		{"gen", "mesh", "gantrybridge", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gantrybridge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "gantrybridge", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "gantrybridge", "-span", "-1", "-o", outPath},
+		{"gen", "mesh", "gantrybridge", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "gantrybridge", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

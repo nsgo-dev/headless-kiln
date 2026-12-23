@@ -70,7 +70,7 @@ func ParseTexSkinMode(raw string) (TexSkinMode, error) {
 	case TexSkinPores, TexSkinReptile, TexSkinUndead, TexSkinChitin:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texskin mode %q (want %s)", raw, strings.Join(ListTexSkinModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex skin mode %q (want %s)", raw, strings.Join(ListTexSkinModes(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexSkinPreset(raw string) (TexSkinPreset, error) {
 		TexSkinPresetOrcGreen, TexSkinPresetUndeadAsh, TexSkinPresetAlienCrimson:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texskin preset %q (want %s)", raw, strings.Join(ListTexSkinPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex skin preset %q (want %s)", raw, strings.Join(ListTexSkinPresets(), ", "))
 	}
 }
 

@@ -79,7 +79,7 @@ func mslbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mslbDefaultPreset, "sleeping bag `preset`: mummy, rectangular, rolled, cot, frontier, or shelter")
 	fs.Float64Var(&scale, "scale", mslbDefaultScale, "uniform mesh `scale` factor (> 0)")
 	fs.BoolVar(&pad, "pad", true, "include foam sleeping pad or tarp beneath")
@@ -91,11 +91,11 @@ func mslbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsleepingbag takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sleepingbag takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsleepingbag needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sleepingbag needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1267,7 +1267,7 @@ func mslbBuild(opts mslbOptions) (*scenemodel.Built, mslbReport, error) {
 		scale = mslbDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mslbReport{}, fmt.Errorf("meshsleepingbag: scale must be finite and > 0, got %v", scale)
+		return nil, mslbReport{}, fmt.Errorf("gen mesh sleepingbag: scale must be finite and > 0, got %v", scale)
 	}
 
 	opts.Preset = preset
@@ -1291,7 +1291,7 @@ func mslbBuild(opts mslbOptions) (*scenemodel.Built, mslbReport, error) {
 	case "shelter":
 		b.buildShelter(opts, rng)
 	default:
-		return nil, mslbReport{}, fmt.Errorf("meshsleepingbag: unknown preset %q", preset)
+		return nil, mslbReport{}, fmt.Errorf("gen mesh sleepingbag: unknown preset %q", preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.
@@ -1424,7 +1424,7 @@ func mslbBuild(opts mslbOptions) (*scenemodel.Built, mslbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sleepingbag")
 	if err := root.AddChild(node); err != nil {
-		return nil, mslbReport{}, fmt.Errorf("meshsleepingbag: build scene graph: %w", err)
+		return nil, mslbReport{}, fmt.Errorf("gen mesh sleepingbag: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1529,7 +1529,7 @@ func mslbWriteFileAtomic(path string, data []byte) error {
 
 func mslbWriteGLB(outPath string, opts mslbOptions) (mslbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mslbReport{}, errors.New("meshsleepingbag: output path is required")
+		return mslbReport{}, errors.New("gen mesh sleepingbag: output path is required")
 	}
 	built, rep, err := mslbBuild(opts)
 	if err != nil {
@@ -1537,13 +1537,13 @@ func mslbWriteGLB(outPath string, opts mslbOptions) (mslbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslbReport{}, fmt.Errorf("meshsleepingbag: export glb: %w", err)
+		return mslbReport{}, fmt.Errorf("gen mesh sleepingbag: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mslbReport{}, fmt.Errorf("meshsleepingbag: mkdir: %w", err)
+		return mslbReport{}, fmt.Errorf("gen mesh sleepingbag: mkdir: %w", err)
 	}
 	if err := mslbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mslbReport{}, fmt.Errorf("meshsleepingbag: write %s: %w", outPath, err)
+		return mslbReport{}, fmt.Errorf("gen mesh sleepingbag: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

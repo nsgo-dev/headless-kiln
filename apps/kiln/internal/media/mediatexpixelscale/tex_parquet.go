@@ -143,7 +143,7 @@ func ParseTexParquetPattern(raw string) (string, error) {
 		TexParquetPatternStar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texparquet pattern %q (want %s)", raw, strings.Join(ListTexParquetPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex parquet pattern %q (want %s)", raw, strings.Join(ListTexParquetPatterns(), ", "))
 	}
 }
 
@@ -170,7 +170,7 @@ func ParseTexParquetMode(raw string) (string, error) {
 		TexParquetModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texparquet mode %q (want %s)", raw, strings.Join(ListTexParquetModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex parquet mode %q (want %s)", raw, strings.Join(ListTexParquetModes(), ", "))
 	}
 }
 

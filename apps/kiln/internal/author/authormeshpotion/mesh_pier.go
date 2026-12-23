@@ -164,29 +164,29 @@ func mpirNormalizeOptions(opts MeshPierOptions) (mpirNormalizedOpts, error) {
 	switch preset {
 	case "fishing", "boardwalk", "wharf", "boathouse", "stone":
 	default:
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: unsupported preset %q (want fishing, boardwalk, wharf, boathouse, or stone)", opts.Preset)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: unsupported preset %q (want fishing, boardwalk, wharf, boathouse, or stone)", opts.Preset)
 	}
 
 	if !mpirIsFinite(opts.Length) || opts.Length <= 0 {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: length must be finite and > 0, got %v", opts.Length)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mpirIsFinite(opts.Width) || opts.Width <= 0 {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: width must be finite and > 0, got %v", opts.Width)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mpirIsFinite(opts.DeckHeight) || opts.DeckHeight <= 0 {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: deck-height must be finite and > 0, got %v", opts.DeckHeight)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: deck-height must be finite and > 0, got %v", opts.DeckHeight)
 	}
 	if !mpirIsFinite(opts.PilingDepth) || opts.PilingDepth < 0 {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: piling-depth must be finite and >= 0, got %v", opts.PilingDepth)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: piling-depth must be finite and >= 0, got %v", opts.PilingDepth)
 	}
 	if opts.Bays < mpirMinBays || opts.Bays > mpirMaxBays {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: bays must be in [%d, %d], got %d", mpirMinBays, mpirMaxBays, opts.Bays)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: bays must be in [%d, %d], got %d", mpirMinBays, mpirMaxBays, opts.Bays)
 	}
 	if opts.LanternCount < mpirMinLanternCount || opts.LanternCount > mpirMaxLanternCount {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: lantern-count must be in [%d, %d], got %d", mpirMinLanternCount, mpirMaxLanternCount, opts.LanternCount)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: lantern-count must be in [%d, %d], got %d", mpirMinLanternCount, mpirMaxLanternCount, opts.LanternCount)
 	}
 	if opts.Segments < mpirMinSegments || opts.Segments > mpirMaxSegments {
-		return mpirNormalizedOpts{}, fmt.Errorf("meshpier: segments must be in [%d, %d], got %d", mpirMinSegments, mpirMaxSegments, opts.Segments)
+		return mpirNormalizedOpts{}, fmt.Errorf("gen mesh pier: segments must be in [%d, %d], got %d", mpirMinSegments, mpirMaxSegments, opts.Segments)
 	}
 
 	pal := mpirPaletteForPreset(preset)
@@ -197,7 +197,7 @@ func mpirNormalizeOptions(opts MeshPierOptions) (mpirNormalizedOpts, error) {
 		}
 		rgb, err := mpirParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshpier: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh pier: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -404,7 +404,7 @@ func BuildMeshPier(opts MeshPierOptions) (*scenemodel.Built, MeshPierReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pier")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPierReport{}, fmt.Errorf("meshpier: build scene graph: %w", err)
+		return nil, MeshPierReport{}, fmt.Errorf("gen mesh pier: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -474,7 +474,7 @@ func BuildMeshPier(opts MeshPierOptions) (*scenemodel.Built, MeshPierReport, err
 // WriteMeshPierGLB generates a procedural pier model and writes it atomically to outPath.
 func WriteMeshPierGLB(outPath string, opts MeshPierOptions) (MeshPierReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPierReport{}, errors.New("meshpier: output path is required")
+		return MeshPierReport{}, errors.New("gen mesh pier: output path is required")
 	}
 
 	built, rep, err := BuildMeshPier(opts)
@@ -484,14 +484,14 @@ func WriteMeshPierGLB(outPath string, opts MeshPierOptions) (MeshPierReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPierReport{}, fmt.Errorf("meshpier: export glb: %w", err)
+		return MeshPierReport{}, fmt.Errorf("gen mesh pier: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPierReport{}, fmt.Errorf("meshpier: mkdir: %w", err)
+		return MeshPierReport{}, fmt.Errorf("gen mesh pier: mkdir: %w", err)
 	}
 	if err := mpirWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPierReport{}, fmt.Errorf("meshpier: write %s: %w", outPath, err)
+		return MeshPierReport{}, fmt.Errorf("gen mesh pier: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

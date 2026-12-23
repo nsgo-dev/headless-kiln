@@ -100,11 +100,11 @@ func miglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshigloo takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh igloo takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshigloo needs -o <output.glb>")
+			return clikit.Usagef("gen mesh igloo needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1181,7 +1181,7 @@ func miglBuildOutpostStyle(b *miglBuilder, opts miglOptions, rng *miglRNG) {
 
 func miglBuild(opts miglOptions) (*scenemodel.Built, miglReport, error) {
 	if !miglValidStyle(opts.Style) {
-		return nil, miglReport{}, fmt.Errorf("meshigloo: invalid style %q", opts.Style)
+		return nil, miglReport{}, fmt.Errorf("gen mesh igloo: invalid style %q", opts.Style)
 	}
 
 	b := miglNewBuilder()
@@ -1345,7 +1345,7 @@ func miglBuild(opts miglOptions) (*scenemodel.Built, miglReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("igloo")
 	if err := root.AddChild(node); err != nil {
-		return nil, miglReport{}, fmt.Errorf("meshigloo: build scene graph: %w", err)
+		return nil, miglReport{}, fmt.Errorf("gen mesh igloo: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1423,7 +1423,7 @@ func miglCleanVec3(v [3]float64) [3]float64 {
 
 func miglWriteGLB(outPath string, opts miglOptions) (miglReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return miglReport{}, errors.New("meshigloo: output path is required")
+		return miglReport{}, errors.New("gen mesh igloo: output path is required")
 	}
 
 	built, rep, err := miglBuild(opts)
@@ -1433,14 +1433,14 @@ func miglWriteGLB(outPath string, opts miglOptions) (miglReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return miglReport{}, fmt.Errorf("meshigloo: export glb: %w", err)
+		return miglReport{}, fmt.Errorf("gen mesh igloo: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return miglReport{}, fmt.Errorf("meshigloo: mkdir: %w", err)
+		return miglReport{}, fmt.Errorf("gen mesh igloo: mkdir: %w", err)
 	}
 	if err := miglWriteFileAtomic(outPath, glbBytes); err != nil {
-		return miglReport{}, fmt.Errorf("meshigloo: write %s: %w", outPath, err)
+		return miglReport{}, fmt.Errorf("gen mesh igloo: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

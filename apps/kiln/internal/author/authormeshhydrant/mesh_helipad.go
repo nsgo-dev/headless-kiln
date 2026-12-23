@@ -110,20 +110,20 @@ func mhlpNormalizeOptions(opts MeshHelipadOptions) (mhlpNormalizedOpts, error) {
 	switch preset {
 	case "rooftop", "offshore", "hospital", "military", "scifi":
 	default:
-		return mhlpNormalizedOpts{}, fmt.Errorf("meshhelipad: unsupported preset %q (want rooftop, offshore, hospital, military, or scifi)", opts.Preset)
+		return mhlpNormalizedOpts{}, fmt.Errorf("gen mesh helipad: unsupported preset %q (want rooftop, offshore, hospital, military, or scifi)", opts.Preset)
 	}
 
 	if !mhlpIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mhlpNormalizedOpts{}, fmt.Errorf("meshhelipad: radius must be finite and > 0, got %v", opts.Radius)
+		return mhlpNormalizedOpts{}, fmt.Errorf("gen mesh helipad: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mhlpIsFinite(opts.DeckHeight) || opts.DeckHeight <= 0 {
-		return mhlpNormalizedOpts{}, fmt.Errorf("meshhelipad: deck-height must be finite and > 0, got %v", opts.DeckHeight)
+		return mhlpNormalizedOpts{}, fmt.Errorf("gen mesh helipad: deck-height must be finite and > 0, got %v", opts.DeckHeight)
 	}
 	if opts.LightCount < mhlpMinLightCount || opts.LightCount > mhlpMaxLightCount {
-		return mhlpNormalizedOpts{}, fmt.Errorf("meshhelipad: light-count must be in [%d, %d], got %d", mhlpMinLightCount, mhlpMaxLightCount, opts.LightCount)
+		return mhlpNormalizedOpts{}, fmt.Errorf("gen mesh helipad: light-count must be in [%d, %d], got %d", mhlpMinLightCount, mhlpMaxLightCount, opts.LightCount)
 	}
 	if opts.Segments < mhlpMinSegments || opts.Segments > mhlpMaxSegments {
-		return mhlpNormalizedOpts{}, fmt.Errorf("meshhelipad: segments must be in [%d, %d], got %d", mhlpMinSegments, mhlpMaxSegments, opts.Segments)
+		return mhlpNormalizedOpts{}, fmt.Errorf("gen mesh helipad: segments must be in [%d, %d], got %d", mhlpMinSegments, mhlpMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, def, label string) ([3]float64, error) {
@@ -133,7 +133,7 @@ func mhlpNormalizeOptions(opts MeshHelipadOptions) (mhlpNormalizedOpts, error) {
 		}
 		c, err := mhlpParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshhelipad: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh helipad: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -304,7 +304,7 @@ func BuildMeshHelipad(opts MeshHelipadOptions) (*scenemodel.Built, MeshHelipadRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("helipad")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHelipadReport{}, fmt.Errorf("meshhelipad: build scene graph: %w", err)
+		return nil, MeshHelipadReport{}, fmt.Errorf("gen mesh helipad: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -373,7 +373,7 @@ func BuildMeshHelipad(opts MeshHelipadOptions) (*scenemodel.Built, MeshHelipadRe
 // WriteMeshHelipadGLB generates a procedural helipad environment model and writes it atomically to outPath.
 func WriteMeshHelipadGLB(outPath string, opts MeshHelipadOptions) (MeshHelipadReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHelipadReport{}, errors.New("meshhelipad: output path is required")
+		return MeshHelipadReport{}, errors.New("gen mesh helipad: output path is required")
 	}
 
 	built, rep, err := BuildMeshHelipad(opts)
@@ -383,14 +383,14 @@ func WriteMeshHelipadGLB(outPath string, opts MeshHelipadOptions) (MeshHelipadRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHelipadReport{}, fmt.Errorf("meshhelipad: export glb: %w", err)
+		return MeshHelipadReport{}, fmt.Errorf("gen mesh helipad: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHelipadReport{}, fmt.Errorf("meshhelipad: mkdir: %w", err)
+		return MeshHelipadReport{}, fmt.Errorf("gen mesh helipad: mkdir: %w", err)
 	}
 	if err := mhlpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHelipadReport{}, fmt.Errorf("meshhelipad: write %s: %w", outPath, err)
+		return MeshHelipadReport{}, fmt.Errorf("gen mesh helipad: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

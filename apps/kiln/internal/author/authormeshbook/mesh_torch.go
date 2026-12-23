@@ -99,19 +99,19 @@ func mtrcIsFinite(v float64) bool {
 func mtrcParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshtorch: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh torch: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtorch: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh torch: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtorch: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh torch: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtorch: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh torch: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -134,11 +134,11 @@ func mtrcResolveOptions(opts MeshTorchOptions) (mtrcResolvedOpts, error) {
 	switch style {
 	case "sconce", "handheld", "cage", "tiki", "arcane":
 	default:
-		return mtrcResolvedOpts{}, fmt.Errorf("meshtorch: unknown style %q (want sconce, handheld, cage, tiki, or arcane)", opts.Style)
+		return mtrcResolvedOpts{}, fmt.Errorf("gen mesh torch: unknown style %q (want sconce, handheld, cage, tiki, or arcane)", opts.Style)
 	}
 
 	if !mtrcIsFinite(opts.Length) || opts.Length < 0 {
-		return mtrcResolvedOpts{}, fmt.Errorf("meshtorch: length must be finite and >= 0, got %v", opts.Length)
+		return mtrcResolvedOpts{}, fmt.Errorf("gen mesh torch: length must be finite and >= 0, got %v", opts.Length)
 	}
 	length := opts.Length
 	if length == 0 {
@@ -149,7 +149,7 @@ func mtrcResolveOptions(opts MeshTorchOptions) (mtrcResolvedOpts, error) {
 		}
 	}
 	if length < mtrcMinLength || length > mtrcMaxLength {
-		return mtrcResolvedOpts{}, fmt.Errorf("meshtorch: length must be in [%.2f, %.2f], got %v", mtrcMinLength, mtrcMaxLength, length)
+		return mtrcResolvedOpts{}, fmt.Errorf("gen mesh torch: length must be in [%.2f, %.2f], got %v", mtrcMinLength, mtrcMaxLength, length)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -1469,7 +1469,7 @@ func BuildMeshTorch(opts MeshTorchOptions) (*scenemodel.Built, MeshTorchReport, 
 func WriteMeshTorchGLB(outPath string, opts MeshTorchOptions) (MeshTorchReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshTorchReport{}, fmt.Errorf("meshtorch: output path is required")
+		return MeshTorchReport{}, fmt.Errorf("gen mesh torch: output path is required")
 	}
 	built, report, err := BuildMeshTorch(opts)
 	if err != nil {
@@ -1477,7 +1477,7 @@ func WriteMeshTorchGLB(outPath string, opts MeshTorchOptions) (MeshTorchReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTorchReport{}, fmt.Errorf("meshtorch: export glb: %w", err)
+		return MeshTorchReport{}, fmt.Errorf("gen mesh torch: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshTorchReport{}, err

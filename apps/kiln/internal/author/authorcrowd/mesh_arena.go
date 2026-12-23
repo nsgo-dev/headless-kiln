@@ -196,11 +196,11 @@ func marnParseHexColor(input, fallback, fieldName string) (string, [3]float32, e
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("mesharena: %s %q must be #RRGGBB", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh arena: %s %q must be #RRGGBB", fieldName, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("mesharena: invalid hex %s %q", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh arena: invalid hex %s %q", fieldName, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -220,18 +220,18 @@ func marnNormalizeOptions(opts MeshArenaOptions) (marnNormalizedOpts, error) {
 	}
 	pal, ok := marnPaletteForStyle(style)
 	if !ok {
-		return marnNormalizedOpts{}, fmt.Errorf("mesharena: unsupported style %q (want colosseum, bossring, tournament, pit, or scifi)", opts.Style)
+		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: unsupported style %q (want colosseum, bossring, tournament, pit, or scifi)", opts.Style)
 	}
 	if !marnIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return marnNormalizedOpts{}, fmt.Errorf("mesharena: radius must be finite and > 0, got %v", opts.Radius)
+		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	tiers := opts.Tiers
 	if tiers < marnMinTiers || tiers > marnMaxTiers {
-		return marnNormalizedOpts{}, fmt.Errorf("mesharena: tiers must be in [%d, %d], got %d", marnMinTiers, marnMaxTiers, opts.Tiers)
+		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: tiers must be in [%d, %d], got %d", marnMinTiers, marnMaxTiers, opts.Tiers)
 	}
 	gates := opts.Gates
 	if gates < marnMinGates || gates > marnMaxGates {
-		return marnNormalizedOpts{}, fmt.Errorf("mesharena: gates must be in [%d, %d], got %d", marnMinGates, marnMaxGates, opts.Gates)
+		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: gates must be in [%d, %d], got %d", marnMinGates, marnMaxGates, opts.Gates)
 	}
 	glow := pal.defaultGlow
 	if opts.Glow != nil {
@@ -1268,7 +1268,7 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 func WriteMeshArenaGLB(outPath string, opts MeshArenaOptions) (MeshArenaReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshArenaReport{}, fmt.Errorf("mesharena: output path is empty")
+		return MeshArenaReport{}, fmt.Errorf("gen mesh arena: output path is empty")
 	}
 	built, report, err := BuildMeshArena(opts)
 	if err != nil {
@@ -1276,7 +1276,7 @@ func WriteMeshArenaGLB(outPath string, opts MeshArenaOptions) (MeshArenaReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshArenaReport{}, fmt.Errorf("mesharena: export GLB: %w", err)
+		return MeshArenaReport{}, fmt.Errorf("gen mesh arena: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshArenaReport{}, err

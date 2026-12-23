@@ -41,7 +41,7 @@ func TestTexCorrugatedCLIOperations(t *testing.T) {
 		"-out-height", outHeight,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcorrugated exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex corrugated exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc txcrResult
@@ -103,7 +103,7 @@ func TestTexCorrugatedCLIOperations(t *testing.T) {
 		"-color", "#8B2635",
 		"-o", containerOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcorrugated text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex corrugated text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), containerOut) ||
 		!strings.Contains(stdout.String(), "style=container") ||

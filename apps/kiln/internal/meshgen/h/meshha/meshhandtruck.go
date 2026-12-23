@@ -94,7 +94,7 @@ func mhndtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mhndtDefaultStyle, "hand truck `style`: classic, appliance, or convertible")
 	fs.StringVar(&material, "material", mhndtDefaultMaterial, "frame `material` preset: steel-red, industrial-blue, safety-yellow, brushed-aluminum, or galvanized (empty uses style default)")
 	fs.Float64Var(&width, "width", mhndtDefaultWidth, "overall truck width along X in `meters` in [0.35, 0.90]")
@@ -107,11 +107,11 @@ func mhndtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhandtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh handtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhandtruck needs -out <output.glb>")
+			return clikit.Usagef("gen mesh handtruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -806,13 +806,13 @@ func mhndtComputeDims(opts mhndtOptions) mhndtDims {
 
 func mhndtBuild(opts mhndtOptions) (*scenemodel.Built, mhndtReport, error) {
 	if !mhndtValidStyle(opts.Style) {
-		return nil, mhndtReport{}, fmt.Errorf("meshhandtruck: invalid style %q", opts.Style)
+		return nil, mhndtReport{}, fmt.Errorf("gen mesh handtruck: invalid style %q", opts.Style)
 	}
 	if opts.Material == "" {
 		opts.Material = mhndtDefaultMaterialForStyle(opts.Style)
 	}
 	if !mhndtValidMaterial(opts.Material) {
-		return nil, mhndtReport{}, fmt.Errorf("meshhandtruck: invalid material %q", opts.Material)
+		return nil, mhndtReport{}, fmt.Errorf("gen mesh handtruck: invalid material %q", opts.Material)
 	}
 
 	d := mhndtComputeDims(opts)
@@ -1590,7 +1590,7 @@ func mhndtFinalize(b *mhndtBuilder, opts mhndtOptions) (*scenemodel.Built, mhndt
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hand_truck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhndtReport{}, fmt.Errorf("meshhandtruck: build scene graph: %w", err)
+		return nil, mhndtReport{}, fmt.Errorf("gen mesh handtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1669,7 +1669,7 @@ func mhndtCleanVec3(v [3]float64) [3]float64 {
 
 func mhndtWriteGLB(outPath string, opts mhndtOptions) (mhndtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhndtReport{}, errors.New("meshhandtruck: output path is required")
+		return mhndtReport{}, errors.New("gen mesh handtruck: output path is required")
 	}
 
 	built, rep, err := mhndtBuild(opts)
@@ -1679,14 +1679,14 @@ func mhndtWriteGLB(outPath string, opts mhndtOptions) (mhndtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhndtReport{}, fmt.Errorf("meshhandtruck: export glb: %w", err)
+		return mhndtReport{}, fmt.Errorf("gen mesh handtruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhndtReport{}, fmt.Errorf("meshhandtruck: mkdir: %w", err)
+		return mhndtReport{}, fmt.Errorf("gen mesh handtruck: mkdir: %w", err)
 	}
 	if err := mhndtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhndtReport{}, fmt.Errorf("meshhandtruck: write %s: %w", outPath, err)
+		return mhndtReport{}, fmt.Errorf("gen mesh handtruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

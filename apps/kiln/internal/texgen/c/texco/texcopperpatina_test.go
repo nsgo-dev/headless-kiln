@@ -62,7 +62,7 @@ func TestTexCopperPatinaCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "copperpatina",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -305,7 +305,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "copperpatina",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "riveted",
 		"-size", "32",
 		"-repeat", "2",
@@ -330,7 +330,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "copperpatina",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "statue",
 		"-size", "32",
 		"-repeat", "2",
@@ -353,15 +353,15 @@ func TestTexCopperPatinaCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "copperpatina", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "copperpatina", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "copperpatina", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "copperpatina", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "copperpatina", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "copperpatina", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "copperpatina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "copperpatina", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "copperpatina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "copperpatina", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "copperpatina", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "copperpatina", "-o", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "copperpatina", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "copperpatina", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "copperpatina", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "copperpatina", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "copperpatina", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "copperpatina", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "copperpatina", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

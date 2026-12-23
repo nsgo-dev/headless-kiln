@@ -104,11 +104,11 @@ func mjeepDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshjeep takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh jeep takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshjeep needs -o <output.glb>")
+			return clikit.Usagef("gen mesh jeep needs -o <output.glb>")
 		}
 
 		opts := mjeepOptions{
@@ -2132,7 +2132,7 @@ func mjeepBuildScene(opts mjeepOptions) (*scenemodel.Built, mjeepReport, error) 
 func mjeepWriteGLB(outPath string, opts mjeepOptions) (mjeepReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mjeepReport{}, fmt.Errorf("meshjeep: output path is empty")
+		return mjeepReport{}, fmt.Errorf("gen mesh jeep: output path is empty")
 	}
 	built, rep, err := mjeepBuildScene(opts)
 	if err != nil {
@@ -2140,7 +2140,7 @@ func mjeepWriteGLB(outPath string, opts mjeepOptions) (mjeepReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mjeepReport{}, fmt.Errorf("meshjeep: export GLB: %w", err)
+		return mjeepReport{}, fmt.Errorf("gen mesh jeep: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mjeepReport{}, err

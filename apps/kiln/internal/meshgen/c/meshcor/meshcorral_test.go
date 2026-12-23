@@ -181,7 +181,7 @@ func TestMeshCorralCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWestern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcorral western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh corral western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrlResult
@@ -218,7 +218,7 @@ func TestMeshCorralCLIOperations(t *testing.T) {
 		"-open", "0.25",
 		"-o", outMed,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcorral medieval exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh corral medieval exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMed) ||
 		!strings.Contains(stdout.String(), "style=medieval") ||

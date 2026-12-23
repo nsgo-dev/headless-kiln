@@ -202,29 +202,29 @@ func mchseNormalizeOptions(opts MeshCourthouseOptions) (mchseNormalizedOpts, err
 	switch preset {
 	case "classical", "colonial", "artdeco", "victorian", "courtroom":
 	default:
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: unsupported preset %q (want classical, colonial, artdeco, victorian, or courtroom)", opts.Preset)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: unsupported preset %q (want classical, colonial, artdeco, victorian, or courtroom)", opts.Preset)
 	}
 
 	if !mchseIsFinite(opts.Length) || opts.Length <= 0 {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: length must be finite and > 0, got %v", opts.Length)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mchseIsFinite(opts.Width) || opts.Width <= 0 {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: width must be finite and > 0, got %v", opts.Width)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mchseIsFinite(opts.Height) || opts.Height <= 0 {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: height must be finite and > 0, got %v", opts.Height)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mchseIsFinite(opts.TowerHeight) || opts.TowerHeight < 0 {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: tower-height must be finite and >= 0, got %v", opts.TowerHeight)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: tower-height must be finite and >= 0, got %v", opts.TowerHeight)
 	}
 	if opts.Columns < mchseMinColumns || opts.Columns > mchseMaxColumns {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: columns must be in [%d, %d], got %d", mchseMinColumns, mchseMaxColumns, opts.Columns)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: columns must be in [%d, %d], got %d", mchseMinColumns, mchseMaxColumns, opts.Columns)
 	}
 	if opts.Steps < mchseMinSteps || opts.Steps > mchseMaxSteps {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: steps must be in [%d, %d], got %d", mchseMinSteps, mchseMaxSteps, opts.Steps)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: steps must be in [%d, %d], got %d", mchseMinSteps, mchseMaxSteps, opts.Steps)
 	}
 	if opts.Segments < mchseMinSegments || opts.Segments > mchseMaxSegments {
-		return mchseNormalizedOpts{}, fmt.Errorf("meshcourthouse: segments must be in [%d, %d], got %d", mchseMinSegments, mchseMaxSegments, opts.Segments)
+		return mchseNormalizedOpts{}, fmt.Errorf("gen mesh courthouse: segments must be in [%d, %d], got %d", mchseMinSegments, mchseMaxSegments, opts.Segments)
 	}
 
 	pal := mchsePaletteForPreset(preset)
@@ -235,7 +235,7 @@ func mchseNormalizeOptions(opts MeshCourthouseOptions) (mchseNormalizedOpts, err
 		}
 		c, err := mchseParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcourthouse: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh courthouse: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -366,7 +366,7 @@ func BuildCourthouse(opts MeshCourthouseOptions) (*scenemodel.Built, MeshCourtho
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("courthouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCourthouseReport{}, fmt.Errorf("meshcourthouse: build scene graph: %w", err)
+		return nil, MeshCourthouseReport{}, fmt.Errorf("gen mesh courthouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -437,7 +437,7 @@ func BuildCourthouse(opts MeshCourthouseOptions) (*scenemodel.Built, MeshCourtho
 // WriteCourthouseGLB generates a procedural courthouse model and writes it atomically to outPath.
 func WriteCourthouseGLB(outPath string, opts MeshCourthouseOptions) (MeshCourthouseReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCourthouseReport{}, errors.New("meshcourthouse: output path is required")
+		return MeshCourthouseReport{}, errors.New("gen mesh courthouse: output path is required")
 	}
 
 	built, rep, err := BuildCourthouse(opts)
@@ -447,14 +447,14 @@ func WriteCourthouseGLB(outPath string, opts MeshCourthouseOptions) (MeshCourtho
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCourthouseReport{}, fmt.Errorf("meshcourthouse: export glb: %w", err)
+		return MeshCourthouseReport{}, fmt.Errorf("gen mesh courthouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCourthouseReport{}, fmt.Errorf("meshcourthouse: mkdir: %w", err)
+		return MeshCourthouseReport{}, fmt.Errorf("gen mesh courthouse: mkdir: %w", err)
 	}
 	if err := mchseWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCourthouseReport{}, fmt.Errorf("meshcourthouse: write %s: %w", outPath, err)
+		return MeshCourthouseReport{}, fmt.Errorf("gen mesh courthouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

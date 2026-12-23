@@ -208,7 +208,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtramcar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tramcar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrmcResult
@@ -246,7 +246,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outDD,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtramcar doubledeck exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tramcar doubledeck exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDD) || !strings.Contains(stdout.String(), "style=doubledeck") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

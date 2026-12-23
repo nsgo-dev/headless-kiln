@@ -36,10 +36,10 @@ func TestMeshRobotArmAllStylesAndValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshrobotarm %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh robotarm %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrbtaResult
@@ -181,7 +181,7 @@ func TestMeshRobotArmPoseYawAndLitVariations(t *testing.T) {
 				"-yaw", "45",
 				"-pose", "0.85",
 				"-lit",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("cli %s posed/lit exit %d: stderr=%s", style, code, stderr.String())
 			}
@@ -201,7 +201,7 @@ func TestMeshRobotArmDeterminismDimensionsAndMaterials(t *testing.T) {
 	baseArgs := []string{"gen", "mesh", "robotarm", "-style", "welding", "-yaw", "30", "-pose", "0.65", "-lit", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, baseArgs...), "-out", out)
+		args := append(append([]string{}, baseArgs...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d: stderr=%s", code, stderr.String())
 		}
@@ -215,7 +215,7 @@ func TestMeshRobotArmDeterminismDimensionsAndMaterials(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshrobotarm output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh robotarm output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Height, reach, and material overrides.
@@ -228,7 +228,7 @@ func TestMeshRobotArmDeterminismDimensionsAndMaterials(t *testing.T) {
 		"-height", "2.6",
 		"-reach", "2.2",
 		"-json",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("custom dimensions exit %d: stderr=%s", code, stderr.String())
 	}
@@ -270,14 +270,14 @@ func TestMeshRobotArmCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "robotarm"},
-		{"gen", "mesh", "robotarm", "-out", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "robotarm", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-material", "neon", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-height", "-1", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-reach", "-0.5", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-pose", "-0.1", "-out", outPath},
-		{"gen", "mesh", "robotarm", "-pose", "1.5", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "robotarm", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-material", "neon", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-reach", "-0.5", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-pose", "-0.1", "-o", outPath},
+		{"gen", "mesh", "robotarm", "-pose", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

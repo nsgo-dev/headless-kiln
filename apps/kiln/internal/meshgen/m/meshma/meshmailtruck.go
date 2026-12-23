@@ -87,11 +87,11 @@ func mmltkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmailtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mailtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmailtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mailtruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1497,7 +1497,7 @@ func mmltkBuild(opts mmltkOptions) (*scenemodel.Built, mmltkReport, error) {
 		style = mmltkDefaultStyle
 	}
 	if !mmltkValidStyle(style) {
-		return nil, mmltkReport{}, fmt.Errorf("meshmailtruck: unsupported style %q", opts.Style)
+		return nil, mmltkReport{}, fmt.Errorf("gen mesh mailtruck: unsupported style %q", opts.Style)
 	}
 
 	w, d, h := mmltkDefaultDims(style)
@@ -1724,7 +1724,7 @@ func mmltkBuild(opts mmltkOptions) (*scenemodel.Built, mmltkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mailtruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmltkReport{}, fmt.Errorf("meshmailtruck: build scene graph: %w", err)
+		return nil, mmltkReport{}, fmt.Errorf("gen mesh mailtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1760,7 +1760,7 @@ func mmltkBuild(opts mmltkOptions) (*scenemodel.Built, mmltkReport, error) {
 
 func mmltkWriteGLB(outPath string, opts mmltkOptions) (mmltkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmltkReport{}, errors.New("meshmailtruck: output path is required")
+		return mmltkReport{}, errors.New("gen mesh mailtruck: output path is required")
 	}
 
 	built, rep, err := mmltkBuild(opts)
@@ -1770,14 +1770,14 @@ func mmltkWriteGLB(outPath string, opts mmltkOptions) (mmltkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmltkReport{}, fmt.Errorf("meshmailtruck: export glb: %w", err)
+		return mmltkReport{}, fmt.Errorf("gen mesh mailtruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmltkReport{}, fmt.Errorf("meshmailtruck: mkdir: %w", err)
+		return mmltkReport{}, fmt.Errorf("gen mesh mailtruck: mkdir: %w", err)
 	}
 	if err := mmltkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmltkReport{}, fmt.Errorf("meshmailtruck: write %s: %w", outPath, err)
+		return mmltkReport{}, fmt.Errorf("gen mesh mailtruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

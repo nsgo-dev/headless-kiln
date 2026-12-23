@@ -29,10 +29,10 @@ func TestMeshSynthAllPresets(t *testing.T) {
 				"-cables=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsynth %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh synth %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc msynResult
@@ -177,7 +177,7 @@ func TestMeshSynthDeterminism(t *testing.T) {
 		t.Fatalf("read b: %v", err)
 	}
 	if !bytes.Equal(aBytes, bBytes) {
-		t.Fatalf("meshsynth output is non-deterministic: %d vs %d bytes", len(aBytes), len(bBytes))
+		t.Fatalf("gen mesh synth output is non-deterministic: %d vs %d bytes", len(aBytes), len(bBytes))
 	}
 }
 
@@ -193,7 +193,7 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 		"-finish", "cyber",
 		"-octaves", "4",
 		"-stand=false",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -205,13 +205,13 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 	// Usage errors.
 	cases := [][]string{
 		{"gen", "mesh", "synth"},
-		{"gen", "mesh", "synth", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "synth", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "synth", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "synth", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "synth", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "synth", "-octaves", "1", "-out", outPath},
-		{"gen", "mesh", "synth", "-octaves", "6", "-out", outPath},
+		{"gen", "mesh", "synth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "synth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "synth", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "synth", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "synth", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "synth", "-octaves", "1", "-o", outPath},
+		{"gen", "mesh", "synth", "-octaves", "6", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

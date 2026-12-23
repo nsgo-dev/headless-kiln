@@ -198,7 +198,7 @@ func TestMeshWoodstoveCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outNordic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwoodstove nordic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh woodstove nordic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwdsResult
@@ -233,7 +233,7 @@ func TestMeshWoodstoveCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outRange,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwoodstove range exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh woodstove range exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRange) ||
 		!strings.Contains(stdout.String(), "style=range") ||

@@ -75,7 +75,7 @@ func ParseTexMarbleTilePattern(raw string) (TexMarbleTilePattern, error) {
 	case TexMarbleTileChecker, TexMarbleTileGrid, TexMarbleTileOctagon, TexMarbleTileHex, TexMarbleTileBrick:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmarbletile pattern %q (want %s)", raw, strings.Join(ListTexMarbleTilePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex marbletile pattern %q (want %s)", raw, strings.Join(ListTexMarbleTilePatterns(), ", "))
 	}
 }
 
@@ -96,7 +96,7 @@ func ParseTexMarbleTileMode(raw string) (TexMarbleTileMode, error) {
 	case TexMarbleTileModeAlbedo, TexMarbleTileModeHeight, TexMarbleTileModeRoughness, TexMarbleTileModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmarbletile mode %q (want %s)", raw, strings.Join(ListTexMarbleTileModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex marbletile mode %q (want %s)", raw, strings.Join(ListTexMarbleTileModes(), ", "))
 	}
 }
 

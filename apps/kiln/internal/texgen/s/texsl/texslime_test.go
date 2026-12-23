@@ -29,7 +29,7 @@ func TestTexSlimeCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texslime exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex slime exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tslmResult
@@ -69,7 +69,7 @@ func TestTexSlimeCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texslime heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex slime heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=ectoplasm") || !strings.Contains(stdout.String(), "preset=ecto-cyan") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

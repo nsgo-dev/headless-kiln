@@ -90,11 +90,11 @@ func mwnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwinepress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh winepress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwinepress needs -o <output.glb>")
+			return clikit.Usagef("gen mesh winepress needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1208,7 +1208,7 @@ func mwnpBuildOlive(mats *mwnpMaterials, rng *mwnpRNG, opts mwnpOptions) {
 
 func mwnpBuild(opts mwnpOptions) (*scenemodel.Built, mwnpReport, error) {
 	if !mwnpValidStyle(opts.Style) {
-		return nil, mwnpReport{}, fmt.Errorf("meshwinepress: unsupported style %q", opts.Style)
+		return nil, mwnpReport{}, fmt.Errorf("gen mesh winepress: unsupported style %q", opts.Style)
 	}
 
 	rng := mwnpNewRNG(opts.Seed)
@@ -1311,7 +1311,7 @@ func mwnpBuild(opts mwnpOptions) (*scenemodel.Built, mwnpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("winepress")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwnpReport{}, fmt.Errorf("meshwinepress: build scene graph: %w", err)
+		return nil, mwnpReport{}, fmt.Errorf("gen mesh winepress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1382,7 +1382,7 @@ func mwnpBuild(opts mwnpOptions) (*scenemodel.Built, mwnpReport, error) {
 
 func mwnpWriteGLB(outPath string, opts mwnpOptions) (mwnpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwnpReport{}, errors.New("meshwinepress: output path is required")
+		return mwnpReport{}, errors.New("gen mesh winepress: output path is required")
 	}
 	built, rep, err := mwnpBuild(opts)
 	if err != nil {
@@ -1390,13 +1390,13 @@ func mwnpWriteGLB(outPath string, opts mwnpOptions) (mwnpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwnpReport{}, fmt.Errorf("meshwinepress: export glb: %w", err)
+		return mwnpReport{}, fmt.Errorf("gen mesh winepress: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwnpReport{}, fmt.Errorf("meshwinepress: mkdir: %w", err)
+		return mwnpReport{}, fmt.Errorf("gen mesh winepress: mkdir: %w", err)
 	}
 	if err := mwnpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwnpReport{}, fmt.Errorf("meshwinepress: write %s: %w", outPath, err)
+		return mwnpReport{}, fmt.Errorf("gen mesh winepress: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

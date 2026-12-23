@@ -95,11 +95,11 @@ func mprgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshportalring takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh portalring takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshportalring needs -o <output.glb>")
+			return clikit.Usagef("gen mesh portalring needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1455,7 +1455,7 @@ func mprgBuild(opts mprgOptions) (*scenemodel.Built, mprgReport, error) {
 	case "crystal":
 		mprgBuildCrystal(rig, opts, rng)
 	default:
-		return nil, mprgReport{}, fmt.Errorf("meshportalring: unknown style %q", opts.Style)
+		return nil, mprgReport{}, fmt.Errorf("gen mesh portalring: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly onto Y = 0.
@@ -1514,7 +1514,7 @@ func mprgBuild(opts mprgOptions) (*scenemodel.Built, mprgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("portalring")
 	if err := root.AddChild(node); err != nil {
-		return nil, mprgReport{}, fmt.Errorf("meshportalring: build scene graph: %w", err)
+		return nil, mprgReport{}, fmt.Errorf("gen mesh portalring: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1592,7 +1592,7 @@ func mprgCleanVec3(v [3]float64) [3]float64 {
 
 func mprgWriteGLB(outPath string, opts mprgOptions) (mprgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprgReport{}, errors.New("meshportalring: output path is required")
+		return mprgReport{}, errors.New("gen mesh portalring: output path is required")
 	}
 	built, rep, err := mprgBuild(opts)
 	if err != nil {
@@ -1600,13 +1600,13 @@ func mprgWriteGLB(outPath string, opts mprgOptions) (mprgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprgReport{}, fmt.Errorf("meshportalring: export glb: %w", err)
+		return mprgReport{}, fmt.Errorf("gen mesh portalring: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprgReport{}, fmt.Errorf("meshportalring: mkdir: %w", err)
+		return mprgReport{}, fmt.Errorf("gen mesh portalring: mkdir: %w", err)
 	}
 	if err := mprgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprgReport{}, fmt.Errorf("meshportalring: write %s: %w", outPath, err)
+		return mprgReport{}, fmt.Errorf("gen mesh portalring: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

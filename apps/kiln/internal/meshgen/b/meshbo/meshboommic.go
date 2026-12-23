@@ -124,11 +124,11 @@ func mbmmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboommic takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boommic takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboommic needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boommic needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1296,7 +1296,7 @@ func mbmmcBuild(opts mbmmcOptions) (*scenemodel.Built, mbmmcReport, error) {
 		style = mbmmcDefaultStyle
 	}
 	if !mbmmcValidStyle(style) {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: unsupported style %q", opts.Style)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defR := mbmmcStyleDefaults(style)
@@ -1313,19 +1313,19 @@ func mbmmcBuild(opts mbmmcOptions) (*scenemodel.Built, mbmmcReport, error) {
 		opts.Reach = defR
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mbmmcMinDim || opts.Width > mbmmcMaxDim {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: invalid width %v", opts.Width)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mbmmcMinDim || opts.Depth > mbmmcMaxDim {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: invalid depth %v", opts.Depth)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mbmmcMinDim || opts.Height > mbmmcMaxDim {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: invalid height %v", opts.Height)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: invalid height %v", opts.Height)
 	}
 	if math.IsNaN(opts.Reach) || math.IsInf(opts.Reach, 0) || opts.Reach < mbmmcMinReach || opts.Reach > mbmmcMaxReach {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: invalid reach %v", opts.Reach)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: invalid reach %v", opts.Reach)
 	}
 	if math.IsNaN(opts.Angle) || math.IsInf(opts.Angle, 0) || opts.Angle < mbmmcMinAngle || opts.Angle > mbmmcMaxAngle {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: invalid angle %v", opts.Angle)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: invalid angle %v", opts.Angle)
 	}
 	opts.Style = style
 
@@ -1481,7 +1481,7 @@ func mbmmcBuild(opts mbmmcOptions) (*scenemodel.Built, mbmmcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbmmcReport{}, fmt.Errorf("meshboommic: build scene graph: %w", err)
+		return nil, mbmmcReport{}, fmt.Errorf("gen mesh boommic: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1552,7 +1552,7 @@ func mbmmcBuild(opts mbmmcOptions) (*scenemodel.Built, mbmmcReport, error) {
 
 func mbmmcWriteGLB(outPath string, opts mbmmcOptions) (mbmmcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbmmcReport{}, errors.New("meshboommic: output path is required")
+		return mbmmcReport{}, errors.New("gen mesh boommic: output path is required")
 	}
 	built, rep, err := mbmmcBuild(opts)
 	if err != nil {
@@ -1560,13 +1560,13 @@ func mbmmcWriteGLB(outPath string, opts mbmmcOptions) (mbmmcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbmmcReport{}, fmt.Errorf("meshboommic: export glb: %w", err)
+		return mbmmcReport{}, fmt.Errorf("gen mesh boommic: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbmmcReport{}, fmt.Errorf("meshboommic: mkdir: %w", err)
+		return mbmmcReport{}, fmt.Errorf("gen mesh boommic: mkdir: %w", err)
 	}
 	if err := mbmmcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbmmcReport{}, fmt.Errorf("meshboommic: write %s: %w", outPath, err)
+		return mbmmcReport{}, fmt.Errorf("gen mesh boommic: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

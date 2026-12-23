@@ -62,7 +62,7 @@ func mhdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", "nyc", "vendor cart `preset`: nyc, pretzel, icecream, coffee, boardwalk, or taco")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&umbrella, "umbrella", true, "include tall striped octagonal vendor umbrella or canopy")
@@ -73,11 +73,11 @@ func mhdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhotdogcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hotdogcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhotdogcart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hotdogcart needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1259,7 +1259,7 @@ func mhdcBuildScene(opts mhdcOptions) (*scenemodel.Built, mhdcResult, error) {
 	case "taco":
 		mhdcBuildTaco(b, opts, rng)
 	default:
-		return nil, mhdcResult{}, fmt.Errorf("meshhotdogcart: unknown preset %q", opts.preset)
+		return nil, mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: unknown preset %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -1399,7 +1399,7 @@ func mhdcBuildScene(opts mhdcOptions) (*scenemodel.Built, mhdcResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hotdog_cart")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhdcResult{}, fmt.Errorf("meshhotdogcart: build scene graph: %w", err)
+		return nil, mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1476,7 +1476,7 @@ func mhdcCleanVec3(v [3]float64) [3]float64 {
 
 func mhdcWriteGLB(outPath string, opts mhdcOptions) (mhdcResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhdcResult{}, errors.New("meshhotdogcart: output path is required")
+		return mhdcResult{}, errors.New("gen mesh hotdogcart: output path is required")
 	}
 	built, rep, err := mhdcBuildScene(opts)
 	if err != nil {
@@ -1484,13 +1484,13 @@ func mhdcWriteGLB(outPath string, opts mhdcOptions) (mhdcResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhdcResult{}, fmt.Errorf("meshhotdogcart: export glb: %w", err)
+		return mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhdcResult{}, fmt.Errorf("meshhotdogcart: mkdir: %w", err)
+		return mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: mkdir: %w", err)
 	}
 	if err := mhdcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhdcResult{}, fmt.Errorf("meshhotdogcart: write %s: %w", outPath, err)
+		return mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

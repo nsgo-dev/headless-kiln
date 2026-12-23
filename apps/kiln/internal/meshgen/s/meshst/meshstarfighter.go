@@ -86,11 +86,11 @@ func mstfStarfighterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) e
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstarfighter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh starfighter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstarfighter needs -o <output.glb>")
+			return clikit.Usagef("gen mesh starfighter needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1159,7 +1159,7 @@ func mstfBuildScene(opts mstfOptions) (*scenemodel.Built, mstfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("starfighter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstfReport{}, fmt.Errorf("meshstarfighter: build scene graph: %w", err)
+		return nil, mstfReport{}, fmt.Errorf("gen mesh starfighter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1248,14 +1248,14 @@ func mstfWriteGLB(outPath string, opts mstfOptions) (mstfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstfReport{}, fmt.Errorf("meshstarfighter: export glb: %w", err)
+		return mstfReport{}, fmt.Errorf("gen mesh starfighter: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstfReport{}, fmt.Errorf("meshstarfighter: mkdir: %w", err)
+		return mstfReport{}, fmt.Errorf("gen mesh starfighter: mkdir: %w", err)
 	}
 	if err := mstfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstfReport{}, fmt.Errorf("meshstarfighter: write %s: %w", outPath, err)
+		return mstfReport{}, fmt.Errorf("gen mesh starfighter: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

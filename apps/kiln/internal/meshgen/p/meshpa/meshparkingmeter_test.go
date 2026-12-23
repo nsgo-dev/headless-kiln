@@ -216,9 +216,9 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 		"-color", "gray",
 		"-seed", "7",
 		"-json",
-		"-out", outKiosk,
+		"-o", outKiosk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshparkingmeter kiosk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh parkingmeter kiosk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpkmResult
@@ -254,9 +254,9 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 		"gen", "mesh", "parkingmeter",
 		"-preset", "barrier",
 		"-color", "yellow",
-		"-out", outBarrier,
+		"-o", outBarrier,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshparkingmeter barrier exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh parkingmeter barrier exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBarrier) ||
 		!strings.Contains(stdout.String(), "preset=barrier") ||
@@ -271,11 +271,11 @@ func TestMeshParkingMeterCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "parkingmeter"},
-		{"gen", "mesh", "parkingmeter", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "parkingmeter", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "parkingmeter", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "parkingmeter", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "parkingmeter", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "parkingmeter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "parkingmeter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "parkingmeter", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "parkingmeter", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "parkingmeter", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

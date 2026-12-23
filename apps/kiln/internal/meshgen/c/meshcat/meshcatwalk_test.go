@@ -37,7 +37,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStraight,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatwalk straight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh catwalk straight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mctwResult
@@ -75,7 +75,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 		"-length", "5.0",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcatwalk scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh catwalk scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -99,11 +99,11 @@ func mbbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbeerbarrel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh beerbarrel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbeerbarrel needs -o <output.glb>")
+			return clikit.Usagef("gen mesh beerbarrel needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1328,13 +1328,13 @@ func mbbrBuildCluster(parts *mbbrParts, opts mbbrOptions, rng *mbbrRNG) {
 
 func mbbrBuild(opts mbbrOptions) (*scenemodel.Built, mbbrReport, error) {
 	if !mbbrValidStyle(opts.Style) {
-		return nil, mbbrReport{}, fmt.Errorf("meshbeerbarrel: unsupported style %q", opts.Style)
+		return nil, mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: unsupported style %q", opts.Style)
 	}
 	if opts.Hoops < mbbrMinHoops || opts.Hoops > mbbrMaxHoops {
-		return nil, mbbrReport{}, fmt.Errorf("meshbeerbarrel: invalid hoops %d", opts.Hoops)
+		return nil, mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: invalid hoops %d", opts.Hoops)
 	}
 	if opts.Segments < mbbrMinSegments || opts.Segments > mbbrMaxSegments {
-		return nil, mbbrReport{}, fmt.Errorf("meshbeerbarrel: invalid segments %d", opts.Segments)
+		return nil, mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: invalid segments %d", opts.Segments)
 	}
 
 	rng := mbbrNewRNG(opts.Seed)
@@ -1439,7 +1439,7 @@ func mbbrBuild(opts mbbrOptions) (*scenemodel.Built, mbbrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("beerbarrel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbbrReport{}, fmt.Errorf("meshbeerbarrel: build scene graph: %w", err)
+		return nil, mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1530,7 +1530,7 @@ func mbbrCleanVec3(v [3]float64) [3]float64 {
 
 func mbbrWriteGLB(outPath string, opts mbbrOptions) (mbbrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbbrReport{}, errors.New("meshbeerbarrel: output path is required")
+		return mbbrReport{}, errors.New("gen mesh beerbarrel: output path is required")
 	}
 
 	built, rep, err := mbbrBuild(opts)
@@ -1540,14 +1540,14 @@ func mbbrWriteGLB(outPath string, opts mbbrOptions) (mbbrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbbrReport{}, fmt.Errorf("meshbeerbarrel: export glb: %w", err)
+		return mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbbrReport{}, fmt.Errorf("meshbeerbarrel: mkdir: %w", err)
+		return mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: mkdir: %w", err)
 	}
 	if err := mbbrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbbrReport{}, fmt.Errorf("meshbeerbarrel: write %s: %w", outPath, err)
+		return mbbrReport{}, fmt.Errorf("gen mesh beerbarrel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

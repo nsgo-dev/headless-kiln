@@ -149,23 +149,23 @@ func mswgNormalizeOptions(opts MeshSwingOptions) (mswgNormalizedOpts, error) {
 	switch style {
 	case "park", "porch", "tire", "seesaw", "slide":
 	default:
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: style must be park, porch, tire, seesaw, or slide, got %q", opts.Style)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: style must be park, porch, tire, seesaw, or slide, got %q", opts.Style)
 	}
 	if !mswgIsFinite(opts.Width) || opts.Width <= 0 {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: width must be finite and > 0, got %v", opts.Width)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mswgIsFinite(opts.Height) || opts.Height <= 0 {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: height must be finite and > 0, got %v", opts.Height)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: height must be finite and > 0, got %v", opts.Height)
 	}
 	seats := opts.Seats
 	if seats == 0 {
 		seats = mswgDefaultSeats
 	}
 	if seats < mswgMinSeats || seats > mswgMaxSeats {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: seats must be in [%d, %d], got %d", mswgMinSeats, mswgMaxSeats, opts.Seats)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: seats must be in [%d, %d], got %d", mswgMinSeats, mswgMaxSeats, opts.Seats)
 	}
 	if !mswgIsFinite(opts.SwingAngle) || opts.SwingAngle < mswgMinSwingAngle || opts.SwingAngle > mswgMaxSwingAngle {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: swing-angle must be finite and in [%.0f, %.0f], got %v",
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: swing-angle must be finite and in [%.0f, %.0f], got %v",
 			mswgMinSwingAngle, mswgMaxSwingAngle, opts.SwingAngle)
 	}
 
@@ -177,7 +177,7 @@ func mswgNormalizeOptions(opts MeshSwingOptions) (mswgNormalizedOpts, error) {
 	}
 	frameRGB, err := mswgParseHexColor(frameHex)
 	if err != nil {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: frame-color: %w", err)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: frame-color: %w", err)
 	}
 
 	seatHex := strings.TrimSpace(opts.SeatColor)
@@ -186,7 +186,7 @@ func mswgNormalizeOptions(opts MeshSwingOptions) (mswgNormalizedOpts, error) {
 	}
 	seatRGB, err := mswgParseHexColor(seatHex)
 	if err != nil {
-		return mswgNormalizedOpts{}, fmt.Errorf("meshswing: seat-color: %w", err)
+		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: seat-color: %w", err)
 	}
 
 	hwRGB, _ := mswgParseHexColor(preset.hwHex)
@@ -633,14 +633,14 @@ func BuildMeshSwing(opts MeshSwingOptions) (*scenemodel.Built, MeshSwingReport, 
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshSwingReport{}, errors.New("meshswing: generated empty mesh")
+		return nil, MeshSwingReport{}, errors.New("gen mesh swing: generated empty mesh")
 	}
 
 	objName := "swing_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSwingReport{}, fmt.Errorf("meshswing: build scene graph: %w", err)
+		return nil, MeshSwingReport{}, fmt.Errorf("gen mesh swing: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -677,7 +677,7 @@ func BuildMeshSwing(opts MeshSwingOptions) (*scenemodel.Built, MeshSwingReport, 
 func WriteMeshSwingGLB(outPath string, opts MeshSwingOptions) (MeshSwingReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshSwingReport{}, errors.New("meshswing: output path is required")
+		return MeshSwingReport{}, errors.New("gen mesh swing: output path is required")
 	}
 	built, rep, err := BuildMeshSwing(opts)
 	if err != nil {
@@ -685,13 +685,13 @@ func WriteMeshSwingGLB(outPath string, opts MeshSwingOptions) (MeshSwingReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSwingReport{}, fmt.Errorf("meshswing: export GLB: %w", err)
+		return MeshSwingReport{}, fmt.Errorf("gen mesh swing: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSwingReport{}, fmt.Errorf("meshswing: create output directory: %w", err)
+		return MeshSwingReport{}, fmt.Errorf("gen mesh swing: create output directory: %w", err)
 	}
 	if err := mswgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSwingReport{}, fmt.Errorf("meshswing: write %s: %w", outPath, err)
+		return MeshSwingReport{}, fmt.Errorf("gen mesh swing: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

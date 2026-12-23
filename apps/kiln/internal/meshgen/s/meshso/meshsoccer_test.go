@@ -26,10 +26,10 @@ func TestMeshSoccerAllPresets(t *testing.T) {
 				"-balls", "2",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsoccer preset=%s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh soccer preset=%s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mscrSoccerResult
@@ -138,9 +138,9 @@ func TestMeshSoccerFlagsAndMeshValidity(t *testing.T) {
 		"-flags",
 		"-cones",
 		"-seed", "99",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsoccer custom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh soccer custom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCustom) || !strings.Contains(stdout.String(), "preset=futsal") || !strings.Contains(stdout.String(), "balls=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -159,7 +159,7 @@ func TestMeshSoccerDeterminism(t *testing.T) {
 			"-balls", "3",
 			"-cones",
 			"-seed", "12345",
-			"-out", out,
+			"-o", out,
 		}
 	}
 	var out1, err1, out2, err2 bytes.Buffer
@@ -188,13 +188,13 @@ func TestMeshSoccerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "soccer"},
-		{"gen", "mesh", "soccer", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "soccer", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "soccer", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "soccer", "-goal-height", "-0.5", "-out", outPath},
-		{"gen", "mesh", "soccer", "-depth", "-2", "-out", outPath},
-		{"gen", "mesh", "soccer", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "soccer", "-balls", "13", "-out", outPath},
+		{"gen", "mesh", "soccer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "soccer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "soccer", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "soccer", "-goal-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "soccer", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "soccer", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "soccer", "-balls", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

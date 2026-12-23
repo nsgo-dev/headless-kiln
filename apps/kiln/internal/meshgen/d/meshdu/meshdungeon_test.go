@@ -36,7 +36,7 @@ func TestMeshDungeonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHall,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdungeon hall exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh dungeon hall exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdngResult
@@ -78,7 +78,7 @@ func TestMeshDungeonCLIOperations(t *testing.T) {
 		"-torches=false",
 		"-o", outFlooded,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdungeon flooded exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dungeon flooded exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFlooded) || !strings.Contains(stdout.String(), "preset=flooded") || !strings.Contains(stdout.String(), "torches=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

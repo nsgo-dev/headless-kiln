@@ -162,20 +162,20 @@ func mchbNormalizeOptions(opts MeshChessboardOptions) (mchbNormalizedOpts, error
 	switch preset {
 	case "staunton", "table", "marble", "holo", "medieval":
 	default:
-		return mchbNormalizedOpts{}, fmt.Errorf("meshchessboard: unsupported preset %q (want staunton, table, marble, holo, or medieval)", opts.Preset)
+		return mchbNormalizedOpts{}, fmt.Errorf("gen mesh chessboard: unsupported preset %q (want staunton, table, marble, holo, or medieval)", opts.Preset)
 	}
 
 	if !mchbIsFinite(opts.BoardSize) || opts.BoardSize <= 0 {
-		return mchbNormalizedOpts{}, fmt.Errorf("meshchessboard: board-size must be finite and > 0, got %v", opts.BoardSize)
+		return mchbNormalizedOpts{}, fmt.Errorf("gen mesh chessboard: board-size must be finite and > 0, got %v", opts.BoardSize)
 	}
 	if !mchbIsFinite(opts.Height) || opts.Height < 0 {
-		return mchbNormalizedOpts{}, fmt.Errorf("meshchessboard: height must be finite and >= 0, got %v", opts.Height)
+		return mchbNormalizedOpts{}, fmt.Errorf("gen mesh chessboard: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mchbIsFinite(opts.PieceScale) || opts.PieceScale <= 0 {
-		return mchbNormalizedOpts{}, fmt.Errorf("meshchessboard: piece-scale must be finite and > 0, got %v", opts.PieceScale)
+		return mchbNormalizedOpts{}, fmt.Errorf("gen mesh chessboard: piece-scale must be finite and > 0, got %v", opts.PieceScale)
 	}
 	if opts.Segments < mchbMinSegments || opts.Segments > mchbMaxSegments {
-		return mchbNormalizedOpts{}, fmt.Errorf("meshchessboard: segments must be in [%d, %d], got %d", mchbMinSegments, mchbMaxSegments, opts.Segments)
+		return mchbNormalizedOpts{}, fmt.Errorf("gen mesh chessboard: segments must be in [%d, %d], got %d", mchbMinSegments, mchbMaxSegments, opts.Segments)
 	}
 
 	pal := mchbPaletteForPreset(preset)
@@ -191,7 +191,7 @@ func mchbNormalizeOptions(opts MeshChessboardOptions) (mchbNormalizedOpts, error
 		}
 		c, err := mchbParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshchessboard: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh chessboard: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -286,7 +286,7 @@ func BuildMeshChessboard(opts MeshChessboardOptions) (*scenemodel.Built, MeshChe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chessboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshChessboardReport{}, fmt.Errorf("meshchessboard: build scene graph: %w", err)
+		return nil, MeshChessboardReport{}, fmt.Errorf("gen mesh chessboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -356,7 +356,7 @@ func BuildMeshChessboard(opts MeshChessboardOptions) (*scenemodel.Built, MeshChe
 // WriteMeshChessboardGLB generates a procedural chessboard prop and writes it atomically to outPath.
 func WriteMeshChessboardGLB(outPath string, opts MeshChessboardOptions) (MeshChessboardReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChessboardReport{}, errors.New("meshchessboard: output path is required")
+		return MeshChessboardReport{}, errors.New("gen mesh chessboard: output path is required")
 	}
 
 	built, rep, err := BuildMeshChessboard(opts)
@@ -366,14 +366,14 @@ func WriteMeshChessboardGLB(outPath string, opts MeshChessboardOptions) (MeshChe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChessboardReport{}, fmt.Errorf("meshchessboard: export glb: %w", err)
+		return MeshChessboardReport{}, fmt.Errorf("gen mesh chessboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChessboardReport{}, fmt.Errorf("meshchessboard: mkdir: %w", err)
+		return MeshChessboardReport{}, fmt.Errorf("gen mesh chessboard: mkdir: %w", err)
 	}
 	if err := mchbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChessboardReport{}, fmt.Errorf("meshchessboard: write glb: %w", err)
+		return MeshChessboardReport{}, fmt.Errorf("gen mesh chessboard: write glb: %w", err)
 	}
 
 	rep.Output = outPath

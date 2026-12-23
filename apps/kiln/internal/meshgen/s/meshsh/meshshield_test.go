@@ -30,7 +30,7 @@ func TestMeshShieldCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshield exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shield exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mshlResult
@@ -66,7 +66,7 @@ func TestMeshShieldCLIOperations(t *testing.T) {
 		"-style", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshield scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shield scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "style=scifi") || !strings.Contains(stdout.String(), "submeshes=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

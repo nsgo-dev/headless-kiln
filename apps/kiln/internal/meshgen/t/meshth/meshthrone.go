@@ -92,7 +92,7 @@ func mthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mthrDefaultPreset, "throne `preset`: royal, darklord, stone, baroque, ice, or scifi")
 	fs.Float64Var(&scale, "scale", mthrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&dais, "dais", true, "include stepped carpeted dais platform")
@@ -104,11 +104,11 @@ func mthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshthrone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh throne takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshthrone needs -out <output.glb>")
+			return clikit.Usagef("gen mesh throne needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -335,10 +335,10 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 	switch preset {
 	case "royal", "darklord", "stone", "baroque", "ice", "scifi":
 	default:
-		return nil, mthrReport{}, fmt.Errorf("meshthrone: unsupported preset %q", opts.Preset)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mthrReport{}, fmt.Errorf("meshthrone: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	colorName := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -348,7 +348,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 	switch colorName {
 	case "crimson", "royal", "obsidian", "gold", "ice":
 	default:
-		return nil, mthrReport{}, fmt.Errorf("meshthrone: unsupported color %q", opts.Color)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: unsupported color %q", opts.Color)
 	}
 
 	frame := &mthrSubmesh{}
@@ -409,7 +409,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mthrReport{}, fmt.Errorf("meshthrone: preset %q produced no geometry", preset)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: preset %q produced no geometry", preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -564,7 +564,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("throne")
 	if err := root.AddChild(node); err != nil {
-		return nil, mthrReport{}, fmt.Errorf("meshthrone: build scene graph: %w", err)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -599,7 +599,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 
 func mthrWriteGLB(outPath string, opts mthrOptions) (mthrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mthrReport{}, errors.New("meshthrone: output path is required")
+		return mthrReport{}, errors.New("gen mesh throne: output path is required")
 	}
 
 	built, rep, err := mthrBuildModel(opts)
@@ -609,14 +609,14 @@ func mthrWriteGLB(outPath string, opts mthrOptions) (mthrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mthrReport{}, fmt.Errorf("meshthrone: export glb: %w", err)
+		return mthrReport{}, fmt.Errorf("gen mesh throne: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mthrReport{}, fmt.Errorf("meshthrone: mkdir: %w", err)
+		return mthrReport{}, fmt.Errorf("gen mesh throne: mkdir: %w", err)
 	}
 	if err := mthrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mthrReport{}, fmt.Errorf("meshthrone: write %s: %w", outPath, err)
+		return mthrReport{}, fmt.Errorf("gen mesh throne: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

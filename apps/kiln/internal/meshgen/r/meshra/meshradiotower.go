@@ -86,7 +86,7 @@ func mrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mrtwDefaultPreset, "tower `preset`: lattice, cell, guyed, military, rooftop, or scifi")
 	fs.Float64Var(&scale, "scale", mrtwDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.Float64Var(&towerHeight, "tower-height", 0, "tower `height` in meters (0 uses preset default; 3.0..120.0)")
@@ -99,11 +99,11 @@ func mrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshradiotower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh radiotower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshradiotower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh radiotower needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -353,7 +353,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 	switch preset {
 	case "lattice", "cell", "guyed", "military", "rooftop", "scifi":
 	default:
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: unsupported preset %q", opts.Preset)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: unsupported preset %q", opts.Preset)
 	}
 
 	defHeight, defFinish := mrtwPresetDefaults(preset)
@@ -362,7 +362,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 		height = defHeight
 	}
 	if !mrtwIsFinite(height) || height < mrtwMinHeight || height > mrtwMaxHeight {
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: tower-height must be in [%.1f, %.1f], got %v", mrtwMinHeight, mrtwMaxHeight, height)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: tower-height must be in [%.1f, %.1f], got %v", mrtwMinHeight, mrtwMaxHeight, height)
 	}
 
 	scale := opts.Scale
@@ -370,11 +370,11 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 		scale = mrtwDefaultScale
 	}
 	if !mrtwIsFinite(scale) || scale < mrtwMinScale || scale > mrtwMaxScale {
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: scale must be in [%.1f, %.1f], got %v", mrtwMinScale, mrtwMaxScale, scale)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: scale must be in [%.1f, %.1f], got %v", mrtwMinScale, mrtwMaxScale, scale)
 	}
 
 	if opts.Dishes < mrtwMinDishes || opts.Dishes > mrtwMaxDishes {
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: dishes must be in [%d, %d], got %d", mrtwMinDishes, mrtwMaxDishes, opts.Dishes)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: dishes must be in [%d, %d], got %d", mrtwMinDishes, mrtwMaxDishes, opts.Dishes)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -384,7 +384,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 	switch finish {
 	case "aviation", "galvanized", "rusted", "olive", "scifi":
 	default:
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: unsupported finish %q", opts.Finish)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: unsupported finish %q", opts.Finish)
 	}
 
 	p := mrtwNewParts()
@@ -504,7 +504,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("radiotower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrtwReport{}, fmt.Errorf("meshradiotower: build scene graph: %w", err)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -574,7 +574,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 
 func mrtwWriteGLB(outPath string, opts mrtwOptions) (mrtwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrtwReport{}, errors.New("meshradiotower: output path is required")
+		return mrtwReport{}, errors.New("gen mesh radiotower: output path is required")
 	}
 
 	built, rep, err := mrtwBuild(opts)
@@ -584,14 +584,14 @@ func mrtwWriteGLB(outPath string, opts mrtwOptions) (mrtwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrtwReport{}, fmt.Errorf("meshradiotower: export glb: %w", err)
+		return mrtwReport{}, fmt.Errorf("gen mesh radiotower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrtwReport{}, fmt.Errorf("meshradiotower: mkdir: %w", err)
+		return mrtwReport{}, fmt.Errorf("gen mesh radiotower: mkdir: %w", err)
 	}
 	if err := mrtwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrtwReport{}, fmt.Errorf("meshradiotower: write %s: %w", outPath, err)
+		return mrtwReport{}, fmt.Errorf("gen mesh radiotower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

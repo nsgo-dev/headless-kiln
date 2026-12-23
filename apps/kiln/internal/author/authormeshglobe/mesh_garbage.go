@@ -186,32 +186,32 @@ func mgrbNormalizeOptions(opts MeshGarbageOptions) (mgrbNormalizedOpts, error) {
 	switch preset {
 	case "rearloader", "frontloader", "recycling", "sweeper", "rolloff":
 	default:
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: unsupported preset %q (want rearloader, frontloader, recycling, sweeper, or rolloff)", opts.Preset)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: unsupported preset %q (want rearloader, frontloader, recycling, sweeper, or rolloff)", opts.Preset)
 	}
 
 	if !mgrbIsFinite(opts.Length) || opts.Length <= 0 {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: length must be finite and > 0, got %v", opts.Length)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mgrbIsFinite(opts.Width) || opts.Width <= 0 {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: width must be finite and > 0, got %v", opts.Width)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mgrbIsFinite(opts.Height) || opts.Height <= 0 {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: height must be finite and > 0, got %v", opts.Height)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mgrbIsFinite(opts.TailgateAngle) || opts.TailgateAngle < mgrbMinTailgateAngle || opts.TailgateAngle > mgrbMaxTailgateAngle {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: tailgate-angle must be in [%g, %g], got %v", mgrbMinTailgateAngle, mgrbMaxTailgateAngle, opts.TailgateAngle)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: tailgate-angle must be in [%g, %g], got %v", mgrbMinTailgateAngle, mgrbMaxTailgateAngle, opts.TailgateAngle)
 	}
 	if !mgrbIsFinite(opts.ArmAngle) || opts.ArmAngle < mgrbMinArmAngle || opts.ArmAngle > mgrbMaxArmAngle {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: arm-angle must be in [%g, %g], got %v", mgrbMinArmAngle, mgrbMaxArmAngle, opts.ArmAngle)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: arm-angle must be in [%g, %g], got %v", mgrbMinArmAngle, mgrbMaxArmAngle, opts.ArmAngle)
 	}
 	if !mgrbIsFinite(opts.WheelRadius) || opts.WheelRadius <= 0 {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if opts.WheelRadius*2.4 >= opts.Height || opts.WheelRadius*4.0 >= opts.Length {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: wheel-radius %v is too large for length=%v height=%v", opts.WheelRadius, opts.Length, opts.Height)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: wheel-radius %v is too large for length=%v height=%v", opts.WheelRadius, opts.Length, opts.Height)
 	}
 	if opts.Segments < mgrbMinSegments || opts.Segments > mgrbMaxSegments {
-		return mgrbNormalizedOpts{}, fmt.Errorf("meshgarbage: segments must be in [%d, %d], got %d", mgrbMinSegments, mgrbMaxSegments, opts.Segments)
+		return mgrbNormalizedOpts{}, fmt.Errorf("gen mesh garbage: segments must be in [%d, %d], got %d", mgrbMinSegments, mgrbMaxSegments, opts.Segments)
 	}
 
 	pal := mgrbPaletteForPreset(preset)
@@ -223,7 +223,7 @@ func mgrbNormalizeOptions(opts MeshGarbageOptions) (mgrbNormalizedOpts, error) {
 		}
 		c, err := mgrbParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshgarbage: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh garbage: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -330,7 +330,7 @@ func BuildMeshGarbage(opts MeshGarbageOptions) (*scenemodel.Built, MeshGarbageRe
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshGarbageReport{}, fmt.Errorf("meshgarbage: preset %q produced no geometry", cfg.preset)
+		return nil, MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -513,7 +513,7 @@ func BuildMeshGarbage(opts MeshGarbageOptions) (*scenemodel.Built, MeshGarbageRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("garbage_truck")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGarbageReport{}, fmt.Errorf("meshgarbage: build scene graph: %w", err)
+		return nil, MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -551,7 +551,7 @@ func BuildMeshGarbage(opts MeshGarbageOptions) (*scenemodel.Built, MeshGarbageRe
 // WriteMeshGarbageGLB generates a procedural waste-vehicle GLB and writes it atomically to outPath.
 func WriteMeshGarbageGLB(outPath string, opts MeshGarbageOptions) (MeshGarbageReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGarbageReport{}, errors.New("meshgarbage: output path is required")
+		return MeshGarbageReport{}, errors.New("gen mesh garbage: output path is required")
 	}
 
 	built, rep, err := BuildMeshGarbage(opts)
@@ -561,29 +561,29 @@ func WriteMeshGarbageGLB(outPath string, opts MeshGarbageOptions) (MeshGarbageRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: export glb: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: mkdir: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(outPath), ".meshgarbage-*.glb.tmp")
 	if err != nil {
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: temp file: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: temp file: %w", err)
 	}
 	tmpPath := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpPath)
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: write glb: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: write glb: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: close temp glb: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: close temp glb: %w", err)
 	}
 	if err := os.Rename(tmpPath, outPath); err != nil {
 		_ = os.Remove(tmpPath)
-		return MeshGarbageReport{}, fmt.Errorf("meshgarbage: rename glb: %w", err)
+		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: rename glb: %w", err)
 	}
 
 	rep.Output = outPath

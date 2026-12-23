@@ -36,10 +36,10 @@ func TestMeshLawnmowerAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshlawnmower %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh lawnmower %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mlwmResult
@@ -200,7 +200,7 @@ func TestMeshLawnmowerFlagsAndDeterminism(t *testing.T) {
 		"-color", "blue",
 		"-bag=false",
 		"-scale", "1.25",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: stderr=%s", code, stderr.String())
 	}
@@ -218,12 +218,12 @@ func TestMeshLawnmowerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "lawnmower"},
-		{"gen", "mesh", "lawnmower", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "lawnmower", "-preset", "hover", "-out", outPath},
-		{"gen", "mesh", "lawnmower", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "lawnmower", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "lawnmower", "-scale", "101", "-out", outPath},
-		{"gen", "mesh", "lawnmower", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "lawnmower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-preset", "hover", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-scale", "101", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

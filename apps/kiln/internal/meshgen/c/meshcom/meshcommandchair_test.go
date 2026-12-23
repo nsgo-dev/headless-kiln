@@ -179,7 +179,7 @@ func TestMeshCommandChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAdmiral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcommandchair admiral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh commandchair admiral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcmdResult
@@ -213,7 +213,7 @@ func TestMeshCommandChairCLIOperations(t *testing.T) {
 		"-style", "tactical",
 		"-o", outTac,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcommandchair tactical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh commandchair tactical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTac) || !strings.Contains(stdout.String(), "style=tactical") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

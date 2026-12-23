@@ -213,9 +213,9 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 		"-stand=true",
 		"-seed", "12",
 		"-json",
-		"-out", outDueling,
+		"-o", outDueling,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflintlock dueling exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh flintlock dueling exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mflkResult
@@ -248,9 +248,9 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 		"gen", "mesh", "flintlock",
 		"-preset", "double",
 		"-finish", "silver",
-		"-out", outDouble,
+		"-o", outDouble,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflintlock double exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh flintlock double exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDouble) || !strings.Contains(stdout.String(), "preset=double") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -263,11 +263,11 @@ func TestMeshFlintlockCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "flintlock"},
-		{"gen", "mesh", "flintlock", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "flintlock", "-preset", "laser", "-out", outPath},
-		{"gen", "mesh", "flintlock", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "flintlock", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "flintlock", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "flintlock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "flintlock", "-preset", "laser", "-o", outPath},
+		{"gen", "mesh", "flintlock", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "flintlock", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "flintlock", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

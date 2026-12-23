@@ -102,7 +102,7 @@ func mwrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwrsDefaultPreset, "wrestling arena `preset`: pro, cage, hex, indie, ramp, or mat")
 	fs.Float64Var(&size, "size", mwrsDefaultSize, "ring width or mat diameter in meters (2.0..20.0)")
 	fs.Float64Var(&deckHeight, "deck-height", mwrsDefaultDeckHeight, "elevated ring deck `height` above Y=0 in meters (0.2..3.0)")
@@ -115,11 +115,11 @@ func mwrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwrestling takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wrestling takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwrestling needs -out <output.glb>")
+			return clikit.Usagef("gen mesh wrestling needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -216,7 +216,7 @@ func (r *mwrsRNG) rangeF(lo, hi float64) float64 {
 
 func mwrsWriteGLB(outPath string, opts mwrsOptions) (mwrsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwrsReport{}, errors.New("meshwrestling: output path is required")
+		return mwrsReport{}, errors.New("gen mesh wrestling: output path is required")
 	}
 
 	built, rep, err := mwrsBuildScene(opts)
@@ -226,14 +226,14 @@ func mwrsWriteGLB(outPath string, opts mwrsOptions) (mwrsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwrsReport{}, fmt.Errorf("meshwrestling: export glb: %w", err)
+		return mwrsReport{}, fmt.Errorf("gen mesh wrestling: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwrsReport{}, fmt.Errorf("meshwrestling: mkdir: %w", err)
+		return mwrsReport{}, fmt.Errorf("gen mesh wrestling: mkdir: %w", err)
 	}
 	if err := mwrsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwrsReport{}, fmt.Errorf("meshwrestling: write %s: %w", outPath, err)
+		return mwrsReport{}, fmt.Errorf("gen mesh wrestling: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -394,7 +394,7 @@ func mwrsBuildScene(opts mwrsOptions) (*scenemodel.Built, mwrsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("wrestling_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwrsReport{}, fmt.Errorf("meshwrestling: build scene graph: %w", err)
+		return nil, mwrsReport{}, fmt.Errorf("gen mesh wrestling: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

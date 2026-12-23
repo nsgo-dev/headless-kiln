@@ -80,11 +80,11 @@ func mcffnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcoffin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh coffin takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcoffin needs -o <output.glb>")
+			return clikit.Usagef("gen mesh coffin needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1740,10 +1740,10 @@ func mcffnMaterialsForStyle(style string, ms *mcffnSubmeshes) []mcffnMatEntry {
 
 func mcffnBuild(opts mcffnOptions) (*scenemodel.Built, mcffnReport, error) {
 	if !mcffnValidStyle(opts.Style) {
-		return nil, mcffnReport{}, fmt.Errorf("meshcoffin: unknown style %q", opts.Style)
+		return nil, mcffnReport{}, fmt.Errorf("gen mesh coffin: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Open) || math.IsInf(opts.Open, 0) || opts.Open < 0 || opts.Open > 1 {
-		return nil, mcffnReport{}, fmt.Errorf("meshcoffin: open must be in [0, 1], got %v", opts.Open)
+		return nil, mcffnReport{}, fmt.Errorf("gen mesh coffin: open must be in [0, 1], got %v", opts.Open)
 	}
 
 	rng := mcffnNewRNG(opts.Seed)
@@ -1786,7 +1786,7 @@ func mcffnBuild(opts mcffnOptions) (*scenemodel.Built, mcffnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("coffin")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcffnReport{}, fmt.Errorf("meshcoffin: build scene graph: %w", err)
+		return nil, mcffnReport{}, fmt.Errorf("gen mesh coffin: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1825,7 +1825,7 @@ func mcffnBuild(opts mcffnOptions) (*scenemodel.Built, mcffnReport, error) {
 
 func mcffnWriteGLB(outPath string, opts mcffnOptions) (mcffnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcffnReport{}, errors.New("meshcoffin: output path is required")
+		return mcffnReport{}, errors.New("gen mesh coffin: output path is required")
 	}
 
 	built, rep, err := mcffnBuild(opts)
@@ -1835,14 +1835,14 @@ func mcffnWriteGLB(outPath string, opts mcffnOptions) (mcffnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcffnReport{}, fmt.Errorf("meshcoffin: export glb: %w", err)
+		return mcffnReport{}, fmt.Errorf("gen mesh coffin: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcffnReport{}, fmt.Errorf("meshcoffin: mkdir: %w", err)
+		return mcffnReport{}, fmt.Errorf("gen mesh coffin: mkdir: %w", err)
 	}
 	if err := mcffnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcffnReport{}, fmt.Errorf("meshcoffin: write %s: %w", outPath, err)
+		return mcffnReport{}, fmt.Errorf("gen mesh coffin: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

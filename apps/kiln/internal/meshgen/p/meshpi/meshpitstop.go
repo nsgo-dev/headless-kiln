@@ -78,7 +78,7 @@ func mpstPitDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpstDefaultPreset, "pit-stop `preset`: gantry, pitwall, garage, fuelrig, startarch, or tires")
 	fs.Float64Var(&scale, "scale", mpstDefaultScale, "uniform world `scale` factor (> 0)")
 	fs.IntVar(&tires, "tires", mpstDefaultTires, "number of stacked slick racing `tires` (2..8)")
@@ -89,11 +89,11 @@ func mpstPitDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpitstop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pitstop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpitstop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pitstop needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -215,16 +215,16 @@ func (m *mpstMatSet) all() []*mpstSubmesh {
 
 func mpstBuild(opts mpstOptions) (*scenemodel.Built, mpstReport, error) {
 	if !mpstValidPreset(opts.Preset) {
-		return nil, mpstReport{}, fmt.Errorf("meshpitstop: invalid preset %q", opts.Preset)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid preset %q", opts.Preset)
 	}
 	if !mpstIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return nil, mpstReport{}, fmt.Errorf("meshpitstop: invalid scale %v", opts.Scale)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid scale %v", opts.Scale)
 	}
 	if opts.Tires < mpstMinTires || opts.Tires > mpstMaxTires {
-		return nil, mpstReport{}, fmt.Errorf("meshpitstop: tires %d out of range [%d, %d]", opts.Tires, mpstMinTires, mpstMaxTires)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: tires %d out of range [%d, %d]", opts.Tires, mpstMinTires, mpstMaxTires)
 	}
 	if !mpstValidTeam(opts.Team) {
-		return nil, mpstReport{}, fmt.Errorf("meshpitstop: invalid team %q", opts.Team)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid team %q", opts.Team)
 	}
 
 	mats := mpstNewMatSet()
@@ -409,7 +409,7 @@ func mpstBuild(opts mpstOptions) (*scenemodel.Built, mpstReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pitstop_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mpstReport{}, fmt.Errorf("meshpitstop: build scene graph: %w", err)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -477,7 +477,7 @@ func mpstBuild(opts mpstOptions) (*scenemodel.Built, mpstReport, error) {
 
 func mpstWriteGLB(outPath string, opts mpstOptions) (mpstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpstReport{}, errors.New("meshpitstop: output path is required")
+		return mpstReport{}, errors.New("gen mesh pitstop: output path is required")
 	}
 
 	built, rep, err := mpstBuild(opts)
@@ -487,14 +487,14 @@ func mpstWriteGLB(outPath string, opts mpstOptions) (mpstReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpstReport{}, fmt.Errorf("meshpitstop: export glb: %w", err)
+		return mpstReport{}, fmt.Errorf("gen mesh pitstop: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpstReport{}, fmt.Errorf("meshpitstop: mkdir: %w", err)
+		return mpstReport{}, fmt.Errorf("gen mesh pitstop: mkdir: %w", err)
 	}
 	if err := mpstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpstReport{}, fmt.Errorf("meshpitstop: write %s: %w", outPath, err)
+		return mpstReport{}, fmt.Errorf("gen mesh pitstop: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

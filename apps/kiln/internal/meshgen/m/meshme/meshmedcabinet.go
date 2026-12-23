@@ -91,11 +91,11 @@ func mmdcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmedcabinet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh medcabinet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmedcabinet needs -o <output.glb>")
+			return clikit.Usagef("gen mesh medcabinet needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1390,7 +1390,7 @@ func mmdcbBuildScene(opts mmdcbOptions) (*scenemodel.Built, mmdcbResult, error) 
 	case "vintage":
 		mmdcbBuildVintage(mp, opts, rng)
 	default:
-		return nil, mmdcbResult{}, fmt.Errorf("meshmedcabinet: unsupported style %q", opts.Style)
+		return nil, mmdcbResult{}, fmt.Errorf("gen mesh medcabinet: unsupported style %q", opts.Style)
 	}
 
 	mats := mmdcbMaterialsForStyle(opts.Style, opts.Lit)
@@ -1452,7 +1452,7 @@ func mmdcbBuildScene(opts mmdcbOptions) (*scenemodel.Built, mmdcbResult, error) 
 	objName := "medcabinet_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmdcbResult{}, fmt.Errorf("meshmedcabinet: build scene graph: %w", err)
+		return nil, mmdcbResult{}, fmt.Errorf("gen mesh medcabinet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1544,7 +1544,7 @@ func mmdcbWriteFileAtomic(path string, data []byte) error {
 
 func mmdcbWriteGLB(outPath string, opts mmdcbOptions) (mmdcbResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmdcbResult{}, errors.New("meshmedcabinet: output path is required")
+		return mmdcbResult{}, errors.New("gen mesh medcabinet: output path is required")
 	}
 	built, rep, err := mmdcbBuildScene(opts)
 	if err != nil {
@@ -1552,13 +1552,13 @@ func mmdcbWriteGLB(outPath string, opts mmdcbOptions) (mmdcbResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmdcbResult{}, fmt.Errorf("meshmedcabinet: export glb: %w", err)
+		return mmdcbResult{}, fmt.Errorf("gen mesh medcabinet: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmdcbResult{}, fmt.Errorf("meshmedcabinet: mkdir: %w", err)
+		return mmdcbResult{}, fmt.Errorf("gen mesh medcabinet: mkdir: %w", err)
 	}
 	if err := mmdcbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmdcbResult{}, fmt.Errorf("meshmedcabinet: write %s: %w", outPath, err)
+		return mmdcbResult{}, fmt.Errorf("gen mesh medcabinet: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

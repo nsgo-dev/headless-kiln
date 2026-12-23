@@ -121,20 +121,20 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	switch style {
 	case MeshCartStyleHandcart, MeshCartStyleWagon, MeshCartStyleMinecart, MeshCartStyleWheelbarrow, MeshCartStyleFlatbed:
 	default:
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: unsupported style %q (want handcart, wagon, minecart, wheelbarrow, or flatbed)", opts.Style)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: unsupported style %q (want handcart, wagon, minecart, wheelbarrow, or flatbed)", opts.Style)
 	}
 
 	if !mcrtwIsPosFinite(opts.Length) {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: length must be finite and > 0, got %v", opts.Length)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcrtwIsPosFinite(opts.Width) {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: width must be finite and > 0, got %v", opts.Width)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcrtwIsPosFinite(opts.WheelRadius) {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if opts.Spokes < mcrtwMinSpokes || opts.Spokes > mcrtwMaxSpokes {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: spokes must be in [%d, %d], got %d", mcrtwMinSpokes, mcrtwMaxSpokes, opts.Spokes)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: spokes must be in [%d, %d], got %d", mcrtwMinSpokes, mcrtwMaxSpokes, opts.Spokes)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -143,7 +143,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	woodColor, err := mcrtwParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: wood-color: %w", err)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: wood-color: %w", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -152,7 +152,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	metalColor, err := mcrtwParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: metal-color: %w", err)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: metal-color: %w", err)
 	}
 
 	canopyHex := strings.TrimSpace(opts.CanopyColor)
@@ -161,7 +161,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	canopyColor, err := mcrtwParseHexRGBLinear(canopyHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("meshcart: canopy-color: %w", err)
+		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: canopy-color: %w", err)
 	}
 
 	return mcrtwNormalizedOpts{
@@ -302,14 +302,14 @@ func BuildMeshCart(opts MeshCartOptions) (*scenemodel.Built, MeshCartReport, err
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshCartReport{}, fmt.Errorf("meshcart: style %q produced no geometry", cfg.style)
+		return nil, MeshCartReport{}, fmt.Errorf("gen mesh cart: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "cart_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCartReport{}, fmt.Errorf("meshcart: build scene graph: %w", err)
+		return nil, MeshCartReport{}, fmt.Errorf("gen mesh cart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -346,7 +346,7 @@ func BuildMeshCart(opts MeshCartOptions) (*scenemodel.Built, MeshCartReport, err
 // WriteMeshCartGLB generates a procedural cart mesh and writes it atomically to outPath.
 func WriteMeshCartGLB(outPath string, opts MeshCartOptions) (MeshCartReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCartReport{}, errors.New("meshcart: output path is required")
+		return MeshCartReport{}, errors.New("gen mesh cart: output path is required")
 	}
 
 	built, rep, err := BuildMeshCart(opts)
@@ -356,14 +356,14 @@ func WriteMeshCartGLB(outPath string, opts MeshCartOptions) (MeshCartReport, err
 
 	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCartReport{}, fmt.Errorf("meshcart: export glb: %w", err)
+		return MeshCartReport{}, fmt.Errorf("gen mesh cart: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCartReport{}, fmt.Errorf("meshcart: mkdir: %w", err)
+		return MeshCartReport{}, fmt.Errorf("gen mesh cart: mkdir: %w", err)
 	}
 	if err := mcrtwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCartReport{}, fmt.Errorf("meshcart: write %s: %w", outPath, err)
+		return MeshCartReport{}, fmt.Errorf("gen mesh cart: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -83,7 +83,7 @@ func mxrysDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mxrysDefaultStyle, "scanner `style`: airport, cargo, or fullbody")
 	fs.StringVar(&material, "material", mxrysDefaultMaterial, "material `preset`: auto, tsa, customs, industrial, scifi, or weathered")
 	fs.Float64Var(&length, "length", 0, "overall scanner `length` in meters along X (0 uses style default)")
@@ -96,11 +96,11 @@ func mxrysDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshxrayscanner takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh xrayscanner takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshxrayscanner needs -out <output.glb>")
+			return clikit.Usagef("gen mesh xrayscanner needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1570,7 +1570,7 @@ func mxrysBuildScene(opts mxrysOptions) (*scenemodel.Built, mxrysReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mxrysReport{}, fmt.Errorf("meshxrayscanner: build scene graph: %w", err)
+		return nil, mxrysReport{}, fmt.Errorf("gen mesh xrayscanner: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1647,15 +1647,15 @@ func mxrysWriteGLB(outPath string, opts mxrysOptions) (mxrysReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mxrysReport{}, fmt.Errorf("meshxrayscanner: export glb: %w", err)
+		return mxrysReport{}, fmt.Errorf("gen mesh xrayscanner: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mxrysReport{}, fmt.Errorf("meshxrayscanner: mkdir: %w", err)
+		return mxrysReport{}, fmt.Errorf("gen mesh xrayscanner: mkdir: %w", err)
 	}
 	if err := mxrysWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mxrysReport{}, fmt.Errorf("meshxrayscanner: write %s: %w", outPath, err)
+		return mxrysReport{}, fmt.Errorf("gen mesh xrayscanner: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

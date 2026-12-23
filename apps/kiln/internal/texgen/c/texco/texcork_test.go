@@ -37,7 +37,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcork exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex cork exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrkResult
@@ -77,7 +77,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcork text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex cork text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=raw") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

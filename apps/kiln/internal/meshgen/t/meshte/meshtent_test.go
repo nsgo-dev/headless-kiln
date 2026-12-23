@@ -31,11 +31,11 @@ func TestMeshTentCLIAllStyles(t *testing.T) {
 				"-fabric-color", "#dcd0bc",
 				"-wood-color", "#6b472d",
 				"-stripe-color", "#922d24",
-				"-out", outPath,
+				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtent %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh tent %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var res mtntResult
@@ -74,10 +74,10 @@ func TestMeshTentCLIJSONSceneAndToggles(t *testing.T) {
 		"-open-front=false",
 		"-ropes=false",
 		"-sag", "0.25",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshtent json scene failed (exit %d): stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tent json scene failed (exit %d): stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "aframe") || !strings.Contains(stdout.String(), "tris") {
 		t.Errorf("unexpected human summary: %q", stdout.String())
@@ -104,13 +104,13 @@ func TestMeshTentCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "tent", "-style", "aframe"}},
-		{"bad ext", []string{"gen", "mesh", "tent", "-out", filepath.Join(dir, "tent.obj")}},
-		{"positional arg", []string{"gen", "mesh", "tent", "extra", "-out", outPath}},
-		{"bad style", []string{"gen", "mesh", "tent", "-style", "bunker", "-out", outPath}},
-		{"non-positive width", []string{"gen", "mesh", "tent", "-width", "0", "-out", outPath}},
-		{"sag out of range", []string{"gen", "mesh", "tent", "-sag", "0.5", "-out", outPath}},
-		{"segments out of range", []string{"gen", "mesh", "tent", "-segments", "1", "-out", outPath}},
-		{"bad fabric color", []string{"gen", "mesh", "tent", "-fabric-color", "red", "-out", outPath}},
+		{"bad ext", []string{"gen", "mesh", "tent", "-o", filepath.Join(dir, "tent.obj")}},
+		{"positional arg", []string{"gen", "mesh", "tent", "extra", "-o", outPath}},
+		{"bad style", []string{"gen", "mesh", "tent", "-style", "bunker", "-o", outPath}},
+		{"non-positive width", []string{"gen", "mesh", "tent", "-width", "0", "-o", outPath}},
+		{"sag out of range", []string{"gen", "mesh", "tent", "-sag", "0.5", "-o", outPath}},
+		{"segments out of range", []string{"gen", "mesh", "tent", "-segments", "1", "-o", outPath}},
+		{"bad fabric color", []string{"gen", "mesh", "tent", "-fabric-color", "red", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

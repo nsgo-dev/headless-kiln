@@ -34,7 +34,7 @@ func TestMeshCarWashStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -142,7 +142,7 @@ func TestMeshCarWashDeterminismAndVariations(t *testing.T) {
 			"-height", "4.0",
 			"-material", "retro",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gantry run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -222,12 +222,12 @@ func TestMeshCarWashValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "carwash", "-style", "gantry"}},
-		{"bad_style", []string{"gen", "mesh", "carwash", "-style", "tunnel", "-out", out}},
-		{"bad_material", []string{"gen", "mesh", "carwash", "-material", "neon", "-out", out}},
-		{"bad_length", []string{"gen", "mesh", "carwash", "-length", "2.0", "-out", out}},
-		{"bad_width", []string{"gen", "mesh", "carwash", "-width", "20.0", "-out", out}},
-		{"bad_height", []string{"gen", "mesh", "carwash", "-height", "1.0", "-out", out}},
-		{"extra_positional", []string{"gen", "mesh", "carwash", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "carwash", "-style", "tunnel", "-o", out}},
+		{"bad_material", []string{"gen", "mesh", "carwash", "-material", "neon", "-o", out}},
+		{"bad_length", []string{"gen", "mesh", "carwash", "-length", "2.0", "-o", out}},
+		{"bad_width", []string{"gen", "mesh", "carwash", "-width", "20.0", "-o", out}},
+		{"bad_height", []string{"gen", "mesh", "carwash", "-height", "1.0", "-o", out}},
+		{"extra_positional", []string{"gen", "mesh", "carwash", "-o", out, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

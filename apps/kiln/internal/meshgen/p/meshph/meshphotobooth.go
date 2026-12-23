@@ -74,7 +74,7 @@ func mphtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mphtDefaultPreset, "photo booth `preset`: classic, purikura, passport, vintage, selfie, or cyber")
 	fs.Float64Var(&scale, "scale", mphtDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.Float64Var(&curtain, "curtain", mphtDefaultCurtain, "curtain pulled-open `fraction` (0.0 closed .. 1.0 open)")
@@ -85,11 +85,11 @@ func mphtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshphotobooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh photobooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshphotobooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh photobooth needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1408,14 +1408,14 @@ func mphtBuildScene(opts mphtOptions) (*scenemodel.Built, mphtReport, error) {
 		preset = mphtDefaultPreset
 	}
 	if !mphtValidPreset(preset) {
-		return nil, mphtReport{}, fmt.Errorf("meshphotobooth: unsupported preset %q", opts.Preset)
+		return nil, mphtReport{}, fmt.Errorf("gen mesh photobooth: unsupported preset %q", opts.Preset)
 	}
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
 	if color == "" {
 		color = mphtDefaultColorForPreset(preset)
 	}
 	if !mphtValidColor(color) {
-		return nil, mphtReport{}, fmt.Errorf("meshphotobooth: unsupported color %q", opts.Color)
+		return nil, mphtReport{}, fmt.Errorf("gen mesh photobooth: unsupported color %q", opts.Color)
 	}
 	scale := opts.Scale
 	if scale <= 0 {
@@ -1545,7 +1545,7 @@ func mphtBuildScene(opts mphtOptions) (*scenemodel.Built, mphtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mphtReport{}, fmt.Errorf("meshphotobooth: build scene graph: %w", err)
+		return nil, mphtReport{}, fmt.Errorf("gen mesh photobooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1588,7 +1588,7 @@ func mphtCleanVec3(v [3]float64) [3]float64 {
 
 func mphtWriteGLB(outPath string, opts mphtOptions) (mphtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mphtReport{}, errors.New("meshphotobooth: output path is required")
+		return mphtReport{}, errors.New("gen mesh photobooth: output path is required")
 	}
 
 	built, rep, err := mphtBuildScene(opts)
@@ -1598,15 +1598,15 @@ func mphtWriteGLB(outPath string, opts mphtOptions) (mphtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mphtReport{}, fmt.Errorf("meshphotobooth: export glb: %w", err)
+		return mphtReport{}, fmt.Errorf("gen mesh photobooth: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mphtReport{}, fmt.Errorf("meshphotobooth: mkdir: %w", err)
+		return mphtReport{}, fmt.Errorf("gen mesh photobooth: mkdir: %w", err)
 	}
 	if err := mphtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mphtReport{}, fmt.Errorf("meshphotobooth: write %s: %w", outPath, err)
+		return mphtReport{}, fmt.Errorf("gen mesh photobooth: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -106,11 +106,11 @@ func mdrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdrydock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh drydock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdrydock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh drydock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -305,7 +305,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 	switch style {
 	case "graving", "slipway", "orbital":
 	default:
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: unsupported style %q", style)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: unsupported style %q", style)
 	}
 
 	width := opts.Width
@@ -313,7 +313,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 		width = mdrdDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mdrdMinWidth || width > mdrdMaxWidth {
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: invalid width %v", width)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: invalid width %v", width)
 	}
 
 	depth := opts.Depth
@@ -321,7 +321,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 		depth = mdrdDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mdrdMinDepth || depth > mdrdMaxDepth {
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: invalid depth %v", depth)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: invalid depth %v", depth)
 	}
 
 	height := opts.Height
@@ -329,7 +329,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 		height = mdrdDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mdrdMinHeight || height > mdrdMaxHeight {
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: invalid height %v", height)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: invalid height %v", height)
 	}
 
 	blocks := opts.Blocks
@@ -337,7 +337,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 		blocks = mdrdDefaultBlocks
 	}
 	if blocks < mdrdMinBlocks || blocks > mdrdMaxBlocks {
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: blocks must be in [%d, %d], got %d", mdrdMinBlocks, mdrdMaxBlocks, blocks)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: blocks must be in [%d, %d], got %d", mdrdMinBlocks, mdrdMaxBlocks, blocks)
 	}
 
 	rng := mdrdNewRNG(opts.Seed)
@@ -404,13 +404,13 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mdrdReport{}, errors.New("meshdrydock: generated empty mesh")
+		return nil, mdrdReport{}, errors.New("gen mesh drydock: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("drydock")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrdReport{}, fmt.Errorf("meshdrydock: build scene graph: %w", err)
+		return nil, mdrdReport{}, fmt.Errorf("gen mesh drydock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -475,7 +475,7 @@ func mdrdBuild(opts mdrdOptions) (*scenemodel.Built, mdrdReport, error) {
 
 func mdrdWriteGLB(outPath string, opts mdrdOptions) (mdrdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdrdReport{}, errors.New("meshdrydock: output path is required")
+		return mdrdReport{}, errors.New("gen mesh drydock: output path is required")
 	}
 
 	built, rep, err := mdrdBuild(opts)
@@ -485,14 +485,14 @@ func mdrdWriteGLB(outPath string, opts mdrdOptions) (mdrdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrdReport{}, fmt.Errorf("meshdrydock: export glb: %w", err)
+		return mdrdReport{}, fmt.Errorf("gen mesh drydock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdrdReport{}, fmt.Errorf("meshdrydock: mkdir: %w", err)
+		return mdrdReport{}, fmt.Errorf("gen mesh drydock: mkdir: %w", err)
 	}
 	if err := mdrdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdrdReport{}, fmt.Errorf("meshdrydock: write %s: %w", outPath, err)
+		return mdrdReport{}, fmt.Errorf("gen mesh drydock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

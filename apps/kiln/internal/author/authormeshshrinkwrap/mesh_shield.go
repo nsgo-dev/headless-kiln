@@ -105,30 +105,30 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	switch style {
 	case "heater", "round", "kite", "tower", "scifi":
 	default:
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: unsupported style %q (want heater, round, kite, tower, or scifi)", opts.Style)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: unsupported style %q (want heater, round, kite, tower, or scifi)", opts.Style)
 	}
 
 	defW, defH := mshlDefaultDimensions(style)
 	width := opts.Width
 	if !mshlIsFinite(width) || width < 0 {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: width must be finite and >= 0, got %v", opts.Width)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = defW
 	}
 	height := opts.Height
 	if !mshlIsFinite(height) || height < 0 {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: height must be finite and >= 0, got %v", opts.Height)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = defH
 	}
 
 	if !mshlIsFinite(opts.Curvature) || opts.Curvature < mshlMinCurvature || opts.Curvature > mshlMaxCurvature {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: curvature must be in [%g, %g], got %v", mshlMinCurvature, mshlMaxCurvature, opts.Curvature)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: curvature must be in [%g, %g], got %v", mshlMinCurvature, mshlMaxCurvature, opts.Curvature)
 	}
 	if !mshlIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 
 	faceHex := strings.TrimSpace(opts.FaceColor)
@@ -137,7 +137,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	faceColor, err := mshlParseHexRGBLinear(faceHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: face-color: %w", err)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: face-color: %w", err)
 	}
 
 	rimHex := strings.TrimSpace(opts.RimColor)
@@ -146,7 +146,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	rimColor, err := mshlParseHexRGBLinear(rimHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: rim-color: %w", err)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: rim-color: %w", err)
 	}
 
 	gripHex := strings.TrimSpace(opts.GripColor)
@@ -155,7 +155,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	gripColor, err := mshlParseHexRGBLinear(gripHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("meshshield: grip-color: %w", err)
+		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: grip-color: %w", err)
 	}
 
 	return mshlNormalizedOpts{
@@ -831,7 +831,7 @@ func BuildMeshShield(opts MeshShieldOptions) (*scenemodel.Built, MeshShieldRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shield")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshShieldReport{}, fmt.Errorf("meshshield: build scene graph: %w", err)
+		return nil, MeshShieldReport{}, fmt.Errorf("gen mesh shield: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -863,7 +863,7 @@ func BuildMeshShield(opts MeshShieldOptions) (*scenemodel.Built, MeshShieldRepor
 // WriteMeshShieldGLB generates a procedural RPG shield mesh and writes it atomically to outPath.
 func WriteMeshShieldGLB(outPath string, opts MeshShieldOptions) (MeshShieldReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshShieldReport{}, errors.New("meshshield: output path is required")
+		return MeshShieldReport{}, errors.New("gen mesh shield: output path is required")
 	}
 
 	built, rep, err := BuildMeshShield(opts)
@@ -873,14 +873,14 @@ func WriteMeshShieldGLB(outPath string, opts MeshShieldOptions) (MeshShieldRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshShieldReport{}, fmt.Errorf("meshshield: export glb: %w", err)
+		return MeshShieldReport{}, fmt.Errorf("gen mesh shield: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshShieldReport{}, fmt.Errorf("meshshield: create output dir: %w", err)
+		return MeshShieldReport{}, fmt.Errorf("gen mesh shield: create output dir: %w", err)
 	}
 	if err := mshlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshShieldReport{}, fmt.Errorf("meshshield: write %s: %w", outPath, err)
+		return MeshShieldReport{}, fmt.Errorf("gen mesh shield: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

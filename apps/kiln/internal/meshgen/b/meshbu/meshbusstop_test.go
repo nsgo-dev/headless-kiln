@@ -31,7 +31,7 @@ func TestMeshBusstopCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbusstop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh busstop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbstResult
@@ -70,7 +70,7 @@ func TestMeshBusstopCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbusstop plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh busstop plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outModern) ||
 		!strings.Contains(stdout.String(), "style=modern") ||

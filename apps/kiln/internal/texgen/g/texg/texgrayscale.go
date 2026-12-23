@@ -36,7 +36,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input color image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG grayscale map `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output PNG grayscale map `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexheight2normal.TexGrayscaleModeLuma709, "conversion `mode` (luma709, luma601, average, lightness, max, min or weights)")
 	fs.StringVar(&weightsStr, "weights", "0.2126,0.7152,0.0722", "comma-separated `r,g,b` channel-mixer weights for weights mode")
 	fs.BoolVar(&autoNormalize, "auto-normalize", false, "linearly stretch grayscale range [min, max] to [0, 1]")
@@ -53,7 +53,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgrayscale requires -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texgrayscale requires -out for the output file")
+			return clikit.Usagef("texgrayscale requires -o for the output file")
 		}
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))

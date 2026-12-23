@@ -31,7 +31,7 @@ func TestMeshKitchenCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCounter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkitchen counter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh kitchen counter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mktnResult
@@ -68,7 +68,7 @@ func TestMeshKitchenCLIOperations(t *testing.T) {
 		"-style", "bar",
 		"-o", outBar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkitchen bar exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kitchen bar exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBar) || !strings.Contains(stdout.String(), "style=bar") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

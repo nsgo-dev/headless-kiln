@@ -189,7 +189,7 @@ func TestMeshStarfighterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBomber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstarfighter bomber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh starfighter bomber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstfStarfighterResult
@@ -224,7 +224,7 @@ func TestMeshStarfighterCLIOperations(t *testing.T) {
 		"-livery", "obsidian",
 		"-o", outRecon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstarfighter recon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh starfighter recon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRecon) ||
 		!strings.Contains(stdout.String(), "style=recon") ||

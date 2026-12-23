@@ -89,7 +89,7 @@ func mprsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mprsbDefaultStyle, "press `style`: hydraulic, stamping, or hframe")
 	fs.Float64Var(&width, "width", mprsbDefaultWidth, "overall machine width along X in `metres` (0.65..5.5)")
 	fs.Float64Var(&depth, "depth", mprsbDefaultDepth, "overall frame depth along Z in `metres` (0.55..3.5)")
@@ -102,11 +102,11 @@ func mprsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpressbrake takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pressbrake takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpressbrake needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pressbrake needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1777,7 +1777,7 @@ func mprsbBuild(opts mprsbOptions) (*scenemodel.Built, mprsbReport, error) {
 	case "hframe":
 		mprsbBuildHFrame(parts, opts, rng)
 	default:
-		return nil, mprsbReport{}, fmt.Errorf("meshpressbrake: unsupported style %q", opts.Style)
+		return nil, mprsbReport{}, fmt.Errorf("gen mesh pressbrake: unsupported style %q", opts.Style)
 	}
 
 	mprsbGroundParts(parts)
@@ -1930,7 +1930,7 @@ func mprsbBuild(opts mprsbOptions) (*scenemodel.Built, mprsbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pressbrake")
 	if err := root.AddChild(node); err != nil {
-		return nil, mprsbReport{}, fmt.Errorf("meshpressbrake: build scene graph: %w", err)
+		return nil, mprsbReport{}, fmt.Errorf("gen mesh pressbrake: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -2012,7 +2012,7 @@ func mprsbCleanVec3(v [3]float64) [3]float64 {
 
 func mprsbWriteGLB(outPath string, opts mprsbOptions) (mprsbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprsbReport{}, errors.New("meshpressbrake: output path is required")
+		return mprsbReport{}, errors.New("gen mesh pressbrake: output path is required")
 	}
 
 	built, rep, err := mprsbBuild(opts)
@@ -2022,14 +2022,14 @@ func mprsbWriteGLB(outPath string, opts mprsbOptions) (mprsbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprsbReport{}, fmt.Errorf("meshpressbrake: export glb: %w", err)
+		return mprsbReport{}, fmt.Errorf("gen mesh pressbrake: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprsbReport{}, fmt.Errorf("meshpressbrake: mkdir: %w", err)
+		return mprsbReport{}, fmt.Errorf("gen mesh pressbrake: mkdir: %w", err)
 	}
 	if err := mprsbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprsbReport{}, fmt.Errorf("meshpressbrake: write %s: %w", outPath, err)
+		return mprsbReport{}, fmt.Errorf("gen mesh pressbrake: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

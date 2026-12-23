@@ -106,20 +106,20 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	switch style {
 	case "roman", "gothic", "torii", "ruin", "scifi":
 	default:
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: style must be roman, gothic, torii, ruin, or scifi, got %q", opts.Style)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: style must be roman, gothic, torii, ruin, or scifi, got %q", opts.Style)
 	}
 
 	if !marcIsFinite(opts.Span) || opts.Span <= 0 {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: span must be finite and > 0, got %v", opts.Span)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: span must be finite and > 0, got %v", opts.Span)
 	}
 	if !marcIsFinite(opts.Height) || opts.Height <= 0 {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: height must be finite and > 0, got %v", opts.Height)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !marcIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: depth must be finite and > 0, got %v", opts.Depth)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if opts.Segments < marcMinSegments || opts.Segments > marcMaxSegments {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: segments must be in [%d, %d], got %d", marcMinSegments, marcMaxSegments, opts.Segments)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: segments must be in [%d, %d], got %d", marcMinSegments, marcMaxSegments, opts.Segments)
 	}
 
 	defBody, defTrim, bodyRough, bodyMetal, trimRough, trimMetal, trimGlow := marcStyleDefaults(style)
@@ -130,7 +130,7 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	}
 	bodyRGB, err := marcParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: color: %w", err)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -139,7 +139,7 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	}
 	trimRGB, err := marcParseHexRGBLinear(trimHex)
 	if err != nil {
-		return marcNormalizedOpts{}, fmt.Errorf("mesharch: trim-color: %w", err)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: trim-color: %w", err)
 	}
 
 	return marcNormalizedOpts{
@@ -271,7 +271,7 @@ func BuildMeshArch(opts MeshArchOptions) (*scenemodel.Built, MeshArchReport, err
 	node := scene3d.NewNode("arch")
 	node.SetLocalBounds(aabb)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshArchReport{}, fmt.Errorf("mesharch: build scene graph: %w", err)
+		return nil, MeshArchReport{}, fmt.Errorf("gen mesh arch: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -304,7 +304,7 @@ func BuildMeshArch(opts MeshArchOptions) (*scenemodel.Built, MeshArchReport, err
 // WriteMeshArchGLB generates a freestanding archway mesh and writes it atomically to outPath.
 func WriteMeshArchGLB(outPath string, opts MeshArchOptions) (MeshArchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshArchReport{}, errors.New("mesharch: output path is required")
+		return MeshArchReport{}, errors.New("gen mesh arch: output path is required")
 	}
 
 	built, rep, err := BuildMeshArch(opts)
@@ -314,14 +314,14 @@ func WriteMeshArchGLB(outPath string, opts MeshArchOptions) (MeshArchReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshArchReport{}, fmt.Errorf("mesharch: export glb: %w", err)
+		return MeshArchReport{}, fmt.Errorf("gen mesh arch: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshArchReport{}, fmt.Errorf("mesharch: mkdir: %w", err)
+		return MeshArchReport{}, fmt.Errorf("gen mesh arch: mkdir: %w", err)
 	}
 	if err := marcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshArchReport{}, fmt.Errorf("mesharch: write %s: %w", outPath, err)
+		return MeshArchReport{}, fmt.Errorf("gen mesh arch: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

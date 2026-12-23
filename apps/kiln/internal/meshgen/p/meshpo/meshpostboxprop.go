@@ -143,7 +143,7 @@ func mpstbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mpstbDefaultStyle, "postbox `style`: american, british, or japanese")
 	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters (0 = style default; 0.25..2.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters (0 = style default; 0.25..2.0)")
@@ -155,11 +155,11 @@ func mpstbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpostboxprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh postboxprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpostboxprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh postboxprop needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1356,7 +1356,7 @@ func mpstbBuildScene(opts mpstbOptions) (*scenemodel.Built, mpstbReport, error) 
 	case mpstbStyleJapanese:
 		mpstbBuildJapanese(b, opts, rng)
 	default:
-		return nil, mpstbReport{}, fmt.Errorf("meshpostboxprop: unknown style %q", opts.Style)
+		return nil, mpstbReport{}, fmt.Errorf("gen mesh postboxprop: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1425,7 +1425,7 @@ func mpstbBuildScene(opts mpstbOptions) (*scenemodel.Built, mpstbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("postbox_prop")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpstbReport{}, fmt.Errorf("meshpostboxprop: build scene graph: %w", err)
+		return nil, mpstbReport{}, fmt.Errorf("gen mesh postboxprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1494,7 +1494,7 @@ func mpstbBuildScene(opts mpstbOptions) (*scenemodel.Built, mpstbReport, error) 
 
 func mpstbWriteGLB(outPath string, opts mpstbOptions) (mpstbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpstbReport{}, errors.New("meshpostboxprop: output path is required")
+		return mpstbReport{}, errors.New("gen mesh postboxprop: output path is required")
 	}
 	built, rep, err := mpstbBuildScene(opts)
 	if err != nil {
@@ -1502,13 +1502,13 @@ func mpstbWriteGLB(outPath string, opts mpstbOptions) (mpstbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpstbReport{}, fmt.Errorf("meshpostboxprop: export glb: %w", err)
+		return mpstbReport{}, fmt.Errorf("gen mesh postboxprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpstbReport{}, fmt.Errorf("meshpostboxprop: mkdir: %w", err)
+		return mpstbReport{}, fmt.Errorf("gen mesh postboxprop: mkdir: %w", err)
 	}
 	if err := mpstbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpstbReport{}, fmt.Errorf("meshpostboxprop: write %s: %w", outPath, err)
+		return mpstbReport{}, fmt.Errorf("gen mesh postboxprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

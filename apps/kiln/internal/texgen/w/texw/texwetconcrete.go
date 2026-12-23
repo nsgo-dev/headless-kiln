@@ -122,7 +122,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", twtcnDefaultStyle, "wet concrete surface `style` ("+strings.Join(twtcnValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", twtcnDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", twtcnMinSize, twtcnMaxSize))
 	fs.IntVar(&repeat, "repeat", twtcnDefaultRepeat, fmt.Sprintf("concrete slab `repeat` count per tile (%d..%d)", twtcnMinRepeat, twtcnMaxRepeat))
@@ -133,11 +133,11 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwetconcrete takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex wetconcrete takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texwetconcrete requires -out <dir>")
+			return clikit.Usagef("gen tex wetconcrete requires -o <dir>")
 		}
 
 		style, err := twtcnParseStyle(styleStr)

@@ -84,7 +84,7 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcnbDefaultPreset, "ordnance `preset`: pyramid, triangular, chainshot, rack, mortar, or hotshot")
 	fs.Float64Var(&scale, "scale", mcnbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&layers, "layers", mcnbDefaultLayers, "number of stack `layers` or ordnance count (2..4)")
@@ -96,11 +96,11 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcannonball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cannonball takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcannonball needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cannonball needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -193,10 +193,10 @@ func mcnbNewBuffers() *mcnbBuffers {
 
 func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale <= 0 {
-		return nil, mcnbReport{}, fmt.Errorf("meshcannonball: invalid scale %v", opts.scale)
+		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: invalid scale %v", opts.scale)
 	}
 	if opts.layers < mcnbMinLayers || opts.layers > mcnbMaxLayers {
-		return nil, mcnbReport{}, fmt.Errorf("meshcannonball: layers must be in [%d, %d], got %d", mcnbMinLayers, mcnbMaxLayers, opts.layers)
+		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: layers must be in [%d, %d], got %d", mcnbMinLayers, mcnbMaxLayers, opts.layers)
 	}
 
 	buf := mcnbNewBuffers()
@@ -218,7 +218,7 @@ func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 	case "hotshot":
 		shotCount = mcnbBuildHotshot(buf, rng, r, opts)
 	default:
-		return nil, mcnbReport{}, fmt.Errorf("meshcannonball: unsupported preset %q", opts.preset)
+		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: unsupported preset %q", opts.preset)
 	}
 
 	allSubs := []*mcnbSubmesh{buf.shot, buf.oak, buf.iron, buf.stone, buf.fuse, buf.ember}
@@ -312,7 +312,7 @@ func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cannonball_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnbReport{}, fmt.Errorf("meshcannonball: build scene graph: %w", err)
+		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -382,7 +382,7 @@ func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 
 func mcnbWriteGLB(outPath string, opts mcnbOptions) (mcnbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnbReport{}, errors.New("meshcannonball: output path is required")
+		return mcnbReport{}, errors.New("gen mesh cannonball: output path is required")
 	}
 
 	built, rep, err := mcnbBuildScene(opts)
@@ -392,14 +392,14 @@ func mcnbWriteGLB(outPath string, opts mcnbOptions) (mcnbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnbReport{}, fmt.Errorf("meshcannonball: export glb: %w", err)
+		return mcnbReport{}, fmt.Errorf("gen mesh cannonball: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnbReport{}, fmt.Errorf("meshcannonball: mkdir: %w", err)
+		return mcnbReport{}, fmt.Errorf("gen mesh cannonball: mkdir: %w", err)
 	}
 	if err := mcnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnbReport{}, fmt.Errorf("meshcannonball: write %s: %w", outPath, err)
+		return mcnbReport{}, fmt.Errorf("gen mesh cannonball: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

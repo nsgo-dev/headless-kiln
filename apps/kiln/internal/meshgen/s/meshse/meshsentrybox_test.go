@@ -38,7 +38,7 @@ func TestMeshSentryBoxAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsentrybox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh sentrybox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msnbResult
@@ -189,7 +189,7 @@ func TestMeshSentryBoxFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read det2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshsentrybox output not byte-for-byte deterministic")
+		t.Fatalf("gen mesh sentrybox output not byte-for-byte deterministic")
 	}
 }
 

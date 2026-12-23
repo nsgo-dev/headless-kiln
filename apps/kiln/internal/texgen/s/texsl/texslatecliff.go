@@ -116,7 +116,7 @@ func tsltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tsltcDefaultStyle, "cliff rockface `style` ("+strings.Join(tsltcStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsltcDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsltcMinSize, tsltcMaxSize))
 	fs.IntVar(&repeat, "repeat", tsltcDefaultRepeat, fmt.Sprintf("strata pattern `repeats` per edge (%d..%d)", tsltcMinRepeat, tsltcMaxRepeat))
@@ -127,11 +127,11 @@ func tsltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texslatecliff takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex slatecliff takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texslatecliff requires -out <prefix>")
+			return clikit.Usagef("gen tex slatecliff requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

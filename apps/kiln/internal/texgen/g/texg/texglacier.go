@@ -113,7 +113,7 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tglcrDefaultStyle, "glacial ice `style` ("+strings.Join(tglcrValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tglcrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tglcrMinSize, tglcrMaxSize))
 	fs.IntVar(&repeat, "repeat", tglcrDefaultRepeat, fmt.Sprintf("structural fracture and ridge `repeats` per tile (%d..%d)", tglcrMinRepeat, tglcrMaxRepeat))
@@ -124,11 +124,11 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texglacier takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex glacier takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texglacier requires -out <prefix>")
+			return clikit.Usagef("gen tex glacier requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

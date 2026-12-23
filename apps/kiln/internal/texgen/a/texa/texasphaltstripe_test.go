@@ -21,7 +21,7 @@ func TestTexAsphaltStripeCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "asphaltstripe",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -121,7 +121,7 @@ func TestTexAsphaltStripeTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "asphaltstripe",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "parking",
 		"-size", "32",
 		"-repeat", "1",
@@ -230,7 +230,7 @@ func TestTexAsphaltStripeWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "asphaltstripe",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "highway",
 		"-size", "64",
 		"-repeat", "2",
@@ -273,16 +273,16 @@ func TestTexAsphaltStripeValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "asphaltstripe"}},
-		{"positional arg", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-style", "cobble"}},
-		{"bad tint short", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-tint", "#FFF"}},
-		{"bad tint chars", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-tint", "#ZZZZZZ"}},
-		{"size too small", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "asphaltstripe", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-style", "cobble"}},
+		{"bad tint short", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-tint", "#FFF"}},
+		{"bad tint chars", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-tint", "#ZZZZZZ"}},
+		{"size too small", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

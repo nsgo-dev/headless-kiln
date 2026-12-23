@@ -36,7 +36,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAbbey,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmonastery abbey exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh monastery abbey exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmnsResult
@@ -74,7 +74,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 		"-depth", "16",
 		"-o", outZen,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmonastery zen exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh monastery zen exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outZen) || !strings.Contains(stdout.String(), "preset=zen") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

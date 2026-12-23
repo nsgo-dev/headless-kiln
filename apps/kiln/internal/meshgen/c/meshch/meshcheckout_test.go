@@ -189,9 +189,9 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "7",
 		"-json",
-		"-out", outSuper,
+		"-o", outSuper,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcheckout supermarket exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh checkout supermarket exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchkResult
@@ -229,9 +229,9 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 		"-color", "green",
 		"-items=false",
 		"-lit=false",
-		"-out", outConv,
+		"-o", outConv,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcheckout convenience exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh checkout convenience exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outConv) ||
 		!strings.Contains(stdout.String(), "preset=convenience") ||
@@ -247,11 +247,11 @@ func TestMeshCheckoutCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "checkout"},
-		{"gen", "mesh", "checkout", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "checkout", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "checkout", "-color", "purple", "-out", outPath},
-		{"gen", "mesh", "checkout", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "checkout", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "checkout", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "checkout", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "checkout", "-color", "purple", "-o", outPath},
+		{"gen", "mesh", "checkout", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "checkout", "-scale", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {

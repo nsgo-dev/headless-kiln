@@ -65,7 +65,7 @@ func defineDamage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&dent, "dent", "auto", "dent depth on the last stage: auto (1.2% of the bounds' diagonal) or `metres` (0 for none)")
 	fs.Float64Var(&dentFreq, "dent-freq", 0, "spatial `frequency` of the dent noise (default 3 over the bounds' diagonal)")
 	fs.IntVar(&decals, "decals", authormeshcolorbake.DefaultDamageDecals, fmt.Sprintf("scorch and crack decals on the last stage `N` in [0, %d]; earlier stages carry a share", authormeshcolorbake.MaxDamageDecals))
-	fs.StringVar(&decalStyles, "decal-styles", strings.Join(authormeshcolorbake.DefaultDamageDecalStyles, ","), "texdamage `styles` the decals cycle through: "+strings.Join(mediatexdelight.ListTexDamageStyles(), ", "))
+	fs.StringVar(&decalStyles, "decal-styles", strings.Join(authormeshcolorbake.DefaultDamageDecalStyles, ","), "kiln gen tex damage `styles` the decals cycle through: "+strings.Join(mediatexdelight.ListTexDamageStyles(), ", "))
 	fs.StringVar(&decalSize, "decal-size", "auto", "decal width: auto (25% of the bounds' diagonal) or `metres`")
 	fs.IntVar(&texSize, "tex-size", authormeshcolorbake.DefaultDamageTexSize, fmt.Sprintf("stamped base color texture `size` in [%d, %d]", authormeshcolorbake.MinDecalStampTexSize, authormeshcolorbake.MaxDecalStampTexSize))
 	fs.IntVar(&chunks, "chunks", authormeshcolorbake.DefaultDamageChunks, "Voronoi cells `N` of the partial fracture")

@@ -199,7 +199,7 @@ func TestMeshTowTruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRollback,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtowtruck rollback exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh towtruck rollback exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtwtkResult
@@ -238,7 +238,7 @@ func TestMeshTowTruckCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outWheelLift,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtowtruck wheellift exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh towtruck wheellift exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWheelLift) || !strings.Contains(stdout.String(), "style=wheellift") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

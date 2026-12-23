@@ -114,7 +114,7 @@ func tlthqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", string(tlthqDefaultStyle), "quilted leather `style` (chesterfield, gambeson, cockpit)")
 	fs.IntVar(&size, "size", tlthqDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tlthqMinSize, tlthqMaxSize))
 	fs.IntVar(&repeat, "repeat", tlthqDefaultRepeat, fmt.Sprintf("diamond quilt `repeat` count per tile (%d..%d)", tlthqMinRepeat, tlthqMaxRepeat))
@@ -125,11 +125,11 @@ func tlthqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texleatherquilt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex leatherquilt takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texleatherquilt requires -out <dir>")
+			return clikit.Usagef("gen tex leatherquilt requires -o <dir>")
 		}
 
 		style, err := tlthqParseStyle(styleStr)

@@ -223,7 +223,7 @@ func TestMeshMerryGoRoundCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFair,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmerrygoround fairground exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh merrygoround fairground exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmrgdResult
@@ -258,7 +258,7 @@ func TestMeshMerryGoRoundCLIOperations(t *testing.T) {
 		"-bars", "5",
 		"-o", outSeated,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmerrygoround seated exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh merrygoround seated exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSeated) || !strings.Contains(stdout.String(), "style=seated") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

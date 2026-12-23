@@ -39,7 +39,7 @@ func TestMeshCrapsStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcraps %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh craps %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcrpsResult
@@ -134,7 +134,7 @@ func TestMeshCrapsPropsToggleCustomDimsAndPlainOutput(t *testing.T) {
 		"-props=true",
 		"-o", outWithProps,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcraps with props exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh craps with props exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWithProps) || !strings.Contains(stdout.String(), "style=speakeasy") || !strings.Contains(stdout.String(), "props=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -166,7 +166,7 @@ func TestMeshCrapsPropsToggleCustomDimsAndPlainOutput(t *testing.T) {
 		"-props=false",
 		"-o", outNoProps,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcraps no props exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh craps no props exit %d, stderr=%s", code, stderr.String())
 	}
 	if _, err := os.Stat(outNoProps); err != nil {
 		t.Fatalf("expected no_props glb: %v", err)

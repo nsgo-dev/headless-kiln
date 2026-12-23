@@ -34,7 +34,7 @@ func TestTexCarbonCLIOperations(t *testing.T) {
 		"-out-anisotropy", outAnisotropy,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcarbon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex carbon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrbResult
@@ -83,7 +83,7 @@ func TestTexCarbonCLIOperations(t *testing.T) {
 		"-clearcoat", "0.9",
 		"-o", forgedOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcarbon forged anisotropy exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex carbon forged anisotropy exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), forgedOut) || !strings.Contains(stdout.String(), "style=forged") || !strings.Contains(stdout.String(), "mode=anisotropy") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

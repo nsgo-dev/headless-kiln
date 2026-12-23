@@ -158,7 +158,7 @@ func TestMeshDrillRigDeterminism(t *testing.T) {
 			"-height", "7.4",
 			"-lit=true",
 			"-seed", "1337",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -200,9 +200,9 @@ func TestMeshDrillRigCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "9",
 		"-json",
-		"-out", outCore,
+		"-o", outCore,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrillrig core exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh drillrig core exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdrlrResult
@@ -239,9 +239,9 @@ func TestMeshDrillRigCLIOperations(t *testing.T) {
 			"gen", "mesh", "drillrig",
 			"-style", style,
 			"-lit=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshdrillrig %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh drillrig %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+style) ||
@@ -264,15 +264,15 @@ func TestMeshDrillRigCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "drillrig"},
-		{"gen", "mesh", "drillrig", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-width", "0.5", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-width", "20", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-depth", "1.0", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-depth", "25", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-height", "1.0", "-out", outPath},
-		{"gen", "mesh", "drillrig", "-height", "30", "-out", outPath},
+		{"gen", "mesh", "drillrig", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-depth", "25", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "drillrig", "-height", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {

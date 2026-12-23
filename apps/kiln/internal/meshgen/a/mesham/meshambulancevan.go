@@ -106,11 +106,11 @@ func mambvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshambulancevan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ambulancevan takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshambulancevan needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ambulancevan needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -285,10 +285,10 @@ func (b *mambvBuilder) sub(slot mambvSlot) *mambvSubmesh {
 func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mambvValidStyle(style) {
-		return nil, mambvReport{}, fmt.Errorf("meshambulancevan: unsupported style %q", opts.Style)
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: unsupported style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mambvReport{}, fmt.Errorf("meshambulancevan: dimensions must be > 0")
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: dimensions must be > 0")
 	}
 
 	b := mambvNewBuilder(opts.Seed)
@@ -357,7 +357,7 @@ func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ambulance_van")
 	if err := root.AddChild(node); err != nil {
-		return nil, mambvReport{}, fmt.Errorf("meshambulancevan: build scene graph: %w", err)
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -426,7 +426,7 @@ func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 
 func mambvWriteGLB(outPath string, opts mambvOptions) (mambvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mambvReport{}, errors.New("meshambulancevan: output path is required")
+		return mambvReport{}, errors.New("gen mesh ambulancevan: output path is required")
 	}
 	built, rep, err := mambvBuild(opts)
 	if err != nil {
@@ -434,13 +434,13 @@ func mambvWriteGLB(outPath string, opts mambvOptions) (mambvReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mambvReport{}, fmt.Errorf("meshambulancevan: export glb: %w", err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mambvReport{}, fmt.Errorf("meshambulancevan: mkdir: %w", err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: mkdir: %w", err)
 	}
 	if err := mambvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mambvReport{}, fmt.Errorf("meshambulancevan: write %s: %w", outPath, err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -112,12 +112,12 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	switch style {
 	case "brass", "spyglass", "observatory", "viewfinder", "scifi":
 	default:
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: unsupported style %q (want brass, spyglass, observatory, viewfinder, or scifi)", opts.Style)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: unsupported style %q (want brass, spyglass, observatory, viewfinder, or scifi)", opts.Style)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: height must be finite and >= 0, got %v", opts.Height)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mtlsDefaultHeightForStyle(style)
@@ -125,12 +125,12 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 
 	elevation := opts.Elevation
 	if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < mtlsMinElevation || elevation > mtlsMaxElevation {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: elevation must be in [%g, %g], got %v", mtlsMinElevation, mtlsMaxElevation, opts.Elevation)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: elevation must be in [%g, %g], got %v", mtlsMinElevation, mtlsMaxElevation, opts.Elevation)
 	}
 
 	extend := opts.Extend
 	if math.IsNaN(extend) || math.IsInf(extend, 0) || extend < 0 || extend > 1 {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: extend must be in [0, 1], got %v", opts.Extend)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: extend must be in [0, 1], got %v", opts.Extend)
 	}
 
 	defTube, defStand, defLens := mtlsDefaultColorsForStyle(style)
@@ -141,7 +141,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	tubeColor, tubeCanonHex, err := mtlsParseHexColor(tubeHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: invalid tube-color %q: %w", opts.TubeColor, err)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid tube-color %q: %w", opts.TubeColor, err)
 	}
 
 	standHex := strings.TrimSpace(opts.StandColor)
@@ -150,7 +150,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	standColor, standCanonHex, err := mtlsParseHexColor(standHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: invalid stand-color %q: %w", opts.StandColor, err)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid stand-color %q: %w", opts.StandColor, err)
 	}
 
 	lensHex := strings.TrimSpace(opts.LensColor)
@@ -159,7 +159,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	lensColor, lensCanonHex, err := mtlsParseHexColor(lensHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("meshtelescope: invalid lens-color %q: %w", opts.LensColor, err)
+		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid lens-color %q: %w", opts.LensColor, err)
 	}
 
 	return mtlsNormalizedOpts{
@@ -203,13 +203,13 @@ func BuildMeshTelescope(opts MeshTelescopeOptions) (*scenemodel.Built, MeshTeles
 	}
 
 	if len(tube.pos) == 0 || len(stand.pos) == 0 || len(lens.pos) == 0 {
-		return nil, MeshTelescopeReport{}, fmt.Errorf("meshtelescope: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly relative to style canonical dimension.
 	bMin, bMax := mtlsCombinedBounds(tube, stand, lens)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, MeshTelescopeReport{}, fmt.Errorf("meshtelescope: degenerate height for style %q", cfg.style)
+		return nil, MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: degenerate height for style %q", cfg.style)
 	}
 	var scale float64
 	if cfg.style == "spyglass" {
@@ -313,7 +313,7 @@ func BuildMeshTelescope(opts MeshTelescopeOptions) (*scenemodel.Built, MeshTeles
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshTelescopeReport{}, fmt.Errorf("meshtelescope: attach node: %w", err)
+		return nil, MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -348,7 +348,7 @@ func BuildMeshTelescope(opts MeshTelescopeOptions) (*scenemodel.Built, MeshTeles
 // WriteMeshTelescopeGLB generates a telescope prop mesh and writes it atomically to outPath.
 func WriteMeshTelescopeGLB(outPath string, opts MeshTelescopeOptions) (MeshTelescopeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTelescopeReport{}, errors.New("meshtelescope: output path is required")
+		return MeshTelescopeReport{}, errors.New("gen mesh telescope: output path is required")
 	}
 
 	built, rep, err := BuildMeshTelescope(opts)
@@ -358,14 +358,14 @@ func WriteMeshTelescopeGLB(outPath string, opts MeshTelescopeOptions) (MeshTeles
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTelescopeReport{}, fmt.Errorf("meshtelescope: export glb: %w", err)
+		return MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTelescopeReport{}, fmt.Errorf("meshtelescope: mkdir: %w", err)
+		return MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: mkdir: %w", err)
 	}
 	if err := mtlsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTelescopeReport{}, fmt.Errorf("meshtelescope: write %s: %w", outPath, err)
+		return MeshTelescopeReport{}, fmt.Errorf("gen mesh telescope: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

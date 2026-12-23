@@ -101,11 +101,11 @@ func mdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdropship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dropship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdropship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dropship needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -344,7 +344,7 @@ func mdshBuild(opts mdshOptions) (*scenemodel.Built, mdshReport, error) {
 		style = mdshDefaultStyle
 	}
 	if !mdshValidStyle(style) {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: unsupported style %q", opts.Style)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mdshDefaultDims(style)
@@ -353,24 +353,24 @@ func mdshBuild(opts mdshOptions) (*scenemodel.Built, mdshReport, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mdshMinWidth || width > mdshMaxWidth {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: width must be in [%.1f, %.1f], got %v", mdshMinWidth, mdshMaxWidth, opts.Width)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: width must be in [%.1f, %.1f], got %v", mdshMinWidth, mdshMaxWidth, opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mdshMinDepth || depth > mdshMaxDepth {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: depth must be in [%.1f, %.1f], got %v", mdshMinDepth, mdshMaxDepth, opts.Depth)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: depth must be in [%.1f, %.1f], got %v", mdshMinDepth, mdshMaxDepth, opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mdshMinHeight || height > mdshMaxHeight {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: height must be in [%.1f, %.1f], got %v", mdshMinHeight, mdshMaxHeight, opts.Height)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: height must be in [%.1f, %.1f], got %v", mdshMinHeight, mdshMaxHeight, opts.Height)
 	}
 	if math.IsNaN(opts.VTOLAngle) || math.IsInf(opts.VTOLAngle, 0) || opts.VTOLAngle < mdshMinVTOL || opts.VTOLAngle > mdshMaxVTOL {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: vtol-angle must be in [%.0f, %.0f], got %v", mdshMinVTOL, mdshMaxVTOL, opts.VTOLAngle)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: vtol-angle must be in [%.0f, %.0f], got %v", mdshMinVTOL, mdshMaxVTOL, opts.VTOLAngle)
 	}
 
 	b := mdshNewBuilder(opts.Seed)
@@ -426,7 +426,7 @@ func mdshBuild(opts mdshOptions) (*scenemodel.Built, mdshReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dropship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdshReport{}, fmt.Errorf("meshdropship: build scene graph: %w", err)
+		return nil, mdshReport{}, fmt.Errorf("gen mesh dropship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -500,7 +500,7 @@ func mdshBuild(opts mdshOptions) (*scenemodel.Built, mdshReport, error) {
 
 func mdshWriteGLB(outPath string, opts mdshOptions) (mdshReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdshReport{}, errors.New("meshdropship: output path is required")
+		return mdshReport{}, errors.New("gen mesh dropship: output path is required")
 	}
 	built, rep, err := mdshBuild(opts)
 	if err != nil {
@@ -508,13 +508,13 @@ func mdshWriteGLB(outPath string, opts mdshOptions) (mdshReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdshReport{}, fmt.Errorf("meshdropship: export glb: %w", err)
+		return mdshReport{}, fmt.Errorf("gen mesh dropship: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdshReport{}, fmt.Errorf("meshdropship: mkdir: %w", err)
+		return mdshReport{}, fmt.Errorf("gen mesh dropship: mkdir: %w", err)
 	}
 	if err := mdshWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdshReport{}, fmt.Errorf("meshdropship: write %s: %w", outPath, err)
+		return mdshReport{}, fmt.Errorf("gen mesh dropship: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

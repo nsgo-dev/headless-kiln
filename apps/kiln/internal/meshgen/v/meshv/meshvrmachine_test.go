@@ -39,7 +39,7 @@ func TestMeshVRMachineStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshvrmachine %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh vrmachine %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mvrmResult

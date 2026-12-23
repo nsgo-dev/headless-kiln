@@ -102,11 +102,11 @@ func mmlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmechleg takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mechleg takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmechleg needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mechleg needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1358,7 +1358,7 @@ func mmlgBuild(opts mmlgOptions) (*scenemodel.Built, mmlgReport, error) {
 	case "spider":
 		mmlgBuildSpider(mats, opts, rng)
 	default:
-		return nil, mmlgReport{}, fmt.Errorf("meshmechleg: unknown style %q", opts.style)
+		return nil, mmlgReport{}, fmt.Errorf("gen mesh mechleg: unknown style %q", opts.style)
 	}
 
 	if opts.side == "left" {
@@ -1370,7 +1370,7 @@ func mmlgBuild(opts mmlgOptions) (*scenemodel.Built, mmlgReport, error) {
 	// Ground at Y=0 before applying optional dimension targets.
 	bMin, bMax, ok := mats.bounds()
 	if !ok {
-		return nil, mmlgReport{}, errors.New("meshmechleg: generated empty geometry")
+		return nil, mmlgReport{}, errors.New("gen mesh mechleg: generated empty geometry")
 	}
 	if math.Abs(bMin[1]) > 1e-9 {
 		for _, s := range mats.all() {
@@ -1500,7 +1500,7 @@ func mmlgBuild(opts mmlgOptions) (*scenemodel.Built, mmlgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mechleg")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmlgReport{}, fmt.Errorf("meshmechleg: build scene graph: %w", err)
+		return nil, mmlgReport{}, fmt.Errorf("gen mesh mechleg: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1552,7 +1552,7 @@ func mmlgCleanVec3(v [3]float64) [3]float64 {
 
 func mmlgWriteGLB(outPath string, opts mmlgOptions) (mmlgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmlgReport{}, errors.New("meshmechleg: output path is required")
+		return mmlgReport{}, errors.New("gen mesh mechleg: output path is required")
 	}
 
 	built, rep, err := mmlgBuild(opts)
@@ -1562,14 +1562,14 @@ func mmlgWriteGLB(outPath string, opts mmlgOptions) (mmlgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmlgReport{}, fmt.Errorf("meshmechleg: export glb: %w", err)
+		return mmlgReport{}, fmt.Errorf("gen mesh mechleg: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmlgReport{}, fmt.Errorf("meshmechleg: mkdir: %w", err)
+		return mmlgReport{}, fmt.Errorf("gen mesh mechleg: mkdir: %w", err)
 	}
 	if err := mmlgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmlgReport{}, fmt.Errorf("meshmechleg: write %s: %w", outPath, err)
+		return mmlgReport{}, fmt.Errorf("gen mesh mechleg: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

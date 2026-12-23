@@ -50,11 +50,11 @@ func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpotion takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh potion takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpotion needs -o <output.glb>")
+			return clikit.Usagef("gen mesh potion needs -o <output.glb>")
 		}
 
 		opts := authormeshpotion.MeshPotionOptions{
@@ -71,7 +71,7 @@ func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshpotion.WriteMeshPotionGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshpotion:") {
+			if strings.HasPrefix(err.Error(), "gen mesh potion:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

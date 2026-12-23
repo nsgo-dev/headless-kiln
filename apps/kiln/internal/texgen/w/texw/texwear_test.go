@@ -19,7 +19,7 @@ func TestTexWearCLIStandaloneAndMasked(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "wear",
-		"-out", outStandalone,
+		"-o", outStandalone,
 		"-width", "48",
 		"-height", "32",
 		"-style", "chips",
@@ -30,7 +30,7 @@ func TestTexWearCLIStandaloneAndMasked(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwear standalone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex wear standalone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twrResult
@@ -69,12 +69,12 @@ func TestTexWearCLIStandaloneAndMasked(t *testing.T) {
 	if code := Run([]string{
 		"gen", "tex", "wear",
 		"-in", inMask,
-		"-out", outMasked,
+		"-o", outMasked,
 		"-style", "rust-edge",
 		"-amount", "0.6",
 		"-invert",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwear masked exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex wear masked exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMasked) || !strings.Contains(stdout.String(), "style=rust-edge") || !strings.Contains(stdout.String(), "mask=true") {
 		t.Fatalf("unexpected plain text output: %q", stdout.String())
@@ -92,15 +92,15 @@ func TestTexWearCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "wear"},
-		{"gen", "tex", "wear", "extra-arg", "-out", outPath},
-		{"gen", "tex", "wear", "-out", outPath, "-style", "bogus"},
-		{"gen", "tex", "wear", "-out", outPath, "-width", "0"},
-		{"gen", "tex", "wear", "-out", outPath, "-height", "-8"},
-		{"gen", "tex", "wear", "-out", outPath, "-amount", "-0.1"},
-		{"gen", "tex", "wear", "-out", outPath, "-amount", "1.5"},
-		{"gen", "tex", "wear", "-out", outPath, "-contrast", "1.2"},
-		{"gen", "tex", "wear", "-out", outPath, "-scale", "0"},
-		{"gen", "tex", "wear", "-out", outPath, "-scratches", "-0.2"},
+		{"gen", "tex", "wear", "extra-arg", "-o", outPath},
+		{"gen", "tex", "wear", "-o", outPath, "-style", "bogus"},
+		{"gen", "tex", "wear", "-o", outPath, "-width", "0"},
+		{"gen", "tex", "wear", "-o", outPath, "-height", "-8"},
+		{"gen", "tex", "wear", "-o", outPath, "-amount", "-0.1"},
+		{"gen", "tex", "wear", "-o", outPath, "-amount", "1.5"},
+		{"gen", "tex", "wear", "-o", outPath, "-contrast", "1.2"},
+		{"gen", "tex", "wear", "-o", outPath, "-scale", "0"},
+		{"gen", "tex", "wear", "-o", outPath, "-scratches", "-0.2"},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestTexWearCLIUsageErrors(t *testing.T) {
 
 	// Missing input file returns non-zero runtime error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "wear", "-in", filepath.Join(dir, "nope.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr); code == ExitOK {
+	if code := Run([]string{"gen", "tex", "wear", "-in", filepath.Join(dir, "nope.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr); code == ExitOK {
 		t.Fatalf("expected error for missing -in file")
 	}
 }

@@ -138,7 +138,7 @@ func mblsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mblsfDefaultStyle, "blacksmith forge `style`: medieval, dwarven, or field")
 	fs.StringVar(&material, "material", "", "material `preset`: stone, brick, basalt, or castiron (empty uses style default)")
 	fs.Float64Var(&width, "width", mblsfDefaultWidth, "hearth body `width` in meters (0.9..6.0)")
@@ -152,11 +152,11 @@ func mblsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshblacksmithforge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh blacksmithforge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshblacksmithforge needs -out <output.glb>")
+			return clikit.Usagef("gen mesh blacksmithforge needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1402,7 +1402,7 @@ func mblsfBuildScene(opts mblsfOptions) (*scenemodel.Built, mblsfReport, error) 
 	case mblsfStyleField:
 		mblsfBuildField(b, opts, rng)
 	default:
-		return nil, mblsfReport{}, fmt.Errorf("meshblacksmithforge: unknown style %q", opts.Style)
+		return nil, mblsfReport{}, fmt.Errorf("gen mesh blacksmithforge: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1477,7 +1477,7 @@ func mblsfBuildScene(opts mblsfOptions) (*scenemodel.Built, mblsfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("blacksmith_forge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblsfReport{}, fmt.Errorf("meshblacksmithforge: build scene graph: %w", err)
+		return nil, mblsfReport{}, fmt.Errorf("gen mesh blacksmithforge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1548,7 +1548,7 @@ func mblsfBuildScene(opts mblsfOptions) (*scenemodel.Built, mblsfReport, error) 
 
 func mblsfWriteGLB(outPath string, opts mblsfOptions) (mblsfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblsfReport{}, errors.New("meshblacksmithforge: output path is required")
+		return mblsfReport{}, errors.New("gen mesh blacksmithforge: output path is required")
 	}
 	built, rep, err := mblsfBuildScene(opts)
 	if err != nil {
@@ -1556,13 +1556,13 @@ func mblsfWriteGLB(outPath string, opts mblsfOptions) (mblsfReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblsfReport{}, fmt.Errorf("meshblacksmithforge: export glb: %w", err)
+		return mblsfReport{}, fmt.Errorf("gen mesh blacksmithforge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblsfReport{}, fmt.Errorf("meshblacksmithforge: mkdir: %w", err)
+		return mblsfReport{}, fmt.Errorf("gen mesh blacksmithforge: mkdir: %w", err)
 	}
 	if err := mblsfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblsfReport{}, fmt.Errorf("meshblacksmithforge: write %s: %w", outPath, err)
+		return mblsfReport{}, fmt.Errorf("gen mesh blacksmithforge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

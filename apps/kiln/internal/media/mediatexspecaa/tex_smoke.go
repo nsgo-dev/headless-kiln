@@ -69,7 +69,7 @@ func ParseTexSmokeMode(raw string) (TexSmokeMode, error) {
 		TexSmokeModeExplosion:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsmoke mode %q (want %s)", raw, strings.Join(ListTexSmokeModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex smoke mode %q (want %s)", raw, strings.Join(ListTexSmokeModes(), ", "))
 	}
 }
 

@@ -111,14 +111,14 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	switch style {
 	case "stone", "victorian", "stove", "forge", "modern":
 	default:
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: unsupported style %q (want stone, victorian, stove, forge, or modern)", opts.Style)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: unsupported style %q (want stone, victorian, stove, forge, or modern)", opts.Style)
 	}
 
 	if !mfplIsFinite(opts.Width) || opts.Width <= 0 {
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: width must be finite and > 0, got %v", opts.Width)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mfplIsFinite(opts.Height) || opts.Height <= 0 {
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: height must be finite and > 0, got %v", opts.Height)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	defStoneHex, defTrimHex, defFireHex := mfplDefaultStyleColors(style)
@@ -129,7 +129,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	stoneColor, err := mfplParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: stone-color: %w", err)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: stone-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -138,7 +138,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	trimColor, err := mfplParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: trim-color: %w", err)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: trim-color: %w", err)
 	}
 
 	fireHex := strings.TrimSpace(opts.FireColor)
@@ -147,7 +147,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	fireColor, err := mfplParseHexRGBLinear(fireHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("meshfireplace: fire-color: %w", err)
+		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: fire-color: %w", err)
 	}
 
 	return mfplNormalizedOpts{
@@ -239,14 +239,14 @@ func BuildMeshFireplace(opts MeshFireplaceOptions) (*scenemodel.Built, MeshFirep
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshFireplaceReport{}, fmt.Errorf("meshfireplace: style %q produced no geometry", cfg.style)
+		return nil, MeshFireplaceReport{}, fmt.Errorf("gen mesh fireplace: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "fireplace_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFireplaceReport{}, fmt.Errorf("meshfireplace: build scene graph: %w", err)
+		return nil, MeshFireplaceReport{}, fmt.Errorf("gen mesh fireplace: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -280,7 +280,7 @@ func BuildMeshFireplace(opts MeshFireplaceOptions) (*scenemodel.Built, MeshFirep
 // WriteMeshFireplaceGLB generates a procedural fireplace GLB and writes it atomically to outPath.
 func WriteMeshFireplaceGLB(outPath string, opts MeshFireplaceOptions) (MeshFireplaceReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFireplaceReport{}, errors.New("meshfireplace: output path is required")
+		return MeshFireplaceReport{}, errors.New("gen mesh fireplace: output path is required")
 	}
 
 	built, rep, err := BuildMeshFireplace(opts)
@@ -290,14 +290,14 @@ func WriteMeshFireplaceGLB(outPath string, opts MeshFireplaceOptions) (MeshFirep
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFireplaceReport{}, fmt.Errorf("meshfireplace: export glb: %w", err)
+		return MeshFireplaceReport{}, fmt.Errorf("gen mesh fireplace: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFireplaceReport{}, fmt.Errorf("meshfireplace: mkdir: %w", err)
+		return MeshFireplaceReport{}, fmt.Errorf("gen mesh fireplace: mkdir: %w", err)
 	}
 	if err := mfplWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFireplaceReport{}, fmt.Errorf("meshfireplace: write %s: %w", outPath, err)
+		return MeshFireplaceReport{}, fmt.Errorf("gen mesh fireplace: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -73,7 +73,7 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgnyDefaultPreset, "gurney `preset`: er, ambulance, icu, morgue, abandoned, or scifi")
 	fs.Float64Var(&scale, "scale", mgnyDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&rails, "rails", mgnyDefaultRails, "raise chrome or molded side safety guardrails")
@@ -85,11 +85,11 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgurney takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gurney takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgurney needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gurney needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -326,7 +326,7 @@ func mgnyBuildScene(opts mgnyOptions) (*scenemodel.Built, mgnyResult, error) {
 	case "scifi":
 		mgnyBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mgnyResult{}, fmt.Errorf("meshgurney: unsupported preset %q", opts.Preset)
+		return nil, mgnyResult{}, fmt.Errorf("gen mesh gurney: unsupported preset %q", opts.Preset)
 	}
 
 	// Ground cleanly to y = 0 and apply uniform scale.
@@ -439,7 +439,7 @@ func mgnyBuildScene(opts mgnyOptions) (*scenemodel.Built, mgnyResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gurney")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgnyResult{}, fmt.Errorf("meshgurney: build scene graph: %w", err)
+		return nil, mgnyResult{}, fmt.Errorf("gen mesh gurney: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -507,7 +507,7 @@ func mgnyBuildScene(opts mgnyOptions) (*scenemodel.Built, mgnyResult, error) {
 
 func mgnyWriteGLB(outPath string, opts mgnyOptions) (mgnyResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgnyResult{}, errors.New("meshgurney: output path is required")
+		return mgnyResult{}, errors.New("gen mesh gurney: output path is required")
 	}
 
 	built, res, err := mgnyBuildScene(opts)
@@ -517,14 +517,14 @@ func mgnyWriteGLB(outPath string, opts mgnyOptions) (mgnyResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgnyResult{}, fmt.Errorf("meshgurney: export glb: %w", err)
+		return mgnyResult{}, fmt.Errorf("gen mesh gurney: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgnyResult{}, fmt.Errorf("meshgurney: mkdir: %w", err)
+		return mgnyResult{}, fmt.Errorf("gen mesh gurney: mkdir: %w", err)
 	}
 	if err := mgnyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgnyResult{}, fmt.Errorf("meshgurney: write %s: %w", outPath, err)
+		return mgnyResult{}, fmt.Errorf("gen mesh gurney: write %s: %w", outPath, err)
 	}
 
 	res.Output = outPath

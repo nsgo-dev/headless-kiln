@@ -115,7 +115,7 @@ func mscrSoccerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mscrDefaultPreset, "soccer prop `preset`: regulation, futsal, street, training, dugout, or beach")
 	fs.Float64Var(&width, "width", 0, "goal mouth `width` in meters (0 uses preset default)")
 	fs.Float64Var(&goalHeight, "goal-height", 0, "goal crossbar `height` in meters (0 uses preset default)")
@@ -129,11 +129,11 @@ func mscrSoccerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsoccer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh soccer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsoccer needs -out <output.glb>")
+			return clikit.Usagef("gen mesh soccer needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -236,7 +236,7 @@ func mscrNormalizeOptions(opts mscrOptions) (mscrConfig, error) {
 	}
 	spec, ok := mscrSpecForPreset(preset)
 	if !ok {
-		return mscrConfig{}, fmt.Errorf("meshsoccer: unknown preset %q", opts.Preset)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: unknown preset %q", opts.Preset)
 	}
 	w := opts.Width
 	if w == 0 {
@@ -251,16 +251,16 @@ func mscrNormalizeOptions(opts mscrOptions) (mscrConfig, error) {
 		d = spec.depth
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mscrConfig{}, fmt.Errorf("meshsoccer: width must be > 0, got %v", w)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: width must be > 0, got %v", w)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mscrConfig{}, fmt.Errorf("meshsoccer: goal-height must be > 0, got %v", h)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: goal-height must be > 0, got %v", h)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return mscrConfig{}, fmt.Errorf("meshsoccer: depth must be > 0, got %v", d)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: depth must be > 0, got %v", d)
 	}
 	if opts.Balls < mscrMinBalls || opts.Balls > mscrMaxBalls {
-		return mscrConfig{}, fmt.Errorf("meshsoccer: balls must be in [%d, %d], got %d", mscrMinBalls, mscrMaxBalls, opts.Balls)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: balls must be in [%d, %d], got %d", mscrMinBalls, mscrMaxBalls, opts.Balls)
 	}
 	return mscrConfig{
 		preset:     preset,
@@ -570,7 +570,7 @@ func mscrBuild(opts mscrOptions) (*scenemodel.Built, mscrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("soccer")
 	if err := root.AddChild(node); err != nil {
-		return nil, mscrReport{}, fmt.Errorf("meshsoccer: build scene graph: %w", err)
+		return nil, mscrReport{}, fmt.Errorf("gen mesh soccer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -640,7 +640,7 @@ func mscrBuild(opts mscrOptions) (*scenemodel.Built, mscrReport, error) {
 
 func mscrWriteGLB(outPath string, opts mscrOptions) (mscrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mscrReport{}, errors.New("meshsoccer: output path is required")
+		return mscrReport{}, errors.New("gen mesh soccer: output path is required")
 	}
 	built, rep, err := mscrBuild(opts)
 	if err != nil {
@@ -648,13 +648,13 @@ func mscrWriteGLB(outPath string, opts mscrOptions) (mscrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mscrReport{}, fmt.Errorf("meshsoccer: export glb: %w", err)
+		return mscrReport{}, fmt.Errorf("gen mesh soccer: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mscrReport{}, fmt.Errorf("meshsoccer: mkdir: %w", err)
+		return mscrReport{}, fmt.Errorf("gen mesh soccer: mkdir: %w", err)
 	}
 	if err := mscrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mscrReport{}, fmt.Errorf("meshsoccer: write %s: %w", outPath, err)
+		return mscrReport{}, fmt.Errorf("gen mesh soccer: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -238,7 +238,7 @@ func TestMeshHotAirBalloonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhotairballoon classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hotairballoon classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhablResult
@@ -265,7 +265,7 @@ func TestMeshHotAirBalloonCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhotairballoon montgolfier exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hotairballoon montgolfier exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "style=montgolfier") ||

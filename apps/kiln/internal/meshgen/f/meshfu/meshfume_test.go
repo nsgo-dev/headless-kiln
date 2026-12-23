@@ -183,9 +183,9 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 		"-finish", "gray",
 		"-seed", "7",
 		"-json",
-		"-out", outHood,
+		"-o", outHood,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfume hood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fume hood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfumResult
@@ -221,9 +221,9 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 		"gen", "mesh", "fume",
 		"-preset", "glovebox",
 		"-finish", "steel",
-		"-out", outGlove,
+		"-o", outGlove,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfume glovebox exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fume glovebox exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGlove) ||
 		!strings.Contains(stdout.String(), "preset=glovebox") ||
@@ -238,13 +238,13 @@ func TestMeshFumeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "fume"},
-		{"gen", "mesh", "fume", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "fume", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "fume", "-finish", "chrome", "-out", outPath},
-		{"gen", "mesh", "fume", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "fume", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "fume", "-sash", "-0.1", "-out", outPath},
-		{"gen", "mesh", "fume", "-sash", "1.1", "-out", outPath},
+		{"gen", "mesh", "fume", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fume", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fume", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "fume", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "fume", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "fume", "-sash", "-0.1", "-o", outPath},
+		{"gen", "mesh", "fume", "-sash", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

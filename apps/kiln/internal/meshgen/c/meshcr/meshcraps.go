@@ -85,11 +85,11 @@ func mcrpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcraps takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh craps takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcraps needs -o <output.glb>")
+			return clikit.Usagef("gen mesh craps needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1414,7 +1414,7 @@ func mcrpsBuild(opts mcrpsOptions) (*scenemodel.Built, mcrpsReport, error) {
 	switch opts.Style {
 	case "vegas", "speakeasy", "brass":
 	default:
-		return nil, mcrpsReport{}, fmt.Errorf("meshcraps: unknown style %q", opts.Style)
+		return nil, mcrpsReport{}, fmt.Errorf("gen mesh craps: unknown style %q", opts.Style)
 	}
 
 	rng := mcrpsNewRNG(opts.Seed)
@@ -1490,7 +1490,7 @@ func mcrpsBuild(opts mcrpsOptions) (*scenemodel.Built, mcrpsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("craps_table")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrpsReport{}, fmt.Errorf("meshcraps: build scene graph: %w", err)
+		return nil, mcrpsReport{}, fmt.Errorf("gen mesh craps: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1558,7 +1558,7 @@ func mcrpsBuild(opts mcrpsOptions) (*scenemodel.Built, mcrpsReport, error) {
 
 func mcrpsWriteGLB(outPath string, opts mcrpsOptions) (mcrpsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrpsReport{}, errors.New("meshcraps: output path is required")
+		return mcrpsReport{}, errors.New("gen mesh craps: output path is required")
 	}
 
 	built, rep, err := mcrpsBuild(opts)
@@ -1568,30 +1568,30 @@ func mcrpsWriteGLB(outPath string, opts mcrpsOptions) (mcrpsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrpsReport{}, fmt.Errorf("meshcraps: export glb: %w", err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mcrpsReport{}, fmt.Errorf("meshcraps: mkdir: %w", err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshcraps-*.tmp")
 	if err != nil {
-		return mcrpsReport{}, fmt.Errorf("meshcraps: temp file: %w", err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mcrpsReport{}, fmt.Errorf("meshcraps: write %s: %w", outPath, err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: write %s: %w", outPath, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mcrpsReport{}, fmt.Errorf("meshcraps: close %s: %w", outPath, err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: close %s: %w", outPath, err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mcrpsReport{}, fmt.Errorf("meshcraps: rename %s: %w", outPath, err)
+		return mcrpsReport{}, fmt.Errorf("gen mesh craps: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

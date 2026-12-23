@@ -104,11 +104,11 @@ func mlngsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlongship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh longship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlongship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh longship needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -279,19 +279,19 @@ func (s mlngsHullSpec) hullPoint(u, v, side float64) [3]float64 {
 
 func mlngsBuild(opts mlngsOptions) (*scenemodel.Built, mlngsReport, error) {
 	if !mlngsValidStyle(opts.Style) {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: invalid style %q", opts.Style)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: invalid width %v", opts.Width)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: invalid depth %v", opts.Depth)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: invalid height %v", opts.Height)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: invalid height %v", opts.Height)
 	}
 	if math.IsNaN(opts.Sail) || math.IsInf(opts.Sail, 0) || opts.Sail < 0 || opts.Sail > 1 {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: invalid sail %v", opts.Sail)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: invalid sail %v", opts.Sail)
 	}
 
 	b := &mlngsBuilders{
@@ -427,7 +427,7 @@ func mlngsBuild(opts mlngsOptions) (*scenemodel.Built, mlngsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("longship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlngsReport{}, fmt.Errorf("meshlongship: build scene graph: %w", err)
+		return nil, mlngsReport{}, fmt.Errorf("gen mesh longship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mlngsBuild(opts mlngsOptions) (*scenemodel.Built, mlngsReport, error) {
 
 func mlngsWriteGLB(outPath string, opts mlngsOptions) (mlngsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlngsReport{}, errors.New("meshlongship: output path is required")
+		return mlngsReport{}, errors.New("gen mesh longship: output path is required")
 	}
 
 	built, rep, err := mlngsBuild(opts)
@@ -506,14 +506,14 @@ func mlngsWriteGLB(outPath string, opts mlngsOptions) (mlngsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlngsReport{}, fmt.Errorf("meshlongship: export glb: %w", err)
+		return mlngsReport{}, fmt.Errorf("gen mesh longship: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlngsReport{}, fmt.Errorf("meshlongship: mkdir: %w", err)
+		return mlngsReport{}, fmt.Errorf("gen mesh longship: mkdir: %w", err)
 	}
 	if err := mlngsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlngsReport{}, fmt.Errorf("meshlongship: write %s: %w", outPath, err)
+		return mlngsReport{}, fmt.Errorf("gen mesh longship: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

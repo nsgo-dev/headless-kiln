@@ -47,11 +47,11 @@ func mrktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrocket takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh rocket takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrocket needs -o <output.glb>")
+			return clikit.Usagef("gen mesh rocket needs -o <output.glb>")
 		}
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
 			return clikit.Usagef("-height must be finite and >= 0 (0 = style default), got %v", height)

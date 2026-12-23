@@ -91,11 +91,11 @@ func mblrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboilermachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boilermachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboilermachine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boilermachine needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -160,7 +160,7 @@ func mblrmBuild(opts mblrmOptions) (*scenemodel.Built, mblrmReport, error) {
 	switch opts.style {
 	case "horizontal", "vertical", "steampunk":
 	default:
-		return nil, mblrmReport{}, fmt.Errorf("meshboilermachine: unsupported style %q", opts.style)
+		return nil, mblrmReport{}, fmt.Errorf("gen mesh boilermachine: unsupported style %q", opts.style)
 	}
 
 	rng := mblrmNewRNG(opts.seed)
@@ -366,7 +366,7 @@ func mblrmBuild(opts mblrmOptions) (*scenemodel.Built, mblrmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mblrmReport{}, fmt.Errorf("meshboilermachine: build scene graph: %w", err)
+		return nil, mblrmReport{}, fmt.Errorf("gen mesh boilermachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -437,7 +437,7 @@ func mblrmBuild(opts mblrmOptions) (*scenemodel.Built, mblrmReport, error) {
 
 func mblrmWriteGLB(outPath string, opts mblrmOptions) (mblrmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblrmReport{}, errors.New("meshboilermachine: output path is required")
+		return mblrmReport{}, errors.New("gen mesh boilermachine: output path is required")
 	}
 
 	built, rep, err := mblrmBuild(opts)
@@ -447,14 +447,14 @@ func mblrmWriteGLB(outPath string, opts mblrmOptions) (mblrmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblrmReport{}, fmt.Errorf("meshboilermachine: export glb: %w", err)
+		return mblrmReport{}, fmt.Errorf("gen mesh boilermachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblrmReport{}, fmt.Errorf("meshboilermachine: create parent dir: %w", err)
+		return mblrmReport{}, fmt.Errorf("gen mesh boilermachine: create parent dir: %w", err)
 	}
 	if err := mblrmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblrmReport{}, fmt.Errorf("meshboilermachine: write glb: %w", err)
+		return mblrmReport{}, fmt.Errorf("gen mesh boilermachine: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

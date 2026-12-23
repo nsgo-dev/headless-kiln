@@ -77,7 +77,7 @@ func mcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcrgrDefaultPreset, "cash register `preset`: antique, retro, pos, cafe, open, or scifi")
 	fs.Float64Var(&scale, "scale", mcrgrDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&open, "open", false, "slide the cash drawer open to reveal compartments, banknotes, and coins")
@@ -89,11 +89,11 @@ func mcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcashregister takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cashregister takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcashregister needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cashregister needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1152,7 +1152,7 @@ func mcrgrBuildScene(opts mcrgrOptions) (*scenemodel.Built, mcrgrReport, error) 
 	case "scifi":
 		mcrgrBuildSciFi(rig, rng, drawerOpen)
 	default:
-		return nil, mcrgrReport{}, fmt.Errorf("meshcashregister: unknown preset %q", opts.preset)
+		return nil, mcrgrReport{}, fmt.Errorf("gen mesh cashregister: unknown preset %q", opts.preset)
 	}
 
 	if hasScanner {
@@ -1288,7 +1288,7 @@ func mcrgrBuildScene(opts mcrgrOptions) (*scenemodel.Built, mcrgrReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cash_register")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrgrReport{}, fmt.Errorf("meshcashregister: build scene graph: %w", err)
+		return nil, mcrgrReport{}, fmt.Errorf("gen mesh cashregister: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1393,13 +1393,13 @@ func mcrgrWriteGLB(outPath string, opts mcrgrOptions) (mcrgrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrgrReport{}, fmt.Errorf("meshcashregister: export glb: %w", err)
+		return mcrgrReport{}, fmt.Errorf("gen mesh cashregister: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrgrReport{}, fmt.Errorf("meshcashregister: mkdir: %w", err)
+		return mcrgrReport{}, fmt.Errorf("gen mesh cashregister: mkdir: %w", err)
 	}
 	if err := mcrgrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrgrReport{}, fmt.Errorf("meshcashregister: write %s: %w", outPath, err)
+		return mcrgrReport{}, fmt.Errorf("gen mesh cashregister: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

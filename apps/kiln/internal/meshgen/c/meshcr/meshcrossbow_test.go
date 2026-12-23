@@ -221,7 +221,7 @@ func TestMeshCrossbowCLIExecution(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "crossbow",
-		"-out", outJSON,
+		"-o", outJSON,
 		"-preset", "tactical",
 		"-finish", "hunter",
 		"-scale", "1.25",
@@ -251,7 +251,7 @@ func TestMeshCrossbowCLIExecution(t *testing.T) {
 	outText := filepath.Join(dir, "arbalest.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"gen", "mesh", "crossbow", "-out", outText, "-preset", "arbalest"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "crossbow", "-o", outText, "-preset", "arbalest"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -266,11 +266,11 @@ func TestMeshCrossbowCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "crossbow"},
-		{"gen", "mesh", "crossbow", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "crossbow", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "crossbow", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "crossbow", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "crossbow", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "crossbow", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crossbow", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crossbow", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "crossbow", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "crossbow", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -282,7 +282,7 @@ func TestMeshCrossbowCLIUsageErrors(t *testing.T) {
 
 	// JSON error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "crossbow", "-preset", "nope", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "crossbow", "-preset", "nope", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit %d, want ExitUsage", code)
 	}
 	var env struct {

@@ -253,7 +253,7 @@ func mtlvNormalizeOptions(opts MeshTelevisionOptions) (mtlvNormalizedOpts, error
 	switch preset {
 	case "vintage", "crt80s", "oled", "spaceage", "stack":
 	default:
-		return mtlvNormalizedOpts{}, fmt.Errorf("meshtelevision: unsupported preset %q (want vintage, crt80s, oled, spaceage, or stack)", opts.Preset)
+		return mtlvNormalizedOpts{}, fmt.Errorf("gen mesh television: unsupported preset %q (want vintage, crt80s, oled, spaceage, or stack)", opts.Preset)
 	}
 
 	def := mtlvDefaultsForPreset(preset)
@@ -262,21 +262,21 @@ func mtlvNormalizeOptions(opts MeshTelevisionOptions) (mtlvNormalizedOpts, error
 	if w == 0 {
 		w = def.width
 	} else if !mtlvIsFinite(w) || w < mtlvMinDim || w > mtlvMaxDim {
-		return mtlvNormalizedOpts{}, fmt.Errorf("meshtelevision: width must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Width)
+		return mtlvNormalizedOpts{}, fmt.Errorf("gen mesh television: width must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Width)
 	}
 
 	h := opts.Height
 	if h == 0 {
 		h = def.height
 	} else if !mtlvIsFinite(h) || h < mtlvMinDim || h > mtlvMaxDim {
-		return mtlvNormalizedOpts{}, fmt.Errorf("meshtelevision: height must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Height)
+		return mtlvNormalizedOpts{}, fmt.Errorf("gen mesh television: height must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Height)
 	}
 
 	d := opts.Depth
 	if d == 0 {
 		d = def.depth
 	} else if !mtlvIsFinite(d) || d < mtlvMinDim || d > mtlvMaxDim {
-		return mtlvNormalizedOpts{}, fmt.Errorf("meshtelevision: depth must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Depth)
+		return mtlvNormalizedOpts{}, fmt.Errorf("gen mesh television: depth must be 0 or in [%v, %v], got %v", mtlvMinDim, mtlvMaxDim, opts.Depth)
 	}
 
 	segs := opts.Segments
@@ -284,7 +284,7 @@ func mtlvNormalizeOptions(opts MeshTelevisionOptions) (mtlvNormalizedOpts, error
 		segs = mtlvDefaultSegments
 	}
 	if segs < mtlvMinSegments || segs > mtlvMaxSegments {
-		return mtlvNormalizedOpts{}, fmt.Errorf("meshtelevision: segments must be in [%d, %d], got %d", mtlvMinSegments, mtlvMaxSegments, opts.Segments)
+		return mtlvNormalizedOpts{}, fmt.Errorf("gen mesh television: segments must be in [%d, %d], got %d", mtlvMinSegments, mtlvMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, fallback, label string) ([3]float64, error) {
@@ -294,7 +294,7 @@ func mtlvNormalizeOptions(opts MeshTelevisionOptions) (mtlvNormalizedOpts, error
 		}
 		c, err := mtlvParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshtelevision: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh television: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -560,7 +560,7 @@ func BuildTelevision(opts MeshTelevisionOptions) (*scenemodel.Built, MeshTelevis
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTelevisionReport{}, fmt.Errorf("meshtelevision: build scene graph: %w", err)
+		return nil, MeshTelevisionReport{}, fmt.Errorf("gen mesh television: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -599,7 +599,7 @@ func BuildTelevision(opts MeshTelevisionOptions) (*scenemodel.Built, MeshTelevis
 // WriteMeshTelevisionGLB generates a procedural television prop and writes it atomically to outPath.
 func WriteMeshTelevisionGLB(outPath string, opts MeshTelevisionOptions) (MeshTelevisionReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTelevisionReport{}, errors.New("meshtelevision: output path is required")
+		return MeshTelevisionReport{}, errors.New("gen mesh television: output path is required")
 	}
 
 	built, rep, err := BuildTelevision(opts)
@@ -609,14 +609,14 @@ func WriteMeshTelevisionGLB(outPath string, opts MeshTelevisionOptions) (MeshTel
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTelevisionReport{}, fmt.Errorf("meshtelevision: export glb: %w", err)
+		return MeshTelevisionReport{}, fmt.Errorf("gen mesh television: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTelevisionReport{}, fmt.Errorf("meshtelevision: mkdir: %w", err)
+		return MeshTelevisionReport{}, fmt.Errorf("gen mesh television: mkdir: %w", err)
 	}
 	if err := mtlvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTelevisionReport{}, fmt.Errorf("meshtelevision: write %s: %w", outPath, err)
+		return MeshTelevisionReport{}, fmt.Errorf("gen mesh television: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

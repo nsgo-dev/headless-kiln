@@ -36,7 +36,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHoliday,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsleigh holiday exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sleigh holiday exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mslgResult
@@ -74,7 +74,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 		"-lanterns=false",
 		"-o", outDogsled,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsleigh dogsled exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sleigh dogsled exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDogsled) ||
 		!strings.Contains(stdout.String(), "preset=dogsled") ||

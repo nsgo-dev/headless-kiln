@@ -91,7 +91,7 @@ func mlbcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mlbcfDefaultStyle, "centrifuge `style`: benchtop, floor, or scifi")
 	fs.Float64Var(&width, "width", 0, "chassis `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "chassis `depth` in meters (0 uses style default)")
@@ -105,11 +105,11 @@ func mlbcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlabcentrifuge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh labcentrifuge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlabcentrifuge needs -out <output.glb>")
+			return clikit.Usagef("gen mesh labcentrifuge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1301,7 +1301,7 @@ func mlbcfMaterialPalette(matPreset string) (chassisCol, accentCol math3d.Vec4, 
 
 func mlbcfBuildScene(opts mlbcfOptions) (*scenemodel.Built, mlbcfReport, error) {
 	if !mlbcfValidStyle(opts.Style) {
-		return nil, mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: invalid style %q", opts.Style)
+		return nil, mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: invalid style %q", opts.Style)
 	}
 	defW, defD, defH := mlbcfDefaultDims(opts.Style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
@@ -1316,7 +1316,7 @@ func mlbcfBuildScene(opts mlbcfOptions) (*scenemodel.Built, mlbcfReport, error) 
 	}
 	matPreset := mlbcfResolveMaterial(opts.Style, opts.Material)
 	if !mlbcfValidMaterial(matPreset) {
-		return nil, mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: invalid material %q", matPreset)
+		return nil, mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: invalid material %q", matPreset)
 	}
 
 	rng := mlbcfNewRNG(opts.Seed)
@@ -1506,7 +1506,7 @@ func mlbcfBuildScene(opts mlbcfOptions) (*scenemodel.Built, mlbcfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lab_centrifuge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: build scene graph: %w", err)
+		return nil, mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1600,7 +1600,7 @@ func mlbcfWriteFileAtomic(path string, data []byte) error {
 
 func mlbcfWriteGLB(outPath string, opts mlbcfOptions) (mlbcfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlbcfReport{}, errors.New("meshlabcentrifuge: output path is required")
+		return mlbcfReport{}, errors.New("gen mesh labcentrifuge: output path is required")
 	}
 
 	built, rep, err := mlbcfBuildScene(opts)
@@ -1610,14 +1610,14 @@ func mlbcfWriteGLB(outPath string, opts mlbcfOptions) (mlbcfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: export glb: %w", err)
+		return mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: mkdir: %w", err)
+		return mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: mkdir: %w", err)
 	}
 	if err := mlbcfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlbcfReport{}, fmt.Errorf("meshlabcentrifuge: write %s: %w", outPath, err)
+		return mlbcfReport{}, fmt.Errorf("gen mesh labcentrifuge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -91,11 +91,11 @@ func mprglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpergola takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pergola takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpergola needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pergola needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -150,7 +150,7 @@ func mprglNormalizeOptions(opts mprglOptions) (mprglOptions, error) {
 	switch opts.Style {
 	case "garden", "wisteria", "modern":
 	default:
-		return mprglOptions{}, fmt.Errorf("meshpergola: unsupported style %q", opts.Style)
+		return mprglOptions{}, fmt.Errorf("gen mesh pergola: unsupported style %q", opts.Style)
 	}
 	if opts.Width == 0 {
 		opts.Width = mprglDefaultWidth
@@ -162,13 +162,13 @@ func mprglNormalizeOptions(opts mprglOptions) (mprglOptions, error) {
 		opts.Height = mprglDefaultHeight
 	}
 	if !mprglIsFinite(opts.Width) || opts.Width < 1.5 || opts.Width > 12.0 {
-		return mprglOptions{}, fmt.Errorf("meshpergola: width must be in [1.5, 12.0], got %v", opts.Width)
+		return mprglOptions{}, fmt.Errorf("gen mesh pergola: width must be in [1.5, 12.0], got %v", opts.Width)
 	}
 	if !mprglIsFinite(opts.Depth) || opts.Depth < 1.5 || opts.Depth > 12.0 {
-		return mprglOptions{}, fmt.Errorf("meshpergola: depth must be in [1.5, 12.0], got %v", opts.Depth)
+		return mprglOptions{}, fmt.Errorf("gen mesh pergola: depth must be in [1.5, 12.0], got %v", opts.Depth)
 	}
 	if !mprglIsFinite(opts.Height) || opts.Height < 2.0 || opts.Height > 6.0 {
-		return mprglOptions{}, fmt.Errorf("meshpergola: height must be in [2.0, 6.0], got %v", opts.Height)
+		return mprglOptions{}, fmt.Errorf("gen mesh pergola: height must be in [2.0, 6.0], got %v", opts.Height)
 	}
 	return opts, nil
 }
@@ -421,14 +421,14 @@ func mprglBuild(opts mprglOptions) (*scenemodel.Built, mprglReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mprglReport{}, fmt.Errorf("meshpergola: style %q produced no geometry", cfg.Style)
+		return nil, mprglReport{}, fmt.Errorf("gen mesh pergola: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "pergola_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mprglReport{}, fmt.Errorf("meshpergola: build scene graph: %w", err)
+		return nil, mprglReport{}, fmt.Errorf("gen mesh pergola: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -463,7 +463,7 @@ func mprglBuild(opts mprglOptions) (*scenemodel.Built, mprglReport, error) {
 
 func mprglWriteGLB(outPath string, opts mprglOptions) (mprglReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprglReport{}, errors.New("meshpergola: output path is required")
+		return mprglReport{}, errors.New("gen mesh pergola: output path is required")
 	}
 
 	built, rep, err := mprglBuild(opts)
@@ -473,14 +473,14 @@ func mprglWriteGLB(outPath string, opts mprglOptions) (mprglReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprglReport{}, fmt.Errorf("meshpergola: export glb: %w", err)
+		return mprglReport{}, fmt.Errorf("gen mesh pergola: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprglReport{}, fmt.Errorf("meshpergola: mkdir: %w", err)
+		return mprglReport{}, fmt.Errorf("gen mesh pergola: mkdir: %w", err)
 	}
 	if err := mprglWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprglReport{}, fmt.Errorf("meshpergola: write %s: %w", outPath, err)
+		return mprglReport{}, fmt.Errorf("gen mesh pergola: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

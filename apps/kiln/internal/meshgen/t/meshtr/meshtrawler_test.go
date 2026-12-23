@@ -203,7 +203,7 @@ func TestMeshTrawlerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outShrimp,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrawler shrimp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh trawler shrimp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrwlResult
@@ -239,7 +239,7 @@ func TestMeshTrawlerCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outWooden,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrawler wooden exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh trawler wooden exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWooden) ||
 		!strings.Contains(stdout.String(), "style=wooden") ||

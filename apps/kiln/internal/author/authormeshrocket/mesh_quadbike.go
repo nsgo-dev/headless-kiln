@@ -189,29 +189,29 @@ func mqdbNormalizeOptions(opts MeshQuadbikeOptions) (mqdbNormalizedOpts, error) 
 	switch preset {
 	case "utility", "sport", "military", "amphibious", "scifi":
 	default:
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: unsupported preset %q (want utility, sport, military, amphibious, or scifi)", opts.Preset)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: unsupported preset %q (want utility, sport, military, amphibious, or scifi)", opts.Preset)
 	}
 
 	if !mqdbIsFinite(opts.Length) || opts.Length <= 0 {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: length must be finite and > 0, got %v", opts.Length)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mqdbIsFinite(opts.Width) || opts.Width <= 0 {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: width must be finite and > 0, got %v", opts.Width)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mqdbIsFinite(opts.Height) || opts.Height <= 0 {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: height must be finite and > 0, got %v", opts.Height)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mqdbIsFinite(opts.WheelRadius) || opts.WheelRadius <= 0 {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if opts.WheelRadius >= opts.Height*0.65 || opts.WheelRadius >= opts.Length*0.40 {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: wheel-radius %v is too large for length=%v height=%v", opts.WheelRadius, opts.Length, opts.Height)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: wheel-radius %v is too large for length=%v height=%v", opts.WheelRadius, opts.Length, opts.Height)
 	}
 	if !mqdbIsFinite(opts.SteerAngle) || math.Abs(opts.SteerAngle) > mqdbMaxSteerAngle {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: steer-angle must be in [-%.0f, %.0f], got %v", mqdbMaxSteerAngle, mqdbMaxSteerAngle, opts.SteerAngle)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: steer-angle must be in [-%.0f, %.0f], got %v", mqdbMaxSteerAngle, mqdbMaxSteerAngle, opts.SteerAngle)
 	}
 	if opts.Segments < mqdbMinSegments || opts.Segments > mqdbMaxSegments {
-		return mqdbNormalizedOpts{}, fmt.Errorf("meshquadbike: segments must be in [%d, %d], got %d", mqdbMinSegments, mqdbMaxSegments, opts.Segments)
+		return mqdbNormalizedOpts{}, fmt.Errorf("gen mesh quadbike: segments must be in [%d, %d], got %d", mqdbMinSegments, mqdbMaxSegments, opts.Segments)
 	}
 
 	pal := mqdbPresetPalette(preset)
@@ -222,7 +222,7 @@ func mqdbNormalizeOptions(opts MeshQuadbikeOptions) (mqdbNormalizedOpts, error) 
 		}
 		rgb, err := mqdbParseHexRGBLinear(raw)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshquadbike: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh quadbike: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -453,7 +453,7 @@ func BuildMeshQuadbike(opts MeshQuadbikeOptions) (*scenemodel.Built, MeshQuadbik
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("quadbike")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshQuadbikeReport{}, fmt.Errorf("meshquadbike: build scene graph: %w", err)
+		return nil, MeshQuadbikeReport{}, fmt.Errorf("gen mesh quadbike: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -524,7 +524,7 @@ func BuildMeshQuadbike(opts MeshQuadbikeOptions) (*scenemodel.Built, MeshQuadbik
 // WriteMeshQuadbikeGLB generates a procedural ATV / quadbike and writes it atomically to outPath.
 func WriteMeshQuadbikeGLB(outPath string, opts MeshQuadbikeOptions) (MeshQuadbikeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshQuadbikeReport{}, errors.New("meshquadbike: output path is required")
+		return MeshQuadbikeReport{}, errors.New("gen mesh quadbike: output path is required")
 	}
 
 	built, rep, err := BuildMeshQuadbike(opts)
@@ -534,14 +534,14 @@ func WriteMeshQuadbikeGLB(outPath string, opts MeshQuadbikeOptions) (MeshQuadbik
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshQuadbikeReport{}, fmt.Errorf("meshquadbike: export glb: %w", err)
+		return MeshQuadbikeReport{}, fmt.Errorf("gen mesh quadbike: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshQuadbikeReport{}, fmt.Errorf("meshquadbike: mkdir: %w", err)
+		return MeshQuadbikeReport{}, fmt.Errorf("gen mesh quadbike: mkdir: %w", err)
 	}
 	if err := mqdbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshQuadbikeReport{}, fmt.Errorf("meshquadbike: write %s: %w", outPath, err)
+		return MeshQuadbikeReport{}, fmt.Errorf("gen mesh quadbike: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

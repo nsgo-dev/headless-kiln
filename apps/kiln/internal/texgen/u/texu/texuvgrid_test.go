@@ -17,7 +17,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "uvgrid",
-		"-out", outPath,
+		"-o", outPath,
 		"-size", "256",
 		"-tiles", "8",
 		"-subdiv", "2",
@@ -27,7 +27,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 		"-arrows=true",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texuvgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex uvgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tuvgResult
@@ -55,7 +55,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "uvgrid",
-		"-out", texelOut,
+		"-o", texelOut,
 		"-size", "128",
 		"-tiles", "4",
 		"-subdiv", "4",
@@ -64,7 +64,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 		"-circles=false",
 		"-arrows=false",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texuvgrid text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex uvgrid text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), texelOut) || !strings.Contains(stdout.String(), "style=texel") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -77,14 +77,14 @@ func TestTexUVGridCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "uvgrid"},
-		{"gen", "tex", "uvgrid", "extra-arg", "-out", outPath},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-size", "32"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-size", "8192"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-tiles", "1"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-tiles", "27"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-subdiv", "0"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-subdiv", "9"},
-		{"gen", "tex", "uvgrid", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "uvgrid", "extra-arg", "-o", outPath},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-size", "32"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-size", "8192"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-tiles", "1"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-tiles", "27"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-subdiv", "0"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-subdiv", "9"},
+		{"gen", "tex", "uvgrid", "-o", outPath, "-style", "unknown"},
 	}
 
 	for _, args := range cases {
@@ -96,7 +96,7 @@ func TestTexUVGridCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "uvgrid", "-out", outPath, "-style", "bogus", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "uvgrid", "-o", outPath, "-style", "bogus", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage for -json error, got %d", code)
 	}
 	var errDoc clikit.Result

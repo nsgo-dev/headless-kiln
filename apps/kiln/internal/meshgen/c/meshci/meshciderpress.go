@@ -88,11 +88,11 @@ func mcdpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshciderpress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ciderpress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshciderpress needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ciderpress needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -199,16 +199,16 @@ func mcdpBuildModel(opts mcdpOptions) (*scenemodel.Built, mcdpReport, error) {
 		style = mcdpDefaultStyle
 	}
 	if !mcdpValidStyle(style) {
-		return nil, mcdpReport{}, fmt.Errorf("meshciderpress: unsupported style %q", opts.Style)
+		return nil, mcdpReport{}, fmt.Errorf("gen mesh ciderpress: unsupported style %q", opts.Style)
 	}
 	if err := mcdpValidateDim("width", opts.Width); err != nil {
-		return nil, mcdpReport{}, fmt.Errorf("meshciderpress: %w", err)
+		return nil, mcdpReport{}, fmt.Errorf("gen mesh ciderpress: %w", err)
 	}
 	if err := mcdpValidateDim("depth", opts.Depth); err != nil {
-		return nil, mcdpReport{}, fmt.Errorf("meshciderpress: %w", err)
+		return nil, mcdpReport{}, fmt.Errorf("gen mesh ciderpress: %w", err)
 	}
 	if err := mcdpValidateDim("height", opts.Height); err != nil {
-		return nil, mcdpReport{}, fmt.Errorf("meshciderpress: %w", err)
+		return nil, mcdpReport{}, fmt.Errorf("gen mesh ciderpress: %w", err)
 	}
 
 	bufs := mcdpNewBuffers()
@@ -337,7 +337,7 @@ func mcdpBuildModel(opts mcdpOptions) (*scenemodel.Built, mcdpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ciderpress")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcdpReport{}, fmt.Errorf("meshciderpress: build scene graph: %w", err)
+		return nil, mcdpReport{}, fmt.Errorf("gen mesh ciderpress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -405,7 +405,7 @@ func mcdpBuildModel(opts mcdpOptions) (*scenemodel.Built, mcdpReport, error) {
 
 func mcdpWriteGLB(outPath string, opts mcdpOptions) (mcdpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcdpReport{}, errors.New("meshciderpress: output path is required")
+		return mcdpReport{}, errors.New("gen mesh ciderpress: output path is required")
 	}
 
 	built, rep, err := mcdpBuildModel(opts)
@@ -415,14 +415,14 @@ func mcdpWriteGLB(outPath string, opts mcdpOptions) (mcdpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcdpReport{}, fmt.Errorf("meshciderpress: export glb: %w", err)
+		return mcdpReport{}, fmt.Errorf("gen mesh ciderpress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcdpReport{}, fmt.Errorf("meshciderpress: mkdir %s: %w", filepath.Dir(outPath), err)
+		return mcdpReport{}, fmt.Errorf("gen mesh ciderpress: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
 	if err := mcdpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcdpReport{}, fmt.Errorf("meshciderpress: write %s: %w", outPath, err)
+		return mcdpReport{}, fmt.Errorf("gen mesh ciderpress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

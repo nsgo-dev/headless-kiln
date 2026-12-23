@@ -111,11 +111,11 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrailgun takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh railgun takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrailgun needs -o <output.glb>")
+			return clikit.Usagef("gen mesh railgun needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -230,7 +230,7 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 	switch style {
 	case "rifle", "naval", "tripod":
 	default:
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: unsupported style %q", opts.style)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: unsupported style %q", opts.style)
 	}
 
 	defs := mrlgDefaultsForStyle(style)
@@ -240,7 +240,7 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 		width = defs.width
 	}
 	if !mrlgIsFinite(width) || width <= 0 {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: width must be finite and > 0, got %v", opts.width)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: width must be finite and > 0, got %v", opts.width)
 	}
 
 	depth := opts.depth
@@ -248,7 +248,7 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 		depth = defs.depth
 	}
 	if !mrlgIsFinite(depth) || depth <= 0 {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: depth must be finite and > 0, got %v", opts.depth)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: depth must be finite and > 0, got %v", opts.depth)
 	}
 
 	height := opts.height
@@ -256,7 +256,7 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 		height = defs.height
 	}
 	if !mrlgIsFinite(height) || height <= 0 {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: height must be finite and > 0, got %v", opts.height)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: height must be finite and > 0, got %v", opts.height)
 	}
 
 	elevation := defs.elevation
@@ -264,7 +264,7 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 		elevation = opts.elevation
 	}
 	if !mrlgIsFinite(elevation) || elevation < mrlgMinElevation || elevation > mrlgMaxElevation {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: elevation must be in [%.0f, %.0f], got %v", mrlgMinElevation, mrlgMaxElevation, elevation)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: elevation must be in [%.0f, %.0f], got %v", mrlgMinElevation, mrlgMaxElevation, elevation)
 	}
 
 	coils := defs.coils
@@ -272,12 +272,12 @@ func mrlgNormalizeOptions(opts mrlgOptions) (mrlgNormalizedOpts, error) {
 		coils = opts.coils
 	}
 	if coils < mrlgMinCoils || coils > mrlgMaxCoils {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: coils must be in [%d, %d], got %d", mrlgMinCoils, mrlgMaxCoils, coils)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: coils must be in [%d, %d], got %d", mrlgMinCoils, mrlgMaxCoils, coils)
 	}
 
 	charge := opts.charge
 	if !mrlgIsFinite(charge) || charge < mrlgMinCharge || charge > mrlgMaxCharge {
-		return mrlgNormalizedOpts{}, fmt.Errorf("meshrailgun: charge must be in [%.1f, %.1f], got %v", mrlgMinCharge, mrlgMaxCharge, charge)
+		return mrlgNormalizedOpts{}, fmt.Errorf("gen mesh railgun: charge must be in [%.1f, %.1f], got %v", mrlgMinCharge, mrlgMaxCharge, charge)
 	}
 
 	return mrlgNormalizedOpts{
@@ -415,7 +415,7 @@ func mrlgBuildModel(opts mrlgOptions) (*scenemodel.Built, mrlgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("railgun_" + cfg.style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrlgReport{}, fmt.Errorf("meshrailgun: build scene graph: %w", err)
+		return nil, mrlgReport{}, fmt.Errorf("gen mesh railgun: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -485,7 +485,7 @@ func mrlgBuildModel(opts mrlgOptions) (*scenemodel.Built, mrlgReport, error) {
 
 func mrlgWriteGLB(outPath string, opts mrlgOptions) (mrlgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrlgReport{}, errors.New("meshrailgun: output path is required")
+		return mrlgReport{}, errors.New("gen mesh railgun: output path is required")
 	}
 
 	built, rep, err := mrlgBuildModel(opts)
@@ -495,14 +495,14 @@ func mrlgWriteGLB(outPath string, opts mrlgOptions) (mrlgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrlgReport{}, fmt.Errorf("meshrailgun: export glb: %w", err)
+		return mrlgReport{}, fmt.Errorf("gen mesh railgun: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrlgReport{}, fmt.Errorf("meshrailgun: create output dir: %w", err)
+		return mrlgReport{}, fmt.Errorf("gen mesh railgun: create output dir: %w", err)
 	}
 	if err := mrlgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrlgReport{}, fmt.Errorf("meshrailgun: write glb: %w", err)
+		return mrlgReport{}, fmt.Errorf("gen mesh railgun: write glb: %w", err)
 	}
 
 	rep.Output = outPath

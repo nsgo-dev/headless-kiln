@@ -29,7 +29,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTracker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolar tracker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh solar tracker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mslrResult
@@ -62,7 +62,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 		"gen", "mesh", "solar",
 		"-o", outArray,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolar array exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh solar array exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArray) ||
 		!strings.Contains(stdout.String(), "style=array") ||
@@ -83,7 +83,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshsolar %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh solar %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mslrResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

@@ -262,7 +262,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		MeshStagecoachPresetArmored,
 		MeshStagecoachPresetMail:
 	default:
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: unsupported preset %q (want western, royal, gothic, armored, or mail)", opts.Preset)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: unsupported preset %q (want western, royal, gothic, armored, or mail)", opts.Preset)
 	}
 
 	spec := mstcPresetDefaults(preset)
@@ -272,7 +272,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		length = spec.length
 	}
 	if !mstcIsFinite(length) || length < mstcMinLength || length > mstcMaxLength {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: length must be 0 or finite in [%.1f, %.1f], got %v", mstcMinLength, mstcMaxLength, opts.Length)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: length must be 0 or finite in [%.1f, %.1f], got %v", mstcMinLength, mstcMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -280,7 +280,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		width = spec.width
 	}
 	if !mstcIsFinite(width) || width < mstcMinWidth || width > mstcMaxWidth {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: width must be 0 or finite in [%.1f, %.1f], got %v", mstcMinWidth, mstcMaxWidth, opts.Width)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: width must be 0 or finite in [%.1f, %.1f], got %v", mstcMinWidth, mstcMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
@@ -288,7 +288,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		height = spec.height
 	}
 	if !mstcIsFinite(height) || height < mstcMinHeight || height > mstcMaxHeight {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: height must be 0 or finite in [%.1f, %.1f], got %v", mstcMinHeight, mstcMaxHeight, opts.Height)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: height must be 0 or finite in [%.1f, %.1f], got %v", mstcMinHeight, mstcMaxHeight, opts.Height)
 	}
 
 	rearR := opts.RearWheelRadius
@@ -296,7 +296,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		rearR = spec.rearWheelR
 	}
 	if !mstcIsFinite(rearR) || rearR < mstcMinWheelR || rearR > mstcMaxWheelR {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: rear-wheel-radius must be 0 or finite in [%.2f, %.2f], got %v", mstcMinWheelR, mstcMaxWheelR, opts.RearWheelRadius)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: rear-wheel-radius must be 0 or finite in [%.2f, %.2f], got %v", mstcMinWheelR, mstcMaxWheelR, opts.RearWheelRadius)
 	}
 
 	frontR := opts.FrontWheelRadius
@@ -304,7 +304,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		frontR = spec.frontWheelR
 	}
 	if !mstcIsFinite(frontR) || frontR < mstcMinWheelR || frontR > mstcMaxWheelR {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: front-wheel-radius must be 0 or finite in [%.2f, %.2f], got %v", mstcMinWheelR, mstcMaxWheelR, opts.FrontWheelRadius)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: front-wheel-radius must be 0 or finite in [%.2f, %.2f], got %v", mstcMinWheelR, mstcMaxWheelR, opts.FrontWheelRadius)
 	}
 
 	spokes := opts.Spokes
@@ -312,7 +312,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		spokes = spec.spokes
 	}
 	if spokes < mstcMinSpokes || spokes > mstcMaxSpokes {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: spokes must be 0 or in [%d, %d], got %d", mstcMinSpokes, mstcMaxSpokes, opts.Spokes)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: spokes must be 0 or in [%d, %d], got %d", mstcMinSpokes, mstcMaxSpokes, opts.Spokes)
 	}
 
 	segments := opts.Segments
@@ -320,7 +320,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		segments = mstcDefaultSegments
 	}
 	if segments < mstcMinSegments || segments > mstcMaxSegments {
-		return mstcNormalizedOpts{}, fmt.Errorf("meshstagecoach: segments must be in [%d, %d], got %d", mstcMinSegments, mstcMaxSegments, opts.Segments)
+		return mstcNormalizedOpts{}, fmt.Errorf("gen mesh stagecoach: segments must be in [%d, %d], got %d", mstcMinSegments, mstcMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -330,7 +330,7 @@ func mstcNormalizeOptions(opts MeshStagecoachOptions) (mstcNormalizedOpts, error
 		}
 		c, err := mstcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshstagecoach: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh stagecoach: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -530,7 +530,7 @@ func BuildStagecoach(opts MeshStagecoachOptions) (*scenemodel.Built, MeshStageco
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stagecoach")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshStagecoachReport{}, fmt.Errorf("meshstagecoach: build scene graph: %w", err)
+		return nil, MeshStagecoachReport{}, fmt.Errorf("gen mesh stagecoach: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -604,7 +604,7 @@ func BuildStagecoach(opts MeshStagecoachOptions) (*scenemodel.Built, MeshStageco
 // WriteStagecoachGLB generates a procedural stagecoach GLB and writes it atomically to outPath.
 func WriteStagecoachGLB(outPath string, opts MeshStagecoachOptions) (MeshStagecoachReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshStagecoachReport{}, errors.New("meshstagecoach: output path is required")
+		return MeshStagecoachReport{}, errors.New("gen mesh stagecoach: output path is required")
 	}
 
 	built, rep, err := BuildStagecoach(opts)
@@ -614,14 +614,14 @@ func WriteStagecoachGLB(outPath string, opts MeshStagecoachOptions) (MeshStageco
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStagecoachReport{}, fmt.Errorf("meshstagecoach: export glb: %w", err)
+		return MeshStagecoachReport{}, fmt.Errorf("gen mesh stagecoach: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshStagecoachReport{}, fmt.Errorf("meshstagecoach: mkdir: %w", err)
+		return MeshStagecoachReport{}, fmt.Errorf("gen mesh stagecoach: mkdir: %w", err)
 	}
 	if err := mstcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshStagecoachReport{}, fmt.Errorf("meshstagecoach: write %s: %w", outPath, err)
+		return MeshStagecoachReport{}, fmt.Errorf("gen mesh stagecoach: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

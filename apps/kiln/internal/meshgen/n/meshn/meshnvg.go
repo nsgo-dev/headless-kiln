@@ -75,7 +75,7 @@ func mnvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mnvgDefaultPreset, "NVG `preset`: quad, dual, mono, stealth, helmet, or cased")
 	fs.Float64Var(&scale, "scale", mnvgDefaultScale, "uniform `scale` multiplier in [0.1, 20]")
 	fs.BoolVar(&glow, "glow", true, "enable emissive phosphor-green or white-phosphor objective lens glow")
@@ -86,11 +86,11 @@ func mnvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshnvg takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh nvg takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshnvg needs -out <output.glb>")
+			return clikit.Usagef("gen mesh nvg needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1166,7 +1166,7 @@ func mnvgBuildScene(opts mnvgOptions) (*scenemodel.Built, mnvgReport, error) {
 	case "cased":
 		mnvgBuildCasedPreset(ms, rng, opts.Flipped)
 	default:
-		return nil, mnvgReport{}, fmt.Errorf("meshnvg: unknown preset %q", opts.Preset)
+		return nil, mnvgReport{}, fmt.Errorf("gen mesh nvg: unknown preset %q", opts.Preset)
 	}
 
 	// Compute raw minY so we can ground cleanly on y=0 after applying scale.
@@ -1179,7 +1179,7 @@ func mnvgBuildScene(opts mnvgOptions) (*scenemodel.Built, mnvgReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mnvgReport{}, errors.New("meshnvg: generated empty mesh")
+		return nil, mnvgReport{}, errors.New("gen mesh nvg: generated empty mesh")
 	}
 
 	scale := float32(opts.Scale)
@@ -1287,7 +1287,7 @@ func mnvgBuildScene(opts mnvgOptions) (*scenemodel.Built, mnvgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("nvg")
 	if err := root.AddChild(node); err != nil {
-		return nil, mnvgReport{}, fmt.Errorf("meshnvg: build scene graph: %w", err)
+		return nil, mnvgReport{}, fmt.Errorf("gen mesh nvg: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1378,7 +1378,7 @@ func mnvgWriteFileAtomic(path string, data []byte) error {
 
 func mnvgWriteGLB(outPath string, opts mnvgOptions) (mnvgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mnvgReport{}, errors.New("meshnvg: output path is required")
+		return mnvgReport{}, errors.New("gen mesh nvg: output path is required")
 	}
 
 	built, rep, err := mnvgBuildScene(opts)
@@ -1388,14 +1388,14 @@ func mnvgWriteGLB(outPath string, opts mnvgOptions) (mnvgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mnvgReport{}, fmt.Errorf("meshnvg: export glb: %w", err)
+		return mnvgReport{}, fmt.Errorf("gen mesh nvg: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mnvgReport{}, fmt.Errorf("meshnvg: mkdir: %w", err)
+		return mnvgReport{}, fmt.Errorf("gen mesh nvg: mkdir: %w", err)
 	}
 	if err := mnvgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mnvgReport{}, fmt.Errorf("meshnvg: write %s: %w", outPath, err)
+		return mnvgReport{}, fmt.Errorf("gen mesh nvg: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

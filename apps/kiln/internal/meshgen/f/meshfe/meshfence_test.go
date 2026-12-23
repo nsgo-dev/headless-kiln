@@ -30,7 +30,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outIron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfence exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fence exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfncResult
@@ -68,7 +68,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 		"-segments", "2",
 		"-o", outBarrier,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfence barrier exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fence barrier exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBarrier) ||
 		!strings.Contains(stdout.String(), "style=barrier") ||

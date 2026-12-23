@@ -34,7 +34,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBirch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanoe birchbark exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh canoe birchbark exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnoResult
@@ -73,7 +73,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 		"-paddles", "1",
 		"-o", outOutrigger,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanoe outrigger exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh canoe outrigger exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOutrigger) || !strings.Contains(stdout.String(), "preset=outrigger") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

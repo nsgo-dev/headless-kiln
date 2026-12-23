@@ -36,7 +36,7 @@ func TestMeshSkateboardCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshskateboard street exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh skateboard street exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mskbResult
@@ -73,7 +73,7 @@ func TestMeshSkateboardCLIOperations(t *testing.T) {
 		"-preset", "hoverboard",
 		"-o", outHover,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshskateboard hoverboard exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh skateboard hoverboard exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHover) || !strings.Contains(stdout.String(), "preset=hoverboard") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

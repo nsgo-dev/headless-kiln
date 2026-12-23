@@ -27,7 +27,7 @@ func TestMeshOrreryAllPresetsAndValidity(t *testing.T) {
 				"-rings", "3",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -123,7 +123,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 			"-scale", "1.5",
 			"-glow=true",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -171,7 +171,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"brass", "bronze", "gold", "holo", "arcane"} {
 		out := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "orrery", "-finish", fin, "-glow=false", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "orrery", "-finish", fin, "-glow=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
 		}
 	}
@@ -183,15 +183,15 @@ func TestMeshOrreryCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "orrery"},
-		{"gen", "mesh", "orrery", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "orrery", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "orrery", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "orrery", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "orrery", "-planets", "2", "-out", outPath},
-		{"gen", "mesh", "orrery", "-planets", "9", "-out", outPath},
-		{"gen", "mesh", "orrery", "-rings", "1", "-out", outPath},
-		{"gen", "mesh", "orrery", "-rings", "6", "-out", outPath},
-		{"gen", "mesh", "orrery", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "orrery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "orrery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "orrery", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "orrery", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "orrery", "-planets", "2", "-o", outPath},
+		{"gen", "mesh", "orrery", "-planets", "9", "-o", outPath},
+		{"gen", "mesh", "orrery", "-rings", "1", "-o", outPath},
+		{"gen", "mesh", "orrery", "-rings", "6", "-o", outPath},
+		{"gen", "mesh", "orrery", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

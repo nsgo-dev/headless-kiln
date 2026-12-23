@@ -37,7 +37,7 @@ func TestMeshAnchorAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -165,7 +165,7 @@ func TestMeshAnchorFlagsAndFinishes(t *testing.T) {
 			"-finish", finish,
 			"-chain=false",
 			"-stock=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s exit %d: stderr=%s", finish, code, stderr.String())
@@ -189,7 +189,7 @@ func TestMeshAnchorDeterminism(t *testing.T) {
 			"-finish", "barnacle",
 			"-scale", "1.35",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %d %s", out, code, stderr.String())
 		}
@@ -214,11 +214,11 @@ func TestMeshAnchorCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "anchor"},
-		{"gen", "mesh", "anchor", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "anchor", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "anchor", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "anchor", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "anchor", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "anchor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "anchor", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "anchor", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "anchor", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "anchor", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

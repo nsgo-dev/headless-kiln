@@ -36,7 +36,7 @@ func twnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output tangent-space water normal map PNG or JPEG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output tangent-space water normal map PNG or JPEG `file` (required)")
 	fs.IntVar(&size, "size", defaults.Size, "square output texture `size` in pixels (32..2048)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "water surface `preset` (ocean, pond, rain, river)")
 	fs.IntVar(&waves, "waves", defaults.Waves, "number of harmonic wave components or rain `drops` (2..48)")
@@ -49,10 +49,10 @@ func twnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwaternormal takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex waternormal takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texwaternormal requires -out <water_normal.png>")
+			return clikit.Usagef("gen tex waternormal requires -o <water_normal.png>")
 		}
 		if size < 32 || size > 2048 {
 			return clikit.Usagef("-size must be between 32 and 2048, got %d", size)

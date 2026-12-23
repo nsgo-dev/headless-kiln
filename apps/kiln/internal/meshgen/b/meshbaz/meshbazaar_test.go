@@ -36,7 +36,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSouk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbazaar souk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bazaar souk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbzrResult
@@ -75,7 +75,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 		"-awnings=false",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbazaar cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bazaar cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "preset=cyberpunk") || !strings.Contains(stdout.String(), "awnings=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

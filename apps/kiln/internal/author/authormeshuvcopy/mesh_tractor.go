@@ -216,14 +216,14 @@ func mtrctNormalizeOptions(opts MeshTractorOptions) (mtrctNormalizedOpts, error)
 	switch preset {
 	case "farm", "vintage", "articulated", "tracked", "loader":
 	default:
-		return mtrctNormalizedOpts{}, fmt.Errorf("meshtractor: unsupported preset %q (want farm, vintage, articulated, tracked, or loader)", opts.Preset)
+		return mtrctNormalizedOpts{}, fmt.Errorf("gen mesh tractor: unsupported preset %q (want farm, vintage, articulated, tracked, or loader)", opts.Preset)
 	}
 
 	def := mtrctDefaultsForPreset(preset)
 
 	resolveDim := func(name string, v, fallback float64) (float64, error) {
 		if !mtrctIsFinite(v) || v < 0 {
-			return 0, fmt.Errorf("meshtractor: %s must be finite and >= 0, got %v", name, v)
+			return 0, fmt.Errorf("gen mesh tractor: %s must be finite and >= 0, got %v", name, v)
 		}
 		if v == 0 {
 			return fallback, nil
@@ -253,10 +253,10 @@ func mtrctNormalizeOptions(opts MeshTractorOptions) (mtrctNormalizedOpts, error)
 	}
 
 	if !mtrctIsFinite(opts.LoaderLift) || opts.LoaderLift < 0 || opts.LoaderLift > 1 {
-		return mtrctNormalizedOpts{}, fmt.Errorf("meshtractor: loader-lift must be in [0, 1], got %v", opts.LoaderLift)
+		return mtrctNormalizedOpts{}, fmt.Errorf("gen mesh tractor: loader-lift must be in [0, 1], got %v", opts.LoaderLift)
 	}
 	if opts.Segments < mtrctMinSegments || opts.Segments > mtrctMaxSegments {
-		return mtrctNormalizedOpts{}, fmt.Errorf("meshtractor: segments must be in [%d, %d], got %d", mtrctMinSegments, mtrctMaxSegments, opts.Segments)
+		return mtrctNormalizedOpts{}, fmt.Errorf("gen mesh tractor: segments must be in [%d, %d], got %d", mtrctMinSegments, mtrctMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -266,7 +266,7 @@ func mtrctNormalizeOptions(opts MeshTractorOptions) (mtrctNormalizedOpts, error)
 		}
 		c, perr := mtrctParseHexRGBLinear(s)
 		if perr != nil {
-			return [3]float64{}, fmt.Errorf("meshtractor: %s: %w", name, perr)
+			return [3]float64{}, fmt.Errorf("gen mesh tractor: %s: %w", name, perr)
 		}
 		return c, nil
 	}
@@ -293,7 +293,7 @@ func mtrctNormalizeOptions(opts MeshTractorOptions) (mtrctNormalizedOpts, error)
 	}
 	beaconCol, err := mtrctParseHexRGBLinear(mtrctBeaconHex)
 	if err != nil {
-		return mtrctNormalizedOpts{}, fmt.Errorf("meshtractor: beacon-color: %w", err)
+		return mtrctNormalizedOpts{}, fmt.Errorf("gen mesh tractor: beacon-color: %w", err)
 	}
 
 	return mtrctNormalizedOpts{
@@ -356,7 +356,7 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshTractorReport{}, fmt.Errorf("meshtractor: preset %q produced no geometry", cfg.preset)
+		return nil, MeshTractorReport{}, fmt.Errorf("gen mesh tractor: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -529,7 +529,7 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tractor")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTractorReport{}, fmt.Errorf("meshtractor: build scene graph: %w", err)
+		return nil, MeshTractorReport{}, fmt.Errorf("gen mesh tractor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -568,7 +568,7 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 // WriteMeshTractorGLB generates a procedural tractor GLB and writes it atomically to outPath.
 func WriteMeshTractorGLB(outPath string, opts MeshTractorOptions) (MeshTractorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTractorReport{}, errors.New("meshtractor: output path is required")
+		return MeshTractorReport{}, errors.New("gen mesh tractor: output path is required")
 	}
 
 	built, rep, err := BuildMeshTractor(opts)
@@ -578,14 +578,14 @@ func WriteMeshTractorGLB(outPath string, opts MeshTractorOptions) (MeshTractorRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTractorReport{}, fmt.Errorf("meshtractor: export glb: %w", err)
+		return MeshTractorReport{}, fmt.Errorf("gen mesh tractor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTractorReport{}, fmt.Errorf("meshtractor: mkdir: %w", err)
+		return MeshTractorReport{}, fmt.Errorf("gen mesh tractor: mkdir: %w", err)
 	}
 	if err := mtrctWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTractorReport{}, fmt.Errorf("meshtractor: write %s: %w", outPath, err)
+		return MeshTractorReport{}, fmt.Errorf("gen mesh tractor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -106,23 +106,23 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	switch style {
 	case "library", "tavern", "wizard", "industrial", "modern":
 	default:
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: unsupported style %q (want library, tavern, wizard, industrial, or modern)", opts.Style)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: unsupported style %q (want library, tavern, wizard, industrial, or modern)", opts.Style)
 	}
 
 	if !mbksIsFinite(opts.Width) || opts.Width < mbksMinWidth || opts.Width > mbksMaxWidth {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: width must be in [%g, %g], got %v", mbksMinWidth, mbksMaxWidth, opts.Width)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: width must be in [%g, %g], got %v", mbksMinWidth, mbksMaxWidth, opts.Width)
 	}
 	if !mbksIsFinite(opts.Depth) || opts.Depth < mbksMinDepth || opts.Depth > mbksMaxDepth {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: depth must be in [%g, %g], got %v", mbksMinDepth, mbksMaxDepth, opts.Depth)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: depth must be in [%g, %g], got %v", mbksMinDepth, mbksMaxDepth, opts.Depth)
 	}
 	if !mbksIsFinite(opts.Height) || opts.Height < mbksMinHeight || opts.Height > mbksMaxHeight {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: height must be in [%g, %g], got %v", mbksMinHeight, mbksMaxHeight, opts.Height)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: height must be in [%g, %g], got %v", mbksMinHeight, mbksMaxHeight, opts.Height)
 	}
 	if opts.Shelves < mbksMinShelves || opts.Shelves > mbksMaxShelves {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: shelves must be in [%d, %d], got %d", mbksMinShelves, mbksMaxShelves, opts.Shelves)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: shelves must be in [%d, %d], got %d", mbksMinShelves, mbksMaxShelves, opts.Shelves)
 	}
 	if !mbksIsFinite(opts.Fill) || opts.Fill < 0 || opts.Fill > 1 {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: fill must be in [0, 1], got %v", opts.Fill)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: fill must be in [0, 1], got %v", opts.Fill)
 	}
 
 	woodRaw := strings.TrimSpace(opts.WoodColor)
@@ -131,7 +131,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	woodColor, err := mbksParseHexRGBLinear(woodRaw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: wood-color: %w", err)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: wood-color: %w", err)
 	}
 
 	book1Raw := strings.TrimSpace(opts.BookColor1)
@@ -140,7 +140,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	bookColor1, err := mbksParseHexRGBLinear(book1Raw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: book-color1: %w", err)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: book-color1: %w", err)
 	}
 
 	book2Raw := strings.TrimSpace(opts.BookColor2)
@@ -149,7 +149,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	bookColor2, err := mbksParseHexRGBLinear(book2Raw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("meshbookshelf: book-color2: %w", err)
+		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: book-color2: %w", err)
 	}
 
 	return mbksNormalizedOpts{
@@ -487,7 +487,7 @@ func BuildMeshBookshelf(opts MeshBookshelfOptions) (*scenemodel.Built, MeshBooks
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bookshelf")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBookshelfReport{}, fmt.Errorf("meshbookshelf: build scene graph: %w", err)
+		return nil, MeshBookshelfReport{}, fmt.Errorf("gen mesh bookshelf: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -522,7 +522,7 @@ func BuildMeshBookshelf(opts MeshBookshelfOptions) (*scenemodel.Built, MeshBooks
 // WriteMeshBookshelfGLB generates a bookshelf mesh and writes it atomically to outPath.
 func WriteMeshBookshelfGLB(outPath string, opts MeshBookshelfOptions) (MeshBookshelfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBookshelfReport{}, errors.New("meshbookshelf: output path is required")
+		return MeshBookshelfReport{}, errors.New("gen mesh bookshelf: output path is required")
 	}
 
 	built, rep, err := BuildMeshBookshelf(opts)
@@ -532,14 +532,14 @@ func WriteMeshBookshelfGLB(outPath string, opts MeshBookshelfOptions) (MeshBooks
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBookshelfReport{}, fmt.Errorf("meshbookshelf: export glb: %w", err)
+		return MeshBookshelfReport{}, fmt.Errorf("gen mesh bookshelf: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBookshelfReport{}, fmt.Errorf("meshbookshelf: mkdir: %w", err)
+		return MeshBookshelfReport{}, fmt.Errorf("gen mesh bookshelf: mkdir: %w", err)
 	}
 	if err := mbksWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBookshelfReport{}, fmt.Errorf("meshbookshelf: write %s: %w", outPath, err)
+		return MeshBookshelfReport{}, fmt.Errorf("gen mesh bookshelf: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -90,7 +90,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrmgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrmgMinSize, tcrmgMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrmgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcrmgMinRepeat, tcrmgMaxRepeat))
@@ -101,11 +101,11 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texceramicglaze takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ceramicglaze takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texceramicglaze requires -out <directory>")
+			return clikit.Usagef("gen tex ceramicglaze requires -o <directory>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

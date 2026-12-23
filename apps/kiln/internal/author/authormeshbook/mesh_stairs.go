@@ -128,19 +128,19 @@ func mstrCleanZero64(v float64) float64 {
 func mstrParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshstairs: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh stairs: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshstairs: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh stairs: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshstairs: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh stairs: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshstairs: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh stairs: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -160,25 +160,25 @@ func mstrNormalizeOptions(o *MeshStairsOptions) (stairColor, railColor math3d.Ve
 	switch o.Layout {
 	case mstrLayoutStraight, mstrLayoutLTurn, mstrLayoutUTurn, mstrLayoutSpiral:
 	default:
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: unknown layout %q (want straight, l-turn, u-turn, or spiral)", o.Layout)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: unknown layout %q (want straight, l-turn, u-turn, or spiral)", o.Layout)
 	}
 	if o.Steps < mstrMinSteps || o.Steps > mstrMaxSteps {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: steps must be in [%d, %d], got %d", mstrMinSteps, mstrMaxSteps, o.Steps)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: steps must be in [%d, %d], got %d", mstrMinSteps, mstrMaxSteps, o.Steps)
 	}
 	if !mstrIsFinite(o.Width) || o.Width <= 0 {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: width must be finite and > 0, got %v", o.Width)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: width must be finite and > 0, got %v", o.Width)
 	}
 	if !mstrIsFinite(o.Height) || o.Height <= 0 {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: height must be finite and > 0, got %v", o.Height)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: height must be finite and > 0, got %v", o.Height)
 	}
 	if !mstrIsFinite(o.Depth) || o.Depth <= 0 {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: depth must be finite and > 0, got %v", o.Depth)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: depth must be finite and > 0, got %v", o.Depth)
 	}
 	if !mstrIsFinite(o.SpiralDeg) {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: spiral-deg must be finite, got %v", o.SpiralDeg)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: spiral-deg must be finite, got %v", o.SpiralDeg)
 	}
 	if o.Layout == mstrLayoutSpiral && math.Abs(o.SpiralDeg) < 1e-6 {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshstairs: spiral-deg must be non-zero for spiral layout, got %v", o.SpiralDeg)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh stairs: spiral-deg must be non-zero for spiral layout, got %v", o.SpiralDeg)
 	}
 	if strings.TrimSpace(o.Color) == "" {
 		o.Color = mstrDefaultColor
@@ -829,7 +829,7 @@ func BuildMeshStairs(opts MeshStairsOptions) (*scenemodel.Built, MeshStairsRepor
 // WriteMeshStairsGLB generates a modular staircase and writes it atomically to outPath as a GLB file.
 func WriteMeshStairsGLB(outPath string, opts MeshStairsOptions) (MeshStairsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshStairsReport{}, errors.New("meshstairs: output path is required")
+		return MeshStairsReport{}, errors.New("gen mesh stairs: output path is required")
 	}
 	built, rep, err := BuildMeshStairs(opts)
 	if err != nil {
@@ -837,13 +837,13 @@ func WriteMeshStairsGLB(outPath string, opts MeshStairsOptions) (MeshStairsRepor
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStairsReport{}, fmt.Errorf("meshstairs: export glb: %w", err)
+		return MeshStairsReport{}, fmt.Errorf("gen mesh stairs: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshStairsReport{}, fmt.Errorf("meshstairs: mkdir: %w", err)
+		return MeshStairsReport{}, fmt.Errorf("gen mesh stairs: mkdir: %w", err)
 	}
 	if err := mstrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshStairsReport{}, fmt.Errorf("meshstairs: write %s: %w", outPath, err)
+		return MeshStairsReport{}, fmt.Errorf("gen mesh stairs: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

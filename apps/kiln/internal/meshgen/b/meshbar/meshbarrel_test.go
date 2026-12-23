@@ -32,7 +32,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outExplosive,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarrel explosive exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh barrel explosive exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrlResult
@@ -67,7 +67,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 		"-open-top",
 		"-o", outWood,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarrel wooden exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh barrel wooden exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWood) || !strings.Contains(stdout.String(), "style=wooden") || !strings.Contains(stdout.String(), "openTop=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -83,7 +83,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDrum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarrel oildrum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh barrel oildrum exit %d, stderr=%s", code, stderr.String())
 	}
 	var drumDoc mbrlResult
 	if err := json.Unmarshal(stdout.Bytes(), &drumDoc); err != nil {

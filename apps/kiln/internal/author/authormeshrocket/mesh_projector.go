@@ -190,26 +190,26 @@ func mprjNormalizeOptions(opts MeshProjectorOptions) (mprjNormalizedOpts, error)
 	}
 	pal, ok := mprjPaletteForPreset(preset)
 	if !ok {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: unsupported preset %q (want cinema, carousel, digital, magiclantern, or holo)", opts.Preset)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: unsupported preset %q (want cinema, carousel, digital, magiclantern, or holo)", opts.Preset)
 	}
 
 	if !mprjIsFinite(opts.Scale) || opts.Scale < mprjMinScale || opts.Scale > mprjMaxScale {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: scale must be in [%g, %g], got %v", mprjMinScale, mprjMaxScale, opts.Scale)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: scale must be in [%g, %g], got %v", mprjMinScale, mprjMaxScale, opts.Scale)
 	}
 	if !mprjIsFinite(opts.ReelRadius) || opts.ReelRadius < mprjMinReelRadius || opts.ReelRadius > mprjMaxReelRadius {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: reel-radius must be in [%g, %g], got %v", mprjMinReelRadius, mprjMaxReelRadius, opts.ReelRadius)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: reel-radius must be in [%g, %g], got %v", mprjMinReelRadius, mprjMaxReelRadius, opts.ReelRadius)
 	}
 	if !mprjIsFinite(opts.LensLength) || opts.LensLength < mprjMinLensLength || opts.LensLength > mprjMaxLensLength {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: lens-length must be in [%g, %g], got %v", mprjMinLensLength, mprjMaxLensLength, opts.LensLength)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: lens-length must be in [%g, %g], got %v", mprjMinLensLength, mprjMaxLensLength, opts.LensLength)
 	}
 	if !mprjIsFinite(opts.BeamLength) || opts.BeamLength < mprjMinBeamLength || opts.BeamLength > mprjMaxBeamLength {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: beam-length must be in [%g, %g], got %v", mprjMinBeamLength, mprjMaxBeamLength, opts.BeamLength)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: beam-length must be in [%g, %g], got %v", mprjMinBeamLength, mprjMaxBeamLength, opts.BeamLength)
 	}
 	if !mprjIsFinite(opts.TiltAngle) || opts.TiltAngle < mprjMinTiltAngle || opts.TiltAngle > mprjMaxTiltAngle {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: tilt-angle must be in [%g, %g], got %v", mprjMinTiltAngle, mprjMaxTiltAngle, opts.TiltAngle)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: tilt-angle must be in [%g, %g], got %v", mprjMinTiltAngle, mprjMaxTiltAngle, opts.TiltAngle)
 	}
 	if opts.Segments < mprjMinSegments || opts.Segments > mprjMaxSegments {
-		return mprjNormalizedOpts{}, fmt.Errorf("meshprojector: segments must be in [%d, %d], got %d", mprjMinSegments, mprjMaxSegments, opts.Segments)
+		return mprjNormalizedOpts{}, fmt.Errorf("gen mesh projector: segments must be in [%d, %d], got %d", mprjMinSegments, mprjMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -219,7 +219,7 @@ func mprjNormalizeOptions(opts MeshProjectorOptions) (mprjNormalizedOpts, error)
 		}
 		c, err := mprjParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshprojector: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh projector: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -501,7 +501,7 @@ func BuildMeshProjector(opts MeshProjectorOptions) (*scenemodel.Built, MeshProje
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshProjectorReport{}, fmt.Errorf("meshprojector: build scene graph: %w", err)
+		return nil, MeshProjectorReport{}, fmt.Errorf("gen mesh projector: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -539,7 +539,7 @@ func BuildMeshProjector(opts MeshProjectorOptions) (*scenemodel.Built, MeshProje
 // WriteMeshProjectorGLB generates a procedural projector prop and writes it atomically to outPath.
 func WriteMeshProjectorGLB(outPath string, opts MeshProjectorOptions) (MeshProjectorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshProjectorReport{}, errors.New("meshprojector: output path is required")
+		return MeshProjectorReport{}, errors.New("gen mesh projector: output path is required")
 	}
 
 	built, rep, err := BuildMeshProjector(opts)
@@ -549,14 +549,14 @@ func WriteMeshProjectorGLB(outPath string, opts MeshProjectorOptions) (MeshProje
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshProjectorReport{}, fmt.Errorf("meshprojector: export glb: %w", err)
+		return MeshProjectorReport{}, fmt.Errorf("gen mesh projector: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshProjectorReport{}, fmt.Errorf("meshprojector: mkdir: %w", err)
+		return MeshProjectorReport{}, fmt.Errorf("gen mesh projector: mkdir: %w", err)
 	}
 	if err := mprjWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshProjectorReport{}, fmt.Errorf("meshprojector: write %s: %w", outPath, err)
+		return MeshProjectorReport{}, fmt.Errorf("gen mesh projector: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

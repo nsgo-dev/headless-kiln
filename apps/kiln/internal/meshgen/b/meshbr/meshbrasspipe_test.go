@@ -160,7 +160,7 @@ func TestMeshBrassPipeGeometryAndToggles(t *testing.T) {
 		"-pipes", "3",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbrasspipe plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh brasspipe plain exit %d: stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=pneumatic") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

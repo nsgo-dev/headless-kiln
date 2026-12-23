@@ -97,11 +97,11 @@ func mdrgsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdragonstatue takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dragonstatue takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdragonstatue needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dragonstatue needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -196,7 +196,7 @@ func mdrgsBuild(opts mdrgsOptions) (*scenemodel.Built, mdrgsReport, error) {
 	case "bust":
 		mdrgsBuildBust(opts, rng, b)
 	default:
-		return nil, mdrgsReport{}, fmt.Errorf("meshdragonstatue: unsupported style %q", opts.Style)
+		return nil, mdrgsReport{}, fmt.Errorf("gen mesh dragonstatue: unsupported style %q", opts.Style)
 	}
 
 	allBuckets := []*mdrgsSubmesh{b.granite, b.bronze, b.basalt, b.gilded, b.ruby, b.jade}
@@ -305,7 +305,7 @@ func mdrgsBuild(opts mdrgsOptions) (*scenemodel.Built, mdrgsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dragon_statue")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrgsReport{}, fmt.Errorf("meshdragonstatue: build scene graph: %w", err)
+		return nil, mdrgsReport{}, fmt.Errorf("gen mesh dragonstatue: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -379,10 +379,10 @@ func mdrgsWriteGLB(outPath string, opts mdrgsOptions) (mdrgsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrgsReport{}, fmt.Errorf("meshdragonstatue: export glb: %w", err)
+		return mdrgsReport{}, fmt.Errorf("gen mesh dragonstatue: export glb: %w", err)
 	}
 	if err := mdrgsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdrgsReport{}, fmt.Errorf("meshdragonstatue: write %s: %w", outPath, err)
+		return mdrgsReport{}, fmt.Errorf("gen mesh dragonstatue: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

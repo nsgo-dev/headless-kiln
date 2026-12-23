@@ -89,11 +89,11 @@ func mmmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmimicchest takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mimicchest takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmimicchest needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mimicchest needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1425,7 +1425,7 @@ func mmmcBuild(opts mmmcOptions) (*scenemodel.Built, mmmcReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mmmcReport{}, errors.New("meshmimicchest: generated empty mesh")
+		return nil, mmmcReport{}, errors.New("gen mesh mimicchest: generated empty mesh")
 	}
 	for _, sub := range rig.all() {
 		for i := range sub.positions {
@@ -1475,7 +1475,7 @@ func mmmcBuild(opts mmmcOptions) (*scenemodel.Built, mmmcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmmcReport{}, fmt.Errorf("meshmimicchest: build scene graph: %w", err)
+		return nil, mmmcReport{}, fmt.Errorf("gen mesh mimicchest: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1562,7 +1562,7 @@ func mmmcWriteFileAtomic(path string, data []byte) error {
 
 func mmmcWriteGLB(outPath string, opts mmmcOptions) (mmmcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmmcReport{}, errors.New("meshmimicchest: output path is required")
+		return mmmcReport{}, errors.New("gen mesh mimicchest: output path is required")
 	}
 
 	built, rep, err := mmmcBuild(opts)
@@ -1572,14 +1572,14 @@ func mmmcWriteGLB(outPath string, opts mmmcOptions) (mmmcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmmcReport{}, fmt.Errorf("meshmimicchest: export glb: %w", err)
+		return mmmcReport{}, fmt.Errorf("gen mesh mimicchest: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmmcReport{}, fmt.Errorf("meshmimicchest: mkdir: %w", err)
+		return mmmcReport{}, fmt.Errorf("gen mesh mimicchest: mkdir: %w", err)
 	}
 	if err := mmmcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmmcReport{}, fmt.Errorf("meshmimicchest: write %s: %w", outPath, err)
+		return mmmcReport{}, fmt.Errorf("gen mesh mimicchest: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

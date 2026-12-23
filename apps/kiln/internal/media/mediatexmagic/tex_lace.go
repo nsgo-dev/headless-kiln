@@ -76,7 +76,7 @@ func ParseTexLacePreset(raw string) (TexLacePreset, error) {
 	case TexLaceChantilly, TexLaceGothic, TexLaceCrochet, TexLaceFiligree, TexLaceCurtain:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texlace preset %q (want %s)", raw, strings.Join(ListTexLacePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex lace preset %q (want %s)", raw, strings.Join(ListTexLacePresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexLaceMode(raw string) (TexLaceMode, error) {
 	case TexLaceAlbedo, TexLaceNormal, TexLaceRoughness, TexLaceHeight, TexLaceAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texlace mode %q (want %s)", raw, strings.Join(ListTexLaceModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex lace mode %q (want %s)", raw, strings.Join(ListTexLaceModes(), ", "))
 	}
 }
 

@@ -107,11 +107,11 @@ func mblctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshballooncart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ballooncart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshballooncart needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ballooncart needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -350,35 +350,35 @@ func mblctBuild(opts mblctOptions) (*scenemodel.Built, mblctReport, error) {
 		style = mblctDefaultStyle
 	}
 	if !mblctValidStyle(style) {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: unsupported style %q", opts.Style)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: unsupported style %q", opts.Style)
 	}
 	w := opts.Width
 	if w == 0 {
 		w = mblctDefaultWidth
 	}
 	if !mblctValidRange(w, mblctMinWidth, mblctMaxWidth) {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: invalid width %v", opts.Width)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: invalid width %v", opts.Width)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = mblctDefaultDepth
 	}
 	if !mblctValidRange(d, mblctMinDepth, mblctMaxDepth) {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: invalid depth %v", opts.Depth)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: invalid depth %v", opts.Depth)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = mblctDefaultHeight
 	}
 	if !mblctValidRange(h, mblctMinHeight, mblctMaxHeight) {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: invalid height %v", opts.Height)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: invalid height %v", opts.Height)
 	}
 	balloons := opts.Balloons
 	if balloons == 0 {
 		balloons = mblctDefaultBalloons
 	}
 	if balloons < mblctMinBalloons || balloons > mblctMaxBalloons {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: invalid balloons %d", opts.Balloons)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: invalid balloons %d", opts.Balloons)
 	}
 
 	rng := mblctNewRNG(opts.Seed)
@@ -494,7 +494,7 @@ func mblctBuild(opts mblctOptions) (*scenemodel.Built, mblctReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ballooncart")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblctReport{}, fmt.Errorf("meshballooncart: build scene graph: %w", err)
+		return nil, mblctReport{}, fmt.Errorf("gen mesh ballooncart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -563,7 +563,7 @@ func mblctBuild(opts mblctOptions) (*scenemodel.Built, mblctReport, error) {
 
 func mblctWriteGLB(outPath string, opts mblctOptions) (mblctReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblctReport{}, errors.New("meshballooncart: output path is required")
+		return mblctReport{}, errors.New("gen mesh ballooncart: output path is required")
 	}
 	built, rep, err := mblctBuild(opts)
 	if err != nil {
@@ -571,13 +571,13 @@ func mblctWriteGLB(outPath string, opts mblctOptions) (mblctReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblctReport{}, fmt.Errorf("meshballooncart: export glb: %w", err)
+		return mblctReport{}, fmt.Errorf("gen mesh ballooncart: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblctReport{}, fmt.Errorf("meshballooncart: mkdir: %w", err)
+		return mblctReport{}, fmt.Errorf("gen mesh ballooncart: mkdir: %w", err)
 	}
 	if err := mblctWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblctReport{}, fmt.Errorf("meshballooncart: write %s: %w", outPath, err)
+		return mblctReport{}, fmt.Errorf("gen mesh ballooncart: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

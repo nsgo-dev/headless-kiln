@@ -191,7 +191,7 @@ func TestMeshTicketBoothCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCarnival,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshticketbooth carnival exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ticketbooth carnival exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtkbResult
@@ -229,7 +229,7 @@ func TestMeshTicketBoothCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshticketbooth park exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ticketbooth park exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPark) ||
 		!strings.Contains(stdout.String(), "style=park") ||

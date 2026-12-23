@@ -118,7 +118,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory`, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "o", "", "output `directory`, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tfrflDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tfrflMinSize, tfrflMaxSize))
 	fs.IntVar(&repeat, "repeat", tfrflDefaultRepeat, fmt.Sprintf("base pattern tiling `repeat` density (%d..%d)", tfrflMinRepeat, tfrflMaxRepeat))
@@ -129,11 +129,11 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texforestfloor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex forestfloor takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texforestfloor requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex forestfloor requires -o <dir-or-prefix>")
 		}
 
 		styleKey := strings.ToLower(strings.TrimSpace(style))

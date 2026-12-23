@@ -176,7 +176,7 @@ func TestMeshRoverDeterminismAndPlainOutput(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshrover output is not deterministic for identical seed and options")
+		t.Fatalf("gen mesh rover output is not deterministic for identical seed and options")
 	}
 }
 

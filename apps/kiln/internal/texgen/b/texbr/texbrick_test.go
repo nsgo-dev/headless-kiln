@@ -36,7 +36,7 @@ func TestTexBrickCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbrick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex brick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tbrkResult
@@ -64,7 +64,7 @@ func TestTexBrickCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "brick", "-mode", "height", "-size", "64", "-o", heightOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbrick text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex brick text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

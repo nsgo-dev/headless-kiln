@@ -22,7 +22,7 @@ func TestTexLimestoneCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "limestone",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -142,7 +142,7 @@ func TestTexLimestoneFilePrefixTintAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "limestone",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "fossil",
 		"-size", "48",
 		"-repeat", "3",
@@ -198,7 +198,7 @@ func TestTexLimestoneDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "limestone",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "strata",
 			"-size", "48",
 			"-repeat", "4",
@@ -322,16 +322,16 @@ func TestTexLimestoneCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "limestone", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "limestone", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "limestone", "-out", outDir, "-style", "granite", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "limestone", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"gen", "tex", "limestone", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "limestone", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "limestone", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "limestone", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "limestone", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "limestone", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "limestone", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "limestone", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "limestone", "-o", outDir, "-style", "granite", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "limestone", "-o", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "limestone", "-o", outDir, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "limestone", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "limestone", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "limestone", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "limestone", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "limestone", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "limestone", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

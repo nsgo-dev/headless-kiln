@@ -111,11 +111,11 @@ func mmlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmininglaser takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mininglaser takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmininglaser needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mininglaser needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1059,7 +1059,7 @@ func mmlsBuild(opts mmlsOptions) (*scenemodel.Built, mmlsReport, error) {
 	case "turret":
 		b.buildTurret(opts)
 	default:
-		return nil, mmlsReport{}, fmt.Errorf("meshmininglaser: unsupported style %q", opts.Style)
+		return nil, mmlsReport{}, fmt.Errorf("gen mesh mininglaser: unsupported style %q", opts.Style)
 	}
 
 	// Compute natural bounds across all submeshes.
@@ -1068,7 +1068,7 @@ func mmlsBuild(opts mmlsOptions) (*scenemodel.Built, mmlsReport, error) {
 	natH := bMax[1] - bMin[1]
 	natD := bMax[2] - bMin[2]
 	if natW <= 1e-6 || natH <= 1e-6 || natD <= 1e-6 {
-		return nil, mmlsReport{}, errors.New("meshmininglaser: generated degenerate geometry")
+		return nil, mmlsReport{}, errors.New("gen mesh mininglaser: generated degenerate geometry")
 	}
 
 	// Center X/Z around 0 and ground minY to 0, then apply optional explicit width/depth/height scaling.
@@ -1118,7 +1118,7 @@ func mmlsBuild(opts mmlsOptions) (*scenemodel.Built, mmlsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mininglaser_" + opts.Style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmlsReport{}, fmt.Errorf("meshmininglaser: build scene graph: %w", err)
+		return nil, mmlsReport{}, fmt.Errorf("gen mesh mininglaser: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1221,7 +1221,7 @@ func (b *mmlsBuilder) recenterAndScale(cx, minY, cz, sx, sy, sz float64) {
 
 func mmlsWriteGLB(outPath string, opts mmlsOptions) (mmlsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmlsReport{}, errors.New("meshmininglaser: output path is required")
+		return mmlsReport{}, errors.New("gen mesh mininglaser: output path is required")
 	}
 	built, rep, err := mmlsBuild(opts)
 	if err != nil {
@@ -1229,13 +1229,13 @@ func mmlsWriteGLB(outPath string, opts mmlsOptions) (mmlsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmlsReport{}, fmt.Errorf("meshmininglaser: export glb: %w", err)
+		return mmlsReport{}, fmt.Errorf("gen mesh mininglaser: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmlsReport{}, fmt.Errorf("meshmininglaser: mkdir: %w", err)
+		return mmlsReport{}, fmt.Errorf("gen mesh mininglaser: mkdir: %w", err)
 	}
 	if err := mmlsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmlsReport{}, fmt.Errorf("meshmininglaser: write %s: %w", outPath, err)
+		return mmlsReport{}, fmt.Errorf("gen mesh mininglaser: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

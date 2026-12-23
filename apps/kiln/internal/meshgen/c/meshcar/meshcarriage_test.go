@@ -40,7 +40,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLandau,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarriage landau exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh carriage landau exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrgResult
@@ -80,7 +80,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 		"-lanterns=false",
 		"-o", outImperial,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarriage imperial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh carriage imperial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outImperial) || !strings.Contains(stdout.String(), "preset=imperial") || !strings.Contains(stdout.String(), "lanterns=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

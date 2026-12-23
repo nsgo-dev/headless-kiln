@@ -96,11 +96,11 @@ func mnwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshnewsstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh newsstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshnewsstand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh newsstand needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -136,13 +136,13 @@ func mnwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshnewsstand: export glb: %w", err)
+			return fmt.Errorf("gen mesh newsstand: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshnewsstand: mkdir: %w", err)
+			return fmt.Errorf("gen mesh newsstand: mkdir: %w", err)
 		}
 		if err := mnwsWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshnewsstand: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh newsstand: write %s: %w", outPath, err)
 		}
 
 		doc.Result = clikit.Result{Version: clikit.JSONVersion, Command: "meshnewsstand"}
@@ -1368,7 +1368,7 @@ func mnwsBuild(opts mnwsOptions) (*scenemodel.Built, mnwsResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("newsstand")
 	if err := root.AddChild(node); err != nil {
-		return nil, mnwsResult{}, fmt.Errorf("meshnewsstand: build scene graph: %w", err)
+		return nil, mnwsResult{}, fmt.Errorf("gen mesh newsstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

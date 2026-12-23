@@ -125,29 +125,29 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	switch preset {
 	case "colonnade", "ruined", "cloister", "hypostyle", "scifi":
 	default:
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: unsupported preset %q (want colonnade, ruined, cloister, hypostyle, or scifi)", opts.Preset)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: unsupported preset %q (want colonnade, ruined, cloister, hypostyle, or scifi)", opts.Preset)
 	}
 
 	if opts.Count < mclmMinCount || opts.Count > mclmMaxCount {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: count must be in [%d, %d], got %d", mclmMinCount, mclmMaxCount, opts.Count)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: count must be in [%d, %d], got %d", mclmMinCount, mclmMaxCount, opts.Count)
 	}
 	if !mclmIsFinite(opts.Spacing) || opts.Spacing <= 0 {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: spacing must be finite and > 0, got %v", opts.Spacing)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: spacing must be finite and > 0, got %v", opts.Spacing)
 	}
 	if !mclmIsFinite(opts.ColumnHeight) || opts.ColumnHeight <= 0 {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: column-height must be finite and > 0, got %v", opts.ColumnHeight)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: column-height must be finite and > 0, got %v", opts.ColumnHeight)
 	}
 	if !mclmIsFinite(opts.ColumnRadius) || opts.ColumnRadius <= 0 {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: column-radius must be finite and > 0, got %v", opts.ColumnRadius)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: column-radius must be finite and > 0, got %v", opts.ColumnRadius)
 	}
 	if opts.Flutes != 0 && (opts.Flutes < mclmMinFlutes || opts.Flutes > mclmMaxFlutes) {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: flutes must be 0 or in [%d, %d], got %d", mclmMinFlutes, mclmMaxFlutes, opts.Flutes)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: flutes must be 0 or in [%d, %d], got %d", mclmMinFlutes, mclmMaxFlutes, opts.Flutes)
 	}
 	if !mclmIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: damage must be finite and in [0, 1], got %v", opts.Damage)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: damage must be finite and in [0, 1], got %v", opts.Damage)
 	}
 	if opts.Segments < mclmMinSegments || opts.Segments > mclmMaxSegments {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: segments must be in [%d, %d], got %d", mclmMinSegments, mclmMaxSegments, opts.Segments)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: segments must be in [%d, %d], got %d", mclmMinSegments, mclmMaxSegments, opts.Segments)
 	}
 
 	defStone, defTrim, defAccent, defFloor := mclmPresetDefaultColors(preset)
@@ -158,7 +158,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	stoneColor, err := mclmParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: stone-color: %w", err)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: stone-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -167,7 +167,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	trimColor, err := mclmParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: trim-color: %w", err)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: trim-color: %w", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -176,7 +176,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	accentColor, err := mclmParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: accent-color: %w", err)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: accent-color: %w", err)
 	}
 
 	rawFloor := strings.TrimSpace(opts.FloorColor)
@@ -185,7 +185,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	floorColor, err := mclmParseHexRGBLinear(rawFloor)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("meshcolumns: floor-color: %w", err)
+		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: floor-color: %w", err)
 	}
 
 	return mclmNormalizedOpts{
@@ -265,7 +265,7 @@ func BuildMeshColumns(opts MeshColumnsOptions) (*scenemodel.Built, MeshColumnsRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("columns")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshColumnsReport{}, fmt.Errorf("meshcolumns: build scene graph: %w", err)
+		return nil, MeshColumnsReport{}, fmt.Errorf("gen mesh columns: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -336,7 +336,7 @@ func BuildMeshColumns(opts MeshColumnsOptions) (*scenemodel.Built, MeshColumnsRe
 // WriteMeshColumnsGLB generates a procedural column array GLB and writes it atomically to outPath.
 func WriteMeshColumnsGLB(outPath string, opts MeshColumnsOptions) (MeshColumnsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshColumnsReport{}, errors.New("meshcolumns: output path is required")
+		return MeshColumnsReport{}, errors.New("gen mesh columns: output path is required")
 	}
 
 	built, rep, err := BuildMeshColumns(opts)
@@ -346,14 +346,14 @@ func WriteMeshColumnsGLB(outPath string, opts MeshColumnsOptions) (MeshColumnsRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshColumnsReport{}, fmt.Errorf("meshcolumns: export glb: %w", err)
+		return MeshColumnsReport{}, fmt.Errorf("gen mesh columns: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshColumnsReport{}, fmt.Errorf("meshcolumns: mkdir: %w", err)
+		return MeshColumnsReport{}, fmt.Errorf("gen mesh columns: mkdir: %w", err)
 	}
 	if err := mclmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshColumnsReport{}, fmt.Errorf("meshcolumns: write %s: %w", outPath, err)
+		return MeshColumnsReport{}, fmt.Errorf("gen mesh columns: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

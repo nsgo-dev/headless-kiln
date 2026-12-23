@@ -109,11 +109,11 @@ func mychbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshyachtboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh yachtboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshyachtboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh yachtboat needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1589,7 +1589,7 @@ func mychbBuildScene(opts mychbOptions) (*scenemodel.Built, mychbReport, error) 
 	switch style {
 	case mychbStyleSuperyacht, mychbStyleExpress, mychbStyleExplorer:
 	default:
-		return nil, mychbReport{}, fmt.Errorf("meshyachtboat: unsupported style %q", opts.Style)
+		return nil, mychbReport{}, fmt.Errorf("gen mesh yachtboat: unsupported style %q", opts.Style)
 	}
 	opts.Style = style
 
@@ -1794,7 +1794,7 @@ func mychbBuildScene(opts mychbOptions) (*scenemodel.Built, mychbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("yachtboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mychbReport{}, fmt.Errorf("meshyachtboat: build scene graph: %w", err)
+		return nil, mychbReport{}, fmt.Errorf("gen mesh yachtboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1898,14 +1898,14 @@ func mychbWriteGLB(outPath string, opts mychbOptions) (mychbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mychbReport{}, fmt.Errorf("meshyachtboat: export glb: %w", err)
+		return mychbReport{}, fmt.Errorf("gen mesh yachtboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mychbReport{}, fmt.Errorf("meshyachtboat: mkdir: %w", err)
+		return mychbReport{}, fmt.Errorf("gen mesh yachtboat: mkdir: %w", err)
 	}
 	if err := mychbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mychbReport{}, fmt.Errorf("meshyachtboat: write %s: %w", outPath, err)
+		return mychbReport{}, fmt.Errorf("gen mesh yachtboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

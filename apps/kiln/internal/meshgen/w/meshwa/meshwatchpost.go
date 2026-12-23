@@ -88,11 +88,11 @@ func mwtchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwatchpost takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh watchpost takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwatchpost needs -o <output.glb>")
+			return clikit.Usagef("gen mesh watchpost needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -162,7 +162,7 @@ func mwtchNormalizeOptions(opts mwtchOptions) (mwtchOptions, error) {
 		opts.Style = mwtchDefaultStyle
 	}
 	if !mwtchValidStyle(opts.Style) {
-		return mwtchOptions{}, fmt.Errorf("meshwatchpost: unsupported style %q", opts.Style)
+		return mwtchOptions{}, fmt.Errorf("gen mesh watchpost: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mwtchDefaultDims(opts.Style)
@@ -176,13 +176,13 @@ func mwtchNormalizeOptions(opts mwtchOptions) (mwtchOptions, error) {
 		opts.Height = defH
 	}
 	if !mwtchIsFinite(opts.Width) || opts.Width < mwtchMinWidth || opts.Width > mwtchMaxWidth {
-		return mwtchOptions{}, fmt.Errorf("meshwatchpost: width must be in [%v, %v], got %v", mwtchMinWidth, mwtchMaxWidth, opts.Width)
+		return mwtchOptions{}, fmt.Errorf("gen mesh watchpost: width must be in [%v, %v], got %v", mwtchMinWidth, mwtchMaxWidth, opts.Width)
 	}
 	if !mwtchIsFinite(opts.Depth) || opts.Depth < mwtchMinDepth || opts.Depth > mwtchMaxDepth {
-		return mwtchOptions{}, fmt.Errorf("meshwatchpost: depth must be in [%v, %v], got %v", mwtchMinDepth, mwtchMaxDepth, opts.Depth)
+		return mwtchOptions{}, fmt.Errorf("gen mesh watchpost: depth must be in [%v, %v], got %v", mwtchMinDepth, mwtchMaxDepth, opts.Depth)
 	}
 	if !mwtchIsFinite(opts.Height) || opts.Height < mwtchMinHeight || opts.Height > mwtchMaxHeight {
-		return mwtchOptions{}, fmt.Errorf("meshwatchpost: height must be in [%v, %v], got %v", mwtchMinHeight, mwtchMaxHeight, opts.Height)
+		return mwtchOptions{}, fmt.Errorf("gen mesh watchpost: height must be in [%v, %v], got %v", mwtchMinHeight, mwtchMaxHeight, opts.Height)
 	}
 	return opts, nil
 }
@@ -404,7 +404,7 @@ func mwtchBuild(opts mwtchOptions) (*scenemodel.Built, mwtchReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[0], 1) {
-		return nil, mwtchReport{}, fmt.Errorf("meshwatchpost: style %q produced no geometry", cfg.Style)
+		return nil, mwtchReport{}, fmt.Errorf("gen mesh watchpost: style %q produced no geometry", cfg.Style)
 	}
 
 	rawW := math.Max(rawMax[0]-rawMin[0], 1e-4)
@@ -485,14 +485,14 @@ func mwtchBuild(opts mwtchOptions) (*scenemodel.Built, mwtchReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mwtchReport{}, fmt.Errorf("meshwatchpost: style %q produced no renderable submeshes", cfg.Style)
+		return nil, mwtchReport{}, fmt.Errorf("gen mesh watchpost: style %q produced no renderable submeshes", cfg.Style)
 	}
 
 	nodeName := "watchpost_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwtchReport{}, fmt.Errorf("meshwatchpost: build scene graph: %w", err)
+		return nil, mwtchReport{}, fmt.Errorf("gen mesh watchpost: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -526,7 +526,7 @@ func mwtchBuild(opts mwtchOptions) (*scenemodel.Built, mwtchReport, error) {
 
 func mwtchWriteGLB(outPath string, opts mwtchOptions) (mwtchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwtchReport{}, errors.New("meshwatchpost: output path is required")
+		return mwtchReport{}, errors.New("gen mesh watchpost: output path is required")
 	}
 
 	built, rep, err := mwtchBuild(opts)
@@ -536,14 +536,14 @@ func mwtchWriteGLB(outPath string, opts mwtchOptions) (mwtchReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwtchReport{}, fmt.Errorf("meshwatchpost: export glb: %w", err)
+		return mwtchReport{}, fmt.Errorf("gen mesh watchpost: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwtchReport{}, fmt.Errorf("meshwatchpost: mkdir: %w", err)
+		return mwtchReport{}, fmt.Errorf("gen mesh watchpost: mkdir: %w", err)
 	}
 	if err := mwtchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwtchReport{}, fmt.Errorf("meshwatchpost: write %s: %w", outPath, err)
+		return mwtchReport{}, fmt.Errorf("gen mesh watchpost: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

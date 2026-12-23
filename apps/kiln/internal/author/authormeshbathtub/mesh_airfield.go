@@ -120,23 +120,23 @@ func mafdNormalizeOptions(opts MeshAirfieldOptions) (mafdNormalizedOpts, error) 
 	switch preset {
 	case "modern", "ww2", "desert", "carrier", "bush":
 	default:
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: unsupported preset %q (want modern, ww2, desert, carrier, or bush)", opts.Preset)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: unsupported preset %q (want modern, ww2, desert, carrier, or bush)", opts.Preset)
 	}
 
 	if !mafdIsFinite(opts.RunwayLength) || opts.RunwayLength <= 0 {
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: runway-length must be finite and > 0, got %v", opts.RunwayLength)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: runway-length must be finite and > 0, got %v", opts.RunwayLength)
 	}
 	if !mafdIsFinite(opts.RunwayWidth) || opts.RunwayWidth <= 0 {
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: runway-width must be finite and > 0, got %v", opts.RunwayWidth)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: runway-width must be finite and > 0, got %v", opts.RunwayWidth)
 	}
 	if !mafdIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.LightPairs < mafdMinLightPairs || opts.LightPairs > mafdMaxLightPairs {
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: light-pairs must be in [%d, %d], got %d", mafdMinLightPairs, mafdMaxLightPairs, opts.LightPairs)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: light-pairs must be in [%d, %d], got %d", mafdMinLightPairs, mafdMaxLightPairs, opts.LightPairs)
 	}
 	if opts.Segments < mafdMinSegments || opts.Segments > mafdMaxSegments {
-		return mafdNormalizedOpts{}, fmt.Errorf("meshairfield: segments must be in [%d, %d], got %d", mafdMinSegments, mafdMaxSegments, opts.Segments)
+		return mafdNormalizedOpts{}, fmt.Errorf("gen mesh airfield: segments must be in [%d, %d], got %d", mafdMinSegments, mafdMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -146,7 +146,7 @@ func mafdNormalizeOptions(opts MeshAirfieldOptions) (mafdNormalizedOpts, error) 
 		}
 		c, err := mafdParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshairfield: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh airfield: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -353,7 +353,7 @@ func BuildMeshAirfield(opts MeshAirfieldOptions) (*scenemodel.Built, MeshAirfiel
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("airfield")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshAirfieldReport{}, fmt.Errorf("meshairfield: build scene graph: %w", err)
+		return nil, MeshAirfieldReport{}, fmt.Errorf("gen mesh airfield: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -423,7 +423,7 @@ func BuildMeshAirfield(opts MeshAirfieldOptions) (*scenemodel.Built, MeshAirfiel
 // WriteMeshAirfieldGLB generates a procedural airfield environment and writes it atomically to outPath.
 func WriteMeshAirfieldGLB(outPath string, opts MeshAirfieldOptions) (MeshAirfieldReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshAirfieldReport{}, errors.New("meshairfield: output path is required")
+		return MeshAirfieldReport{}, errors.New("gen mesh airfield: output path is required")
 	}
 
 	built, rep, err := BuildMeshAirfield(opts)
@@ -433,14 +433,14 @@ func WriteMeshAirfieldGLB(outPath string, opts MeshAirfieldOptions) (MeshAirfiel
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAirfieldReport{}, fmt.Errorf("meshairfield: export glb: %w", err)
+		return MeshAirfieldReport{}, fmt.Errorf("gen mesh airfield: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshAirfieldReport{}, fmt.Errorf("meshairfield: mkdir: %w", err)
+		return MeshAirfieldReport{}, fmt.Errorf("gen mesh airfield: mkdir: %w", err)
 	}
 	if err := mafdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshAirfieldReport{}, fmt.Errorf("meshairfield: write %s: %w", outPath, err)
+		return MeshAirfieldReport{}, fmt.Errorf("gen mesh airfield: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

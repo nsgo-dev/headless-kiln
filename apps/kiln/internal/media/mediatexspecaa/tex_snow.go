@@ -70,7 +70,7 @@ func ParseTexSnowMode(raw string) (TexSnowMode, error) {
 	case TexSnowPowder, TexSnowDrifts, TexSnowPacked, TexSnowSlush:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsnow mode %q (want %s)", raw, strings.Join(ListTexSnowModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex snow mode %q (want %s)", raw, strings.Join(ListTexSnowModes(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexSnowPreset(raw string) (TexSnowPreset, error) {
 		TexSnowPresetArcticTeal, TexSnowPresetUrbanSlush:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texsnow preset %q (want %s)", raw, strings.Join(ListTexSnowPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex snow preset %q (want %s)", raw, strings.Join(ListTexSnowPresets(), ", "))
 	}
 }
 

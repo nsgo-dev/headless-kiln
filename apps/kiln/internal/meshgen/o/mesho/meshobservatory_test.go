@@ -36,7 +36,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobservatory modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh observatory modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mobsResult
@@ -75,7 +75,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 		"-telescope-pitch", "55",
 		"-o", outRadio,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobservatory radio exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh observatory radio exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRadio) || !strings.Contains(stdout.String(), "preset=radio") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

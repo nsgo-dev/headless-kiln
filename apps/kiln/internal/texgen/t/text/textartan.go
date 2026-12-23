@@ -60,10 +60,10 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("textartan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex tartan takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("textartan requires -o <output.png>")
+			return clikit.Usagef("gen tex tartan requires -o <output.png>")
 		}
 
 		preset, err := mediatexthatch.ParseTexTartanPreset(presetStr)

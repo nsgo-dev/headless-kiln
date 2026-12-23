@@ -105,17 +105,17 @@ func mbrcNormalizeOptions(opts MeshBarricadeOptions) (mbrcNormalizedOpts, error)
 	switch style {
 	case "sandbag", "jersey", "spikes", "sawhorse", "scifi":
 	default:
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: unknown style %q (want sandbag, jersey, spikes, sawhorse, or scifi)", opts.Style)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: unknown style %q (want sandbag, jersey, spikes, sawhorse, or scifi)", opts.Style)
 	}
 
 	if !mbrcIsFinite(opts.Length) || opts.Length <= 0 {
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: length must be finite and > 0, got %v", opts.Length)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mbrcIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: height must be finite and > 0, got %v", opts.Height)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbrcIsFinite(opts.Curve) || opts.Curve < mbrcMinCurve || opts.Curve > mbrcMaxCurve {
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: curve must be in [%.0f, %.0f], got %v", mbrcMinCurve, mbrcMaxCurve, opts.Curve)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: curve must be in [%.0f, %.0f], got %v", mbrcMinCurve, mbrcMaxCurve, opts.Curve)
 	}
 
 	defBody, defAccent := mbrcDefaultColors(style)
@@ -130,11 +130,11 @@ func mbrcNormalizeOptions(opts MeshBarricadeOptions) (mbrcNormalizedOpts, error)
 
 	bodyLin, bodyNorm, err := mbrcParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: body color: %w", err)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: body color: %w", err)
 	}
 	accentLin, accentNorm, err := mbrcParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mbrcNormalizedOpts{}, fmt.Errorf("meshbarricade: accent color: %w", err)
+		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: accent color: %w", err)
 	}
 
 	return mbrcNormalizedOpts{
@@ -254,7 +254,7 @@ func BuildMeshBarricade(opts MeshBarricadeOptions) (*scenemodel.Built, MeshBarri
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("barricade_" + cfg.style)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBarricadeReport{}, fmt.Errorf("meshbarricade: build scene graph: %w", err)
+		return nil, MeshBarricadeReport{}, fmt.Errorf("gen mesh barricade: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -290,7 +290,7 @@ func BuildMeshBarricade(opts MeshBarricadeOptions) (*scenemodel.Built, MeshBarri
 // WriteMeshBarricadeGLB generates a procedural barricade mesh and writes it atomically to outPath.
 func WriteMeshBarricadeGLB(outPath string, opts MeshBarricadeOptions) (MeshBarricadeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBarricadeReport{}, errors.New("meshbarricade: output path is required")
+		return MeshBarricadeReport{}, errors.New("gen mesh barricade: output path is required")
 	}
 
 	built, rep, err := BuildMeshBarricade(opts)
@@ -300,14 +300,14 @@ func WriteMeshBarricadeGLB(outPath string, opts MeshBarricadeOptions) (MeshBarri
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBarricadeReport{}, fmt.Errorf("meshbarricade: export glb: %w", err)
+		return MeshBarricadeReport{}, fmt.Errorf("gen mesh barricade: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBarricadeReport{}, fmt.Errorf("meshbarricade: mkdir: %w", err)
+		return MeshBarricadeReport{}, fmt.Errorf("gen mesh barricade: mkdir: %w", err)
 	}
 	if err := mbrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBarricadeReport{}, fmt.Errorf("meshbarricade: write output: %w", err)
+		return MeshBarricadeReport{}, fmt.Errorf("gen mesh barricade: write output: %w", err)
 	}
 
 	rep.Output = outPath

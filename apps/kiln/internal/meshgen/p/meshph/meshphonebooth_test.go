@@ -31,7 +31,7 @@ func TestMeshPhoneboothCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBritish,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshphonebooth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh phonebooth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mphbResult
@@ -67,7 +67,7 @@ func TestMeshPhoneboothCLIOperations(t *testing.T) {
 		"-style", "cyberpunk",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshphonebooth cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh phonebooth cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "style=cyberpunk") || !strings.Contains(stdout.String(), "submeshes=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

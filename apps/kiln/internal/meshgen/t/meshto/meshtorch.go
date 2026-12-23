@@ -49,11 +49,11 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtorch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh torch takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtorch needs -o <output.glb>")
+			return clikit.Usagef("gen mesh torch needs -o <output.glb>")
 		}
 
 		bracketExplicit := false
@@ -84,7 +84,7 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshTorchGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshtorch:") {
+			if strings.HasPrefix(err.Error(), "gen mesh torch:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

@@ -30,7 +30,7 @@ func TestTexSmokeCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsmoke exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex smoke exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsmkResult
@@ -67,7 +67,7 @@ func TestTexSmokeCLIOperations(t *testing.T) {
 		"-mode", "plume",
 		"-o", plumeOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsmoke text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex smoke text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plumeOut) || !strings.Contains(stdout.String(), "mode=plume") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

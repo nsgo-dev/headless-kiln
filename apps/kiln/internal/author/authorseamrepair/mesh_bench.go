@@ -176,17 +176,17 @@ func mbncNormalizeOptions(opts MeshBenchOptions) (mbncNormalizedOpts, mbncStyleS
 	}
 	spec, ok := mbncStyleDefaults(style)
 	if !ok {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: unsupported style %q (want park, tavern, stone, picnic, or modern)", opts.Style)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: unsupported style %q (want park, tavern, stone, picnic, or modern)", opts.Style)
 	}
 
 	if !mbncIsFinite(opts.Length) || opts.Length < mbncMinLength || opts.Length > mbncMaxLength {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: length must be in [%.2f, %.2f], got %v", mbncMinLength, mbncMaxLength, opts.Length)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: length must be in [%.2f, %.2f], got %v", mbncMinLength, mbncMaxLength, opts.Length)
 	}
 	if !mbncIsFinite(opts.SeatHeight) || opts.SeatHeight < mbncMinSeatHeight || opts.SeatHeight > mbncMaxSeatHeight {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: seat-height must be in [%.2f, %.2f], got %v", mbncMinSeatHeight, mbncMaxSeatHeight, opts.SeatHeight)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: seat-height must be in [%.2f, %.2f], got %v", mbncMinSeatHeight, mbncMaxSeatHeight, opts.SeatHeight)
 	}
 	if opts.Slats < mbncMinSlats || opts.Slats > mbncMaxSlats {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: slats must be in [%d, %d], got %d", mbncMinSlats, mbncMaxSlats, opts.Slats)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: slats must be in [%d, %d], got %d", mbncMinSlats, mbncMaxSlats, opts.Slats)
 	}
 
 	backrest := spec.defaultBackrest
@@ -204,7 +204,7 @@ func mbncNormalizeOptions(opts MeshBenchOptions) (mbncNormalizedOpts, mbncStyleS
 	}
 	woodColor, err := mbncParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: wood-color: %w", err)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: wood-color: %w", err)
 	}
 
 	frameHex := strings.TrimSpace(opts.FrameColor)
@@ -213,7 +213,7 @@ func mbncNormalizeOptions(opts MeshBenchOptions) (mbncNormalizedOpts, mbncStyleS
 	}
 	frameColor, err := mbncParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("meshbench: frame-color: %w", err)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: frame-color: %w", err)
 	}
 
 	return mbncNormalizedOpts{
@@ -364,14 +364,14 @@ func BuildMeshBench(opts MeshBenchOptions) (*scenemodel.Built, MeshBenchReport, 
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBenchReport{}, errors.New("meshbench: generated empty mesh")
+		return nil, MeshBenchReport{}, errors.New("gen mesh bench: generated empty mesh")
 	}
 
 	nodeName := "bench_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBenchReport{}, fmt.Errorf("meshbench: build scene graph: %w", err)
+		return nil, MeshBenchReport{}, fmt.Errorf("gen mesh bench: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -406,7 +406,7 @@ func BuildMeshBench(opts MeshBenchOptions) (*scenemodel.Built, MeshBenchReport, 
 // WriteMeshBenchGLB generates a bench GLB and writes it atomically to outPath.
 func WriteMeshBenchGLB(outPath string, opts MeshBenchOptions) (MeshBenchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBenchReport{}, errors.New("meshbench: output path is required")
+		return MeshBenchReport{}, errors.New("gen mesh bench: output path is required")
 	}
 
 	built, rep, err := BuildMeshBench(opts)
@@ -416,14 +416,14 @@ func WriteMeshBenchGLB(outPath string, opts MeshBenchOptions) (MeshBenchReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBenchReport{}, fmt.Errorf("meshbench: export glb: %w", err)
+		return MeshBenchReport{}, fmt.Errorf("gen mesh bench: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBenchReport{}, fmt.Errorf("meshbench: mkdir: %w", err)
+		return MeshBenchReport{}, fmt.Errorf("gen mesh bench: mkdir: %w", err)
 	}
 	if err := mbncWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBenchReport{}, fmt.Errorf("meshbench: write glb: %w", err)
+		return MeshBenchReport{}, fmt.Errorf("gen mesh bench: write glb: %w", err)
 	}
 
 	rep.Output = outPath

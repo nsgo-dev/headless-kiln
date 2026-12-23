@@ -30,7 +30,7 @@ func TestMeshGearCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSpoked,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgerResult
@@ -66,7 +66,7 @@ func TestMeshGearCLIOperations(t *testing.T) {
 		"-skew", "-25",
 		"-o", outHelical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgear helical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gear helical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHelical) ||
 		!strings.Contains(stdout.String(), "style=helical") ||

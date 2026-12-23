@@ -96,7 +96,7 @@ func mvntdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mvntdDefaultStyle, "ventilation duct `style`: rect, spiral, or scifi")
 	fs.Float64Var(&length, "length", mvntdDefaultLength, "overall duct run `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", mvntdDefaultWidth, "duct cross-section `width` in meters (> 0)")
@@ -112,11 +112,11 @@ func mvntdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshventduct takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ventduct takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshventduct needs -out <output.glb>")
+			return clikit.Usagef("gen mesh ventduct needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1528,7 +1528,7 @@ func mvntdBuildScene(opts mvntdOptions) (*scenemodel.Built, mvntdReport, error) 
 	case "scifi":
 		mvntdBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mvntdReport{}, fmt.Errorf("meshventduct: unknown style %q", opts.Style)
+		return nil, mvntdReport{}, fmt.Errorf("gen mesh ventduct: unknown style %q", opts.Style)
 	}
 
 	mvntdGroundSubmeshes(mvntdAllSubmeshes(mats))
@@ -1686,7 +1686,7 @@ func mvntdBuildScene(opts mvntdOptions) (*scenemodel.Built, mvntdReport, error) 
 	nodeName := "ventduct_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mvntdReport{}, fmt.Errorf("meshventduct: build scene graph: %w", err)
+		return nil, mvntdReport{}, fmt.Errorf("gen mesh ventduct: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1764,13 +1764,13 @@ func mvntdWriteGLB(outPath string, opts mvntdOptions) (mvntdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvntdReport{}, fmt.Errorf("meshventduct: export glb: %w", err)
+		return mvntdReport{}, fmt.Errorf("gen mesh ventduct: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvntdReport{}, fmt.Errorf("meshventduct: mkdir: %w", err)
+		return mvntdReport{}, fmt.Errorf("gen mesh ventduct: mkdir: %w", err)
 	}
 	if err := mvntdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvntdReport{}, fmt.Errorf("meshventduct: write %s: %w", outPath, err)
+		return mvntdReport{}, fmt.Errorf("gen mesh ventduct: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

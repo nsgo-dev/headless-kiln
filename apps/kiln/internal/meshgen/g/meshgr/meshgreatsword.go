@@ -77,7 +77,7 @@ func mgswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgswDefaultPreset, "greatsword `preset`: claymore, zweihander, colossal, flamberge, runeblade, or pedestal")
 	fs.Float64Var(&scale, "scale", mgswDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&bladeLen, "blade-len", 0, "blade `length` in meters (0 uses preset default)")
@@ -89,11 +89,11 @@ func mgswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgreatsword takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh greatsword takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgreatsword needs -out <output.glb>")
+			return clikit.Usagef("gen mesh greatsword needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -408,16 +408,16 @@ func mgswBuildPalette(finish, preset string) mgswPalette {
 
 func mgswBuild(opts mgswOptions) (*scenemodel.Built, mgswReport, error) {
 	if !mgswValidPreset(opts.preset) {
-		return nil, mgswReport{}, fmt.Errorf("meshgreatsword: unsupported preset %q", opts.preset)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: unsupported preset %q", opts.preset)
 	}
 	if !mgswValidFinish(opts.finish) {
-		return nil, mgswReport{}, fmt.Errorf("meshgreatsword: unsupported finish %q", opts.finish)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: unsupported finish %q", opts.finish)
 	}
 	if !mgswIsFinite(opts.scale) || opts.scale <= 0 {
-		return nil, mgswReport{}, fmt.Errorf("meshgreatsword: scale must be finite and > 0, got %v", opts.scale)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: scale must be finite and > 0, got %v", opts.scale)
 	}
 	if !mgswIsFinite(opts.bladeLen) || opts.bladeLen < 0 {
-		return nil, mgswReport{}, fmt.Errorf("meshgreatsword: blade-len must be finite and >= 0, got %v", opts.bladeLen)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: blade-len must be finite and >= 0, got %v", opts.bladeLen)
 	}
 
 	bladeLen := opts.bladeLen
@@ -581,7 +581,7 @@ func mgswBuild(opts mgswOptions) (*scenemodel.Built, mgswReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("greatsword")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgswReport{}, fmt.Errorf("meshgreatsword: build scene graph: %w", err)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -650,7 +650,7 @@ func mgswBuild(opts mgswOptions) (*scenemodel.Built, mgswReport, error) {
 
 func mgswWriteGLB(outPath string, opts mgswOptions) (mgswReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgswReport{}, errors.New("meshgreatsword: output path is required")
+		return mgswReport{}, errors.New("gen mesh greatsword: output path is required")
 	}
 	built, rep, err := mgswBuild(opts)
 	if err != nil {
@@ -658,13 +658,13 @@ func mgswWriteGLB(outPath string, opts mgswOptions) (mgswReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgswReport{}, fmt.Errorf("meshgreatsword: export glb: %w", err)
+		return mgswReport{}, fmt.Errorf("gen mesh greatsword: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgswReport{}, fmt.Errorf("meshgreatsword: mkdir: %w", err)
+		return mgswReport{}, fmt.Errorf("gen mesh greatsword: mkdir: %w", err)
 	}
 	if err := mgswWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgswReport{}, fmt.Errorf("meshgreatsword: write %s: %w", outPath, err)
+		return mgswReport{}, fmt.Errorf("gen mesh greatsword: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

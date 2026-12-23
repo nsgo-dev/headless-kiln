@@ -70,7 +70,7 @@ func ParseTexStoneMode(raw string) (TexStoneMode, error) {
 	case TexStoneModeCliff, TexStoneModeCanyon, TexStoneModeBasalt, TexStoneModeCave:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texstone mode %q (want %s)", raw, strings.Join(ListTexStoneModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex stone mode %q (want %s)", raw, strings.Join(ListTexStoneModes(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexStonePreset(raw string) (TexStonePreset, error) {
 		TexStonePresetDesertOchre:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstone preset %q (want %s)", raw, strings.Join(ListTexStonePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex stone preset %q (want %s)", raw, strings.Join(ListTexStonePresets(), ", "))
 	}
 }
 

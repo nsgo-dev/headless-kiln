@@ -76,7 +76,7 @@ func mbrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbrzDefaultPreset, "brazier `preset`: tripod, temple, hanging, gothic, roman, or wall")
 	fs.Float64Var(&scale, "scale", mbrzDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include glowing ember bed and stylized flame mesh")
@@ -87,11 +87,11 @@ func mbrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbrazier takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh brazier takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbrazier needs -out <output.glb>")
+			return clikit.Usagef("gen mesh brazier needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1360,7 +1360,7 @@ func mbrzBuild(opts mbrzOptions) (*scenemodel.Built, mbrzReport, error) {
 	case "wall":
 		mbrzBuildWall(body, trim, coal, ember, flame, opts.Lit, rng)
 	default:
-		return nil, mbrzReport{}, fmt.Errorf("meshbrazier: unsupported preset %q", opts.Preset)
+		return nil, mbrzReport{}, fmt.Errorf("gen mesh brazier: unsupported preset %q", opts.Preset)
 	}
 
 	type mbrzSlot struct {
@@ -1510,7 +1510,7 @@ func mbrzWriteGLB(outPath string, opts mbrzOptions) (mbrzReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrzReport{}, fmt.Errorf("meshbrazier: export glb: %w", err)
+		return mbrzReport{}, fmt.Errorf("gen mesh brazier: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mbrzReport{}, err

@@ -52,11 +52,11 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchandelier takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chandelier takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchandelier needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chandelier needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshChandelierOptions{
@@ -74,7 +74,7 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshChandelierGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshchandelier:") {
+			if strings.HasPrefix(err.Error(), "gen mesh chandelier:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

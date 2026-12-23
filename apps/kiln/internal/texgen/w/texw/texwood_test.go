@@ -29,7 +29,7 @@ func TestTexWoodCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex wood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twodResult
@@ -65,7 +65,7 @@ func TestTexWoodCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwood heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex wood heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "pattern=herringbone") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

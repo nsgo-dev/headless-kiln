@@ -121,7 +121,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
 	fs.StringVar(&style, "style", tbmbpDefaultStyle, "bamboo flooring `style` ("+strings.Join(tbmbpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbmbpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbmbpMinSize, tbmbpMaxSize))
 	fs.IntVar(&repeat, "repeat", tbmbpDefaultRepeat, fmt.Sprintf("bamboo plank, parquet block, or weave `repeats` per tile (%d..%d)", tbmbpMinRepeat, tbmbpMaxRepeat))
@@ -132,11 +132,11 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbamboofloor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex bamboofloor takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texbamboofloor requires -out <prefix>")
+			return clikit.Usagef("gen tex bamboofloor requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

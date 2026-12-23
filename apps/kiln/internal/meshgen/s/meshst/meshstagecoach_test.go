@@ -40,7 +40,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWestern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstagecoach western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stagecoach western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstcResult
@@ -80,7 +80,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 			"-luggage=false",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshstagecoach %s exit %d, stderr=%s", preset, code, stderr.String())
+			t.Fatalf("gen mesh stagecoach %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "preset="+preset) || !strings.Contains(stdout.String(), "lanterns=false") {
 			t.Fatalf("unexpected plain stdout for %s: %q", preset, stdout.String())

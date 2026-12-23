@@ -87,7 +87,7 @@ func mcnclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcnclDefaultStyle, "lathe `style`: manual, cnc, or turret")
 	fs.StringVar(&material, "material", mcnclDefaultMaterial, "finish `preset`: default, machine-gray, machinery-green, haas-white, oilfield-yellow, cobalt-blue, or weathered")
 	fs.Float64Var(&length, "length", 0, "overall bed `length` along X in meters (0 uses style default)")
@@ -100,11 +100,11 @@ func mcnclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcnclathe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cnclathe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcnclathe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cnclathe needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -653,7 +653,7 @@ func mcnclBuildScene(opts mcnclOptions) (*scenemodel.Built, mcnclReport, error) 
 	case "turret":
 		mcnclBuildTurretLathe(pal, opts.Open, rng)
 	default:
-		return nil, mcnclReport{}, fmt.Errorf("meshcnclathe: unsupported style %q", opts.Style)
+		return nil, mcnclReport{}, fmt.Errorf("gen mesh cnclathe: unsupported style %q", opts.Style)
 	}
 
 	sx := opts.Length / refL
@@ -686,7 +686,7 @@ func mcnclBuildScene(opts mcnclOptions) (*scenemodel.Built, mcnclReport, error) 
 	nodeName := "cnclathe_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnclReport{}, fmt.Errorf("meshcnclathe: build scene graph: %w", err)
+		return nil, mcnclReport{}, fmt.Errorf("gen mesh cnclathe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -758,7 +758,7 @@ func mcnclBuildScene(opts mcnclOptions) (*scenemodel.Built, mcnclReport, error) 
 
 func mcnclWriteGLB(outPath string, opts mcnclOptions) (mcnclReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnclReport{}, errors.New("meshcnclathe: output path is required")
+		return mcnclReport{}, errors.New("gen mesh cnclathe: output path is required")
 	}
 	built, rep, err := mcnclBuildScene(opts)
 	if err != nil {
@@ -766,13 +766,13 @@ func mcnclWriteGLB(outPath string, opts mcnclOptions) (mcnclReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnclReport{}, fmt.Errorf("meshcnclathe: export glb: %w", err)
+		return mcnclReport{}, fmt.Errorf("gen mesh cnclathe: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnclReport{}, fmt.Errorf("meshcnclathe: mkdir: %w", err)
+		return mcnclReport{}, fmt.Errorf("gen mesh cnclathe: mkdir: %w", err)
 	}
 	if err := mcnclWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnclReport{}, fmt.Errorf("meshcnclathe: write %s: %w", outPath, err)
+		return mcnclReport{}, fmt.Errorf("gen mesh cnclathe: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

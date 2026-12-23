@@ -134,7 +134,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", tckmdDefaultStyle, "desiccated terrain `style` ("+strings.Join(tckmdValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tckmdDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tckmdMinSize, tckmdMaxSize))
 	fs.IntVar(&repeat, "repeat", tckmdDefaultRepeat, fmt.Sprintf("primary polygonal mud-plate `repeats` per tile (%d..%d)", tckmdMinRepeat, tckmdMaxRepeat))
@@ -145,11 +145,11 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcrackedmud takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex crackedmud takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcrackedmud requires -out <prefix>")
+			return clikit.Usagef("gen tex crackedmud requires -o <prefix>")
 		}
 
 		spec, err := tckmdResolveStyle(styleStr)

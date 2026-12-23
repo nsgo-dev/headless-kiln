@@ -38,7 +38,7 @@ func TestMeshPayphoneBoothStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -147,7 +147,7 @@ func TestMeshPayphoneBoothDeterminismAndVariations(t *testing.T) {
 			"-height", "2.40",
 			"-open", "0.55",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("nyc run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -242,17 +242,17 @@ func TestMeshPayphoneBoothUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "payphonebooth"},
-		{"gen", "mesh", "payphonebooth", "extra.glb", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-material", "unknown", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-width", "0.2", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-width", "5.0", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-depth", "0.2", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-depth", "5.0", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-height", "1.0", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-height", "6.0", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "payphonebooth", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "payphonebooth", "extra.glb", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-width", "0.2", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-width", "5.0", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-depth", "0.2", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-depth", "5.0", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-height", "1.0", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-height", "6.0", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "payphonebooth", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

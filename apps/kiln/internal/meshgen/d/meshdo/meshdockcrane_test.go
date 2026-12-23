@@ -183,7 +183,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGantry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdockcrane gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh dockcrane gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdkcResult
@@ -220,7 +220,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 		"-height", "12",
 		"-o", outTread,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdockcrane treadwheel exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dockcrane treadwheel exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTread) || !strings.Contains(stdout.String(), "style=treadwheel") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

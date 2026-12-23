@@ -35,7 +35,7 @@ func TestMeshPowerCoreAllStyles(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshpowercore %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh powercore %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpwcResult
@@ -189,7 +189,7 @@ func TestMeshPowerCorePlainOutput(t *testing.T) {
 		"-seed", "9",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpowercore plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh powercore plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=portable") ||

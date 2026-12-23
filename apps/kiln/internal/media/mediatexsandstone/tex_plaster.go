@@ -71,7 +71,7 @@ func ParseTexPlasterMode(raw string) (TexPlasterMode, error) {
 	case TexPlasterStucco, TexPlasterAdobe, TexPlasterDrywall, TexPlasterPeeling:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texplaster mode %q (want %s)", raw, strings.Join(ListTexPlasterModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex plaster mode %q (want %s)", raw, strings.Join(ListTexPlasterModes(), ", "))
 	}
 }
 
@@ -99,7 +99,7 @@ func ParseTexPlasterPreset(raw string) (TexPlasterPreset, error) {
 		TexPlasterGalleryWhite:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texplaster preset %q (want %s)", raw, strings.Join(ListTexPlasterPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex plaster preset %q (want %s)", raw, strings.Join(ListTexPlasterPresets(), ", "))
 	}
 }
 

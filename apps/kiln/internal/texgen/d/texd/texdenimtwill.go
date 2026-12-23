@@ -175,7 +175,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+")")
 	fs.IntVar(&size, "size", tdnmtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdnmtMinSize, tdnmtMaxSize))
 	fs.IntVar(&repeat, "repeat", tdnmtDefaultRepeat, fmt.Sprintf("twill weave pattern `repeat` count per tile (%d..%d)", tdnmtMinRepeat, tdnmtMaxRepeat))
@@ -186,11 +186,11 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdenimtwill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex denimtwill takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texdenimtwill requires -out <directory>")
+			return clikit.Usagef("gen tex denimtwill requires -o <directory>")
 		}
 
 		styleKey := strings.ToLower(strings.TrimSpace(styleStr))

@@ -30,7 +30,7 @@ func TestMeshCabinetCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWardrobe,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcabinet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cabinet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcbnResult
@@ -71,7 +71,7 @@ func TestMeshCabinetCLIOperations(t *testing.T) {
 		"-open-angle", "60",
 		"-o", outFiling,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcabinet filing exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cabinet filing exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFiling) ||
 		!strings.Contains(stdout.String(), "style=filing") ||

@@ -101,7 +101,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&out, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tfmmtDefaultStyle, "mat surface `style` ("+strings.Join(tfmmtValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tfmmtDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tfmmtMinSize, tfmmtMaxSize))
 	fs.IntVar(&repeat, "repeat", tfmmtDefaultRepeat, fmt.Sprintf("pattern `repeat` count across the tile (%d..%d)", tfmmtMinRepeat, tfmmtMaxRepeat))
@@ -112,11 +112,11 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfoammat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex foammat takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texfoammat requires -out <directory>")
+			return clikit.Usagef("gen tex foammat requires -o <directory>")
 		}
 		style, err := tfmmtParseStyle(styleStr)
 		if err != nil {

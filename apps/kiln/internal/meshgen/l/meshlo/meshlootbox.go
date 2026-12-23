@@ -73,7 +73,7 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mltbDefaultPreset, "lootbox `preset`: scifi, airdrop, weaponcase, legendary, cyber, or open")
 	fs.Float64Var(&scale, "scale", mltbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&openLid, "open", false, "hinge lid open at an angle revealing interior tray and loot")
@@ -84,11 +84,11 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlootbox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lootbox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlootbox needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lootbox needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -383,17 +383,17 @@ func mltbBuild(opts mltbOptions) (*scenemodel.Built, mltbReport, error) {
 		preset = mltbDefaultPreset
 	}
 	if !mltbValidPreset(preset) {
-		return nil, mltbReport{}, fmt.Errorf("meshlootbox: unsupported preset %q", opts.Preset)
+		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: unsupported preset %q", opts.Preset)
 	}
 	rarity := strings.ToLower(strings.TrimSpace(opts.Rarity))
 	if rarity == "" {
 		rarity = mltbDefaultRarity
 	}
 	if !mltbValidRarity(rarity) {
-		return nil, mltbReport{}, fmt.Errorf("meshlootbox: unsupported rarity %q", opts.Rarity)
+		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: unsupported rarity %q", opts.Rarity)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mltbReport{}, fmt.Errorf("meshlootbox: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	openLid := opts.Open || preset == "open"
 
@@ -511,7 +511,7 @@ func mltbBuild(opts mltbOptions) (*scenemodel.Built, mltbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lootbox")
 	if err := root.AddChild(node); err != nil {
-		return nil, mltbReport{}, fmt.Errorf("meshlootbox: build scene graph: %w", err)
+		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -579,7 +579,7 @@ func mltbBuild(opts mltbOptions) (*scenemodel.Built, mltbReport, error) {
 
 func mltbWriteGLB(outPath string, opts mltbOptions) (mltbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mltbReport{}, errors.New("meshlootbox: output path is required")
+		return mltbReport{}, errors.New("gen mesh lootbox: output path is required")
 	}
 	built, rep, err := mltbBuild(opts)
 	if err != nil {
@@ -587,13 +587,13 @@ func mltbWriteGLB(outPath string, opts mltbOptions) (mltbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mltbReport{}, fmt.Errorf("meshlootbox: export glb: %w", err)
+		return mltbReport{}, fmt.Errorf("gen mesh lootbox: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mltbReport{}, fmt.Errorf("meshlootbox: mkdir: %w", err)
+		return mltbReport{}, fmt.Errorf("gen mesh lootbox: mkdir: %w", err)
 	}
 	if err := mltbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mltbReport{}, fmt.Errorf("meshlootbox: write %s: %w", outPath, err)
+		return mltbReport{}, fmt.Errorf("gen mesh lootbox: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

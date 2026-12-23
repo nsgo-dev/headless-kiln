@@ -52,11 +52,11 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshgrave takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grave takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrave needs -o <output.glb>")
+			return clikit.Usagef("gen mesh grave needs -o <output.glb>")
 		}
 
 		style, err := authorcore.ParseMeshGraveStyle(styleStr)

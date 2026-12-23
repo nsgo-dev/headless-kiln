@@ -94,7 +94,7 @@ func mhlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "polearm `preset`: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", defaults.Length, "total polearm `length` in meters (> 0)")
@@ -106,11 +106,11 @@ func mhlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhalberd takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh halberd takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhalberd needs -out <output.glb>")
+			return clikit.Usagef("gen mesh halberd needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -568,19 +568,19 @@ func mhlbBuildHalberd(opts mhlbOptions) (*scenemodel.Built, mhlbReport, error) {
 	switch preset {
 	case "swiss", "poleaxe", "bardiche", "glaive", "guandao", "ceremonial":
 	default:
-		return nil, mhlbReport{}, fmt.Errorf("meshhalberd: unsupported preset %q", opts.Preset)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: unsupported preset %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	switch finish {
 	case "steel", "darkiron", "gilded", "weathered":
 	default:
-		return nil, mhlbReport{}, fmt.Errorf("meshhalberd: unsupported finish %q", opts.Finish)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: unsupported finish %q", opts.Finish)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mhlbReport{}, fmt.Errorf("meshhalberd: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length <= 0 {
-		return nil, mhlbReport{}, fmt.Errorf("meshhalberd: length must be finite and > 0, got %v", opts.Length)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: length must be finite and > 0, got %v", opts.Length)
 	}
 
 	rng := mhlbNewRNG(opts.Seed)
@@ -696,7 +696,7 @@ func mhlbBuildHalberd(opts mhlbOptions) (*scenemodel.Built, mhlbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("halberd")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhlbReport{}, fmt.Errorf("meshhalberd: build scene graph: %w", err)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1435,7 +1435,7 @@ func mhlbCleanVec3(v [3]float64) [3]float64 {
 
 func mhlbWriteGLB(outPath string, opts mhlbOptions) (mhlbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhlbReport{}, errors.New("meshhalberd: output path is required")
+		return mhlbReport{}, errors.New("gen mesh halberd: output path is required")
 	}
 
 	built, rep, err := mhlbBuildHalberd(opts)
@@ -1445,15 +1445,15 @@ func mhlbWriteGLB(outPath string, opts mhlbOptions) (mhlbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhlbReport{}, fmt.Errorf("meshhalberd: export glb: %w", err)
+		return mhlbReport{}, fmt.Errorf("gen mesh halberd: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mhlbReport{}, fmt.Errorf("meshhalberd: mkdir: %w", err)
+		return mhlbReport{}, fmt.Errorf("gen mesh halberd: mkdir: %w", err)
 	}
 	if err := mhlbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhlbReport{}, fmt.Errorf("meshhalberd: write %s: %w", outPath, err)
+		return mhlbReport{}, fmt.Errorf("gen mesh halberd: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

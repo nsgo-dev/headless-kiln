@@ -76,10 +76,10 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshdrone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh drone takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("meshdrone needs -o <out.glb>")
+			return clikit.Usagef("gen mesh drone needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -108,7 +108,7 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		rep, err := authormeshfiretruck.WriteMeshDroneGLB(out, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshdrone:") {
+			if strings.HasPrefix(err.Error(), "gen mesh drone:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

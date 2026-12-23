@@ -220,9 +220,9 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 		"-color", "royal",
 		"-seed", "11",
 		"-json",
-		"-out", outRoyal,
+		"-o", outRoyal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshthrone royal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh throne royal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mthrResult
@@ -242,9 +242,9 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "throne",
 		"-preset", "baroque",
-		"-out", outBaroque,
+		"-o", outBaroque,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshthrone baroque exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh throne baroque exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBaroque) || !strings.Contains(stdout.String(), "preset=baroque") || !strings.Contains(stdout.String(), "canopy=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -257,11 +257,11 @@ func TestMeshThroneCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "throne"},
-		{"gen", "mesh", "throne", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "throne", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "throne", "-color", "magenta", "-out", outPath},
-		{"gen", "mesh", "throne", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "throne", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "throne", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "throne", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "throne", "-color", "magenta", "-o", outPath},
+		{"gen", "mesh", "throne", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "throne", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

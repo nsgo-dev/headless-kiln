@@ -196,9 +196,9 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 		"-color", "orange",
 		"-seed", "99",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbathyscaphe json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bathyscaphe json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbthResult
@@ -233,9 +233,9 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "bathyscaphe",
 		"-preset", "scifi",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbathyscaphe scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bathyscaphe scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -248,12 +248,12 @@ func TestMeshBathyscapheCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "bathyscaphe"},
-		{"gen", "mesh", "bathyscaphe", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "bathyscaphe", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "bathyscaphe", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "bathyscaphe", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "bathyscaphe", "-scale", "101", "-out", outPath},
-		{"gen", "mesh", "bathyscaphe", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "101", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

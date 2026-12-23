@@ -96,11 +96,11 @@ func mmgmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmagicmirror takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh magicmirror takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmagicmirror needs -o <output.glb>")
+			return clikit.Usagef("gen mesh magicmirror needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -345,7 +345,7 @@ func mmgmBuild(opts mmgmOptions) (*scenemodel.Built, mmgmReport, error) {
 	case "tabletop":
 		mmgmBuildTabletop(opts, rng, b)
 	default:
-		return nil, mmgmReport{}, fmt.Errorf("meshmagicmirror: unsupported style %q", opts.Style)
+		return nil, mmgmReport{}, fmt.Errorf("gen mesh magicmirror: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mmgmStyleDefaults(opts.Style)
@@ -408,7 +408,7 @@ func mmgmBuild(opts mmgmOptions) (*scenemodel.Built, mmgmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("magic_mirror")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmgmReport{}, fmt.Errorf("meshmagicmirror: build scene graph: %w", err)
+		return nil, mmgmReport{}, fmt.Errorf("gen mesh magicmirror: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -481,10 +481,10 @@ func mmgmWriteGLB(outPath string, opts mmgmOptions) (mmgmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmgmReport{}, fmt.Errorf("meshmagicmirror: export glb: %w", err)
+		return mmgmReport{}, fmt.Errorf("gen mesh magicmirror: export glb: %w", err)
 	}
 	if err := mmgmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmgmReport{}, fmt.Errorf("meshmagicmirror: write %s: %w", outPath, err)
+		return mmgmReport{}, fmt.Errorf("gen mesh magicmirror: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -76,7 +76,7 @@ func mmdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmdkDefaultPreset, "medkit `preset`: classic, military, scifi, open, aed, or wallstation")
 	fs.Float64Var(&scale, "scale", mmdkDefaultScale, "uniform `scale` factor (0.1..20.0)")
 	fs.BoolVar(&openLid, "open", false, "open lid or cabinet door with interior medical supplies (defaults true for -preset open)")
@@ -87,11 +87,11 @@ func mmdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmedkit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh medkit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmedkit needs -out <output.glb>")
+			return clikit.Usagef("gen mesh medkit needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1308,7 +1308,7 @@ func mmdkBuildScene(opts mmdkOptions) (*scenemodel.Built, mmdkReport, error) {
 	case "wallstation":
 		mmdkBuildWallStation(ms, opts, rng)
 	default:
-		return nil, mmdkReport{}, fmt.Errorf("meshmedkit: unsupported preset %q", opts.Preset)
+		return nil, mmdkReport{}, fmt.Errorf("gen mesh medkit: unsupported preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -1430,7 +1430,7 @@ func mmdkBuildScene(opts mmdkOptions) (*scenemodel.Built, mmdkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("medkit")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmdkReport{}, fmt.Errorf("meshmedkit: build scene graph: %w", err)
+		return nil, mmdkReport{}, fmt.Errorf("gen mesh medkit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1509,7 +1509,7 @@ func mmdkCleanVec3(v [3]float64) [3]float64 {
 
 func mmdkWriteGLB(outPath string, opts mmdkOptions) (mmdkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmdkReport{}, errors.New("meshmedkit: output path is required")
+		return mmdkReport{}, errors.New("gen mesh medkit: output path is required")
 	}
 
 	built, rep, err := mmdkBuildScene(opts)
@@ -1519,14 +1519,14 @@ func mmdkWriteGLB(outPath string, opts mmdkOptions) (mmdkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmdkReport{}, fmt.Errorf("meshmedkit: export glb: %w", err)
+		return mmdkReport{}, fmt.Errorf("gen mesh medkit: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmdkReport{}, fmt.Errorf("meshmedkit: mkdir: %w", err)
+		return mmdkReport{}, fmt.Errorf("gen mesh medkit: mkdir: %w", err)
 	}
 	if err := mmdkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmdkReport{}, fmt.Errorf("meshmedkit: write %s: %w", outPath, err)
+		return mmdkReport{}, fmt.Errorf("gen mesh medkit: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

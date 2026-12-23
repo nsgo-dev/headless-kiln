@@ -81,11 +81,11 @@ func moutpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshoutpost takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh outpost takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshoutpost needs -o <output.glb>")
+			return clikit.Usagef("gen mesh outpost needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -138,7 +138,7 @@ func moutpNormalizeOptions(opts moutpOptions) (moutpOptions, error) {
 	switch opts.Style {
 	case "scifi", "military", "arctic":
 	default:
-		return moutpOptions{}, fmt.Errorf("meshoutpost: unsupported style %q", opts.Style)
+		return moutpOptions{}, fmt.Errorf("gen mesh outpost: unsupported style %q", opts.Style)
 	}
 	if opts.Width == 0 {
 		opts.Width = moutpDefaultWidth
@@ -150,13 +150,13 @@ func moutpNormalizeOptions(opts moutpOptions) (moutpOptions, error) {
 		opts.Height = moutpDefaultHeight
 	}
 	if !moutpIsFinite(opts.Width) || opts.Width <= 0 {
-		return moutpOptions{}, fmt.Errorf("meshoutpost: width must be finite and > 0, got %v", opts.Width)
+		return moutpOptions{}, fmt.Errorf("gen mesh outpost: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !moutpIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return moutpOptions{}, fmt.Errorf("meshoutpost: depth must be finite and > 0, got %v", opts.Depth)
+		return moutpOptions{}, fmt.Errorf("gen mesh outpost: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !moutpIsFinite(opts.Height) || opts.Height <= 0 {
-		return moutpOptions{}, fmt.Errorf("meshoutpost: height must be finite and > 0, got %v", opts.Height)
+		return moutpOptions{}, fmt.Errorf("gen mesh outpost: height must be finite and > 0, got %v", opts.Height)
 	}
 	return opts, nil
 }
@@ -437,14 +437,14 @@ func moutpBuild(opts moutpOptions) (*scenemodel.Built, moutpReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, moutpReport{}, fmt.Errorf("meshoutpost: style %q produced no geometry", cfg.Style)
+		return nil, moutpReport{}, fmt.Errorf("gen mesh outpost: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "outpost_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, moutpReport{}, fmt.Errorf("meshoutpost: build scene graph: %w", err)
+		return nil, moutpReport{}, fmt.Errorf("gen mesh outpost: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -477,7 +477,7 @@ func moutpBuild(opts moutpOptions) (*scenemodel.Built, moutpReport, error) {
 
 func moutpWriteGLB(outPath string, opts moutpOptions) (moutpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return moutpReport{}, errors.New("meshoutpost: output path is required")
+		return moutpReport{}, errors.New("gen mesh outpost: output path is required")
 	}
 
 	built, rep, err := moutpBuild(opts)
@@ -487,14 +487,14 @@ func moutpWriteGLB(outPath string, opts moutpOptions) (moutpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return moutpReport{}, fmt.Errorf("meshoutpost: export glb: %w", err)
+		return moutpReport{}, fmt.Errorf("gen mesh outpost: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return moutpReport{}, fmt.Errorf("meshoutpost: create output directory: %w", err)
+		return moutpReport{}, fmt.Errorf("gen mesh outpost: create output directory: %w", err)
 	}
 	if err := moutpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return moutpReport{}, fmt.Errorf("meshoutpost: write %s: %w", outPath, err)
+		return moutpReport{}, fmt.Errorf("gen mesh outpost: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -28,7 +28,7 @@ func TestMeshVanityAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshvanity %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh vanity %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var doc mvntyResult

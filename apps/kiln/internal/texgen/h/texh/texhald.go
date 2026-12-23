@@ -40,7 +40,7 @@ func thldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&level, "level", 8, "Hald CLUT `level` in [2..16] for hald layout (produces level^3 x level^3, e.g. 8 -> 512x512)")
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` for apply mode")
 	fs.StringVar(&lutPath, "lut", "", "3D LUT strip or Hald CLUT PNG `file` for apply mode")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.Float64Var(&strength, "strength", 1.0, "color-grading blend `strength` in [0..1] for apply mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -49,7 +49,7 @@ func thldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texhald takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texhald requires -out <output.png>")
+			return clikit.Usagef("texhald requires -o <output.png>")
 		}
 
 		mode, err := mediatexheight2normal.ParseTexHaldMode(modeStr)

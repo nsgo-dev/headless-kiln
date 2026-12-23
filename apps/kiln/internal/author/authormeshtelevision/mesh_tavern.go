@@ -164,7 +164,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 	switch preset {
 	case "medieval", "nordic", "saloon", "pirate", "izakaya":
 	default:
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: unsupported preset %q (want medieval, nordic, saloon, pirate, or izakaya)", opts.Preset)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: unsupported preset %q (want medieval, nordic, saloon, pirate, or izakaya)", opts.Preset)
 	}
 
 	defLen, defWid, defHgt, defStories, defPitch := MeshTavernPresetDefaults(preset)
@@ -174,7 +174,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		length = defLen
 	}
 	if !mtvnIsFinite(length) || length < mtvnMinLength || length > mtvnMaxLength {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: length must be in [%.1f, %.1f], got %v", mtvnMinLength, mtvnMaxLength, opts.Length)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: length must be in [%.1f, %.1f], got %v", mtvnMinLength, mtvnMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -182,7 +182,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		width = defWid
 	}
 	if !mtvnIsFinite(width) || width < mtvnMinWidth || width > mtvnMaxWidth {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: width must be in [%.1f, %.1f], got %v", mtvnMinWidth, mtvnMaxWidth, opts.Width)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: width must be in [%.1f, %.1f], got %v", mtvnMinWidth, mtvnMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
@@ -190,7 +190,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		height = defHgt
 	}
 	if !mtvnIsFinite(height) || height < mtvnMinHeight || height > mtvnMaxHeight {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: height must be in [%.1f, %.1f], got %v", mtvnMinHeight, mtvnMaxHeight, opts.Height)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: height must be in [%.1f, %.1f], got %v", mtvnMinHeight, mtvnMaxHeight, opts.Height)
 	}
 
 	stories := opts.Stories
@@ -198,7 +198,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		stories = defStories
 	}
 	if stories < mtvnMinStories || stories > mtvnMaxStories {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: stories must be in [%d, %d], got %d", mtvnMinStories, mtvnMaxStories, opts.Stories)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: stories must be in [%d, %d], got %d", mtvnMinStories, mtvnMaxStories, opts.Stories)
 	}
 
 	roofPitch := opts.RoofPitch
@@ -206,7 +206,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		roofPitch = defPitch
 	}
 	if !mtvnIsFinite(roofPitch) || roofPitch < mtvnMinRoofPitch || roofPitch > mtvnMaxRoofPitch {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: roof-pitch must be in [%.1f, %.1f], got %v", mtvnMinRoofPitch, mtvnMaxRoofPitch, opts.RoofPitch)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: roof-pitch must be in [%.1f, %.1f], got %v", mtvnMinRoofPitch, mtvnMaxRoofPitch, opts.RoofPitch)
 	}
 
 	segments := opts.Segments
@@ -214,7 +214,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		segments = mtvnDefaultSegments
 	}
 	if segments < mtvnMinSegments || segments > mtvnMaxSegments {
-		return mtvnNormalizedOpts{}, fmt.Errorf("meshtavern: segments must be in [%d, %d], got %d", mtvnMinSegments, mtvnMaxSegments, opts.Segments)
+		return mtvnNormalizedOpts{}, fmt.Errorf("gen mesh tavern: segments must be in [%d, %d], got %d", mtvnMinSegments, mtvnMaxSegments, opts.Segments)
 	}
 
 	defWall, defStone, defTimber, defRoof, defGlass, defGlow, defIron := mtvnPresetDefaultColors(preset)
@@ -226,7 +226,7 @@ func mtvnNormalizeOptions(opts MeshTavernOptions) (mtvnNormalizedOpts, error) {
 		}
 		c, err := mtvnParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshtavern: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh tavern: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -413,7 +413,7 @@ func BuildMeshTavern(opts MeshTavernOptions) (*scenemodel.Built, MeshTavernRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tavern")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTavernReport{}, fmt.Errorf("meshtavern: build scene graph: %w", err)
+		return nil, MeshTavernReport{}, fmt.Errorf("gen mesh tavern: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +486,7 @@ func BuildMeshTavern(opts MeshTavernOptions) (*scenemodel.Built, MeshTavernRepor
 // WriteMeshTavernGLB generates a procedural tavern building and writes it atomically to outPath.
 func WriteMeshTavernGLB(outPath string, opts MeshTavernOptions) (MeshTavernReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTavernReport{}, errors.New("meshtavern: output path is required")
+		return MeshTavernReport{}, errors.New("gen mesh tavern: output path is required")
 	}
 
 	built, rep, err := BuildMeshTavern(opts)
@@ -496,14 +496,14 @@ func WriteMeshTavernGLB(outPath string, opts MeshTavernOptions) (MeshTavernRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTavernReport{}, fmt.Errorf("meshtavern: export glb: %w", err)
+		return MeshTavernReport{}, fmt.Errorf("gen mesh tavern: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTavernReport{}, fmt.Errorf("meshtavern: mkdir: %w", err)
+		return MeshTavernReport{}, fmt.Errorf("gen mesh tavern: mkdir: %w", err)
 	}
 	if err := mtvnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTavernReport{}, fmt.Errorf("meshtavern: write %s: %w", outPath, err)
+		return MeshTavernReport{}, fmt.Errorf("gen mesh tavern: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

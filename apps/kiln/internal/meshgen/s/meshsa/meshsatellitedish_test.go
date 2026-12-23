@@ -34,7 +34,7 @@ func TestMeshSatelliteDishAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "satellitedish",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", tc.name,
 				"-elevation", "52",
 				"-azimuth", "135",
@@ -93,7 +93,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "satellitedish",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", "telescope",
 				"-finish", fin,
 				"-scale", "0.5",
@@ -123,7 +123,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "satellitedish",
-		"-out", outPlain,
+		"-o", outPlain,
 		"-preset", "military",
 		"-elevation", "30",
 		"-azimuth", "90",
@@ -270,15 +270,15 @@ func TestMeshSatelliteDishUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "satellitedish"},
-		{"gen", "mesh", "satellitedish", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-preset", "unknown"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-scale", "0"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-scale", "-1.5"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-elevation", "10"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-elevation", "90"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-azimuth", "-5"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-azimuth", "365"},
-		{"gen", "mesh", "satellitedish", "-out", outPath, "-finish", "chrome"},
+		{"gen", "mesh", "satellitedish", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "0"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "-1.5"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-elevation", "10"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-elevation", "90"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-azimuth", "-5"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-azimuth", "365"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-finish", "chrome"},
 	}
 
 	for _, args := range cases {

@@ -103,11 +103,11 @@ func mcpchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcampchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh campchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcampchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh campchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -207,16 +207,16 @@ func mcpchBuild(opts mcpchOptions) (*scenemodel.Built, mcpchReport, error) {
 	switch style {
 	case "folding", "director", "adirondack":
 	default:
-		return nil, mcpchReport{}, fmt.Errorf("meshcampchair: unknown style %q", opts.Style)
+		return nil, mcpchReport{}, fmt.Errorf("gen mesh campchair: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mcpchReport{}, errors.New("meshcampchair: width must be finite and >= 0")
+		return nil, mcpchReport{}, errors.New("gen mesh campchair: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mcpchReport{}, errors.New("meshcampchair: depth must be finite and >= 0")
+		return nil, mcpchReport{}, errors.New("gen mesh campchair: depth must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mcpchReport{}, errors.New("meshcampchair: height must be finite and >= 0")
+		return nil, mcpchReport{}, errors.New("gen mesh campchair: height must be finite and >= 0")
 	}
 
 	rng := mcpchNewRNG(opts.Seed)
@@ -401,7 +401,7 @@ func mcpchBuild(opts mcpchOptions) (*scenemodel.Built, mcpchReport, error) {
 	nodeName := "campchair_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcpchReport{}, fmt.Errorf("meshcampchair: build scene graph: %w", err)
+		return nil, mcpchReport{}, fmt.Errorf("gen mesh campchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -529,14 +529,14 @@ func mcpchWriteGLB(outPath string, opts mcpchOptions) (mcpchReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcpchReport{}, fmt.Errorf("meshcampchair: export glb: %w", err)
+		return mcpchReport{}, fmt.Errorf("gen mesh campchair: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcpchReport{}, fmt.Errorf("meshcampchair: mkdir: %w", err)
+		return mcpchReport{}, fmt.Errorf("gen mesh campchair: mkdir: %w", err)
 	}
 	if err := mcpchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcpchReport{}, fmt.Errorf("meshcampchair: write %s: %w", outPath, err)
+		return mcpchReport{}, fmt.Errorf("gen mesh campchair: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

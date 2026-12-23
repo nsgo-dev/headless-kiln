@@ -38,7 +38,7 @@ func TestMeshRootCellarAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshrootcellar %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh rootcellar %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrclResult
@@ -184,7 +184,7 @@ func TestMeshRootCellarDimensionsTogglesAndDeterminism(t *testing.T) {
 		t.Fatalf("read det2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshrootcellar output is not deterministic for same seed")
+		t.Fatalf("gen mesh rootcellar output is not deterministic for same seed")
 	}
 
 	// Toggle off lantern & props + custom dimensions

@@ -78,7 +78,7 @@ func mshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mshgDefaultPreset, "shotgun `preset`: pump, double, sawedoff, tactical, drum, or scifi")
 	fs.Float64Var(&scale, "scale", mshgDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&shells, "shells", mshgDefaultShells, "number of loose 12-gauge `shells` beside the shotgun (0..12)")
@@ -90,11 +90,11 @@ func mshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshotgun takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shotgun takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshotgun needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shotgun needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1176,7 +1176,7 @@ func mshgBuild(opts mshgOptions) (*scenemodel.Built, mshgReport, error) {
 	case "scifi":
 		mshgBuildSciFi(mats, opts)
 	default:
-		return nil, mshgReport{}, fmt.Errorf("meshshotgun: unknown preset %q", opts.preset)
+		return nil, mshgReport{}, fmt.Errorf("gen mesh shotgun: unknown preset %q", opts.preset)
 	}
 
 	// Ground the shotgun itself cleanly on Y=0 before placing loose shells on Y=0.
@@ -1284,7 +1284,7 @@ func mshgBuild(opts mshgOptions) (*scenemodel.Built, mshgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shotgun")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshgReport{}, fmt.Errorf("meshshotgun: build scene graph: %w", err)
+		return nil, mshgReport{}, fmt.Errorf("gen mesh shotgun: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1363,7 +1363,7 @@ func mshgCleanVec3(v [3]float64) [3]float64 {
 
 func mshgWriteGLB(outPath string, opts mshgOptions) (mshgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshgReport{}, errors.New("meshshotgun: output path is required")
+		return mshgReport{}, errors.New("gen mesh shotgun: output path is required")
 	}
 
 	built, rep, err := mshgBuild(opts)
@@ -1373,14 +1373,14 @@ func mshgWriteGLB(outPath string, opts mshgOptions) (mshgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshgReport{}, fmt.Errorf("meshshotgun: export glb: %w", err)
+		return mshgReport{}, fmt.Errorf("gen mesh shotgun: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshgReport{}, fmt.Errorf("meshshotgun: mkdir: %w", err)
+		return mshgReport{}, fmt.Errorf("gen mesh shotgun: mkdir: %w", err)
 	}
 	if err := mshgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshgReport{}, fmt.Errorf("meshshotgun: write %s: %w", outPath, err)
+		return mshgReport{}, fmt.Errorf("gen mesh shotgun: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

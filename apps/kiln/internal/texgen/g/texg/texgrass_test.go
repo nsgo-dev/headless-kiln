@@ -28,7 +28,7 @@ func TestTexGrassCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgrass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex grass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tgrsResult
@@ -68,7 +68,7 @@ func TestTexGrassCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgrass text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex grass text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=moss") ||
 		!strings.Contains(stdout.String(), "preset=forest-deep") || !strings.Contains(stdout.String(), "heightmap=true") {

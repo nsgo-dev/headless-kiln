@@ -30,7 +30,7 @@ func TestMeshMedCabinetAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshmedcabinet %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh medcabinet %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var doc mmdcbResult

@@ -76,7 +76,7 @@ func ParseTexFeltPreset(raw string) (TexFeltPreset, error) {
 	case TexFeltBaize, TexFeltAcoustic, TexFeltYurt, TexFeltCraft, TexFeltHat:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfelt preset %q (want %s)", raw, strings.Join(ListTexFeltPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex felt preset %q (want %s)", raw, strings.Join(ListTexFeltPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexFeltMode(raw string) (TexFeltMode, error) {
 	case TexFeltAlbedo, TexFeltNormal, TexFeltRoughness, TexFeltHeight, TexFeltAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfelt mode %q (want %s)", raw, strings.Join(ListTexFeltModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex felt mode %q (want %s)", raw, strings.Join(ListTexFeltModes(), ", "))
 	}
 }
 

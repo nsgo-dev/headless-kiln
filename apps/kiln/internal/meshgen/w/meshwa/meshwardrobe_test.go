@@ -40,7 +40,7 @@ func TestMeshWardrobeAllStylesAndGeometryValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshwardrobe %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh wardrobe %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwdrbResult
@@ -208,7 +208,7 @@ func TestMeshWardrobeDeterminism(t *testing.T) {
 			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshwardrobe failed: code=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh wardrobe failed: code=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=victorian") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())

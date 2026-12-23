@@ -107,7 +107,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for synthesized PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", thlgrDefaultStyle, "holographic grid `style` (tactical, cyber, alien)")
 	fs.IntVar(&size, "size", thlgrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", thlgrMinSize, thlgrMaxSize))
 	fs.IntVar(&repeat, "repeat", thlgrDefaultRepeat, fmt.Sprintf("grid pattern `repeat` count per tile (%d..%d)", thlgrMinRepeat, thlgrMaxRepeat))
@@ -118,11 +118,11 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhologrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex hologrid takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texhologrid requires -out <directory>")
+			return clikit.Usagef("gen tex hologrid requires -o <directory>")
 		}
 		style, err := thlgrParseStyle(styleStr)
 		if err != nil {

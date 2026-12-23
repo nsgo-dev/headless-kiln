@@ -37,7 +37,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texroofing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex roofing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trfgResult
@@ -85,7 +85,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 		"-mode", "height",
 		"-o", outShake,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texroofing text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex roofing text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outShake) || !strings.Contains(stdout.String(), "style=shake") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

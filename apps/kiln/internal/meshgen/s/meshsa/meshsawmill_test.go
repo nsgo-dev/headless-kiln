@@ -22,7 +22,7 @@ func TestMeshSawmillAllPresetsJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "sawmill",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", preset,
 				"-logs", "4",
 				"-planks=true",
@@ -31,7 +31,7 @@ func TestMeshSawmillAllPresetsJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsawmill %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh sawmill %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mswmResult
@@ -81,7 +81,7 @@ func TestMeshSawmillFinishesAndFlags(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "sawmill",
-			"-out", outPath,
+			"-o", outPath,
 			"-preset", "frontier",
 			"-finish", fin,
 			"-logs", "2",
@@ -150,8 +150,8 @@ func TestMeshSawmillDeterminismAndValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "sawmill", "-out", outA, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
-	argsB := []string{"gen", "mesh", "sawmill", "-out", outB, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsA := []string{"gen", "mesh", "sawmill", "-o", outA, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "sawmill", "-o", outB, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
 
 	var outBufA, errBufA, outBufB, errBufB bytes.Buffer
 	if code := Run(argsA, nil, &outBufA, &errBufA); code != ExitOK {
@@ -221,13 +221,13 @@ func TestMeshSawmillUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "sawmill"}},
-		{"extra_arg", []string{"gen", "mesh", "sawmill", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "sawmill", "-out", outPath, "-preset", "chainsaw"}},
-		{"bad_finish", []string{"gen", "mesh", "sawmill", "-out", outPath, "-finish", "chrome"}},
-		{"zero_scale", []string{"gen", "mesh", "sawmill", "-out", outPath, "-scale", "0"}},
-		{"neg_scale", []string{"gen", "mesh", "sawmill", "-out", outPath, "-scale", "-1"}},
-		{"logs_too_low", []string{"gen", "mesh", "sawmill", "-out", outPath, "-logs", "0"}},
-		{"logs_too_high", []string{"gen", "mesh", "sawmill", "-out", outPath, "-logs", "7"}},
+		{"extra_arg", []string{"gen", "mesh", "sawmill", "-o", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "sawmill", "-o", outPath, "-preset", "chainsaw"}},
+		{"bad_finish", []string{"gen", "mesh", "sawmill", "-o", outPath, "-finish", "chrome"}},
+		{"zero_scale", []string{"gen", "mesh", "sawmill", "-o", outPath, "-scale", "0"}},
+		{"neg_scale", []string{"gen", "mesh", "sawmill", "-o", outPath, "-scale", "-1"}},
+		{"logs_too_low", []string{"gen", "mesh", "sawmill", "-o", outPath, "-logs", "0"}},
+		{"logs_too_high", []string{"gen", "mesh", "sawmill", "-o", outPath, "-logs", "7"}},
 	}
 
 	for _, tc := range cases {

@@ -30,7 +30,7 @@ func TestMeshBeaconCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeacon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh beacon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbcnResult
@@ -77,7 +77,7 @@ func TestMeshBeaconCLIOperations(t *testing.T) {
 			"-active=" + tc.active,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbeacon %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh beacon %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style="+tc.style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", tc.style, stdout.String())

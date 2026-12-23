@@ -35,7 +35,7 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCliff,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwaterfall cliff exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh waterfall cliff exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwflResult
@@ -75,7 +75,7 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 		"-foam-amount", "0.6",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwaterfall arcane exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh waterfall arcane exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArcane) || !strings.Contains(stdout.String(), "preset=arcane") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

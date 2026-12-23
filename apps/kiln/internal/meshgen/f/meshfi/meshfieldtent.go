@@ -97,7 +97,7 @@ func mfldtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mfldtDefaultStyle, "field tent `style`: military, medical, or pavilion")
 	fs.Float64Var(&width, "width", 0, "overall footprint `width` in meters including guy-lines (0 uses style default; 1.8..24.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall footprint `depth` in meters including guy-lines (0 uses style default; 1.8..32.0)")
@@ -109,11 +109,11 @@ func mfldtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfieldtent takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fieldtent takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfieldtent needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fieldtent needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -316,7 +316,7 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 	switch style {
 	case "military", "medical", "pavilion":
 	default:
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: unsupported style %q", opts.Style)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: unsupported style %q", opts.Style)
 	}
 
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -326,7 +326,7 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 	switch material {
 	case "auto", "olive", "tan", "white", "crimson", "royal", "weathered":
 	default:
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: unsupported material %q", opts.Material)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: unsupported material %q", opts.Material)
 	}
 
 	defW, defD, defH := mfldtStyleDefaults(style)
@@ -343,13 +343,13 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 		h = defH
 	}
 	if !mfldtIsFinite(w) || w < mfldtMinWidth || w > mfldtMaxWidth {
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: width out of range: %v", w)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: width out of range: %v", w)
 	}
 	if !mfldtIsFinite(d) || d < mfldtMinDepth || d > mfldtMaxDepth {
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: depth out of range: %v", d)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: depth out of range: %v", d)
 	}
 	if !mfldtIsFinite(h) || h < mfldtMinHeight || h > mfldtMaxHeight {
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: height out of range: %v", h)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: height out of range: %v", h)
 	}
 
 	mats := &mfldtMaterials{
@@ -478,7 +478,7 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fieldtent")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfldtReport{}, fmt.Errorf("meshfieldtent: build scene graph: %w", err)
+		return nil, mfldtReport{}, fmt.Errorf("gen mesh fieldtent: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -547,7 +547,7 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 
 func mfldtWriteGLB(outPath string, opts mfldtOptions) (mfldtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfldtReport{}, errors.New("meshfieldtent: output path is required")
+		return mfldtReport{}, errors.New("gen mesh fieldtent: output path is required")
 	}
 	built, rep, err := mfldtBuild(opts)
 	if err != nil {
@@ -555,13 +555,13 @@ func mfldtWriteGLB(outPath string, opts mfldtOptions) (mfldtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfldtReport{}, fmt.Errorf("meshfieldtent: export glb: %w", err)
+		return mfldtReport{}, fmt.Errorf("gen mesh fieldtent: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfldtReport{}, fmt.Errorf("meshfieldtent: mkdir: %w", err)
+		return mfldtReport{}, fmt.Errorf("gen mesh fieldtent: mkdir: %w", err)
 	}
 	if err := mfldtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfldtReport{}, fmt.Errorf("meshfieldtent: write %s: %w", outPath, err)
+		return mfldtReport{}, fmt.Errorf("gen mesh fieldtent: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

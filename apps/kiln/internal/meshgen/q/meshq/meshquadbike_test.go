@@ -36,7 +36,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outUtility,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshquadbike utility exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh quadbike utility exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mqdbResult
@@ -74,7 +74,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 		"-racks=false",
 		"-o", outAmphib,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshquadbike amphibious exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh quadbike amphibious exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAmphib) ||
 		!strings.Contains(stdout.String(), "preset=amphibious") ||

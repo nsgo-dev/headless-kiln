@@ -25,7 +25,7 @@ func TestTexTerrazzoTileAllStylesAndFiles(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{
 			"gen", "tex", "terrazzotile",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", style,
 			"-size", "64",
 			"-repeat", "2",
@@ -114,7 +114,7 @@ func TestTexTerrazzoTileTextOutputAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{
 			"gen", "tex", "terrazzotile",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "modern",
 			"-size", "64",
 			"-repeat", "2",
@@ -158,9 +158,9 @@ func TestTexTerrazzoTileWearAndTintVariations(t *testing.T) {
 		return doc
 	}
 
-	clean := runJSON("-out", dirClean, "-style", "venetian", "-size", "64", "-wear", "0.0", "-seed", "7")
-	worn := runJSON("-out", dirWorn, "-style", "venetian", "-size", "64", "-wear", "0.9", "-seed", "7")
-	tinted := runJSON("-out", dirTinted, "-style", "venetian", "-size", "64", "-wear", "0.0", "-tint", "#204080", "-seed", "7")
+	clean := runJSON("-o", dirClean, "-style", "venetian", "-size", "64", "-wear", "0.0", "-seed", "7")
+	worn := runJSON("-o", dirWorn, "-style", "venetian", "-size", "64", "-wear", "0.9", "-seed", "7")
+	tinted := runJSON("-o", dirTinted, "-style", "venetian", "-size", "64", "-wear", "0.0", "-tint", "#204080", "-seed", "7")
 
 	if worn.MeanRoughness <= clean.MeanRoughness+0.05 {
 		t.Fatalf("expected worn roughness (%.4f) > clean roughness (%.4f) + 0.05", worn.MeanRoughness, clean.MeanRoughness)
@@ -207,16 +207,16 @@ func TestTexTerrazzoTileCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "terrazzotile"},
-		{"gen", "tex", "terrazzotile", "extra", "-out", dir},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-style", "unknown"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-size", "8"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-size", "8192"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-repeat", "0"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-repeat", "32"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-wear", "-0.1"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-wear", "1.5"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-tint", "not-hex"},
-		{"gen", "tex", "terrazzotile", "-out", dir, "-tint", "#12345"},
+		{"gen", "tex", "terrazzotile", "extra", "-o", dir},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-style", "unknown"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-size", "8"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-size", "8192"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-repeat", "0"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-repeat", "32"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-wear", "-0.1"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-wear", "1.5"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-tint", "not-hex"},
+		{"gen", "tex", "terrazzotile", "-o", dir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestTexColorGradeCLIOperations(t *testing.T) {
 	// Preset noir with -json produces monochrome output and preserves alpha.
 	noirOut := filepath.Join(dir, "noir.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcolorgrade", "-in", inPath, "-out", noirOut, "-preset", "noir", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texcolorgrade", "-in", inPath, "-o", noirOut, "-preset", "noir", "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcolorgrade noir exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tcgdResult
@@ -42,7 +42,7 @@ func TestTexColorGradeCLIOperations(t *testing.T) {
 	overrideOut := filepath.Join(dir, "noir_color.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texcolorgrade", "-in", inPath, "-out", overrideOut, "-preset", "noir", "-saturation", "1.0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texcolorgrade", "-in", inPath, "-o", overrideOut, "-preset", "noir", "-saturation", "1.0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcolorgrade override exit %d, stderr=%s", code, stderr.String())
 	}
 	var overDoc tcgdResult
@@ -60,7 +60,7 @@ func TestTexColorGradeCLIOperations(t *testing.T) {
 	args := []string{
 		"texcolorgrade",
 		"-in", inPath,
-		"-out", gradeOut,
+		"-o", gradeOut,
 		"-preset", "cinematic",
 		"-exposure", "0.4",
 		"-temperature", "0.2",
@@ -89,20 +89,20 @@ func TestTexColorGradeCLIUsageAndFailureErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texcolorgrade"},
 		{"texcolorgrade", "-in", inPath},
-		{"texcolorgrade", "-out", outPath},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "extra-arg"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-preset", "bogus"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-exposure", "10"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-temperature", "2"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-tint", "-2"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-lift", "0,0"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-lift", "2,0,0"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-gamma", "0,1,1"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-gamma", "a,b,c"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-gain", "-1,1,1"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-contrast", "5"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-saturation", "-0.5"},
-		{"texcolorgrade", "-in", inPath, "-out", outPath, "-vibrance", "1.5"},
+		{"texcolorgrade", "-o", outPath},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "extra-arg"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-preset", "bogus"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-exposure", "10"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-temperature", "2"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-tint", "-2"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-lift", "0,0"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-lift", "2,0,0"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-gamma", "0,1,1"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-gamma", "a,b,c"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-gain", "-1,1,1"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-contrast", "5"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-saturation", "-0.5"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-vibrance", "1.5"},
 	}
 
 	for _, args := range usageCases {
@@ -114,7 +114,7 @@ func TestTexColorGradeCLIUsageAndFailureErrors(t *testing.T) {
 
 	// Missing input file returns ExitFailed with valid -json error envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texcolorgrade", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texcolorgrade", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

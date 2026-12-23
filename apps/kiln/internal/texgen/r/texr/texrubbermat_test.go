@@ -37,7 +37,7 @@ func TestTexRubberMatCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "rubbermat",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -247,7 +247,7 @@ func TestTexRubberMatTintsAndOutputPathModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "rubbermat",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "ribbed",
 		"-size", "32",
 		"-repeat", "2",
@@ -272,7 +272,7 @@ func TestTexRubberMatTintsAndOutputPathModes(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "rubbermat",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "drainage",
 		"-size", "32",
 		"-repeat", "2",
@@ -296,16 +296,16 @@ func TestTexRubberMatCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "rubbermat", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "rubbermat", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "rubbermat", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "rubbermat", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "rubbermat", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "rubbermat", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "rubbermat", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "rubbermat", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "rubbermat", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "rubbermat", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "rubbermat", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "rubbermat", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "rubbermat", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "rubbermat", "-o", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "rubbermat", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "rubbermat", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "rubbermat", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "rubbermat", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "rubbermat", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "rubbermat", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "rubbermat", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

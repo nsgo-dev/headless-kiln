@@ -63,7 +63,7 @@ func ParseTexMagicMode(raw string) (TexMagicMode, error) {
 		TexMagicDuotone:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmagic mode %q (want %s)", raw, strings.Join(ListTexMagicModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex magic mode %q (want %s)", raw, strings.Join(ListTexMagicModes(), ", "))
 	}
 }
 

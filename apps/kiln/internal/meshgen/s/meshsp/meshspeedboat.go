@@ -108,11 +108,11 @@ func mspbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspeedboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh speedboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspeedboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh speedboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -197,7 +197,7 @@ func mspbtBuild(opts mspbtOptions) (*scenemodel.Built, mspbtReport, error) {
 	switch style {
 	case "runabout", "racer", "patrol":
 	default:
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: unsupported style %q", opts.Style)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defE := mspbtStyleDefaults(style)
@@ -215,16 +215,16 @@ func mspbtBuild(opts mspbtOptions) (*scenemodel.Built, mspbtReport, error) {
 		eng = defE
 	}
 	if !mspbtIsFinite(w) || w < mspbtMinWidth || w > mspbtMaxWidth {
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: width out of range: %v", w)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: width out of range: %v", w)
 	}
 	if !mspbtIsFinite(d) || d < mspbtMinDepth || d > mspbtMaxDepth {
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: depth out of range: %v", d)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: depth out of range: %v", d)
 	}
 	if !mspbtIsFinite(h) || h < mspbtMinHeight || h > mspbtMaxHeight {
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: height out of range: %v", h)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: height out of range: %v", h)
 	}
 	if eng < mspbtMinEngines || eng > mspbtMaxEngines {
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: engines out of range: %d", eng)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: engines out of range: %d", eng)
 	}
 
 	opts.Style = style
@@ -289,7 +289,7 @@ func mspbtBuild(opts mspbtOptions) (*scenemodel.Built, mspbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("speedboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspbtReport{}, fmt.Errorf("meshspeedboat: build scene graph: %w", err)
+		return nil, mspbtReport{}, fmt.Errorf("gen mesh speedboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -508,7 +508,7 @@ func mspbtMaterialDefs(style string, lit bool, mats *mspbtMaterials) []mspbtMatD
 
 func mspbtWriteGLB(outPath string, opts mspbtOptions) (mspbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspbtReport{}, errors.New("meshspeedboat: output path is required")
+		return mspbtReport{}, errors.New("gen mesh speedboat: output path is required")
 	}
 	built, rep, err := mspbtBuild(opts)
 	if err != nil {
@@ -516,13 +516,13 @@ func mspbtWriteGLB(outPath string, opts mspbtOptions) (mspbtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspbtReport{}, fmt.Errorf("meshspeedboat: export glb: %w", err)
+		return mspbtReport{}, fmt.Errorf("gen mesh speedboat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspbtReport{}, fmt.Errorf("meshspeedboat: mkdir: %w", err)
+		return mspbtReport{}, fmt.Errorf("gen mesh speedboat: mkdir: %w", err)
 	}
 	if err := mspbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspbtReport{}, fmt.Errorf("meshspeedboat: write %s: %w", outPath, err)
+		return mspbtReport{}, fmt.Errorf("gen mesh speedboat: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

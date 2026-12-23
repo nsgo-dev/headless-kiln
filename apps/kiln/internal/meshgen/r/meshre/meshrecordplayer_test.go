@@ -34,7 +34,7 @@ func TestMeshRecordPlayerAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "recordplayer",
 				"-preset", tc.name,
-				"-out", out,
+				"-o", out,
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
@@ -173,8 +173,8 @@ func TestMeshRecordPlayerDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outA}
-	argsB := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-o", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -206,13 +206,13 @@ func TestMeshRecordPlayerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "recordplayer"},
-		{"gen", "mesh", "recordplayer", "extra.glb", "-out", out},
-		{"gen", "mesh", "recordplayer", "-preset", "bogus", "-out", out},
-		{"gen", "mesh", "recordplayer", "-scale", "0", "-out", out},
-		{"gen", "mesh", "recordplayer", "-scale", "-1.5", "-out", out},
-		{"gen", "mesh", "recordplayer", "-records", "-1", "-out", out},
-		{"gen", "mesh", "recordplayer", "-records", "13", "-out", out},
-		{"gen", "mesh", "recordplayer", "-finish", "neon", "-out", out},
+		{"gen", "mesh", "recordplayer", "extra.glb", "-o", out},
+		{"gen", "mesh", "recordplayer", "-preset", "bogus", "-o", out},
+		{"gen", "mesh", "recordplayer", "-scale", "0", "-o", out},
+		{"gen", "mesh", "recordplayer", "-scale", "-1.5", "-o", out},
+		{"gen", "mesh", "recordplayer", "-records", "-1", "-o", out},
+		{"gen", "mesh", "recordplayer", "-records", "13", "-o", out},
+		{"gen", "mesh", "recordplayer", "-finish", "neon", "-o", out},
 	}
 
 	for _, args := range cases {

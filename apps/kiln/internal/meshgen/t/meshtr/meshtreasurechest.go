@@ -90,11 +90,11 @@ func mtrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtreasurechest takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh treasurechest takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtreasurechest needs -o <output.glb>")
+			return clikit.Usagef("gen mesh treasurechest needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -442,7 +442,7 @@ func mtrchHexEmissive(r, g, b uint8, strength float32) math3d.Vec3 {
 
 func mtrchBuild(opts mtrchOptions) (*scenemodel.Built, mtrchReport, error) {
 	if !mtrchValidStyle(opts.Style) {
-		return nil, mtrchReport{}, fmt.Errorf("meshtreasurechest: unsupported style %q", opts.Style)
+		return nil, mtrchReport{}, fmt.Errorf("gen mesh treasurechest: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mtrchDefaultDims(opts.Style)
@@ -508,7 +508,7 @@ func mtrchBuild(opts mtrchOptions) (*scenemodel.Built, mtrchReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mtrchReport{}, errors.New("meshtreasurechest: generated empty mesh")
+		return nil, mtrchReport{}, errors.New("gen mesh treasurechest: generated empty mesh")
 	}
 	for _, sub := range mats.all() {
 		for i := range sub.positions {
@@ -542,7 +542,7 @@ func mtrchBuild(opts mtrchOptions) (*scenemodel.Built, mtrchReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrchReport{}, fmt.Errorf("meshtreasurechest: build scene graph: %w", err)
+		return nil, mtrchReport{}, fmt.Errorf("gen mesh treasurechest: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -2031,7 +2031,7 @@ func mtrchCleanVec3(v [3]float64) [3]float64 {
 
 func mtrchWriteGLB(outPath string, opts mtrchOptions) (mtrchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrchReport{}, errors.New("meshtreasurechest: output path is required")
+		return mtrchReport{}, errors.New("gen mesh treasurechest: output path is required")
 	}
 
 	built, rep, err := mtrchBuild(opts)
@@ -2041,14 +2041,14 @@ func mtrchWriteGLB(outPath string, opts mtrchOptions) (mtrchReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrchReport{}, fmt.Errorf("meshtreasurechest: export glb: %w", err)
+		return mtrchReport{}, fmt.Errorf("gen mesh treasurechest: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrchReport{}, fmt.Errorf("meshtreasurechest: mkdir: %w", err)
+		return mtrchReport{}, fmt.Errorf("gen mesh treasurechest: mkdir: %w", err)
 	}
 	if err := mtrchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrchReport{}, fmt.Errorf("meshtreasurechest: write %s: %w", outPath, err)
+		return mtrchReport{}, fmt.Errorf("gen mesh treasurechest: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

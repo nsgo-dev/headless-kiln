@@ -109,11 +109,11 @@ func mgfckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrandfatherclock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grandfatherclock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrandfatherclock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh grandfatherclock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -380,7 +380,7 @@ func mgfckBuild(opts mgfckOptions) (*scenemodel.Built, mgfckReport, error) {
 		style = mgfckStyleColonial
 	}
 	if !mgfckValidStyle(style) {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: unsupported style %q", opts.style)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: unsupported style %q", opts.style)
 	}
 	if opts.width == 0 {
 		opts.width = mgfckDefaultWidth
@@ -392,22 +392,22 @@ func mgfckBuild(opts mgfckOptions) (*scenemodel.Built, mgfckReport, error) {
 		opts.height = mgfckDefaultHeight
 	}
 	if err := mgfckValidateFloat("width", opts.width, mgfckMinWidth, mgfckMaxWidth); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 	if err := mgfckValidateFloat("depth", opts.depth, mgfckMinDepth, mgfckMaxDepth); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 	if err := mgfckValidateFloat("height", opts.height, mgfckMinHeight, mgfckMaxHeight); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 	if err := mgfckValidateFloat("hour", opts.hour, 0, 12); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 	if err := mgfckValidateFloat("minute", opts.minute, 0, 60); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 	if err := mgfckValidateFloat("swing", opts.swing, -1, 1); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: %w", err)
 	}
 
 	opts.style = style
@@ -445,7 +445,7 @@ func mgfckBuild(opts mgfckOptions) (*scenemodel.Built, mgfckReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mgfckReport{}, errors.New("meshgrandfatherclock: generated empty mesh")
+		return nil, mgfckReport{}, errors.New("gen mesh grandfatherclock: generated empty mesh")
 	}
 	shiftF := float32(-minY)
 	for _, sm := range allSubs {
@@ -585,7 +585,7 @@ func mgfckBuild(opts mgfckOptions) (*scenemodel.Built, mgfckReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgfckReport{}, fmt.Errorf("meshgrandfatherclock: build scene graph: %w", err)
+		return nil, mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -652,7 +652,7 @@ func mgfckBuild(opts mgfckOptions) (*scenemodel.Built, mgfckReport, error) {
 
 func mgfckWriteGLB(outPath string, opts mgfckOptions) (mgfckReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgfckReport{}, errors.New("meshgrandfatherclock: output path is required")
+		return mgfckReport{}, errors.New("gen mesh grandfatherclock: output path is required")
 	}
 
 	built, rep, err := mgfckBuild(opts)
@@ -662,14 +662,14 @@ func mgfckWriteGLB(outPath string, opts mgfckOptions) (mgfckReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgfckReport{}, fmt.Errorf("meshgrandfatherclock: export glb: %w", err)
+		return mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgfckReport{}, fmt.Errorf("meshgrandfatherclock: mkdir: %w", err)
+		return mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: mkdir: %w", err)
 	}
 	if err := mgfckWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgfckReport{}, fmt.Errorf("meshgrandfatherclock: write %s: %w", outPath, err)
+		return mgfckReport{}, fmt.Errorf("gen mesh grandfatherclock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

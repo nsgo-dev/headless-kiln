@@ -133,7 +133,7 @@ func mcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcnvsDefaultStyle, "conveyor junction `style`: diverter, incline, or curve")
 	fs.Float64Var(&length, "length", 0, "conveyor bed run `length` or curve span in metres (0 uses style default; 1.6..10.0)")
 	fs.Float64Var(&width, "width", 0, "conveyor bed `width` in metres (0 uses style default; 0.45..2.0)")
@@ -146,11 +146,11 @@ func mcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshconveyorsort takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh conveyorsort takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshconveyorsort needs -out <output.glb>")
+			return clikit.Usagef("gen mesh conveyorsort needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1390,7 +1390,7 @@ func mcnvsBuildScene(opts mcnvsOptions) (*scenemodel.Built, mcnvsReport, error) 
 		style = mcnvsDefaultStyle
 	}
 	if !mcnvsValidStyle(style) {
-		return nil, mcnvsReport{}, fmt.Errorf("meshconveyorsort: invalid style %q", opts.Style)
+		return nil, mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: invalid style %q", opts.Style)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -1398,7 +1398,7 @@ func mcnvsBuildScene(opts mcnvsOptions) (*scenemodel.Built, mcnvsReport, error) 
 		matPreset = mcnvsDefaultMaterial
 	}
 	if !mcnvsValidMaterial(matPreset) {
-		return nil, mcnvsReport{}, fmt.Errorf("meshconveyorsort: invalid material %q", opts.Material)
+		return nil, mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: invalid material %q", opts.Material)
 	}
 
 	defL, defW, defH := mcnvsDefaultDims(style)
@@ -1492,7 +1492,7 @@ func mcnvsBuildScene(opts mcnvsOptions) (*scenemodel.Built, mcnvsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("conveyorsort")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnvsReport{}, fmt.Errorf("meshconveyorsort: build scene graph: %w", err)
+		return nil, mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1577,7 +1577,7 @@ func mcnvsCleanVec3(v [3]float64) [3]float64 {
 
 func mcnvsWriteGLB(outPath string, opts mcnvsOptions) (mcnvsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnvsReport{}, errors.New("meshconveyorsort: output path is required")
+		return mcnvsReport{}, errors.New("gen mesh conveyorsort: output path is required")
 	}
 
 	built, rep, err := mcnvsBuildScene(opts)
@@ -1587,14 +1587,14 @@ func mcnvsWriteGLB(outPath string, opts mcnvsOptions) (mcnvsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnvsReport{}, fmt.Errorf("meshconveyorsort: export glb: %w", err)
+		return mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnvsReport{}, fmt.Errorf("meshconveyorsort: mkdir: %w", err)
+		return mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: mkdir: %w", err)
 	}
 	if err := mcnvsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnvsReport{}, fmt.Errorf("meshconveyorsort: write %s: %w", outPath, err)
+		return mcnvsReport{}, fmt.Errorf("gen mesh conveyorsort: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -44,11 +44,11 @@ func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh train takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrain needs -o <output.glb>")
+			return clikit.Usagef("gen mesh train needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshTrainOptions{
@@ -62,7 +62,7 @@ func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshTrainGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshtrain:") {
+			if strings.HasPrefix(err.Error(), "gen mesh train:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

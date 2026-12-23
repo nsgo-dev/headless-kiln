@@ -30,7 +30,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwater exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex water exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twtrResult
@@ -66,7 +66,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 		"-normal-map",
 		"-o", normOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwater normal-map exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex water normal-map exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), normOut) || !strings.Contains(stdout.String(), "kind=normal-map") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -89,7 +89,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 		"-o", hmOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwater heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex water heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	var hmDoc twtrResult
 	if err := json.Unmarshal(stdout.Bytes(), &hmDoc); err != nil {

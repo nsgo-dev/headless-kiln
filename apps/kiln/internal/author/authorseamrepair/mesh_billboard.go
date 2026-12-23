@@ -118,7 +118,7 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 		layout = mblbDefaultLayout
 	}
 	if opts.Cards < 0 {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: cards must be >= 0, got %d", opts.Cards)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: cards must be >= 0, got %d", opts.Cards)
 	}
 	cards := opts.Cards
 	switch layout {
@@ -126,46 +126,46 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 		if cards == 0 {
 			cards = 1
 		} else if cards != 1 {
-			return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: single layout requires 1 card, got %d", cards)
+			return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: single layout requires 1 card, got %d", cards)
 		}
 	case "cross":
 		if cards == 0 {
 			cards = 2
 		} else if cards != 2 {
-			return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: cross layout requires 2 cards, got %d", cards)
+			return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: cross layout requires 2 cards, got %d", cards)
 		}
 	case "star":
 		if cards == 0 {
 			cards = mblbDefaultStarCards
 		}
 		if cards < mblbMinStarCards || cards > mblbMaxStarCards {
-			return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: star cards must be in [%d, %d], got %d", mblbMinStarCards, mblbMaxStarCards, cards)
+			return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: star cards must be in [%d, %d], got %d", mblbMinStarCards, mblbMaxStarCards, cards)
 		}
 	case "clump":
 		if cards == 0 {
 			cards = mblbDefaultClumpCards
 		}
 		if cards < mblbMinClumpCards || cards > mblbMaxClumpCards {
-			return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: clump cards must be in [%d, %d], got %d", mblbMinClumpCards, mblbMaxClumpCards, cards)
+			return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: clump cards must be in [%d, %d], got %d", mblbMinClumpCards, mblbMaxClumpCards, cards)
 		}
 	default:
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: unsupported layout %q (want single, cross, star, or clump)", opts.Layout)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: unsupported layout %q (want single, cross, star, or clump)", opts.Layout)
 	}
 
 	if !mblbIsFinite(opts.Width) || opts.Width <= 0 {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: width must be finite and > 0, got %v", opts.Width)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mblbIsFinite(opts.Height) || opts.Height <= 0 {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: height must be finite and > 0, got %v", opts.Height)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.SubdivY < mblbMinSubdivY || opts.SubdivY > mblbMaxSubdivY {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: subdiv-y must be in [%d, %d], got %d", mblbMinSubdivY, mblbMaxSubdivY, opts.SubdivY)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: subdiv-y must be in [%d, %d], got %d", mblbMinSubdivY, mblbMaxSubdivY, opts.SubdivY)
 	}
 	if !mblbIsFinite(opts.Bend) || opts.Bend < mblbMinBend || opts.Bend > mblbMaxBend {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: bend must be in [%.0f, %.0f], got %v", mblbMinBend, mblbMaxBend, opts.Bend)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: bend must be in [%.0f, %.0f], got %v", mblbMinBend, mblbMaxBend, opts.Bend)
 	}
 	if !mblbIsFinite(opts.Spread) || opts.Spread < 0 {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: spread must be finite and >= 0, got %v", opts.Spread)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: spread must be finite and >= 0, got %v", opts.Spread)
 	}
 
 	normalMode := strings.ToLower(strings.TrimSpace(opts.NormalMode))
@@ -175,7 +175,7 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 	switch normalMode {
 	case "up", "radial", "face":
 	default:
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: unsupported normal-mode %q (want up, radial, or face)", opts.NormalMode)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: unsupported normal-mode %q (want up, radial, or face)", opts.NormalMode)
 	}
 
 	hexColor := strings.TrimSpace(opts.BaseColor)
@@ -184,7 +184,7 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 	}
 	baseColor, err := mblbParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mblbNormalizedOpts{}, fmt.Errorf("meshbillboard: color: %w", err)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: color: %w", err)
 	}
 
 	matName := strings.TrimSpace(opts.MaterialName)
@@ -387,7 +387,7 @@ func BuildMeshBillboard(opts MeshBillboardOptions) (*scenemodel.Built, MeshBillb
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("billboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBillboardReport{}, fmt.Errorf("meshbillboard: build scene graph: %w", err)
+		return nil, MeshBillboardReport{}, fmt.Errorf("gen mesh billboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -421,7 +421,7 @@ func BuildMeshBillboard(opts MeshBillboardOptions) (*scenemodel.Built, MeshBillb
 // WriteMeshBillboardGLB generates a foliage billboard mesh and writes it atomically to outPath.
 func WriteMeshBillboardGLB(outPath string, opts MeshBillboardOptions) (MeshBillboardReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBillboardReport{}, errors.New("meshbillboard: output path is required")
+		return MeshBillboardReport{}, errors.New("gen mesh billboard: output path is required")
 	}
 
 	built, rep, err := BuildMeshBillboard(opts)
@@ -431,14 +431,14 @@ func WriteMeshBillboardGLB(outPath string, opts MeshBillboardOptions) (MeshBillb
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBillboardReport{}, fmt.Errorf("meshbillboard: export glb: %w", err)
+		return MeshBillboardReport{}, fmt.Errorf("gen mesh billboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBillboardReport{}, fmt.Errorf("meshbillboard: mkdir: %w", err)
+		return MeshBillboardReport{}, fmt.Errorf("gen mesh billboard: mkdir: %w", err)
 	}
 	if err := mblbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBillboardReport{}, fmt.Errorf("meshbillboard: write %s: %w", outPath, err)
+		return MeshBillboardReport{}, fmt.Errorf("gen mesh billboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

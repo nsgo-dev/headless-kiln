@@ -182,7 +182,7 @@ func mgldNormalizeOptions(opts MeshGliderOptions) (mgldNormalizedOpts, error) {
 	switch preset {
 	case "sailplane", "hangglider", "rpg", "davinci", "scifi":
 	default:
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: unsupported preset %q (want sailplane, hangglider, rpg, davinci, or scifi)", opts.Preset)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: unsupported preset %q (want sailplane, hangglider, rpg, davinci, or scifi)", opts.Preset)
 	}
 
 	defSpan, defLen := DefaultMeshGliderDimensions(preset)
@@ -191,7 +191,7 @@ func mgldNormalizeOptions(opts MeshGliderOptions) (mgldNormalizedOpts, error) {
 		wingspan = defSpan
 	}
 	if !mgldIsFinite(wingspan) || wingspan < mgldMinWingspan || wingspan > mgldMaxWingspan {
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: wingspan must be finite and in [%.1f, %.1f], got %v", mgldMinWingspan, mgldMaxWingspan, opts.Wingspan)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: wingspan must be finite and in [%.1f, %.1f], got %v", mgldMinWingspan, mgldMaxWingspan, opts.Wingspan)
 	}
 
 	length := opts.Length
@@ -199,17 +199,17 @@ func mgldNormalizeOptions(opts MeshGliderOptions) (mgldNormalizedOpts, error) {
 		length = defLen
 	}
 	if !mgldIsFinite(length) || length < mgldMinLength || length > mgldMaxLength {
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: length must be finite and in [%.1f, %.1f], got %v", mgldMinLength, mgldMaxLength, opts.Length)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: length must be finite and in [%.1f, %.1f], got %v", mgldMinLength, mgldMaxLength, opts.Length)
 	}
 
 	if !mgldIsFinite(opts.Dihedral) || opts.Dihedral < mgldMinDihedral || opts.Dihedral > mgldMaxDihedral {
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: dihedral must be finite and in [%.1f, %.1f], got %v", mgldMinDihedral, mgldMaxDihedral, opts.Dihedral)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: dihedral must be finite and in [%.1f, %.1f], got %v", mgldMinDihedral, mgldMaxDihedral, opts.Dihedral)
 	}
 	if !mgldIsFinite(opts.SweepAngle) || opts.SweepAngle < mgldMinSweepAngle || opts.SweepAngle > mgldMaxSweepAngle {
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: sweep-angle must be finite and in [%.1f, %.1f], got %v", mgldMinSweepAngle, mgldMaxSweepAngle, opts.SweepAngle)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: sweep-angle must be finite and in [%.1f, %.1f], got %v", mgldMinSweepAngle, mgldMaxSweepAngle, opts.SweepAngle)
 	}
 	if opts.Segments < mgldMinSegments || opts.Segments > mgldMaxSegments {
-		return mgldNormalizedOpts{}, fmt.Errorf("meshglider: segments must be in [%d, %d], got %d", mgldMinSegments, mgldMaxSegments, opts.Segments)
+		return mgldNormalizedOpts{}, fmt.Errorf("gen mesh glider: segments must be in [%d, %d], got %d", mgldMinSegments, mgldMaxSegments, opts.Segments)
 	}
 
 	pal := mgldDefaultPalette(preset)
@@ -220,7 +220,7 @@ func mgldNormalizeOptions(opts MeshGliderOptions) (mgldNormalizedOpts, error) {
 		}
 		c, err := mgldParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshglider: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh glider: %s: %w", flagName, err)
 		}
 		return c, nil
 	}
@@ -342,14 +342,14 @@ func BuildMeshGlider(opts MeshGliderOptions) (*scenemodel.Built, MeshGliderRepor
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshGliderReport{}, fmt.Errorf("meshglider: preset %q produced no geometry", cfg.preset)
+		return nil, MeshGliderReport{}, fmt.Errorf("gen mesh glider: preset %q produced no geometry", cfg.preset)
 	}
 
 	nodeName := "glider_" + cfg.preset
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGliderReport{}, fmt.Errorf("meshglider: build scene graph: %w", err)
+		return nil, MeshGliderReport{}, fmt.Errorf("gen mesh glider: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -416,7 +416,7 @@ func BuildMeshGlider(opts MeshGliderOptions) (*scenemodel.Built, MeshGliderRepor
 // WriteMeshGliderGLB generates a procedural glider and writes it atomically to outPath.
 func WriteMeshGliderGLB(outPath string, opts MeshGliderOptions) (MeshGliderReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGliderReport{}, errors.New("meshglider: output path is required")
+		return MeshGliderReport{}, errors.New("gen mesh glider: output path is required")
 	}
 
 	built, rep, err := BuildMeshGlider(opts)
@@ -426,14 +426,14 @@ func WriteMeshGliderGLB(outPath string, opts MeshGliderOptions) (MeshGliderRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGliderReport{}, fmt.Errorf("meshglider: export glb: %w", err)
+		return MeshGliderReport{}, fmt.Errorf("gen mesh glider: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGliderReport{}, fmt.Errorf("meshglider: mkdir: %w", err)
+		return MeshGliderReport{}, fmt.Errorf("gen mesh glider: mkdir: %w", err)
 	}
 	if err := mgldWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGliderReport{}, fmt.Errorf("meshglider: write %s: %w", outPath, err)
+		return MeshGliderReport{}, fmt.Errorf("gen mesh glider: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

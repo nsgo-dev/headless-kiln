@@ -197,29 +197,29 @@ func mcrsCarNormalizeOptions(opts MeshCarouselOptions) (mcrsCarNormalizedOpts, e
 	switch preset {
 	case CarouselPresetVictorian, CarouselPresetVenetian, CarouselPresetHaunted, CarouselPresetPlayground, CarouselPresetSteampunk:
 	default:
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: unsupported preset %q (want victorian, venetian, haunted, playground, or steampunk)", opts.Preset)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: unsupported preset %q (want victorian, venetian, haunted, playground, or steampunk)", opts.Preset)
 	}
 
 	if !mcrsCarIsFinite(opts.Radius) || opts.Radius < mcrsCarMinRadius || opts.Radius > mcrsCarMaxRadius {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: radius must be in [%.1f, %.1f], got %v", mcrsCarMinRadius, mcrsCarMaxRadius, opts.Radius)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: radius must be in [%.1f, %.1f], got %v", mcrsCarMinRadius, mcrsCarMaxRadius, opts.Radius)
 	}
 	if !mcrsCarIsFinite(opts.Height) || opts.Height < mcrsCarMinHeight || opts.Height > mcrsCarMaxHeight {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: height must be in [%.1f, %.1f], got %v", mcrsCarMinHeight, mcrsCarMaxHeight, opts.Height)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: height must be in [%.1f, %.1f], got %v", mcrsCarMinHeight, mcrsCarMaxHeight, opts.Height)
 	}
 	if opts.Mounts < mcrsCarMinMounts || opts.Mounts > mcrsCarMaxMounts {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: mounts must be in [%d, %d], got %d", mcrsCarMinMounts, mcrsCarMaxMounts, opts.Mounts)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: mounts must be in [%d, %d], got %d", mcrsCarMinMounts, mcrsCarMaxMounts, opts.Mounts)
 	}
 	if opts.Rings < mcrsCarMinRings || opts.Rings > mcrsCarMaxRings {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: rings must be in [%d, %d], got %d", mcrsCarMinRings, mcrsCarMaxRings, opts.Rings)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: rings must be in [%d, %d], got %d", mcrsCarMinRings, mcrsCarMaxRings, opts.Rings)
 	}
 	if !mcrsCarIsFinite(opts.RoofPitch) || opts.RoofPitch < mcrsCarMinRoofPitch || opts.RoofPitch > mcrsCarMaxRoofPitch {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: roof-pitch must be in [%.2f, %.2f], got %v", mcrsCarMinRoofPitch, mcrsCarMaxRoofPitch, opts.RoofPitch)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: roof-pitch must be in [%.2f, %.2f], got %v", mcrsCarMinRoofPitch, mcrsCarMaxRoofPitch, opts.RoofPitch)
 	}
 	if !mcrsCarIsFinite(opts.SpinAngle) {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: spin-angle must be finite, got %v", opts.SpinAngle)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: spin-angle must be finite, got %v", opts.SpinAngle)
 	}
 	if opts.Segments < mcrsCarMinSegments || opts.Segments > mcrsCarMaxSegments {
-		return mcrsCarNormalizedOpts{}, fmt.Errorf("meshcarousel: segments must be in [%d, %d], got %d", mcrsCarMinSegments, mcrsCarMaxSegments, opts.Segments)
+		return mcrsCarNormalizedOpts{}, fmt.Errorf("gen mesh carousel: segments must be in [%d, %d], got %d", mcrsCarMinSegments, mcrsCarMaxSegments, opts.Segments)
 	}
 
 	def := DefaultMeshCarouselOptionsForPreset(preset)
@@ -230,7 +230,7 @@ func mcrsCarNormalizeOptions(opts MeshCarouselOptions) (mcrsCarNormalizedOpts, e
 		}
 		c, err := mcrsCarParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcarousel: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh carousel: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -395,7 +395,7 @@ func BuildMeshCarousel(opts MeshCarouselOptions) (*scenemodel.Built, MeshCarouse
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("carousel")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCarouselReport{}, fmt.Errorf("meshcarousel: build scene graph: %w", err)
+		return nil, MeshCarouselReport{}, fmt.Errorf("gen mesh carousel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -466,7 +466,7 @@ func BuildMeshCarousel(opts MeshCarouselOptions) (*scenemodel.Built, MeshCarouse
 // WriteMeshCarouselGLB generates a procedural carousel landmark and writes it atomically to outPath.
 func WriteMeshCarouselGLB(outPath string, opts MeshCarouselOptions) (MeshCarouselReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCarouselReport{}, errors.New("meshcarousel: output path is required")
+		return MeshCarouselReport{}, errors.New("gen mesh carousel: output path is required")
 	}
 
 	built, rep, err := BuildMeshCarousel(opts)
@@ -476,14 +476,14 @@ func WriteMeshCarouselGLB(outPath string, opts MeshCarouselOptions) (MeshCarouse
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCarouselReport{}, fmt.Errorf("meshcarousel: export glb: %w", err)
+		return MeshCarouselReport{}, fmt.Errorf("gen mesh carousel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCarouselReport{}, fmt.Errorf("meshcarousel: mkdir: %w", err)
+		return MeshCarouselReport{}, fmt.Errorf("gen mesh carousel: mkdir: %w", err)
 	}
 	if err := mcrsCarWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCarouselReport{}, fmt.Errorf("meshcarousel: write %s: %w", outPath, err)
+		return MeshCarouselReport{}, fmt.Errorf("gen mesh carousel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

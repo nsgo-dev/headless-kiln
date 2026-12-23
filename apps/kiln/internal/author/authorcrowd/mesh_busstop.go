@@ -110,17 +110,17 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	switch style {
 	case "modern", "rural", "retro", "cyberpunk", "signpost":
 	default:
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: unsupported style %q (want modern, rural, retro, cyberpunk, or signpost)", opts.Style)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: unsupported style %q (want modern, rural, retro, cyberpunk, or signpost)", opts.Style)
 	}
 
 	if !mbstIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: width must be finite and > 0, got %v", opts.Width)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mbstIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: depth must be finite and > 0, got %v", opts.Depth)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mbstIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: height must be finite and > 0, got %v", opts.Height)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	defFrame, defRoof, defGlow := mbstDefaultColorsForStyle(style)
@@ -131,7 +131,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	frameColor, frameCanon, err := mbstParseHexColor(frameHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: invalid frame-color %q: %w", opts.FrameColor, err)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid frame-color %q: %w", opts.FrameColor, err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -140,7 +140,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	roofColor, roofCanon, err := mbstParseHexColor(roofHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: invalid roof-color %q: %w", opts.RoofColor, err)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid roof-color %q: %w", opts.RoofColor, err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -149,7 +149,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	glowColor, glowCanon, err := mbstParseHexColor(glowHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("meshbusstop: invalid glow-color %q: %w", opts.GlowColor, err)
+		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid glow-color %q: %w", opts.GlowColor, err)
 	}
 
 	return mbstNormalizedOpts{
@@ -199,7 +199,7 @@ func BuildMeshBusstop(opts MeshBusstopOptions) (*scenemodel.Built, MeshBusstopRe
 	builders := []*mbstBuilder{frame, roof, accent, glass, glow}
 	bMin, bMax, ok := mbstCombinedBounds(builders...)
 	if !ok {
-		return nil, MeshBusstopReport{}, fmt.Errorf("meshbusstop: style %q produced empty geometry", cfg.style)
+		return nil, MeshBusstopReport{}, fmt.Errorf("gen mesh busstop: style %q produced empty geometry", cfg.style)
 	}
 
 	// Ground strictly at Y = 0.
@@ -253,7 +253,7 @@ func BuildMeshBusstop(opts MeshBusstopOptions) (*scenemodel.Built, MeshBusstopRe
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshBusstopReport{}, fmt.Errorf("meshbusstop: attach node: %w", err)
+		return nil, MeshBusstopReport{}, fmt.Errorf("gen mesh busstop: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -291,7 +291,7 @@ func BuildMeshBusstop(opts MeshBusstopOptions) (*scenemodel.Built, MeshBusstopRe
 // WriteMeshBusstopGLB generates a bus stop shelter mesh and writes it atomically to outPath.
 func WriteMeshBusstopGLB(outPath string, opts MeshBusstopOptions) (MeshBusstopReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBusstopReport{}, errors.New("meshbusstop: output path is required")
+		return MeshBusstopReport{}, errors.New("gen mesh busstop: output path is required")
 	}
 
 	built, rep, err := BuildMeshBusstop(opts)
@@ -301,14 +301,14 @@ func WriteMeshBusstopGLB(outPath string, opts MeshBusstopOptions) (MeshBusstopRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBusstopReport{}, fmt.Errorf("meshbusstop: export glb: %w", err)
+		return MeshBusstopReport{}, fmt.Errorf("gen mesh busstop: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBusstopReport{}, fmt.Errorf("meshbusstop: mkdir: %w", err)
+		return MeshBusstopReport{}, fmt.Errorf("gen mesh busstop: mkdir: %w", err)
 	}
 	if err := mbstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBusstopReport{}, fmt.Errorf("meshbusstop: write %s: %w", outPath, err)
+		return MeshBusstopReport{}, fmt.Errorf("gen mesh busstop: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -184,7 +184,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", tgrfwDefaultStyle, "graffiti wall `style` ("+strings.Join(tgrfwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tgrfwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrfwMinSize, tgrfwMaxSize))
 	fs.IntVar(&repeat, "repeat", tgrfwDefaultRepeat, fmt.Sprintf("integer tile `repeat` count for panels, bricks, or tiles (%d..%d)", tgrfwMinRepeat, tgrfwMaxRepeat))
@@ -195,11 +195,11 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgraffitiwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex graffitiwall takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texgraffitiwall requires -out <directory>")
+			return clikit.Usagef("gen tex graffitiwall requires -o <directory>")
 		}
 
 		style, err := tgrfwParseStyle(styleStr)

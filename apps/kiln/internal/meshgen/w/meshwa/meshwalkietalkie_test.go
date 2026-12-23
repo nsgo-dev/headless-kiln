@@ -37,7 +37,7 @@ func TestMeshWalkieTalkieAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("preset %s failed (exit %d): stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -134,7 +134,7 @@ func TestMeshWalkieTalkieFlagsAndDeterminism(t *testing.T) {
 			"-antenna", "1.4",
 			"-color", "olive",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -226,13 +226,13 @@ func TestMeshWalkieTalkieCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "walkietalkie"},
-		{"gen", "mesh", "walkietalkie", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-antenna", "0.4", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-antenna", "2.1", "-out", outPath},
-		{"gen", "mesh", "walkietalkie", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-antenna", "0.4", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-antenna", "2.1", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

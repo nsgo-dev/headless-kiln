@@ -85,11 +85,11 @@ func mwlhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwellhead takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wellhead takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwellhead needs -o <output.glb>")
+			return clikit.Usagef("gen mesh wellhead needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1154,7 +1154,7 @@ func mwlhBuildScene(opts mwlhOptions) (*scenemodel.Built, mwlhReport, error) {
 	case "mineshaft":
 		mwlhBuildMineshaft(mats, opts, rng)
 	default:
-		return nil, mwlhReport{}, fmt.Errorf("meshwellhead: unsupported style %q", opts.Style)
+		return nil, mwlhReport{}, fmt.Errorf("gen mesh wellhead: unsupported style %q", opts.Style)
 	}
 
 	mwlhNormalizeAndScale(mats, opts.Width, opts.Depth, opts.Height)
@@ -1264,7 +1264,7 @@ func mwlhBuildScene(opts mwlhOptions) (*scenemodel.Built, mwlhReport, error) {
 	nodeName := "wellhead_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwlhReport{}, fmt.Errorf("meshwellhead: build scene graph: %w", err)
+		return nil, mwlhReport{}, fmt.Errorf("gen mesh wellhead: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1337,13 +1337,13 @@ func mwlhWriteGLB(outPath string, opts mwlhOptions) (mwlhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwlhReport{}, fmt.Errorf("meshwellhead: export glb: %w", err)
+		return mwlhReport{}, fmt.Errorf("gen mesh wellhead: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwlhReport{}, fmt.Errorf("meshwellhead: mkdir: %w", err)
+		return mwlhReport{}, fmt.Errorf("gen mesh wellhead: mkdir: %w", err)
 	}
 	if err := mwlhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwlhReport{}, fmt.Errorf("meshwellhead: write %s: %w", outPath, err)
+		return mwlhReport{}, fmt.Errorf("gen mesh wellhead: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

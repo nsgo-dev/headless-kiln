@@ -59,7 +59,7 @@ func ParseTexRustMode(raw string) (TexRustMode, error) {
 	case TexRustIronRust, TexRustPeelingPaint, TexRustVerdigris, TexRustRainStreaks:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texrust mode %q (want %s)", raw, strings.Join(ListTexRustModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex rust mode %q (want %s)", raw, strings.Join(ListTexRustModes(), ", "))
 	}
 }
 

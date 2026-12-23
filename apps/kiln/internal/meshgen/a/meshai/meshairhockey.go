@@ -79,7 +79,7 @@ func mahkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mahkDefaultPreset, "table `preset`: arcade, neon, home, fourplayer, retro, or mini")
 	fs.Float64Var(&scale, "scale", mahkDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&arch, "arch", true, "include overhead LED scoreboard gantry arch")
@@ -91,11 +91,11 @@ func mahkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairhockey takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airhockey takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairhockey needs -out <output.glb>")
+			return clikit.Usagef("gen mesh airhockey needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -591,7 +591,7 @@ func mahkBuildModel(opts mahkOptions) (*scenemodel.Built, mahkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("airhockey_table")
 	if err := root.AddChild(node); err != nil {
-		return nil, mahkReport{}, fmt.Errorf("meshairhockey: build scene graph: %w", err)
+		return nil, mahkReport{}, fmt.Errorf("gen mesh airhockey: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -659,7 +659,7 @@ func mahkBuildModel(opts mahkOptions) (*scenemodel.Built, mahkReport, error) {
 
 func mahkWriteGLB(outPath string, opts mahkOptions) (mahkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mahkReport{}, errors.New("meshairhockey: output path is required")
+		return mahkReport{}, errors.New("gen mesh airhockey: output path is required")
 	}
 	built, rep, err := mahkBuildModel(opts)
 	if err != nil {
@@ -668,14 +668,14 @@ func mahkWriteGLB(outPath string, opts mahkOptions) (mahkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mahkReport{}, fmt.Errorf("meshairhockey: export glb: %w", err)
+		return mahkReport{}, fmt.Errorf("gen mesh airhockey: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mahkReport{}, fmt.Errorf("meshairhockey: mkdir: %w", err)
+		return mahkReport{}, fmt.Errorf("gen mesh airhockey: mkdir: %w", err)
 	}
 	if err := mahkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mahkReport{}, fmt.Errorf("meshairhockey: write %s: %w", outPath, err)
+		return mahkReport{}, fmt.Errorf("gen mesh airhockey: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

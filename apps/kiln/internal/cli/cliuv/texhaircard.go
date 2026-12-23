@@ -52,10 +52,10 @@ func thcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texhaircard takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex haircard takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clicore.Usagef("texhaircard requires -o <atlas.png>")
+			return clicore.Usagef("gen tex haircard requires -o <atlas.png>")
 		}
 		report, err := mediatrimsheet.GenerateTexHairCardFile(out, o)
 		if err != nil {

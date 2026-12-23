@@ -145,7 +145,7 @@ func mmnhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mmnhcDefaultStyle, "manhole cover `style`: sewer, grate, or scifi")
 	fs.Float64Var(&diameter, "diameter", 0, "cover `diameter` in meters for circular styles (0 = style default; 0.30..2.50)")
 	fs.Float64Var(&width, "width", 0, "outer frame `width` in meters for square grate style (0 = style default; 0.30..2.50)")
@@ -158,11 +158,11 @@ func mmnhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmanholecover takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh manholecover takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmanholecover needs -out <output.glb>")
+			return clikit.Usagef("gen mesh manholecover needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1258,7 +1258,7 @@ func mmnhcBuildScene(opts mmnhcOptions) (*scenemodel.Built, mmnhcReport, error) 
 	case mmnhcStyleScifi:
 		mmnhcBuildScifi(b, opts, rng)
 	default:
-		return nil, mmnhcReport{}, fmt.Errorf("meshmanholecover: unknown style %q", opts.Style)
+		return nil, mmnhcReport{}, fmt.Errorf("gen mesh manholecover: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1332,7 +1332,7 @@ func mmnhcBuildScene(opts mmnhcOptions) (*scenemodel.Built, mmnhcReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("manhole_cover")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmnhcReport{}, fmt.Errorf("meshmanholecover: build scene graph: %w", err)
+		return nil, mmnhcReport{}, fmt.Errorf("gen mesh manholecover: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1403,7 +1403,7 @@ func mmnhcBuildScene(opts mmnhcOptions) (*scenemodel.Built, mmnhcReport, error) 
 
 func mmnhcWriteGLB(outPath string, opts mmnhcOptions) (mmnhcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmnhcReport{}, errors.New("meshmanholecover: output path is required")
+		return mmnhcReport{}, errors.New("gen mesh manholecover: output path is required")
 	}
 	built, rep, err := mmnhcBuildScene(opts)
 	if err != nil {
@@ -1411,13 +1411,13 @@ func mmnhcWriteGLB(outPath string, opts mmnhcOptions) (mmnhcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmnhcReport{}, fmt.Errorf("meshmanholecover: export glb: %w", err)
+		return mmnhcReport{}, fmt.Errorf("gen mesh manholecover: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmnhcReport{}, fmt.Errorf("meshmanholecover: mkdir: %w", err)
+		return mmnhcReport{}, fmt.Errorf("gen mesh manholecover: mkdir: %w", err)
 	}
 	if err := mmnhcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmnhcReport{}, fmt.Errorf("meshmanholecover: write %s: %w", outPath, err)
+		return mmnhcReport{}, fmt.Errorf("gen mesh manholecover: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

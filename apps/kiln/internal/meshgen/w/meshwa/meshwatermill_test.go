@@ -33,7 +33,7 @@ func TestMeshWatermillAllPresetsJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "watermill",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", tc.name,
 				"-wheel-angle", "30",
 				"-seed", "42",
@@ -255,7 +255,7 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "watermill",
-		"-out", outPath,
+		"-o", outPath,
 		"-preset", "japanese",
 		"-finish", "mossy",
 		"-scale", "1.5",
@@ -277,13 +277,13 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing_out", []string{"gen", "mesh", "watermill"}, ExitUsage},
-		{"extra_arg", []string{"gen", "mesh", "watermill", "-out", outPath, "extra"}, ExitUsage},
-		{"bad_preset", []string{"gen", "mesh", "watermill", "-out", outPath, "-preset", "windmill"}, ExitUsage},
-		{"bad_finish", []string{"gen", "mesh", "watermill", "-out", outPath, "-finish", "chrome"}, ExitUsage},
-		{"zero_scale", []string{"gen", "mesh", "watermill", "-out", outPath, "-scale", "0"}, ExitUsage},
-		{"neg_scale", []string{"gen", "mesh", "watermill", "-out", outPath, "-scale", "-1"}, ExitUsage},
-		{"neg_angle", []string{"gen", "mesh", "watermill", "-out", outPath, "-wheel-angle", "-5"}, ExitUsage},
-		{"over_angle", []string{"gen", "mesh", "watermill", "-out", outPath, "-wheel-angle", "365"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "watermill", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_preset", []string{"gen", "mesh", "watermill", "-o", outPath, "-preset", "windmill"}, ExitUsage},
+		{"bad_finish", []string{"gen", "mesh", "watermill", "-o", outPath, "-finish", "chrome"}, ExitUsage},
+		{"zero_scale", []string{"gen", "mesh", "watermill", "-o", outPath, "-scale", "0"}, ExitUsage},
+		{"neg_scale", []string{"gen", "mesh", "watermill", "-o", outPath, "-scale", "-1"}, ExitUsage},
+		{"neg_angle", []string{"gen", "mesh", "watermill", "-o", outPath, "-wheel-angle", "-5"}, ExitUsage},
+		{"over_angle", []string{"gen", "mesh", "watermill", "-o", outPath, "-wheel-angle", "365"}, ExitUsage},
 	}
 
 	for _, tc := range errCases {

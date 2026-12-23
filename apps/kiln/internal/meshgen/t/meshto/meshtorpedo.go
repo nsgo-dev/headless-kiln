@@ -73,7 +73,7 @@ func mtpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtpdDefaultPreset, "torpedo `preset`: ww2, modern, rack, launcher, mini, or photon")
 	fs.Float64Var(&scale, "scale", mtpdDefaultScale, "uniform world `scale` factor (> 0)")
 	fs.BoolVar(&cradle, "cradle", mtpdDefaultCradle, "include wheeled loading dolly or magnetic cradle")
@@ -84,11 +84,11 @@ func mtpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtorpedo takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh torpedo takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtorpedo needs -out <output.glb>")
+			return clikit.Usagef("gen mesh torpedo needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1191,7 +1191,7 @@ func mtpdBuildScene(opts mtpdOptions) (*scenemodel.Built, mtpdReport, error) {
 		mtpdAddPhotonTorpedoBody(mats, 0, centerY, 0, torpLen, torpR, opts.fins, rng)
 
 	default:
-		return nil, mtpdReport{}, fmt.Errorf("meshtorpedo: unsupported preset %q", opts.preset)
+		return nil, mtpdReport{}, fmt.Errorf("gen mesh torpedo: unsupported preset %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground cleanly on y = 0.
@@ -1318,7 +1318,7 @@ func mtpdBuildScene(opts mtpdOptions) (*scenemodel.Built, mtpdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("torpedo")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtpdReport{}, fmt.Errorf("meshtorpedo: build scene graph: %w", err)
+		return nil, mtpdReport{}, fmt.Errorf("gen mesh torpedo: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1423,7 +1423,7 @@ func mtpdWriteFileAtomic(path string, data []byte) error {
 
 func mtpdWriteGLB(outPath string, opts mtpdOptions) (mtpdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtpdReport{}, errors.New("meshtorpedo: output path is required")
+		return mtpdReport{}, errors.New("gen mesh torpedo: output path is required")
 	}
 
 	built, rep, err := mtpdBuildScene(opts)
@@ -1433,14 +1433,14 @@ func mtpdWriteGLB(outPath string, opts mtpdOptions) (mtpdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtpdReport{}, fmt.Errorf("meshtorpedo: export glb: %w", err)
+		return mtpdReport{}, fmt.Errorf("gen mesh torpedo: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtpdReport{}, fmt.Errorf("meshtorpedo: mkdir: %w", err)
+		return mtpdReport{}, fmt.Errorf("gen mesh torpedo: mkdir: %w", err)
 	}
 	if err := mtpdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtpdReport{}, fmt.Errorf("meshtorpedo: write %s: %w", outPath, err)
+		return mtpdReport{}, fmt.Errorf("gen mesh torpedo: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

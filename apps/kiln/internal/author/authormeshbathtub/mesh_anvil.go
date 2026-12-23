@@ -105,7 +105,7 @@ func ParseMeshAnvilStyle(raw string) (string, error) {
 	case AnvilStyleLondon, AnvilStyleContinental, AnvilStyleDwarven, AnvilStyleStump, AnvilStyleStake:
 		return s, nil
 	default:
-		return "", fmt.Errorf("meshanvil: unsupported style %q (want one of: %s)", raw, strings.Join(MeshAnvilStyles(), ", "))
+		return "", fmt.Errorf("gen mesh anvil: unsupported style %q (want one of: %s)", raw, strings.Join(MeshAnvilStyles(), ", "))
 	}
 }
 
@@ -145,20 +145,20 @@ func manvNormalizeOptions(opts MeshAnvilOptions) (manvResolvedOpts, error) {
 		return manvResolvedOpts{}, err
 	}
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length < 0 {
-		return manvResolvedOpts{}, fmt.Errorf("meshanvil: length must be finite and > 0, got %v", opts.Length)
+		return manvResolvedOpts{}, fmt.Errorf("gen mesh anvil: length must be finite and > 0, got %v", opts.Length)
 	}
 	length := opts.Length
 	if length == 0 {
 		length = DefaultAnvilLength
 	}
 	if length < 0.05 || length > 20.0 {
-		return manvResolvedOpts{}, fmt.Errorf("meshanvil: length must be in [0.05, 20.0], got %v", length)
+		return manvResolvedOpts{}, fmt.Errorf("gen mesh anvil: length must be in [0.05, 20.0], got %v", length)
 	}
 
 	effStand := opts.Stand || style == AnvilStyleStump || style == AnvilStyleStake
 
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return manvResolvedOpts{}, fmt.Errorf("meshanvil: height must be finite and > 0, got %v", opts.Height)
+		return manvResolvedOpts{}, fmt.Errorf("gen mesh anvil: height must be finite and > 0, got %v", opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -169,7 +169,7 @@ func manvNormalizeOptions(opts MeshAnvilOptions) (manvResolvedOpts, error) {
 		}
 	}
 	if height < 0.05 || height > 20.0 {
-		return manvResolvedOpts{}, fmt.Errorf("meshanvil: height must be in [0.05, 20.0], got %v", height)
+		return manvResolvedOpts{}, fmt.Errorf("gen mesh anvil: height must be in [0.05, 20.0], got %v", height)
 	}
 
 	ironCol, err := manvParseHexColor(opts.IronColor, DefaultAnvilIronColor, "iron-color")
@@ -210,11 +210,11 @@ func manvParseHexColor(raw, def, label string) (math3d.Vec4, error) {
 	}
 	hex := strings.TrimPrefix(s, "#")
 	if len(hex) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("meshanvil: %s %q must be #RRGGBB", label, s)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh anvil: %s %q must be #RRGGBB", label, s)
 	}
 	v, err := strconv.ParseUint(hex, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshanvil: invalid %s %q", label, s)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh anvil: invalid %s %q", label, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -1194,14 +1194,14 @@ func BuildMeshAnvil(opts MeshAnvilOptions) (*scenemodel.Built, MeshAnvilReport, 
 	}
 
 	if len(sceneParts) == 0 {
-		return nil, MeshAnvilReport{}, fmt.Errorf("meshanvil: style %q produced no geometry", norm.style)
+		return nil, MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "anvil_" + norm.style
 	root := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := root.AddChild(meshNode); err != nil {
-		return nil, MeshAnvilReport{}, fmt.Errorf("meshanvil: scene graph: %w", err)
+		return nil, MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1240,7 +1240,7 @@ func BuildMeshAnvilGLBBytes(opts MeshAnvilOptions) ([]byte, MeshAnvilReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return nil, MeshAnvilReport{}, fmt.Errorf("meshanvil: export glb: %w", err)
+		return nil, MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: export glb: %w", err)
 	}
 	rep.Bytes = len(glbBytes)
 	return glbBytes, rep, nil
@@ -1250,17 +1250,17 @@ func BuildMeshAnvilGLBBytes(opts MeshAnvilOptions) ([]byte, MeshAnvilReport, err
 func GenerateMeshAnvilGLB(outPath string, opts MeshAnvilOptions) (MeshAnvilReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshAnvilReport{}, fmt.Errorf("meshanvil: output path is required")
+		return MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: output path is required")
 	}
 	glbBytes, rep, err := BuildMeshAnvilGLBBytes(opts)
 	if err != nil {
 		return MeshAnvilReport{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshAnvilReport{}, fmt.Errorf("meshanvil: mkdir: %w", err)
+		return MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: mkdir: %w", err)
 	}
 	if err := manvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshAnvilReport{}, fmt.Errorf("meshanvil: write %s: %w", outPath, err)
+		return MeshAnvilReport{}, fmt.Errorf("gen mesh anvil: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

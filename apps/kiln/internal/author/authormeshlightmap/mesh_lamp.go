@@ -103,12 +103,12 @@ func mlampNormalizeOptions(opts MeshLampOptions) (mlampNormalizedOpts, error) {
 	switch style {
 	case "streetlamp", "torch", "lantern", "bollard", "scifi":
 	default:
-		return mlampNormalizedOpts{}, fmt.Errorf("meshlamp: unsupported style %q (want streetlamp, torch, lantern, bollard, or scifi)", opts.Style)
+		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: unsupported style %q (want streetlamp, torch, lantern, bollard, or scifi)", opts.Style)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mlampNormalizedOpts{}, fmt.Errorf("meshlamp: height must be finite and >= 0, got %v", opts.Height)
+		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mlampDefaultHeightForStyle(style)
@@ -120,7 +120,7 @@ func mlampNormalizeOptions(opts MeshLampOptions) (mlampNormalizedOpts, error) {
 	}
 	bodyColor, _, err := mlampParseHexColor(bodyHex)
 	if err != nil {
-		return mlampNormalizedOpts{}, fmt.Errorf("meshlamp: invalid body-color %q: %w", opts.BodyColor, err)
+		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: invalid body-color %q: %w", opts.BodyColor, err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -129,12 +129,12 @@ func mlampNormalizeOptions(opts MeshLampOptions) (mlampNormalizedOpts, error) {
 	}
 	glowColor, glowCanonHex, err := mlampParseHexColor(glowHex)
 	if err != nil {
-		return mlampNormalizedOpts{}, fmt.Errorf("meshlamp: invalid glow-color %q: %w", opts.GlowColor, err)
+		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: invalid glow-color %q: %w", opts.GlowColor, err)
 	}
 
 	glowStrength := opts.GlowStrength
 	if math.IsNaN(glowStrength) || math.IsInf(glowStrength, 0) || glowStrength < 0 {
-		return mlampNormalizedOpts{}, fmt.Errorf("meshlamp: glow-strength must be finite and >= 0, got %v", opts.GlowStrength)
+		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: glow-strength must be finite and >= 0, got %v", opts.GlowStrength)
 	}
 
 	return mlampNormalizedOpts{
@@ -171,14 +171,14 @@ func BuildMeshLamp(opts MeshLampOptions) (*scenemodel.Built, MeshLampReport, err
 	}
 
 	if len(body.pos) == 0 || len(glow.pos) == 0 {
-		return nil, MeshLampReport{}, fmt.Errorf("meshlamp: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshLampReport{}, fmt.Errorf("gen mesh lamp: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly to target height.
 	bMin, bMax := mlampCombinedBounds(body, glow)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshLampReport{}, fmt.Errorf("meshlamp: degenerate height for style %q", cfg.style)
+		return nil, MeshLampReport{}, fmt.Errorf("gen mesh lamp: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -250,7 +250,7 @@ func BuildMeshLamp(opts MeshLampOptions) (*scenemodel.Built, MeshLampReport, err
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshLampReport{}, fmt.Errorf("meshlamp: attach node: %w", err)
+		return nil, MeshLampReport{}, fmt.Errorf("gen mesh lamp: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -282,7 +282,7 @@ func BuildMeshLamp(opts MeshLampOptions) (*scenemodel.Built, MeshLampReport, err
 // WriteMeshLampGLB generates a lighting prop mesh and writes it atomically to outPath.
 func WriteMeshLampGLB(outPath string, opts MeshLampOptions) (MeshLampReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshLampReport{}, errors.New("meshlamp: output path is required")
+		return MeshLampReport{}, errors.New("gen mesh lamp: output path is required")
 	}
 
 	built, rep, err := BuildMeshLamp(opts)
@@ -292,14 +292,14 @@ func WriteMeshLampGLB(outPath string, opts MeshLampOptions) (MeshLampReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLampReport{}, fmt.Errorf("meshlamp: export glb: %w", err)
+		return MeshLampReport{}, fmt.Errorf("gen mesh lamp: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshLampReport{}, fmt.Errorf("meshlamp: mkdir: %w", err)
+		return MeshLampReport{}, fmt.Errorf("gen mesh lamp: mkdir: %w", err)
 	}
 	if err := mlampWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshLampReport{}, fmt.Errorf("meshlamp: write %s: %w", outPath, err)
+		return MeshLampReport{}, fmt.Errorf("gen mesh lamp: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

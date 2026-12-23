@@ -146,7 +146,7 @@ func mlncrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mlncrDefaultStyle, "launch ramp `style`: stunt, motocross, or scifi")
 	fs.Float64Var(&length, "length", 0, "overall ramp `length` in meters (0 uses style default; 4.0..40.0)")
 	fs.Float64Var(&width, "width", 0, "overall ramp deck `width` in meters (0 uses style default; 2.0..20.0)")
@@ -160,11 +160,11 @@ func mlncrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlaunchramp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh launchramp takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlaunchramp needs -out <output.glb>")
+			return clikit.Usagef("gen mesh launchramp needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1287,7 +1287,7 @@ func mlncrBuildScene(opts mlncrOptions) (*scenemodel.Built, mlncrReport, error) 
 	case mlncrStyleSciFi:
 		mlncrBuildSciFi(b, opts, rng)
 	default:
-		return nil, mlncrReport{}, fmt.Errorf("meshlaunchramp: unknown style %q", opts.Style)
+		return nil, mlncrReport{}, fmt.Errorf("gen mesh launchramp: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1361,7 +1361,7 @@ func mlncrBuildScene(opts mlncrOptions) (*scenemodel.Built, mlncrReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("launch_ramp")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlncrReport{}, fmt.Errorf("meshlaunchramp: build scene graph: %w", err)
+		return nil, mlncrReport{}, fmt.Errorf("gen mesh launchramp: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1433,7 +1433,7 @@ func mlncrBuildScene(opts mlncrOptions) (*scenemodel.Built, mlncrReport, error) 
 
 func mlncrWriteGLB(outPath string, opts mlncrOptions) (mlncrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlncrReport{}, errors.New("meshlaunchramp: output path is required")
+		return mlncrReport{}, errors.New("gen mesh launchramp: output path is required")
 	}
 	built, rep, err := mlncrBuildScene(opts)
 	if err != nil {
@@ -1441,13 +1441,13 @@ func mlncrWriteGLB(outPath string, opts mlncrOptions) (mlncrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlncrReport{}, fmt.Errorf("meshlaunchramp: export glb: %w", err)
+		return mlncrReport{}, fmt.Errorf("gen mesh launchramp: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlncrReport{}, fmt.Errorf("meshlaunchramp: mkdir: %w", err)
+		return mlncrReport{}, fmt.Errorf("gen mesh launchramp: mkdir: %w", err)
 	}
 	if err := mlncrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlncrReport{}, fmt.Errorf("meshlaunchramp: write %s: %w", outPath, err)
+		return mlncrReport{}, fmt.Errorf("gen mesh launchramp: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

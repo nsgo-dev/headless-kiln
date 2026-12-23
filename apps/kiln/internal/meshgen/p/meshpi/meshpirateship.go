@@ -107,11 +107,11 @@ func mprshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpirateship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pirateship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpirateship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pirateship needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -190,13 +190,13 @@ type mprshSlots struct {
 
 func mprshBuild(opts mprshOptions) (*scenemodel.Built, mprshReport, error) {
 	if opts.Width < mprshMinWidth || opts.Width > mprshMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mprshReport{}, fmt.Errorf("meshpirateship: width must be in [%.2f, %.2f]", mprshMinWidth, mprshMaxWidth)
+		return nil, mprshReport{}, fmt.Errorf("gen mesh pirateship: width must be in [%.2f, %.2f]", mprshMinWidth, mprshMaxWidth)
 	}
 	if opts.Depth < mprshMinDepth || opts.Depth > mprshMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mprshReport{}, fmt.Errorf("meshpirateship: depth must be in [%.2f, %.2f]", mprshMinDepth, mprshMaxDepth)
+		return nil, mprshReport{}, fmt.Errorf("gen mesh pirateship: depth must be in [%.2f, %.2f]", mprshMinDepth, mprshMaxDepth)
 	}
 	if opts.Height < mprshMinHeight || opts.Height > mprshMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mprshReport{}, fmt.Errorf("meshpirateship: height must be in [%.2f, %.2f]", mprshMinHeight, mprshMaxHeight)
+		return nil, mprshReport{}, fmt.Errorf("gen mesh pirateship: height must be in [%.2f, %.2f]", mprshMinHeight, mprshMaxHeight)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -210,7 +210,7 @@ func mprshBuild(opts mprshOptions) (*scenemodel.Built, mprshReport, error) {
 	case "ghost":
 		mprshBuildGhost(&s, opts, rng)
 	default:
-		return nil, mprshReport{}, fmt.Errorf("meshpirateship: unknown style %q", opts.Style)
+		return nil, mprshReport{}, fmt.Errorf("gen mesh pirateship: unknown style %q", opts.Style)
 	}
 
 	builders := []*mprshBuilder{&s.hull, &s.deck, &s.trim, &s.iron, &s.sail, &s.flag, &s.rigging, &s.lantern}
@@ -223,7 +223,7 @@ func mprshBuild(opts mprshOptions) (*scenemodel.Built, mprshReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mprshReport{}, errors.New("meshpirateship: generated empty geometry")
+		return nil, mprshReport{}, errors.New("gen mesh pirateship: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -282,7 +282,7 @@ func mprshBuild(opts mprshOptions) (*scenemodel.Built, mprshReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mprshReport{}, fmt.Errorf("meshpirateship: attach node: %w", err)
+		return nil, mprshReport{}, fmt.Errorf("gen mesh pirateship: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -317,7 +317,7 @@ func mprshBuild(opts mprshOptions) (*scenemodel.Built, mprshReport, error) {
 
 func mprshWriteGLB(outPath string, opts mprshOptions) (mprshReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprshReport{}, errors.New("meshpirateship: output path is required")
+		return mprshReport{}, errors.New("gen mesh pirateship: output path is required")
 	}
 
 	built, rep, err := mprshBuild(opts)
@@ -327,14 +327,14 @@ func mprshWriteGLB(outPath string, opts mprshOptions) (mprshReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprshReport{}, fmt.Errorf("meshpirateship: export glb: %w", err)
+		return mprshReport{}, fmt.Errorf("gen mesh pirateship: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprshReport{}, fmt.Errorf("meshpirateship: mkdir: %w", err)
+		return mprshReport{}, fmt.Errorf("gen mesh pirateship: mkdir: %w", err)
 	}
 	if err := mprshWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprshReport{}, fmt.Errorf("meshpirateship: write %s: %w", outPath, err)
+		return mprshReport{}, fmt.Errorf("gen mesh pirateship: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

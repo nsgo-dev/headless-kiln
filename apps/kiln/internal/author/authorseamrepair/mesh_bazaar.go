@@ -166,23 +166,23 @@ func mbzrNormalizeOptions(opts MeshBazaarOptions) (mbzrNormalizedOpts, error) {
 	switch preset {
 	case "souk", "medieval", "nightmarket", "moroccan", "cyberpunk":
 	default:
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: unsupported preset %q (want souk, medieval, nightmarket, moroccan, or cyberpunk)", opts.Preset)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: unsupported preset %q (want souk, medieval, nightmarket, moroccan, or cyberpunk)", opts.Preset)
 	}
 
 	if !mbzrIsFinite(opts.Length) || opts.Length <= 0 {
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: length must be finite and > 0, got %v", opts.Length)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mbzrIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: width must be finite and > 0, got %v", opts.Width)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mbzrIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: height must be finite and > 0, got %v", opts.Height)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Stalls < mbzrMinStalls || opts.Stalls > mbzrMaxStalls {
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: stalls must be in [%d, %d], got %d", mbzrMinStalls, mbzrMaxStalls, opts.Stalls)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: stalls must be in [%d, %d], got %d", mbzrMinStalls, mbzrMaxStalls, opts.Stalls)
 	}
 	if opts.Segments < mbzrMinSegments || opts.Segments > mbzrMaxSegments {
-		return mbzrNormalizedOpts{}, fmt.Errorf("meshbazaar: segments must be in [%d, %d], got %d", mbzrMinSegments, mbzrMaxSegments, opts.Segments)
+		return mbzrNormalizedOpts{}, fmt.Errorf("gen mesh bazaar: segments must be in [%d, %d], got %d", mbzrMinSegments, mbzrMaxSegments, opts.Segments)
 	}
 
 	pal := mbzrPresetPalette(preset)
@@ -193,7 +193,7 @@ func mbzrNormalizeOptions(opts MeshBazaarOptions) (mbzrNormalizedOpts, error) {
 		}
 		c, err := mbzrParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshbazaar: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh bazaar: %s: %w", flagName, err)
 		}
 		return c, nil
 	}
@@ -395,7 +395,7 @@ func BuildMeshBazaar(opts MeshBazaarOptions) (*scenemodel.Built, MeshBazaarRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bazaar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBazaarReport{}, fmt.Errorf("meshbazaar: build scene graph: %w", err)
+		return nil, MeshBazaarReport{}, fmt.Errorf("gen mesh bazaar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -465,7 +465,7 @@ func BuildMeshBazaar(opts MeshBazaarOptions) (*scenemodel.Built, MeshBazaarRepor
 // WriteMeshBazaarGLB generates a procedural bazaar environment kit and writes it atomically to outPath.
 func WriteMeshBazaarGLB(outPath string, opts MeshBazaarOptions) (MeshBazaarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBazaarReport{}, errors.New("meshbazaar: output path is required")
+		return MeshBazaarReport{}, errors.New("gen mesh bazaar: output path is required")
 	}
 
 	built, rep, err := BuildMeshBazaar(opts)
@@ -475,14 +475,14 @@ func WriteMeshBazaarGLB(outPath string, opts MeshBazaarOptions) (MeshBazaarRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBazaarReport{}, fmt.Errorf("meshbazaar: export glb: %w", err)
+		return MeshBazaarReport{}, fmt.Errorf("gen mesh bazaar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBazaarReport{}, fmt.Errorf("meshbazaar: mkdir: %w", err)
+		return MeshBazaarReport{}, fmt.Errorf("gen mesh bazaar: mkdir: %w", err)
 	}
 	if err := mbzrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBazaarReport{}, fmt.Errorf("meshbazaar: write %s: %w", outPath, err)
+		return MeshBazaarReport{}, fmt.Errorf("gen mesh bazaar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

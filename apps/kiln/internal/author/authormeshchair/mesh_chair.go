@@ -147,23 +147,23 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	switch style {
 	case "tavern", "stool", "throne", "armchair", "scifi":
 	default:
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: unsupported style %q (want tavern, stool, throne, armchair, or scifi)", opts.Style)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: unsupported style %q (want tavern, stool, throne, armchair, or scifi)", opts.Style)
 	}
 
 	if !mchrIsFinite(opts.Width) || opts.Width < mchrMinDimension || opts.Width > mchrMaxDimension {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: width must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.Width)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: width must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.Width)
 	}
 	if !mchrIsFinite(opts.Depth) || opts.Depth < mchrMinDimension || opts.Depth > mchrMaxDimension {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: depth must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.Depth)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: depth must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.Depth)
 	}
 	if !mchrIsFinite(opts.SeatHeight) || opts.SeatHeight < mchrMinDimension || opts.SeatHeight > mchrMaxDimension {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: seat-height must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.SeatHeight)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: seat-height must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.SeatHeight)
 	}
 	if !mchrIsFinite(opts.BackHeight) || opts.BackHeight < mchrMinDimension || opts.BackHeight > mchrMaxDimension {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: back-height must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.BackHeight)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: back-height must be in [%.2f, %.2f], got %v", mchrMinDimension, mchrMaxDimension, opts.BackHeight)
 	}
 	if style != "stool" && opts.BackHeight <= opts.SeatHeight+0.05 {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: back-height (%g) must exceed seat-height (%g) by at least 0.05m for style %q", opts.BackHeight, opts.SeatHeight, style)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: back-height (%g) must exceed seat-height (%g) by at least 0.05m for style %q", opts.BackHeight, opts.SeatHeight, style)
 	}
 
 	armrests := mchrDefaultBoolForStyle(style)
@@ -183,7 +183,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	frameRGB, err := mchrParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: frame-color: %w", err)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: frame-color: %w", err)
 	}
 
 	cushHex := strings.TrimSpace(opts.CushionColor)
@@ -192,7 +192,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	cushRGB, err := mchrParseHexRGBLinear(cushHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: cushion-color: %w", err)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: cushion-color: %w", err)
 	}
 
 	accHex := strings.TrimSpace(opts.AccentColor)
@@ -201,7 +201,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	accRGB, err := mchrParseHexRGBLinear(accHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("meshchair: accent-color: %w", err)
+		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: accent-color: %w", err)
 	}
 
 	var accEmissive math3d.Vec3
@@ -359,14 +359,14 @@ func BuildMeshChair(opts MeshChairOptions) (*scenemodel.Built, MeshChairReport, 
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshChairReport{}, fmt.Errorf("meshchair: style %q produced no geometry", cfg.style)
+		return nil, MeshChairReport{}, fmt.Errorf("gen mesh chair: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "chair_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshChairReport{}, fmt.Errorf("meshchair: build scene graph: %w", err)
+		return nil, MeshChairReport{}, fmt.Errorf("gen mesh chair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -402,7 +402,7 @@ func BuildMeshChair(opts MeshChairOptions) (*scenemodel.Built, MeshChairReport, 
 // WriteMeshChairGLB generates a procedural chair mesh and writes it atomically to outPath.
 func WriteMeshChairGLB(outPath string, opts MeshChairOptions) (MeshChairReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChairReport{}, errors.New("meshchair: output path is required")
+		return MeshChairReport{}, errors.New("gen mesh chair: output path is required")
 	}
 
 	built, rep, err := BuildMeshChair(opts)
@@ -412,14 +412,14 @@ func WriteMeshChairGLB(outPath string, opts MeshChairOptions) (MeshChairReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChairReport{}, fmt.Errorf("meshchair: export glb: %w", err)
+		return MeshChairReport{}, fmt.Errorf("gen mesh chair: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChairReport{}, fmt.Errorf("meshchair: mkdir: %w", err)
+		return MeshChairReport{}, fmt.Errorf("gen mesh chair: mkdir: %w", err)
 	}
 	if err := mchrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChairReport{}, fmt.Errorf("meshchair: write %s: %w", outPath, err)
+		return MeshChairReport{}, fmt.Errorf("gen mesh chair: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

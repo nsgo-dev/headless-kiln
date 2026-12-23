@@ -128,7 +128,7 @@ func mtrbjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtrbjDefaultStyle, "engine `style`: turbofan, fighter, or plasma")
 	fs.Float64Var(&length, "length", 0, "engine `length` in meters (0 uses style default; or 1.0..18.0)")
 	fs.Float64Var(&diameter, "diameter", 0, "nacelle outer `diameter` in meters (0 uses style default; or 0.4..8.0)")
@@ -141,11 +141,11 @@ func mtrbjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshturbinejet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh turbinejet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshturbinejet needs -out <output.glb>")
+			return clikit.Usagef("gen mesh turbinejet needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -487,7 +487,7 @@ func mtrbjBuild(opts mtrbjOptions) (*scenemodel.Built, mtrbjReport, error) {
 	switch style {
 	case mtrbjStyleTurbofan, mtrbjStyleFighter, mtrbjStylePlasma:
 	default:
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: unsupported style %q", opts.Style)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: unsupported style %q", opts.Style)
 	}
 
 	defLen, defDiam := mtrbjDefaultDimensions(style)
@@ -513,23 +513,23 @@ func mtrbjBuild(opts mtrbjOptions) (*scenemodel.Built, mtrbjReport, error) {
 	}
 
 	if !mtrbjIsFinite(length) || length < mtrbjMinLength || length > mtrbjMaxLength {
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: length out of range: %v", length)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: length out of range: %v", length)
 	}
 	if !mtrbjIsFinite(diameter) || diameter < mtrbjMinDiameter || diameter > mtrbjMaxDiameter {
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: diameter out of range: %v", diameter)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: diameter out of range: %v", diameter)
 	}
 	if blades < mtrbjMinBlades || blades > mtrbjMaxBlades {
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: blades out of range: %d", blades)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: blades out of range: %d", blades)
 	}
 	switch mount {
 	case mtrbjMountPylon, mtrbjMountStand:
 	default:
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: unsupported mount %q", opts.Mount)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: unsupported mount %q", opts.Mount)
 	}
 	switch matPreset {
 	case mtrbjMatDefault, mtrbjMatAirline, mtrbjMatStealth, mtrbjMatTitanium, mtrbjMatWeathered, mtrbjMatScifi:
 	default:
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: unsupported material %q", opts.Material)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: unsupported material %q", opts.Material)
 	}
 
 	resolvedMat := mtrbjResolveMaterial(style, matPreset)
@@ -587,7 +587,7 @@ func mtrbjBuild(opts mtrbjOptions) (*scenemodel.Built, mtrbjReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("turbine_jet")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrbjReport{}, fmt.Errorf("meshturbinejet: build scene graph: %w", err)
+		return nil, mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -658,7 +658,7 @@ func mtrbjBuild(opts mtrbjOptions) (*scenemodel.Built, mtrbjReport, error) {
 
 func mtrbjWriteGLB(outPath string, opts mtrbjOptions) (mtrbjReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrbjReport{}, errors.New("meshturbinejet: output path is required")
+		return mtrbjReport{}, errors.New("gen mesh turbinejet: output path is required")
 	}
 	built, rep, err := mtrbjBuild(opts)
 	if err != nil {
@@ -666,13 +666,13 @@ func mtrbjWriteGLB(outPath string, opts mtrbjOptions) (mtrbjReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrbjReport{}, fmt.Errorf("meshturbinejet: export glb: %w", err)
+		return mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrbjReport{}, fmt.Errorf("meshturbinejet: mkdir: %w", err)
+		return mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: mkdir: %w", err)
 	}
 	if err := mtrbjWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrbjReport{}, fmt.Errorf("meshturbinejet: write %s: %w", outPath, err)
+		return mtrbjReport{}, fmt.Errorf("gen mesh turbinejet: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

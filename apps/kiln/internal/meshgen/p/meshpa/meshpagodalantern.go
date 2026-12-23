@@ -90,7 +90,7 @@ func mpglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpglDefaultPreset, "lantern `preset`: kasuga, yukimi, oribe, bronze, pagoda, or mossy")
 	fs.Float64Var(&scale, "scale", mpglDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm glowing fire-chamber lantern core")
@@ -102,11 +102,11 @@ func mpglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpagodalantern takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pagodalantern takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpagodalantern needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pagodalantern needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -248,16 +248,16 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	switch preset {
 	case mpglPresetKasuga, mpglPresetYukimi, mpglPresetOribe, mpglPresetBronze, mpglPresetPagoda, mpglPresetMossy:
 	default:
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: unsupported preset %q", opts.Preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: unsupported preset %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	tiers := opts.Tiers
 	if tiers < 1 || tiers > 3 {
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: tiers must be in [1, 3], got %d", tiers)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: tiers must be in [1, 3], got %d", tiers)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -267,7 +267,7 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	switch finish {
 	case mpglFinishGranite, mpglFinishMossy, mpglFinishSandstone, mpglFinishBronze, mpglFinishBasalt:
 	default:
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: unsupported finish %q", opts.Finish)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: unsupported finish %q", opts.Finish)
 	}
 
 	includeMoss := opts.Moss || preset == mpglPresetMossy || finish == mpglFinishMossy
@@ -299,14 +299,14 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	}
 
 	if len(sb.body.pos) == 0 || len(sb.base.pos) == 0 || len(sb.firebox.pos) == 0 {
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: preset %q produced incomplete geometry", preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: preset %q produced incomplete geometry", preset)
 	}
 
 	// Ground cleanly at y = 0 and apply uniform scale.
 	builders := []*mpglBuilder{sb.body, sb.base, sb.firebox, sb.core, sb.moss}
 	bMin, bMax := mpglCombinedBounds(builders...)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: degenerate bounds for preset %q", preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: degenerate bounds for preset %q", preset)
 	}
 	shiftY := -bMin[1]
 	for _, b := range builders {
@@ -405,7 +405,7 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mpglReport{}, fmt.Errorf("meshpagodalantern: attach node: %w", err)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -440,7 +440,7 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 
 func mpglWriteGLB(outPath string, opts mpglOptions) (mpglReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpglReport{}, errors.New("meshpagodalantern: output path is required")
+		return mpglReport{}, errors.New("gen mesh pagodalantern: output path is required")
 	}
 	built, rep, err := mpglBuild(opts)
 	if err != nil {
@@ -448,13 +448,13 @@ func mpglWriteGLB(outPath string, opts mpglOptions) (mpglReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpglReport{}, fmt.Errorf("meshpagodalantern: export glb: %w", err)
+		return mpglReport{}, fmt.Errorf("gen mesh pagodalantern: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpglReport{}, fmt.Errorf("meshpagodalantern: mkdir: %w", err)
+		return mpglReport{}, fmt.Errorf("gen mesh pagodalantern: mkdir: %w", err)
 	}
 	if err := mpglWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpglReport{}, fmt.Errorf("meshpagodalantern: write %s: %w", outPath, err)
+		return mpglReport{}, fmt.Errorf("gen mesh pagodalantern: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -178,9 +178,9 @@ func TestMeshRevolverCLIOperations(t *testing.T) {
 		"-cartridges", "6",
 		"-seed", "19",
 		"-json",
-		"-out", outHolster,
+		"-o", outHolster,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrevolver holster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh revolver holster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrvlResult
@@ -217,9 +217,9 @@ func TestMeshRevolverCLIOperations(t *testing.T) {
 		"-preset", "tactical",
 		"-finish", "tactical",
 		"-chambers", "8",
-		"-out", outTac,
+		"-o", outTac,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrevolver tactical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh revolver tactical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTac) || !strings.Contains(stdout.String(), "preset=tactical") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -232,17 +232,17 @@ func TestMeshRevolverCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "revolver"},
-		{"gen", "mesh", "revolver", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "revolver", "-preset", "flintlock", "-out", outPath},
-		{"gen", "mesh", "revolver", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "revolver", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "revolver", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "revolver", "-barrel-len", "0.4", "-out", outPath},
-		{"gen", "mesh", "revolver", "-barrel-len", "2.1", "-out", outPath},
-		{"gen", "mesh", "revolver", "-chambers", "4", "-out", outPath},
-		{"gen", "mesh", "revolver", "-chambers", "7", "-out", outPath},
-		{"gen", "mesh", "revolver", "-cartridges", "-1", "-out", outPath},
-		{"gen", "mesh", "revolver", "-cartridges", "13", "-out", outPath},
+		{"gen", "mesh", "revolver", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "revolver", "-preset", "flintlock", "-o", outPath},
+		{"gen", "mesh", "revolver", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "revolver", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "revolver", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "revolver", "-barrel-len", "0.4", "-o", outPath},
+		{"gen", "mesh", "revolver", "-barrel-len", "2.1", "-o", outPath},
+		{"gen", "mesh", "revolver", "-chambers", "4", "-o", outPath},
+		{"gen", "mesh", "revolver", "-chambers", "7", "-o", outPath},
+		{"gen", "mesh", "revolver", "-cartridges", "-1", "-o", outPath},
+		{"gen", "mesh", "revolver", "-cartridges", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

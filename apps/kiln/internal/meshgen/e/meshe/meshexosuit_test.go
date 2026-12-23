@@ -160,7 +160,7 @@ func TestMeshExosuitCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLoader,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshexosuit loader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh exosuit loader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mexsResult
@@ -197,7 +197,7 @@ func TestMeshExosuitCLIOperations(t *testing.T) {
 		"-style", "frame",
 		"-o", outFrame,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshexosuit frame exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh exosuit frame exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFrame) || !strings.Contains(stdout.String(), "style=frame") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

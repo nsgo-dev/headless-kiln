@@ -28,7 +28,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBanner,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh flag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mflgResult
@@ -63,7 +63,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 		"-wind-colors=false",
 		"-o", outTapestry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflag tapestry exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh flag tapestry exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTapestry) || !strings.Contains(stdout.String(), "style=tapestry") || !strings.Contains(stdout.String(), "submeshes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -75,7 +75,7 @@ func TestMeshFlagCLIEngineNSGo(t *testing.T) {
 	out := filepath.Join(dir, "war_banner.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"gen", "mesh", "flag", "-style", "banner", "-engine", "nsgo", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh flag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc mflgResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {

@@ -175,9 +175,9 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 		"-color", "blue",
 		"-seed", "7",
 		"-json",
-		"-out", outFull,
+		"-o", outFull,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshoppingcart full exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shoppingcart full exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mshcResult
@@ -214,9 +214,9 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 		"-preset", "flatbed",
 		"-color", "yellow",
 		"-items=true",
-		"-out", outFlatbed,
+		"-o", outFlatbed,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshoppingcart flatbed exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shoppingcart flatbed exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFlatbed) ||
 		!strings.Contains(stdout.String(), "preset=flatbed") ||
@@ -231,13 +231,13 @@ func TestMeshShoppingCartCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "shoppingcart"},
-		{"gen", "mesh", "shoppingcart", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-scale", "20", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-count", "1", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-count", "6", "-out", outPath},
-		{"gen", "mesh", "shoppingcart", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-scale", "20", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-count", "1", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-count", "6", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

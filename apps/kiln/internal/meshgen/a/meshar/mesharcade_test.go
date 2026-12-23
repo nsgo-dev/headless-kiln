@@ -30,7 +30,7 @@ func TestMeshArcadeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outUpright,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharcade upright exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh arcade upright exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc macdResult
@@ -74,7 +74,7 @@ func TestMeshArcadeCLIOperations(t *testing.T) {
 		argv := append([]string{"gen", "mesh", "arcade"}, tc.args...)
 		argv = append(argv, "-o", out)
 		if code := Run(argv, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("mesharcade %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh arcade %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style="+tc.style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", tc.style, stdout.String())

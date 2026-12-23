@@ -77,9 +77,9 @@ func TestMeshDinerBoothAllPresets(t *testing.T) {
 				"-preset", preset,
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshdinerbooth %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dinerbooth %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdnbResult
@@ -126,7 +126,7 @@ func TestMeshDinerBoothFlagsAndDeterminism(t *testing.T) {
 			"-preset", "retro",
 			"-color", "teal",
 			"-seed", tc.seed,
-			"-out", tc.path,
+			"-o", tc.path,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed with exit %d: %s", tc.path, code, stderr.String())
 		}
@@ -210,12 +210,12 @@ func TestMeshDinerBoothCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "dinerbooth"},
-		{"gen", "mesh", "dinerbooth", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "dinerbooth", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "dinerbooth", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "dinerbooth", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "dinerbooth", "-scale", "100", "-out", outPath},
-		{"gen", "mesh", "dinerbooth", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "100", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

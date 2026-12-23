@@ -29,7 +29,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh clock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclkResult
@@ -69,7 +69,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStreetUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclock street -lit=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh clock street -lit=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var docUnlit mclkResult
 	if err := json.Unmarshal(stdout.Bytes(), &docUnlit); err != nil {
@@ -87,7 +87,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 		"gen", "mesh", "clock",
 		"-o", outGF,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclock plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh clock plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGF) ||
 		!strings.Contains(stdout.String(), "style=grandfather") ||

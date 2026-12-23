@@ -29,7 +29,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRuby,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgem cabochon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gem cabochon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgemResult
@@ -63,7 +63,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 		"-cut", "rupee",
 		"-o", outBrilliant,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgem rupee exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gem rupee exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBrilliant) ||
 		!strings.Contains(stdout.String(), "cut=rupee") ||
@@ -81,7 +81,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCentered,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgem brilliant exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gem brilliant exit %d, stderr=%s", code, stderr.String())
 	}
 	var cdoc mgemResult
 	if err := json.Unmarshal(stdout.Bytes(), &cdoc); err != nil {

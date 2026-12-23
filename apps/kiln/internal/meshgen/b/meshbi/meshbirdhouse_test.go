@@ -30,7 +30,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCottage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbirdhouse cottage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh birdhouse cottage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrdResult
@@ -69,7 +69,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbirdhouse %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh birdhouse %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mbrdResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -97,7 +97,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 		"-post=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbirdhouse plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh birdhouse plain exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPlain) || !strings.Contains(outText, "style=cottage") ||

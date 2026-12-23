@@ -167,7 +167,7 @@ func TestMeshRoadRollerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outComp,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroadroller exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh roadroller exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrrlrResult
@@ -208,7 +208,7 @@ func TestMeshRoadRollerCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outTandem,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroadroller tandem exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh roadroller tandem exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTandem) ||
 		!strings.Contains(stdout.String(), "style=tandem") ||

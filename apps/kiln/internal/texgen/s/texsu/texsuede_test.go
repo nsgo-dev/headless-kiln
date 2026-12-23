@@ -37,7 +37,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsuede exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex suede exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsudResult
@@ -77,7 +77,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsuede text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex suede text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=alcantara") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

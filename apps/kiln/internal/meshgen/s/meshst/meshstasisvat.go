@@ -80,7 +80,7 @@ func mstsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mstsvDefaultStyle, "stasis vat `style`: biopod, cloning, or hazmat")
 	fs.StringVar(&material, "material", mstsvDefaultMaterial, "surface `material` preset: clinical, biohazard, xenotech, or weathered")
 	fs.Float64Var(&width, "width", mstsvDefaultWidth, "overall footprint `width` in meters (> 0)")
@@ -92,11 +92,11 @@ func mstsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstasisvat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stasisvat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstasisvat needs -out <output.glb>")
+			return clikit.Usagef("gen mesh stasisvat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -168,7 +168,7 @@ func mstsvNormalizeOptions(opts mstsvOptions) (mstsvNormalizedOpts, error) {
 	switch style {
 	case "biopod", "cloning", "hazmat":
 	default:
-		return mstsvNormalizedOpts{}, fmt.Errorf("meshstasisvat: unsupported style %q", opts.Style)
+		return mstsvNormalizedOpts{}, fmt.Errorf("gen mesh stasisvat: unsupported style %q", opts.Style)
 	}
 
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -178,17 +178,17 @@ func mstsvNormalizeOptions(opts mstsvOptions) (mstsvNormalizedOpts, error) {
 	switch material {
 	case "clinical", "biohazard", "xenotech", "weathered":
 	default:
-		return mstsvNormalizedOpts{}, fmt.Errorf("meshstasisvat: unsupported material %q", opts.Material)
+		return mstsvNormalizedOpts{}, fmt.Errorf("gen mesh stasisvat: unsupported material %q", opts.Material)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return mstsvNormalizedOpts{}, fmt.Errorf("meshstasisvat: width must be finite and > 0, got %v", opts.Width)
+		return mstsvNormalizedOpts{}, fmt.Errorf("gen mesh stasisvat: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return mstsvNormalizedOpts{}, fmt.Errorf("meshstasisvat: depth must be finite and > 0, got %v", opts.Depth)
+		return mstsvNormalizedOpts{}, fmt.Errorf("gen mesh stasisvat: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return mstsvNormalizedOpts{}, fmt.Errorf("meshstasisvat: height must be finite and > 0, got %v", opts.Height)
+		return mstsvNormalizedOpts{}, fmt.Errorf("gen mesh stasisvat: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	return mstsvNormalizedOpts{
@@ -538,7 +538,7 @@ func mstsvBuild(opts mstsvOptions) (*scenemodel.Built, mstsvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stasisvat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstsvReport{}, fmt.Errorf("meshstasisvat: build scene graph: %w", err)
+		return nil, mstsvReport{}, fmt.Errorf("gen mesh stasisvat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -608,7 +608,7 @@ func mstsvBuild(opts mstsvOptions) (*scenemodel.Built, mstsvReport, error) {
 
 func mstsvWriteGLB(outPath string, opts mstsvOptions) (mstsvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstsvReport{}, errors.New("meshstasisvat: output path is required")
+		return mstsvReport{}, errors.New("gen mesh stasisvat: output path is required")
 	}
 
 	built, rep, err := mstsvBuild(opts)
@@ -618,14 +618,14 @@ func mstsvWriteGLB(outPath string, opts mstsvOptions) (mstsvReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstsvReport{}, fmt.Errorf("meshstasisvat: export glb: %w", err)
+		return mstsvReport{}, fmt.Errorf("gen mesh stasisvat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstsvReport{}, fmt.Errorf("meshstasisvat: mkdir: %w", err)
+		return mstsvReport{}, fmt.Errorf("gen mesh stasisvat: mkdir: %w", err)
 	}
 	if err := mstsvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstsvReport{}, fmt.Errorf("meshstasisvat: write %s: %w", outPath, err)
+		return mstsvReport{}, fmt.Errorf("gen mesh stasisvat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

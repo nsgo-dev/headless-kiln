@@ -95,11 +95,11 @@ func mslbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsailboatcraft takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sailboatcraft takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsailboatcraft needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sailboatcraft needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -754,7 +754,7 @@ func mslbcBuild(opts mslbcOptions) (*scenemodel.Built, mslbcReport, error) {
 	case "outrigger":
 		slots = mslbcBuildOutrigger(opts, rng)
 	default:
-		return nil, mslbcReport{}, fmt.Errorf("meshsailboatcraft: unsupported style %q", opts.Style)
+		return nil, mslbcReport{}, fmt.Errorf("gen mesh sailboatcraft: unsupported style %q", opts.Style)
 	}
 
 	// Ensure exact grounding at y = 0 across all submeshes.
@@ -1843,7 +1843,7 @@ func mslbcWriteGLB(outPath string, opts mslbcOptions) (mslbcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslbcReport{}, fmt.Errorf("meshsailboatcraft: export glb: %w", err)
+		return mslbcReport{}, fmt.Errorf("gen mesh sailboatcraft: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mslbcReport{}, err

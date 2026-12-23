@@ -37,7 +37,7 @@ func TestTexHoundstoothCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhoundstooth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex houndstooth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc thndResult
@@ -80,7 +80,7 @@ func TestTexHoundstoothCLIOperations(t *testing.T) {
 		"-scale", "4",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhoundstooth text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex houndstooth text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=tweed") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

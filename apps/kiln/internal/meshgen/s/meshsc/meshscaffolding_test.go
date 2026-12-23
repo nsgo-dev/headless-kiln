@@ -33,7 +33,7 @@ func TestMeshScaffoldingCLIEndToEnd(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscaffolding exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh scaffolding exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mscfResult
@@ -72,7 +72,7 @@ func TestMeshScaffoldingCLIEndToEnd(t *testing.T) {
 		"-ladder=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscaffolding plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh scaffolding plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "rolling") ||

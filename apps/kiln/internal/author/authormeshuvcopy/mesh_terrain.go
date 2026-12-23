@@ -105,32 +105,32 @@ func mterNormalizeOptions(opts MeshTerrainOptions) (mterNormalizedOpts, error) {
 	switch preset {
 	case "hills", "mountains", "canyon", "island", "crater", "dunes":
 	default:
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: unsupported preset %q (want hills, mountains, canyon, island, crater, or dunes)", opts.Preset)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: unsupported preset %q (want hills, mountains, canyon, island, crater, or dunes)", opts.Preset)
 	}
 
 	if !mterIsFinite(opts.Width) || opts.Width <= 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: width must be finite and > 0, got %v", opts.Width)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mterIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: depth must be finite and > 0, got %v", opts.Depth)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mterIsFinite(opts.Height) || opts.Height <= 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: height must be finite and > 0, got %v", opts.Height)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Segs < mterMinSegs || opts.Segs > mterMaxSegs {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: segs must be in [%d, %d], got %d", mterMinSegs, mterMaxSegs, opts.Segs)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: segs must be in [%d, %d], got %d", mterMinSegs, mterMaxSegs, opts.Segs)
 	}
 	if !mterIsFinite(opts.Frequency) || opts.Frequency <= 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: freq must be finite and > 0, got %v", opts.Frequency)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: freq must be finite and > 0, got %v", opts.Frequency)
 	}
 	if opts.Octaves < mterMinOctaves || opts.Octaves > mterMaxOctaves {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: octaves must be in [%d, %d], got %d", mterMinOctaves, mterMaxOctaves, opts.Octaves)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: octaves must be in [%d, %d], got %d", mterMinOctaves, mterMaxOctaves, opts.Octaves)
 	}
 	if !mterIsFinite(opts.SkirtDepth) || opts.SkirtDepth < 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: skirt must be finite and >= 0, got %v", opts.SkirtDepth)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: skirt must be finite and >= 0, got %v", opts.SkirtDepth)
 	}
 	if !mterIsFinite(opts.UVTile) || opts.UVTile <= 0 {
-		return mterNormalizedOpts{}, fmt.Errorf("meshterrain: uv-tile must be finite and > 0, got %v", opts.UVTile)
+		return mterNormalizedOpts{}, fmt.Errorf("gen mesh terrain: uv-tile must be finite and > 0, got %v", opts.UVTile)
 	}
 
 	return mterNormalizedOpts{
@@ -276,7 +276,7 @@ func BuildMeshTerrain(opts MeshTerrainOptions) (*scenemodel.Built, MeshTerrainRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("terrain")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTerrainReport{}, fmt.Errorf("meshterrain: build scene graph: %w", err)
+		return nil, MeshTerrainReport{}, fmt.Errorf("gen mesh terrain: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -311,7 +311,7 @@ func BuildMeshTerrain(opts MeshTerrainOptions) (*scenemodel.Built, MeshTerrainRe
 // WriteMeshTerrainGLB generates a procedural terrain chunk mesh and writes it atomically to outPath.
 func WriteMeshTerrainGLB(outPath string, opts MeshTerrainOptions) (MeshTerrainReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTerrainReport{}, errors.New("meshterrain: output path is required")
+		return MeshTerrainReport{}, errors.New("gen mesh terrain: output path is required")
 	}
 
 	built, rep, err := BuildMeshTerrain(opts)
@@ -321,14 +321,14 @@ func WriteMeshTerrainGLB(outPath string, opts MeshTerrainOptions) (MeshTerrainRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTerrainReport{}, fmt.Errorf("meshterrain: export glb: %w", err)
+		return MeshTerrainReport{}, fmt.Errorf("gen mesh terrain: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTerrainReport{}, fmt.Errorf("meshterrain: mkdir: %w", err)
+		return MeshTerrainReport{}, fmt.Errorf("gen mesh terrain: mkdir: %w", err)
 	}
 	if err := mterWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTerrainReport{}, fmt.Errorf("meshterrain: write %s: %w", outPath, err)
+		return MeshTerrainReport{}, fmt.Errorf("gen mesh terrain: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

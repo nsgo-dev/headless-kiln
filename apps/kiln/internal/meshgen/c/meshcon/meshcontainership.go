@@ -94,11 +94,11 @@ func mcntsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcontainership takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh containership takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcontainership needs -o <output.glb>")
+			return clikit.Usagef("gen mesh containership needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1551,7 +1551,7 @@ func mcntsBuildScene(opts mcntsOptions) (*scenemodel.Built, mcntsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("containership")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcntsReport{}, fmt.Errorf("meshcontainership: build scene graph: %w", err)
+		return nil, mcntsReport{}, fmt.Errorf("gen mesh containership: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1643,7 +1643,7 @@ func mcntsWriteFileAtomic(path string, data []byte) error {
 
 func mcntsWriteGLB(outPath string, opts mcntsOptions) (mcntsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcntsReport{}, errors.New("meshcontainership: output path is required")
+		return mcntsReport{}, errors.New("gen mesh containership: output path is required")
 	}
 
 	built, rep, err := mcntsBuildScene(opts)
@@ -1653,14 +1653,14 @@ func mcntsWriteGLB(outPath string, opts mcntsOptions) (mcntsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcntsReport{}, fmt.Errorf("meshcontainership: export glb: %w", err)
+		return mcntsReport{}, fmt.Errorf("gen mesh containership: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcntsReport{}, fmt.Errorf("meshcontainership: mkdir: %w", err)
+		return mcntsReport{}, fmt.Errorf("gen mesh containership: mkdir: %w", err)
 	}
 	if err := mcntsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcntsReport{}, fmt.Errorf("meshcontainership: write %s: %w", outPath, err)
+		return mcntsReport{}, fmt.Errorf("gen mesh containership: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -36,7 +36,7 @@ func TestMeshGrapplePresetsAndMeshValidity(t *testing.T) {
 				"gen", "mesh", "grapple",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -131,7 +131,7 @@ func TestMeshGrappleFlagsAndDeterminism(t *testing.T) {
 			"-rope=true",
 			"-deployed=true",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -209,7 +209,7 @@ func TestMeshGrappleFlagsAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"iron", "tactical", "brass", "scifi", "weathered"} {
 		outFin := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "grapple", "-preset", "launcher", "-finish", fin, "-out", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "grapple", "-preset", "launcher", "-finish", fin, "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed (%d): %s", fin, code, stderr.String())
 		}
 	}
@@ -221,14 +221,14 @@ func TestMeshGrappleCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "grapple"},
-		{"gen", "mesh", "grapple", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "grapple", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "grapple", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "grapple", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "grapple", "-prongs", "2", "-out", outPath},
-		{"gen", "mesh", "grapple", "-prongs", "6", "-out", outPath},
-		{"gen", "mesh", "grapple", "-prongs", "-1", "-out", outPath},
-		{"gen", "mesh", "grapple", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "grapple", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grapple", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grapple", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "grapple", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "grapple", "-prongs", "2", "-o", outPath},
+		{"gen", "mesh", "grapple", "-prongs", "6", "-o", outPath},
+		{"gen", "mesh", "grapple", "-prongs", "-1", "-o", outPath},
+		{"gen", "mesh", "grapple", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

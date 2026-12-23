@@ -90,7 +90,7 @@ func msbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msbsDefaultPreset,
 		fmt.Sprintf("substation `preset`: %s", strings.Join(msbsPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", msbsDefaultScale, "uniform scale `factor` (> 0)")
@@ -104,11 +104,11 @@ func msbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubstation takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh substation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubstation needs -out <output.glb>")
+			return clikit.Usagef("gen mesh substation needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1332,7 +1332,7 @@ func msbsBuild(opts msbsOptions) (*scenemodel.Built, msbsReport, error) {
 		preset = msbsDefaultPreset
 	}
 	if !msbsValidPreset(preset) {
-		return nil, msbsReport{}, fmt.Errorf("meshsubstation: unsupported preset %q", opts.Preset)
+		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: unsupported preset %q", opts.Preset)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -1340,12 +1340,12 @@ func msbsBuild(opts msbsOptions) (*scenemodel.Built, msbsReport, error) {
 		finish = msbsDefaultFinish
 	}
 	if !msbsValidFinish(finish) {
-		return nil, msbsReport{}, fmt.Errorf("meshsubstation: unsupported finish %q", opts.Finish)
+		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: unsupported finish %q", opts.Finish)
 	}
 
 	scale := opts.Scale
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, msbsReport{}, fmt.Errorf("meshsubstation: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	effectiveFence := opts.Fence || preset == "fenced"
@@ -1511,7 +1511,7 @@ func msbsBuild(opts msbsOptions) (*scenemodel.Built, msbsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("substation")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbsReport{}, fmt.Errorf("meshsubstation: build scene graph: %w", err)
+		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1589,7 +1589,7 @@ func msbsCleanVec3(v [3]float64) [3]float64 {
 
 func msbsWriteGLB(outPath string, opts msbsOptions) (msbsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbsReport{}, errors.New("meshsubstation: output path is required")
+		return msbsReport{}, errors.New("gen mesh substation: output path is required")
 	}
 
 	built, rep, err := msbsBuild(opts)
@@ -1599,15 +1599,15 @@ func msbsWriteGLB(outPath string, opts msbsOptions) (msbsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbsReport{}, fmt.Errorf("meshsubstation: export glb: %w", err)
+		return msbsReport{}, fmt.Errorf("gen mesh substation: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return msbsReport{}, fmt.Errorf("meshsubstation: mkdir: %w", err)
+		return msbsReport{}, fmt.Errorf("gen mesh substation: mkdir: %w", err)
 	}
 	if err := msbsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbsReport{}, fmt.Errorf("meshsubstation: write %s: %w", outPath, err)
+		return msbsReport{}, fmt.Errorf("gen mesh substation: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

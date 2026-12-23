@@ -78,7 +78,7 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mswmDefaultPreset, "sawmill `preset`: frontier, bandsaw, tablesaw, shed, logdeck, or vintage")
 	fs.Float64Var(&scale, "scale", mswmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&logs, "logs", mswmDefaultLogs, "number of bark-covered timber `logs` (1..6)")
@@ -90,11 +90,11 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsawmill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sawmill takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsawmill needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sawmill needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -135,13 +135,13 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshsawmill: export glb: %w", err)
+			return fmt.Errorf("gen mesh sawmill: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshsawmill: mkdir: %w", err)
+			return fmt.Errorf("gen mesh sawmill: mkdir: %w", err)
 		}
 		if err := mswmWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshsawmill: write glb: %w", err)
+			return fmt.Errorf("gen mesh sawmill: write glb: %w", err)
 		}
 
 		doc := mswmResult{
@@ -284,7 +284,7 @@ func mswmBuild(opts mswmOptions) (*scenemodel.Built, mswmStats, error) {
 	case "vintage":
 		mswmBuildVintage(opts, rng, mats)
 	default:
-		return nil, mswmStats{}, fmt.Errorf("meshsawmill: unsupported preset %q", opts.preset)
+		return nil, mswmStats{}, fmt.Errorf("gen mesh sawmill: unsupported preset %q", opts.preset)
 	}
 
 	// Ground cleanly at y=0 and apply uniform scale.
@@ -351,7 +351,7 @@ func mswmBuild(opts mswmOptions) (*scenemodel.Built, mswmStats, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sawmill_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mswmStats{}, fmt.Errorf("meshsawmill: scene graph: %w", err)
+		return nil, mswmStats{}, fmt.Errorf("gen mesh sawmill: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

@@ -100,11 +100,11 @@ func mlgtkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshloggingtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh loggingtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshloggingtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh loggingtruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1217,7 +1217,7 @@ func mlgtkBuild(opts mlgtkOptions) (*scenemodel.Built, mlgtkReport, error) {
 	case "forwarder":
 		b.buildForwarder(opts)
 	default:
-		return nil, mlgtkReport{}, fmt.Errorf("meshloggingtruck: unsupported style %q", opts.Style)
+		return nil, mlgtkReport{}, fmt.Errorf("gen mesh loggingtruck: unsupported style %q", opts.Style)
 	}
 
 	// Style-specific cab paint & accent colors
@@ -1393,7 +1393,7 @@ func mlgtkBuild(opts mlgtkOptions) (*scenemodel.Built, mlgtkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("logging_truck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlgtkReport{}, fmt.Errorf("meshloggingtruck: build scene graph: %w", err)
+		return nil, mlgtkReport{}, fmt.Errorf("gen mesh loggingtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1471,7 +1471,7 @@ func mlgtkCleanVec3(v [3]float64) [3]float64 {
 
 func mlgtkWriteGLB(outPath string, opts mlgtkOptions) (mlgtkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlgtkReport{}, errors.New("meshloggingtruck: output path is required")
+		return mlgtkReport{}, errors.New("gen mesh loggingtruck: output path is required")
 	}
 
 	built, rep, err := mlgtkBuild(opts)
@@ -1481,14 +1481,14 @@ func mlgtkWriteGLB(outPath string, opts mlgtkOptions) (mlgtkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlgtkReport{}, fmt.Errorf("meshloggingtruck: export glb: %w", err)
+		return mlgtkReport{}, fmt.Errorf("gen mesh loggingtruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlgtkReport{}, fmt.Errorf("meshloggingtruck: mkdir: %w", err)
+		return mlgtkReport{}, fmt.Errorf("gen mesh loggingtruck: mkdir: %w", err)
 	}
 	if err := mlgtkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlgtkReport{}, fmt.Errorf("meshloggingtruck: write %s: %w", outPath, err)
+		return mlgtkReport{}, fmt.Errorf("gen mesh loggingtruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

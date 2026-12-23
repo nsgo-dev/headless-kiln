@@ -114,11 +114,11 @@ func mfdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfloatingdock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh floatingdock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfloatingdock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh floatingdock needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1230,7 +1230,7 @@ func mfdkBuildScene(opts mfdkOptions) (*scenemodel.Built, mfdkResult, error) {
 	case "swim":
 		mfdkBuildSwim(ms, opts, rng)
 	default:
-		return nil, mfdkResult{}, fmt.Errorf("meshfloatingdock: unsupported style %q", opts.style)
+		return nil, mfdkResult{}, fmt.Errorf("gen mesh floatingdock: unsupported style %q", opts.style)
 	}
 
 	// Ground mesh so minimum Y is exactly 0.
@@ -1360,7 +1360,7 @@ func mfdkBuildScene(opts mfdkOptions) (*scenemodel.Built, mfdkResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("floatingdock")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfdkResult{}, fmt.Errorf("meshfloatingdock: build scene graph: %w", err)
+		return nil, mfdkResult{}, fmt.Errorf("gen mesh floatingdock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1466,14 +1466,14 @@ func mfdkWriteGLB(outPath string, opts mfdkOptions) (mfdkResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfdkResult{}, fmt.Errorf("meshfloatingdock: export glb: %w", err)
+		return mfdkResult{}, fmt.Errorf("gen mesh floatingdock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfdkResult{}, fmt.Errorf("meshfloatingdock: mkdir: %w", err)
+		return mfdkResult{}, fmt.Errorf("gen mesh floatingdock: mkdir: %w", err)
 	}
 	if err := mfdkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfdkResult{}, fmt.Errorf("meshfloatingdock: write %s: %w", outPath, err)
+		return mfdkResult{}, fmt.Errorf("gen mesh floatingdock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

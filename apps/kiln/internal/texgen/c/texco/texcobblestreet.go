@@ -145,7 +145,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcbstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcbstMinSize, tcbstMaxSize))
 	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tcbstMinRepeat, tcbstMaxRepeat))
@@ -156,11 +156,11 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcobblestreet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex cobblestreet takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texcobblestreet requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex cobblestreet requires -o <dir-or-file.png>")
 		}
 
 		spec, err := tcbstResolveStyle(styleStr)

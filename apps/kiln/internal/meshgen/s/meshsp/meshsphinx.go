@@ -89,11 +89,11 @@ func msphxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsphinx takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sphinx takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsphinx needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sphinx needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1666,7 +1666,7 @@ func msphxBuild(opts msphxOptions) (*scenemodel.Built, msphxReport, error) {
 			msphxBuildRuinedDetails(p, rng)
 		}
 	default:
-		return nil, msphxReport{}, fmt.Errorf("meshsphinx: unsupported style %q", opts.Style)
+		return nil, msphxReport{}, fmt.Errorf("gen mesh sphinx: unsupported style %q", opts.Style)
 	}
 
 	msphxNormalizeAndScale(p.all(), targetW, targetD, targetH)
@@ -1696,7 +1696,7 @@ func msphxBuild(opts msphxOptions) (*scenemodel.Built, msphxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sphinx")
 	if err := root.AddChild(node); err != nil {
-		return nil, msphxReport{}, fmt.Errorf("meshsphinx: build scene graph: %w", err)
+		return nil, msphxReport{}, fmt.Errorf("gen mesh sphinx: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1738,7 +1738,7 @@ func msphxBuild(opts msphxOptions) (*scenemodel.Built, msphxReport, error) {
 
 func msphxWriteGLB(outPath string, opts msphxOptions) (msphxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msphxReport{}, errors.New("meshsphinx: output path is required")
+		return msphxReport{}, errors.New("gen mesh sphinx: output path is required")
 	}
 
 	built, rep, err := msphxBuild(opts)
@@ -1748,14 +1748,14 @@ func msphxWriteGLB(outPath string, opts msphxOptions) (msphxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msphxReport{}, fmt.Errorf("meshsphinx: export glb: %w", err)
+		return msphxReport{}, fmt.Errorf("gen mesh sphinx: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msphxReport{}, fmt.Errorf("meshsphinx: mkdir: %w", err)
+		return msphxReport{}, fmt.Errorf("gen mesh sphinx: mkdir: %w", err)
 	}
 	if err := msphxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msphxReport{}, fmt.Errorf("meshsphinx: write %s: %w", outPath, err)
+		return msphxReport{}, fmt.Errorf("gen mesh sphinx: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

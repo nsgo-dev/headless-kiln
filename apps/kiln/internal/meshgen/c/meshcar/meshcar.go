@@ -46,11 +46,11 @@ func mcarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh car takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh car needs -o <output.glb>")
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {
 			return clikit.Usagef("-length must be 0 or a positive finite number, got %v", length)

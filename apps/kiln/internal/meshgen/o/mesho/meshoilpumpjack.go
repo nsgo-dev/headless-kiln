@@ -140,7 +140,7 @@ func mojpkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mojpkDefaultStyle, "pumpjack `style`: classic, wasteland, or modern")
 	fs.StringVar(&material, "material", "", "material `preset`: painted, rusted, industrial, desert, or offshore (empty uses style default)")
 	fs.Float64Var(&length, "length", mojpkDefaultLength, "overall unit `length` in meters (0 uses style default; 3.0..24.0)")
@@ -153,11 +153,11 @@ func mojpkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshoilpumpjack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh oilpumpjack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshoilpumpjack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh oilpumpjack needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1730,7 +1730,7 @@ func mojpkBuildScene(opts mojpkOptions) (*scenemodel.Built, mojpkReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("oil_pumpjack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mojpkReport{}, fmt.Errorf("meshoilpumpjack: build scene graph: %w", err)
+		return nil, mojpkReport{}, fmt.Errorf("gen mesh oilpumpjack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1801,7 +1801,7 @@ func mojpkBuildScene(opts mojpkOptions) (*scenemodel.Built, mojpkReport, error) 
 
 func mojpkWriteGLB(outPath string, opts mojpkOptions) (mojpkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mojpkReport{}, errors.New("meshoilpumpjack: output path is required")
+		return mojpkReport{}, errors.New("gen mesh oilpumpjack: output path is required")
 	}
 	built, rep, err := mojpkBuildScene(opts)
 	if err != nil {
@@ -1809,13 +1809,13 @@ func mojpkWriteGLB(outPath string, opts mojpkOptions) (mojpkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mojpkReport{}, fmt.Errorf("meshoilpumpjack: export glb: %w", err)
+		return mojpkReport{}, fmt.Errorf("gen mesh oilpumpjack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mojpkReport{}, fmt.Errorf("meshoilpumpjack: mkdir: %w", err)
+		return mojpkReport{}, fmt.Errorf("gen mesh oilpumpjack: mkdir: %w", err)
 	}
 	if err := mojpkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mojpkReport{}, fmt.Errorf("meshoilpumpjack: write %s: %w", outPath, err)
+		return mojpkReport{}, fmt.Errorf("gen mesh oilpumpjack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

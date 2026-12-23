@@ -148,7 +148,7 @@ func thxpvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", thxpvDefaultStyle, "hexagonal paver `style` ("+strings.Join(thxpvValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", thxpvDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", thxpvMinSize, thxpvMaxSize))
 	fs.IntVar(&repeat, "repeat", thxpvDefaultRepeat, fmt.Sprintf("periodic hex grid `repeat` count per tile (%d..%d)", thxpvMinRepeat, thxpvMaxRepeat))
@@ -159,11 +159,11 @@ func thxpvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhexpaver takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex hexpaver takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texhexpaver requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex hexpaver requires -o <dir-or-file.png>")
 		}
 
 		spec, err := thxpvResolveStyle(styleStr)

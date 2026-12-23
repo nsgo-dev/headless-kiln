@@ -55,7 +55,7 @@ func TestTexLinenCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "linen",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "6",
@@ -281,7 +281,7 @@ func TestTexLinenOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "linen",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "sailcloth",
 		"-size", "32",
 		"-repeat", "4",
@@ -306,7 +306,7 @@ func TestTexLinenOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "linen",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "damask",
 		"-size", "32",
 		"-repeat", "4",
@@ -327,15 +327,15 @@ func TestTexLinenCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "linen"},
-		{"gen", "tex", "linen", "extra-arg", "-out", outPrefix},
-		{"gen", "tex", "linen", "-out", outPrefix, "-style", "unknown"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-size", "8"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-size", "4096"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-repeat", "1"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-repeat", "128"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-wear", "-0.1"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-wear", "1.5"},
-		{"gen", "tex", "linen", "-out", outPrefix, "-tint", "not-a-color"},
+		{"gen", "tex", "linen", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "linen", "-o", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-size", "8"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-size", "4096"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-repeat", "1"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-repeat", "128"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "linen", "-o", outPrefix, "-tint", "not-a-color"},
 	}
 
 	for _, args := range cases {

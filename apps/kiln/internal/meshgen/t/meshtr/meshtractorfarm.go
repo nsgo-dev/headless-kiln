@@ -97,11 +97,11 @@ func mtrcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtractorfarm takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tractorfarm takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtractorfarm needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tractorfarm needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -159,7 +159,7 @@ func mtrcfNormalizeOptions(opts mtrcfOptions) (mtrcfOptions, error) {
 	switch opts.Style {
 	case "modern", "vintage", "articulated":
 	default:
-		return mtrcfOptions{}, fmt.Errorf("meshtractorfarm: unsupported style %q", opts.Style)
+		return mtrcfOptions{}, fmt.Errorf("gen mesh tractorfarm: unsupported style %q", opts.Style)
 	}
 	if opts.Width == 0 {
 		opts.Width = mtrcfDefaultWidth
@@ -171,16 +171,16 @@ func mtrcfNormalizeOptions(opts mtrcfOptions) (mtrcfOptions, error) {
 		opts.Height = mtrcfDefaultHeight
 	}
 	if !mtrcfIsFinite(opts.Width) || opts.Width <= 0 {
-		return mtrcfOptions{}, fmt.Errorf("meshtractorfarm: width must be finite and > 0, got %v", opts.Width)
+		return mtrcfOptions{}, fmt.Errorf("gen mesh tractorfarm: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mtrcfIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mtrcfOptions{}, fmt.Errorf("meshtractorfarm: depth must be finite and > 0, got %v", opts.Depth)
+		return mtrcfOptions{}, fmt.Errorf("gen mesh tractorfarm: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mtrcfIsFinite(opts.Height) || opts.Height <= 0 {
-		return mtrcfOptions{}, fmt.Errorf("meshtractorfarm: height must be finite and > 0, got %v", opts.Height)
+		return mtrcfOptions{}, fmt.Errorf("gen mesh tractorfarm: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mtrcfIsFinite(opts.Steer) || opts.Steer < mtrcfMinSteer || opts.Steer > mtrcfMaxSteer {
-		return mtrcfOptions{}, fmt.Errorf("meshtractorfarm: steer must be finite and in [%v, %v], got %v", mtrcfMinSteer, mtrcfMaxSteer, opts.Steer)
+		return mtrcfOptions{}, fmt.Errorf("gen mesh tractorfarm: steer must be finite and in [%v, %v], got %v", mtrcfMinSteer, mtrcfMaxSteer, opts.Steer)
 	}
 	return opts, nil
 }
@@ -490,14 +490,14 @@ func mtrcfBuild(opts mtrcfOptions) (*scenemodel.Built, mtrcfReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mtrcfReport{}, fmt.Errorf("meshtractorfarm: style %q produced no geometry", cfg.Style)
+		return nil, mtrcfReport{}, fmt.Errorf("gen mesh tractorfarm: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "tractorfarm_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrcfReport{}, fmt.Errorf("meshtractorfarm: build scene graph: %w", err)
+		return nil, mtrcfReport{}, fmt.Errorf("gen mesh tractorfarm: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -532,7 +532,7 @@ func mtrcfBuild(opts mtrcfOptions) (*scenemodel.Built, mtrcfReport, error) {
 
 func mtrcfWriteGLB(outPath string, opts mtrcfOptions) (mtrcfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrcfReport{}, errors.New("meshtractorfarm: output path is required")
+		return mtrcfReport{}, errors.New("gen mesh tractorfarm: output path is required")
 	}
 
 	built, rep, err := mtrcfBuild(opts)
@@ -542,14 +542,14 @@ func mtrcfWriteGLB(outPath string, opts mtrcfOptions) (mtrcfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrcfReport{}, fmt.Errorf("meshtractorfarm: export glb: %w", err)
+		return mtrcfReport{}, fmt.Errorf("gen mesh tractorfarm: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrcfReport{}, fmt.Errorf("meshtractorfarm: create output directory: %w", err)
+		return mtrcfReport{}, fmt.Errorf("gen mesh tractorfarm: create output directory: %w", err)
 	}
 	if err := mtrcfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrcfReport{}, fmt.Errorf("meshtractorfarm: write %s: %w", outPath, err)
+		return mtrcfReport{}, fmt.Errorf("gen mesh tractorfarm: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

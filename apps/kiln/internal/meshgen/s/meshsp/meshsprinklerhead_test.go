@@ -35,7 +35,7 @@ func TestMeshSprinklerHeadStylesAndValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -146,7 +146,7 @@ func TestMeshSprinklerHeadDeterminismAndOptions(t *testing.T) {
 			"-pipe=true",
 			"-material", "chrome",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("pendent run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -221,14 +221,14 @@ func TestMeshSprinklerHeadUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "sprinklerhead"},
-		{"gen", "mesh", "sprinklerhead", "extra.glb", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-material", "wood", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-width", "0.01", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-width", "10.0", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-depth", "-0.2", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-height", "0.01", "-out", out},
-		{"gen", "mesh", "sprinklerhead", "-height", "9.5", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "extra.glb", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-material", "wood", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-width", "0.01", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-width", "10.0", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-depth", "-0.2", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-height", "0.01", "-o", out},
+		{"gen", "mesh", "sprinklerhead", "-height", "9.5", "-o", out},
 	}
 
 	for _, args := range cases {

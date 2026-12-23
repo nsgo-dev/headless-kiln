@@ -90,7 +90,7 @@ func matmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", matmkDefaultStyle, "kiosk `style`: lobby, wall, or cyber")
 	fs.StringVar(&material, "material", "", "material `preset`: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters (0 = style default; 0.40..4.00)")
@@ -102,11 +102,11 @@ func matmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshatmkiosk takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh atmkiosk takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshatmkiosk needs -out <output.glb>")
+			return clikit.Usagef("gen mesh atmkiosk needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1051,13 +1051,13 @@ func matmkBuildCyber(p *matmkParts, rng *matmkRNG) {
 
 func matmkBuild(opts matmkOptions) (*scenemodel.Built, matmkReport, error) {
 	if !matmkValidStyle(opts.Style) {
-		return nil, matmkReport{}, fmt.Errorf("meshatmkiosk: invalid style %q", opts.Style)
+		return nil, matmkReport{}, fmt.Errorf("gen mesh atmkiosk: invalid style %q", opts.Style)
 	}
 	if opts.Material == "" {
 		opts.Material = matmkDefaultMaterial(opts.Style)
 	}
 	if !matmkValidMaterial(opts.Material) {
-		return nil, matmkReport{}, fmt.Errorf("meshatmkiosk: invalid material %q", opts.Material)
+		return nil, matmkReport{}, fmt.Errorf("gen mesh atmkiosk: invalid material %q", opts.Material)
 	}
 
 	rng := matmkNewRNG(opts.Seed)
@@ -1174,7 +1174,7 @@ func matmkBuild(opts matmkOptions) (*scenemodel.Built, matmkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("atm_kiosk")
 	if err := root.AddChild(node); err != nil {
-		return nil, matmkReport{}, fmt.Errorf("meshatmkiosk: build scene graph: %w", err)
+		return nil, matmkReport{}, fmt.Errorf("gen mesh atmkiosk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1264,7 +1264,7 @@ func matmkCleanVec3(v [3]float64) [3]float64 {
 
 func matmkWriteGLB(outPath string, opts matmkOptions) (matmkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return matmkReport{}, errors.New("meshatmkiosk: output path is required")
+		return matmkReport{}, errors.New("gen mesh atmkiosk: output path is required")
 	}
 
 	built, rep, err := matmkBuild(opts)
@@ -1274,14 +1274,14 @@ func matmkWriteGLB(outPath string, opts matmkOptions) (matmkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return matmkReport{}, fmt.Errorf("meshatmkiosk: export glb: %w", err)
+		return matmkReport{}, fmt.Errorf("gen mesh atmkiosk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return matmkReport{}, fmt.Errorf("meshatmkiosk: mkdir: %w", err)
+		return matmkReport{}, fmt.Errorf("gen mesh atmkiosk: mkdir: %w", err)
 	}
 	if err := matmkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return matmkReport{}, fmt.Errorf("meshatmkiosk: write %s: %w", outPath, err)
+		return matmkReport{}, fmt.Errorf("gen mesh atmkiosk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

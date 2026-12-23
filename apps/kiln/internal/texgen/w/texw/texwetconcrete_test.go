@@ -21,7 +21,7 @@ func TestTexWetConcreteAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "wetconcrete",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -129,7 +129,7 @@ func TestTexWetConcreteDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "wetconcrete",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "sidewalk",
 			"-size", "48",
 			"-repeat", "3",
@@ -245,16 +245,16 @@ func TestTexWetConcreteCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "wetconcrete", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "wetconcrete", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-style", "dry", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "wetconcrete", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-style", "dry", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "wetconcrete", "-o", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {

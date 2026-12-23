@@ -39,7 +39,7 @@ func TestTexColorizeCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcolorize",
 		"-in", inPath,
-		"-out", outHSV,
+		"-o", outHSV,
 		"-mode", "hsv",
 		"-target-hue", "0",
 		"-hue-range", "30",
@@ -79,7 +79,7 @@ func TestTexColorizeCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcolorize",
 		"-in", inPath,
-		"-out", outDuo,
+		"-o", outDuo,
 		"-mode", "duotone",
 		"-shadow", "#101020",
 		"-highlight", "#ffe080",
@@ -100,20 +100,20 @@ func TestTexColorizeCLIUsageAndRuntimeErrors(t *testing.T) {
 	cases := [][]string{
 		{"texcolorize"},
 		{"texcolorize", "-in", inPath},
-		{"texcolorize", "-out", outPath},
-		{"texcolorize", "extra", "-in", inPath, "-out", outPath},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-hue-shift", "400"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-target-hue", "360"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-hue-range", "200"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-min-sat", "1.5"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-sat-scale", "5"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-val-scale", "-1"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-saturation", "-0.5"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-mix", "1.5"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-shadow", "bad"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-midtone", "#12345"},
-		{"texcolorize", "-in", inPath, "-out", outPath, "-highlight", "#zzzzzz"},
+		{"texcolorize", "-o", outPath},
+		{"texcolorize", "extra", "-in", inPath, "-o", outPath},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-hue-shift", "400"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-target-hue", "360"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-hue-range", "200"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-min-sat", "1.5"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-sat-scale", "5"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-val-scale", "-1"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-saturation", "-0.5"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-mix", "1.5"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-shadow", "bad"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-midtone", "#12345"},
+		{"texcolorize", "-in", inPath, "-o", outPath, "-highlight", "#zzzzzz"},
 	}
 
 	for _, args := range cases {
@@ -128,7 +128,7 @@ func TestTexColorizeCLIUsageAndRuntimeErrors(t *testing.T) {
 	if code := Run([]string{
 		"texcolorize",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing -in: got exit %d, want ExitFailed (%d)", code, ExitFailed)

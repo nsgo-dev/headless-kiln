@@ -196,9 +196,9 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 		"-beacon",
 		"-seed", "19",
 		"-json",
-		"-out", outCyber,
+		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlootbox cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lootbox cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mltbResult
@@ -231,9 +231,9 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 		"gen", "mesh", "lootbox",
 		"-preset", "open",
 		"-rarity", "epic",
-		"-out", outOpen,
+		"-o", outOpen,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlootbox open exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lootbox open exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOpen) || !strings.Contains(stdout.String(), "preset=open") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -246,11 +246,11 @@ func TestMeshLootBoxCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "lootbox"},
-		{"gen", "mesh", "lootbox", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "lootbox", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "lootbox", "-rarity", "ultra", "-out", outPath},
-		{"gen", "mesh", "lootbox", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "lootbox", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lootbox", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lootbox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lootbox", "-rarity", "ultra", "-o", outPath},
+		{"gen", "mesh", "lootbox", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "lootbox", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

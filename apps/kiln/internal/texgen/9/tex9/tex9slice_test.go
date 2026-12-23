@@ -39,7 +39,7 @@ func TestTex9SliceCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"tex9slice",
 		"-in", inPath,
-		"-out", stretchOut,
+		"-o", stretchOut,
 		"-width", "64",
 		"-height", "32",
 		"-border", "4",
@@ -76,7 +76,7 @@ func TestTex9SliceCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"tex9slice",
 		"-in", inPath,
-		"-out", tileOut,
+		"-o", tileOut,
 		"-width", "48",
 		"-height", "40",
 		"-border", "4",
@@ -107,16 +107,16 @@ func TestTex9SliceCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"tex9slice"},
 		{"tex9slice", "-in", inPath, "-width", "32", "-height", "32"},
-		{"tex9slice", "-out", outPath, "-width", "32", "-height", "32"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-height", "32"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "extra"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-border", "-1"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-left", "-2"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-fill-mode", "wrap"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-filter", "lanczos"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-corner-scale", "0"},
-		{"tex9slice", "-in", inPath, "-out", outPath, "-width", "32", "-height", "32", "-corner-scale", "9"},
+		{"tex9slice", "-o", outPath, "-width", "32", "-height", "32"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-height", "32"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "extra"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-border", "-1"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-left", "-2"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-fill-mode", "wrap"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-filter", "lanczos"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-corner-scale", "0"},
+		{"tex9slice", "-in", inPath, "-o", outPath, "-width", "32", "-height", "32", "-corner-scale", "9"},
 	}
 
 	for _, args := range cases {
@@ -129,7 +129,7 @@ func TestTex9SliceCLIUsageErrors(t *testing.T) {
 	// Borders exceeding source size -> ExitFailed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"tex9slice", "-in", inPath, "-out", outPath,
+		"tex9slice", "-in", inPath, "-o", outPath,
 		"-width", "32", "-height", "32", "-left", "8", "-right", "8",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("excessive borders: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
@@ -139,7 +139,7 @@ func TestTex9SliceCLIUsageErrors(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"tex9slice", "-in", filepath.Join(dir, "missing.png"), "-out", outPath,
+		"tex9slice", "-in", filepath.Join(dir, "missing.png"), "-o", outPath,
 		"-width", "32", "-height", "32",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)

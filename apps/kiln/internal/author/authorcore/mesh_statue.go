@@ -78,7 +78,7 @@ func ParseStatueStyle(raw string) (StatueStyle, error) {
 	case StatueStyleKnight, StatueStyleMonolith, StatueStyleBust, StatueStyleIdol, StatueStyleSwordstone:
 		return norm, nil
 	default:
-		return "", fmt.Errorf("meshstatue: unsupported style %q (want one of: %s)", raw, strings.Join(StatueStyleNames(), ", "))
+		return "", fmt.Errorf("gen mesh statue: unsupported style %q (want one of: %s)", raw, strings.Join(StatueStyleNames(), ", "))
 	}
 }
 
@@ -151,11 +151,11 @@ func msttSRGBToLinear(c float64) float64 {
 func msttParseHexColor(name, raw string) ([3]float32, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return [3]float32{}, fmt.Errorf("meshstatue: %s %q must be #RRGGBB", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh statue: %s %q must be #RRGGBB", name, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshstatue: invalid hex %s %q", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh statue: invalid hex %s %q", name, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -178,12 +178,12 @@ func msttResolveOptions(opts MeshStatueOptions) (msttResolvedOpts, error) {
 		h = DefaultStatueHeight
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < MinStatueHeight || h > MaxStatueHeight {
-		return msttResolvedOpts{}, fmt.Errorf("meshstatue: height must be in [%.1f, %.1f], got %v", MinStatueHeight, MaxStatueHeight, opts.Height)
+		return msttResolvedOpts{}, fmt.Errorf("gen mesh statue: height must be in [%.1f, %.1f], got %v", MinStatueHeight, MaxStatueHeight, opts.Height)
 	}
 
 	wear := opts.Wear
 	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-		return msttResolvedOpts{}, fmt.Errorf("meshstatue: wear must be in [0, 1], got %v", opts.Wear)
+		return msttResolvedOpts{}, fmt.Errorf("gen mesh statue: wear must be in [0, 1], got %v", opts.Wear)
 	}
 
 	statueHex := strings.TrimSpace(opts.StatueColor)
@@ -1049,7 +1049,7 @@ func BuildMeshStatue(opts MeshStatueOptions) (*scenemodel.Built, MeshStatueRepor
 	minY, maxY := msttSetBoundsY(&bs)
 	spanY := maxY - minY
 	if math.IsInf(minY, 0) || spanY <= 1e-6 {
-		return nil, MeshStatueReport{}, fmt.Errorf("meshstatue: style %q produced degenerate geometry", norm.style)
+		return nil, MeshStatueReport{}, fmt.Errorf("gen mesh statue: style %q produced degenerate geometry", norm.style)
 	}
 	scale := norm.height / spanY
 	for _, b := range bs.AllBuilders() {
@@ -1171,7 +1171,7 @@ func BuildMeshStatue(opts MeshStatueOptions) (*scenemodel.Built, MeshStatueRepor
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshStatueReport{}, fmt.Errorf("meshstatue: style %q produced no geometry", norm.style)
+		return nil, MeshStatueReport{}, fmt.Errorf("gen mesh statue: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "statue_" + string(norm.style)
@@ -1214,7 +1214,7 @@ func BuildMeshStatue(opts MeshStatueOptions) (*scenemodel.Built, MeshStatueRepor
 // WriteMeshStatueGLB generates the requested monument statue and writes it atomically as a GLB file.
 func WriteMeshStatueGLB(path string, opts MeshStatueOptions) (MeshStatueReport, error) {
 	if strings.TrimSpace(path) == "" {
-		return MeshStatueReport{}, fmt.Errorf("meshstatue: output path is empty")
+		return MeshStatueReport{}, fmt.Errorf("gen mesh statue: output path is empty")
 	}
 	built, report, err := BuildMeshStatue(opts)
 	if err != nil {
@@ -1222,7 +1222,7 @@ func WriteMeshStatueGLB(path string, opts MeshStatueOptions) (MeshStatueReport, 
 	}
 	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStatueReport{}, fmt.Errorf("meshstatue: export GLB: %w", err)
+		return MeshStatueReport{}, fmt.Errorf("gen mesh statue: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return MeshStatueReport{}, err

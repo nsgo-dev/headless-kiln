@@ -61,11 +61,11 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcircus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh circus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcircus needs -o <output.glb>")
+			return clikit.Usagef("gen mesh circus needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

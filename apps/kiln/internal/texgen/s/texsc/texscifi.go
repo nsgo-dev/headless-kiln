@@ -169,7 +169,7 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required)")
 	fs.StringVar(&preset, "preset", txsfDefaultPreset, "sci-fi paneling material `preset` ("+strings.Join(txsfPresetNames, ", ")+")")
 	fs.IntVar(&size, "size", txsfDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", txsfMinSize, txsfMaxSize))
 	fs.IntVar(&panels, "panels", txsfDefaultPanels, fmt.Sprintf("base panel grid subdivision `density` (%d..%d)", txsfMinPanels, txsfMaxPanels))
@@ -181,11 +181,11 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texscifi takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex scifi takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texscifi requires -out <dir-or-prefix.png>")
+			return clikit.Usagef("gen tex scifi requires -o <dir-or-prefix.png>")
 		}
 		spec, err := txsfLookupPreset(preset)
 		if err != nil {

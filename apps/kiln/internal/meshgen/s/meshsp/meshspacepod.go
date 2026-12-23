@@ -111,11 +111,11 @@ func mspdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspacepod takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spacepod takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspacepod needs -o <output.glb>")
+			return clikit.Usagef("gen mesh spacepod needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -189,25 +189,25 @@ func mspdBuild(opts mspdOptions) (*scenemodel.Built, mspdReport, error) {
 	switch style {
 	case "escape", "droppod", "capsule":
 	default:
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: unsupported style %q", opts.Style)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: unsupported style %q", opts.Style)
 	}
 	if !mspdIsFinite(opts.Width) || opts.Width < mspdMinWidth || opts.Width > mspdMaxWidth {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: width out of range: %v", opts.Width)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: width out of range: %v", opts.Width)
 	}
 	if !mspdIsFinite(opts.Depth) || opts.Depth < mspdMinDepth || opts.Depth > mspdMaxDepth {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: depth out of range: %v", opts.Depth)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: depth out of range: %v", opts.Depth)
 	}
 	if !mspdIsFinite(opts.Height) || opts.Height < mspdMinHeight || opts.Height > mspdMaxHeight {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: height out of range: %v", opts.Height)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: height out of range: %v", opts.Height)
 	}
 	if !mspdIsFinite(opts.HatchOpen) || opts.HatchOpen < 0 || opts.HatchOpen > 1 {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: hatch-open out of range: %v", opts.HatchOpen)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: hatch-open out of range: %v", opts.HatchOpen)
 	}
 	if opts.Thrusters < mspdMinThrusters || opts.Thrusters > mspdMaxThrusters {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: thrusters out of range: %d", opts.Thrusters)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: thrusters out of range: %d", opts.Thrusters)
 	}
 	if opts.Segments < mspdMinSegments || opts.Segments > mspdMaxSegments {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: segments out of range: %d", opts.Segments)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: segments out of range: %d", opts.Segments)
 	}
 
 	mats := &mspdMaterials{
@@ -256,7 +256,7 @@ func mspdBuild(opts mspdOptions) (*scenemodel.Built, mspdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spacepod")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspdReport{}, fmt.Errorf("meshspacepod: build scene graph: %w", err)
+		return nil, mspdReport{}, fmt.Errorf("gen mesh spacepod: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -326,7 +326,7 @@ func mspdBuild(opts mspdOptions) (*scenemodel.Built, mspdReport, error) {
 
 func mspdWriteGLB(outPath string, opts mspdOptions) (mspdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspdReport{}, errors.New("meshspacepod: output path is required")
+		return mspdReport{}, errors.New("gen mesh spacepod: output path is required")
 	}
 	built, rep, err := mspdBuild(opts)
 	if err != nil {
@@ -334,13 +334,13 @@ func mspdWriteGLB(outPath string, opts mspdOptions) (mspdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspdReport{}, fmt.Errorf("meshspacepod: export glb: %w", err)
+		return mspdReport{}, fmt.Errorf("gen mesh spacepod: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspdReport{}, fmt.Errorf("meshspacepod: mkdir: %w", err)
+		return mspdReport{}, fmt.Errorf("gen mesh spacepod: mkdir: %w", err)
 	}
 	if err := mspdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspdReport{}, fmt.Errorf("meshspacepod: write %s: %w", outPath, err)
+		return mspdReport{}, fmt.Errorf("gen mesh spacepod: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

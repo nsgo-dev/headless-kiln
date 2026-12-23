@@ -76,7 +76,7 @@ func ParseTexVelvetPreset(raw string) (TexVelvetPreset, error) {
 	case TexVelvetCrushed, TexVelvetTufted, TexVelvetDamask, TexVelvetCorduroy, TexVelvetCurtain:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texvelvet preset %q (want %s)", raw, strings.Join(ListTexVelvetPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex velvet preset %q (want %s)", raw, strings.Join(ListTexVelvetPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexVelvetMode(raw string) (TexVelvetMode, error) {
 	case TexVelvetAlbedo, TexVelvetNormal, TexVelvetRoughness, TexVelvetHeight, TexVelvetAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texvelvet mode %q (want %s)", raw, strings.Join(ListTexVelvetModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex velvet mode %q (want %s)", raw, strings.Join(ListTexVelvetModes(), ", "))
 	}
 }
 

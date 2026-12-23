@@ -188,7 +188,7 @@ func TestMeshPaddockCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outShelter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpaddock shelter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh paddock shelter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpdkrResult
@@ -225,7 +225,7 @@ func TestMeshPaddockCLIOperations(t *testing.T) {
 		"-rails", "3",
 		"-o", outJump,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpaddock jump exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh paddock jump exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outJump) || !strings.Contains(stdout.String(), "style=jump") || !strings.Contains(stdout.String(), "rails=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

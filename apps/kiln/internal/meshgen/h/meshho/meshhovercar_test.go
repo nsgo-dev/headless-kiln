@@ -29,7 +29,7 @@ func TestMeshHoverCarAllStyles(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshhovercar %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hovercar %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhvccResult
@@ -113,7 +113,7 @@ func TestMeshHoverCarCustomDimsAndHover(t *testing.T) {
 		"-seed", "42",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshhovercar custom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hovercar custom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPath) ||
 		!strings.Contains(stdout.String(), "style=sedan") ||

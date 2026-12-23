@@ -30,7 +30,7 @@ func TestTexGradientCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgradient exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex gradient exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tgradResult
@@ -62,7 +62,7 @@ func TestTexGradientCLIOperations(t *testing.T) {
 		"-size", "64",
 		"-o", diamondOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgradient text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex gradient text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), diamondOut) || !strings.Contains(stdout.String(), "type=diamond") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

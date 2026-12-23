@@ -82,7 +82,7 @@ func mlggcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mlggcDefaultStyle, "cart `style`: bellhop, airport, or vintage")
 	fs.Float64Var(&length, "length", mlggcDefaultLength, "overall cart `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", mlggcDefaultWidth, "overall cart `width` along X in meters (> 0)")
@@ -94,11 +94,11 @@ func mlggcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshluggagecart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh luggagecart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshluggagecart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh luggagecart needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1701,7 +1701,7 @@ func mlggcBuildScene(opts mlggcOptions) (*scenemodel.Built, mlggcReport, error) 
 	case "vintage":
 		mlggcBuildVintage(m, opts, rng)
 	default:
-		return nil, mlggcReport{}, fmt.Errorf("meshluggagecart: unknown style %q", opts.Style)
+		return nil, mlggcReport{}, fmt.Errorf("gen mesh luggagecart: unknown style %q", opts.Style)
 	}
 
 	resolvedMat := mlggcResolveMaterialPreset(opts.Style, opts.Material)
@@ -1841,7 +1841,7 @@ func mlggcBuildScene(opts mlggcOptions) (*scenemodel.Built, mlggcReport, error) 
 	nodeName := "luggage_cart_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mlggcReport{}, fmt.Errorf("meshluggagecart: build scene graph: %w", err)
+		return nil, mlggcReport{}, fmt.Errorf("gen mesh luggagecart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1915,13 +1915,13 @@ func mlggcWriteGLB(outPath string, opts mlggcOptions) (mlggcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlggcReport{}, fmt.Errorf("meshluggagecart: export glb: %w", err)
+		return mlggcReport{}, fmt.Errorf("gen mesh luggagecart: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlggcReport{}, fmt.Errorf("meshluggagecart: mkdir: %w", err)
+		return mlggcReport{}, fmt.Errorf("gen mesh luggagecart: mkdir: %w", err)
 	}
 	if err := mlggcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlggcReport{}, fmt.Errorf("meshluggagecart: write %s: %w", outPath, err)
+		return mlggcReport{}, fmt.Errorf("gen mesh luggagecart: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

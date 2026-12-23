@@ -93,7 +93,7 @@ func mskeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mskeDefaultPreset, "skee-ball `preset`: classic, neon, vintage, double, compact, or carnival")
 	fs.Float64Var(&scale, "scale", mskeDefaultScale, "uniform mesh `scale` factor in [0.05, 20]")
 	fs.Float64Var(&length, "length", mskeDefaultLength, "lane `length` in meters (0 uses preset default, or in [1.5, 6.0])")
@@ -106,11 +106,11 @@ func mskeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshskee takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh skee takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshskee needs -out <output.glb>")
+			return clikit.Usagef("gen mesh skee needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -788,7 +788,7 @@ func mskeBuild(opts mskeOptions) (*scenemodel.Built, mskeReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("skeeball_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mskeReport{}, fmt.Errorf("meshskee: build scene graph: %w", err)
+		return nil, mskeReport{}, fmt.Errorf("gen mesh skee: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1335,7 +1335,7 @@ func mskeBuildBalls(
 
 func mskeWriteGLB(outPath string, opts mskeOptions) (mskeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mskeReport{}, errors.New("meshskee: output path is required")
+		return mskeReport{}, errors.New("gen mesh skee: output path is required")
 	}
 
 	built, rep, err := mskeBuild(opts)
@@ -1345,14 +1345,14 @@ func mskeWriteGLB(outPath string, opts mskeOptions) (mskeReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mskeReport{}, fmt.Errorf("meshskee: export glb: %w", err)
+		return mskeReport{}, fmt.Errorf("gen mesh skee: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mskeReport{}, fmt.Errorf("meshskee: mkdir: %w", err)
+		return mskeReport{}, fmt.Errorf("gen mesh skee: mkdir: %w", err)
 	}
 	if err := mskeWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mskeReport{}, fmt.Errorf("meshskee: write %s: %w", outPath, err)
+		return mskeReport{}, fmt.Errorf("gen mesh skee: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -33,7 +33,7 @@ func TestTexHologramCLIOperations(t *testing.T) {
 		"-out-alpha", outAlpha,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhologram exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex hologram exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc thlgResult
@@ -102,7 +102,7 @@ func TestTexHologramCLIOperations(t *testing.T) {
 		"-phase", "0.5",
 		"-o", matOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhologram text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex hologram text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=matrix") || !strings.Contains(stdout.String(), "mode=emissive") {
 		t.Fatalf("unexpected text summary: %s", stdout.String())

@@ -18,7 +18,7 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "poolwater",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "pool",
 		"-size", "64",
 		"-repeat", "3",
@@ -26,7 +26,7 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpoolwater exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex poolwater exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tplwtResult
@@ -86,14 +86,14 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "poolwater",
-		"-out", lagoonDir,
+		"-o", lagoonDir,
 		"-style", "lagoon",
 		"-size", "64",
 		"-repeat", "2",
 		"-wear", "0.5",
 		"-seed", "9",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpoolwater text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex poolwater text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), lagoonDir) || !strings.Contains(stdout.String(), "style=lagoon") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -169,7 +169,7 @@ func TestTexPoolWaterDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "poolwater",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "pond",
 			"-size", "64",
 			"-repeat", "3",
@@ -284,16 +284,16 @@ func TestTexPoolWaterCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "poolwater"},
-		{"gen", "tex", "poolwater", "extra-arg", "-out", outDir},
-		{"gen", "tex", "poolwater", "-style", "ocean", "-out", outDir},
-		{"gen", "tex", "poolwater", "-size", "8", "-out", outDir},
-		{"gen", "tex", "poolwater", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "poolwater", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "poolwater", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "poolwater", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "poolwater", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "poolwater", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "poolwater", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "poolwater", "extra-arg", "-o", outDir},
+		{"gen", "tex", "poolwater", "-style", "ocean", "-o", outDir},
+		{"gen", "tex", "poolwater", "-size", "8", "-o", outDir},
+		{"gen", "tex", "poolwater", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "poolwater", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "poolwater", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "poolwater", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "poolwater", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "poolwater", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "poolwater", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

@@ -86,11 +86,11 @@ func mbtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbatteringram takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh batteringram takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbatteringram needs -o <output.glb>")
+			return clikit.Usagef("gen mesh batteringram needs -o <output.glb>")
 		}
 
 		normStyle := strings.ToLower(strings.TrimSpace(style))
@@ -257,19 +257,19 @@ func mbtrBuild(opts mbtrOptions) (*scenemodel.Built, mbtrReport, error) {
 		style = mbtrDefaultStyle
 	}
 	if !mbtrValidStyle(style) {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: unsupported style %q", opts.Style)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: unsupported style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 1.0 || opts.Width > 12.0 {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: width must be in [1.0, 12.0], got %v", opts.Width)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: width must be in [1.0, 12.0], got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 2.0 || opts.Depth > 24.0 {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: depth must be in [2.0, 24.0], got %v", opts.Depth)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: depth must be in [2.0, 24.0], got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 1.2 || opts.Height > 14.0 {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: height must be in [1.2, 14.0], got %v", opts.Height)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: height must be in [1.2, 14.0], got %v", opts.Height)
 	}
 	if math.IsNaN(opts.Swing) || math.IsInf(opts.Swing, 0) || opts.Swing < -25.0 || opts.Swing > 25.0 {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: swing must be in [-25, 25], got %v", opts.Swing)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: swing must be in [-25, 25], got %v", opts.Swing)
 	}
 
 	mats := mbtrNewMaterials()
@@ -372,7 +372,7 @@ func mbtrBuild(opts mbtrOptions) (*scenemodel.Built, mbtrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("battering_ram")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbtrReport{}, fmt.Errorf("meshbatteringram: build scene graph: %w", err)
+		return nil, mbtrReport{}, fmt.Errorf("gen mesh batteringram: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -440,7 +440,7 @@ func mbtrBuild(opts mbtrOptions) (*scenemodel.Built, mbtrReport, error) {
 
 func mbtrWriteGLB(outPath string, opts mbtrOptions) (mbtrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbtrReport{}, errors.New("meshbatteringram: output path is required")
+		return mbtrReport{}, errors.New("gen mesh batteringram: output path is required")
 	}
 	built, rep, err := mbtrBuild(opts)
 	if err != nil {
@@ -448,13 +448,13 @@ func mbtrWriteGLB(outPath string, opts mbtrOptions) (mbtrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbtrReport{}, fmt.Errorf("meshbatteringram: export glb: %w", err)
+		return mbtrReport{}, fmt.Errorf("gen mesh batteringram: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbtrReport{}, fmt.Errorf("meshbatteringram: mkdir: %w", err)
+		return mbtrReport{}, fmt.Errorf("gen mesh batteringram: mkdir: %w", err)
 	}
 	if err := mbtrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbtrReport{}, fmt.Errorf("meshbatteringram: write %s: %w", outPath, err)
+		return mbtrReport{}, fmt.Errorf("gen mesh batteringram: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

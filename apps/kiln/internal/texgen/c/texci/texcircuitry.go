@@ -60,10 +60,10 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcircuitry takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex circuitry takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texcircuitry requires -o <output.png>")
+			return clikit.Usagef("gen tex circuitry requires -o <output.png>")
 		}
 		if width < mediaexr.MinTexCircuitryDim || width > mediaexr.MaxTexCircuitryDim {
 			return clikit.Usagef("-width must be between %d and %d, got %d", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim, width)

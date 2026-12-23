@@ -101,11 +101,11 @@ func mdicDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdice takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dice takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdice needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dice needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -274,10 +274,10 @@ func (b *mdicSceneBuilder) allSubmeshes() []*mdicSubmesh {
 
 func mdicBuildModel(opts mdicOptions) (*scenemodel.Built, mdicReport, error) {
 	if opts.scale <= 0 || math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) {
-		return nil, mdicReport{}, fmt.Errorf("meshdice: invalid scale %v", opts.scale)
+		return nil, mdicReport{}, fmt.Errorf("gen mesh dice: invalid scale %v", opts.scale)
 	}
 	if opts.segments < mdicMinSegments || opts.segments > mdicMaxSegments {
-		return nil, mdicReport{}, fmt.Errorf("meshdice: invalid segments %d", opts.segments)
+		return nil, mdicReport{}, fmt.Errorf("gen mesh dice: invalid segments %d", opts.segments)
 	}
 
 	b := &mdicSceneBuilder{}
@@ -292,7 +292,7 @@ func mdicBuildModel(opts mdicOptions) (*scenemodel.Built, mdicReport, error) {
 	case "tavern":
 		diceCount = mdicBuildTavern(opts, rng, b)
 	default:
-		return nil, mdicReport{}, fmt.Errorf("meshdice: unsupported style %q", opts.style)
+		return nil, mdicReport{}, fmt.Errorf("gen mesh dice: unsupported style %q", opts.style)
 	}
 
 	mdicFitScaleAndGround(b.allSubmeshes(), opts.width, opts.depth, opts.height, opts.scale)
@@ -322,7 +322,7 @@ func mdicBuildModel(opts mdicOptions) (*scenemodel.Built, mdicReport, error) {
 	nodeName := "dice_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdicReport{}, fmt.Errorf("meshdice: build scene graph: %w", err)
+		return nil, mdicReport{}, fmt.Errorf("gen mesh dice: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -395,7 +395,7 @@ func mdicBuildModel(opts mdicOptions) (*scenemodel.Built, mdicReport, error) {
 
 func mdicWriteGLB(outPath string, opts mdicOptions) (mdicReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdicReport{}, errors.New("meshdice: output path is required")
+		return mdicReport{}, errors.New("gen mesh dice: output path is required")
 	}
 	built, rep, err := mdicBuildModel(opts)
 	if err != nil {
@@ -403,13 +403,13 @@ func mdicWriteGLB(outPath string, opts mdicOptions) (mdicReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdicReport{}, fmt.Errorf("meshdice: export glb: %w", err)
+		return mdicReport{}, fmt.Errorf("gen mesh dice: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdicReport{}, fmt.Errorf("meshdice: mkdir: %w", err)
+		return mdicReport{}, fmt.Errorf("gen mesh dice: mkdir: %w", err)
 	}
 	if err := mdicWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdicReport{}, fmt.Errorf("meshdice: write %s: %w", outPath, err)
+		return mdicReport{}, fmt.Errorf("gen mesh dice: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

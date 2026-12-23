@@ -102,11 +102,11 @@ func mfklfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshforklifttruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh forklifttruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshforklifttruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh forklifttruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1368,7 +1368,7 @@ func mfklfBuildTelehandler(parts *mfklfParts, opts mfklfOptions, rng *mfklfRNG) 
 
 func mfklfBuild(opts mfklfOptions) (*scenemodel.Built, mfklfReport, error) {
 	if !mfklfValidStyle(opts.Style) {
-		return nil, mfklfReport{}, fmt.Errorf("meshforklifttruck: invalid style %q", opts.Style)
+		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: invalid style %q", opts.Style)
 	}
 
 	rng := mfklfNewRNG(opts.Seed)
@@ -1568,7 +1568,7 @@ func mfklfBuild(opts mfklfOptions) (*scenemodel.Built, mfklfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forklifttruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfklfReport{}, fmt.Errorf("meshforklifttruck: build scene graph: %w", err)
+		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1650,7 +1650,7 @@ func mfklfCleanVec3(v [3]float64) [3]float64 {
 
 func mfklfWriteGLB(outPath string, opts mfklfOptions) (mfklfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfklfReport{}, errors.New("meshforklifttruck: output path is required")
+		return mfklfReport{}, errors.New("gen mesh forklifttruck: output path is required")
 	}
 
 	built, rep, err := mfklfBuild(opts)
@@ -1660,14 +1660,14 @@ func mfklfWriteGLB(outPath string, opts mfklfOptions) (mfklfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfklfReport{}, fmt.Errorf("meshforklifttruck: export glb: %w", err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfklfReport{}, fmt.Errorf("meshforklifttruck: mkdir: %w", err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: mkdir: %w", err)
 	}
 	if err := mfklfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfklfReport{}, fmt.Errorf("meshforklifttruck: write %s: %w", outPath, err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

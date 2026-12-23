@@ -36,7 +36,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFishing,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpier fishing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pier fishing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpirResult
@@ -72,7 +72,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 		"-width", "4.5",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpier stone exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pier stone exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStone) || !strings.Contains(stdout.String(), "preset=stone") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

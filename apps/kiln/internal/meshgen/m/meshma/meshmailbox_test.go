@@ -30,7 +30,7 @@ func TestMeshMailboxCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSuburban,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmailbox exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mailbox exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmlbResult
@@ -69,7 +69,7 @@ func TestMeshMailboxCLIOperations(t *testing.T) {
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshmailbox %s plain exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh mailbox %s plain exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+style) ||

@@ -34,7 +34,7 @@ func TestTexTerrazzoCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texterrazzo exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex terrazzo exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc ttrzResult
@@ -81,7 +81,7 @@ func TestTexTerrazzoCLIOperations(t *testing.T) {
 		"-mode", "roughness",
 		"-o", darkRough,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texterrazzo dark roughness exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex terrazzo dark roughness exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), darkRough) || !strings.Contains(stdout.String(), "style=dark") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

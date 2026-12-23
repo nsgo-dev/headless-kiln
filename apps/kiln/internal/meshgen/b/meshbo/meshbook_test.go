@@ -30,7 +30,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 		"-json",
 		"-o", grimOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbook grimoire exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh book grimoire exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbokResult
@@ -70,7 +70,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 		"-json",
 		"-o", grimDarkOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbook grimoire -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh book grimoire -glow=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var darkDoc mbokResult
 	if err := json.Unmarshal(stdout.Bytes(), &darkDoc); err != nil {
@@ -92,7 +92,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 		"-json",
 		"-o", stackOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbook stack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh book stack exit %d, stderr=%s", code, stderr.String())
 	}
 	var stackDoc mbokResult
 	if err := json.Unmarshal(stdout.Bytes(), &stackDoc); err != nil {
@@ -112,7 +112,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbook %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh book %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain output for %s: %q", style, stdout.String())

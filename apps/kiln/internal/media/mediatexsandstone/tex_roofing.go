@@ -74,7 +74,7 @@ func ParseTexRoofingStyle(raw string) (TexRoofingStyle, error) {
 	case TexRoofingTerracotta, TexRoofingSlate, TexRoofingScallop, TexRoofingShake, TexRoofingThatch:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texroofing style %q (want %s)", raw, strings.Join(ListTexRoofingStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex roofing style %q (want %s)", raw, strings.Join(ListTexRoofingStyles(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexRoofingMode(raw string) (TexRoofingMode, error) {
 	case TexRoofingAlbedo, TexRoofingHeight, TexRoofingRoughness, TexRoofingMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texroofing mode %q (want %s)", raw, strings.Join(ListTexRoofingModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex roofing mode %q (want %s)", raw, strings.Join(ListTexRoofingModes(), ", "))
 	}
 }
 

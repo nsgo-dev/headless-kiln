@@ -69,7 +69,7 @@ func ParseTexGridMode(raw string) (TexGridMode, error) {
 	case TexGridModeCartesian, TexGridModeBlueprint, TexGridModePolar, TexGridModeIsometric, TexGridModeReticle:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgrid mode %q (want %s)", raw, strings.Join(ListTexGridModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex grid mode %q (want %s)", raw, strings.Join(ListTexGridModes(), ", "))
 	}
 }
 

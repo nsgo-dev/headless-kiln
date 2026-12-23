@@ -117,7 +117,7 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tslrcDefaultStyle, "photovoltaic solar panel `style` ("+strings.Join(tslrcStyles, ", ")+")")
 	fs.IntVar(&size, "size", tslrcDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tslrcMinSize, tslrcMaxSize))
 	fs.IntVar(&repeat, "repeat", tslrcDefaultRepeat, fmt.Sprintf("solar cell grid `repeats` per tile (%d..%d)", tslrcMinRepeat, tslrcMaxRepeat))
@@ -128,11 +128,11 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsolarcell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex solarcell takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texsolarcell requires -out <dir>")
+			return clikit.Usagef("gen tex solarcell requires -o <dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

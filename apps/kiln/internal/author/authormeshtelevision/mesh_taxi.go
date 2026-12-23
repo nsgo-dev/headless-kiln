@@ -204,7 +204,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 	switch preset {
 	case "nyc", "london", "tokyo", "tuktuk", "hovercab":
 	default:
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: unsupported preset %q (want nyc, london, tokyo, tuktuk, or hovercab)", opts.Preset)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: unsupported preset %q (want nyc, london, tokyo, tuktuk, or hovercab)", opts.Preset)
 	}
 
 	spec := mtaxSpecForPreset(preset)
@@ -214,7 +214,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		length = spec.length
 	}
 	if !mtaxIsFinite(length) || length <= 0 {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: length must be finite and > 0, got %v", opts.Length)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: length must be finite and > 0, got %v", opts.Length)
 	}
 
 	width := opts.Width
@@ -222,7 +222,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		width = spec.width
 	}
 	if !mtaxIsFinite(width) || width <= 0 {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: width must be finite and > 0, got %v", opts.Width)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: width must be finite and > 0, got %v", opts.Width)
 	}
 
 	height := opts.Height
@@ -230,7 +230,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		height = spec.height
 	}
 	if !mtaxIsFinite(height) || height <= 0 {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: height must be finite and > 0, got %v", opts.Height)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	wheelRadius := opts.WheelRadius
@@ -238,10 +238,10 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		wheelRadius = spec.wheelRadius
 	}
 	if !mtaxIsFinite(wheelRadius) || wheelRadius <= 0 {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if wheelRadius >= height*0.55 {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: wheel-radius (%v) must be smaller than 0.55*height (%v)", wheelRadius, height*0.55)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: wheel-radius (%v) must be smaller than 0.55*height (%v)", wheelRadius, height*0.55)
 	}
 
 	segs := opts.Segments
@@ -249,7 +249,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		segs = mtaxDefaultSegments
 	}
 	if segs < mtaxMinSegments || segs > mtaxMaxSegments {
-		return mtaxNormalizedOpts{}, fmt.Errorf("meshtaxi: segments must be in [%d, %d], got %d", mtaxMinSegments, mtaxMaxSegments, opts.Segments)
+		return mtaxNormalizedOpts{}, fmt.Errorf("gen mesh taxi: segments must be in [%d, %d], got %d", mtaxMinSegments, mtaxMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -259,7 +259,7 @@ func mtaxNormalizeOptions(opts MeshTaxiOptions) (mtaxNormalizedOpts, error) {
 		}
 		rgb, err := mtaxParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshtaxi: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh taxi: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -369,7 +369,7 @@ func BuildMeshTaxi(opts MeshTaxiOptions) (*scenemodel.Built, MeshTaxiReport, err
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshTaxiReport{}, fmt.Errorf("meshtaxi: preset %q produced no geometry", cfg.preset)
+		return nil, MeshTaxiReport{}, fmt.Errorf("gen mesh taxi: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -533,7 +533,7 @@ func BuildMeshTaxi(opts MeshTaxiOptions) (*scenemodel.Built, MeshTaxiReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("taxi")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTaxiReport{}, fmt.Errorf("meshtaxi: build scene graph: %w", err)
+		return nil, MeshTaxiReport{}, fmt.Errorf("gen mesh taxi: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -600,7 +600,7 @@ func BuildMeshTaxi(opts MeshTaxiOptions) (*scenemodel.Built, MeshTaxiReport, err
 // WriteMeshTaxiGLB generates a procedural urban taxi and writes it atomically to outPath.
 func WriteMeshTaxiGLB(outPath string, opts MeshTaxiOptions) (MeshTaxiReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTaxiReport{}, errors.New("meshtaxi: output path is required")
+		return MeshTaxiReport{}, errors.New("gen mesh taxi: output path is required")
 	}
 
 	built, rep, err := BuildMeshTaxi(opts)
@@ -610,14 +610,14 @@ func WriteMeshTaxiGLB(outPath string, opts MeshTaxiOptions) (MeshTaxiReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTaxiReport{}, fmt.Errorf("meshtaxi: export glb: %w", err)
+		return MeshTaxiReport{}, fmt.Errorf("gen mesh taxi: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTaxiReport{}, fmt.Errorf("meshtaxi: mkdir: %w", err)
+		return MeshTaxiReport{}, fmt.Errorf("gen mesh taxi: mkdir: %w", err)
 	}
 	if err := mtaxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTaxiReport{}, fmt.Errorf("meshtaxi: write %s: %w", outPath, err)
+		return MeshTaxiReport{}, fmt.Errorf("gen mesh taxi: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

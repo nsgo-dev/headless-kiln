@@ -202,29 +202,29 @@ func mrfnNormalizeOptions(opts MeshRefineryOptions) (mrfnNormalizedOpts, error) 
 	switch preset {
 	case "petrochem", "offshore", "scifi", "smelter", "rusted":
 	default:
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: unsupported preset %q (want petrochem, offshore, scifi, smelter, or rusted)", opts.Preset)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: unsupported preset %q (want petrochem, offshore, scifi, smelter, or rusted)", opts.Preset)
 	}
 
 	if !mrfnIsFinite(opts.Length) || opts.Length <= 0 {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: length must be finite and > 0, got %v", opts.Length)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mrfnIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: width must be finite and > 0, got %v", opts.Width)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mrfnIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.Towers < mrfnMinTowers || opts.Towers > mrfnMaxTowers {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: towers must be in [%d, %d], got %d", mrfnMinTowers, mrfnMaxTowers, opts.Towers)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: towers must be in [%d, %d], got %d", mrfnMinTowers, mrfnMaxTowers, opts.Towers)
 	}
 	if opts.Tanks < mrfnMinTanks || opts.Tanks > mrfnMaxTanks {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: tanks must be in [%d, %d], got %d", mrfnMinTanks, mrfnMaxTanks, opts.Tanks)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: tanks must be in [%d, %d], got %d", mrfnMinTanks, mrfnMaxTanks, opts.Tanks)
 	}
 	if opts.PipeCount < mrfnMinPipeCount || opts.PipeCount > mrfnMaxPipeCount {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: pipe-count must be in [%d, %d], got %d", mrfnMinPipeCount, mrfnMaxPipeCount, opts.PipeCount)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: pipe-count must be in [%d, %d], got %d", mrfnMinPipeCount, mrfnMaxPipeCount, opts.PipeCount)
 	}
 	if opts.Segments < mrfnMinSegments || opts.Segments > mrfnMaxSegments {
-		return mrfnNormalizedOpts{}, fmt.Errorf("meshrefinery: segments must be in [%d, %d], got %d", mrfnMinSegments, mrfnMaxSegments, opts.Segments)
+		return mrfnNormalizedOpts{}, fmt.Errorf("gen mesh refinery: segments must be in [%d, %d], got %d", mrfnMinSegments, mrfnMaxSegments, opts.Segments)
 	}
 
 	pal := mrfnPresetPalette(preset)
@@ -235,7 +235,7 @@ func mrfnNormalizeOptions(opts MeshRefineryOptions) (mrfnNormalizedOpts, error) 
 		}
 		c, err := mrfnParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshrefinery: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh refinery: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -373,7 +373,7 @@ func BuildMeshRefinery(opts MeshRefineryOptions) (*scenemodel.Built, MeshRefiner
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("refinery")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRefineryReport{}, fmt.Errorf("meshrefinery: build scene graph: %w", err)
+		return nil, MeshRefineryReport{}, fmt.Errorf("gen mesh refinery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -444,7 +444,7 @@ func BuildMeshRefinery(opts MeshRefineryOptions) (*scenemodel.Built, MeshRefiner
 // WriteMeshRefineryGLB generates a procedural refinery landmark and writes it atomically to outPath.
 func WriteMeshRefineryGLB(outPath string, opts MeshRefineryOptions) (MeshRefineryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRefineryReport{}, errors.New("meshrefinery: output path is required")
+		return MeshRefineryReport{}, errors.New("gen mesh refinery: output path is required")
 	}
 
 	built, rep, err := BuildMeshRefinery(opts)
@@ -454,14 +454,14 @@ func WriteMeshRefineryGLB(outPath string, opts MeshRefineryOptions) (MeshRefiner
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRefineryReport{}, fmt.Errorf("meshrefinery: export glb: %w", err)
+		return MeshRefineryReport{}, fmt.Errorf("gen mesh refinery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRefineryReport{}, fmt.Errorf("meshrefinery: mkdir: %w", err)
+		return MeshRefineryReport{}, fmt.Errorf("gen mesh refinery: mkdir: %w", err)
 	}
 	if err := mrfnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRefineryReport{}, fmt.Errorf("meshrefinery: write %s: %w", outPath, err)
+		return MeshRefineryReport{}, fmt.Errorf("gen mesh refinery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

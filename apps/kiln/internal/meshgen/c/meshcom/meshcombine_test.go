@@ -213,7 +213,7 @@ func TestMeshCombineCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCorn,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcombine corn exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh combine corn exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcmbnCombineResult
@@ -247,7 +247,7 @@ func TestMeshCombineCLIOperations(t *testing.T) {
 		"-style", "tracked",
 		"-o", outTracked,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcombine tracked exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh combine tracked exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTracked) ||
 		!strings.Contains(stdout.String(), "style=tracked") {

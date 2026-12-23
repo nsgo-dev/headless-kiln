@@ -81,11 +81,11 @@ func mckgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclockworkgear takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh clockworkgear takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclockworkgear needs -o <output.glb>")
+			return clikit.Usagef("gen mesh clockworkgear needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1369,7 +1369,7 @@ func mckgBuild(opts mckgOptions) (*scenemodel.Built, mckgReport, error) {
 	case "planetary":
 		mckgBuildPlanetary(mats, opts, rng)
 	default:
-		return nil, mckgReport{}, fmt.Errorf("meshclockworkgear: unsupported style %q", opts.Style)
+		return nil, mckgReport{}, fmt.Errorf("gen mesh clockworkgear: unsupported style %q", opts.Style)
 	}
 
 	// Ground assembly cleanly at Y = 0
@@ -1463,7 +1463,7 @@ func mckgBuild(opts mckgOptions) (*scenemodel.Built, mckgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("clockwork_gear")
 	if err := root.AddChild(node); err != nil {
-		return nil, mckgReport{}, fmt.Errorf("meshclockworkgear: build scene graph: %w", err)
+		return nil, mckgReport{}, fmt.Errorf("gen mesh clockworkgear: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1530,7 +1530,7 @@ func mckgBuild(opts mckgOptions) (*scenemodel.Built, mckgReport, error) {
 
 func mckgWriteGLB(outPath string, opts mckgOptions) (mckgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mckgReport{}, errors.New("meshclockworkgear: output path is required")
+		return mckgReport{}, errors.New("gen mesh clockworkgear: output path is required")
 	}
 
 	built, rep, err := mckgBuild(opts)
@@ -1540,14 +1540,14 @@ func mckgWriteGLB(outPath string, opts mckgOptions) (mckgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mckgReport{}, fmt.Errorf("meshclockworkgear: export glb: %w", err)
+		return mckgReport{}, fmt.Errorf("gen mesh clockworkgear: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mckgReport{}, fmt.Errorf("meshclockworkgear: mkdir: %w", err)
+		return mckgReport{}, fmt.Errorf("gen mesh clockworkgear: mkdir: %w", err)
 	}
 	if err := mckgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mckgReport{}, fmt.Errorf("meshclockworkgear: write %s: %w", outPath, err)
+		return mckgReport{}, fmt.Errorf("gen mesh clockworkgear: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

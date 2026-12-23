@@ -74,7 +74,7 @@ func ParseTexFoliageCardKind(raw string) (TexFoliageCardKind, error) {
 		TexFoliageCardVine:
 		return k, nil
 	default:
-		return "", fmt.Errorf("unknown texfoliagecard kind %q (want %s)", raw, strings.Join(ListTexFoliageCardKinds(), ", "))
+		return "", fmt.Errorf("unknown gen tex foliagecard kind %q (want %s)", raw, strings.Join(ListTexFoliageCardKinds(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexFoliageCardMode(raw string) (TexFoliageCardMode, error) {
 		TexFoliageCardModeTranslucency:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfoliagecard mode %q (want %s)", raw, strings.Join(ListTexFoliageCardModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex foliagecard mode %q (want %s)", raw, strings.Join(ListTexFoliageCardModes(), ", "))
 	}
 }
 

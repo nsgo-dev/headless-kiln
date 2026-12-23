@@ -93,7 +93,7 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhltPresetPlanet, "holo-table `preset`: planet, tactical, fleet, city, relic, or off")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.StringVar(&holoColor, "holo-color", mhltColorCyan, "hologram emission `color`: cyan, amber, emerald, crimson, or violet")
@@ -105,11 +105,11 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshholotable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh holotable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshholotable needs -out <output.glb>")
+			return clikit.Usagef("gen mesh holotable needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1358,13 +1358,13 @@ func mhltBuildRelicHologram(bs *mhltBuffers, deckTopY float64, rings bool, rng *
 
 func mhltBuild(opts mhltOptions) (*scenemodel.Built, mhltReport, error) {
 	if !mhltValidPreset(opts.Preset) {
-		return nil, mhltReport{}, fmt.Errorf("meshholotable: unknown preset %q", opts.Preset)
+		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown preset %q", opts.Preset)
 	}
 	if !mhltValidHoloColor(opts.HoloColor) {
-		return nil, mhltReport{}, fmt.Errorf("meshholotable: unknown holo-color %q", opts.HoloColor)
+		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown holo-color %q", opts.HoloColor)
 	}
 	if !mhltValidFinish(opts.Finish) {
-		return nil, mhltReport{}, fmt.Errorf("meshholotable: unknown finish %q", opts.Finish)
+		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown finish %q", opts.Finish)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -1413,7 +1413,7 @@ func mhltBuild(opts mhltOptions) (*scenemodel.Built, mhltReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mhltReport{}, fmt.Errorf("meshholotable: generated empty mesh")
+		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: generated empty mesh")
 	}
 
 	offset := mhltVec3{0, -minY * opts.Scale, 0}
@@ -1587,13 +1587,13 @@ func mhltWriteGLB(outPath string, opts mhltOptions) (mhltReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhltReport{}, fmt.Errorf("meshholotable: export glb: %w", err)
+		return mhltReport{}, fmt.Errorf("gen mesh holotable: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhltReport{}, fmt.Errorf("meshholotable: mkdir: %w", err)
+		return mhltReport{}, fmt.Errorf("gen mesh holotable: mkdir: %w", err)
 	}
 	if err := mhltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhltReport{}, fmt.Errorf("meshholotable: write %s: %w", outPath, err)
+		return mhltReport{}, fmt.Errorf("gen mesh holotable: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

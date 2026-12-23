@@ -32,7 +32,7 @@ func tfbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output flipbook PNG sprite-sheet `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output flipbook PNG sprite-sheet `file` (required)")
 	fs.StringVar(&effect, "effect", mediatexfoam.DefaultTexFlipbookEffect, "VFX particle `preset` (explosion, smoke, spark, shockwave, portal or flame)")
 	fs.IntVar(&cols, "cols", mediatexfoam.DefaultTexFlipbookCols, fmt.Sprintf("flipbook grid `columns` (%d..%d)", mediatexfoam.MinTexFlipbookGrid, mediatexfoam.MaxTexFlipbookGrid))
 	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexFlipbookRows, fmt.Sprintf("flipbook grid `rows` (%d..%d)", mediatexfoam.MinTexFlipbookGrid, mediatexfoam.MaxTexFlipbookGrid))
@@ -43,10 +43,10 @@ func tfbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texflipbook takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex flipbook takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texflipbook requires -out for the output file")
+			return clikit.Usagef("gen tex flipbook requires -o for the output file")
 		}
 
 		effNorm := strings.ToLower(strings.TrimSpace(effect))

@@ -31,7 +31,7 @@ func TestMeshCurtainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcurtain exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh curtain exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mctnResult
@@ -68,7 +68,7 @@ func TestMeshCurtainCLIOperations(t *testing.T) {
 		"-rod=false",
 		"-o", outSheer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcurtain sheer exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh curtain sheer exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSheer) ||
 		!strings.Contains(stdout.String(), "style=sheer") ||

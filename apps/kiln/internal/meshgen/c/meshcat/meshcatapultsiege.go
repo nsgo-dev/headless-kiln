@@ -89,11 +89,11 @@ func mctpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcatapultsiege takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh catapultsiege takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcatapultsiege needs -o <output.glb>")
+			return clikit.Usagef("gen mesh catapultsiege needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -139,13 +139,13 @@ func mctpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshcatapultsiege: export glb: %w", err)
+			return fmt.Errorf("gen mesh catapultsiege: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshcatapultsiege: mkdir: %w", err)
+			return fmt.Errorf("gen mesh catapultsiege: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshcatapultsiege: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh catapultsiege: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1395,7 +1395,7 @@ func mctpsCleanVec3(v [3]float64) [3]float64 {
 func mctpsBuildScene(opts mctpsOptions) (*scenemodel.Built, mctpsReport, error) {
 	spec, ok := mctpsStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, mctpsReport{}, fmt.Errorf("meshcatapultsiege: unknown style %q", opts.Style)
+		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapultsiege: unknown style %q", opts.Style)
 	}
 	w := opts.Width
 	if w <= 0 {
@@ -1582,7 +1582,7 @@ func mctpsBuildScene(opts mctpsOptions) (*scenemodel.Built, mctpsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("catapult_siege")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctpsReport{}, fmt.Errorf("meshcatapultsiege: build scene graph: %w", err)
+		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapultsiege: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

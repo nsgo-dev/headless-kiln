@@ -102,11 +102,11 @@ func mcybkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcyberbike takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cyberbike takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcyberbike needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cyberbike needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -341,24 +341,24 @@ func mcybkBuild(opts mcybkOptions) (*scenemodel.Built, mcybkReport, error) {
 		style = mcybkDefaultStyle
 	}
 	if !mcybkValidStyle(style) {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: unsupported style %q", opts.Style)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: unsupported style %q", opts.Style)
 	}
 	neon := strings.ToLower(strings.TrimSpace(opts.Neon))
 	if neon == "" {
 		neon = mcybkDefaultNeonForStyle(style)
 	}
 	if !mcybkValidNeon(neon) {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: unsupported neon theme %q", opts.Neon)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: unsupported neon theme %q", opts.Neon)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 || (opts.Width > 0 && (opts.Width < mcybkMinWidth || opts.Width > mcybkMaxWidth)) {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: width must be 0 or in [%.1f, %.1f], got %v", mcybkMinWidth, mcybkMaxWidth, opts.Width)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: width must be 0 or in [%.1f, %.1f], got %v", mcybkMinWidth, mcybkMaxWidth, opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 || (opts.Depth > 0 && (opts.Depth < mcybkMinDepth || opts.Depth > mcybkMaxDepth)) {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: depth must be 0 or in [%.1f, %.1f], got %v", mcybkMinDepth, mcybkMaxDepth, opts.Depth)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: depth must be 0 or in [%.1f, %.1f], got %v", mcybkMinDepth, mcybkMaxDepth, opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 || (opts.Height > 0 && (opts.Height < mcybkMinHeight || opts.Height > mcybkMaxHeight)) {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: height must be 0 or in [%.1f, %.1f], got %v", mcybkMinHeight, mcybkMaxHeight, opts.Height)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: height must be 0 or in [%.1f, %.1f], got %v", mcybkMinHeight, mcybkMaxHeight, opts.Height)
 	}
 
 	b := mcybkNewBuilder(opts.Seed)
@@ -412,7 +412,7 @@ func mcybkBuild(opts mcybkOptions) (*scenemodel.Built, mcybkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cyberbike")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcybkReport{}, fmt.Errorf("meshcyberbike: build scene graph: %w", err)
+		return nil, mcybkReport{}, fmt.Errorf("gen mesh cyberbike: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -485,7 +485,7 @@ func mcybkBuild(opts mcybkOptions) (*scenemodel.Built, mcybkReport, error) {
 
 func mcybkWriteGLB(outPath string, opts mcybkOptions) (mcybkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcybkReport{}, errors.New("meshcyberbike: output path is required")
+		return mcybkReport{}, errors.New("gen mesh cyberbike: output path is required")
 	}
 	built, rep, err := mcybkBuild(opts)
 	if err != nil {
@@ -493,13 +493,13 @@ func mcybkWriteGLB(outPath string, opts mcybkOptions) (mcybkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcybkReport{}, fmt.Errorf("meshcyberbike: export glb: %w", err)
+		return mcybkReport{}, fmt.Errorf("gen mesh cyberbike: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcybkReport{}, fmt.Errorf("meshcyberbike: mkdir: %w", err)
+		return mcybkReport{}, fmt.Errorf("gen mesh cyberbike: mkdir: %w", err)
 	}
 	if err := mcybkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcybkReport{}, fmt.Errorf("meshcyberbike: write %s: %w", outPath, err)
+		return mcybkReport{}, fmt.Errorf("gen mesh cyberbike: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

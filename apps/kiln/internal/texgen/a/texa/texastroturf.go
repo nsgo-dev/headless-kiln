@@ -104,7 +104,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tatrfDefaultStyle, "synthetic turf `style` ("+strings.Join(tatrfStyles, ", ")+")")
 	fs.IntVar(&size, "size", tatrfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tatrfMinSize, tatrfMaxSize))
 	fs.IntVar(&repeat, "repeat", tatrfDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tatrfMinRepeat, tatrfMaxRepeat))
@@ -115,11 +115,11 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texastroturf takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex astroturf takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texastroturf requires -out <directory>")
+			return clikit.Usagef("gen tex astroturf requires -o <directory>")
 		}
 
 		style, err := tatrfParseStyle(styleStr)

@@ -82,7 +82,7 @@ func mrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mrflDefaultPreset, "weapon `preset`: carbine, sniper, lever, bullpup, scifi, or rack")
 	fs.Float64Var(&scale, "scale", mrflDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&scope, "scope", false, "include telescopic or red-dot optic (default depends on preset)")
@@ -94,11 +94,11 @@ func mrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrifle takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh rifle takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrifle needs -out <output.glb>")
+			return clikit.Usagef("gen mesh rifle needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1372,7 +1372,7 @@ func mrflBuild(opts mrflOptions) (*scenemodel.Built, mrflReport, error) {
 	case "rack":
 		mrflBuildRack(mats, scope, bipod, suppressor, rng)
 	default:
-		return nil, mrflReport{}, fmt.Errorf("meshrifle: unsupported preset %q", opts.Preset)
+		return nil, mrflReport{}, fmt.Errorf("gen mesh rifle: unsupported preset %q", opts.Preset)
 	}
 
 	bMin, bMax := mrflGroundAndScale(mats, opts.Scale)
@@ -1468,7 +1468,7 @@ func mrflBuild(opts mrflOptions) (*scenemodel.Built, mrflReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("rifle")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrflReport{}, fmt.Errorf("meshrifle: build scene graph: %w", err)
+		return nil, mrflReport{}, fmt.Errorf("gen mesh rifle: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1503,7 +1503,7 @@ func mrflBuild(opts mrflOptions) (*scenemodel.Built, mrflReport, error) {
 
 func mrflWriteGLB(outPath string, opts mrflOptions) (mrflReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrflReport{}, errors.New("meshrifle: output path is required")
+		return mrflReport{}, errors.New("gen mesh rifle: output path is required")
 	}
 
 	built, rep, err := mrflBuild(opts)
@@ -1513,14 +1513,14 @@ func mrflWriteGLB(outPath string, opts mrflOptions) (mrflReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrflReport{}, fmt.Errorf("meshrifle: export glb: %w", err)
+		return mrflReport{}, fmt.Errorf("gen mesh rifle: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrflReport{}, fmt.Errorf("meshrifle: mkdir: %w", err)
+		return mrflReport{}, fmt.Errorf("gen mesh rifle: mkdir: %w", err)
 	}
 	if err := mrflWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrflReport{}, fmt.Errorf("meshrifle: write %s: %w", outPath, err)
+		return mrflReport{}, fmt.Errorf("gen mesh rifle: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

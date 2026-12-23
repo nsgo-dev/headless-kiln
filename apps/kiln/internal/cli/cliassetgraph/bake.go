@@ -73,7 +73,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 	fsFlags.StringVar(&denoise, "denoise", "atrous", "post-bake denoise `filter`: atrous, bilateral or none")
 	fsFlags.Uint64Var(&seed, "seed", 1, "deterministic path-tracer RNG `seed`")
 	fsFlags.BoolVar(&noProbes, "no-probes", false, "skip baking a LightProbeGrid for dynamic objects")
-	fsFlags.StringVar(&out, "out", "", "output *.lightmaps.yaml sidecar `file` relative to the scene directory (defaults to scene lightmaps: or <scene>.lightmaps.yaml)")
+	fsFlags.StringVar(&out, "o", "", "output *.lightmaps.yaml sidecar `file` relative to the scene directory (defaults to scene lightmaps: or <scene>.lightmaps.yaml)")
 	fsFlags.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu")
 	fsFlags.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -121,18 +121,18 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 			if filepath.IsAbs(trimmed) {
 				r, err := filepath.Rel(dir, trimmed)
 				if err != nil || strings.HasPrefix(r, "..") {
-					return clicore.Usagef("-out %q must lie inside the scene's directory %q", out, dir)
+					return clicore.Usagef("-o %q must lie inside the scene's directory %q", out, dir)
 				}
 				relOut = filepath.ToSlash(r)
 			} else {
 				relOut = path.Clean(filepath.ToSlash(trimmed))
 			}
 			if !fs.ValidPath(relOut) {
-				return clicore.Usagef("-out %q is not a valid relative path inside %q", out, dir)
+				return clicore.Usagef("-o %q is not a valid relative path inside %q", out, dir)
 			}
 			lower := strings.ToLower(relOut)
 			if !strings.HasSuffix(lower, ".lightmaps.yaml") && !strings.HasSuffix(lower, ".lightmaps.yml") {
-				return clicore.Usagef("-out %q must end with .lightmaps.yaml or .lightmaps.yml", out)
+				return clicore.Usagef("-o %q must end with .lightmaps.yaml or .lightmaps.yml", out)
 			}
 		}
 

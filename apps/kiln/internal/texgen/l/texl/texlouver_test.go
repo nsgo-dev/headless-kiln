@@ -22,7 +22,7 @@ func TestTexLouverCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "louver",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -239,7 +239,7 @@ func TestTexLouverOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "louver",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "stamped",
 		"-size", "32",
 		"-repeat", "4",
@@ -263,7 +263,7 @@ func TestTexLouverOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "louver",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -285,16 +285,16 @@ func TestTexLouverCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "louver", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "louver", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "louver", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "louver", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "louver", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "louver", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "louver", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "louver", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "louver", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "louver", "-out", out, "-tint", "magenta-ish", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "louver", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "louver", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "louver", "-o", out, "-style", "brick", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "louver", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "louver", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "louver", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "louver", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "louver", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "louver", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "louver", "-o", out, "-tint", "magenta-ish", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "louver", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

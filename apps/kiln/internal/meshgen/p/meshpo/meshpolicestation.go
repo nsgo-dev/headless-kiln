@@ -61,11 +61,11 @@ func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpolicestation takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh policestation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpolicestation needs -o <output.glb>")
+			return clikit.Usagef("gen mesh policestation needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

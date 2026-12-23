@@ -96,11 +96,11 @@ func mcwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchuckwagon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chuckwagon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchuckwagon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chuckwagon needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1379,7 +1379,7 @@ func (b *mcwgBuilder) buildCaravan(opts mcwgOptions) {
 
 func mcwgBuild(opts mcwgOptions) (*scenemodel.Built, mcwgReport, error) {
 	if !mcwgValidStyle(opts.Style) {
-		return nil, mcwgReport{}, fmt.Errorf("meshchuckwagon: invalid style %q", opts.Style)
+		return nil, mcwgReport{}, fmt.Errorf("gen mesh chuckwagon: invalid style %q", opts.Style)
 	}
 
 	b := mcwgNewBuilder(opts.Seed)
@@ -1496,7 +1496,7 @@ func mcwgBuild(opts mcwgOptions) (*scenemodel.Built, mcwgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chuckwagon")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcwgReport{}, fmt.Errorf("meshchuckwagon: build scene graph: %w", err)
+		return nil, mcwgReport{}, fmt.Errorf("gen mesh chuckwagon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1574,7 +1574,7 @@ func mcwgCleanVec3(v [3]float64) [3]float64 {
 
 func mcwgWriteGLB(outPath string, opts mcwgOptions) (mcwgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcwgReport{}, errors.New("meshchuckwagon: output path is required")
+		return mcwgReport{}, errors.New("gen mesh chuckwagon: output path is required")
 	}
 
 	built, rep, err := mcwgBuild(opts)
@@ -1584,14 +1584,14 @@ func mcwgWriteGLB(outPath string, opts mcwgOptions) (mcwgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcwgReport{}, fmt.Errorf("meshchuckwagon: export glb: %w", err)
+		return mcwgReport{}, fmt.Errorf("gen mesh chuckwagon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcwgReport{}, fmt.Errorf("meshchuckwagon: mkdir: %w", err)
+		return mcwgReport{}, fmt.Errorf("gen mesh chuckwagon: mkdir: %w", err)
 	}
 	if err := mcwgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcwgReport{}, fmt.Errorf("meshchuckwagon: write %s: %w", outPath, err)
+		return mcwgReport{}, fmt.Errorf("gen mesh chuckwagon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

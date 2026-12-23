@@ -34,7 +34,7 @@ func TestMeshFountainCLIAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshfountain(%s) exit=%d stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh fountain(%s) exit=%d stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc struct {

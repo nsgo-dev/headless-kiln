@@ -33,7 +33,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		softness                                  float64
 		linear, asJSON                            bool
 	)
-	fs.StringVar(&out, "out", "", "output PNG `file`: the spot cookie, or the cubemap in -layout hcross, vcross or strip")
+	fs.StringVar(&out, "o", "", "output PNG `file`: the spot cookie, or the cubemap in -layout hcross, vcross or strip")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -layout faces (<prefix>_px.png, ...)")
 	fs.StringVar(&preset, "preset", "window", "cookie `preset`: "+strings.Join(lightcookie.PresetSummaries(), ", "))
 	fs.StringVar(&kind, "kind", lightcookie.KindSpot, "light `kind`: spot (one square texture across the cone) or point (a cubemap around the light)")
@@ -48,12 +48,12 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&linear, "linear", false, "write linear transmittance instead of sRGB-encoded values")
 	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the cookie as its projector, so kiln render and NSGo Game project it")
 	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
-	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out (defaults to the scene directory)")
+	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -o (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texcookie takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex cookie takes no positional arguments, got %d", len(args))
 		}
 		if kind != lightcookie.KindSpot && kind != lightcookie.KindPoint {
 			return clicore.Usagef("-kind must be spot or point, got %q", kind)
@@ -79,7 +79,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			layout = l
 			if layout == "faces" {
 				if strings.TrimSpace(outDir) == "" {
-					return clicore.Usagef("texcookie -layout faces needs -out-dir <directory>")
+					return clicore.Usagef("gen tex cookie -layout faces needs -out-dir <directory>")
 				}
 				if strings.ContainsAny(prefix, `/\`) || strings.TrimSpace(prefix) == "" {
 					return clicore.Usagef("-prefix must be a non-empty name without path separators, got %q", prefix)
@@ -90,7 +90,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			layout = ""
 		}
 		if strings.TrimSpace(dst) == "" {
-			return clicore.Usagef("texcookie needs -out <file.png>")
+			return clicore.Usagef("gen tex cookie needs -o <file.png>")
 		}
 		if (scene == "") != (light == "") {
 			return clicore.Usagef("-scene and -light go together")

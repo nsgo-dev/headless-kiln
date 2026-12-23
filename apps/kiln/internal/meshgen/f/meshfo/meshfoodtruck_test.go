@@ -195,9 +195,9 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 		"-color", "yellow",
 		"-seed", "12",
 		"-json",
-		"-out", outTaco,
+		"-o", outTaco,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfoodtruck taco exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh foodtruck taco exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfdtResult
@@ -233,9 +233,9 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 		"gen", "mesh", "foodtruck",
 		"-preset", "coffee",
 		"-color", "mint",
-		"-out", outCoffee,
+		"-o", outCoffee,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfoodtruck coffee exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh foodtruck coffee exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCoffee) || !strings.Contains(stdout.String(), "preset=coffee") || !strings.Contains(stdout.String(), "color=mint") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -248,11 +248,11 @@ func TestMeshFoodTruckCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "foodtruck"},
-		{"gen", "mesh", "foodtruck", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "foodtruck", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "foodtruck", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "foodtruck", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "foodtruck", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "foodtruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "foodtruck", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "foodtruck", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "foodtruck", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "foodtruck", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

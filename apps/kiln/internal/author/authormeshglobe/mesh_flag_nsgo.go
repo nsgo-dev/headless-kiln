@@ -138,11 +138,11 @@ func MeshFlagNSGo(opts MeshFlagOptions, modelRel, sceneName string) ([]byte, *Me
 	}
 	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Name: "meshflag " + cfg.style + " cloth", Layers: []sceneformat.LayerDoc{{Name: "main", Objects: objs}}}
 	if err := sceneformat.Validate(doc); err != nil {
-		return nil, nil, fmt.Errorf("meshflag: validate %s: %w", sceneName, err)
+		return nil, nil, fmt.Errorf("gen mesh flag: validate %s: %w", sceneName, err)
 	}
 	data, err := sceneformat.Encode(doc)
 	if err != nil {
-		return nil, nil, fmt.Errorf("meshflag: encode %s: %w", sceneName, err)
+		return nil, nil, fmt.Errorf("gen mesh flag: encode %s: %w", sceneName, err)
 	}
 	return data, rep, nil
 }
@@ -164,7 +164,7 @@ func WriteMeshFlagNSGo(glbPath string, opts MeshFlagOptions) (*MeshFlagNSGoRepor
 		return nil, err
 	}
 	if err := mflgWriteFileAtomic(scenePath, data); err != nil {
-		return nil, fmt.Errorf("meshflag: write %s: %w", scenePath, err)
+		return nil, fmt.Errorf("gen mesh flag: write %s: %w", scenePath, err)
 	}
 	rep.Scene = scenePath
 	return rep, nil

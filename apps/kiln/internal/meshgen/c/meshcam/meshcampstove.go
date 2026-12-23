@@ -110,11 +110,11 @@ func mcstStoveDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcampstove takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh campstove takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcampstove needs -o <output.glb>")
+			return clikit.Usagef("gen mesh campstove needs -o <output.glb>")
 		}
 
 		opts := mcstStoveOptions{
@@ -1568,7 +1568,7 @@ func mcstStoveBuildScene(opts mcstStoveOptions) (*scenemodel.Built, mcstStoveRep
 func mcstStoveWriteGLB(outPath string, opts mcstStoveOptions) (mcstStoveReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mcstStoveReport{}, fmt.Errorf("meshcampstove: output path is empty")
+		return mcstStoveReport{}, fmt.Errorf("gen mesh campstove: output path is empty")
 	}
 	built, rep, err := mcstStoveBuildScene(opts)
 	if err != nil {
@@ -1576,7 +1576,7 @@ func mcstStoveWriteGLB(outPath string, opts mcstStoveOptions) (mcstStoveReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcstStoveReport{}, fmt.Errorf("meshcampstove: export GLB: %w", err)
+		return mcstStoveReport{}, fmt.Errorf("gen mesh campstove: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mcstStoveReport{}, err

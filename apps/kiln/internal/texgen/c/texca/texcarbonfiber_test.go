@@ -21,7 +21,7 @@ func TestTexCarbonFiberCLIJSONAndAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "carbonfiber",
-				"-out", prefix,
+				"-o", prefix,
 				"-preset", preset,
 				"-size", "64",
 				"-cells", "2",
@@ -216,7 +216,7 @@ func TestTexCarbonFiberOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "carbonfiber",
-		"-out", outDir,
+		"-o", outDir,
 		"-preset", "plain",
 		"-size", "32",
 		"-cells", "2",
@@ -241,7 +241,7 @@ func TestTexCarbonFiberOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "carbonfiber",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-cells", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -263,15 +263,15 @@ func TestTexCarbonFiberCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "carbonfiber", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "carbonfiber", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "carbonfiber", "-out", out, "-preset", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "carbonfiber", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "carbonfiber", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "carbonfiber", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-cells", []string{"gen", "tex", "carbonfiber", "-out", out, "-cells", "1", "-json"}, ExitUsage},
-		{"large-cells", []string{"gen", "tex", "carbonfiber", "-out", out, "-cells", "128", "-json"}, ExitUsage},
-		{"negative-gloss", []string{"gen", "tex", "carbonfiber", "-out", out, "-gloss", "-0.1", "-json"}, ExitUsage},
-		{"high-gloss", []string{"gen", "tex", "carbonfiber", "-out", out, "-gloss", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "carbonfiber", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "carbonfiber", "-o", out, "-preset", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "carbonfiber", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "carbonfiber", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "carbonfiber", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-cells", []string{"gen", "tex", "carbonfiber", "-o", out, "-cells", "1", "-json"}, ExitUsage},
+		{"large-cells", []string{"gen", "tex", "carbonfiber", "-o", out, "-cells", "128", "-json"}, ExitUsage},
+		{"negative-gloss", []string{"gen", "tex", "carbonfiber", "-o", out, "-gloss", "-0.1", "-json"}, ExitUsage},
+		{"high-gloss", []string{"gen", "tex", "carbonfiber", "-o", out, "-gloss", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

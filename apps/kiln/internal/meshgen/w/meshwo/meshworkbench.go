@@ -78,7 +78,7 @@ func mwbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwbhDefaultPreset, "workbench `preset`: garage, carpenter, weapon, electronics, alchemist, or scifi")
 	fs.Float64Var(&scale, "scale", mwbhDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&pegboard, "pegboard", true, "include vertical tool pegboard, hutch, or gantry with overhead light")
@@ -90,11 +90,11 @@ func mwbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshworkbench takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh workbench takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshworkbench needs -out <output.glb>")
+			return clikit.Usagef("gen mesh workbench needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1194,13 +1194,13 @@ func mwbhBuildSciFi(opts mwbhOptions, rng *mwbhRNG, p *mwbhParts) {
 
 func mwbhBuild(opts mwbhOptions) (*scenemodel.Built, mwbhReport, error) {
 	if !mwbhValidPreset(opts.Preset) {
-		return nil, mwbhReport{}, fmt.Errorf("meshworkbench: unsupported preset %q", opts.Preset)
+		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: unsupported preset %q", opts.Preset)
 	}
 	if opts.Finish != "" && !mwbhValidFinish(opts.Finish) {
-		return nil, mwbhReport{}, fmt.Errorf("meshworkbench: unsupported finish %q", opts.Finish)
+		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: unsupported finish %q", opts.Finish)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale < mwbhMinScale || opts.Scale > mwbhMaxScale {
-		return nil, mwbhReport{}, fmt.Errorf("meshworkbench: scale must be in [%v, %v], got %v", mwbhMinScale, mwbhMaxScale, opts.Scale)
+		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: scale must be in [%v, %v], got %v", mwbhMinScale, mwbhMaxScale, opts.Scale)
 	}
 
 	finish := mwbhResolveFinish(opts.Preset, opts.Finish)
@@ -1303,7 +1303,7 @@ func mwbhBuild(opts mwbhOptions) (*scenemodel.Built, mwbhReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("workbench")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwbhReport{}, fmt.Errorf("meshworkbench: build scene graph: %w", err)
+		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1383,7 +1383,7 @@ func mwbhCleanVec3(v [3]float64) [3]float64 {
 
 func mwbhWriteGLB(outPath string, opts mwbhOptions) (mwbhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwbhReport{}, errors.New("meshworkbench: output path is required")
+		return mwbhReport{}, errors.New("gen mesh workbench: output path is required")
 	}
 
 	built, rep, err := mwbhBuild(opts)
@@ -1393,14 +1393,14 @@ func mwbhWriteGLB(outPath string, opts mwbhOptions) (mwbhReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwbhReport{}, fmt.Errorf("meshworkbench: export glb: %w", err)
+		return mwbhReport{}, fmt.Errorf("gen mesh workbench: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwbhReport{}, fmt.Errorf("meshworkbench: mkdir: %w", err)
+		return mwbhReport{}, fmt.Errorf("gen mesh workbench: mkdir: %w", err)
 	}
 	if err := mwbhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwbhReport{}, fmt.Errorf("meshworkbench: write %s: %w", outPath, err)
+		return mwbhReport{}, fmt.Errorf("gen mesh workbench: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

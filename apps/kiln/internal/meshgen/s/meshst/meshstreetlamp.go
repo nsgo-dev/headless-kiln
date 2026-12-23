@@ -74,7 +74,7 @@ func mstlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mstlDefaultPreset, "streetlamp `preset`: victorian, highway, boulevard, modern, stadium, or cyber")
 	fs.Float64Var(&scale, "scale", mstlDefaultScale, "uniform scale `factor` (0.1..10.0)")
 	fs.IntVar(&arms, "arms", 1, "number of luminaire `arms` (1 or 2; boulevard defaults to 2 when omitted)")
@@ -86,14 +86,14 @@ func mstlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstreetlamp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh streetlamp takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstreetlamp needs -out <output.glb>")
+			return clikit.Usagef("gen mesh streetlamp needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1279,7 +1279,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 	case "cyber":
 		mstlBuildCyber(opts, rng, ms)
 	default:
-		return nil, mstlResult{}, fmt.Errorf("meshstreetlamp: unsupported preset %q", opts.preset)
+		return nil, mstlResult{}, fmt.Errorf("gen mesh streetlamp: unsupported preset %q", opts.preset)
 	}
 
 	// Ground all geometry cleanly on y = 0 and apply uniform scale.
@@ -1292,7 +1292,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mstlResult{}, errors.New("meshstreetlamp: generated empty mesh")
+		return nil, mstlResult{}, errors.New("gen mesh streetlamp: generated empty mesh")
 	}
 	shiftY := -minY
 	for _, sm := range ms.all() {
@@ -1430,7 +1430,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("streetlamp")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstlResult{}, fmt.Errorf("meshstreetlamp: build scene graph: %w", err)
+		return nil, mstlResult{}, fmt.Errorf("gen mesh streetlamp: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1535,14 +1535,14 @@ func mstlWriteGLB(outPath string, opts mstlOptions) (mstlResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstlResult{}, fmt.Errorf("meshstreetlamp: export glb: %w", err)
+		return mstlResult{}, fmt.Errorf("gen mesh streetlamp: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstlResult{}, fmt.Errorf("meshstreetlamp: mkdir: %w", err)
+		return mstlResult{}, fmt.Errorf("gen mesh streetlamp: mkdir: %w", err)
 	}
 	if err := mstlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstlResult{}, fmt.Errorf("meshstreetlamp: write %s: %w", outPath, err)
+		return mstlResult{}, fmt.Errorf("gen mesh streetlamp: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

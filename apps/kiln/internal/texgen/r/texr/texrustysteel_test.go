@@ -30,7 +30,7 @@ func TestTexRustySteelCLIOperations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "rustysteel",
-			"-out", prefix,
+			"-o", prefix,
 			"-style", tc.name,
 			"-size", "96",
 			"-repeat", "4",
@@ -39,7 +39,7 @@ func TestTexRustySteelCLIOperations(t *testing.T) {
 			"-seed", "19",
 			"-json",
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texrustysteel %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+			t.Fatalf("gen tex rustysteel %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 		}
 
 		if err := json.Unmarshal(stdout.Bytes(), tc.dst); err != nil {
@@ -131,13 +131,13 @@ func TestTexRustySteelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "rustysteel",
-		"-out", subDir + string(os.PathSeparator),
+		"-o", subDir + string(os.PathSeparator),
 		"-style", "blistered",
 		"-size", "64",
 		"-tint", "#35586c",
 		"-wear", "0.40",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrustysteel dir mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex rustysteel dir mode exit %d, stderr=%s", code, stderr.String())
 	}
 	expectedAlbedo := filepath.Join(subDir, "albedo.png")
 	if !strings.Contains(stdout.String(), expectedAlbedo) || !strings.Contains(stdout.String(), "style=blistered") {
@@ -156,9 +156,9 @@ func TestTexRustySteelDeterminismAndSeamless(t *testing.T) {
 	prefB := filepath.Join(dir, "b")
 	prefC := filepath.Join(dir, "c")
 
-	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-out", prefA, "-style", "hull", "-size", "64", "-seed", "77"})
-	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-out", prefB, "-style", "hull", "-size", "64", "-seed", "77"})
-	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-out", prefC, "-style", "hull", "-size", "64", "-seed", "78"})
+	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-o", prefA, "-style", "hull", "-size", "64", "-seed", "77"})
+	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-o", prefB, "-style", "hull", "-size", "64", "-seed", "77"})
+	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-o", prefC, "-style", "hull", "-size", "64", "-seed", "78"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		bytesA, err := os.ReadFile(prefA + suffix)
@@ -218,16 +218,16 @@ func TestTexRustySteelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "rustysteel"},
-		{"gen", "tex", "rustysteel", "extra-arg", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-style", "unknown", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-tint", "unknown", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-tint", "#zzzzzz", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-size", "8", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-size", "8192", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-repeat", "0", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-repeat", "64", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-wear", "-0.1", "-out", outPrefix},
-		{"gen", "tex", "rustysteel", "-wear", "1.5", "-out", outPrefix},
+		{"gen", "tex", "rustysteel", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-style", "unknown", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-tint", "unknown", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-tint", "#zzzzzz", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-size", "8", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-size", "8192", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-repeat", "0", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-repeat", "64", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-wear", "-0.1", "-o", outPrefix},
+		{"gen", "tex", "rustysteel", "-wear", "1.5", "-o", outPrefix},
 	}
 
 	for _, args := range cases {

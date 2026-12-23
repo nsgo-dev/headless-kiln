@@ -182,7 +182,7 @@ func TestMeshKayakRackCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLakeside,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkayakrack lakeside exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh kayakrack lakeside exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mkyrkResult
@@ -221,7 +221,7 @@ func TestMeshKayakRackCLIOperations(t *testing.T) {
 		"-paddles=false",
 		"-o", outMarina,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkayakrack marina exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kayakrack marina exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMarina) || !strings.Contains(stdout.String(), "style=marina") || !strings.Contains(stdout.String(), "tiers=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

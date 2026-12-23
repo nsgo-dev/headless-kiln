@@ -37,7 +37,7 @@ func TestMeshOrganCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshorgan cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh organ cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc morgResult
@@ -84,7 +84,7 @@ func TestMeshOrganCLIOperations(t *testing.T) {
 			"-bench=" + tc.bench,
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshorgan %s exit %d, stderr=%s", tc.preset, code, stderr.String())
+			t.Fatalf("gen mesh organ %s exit %d, stderr=%s", tc.preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outFile) || !strings.Contains(stdout.String(), "preset="+tc.preset) {
 			t.Fatalf("unexpected plain stdout for %s: %q", tc.preset, stdout.String())

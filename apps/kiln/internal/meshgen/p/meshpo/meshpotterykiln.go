@@ -110,11 +110,11 @@ func mpklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpotterykiln takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh potterykiln takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpotterykiln needs -o <output.glb>")
+			return clikit.Usagef("gen mesh potterykiln needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -191,7 +191,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 		style = mpklnStyleBeehive
 	}
 	if !mpklnValidStyle(style) {
-		return nil, mpklnReport{}, fmt.Errorf("meshpotterykiln: unsupported style %q", opts.style)
+		return nil, mpklnReport{}, fmt.Errorf("gen mesh potterykiln: unsupported style %q", opts.style)
 	}
 
 	defW, defD, defH := mpklnDefaultDims(style)
@@ -216,7 +216,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 		{"height", h},
 	} {
 		if math.IsNaN(pair.val) || math.IsInf(pair.val, 0) || pair.val < mpklnMinDim || pair.val > mpklnMaxDim {
-			return nil, mpklnReport{}, fmt.Errorf("meshpotterykiln: %s must be in [%.1f, %.1f], got %v", pair.name, mpklnMinDim, mpklnMaxDim, pair.val)
+			return nil, mpklnReport{}, fmt.Errorf("gen mesh potterykiln: %s must be in [%.1f, %.1f], got %v", pair.name, mpklnMinDim, mpklnMaxDim, pair.val)
 		}
 	}
 
@@ -257,7 +257,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mpklnReport{}, errors.New("meshpotterykiln: generated empty mesh")
+		return nil, mpklnReport{}, errors.New("gen mesh potterykiln: generated empty mesh")
 	}
 
 	sx := w / defW
@@ -421,7 +421,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mpklnReport{}, fmt.Errorf("meshpotterykiln: build scene graph: %w", err)
+		return nil, mpklnReport{}, fmt.Errorf("gen mesh potterykiln: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +486,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 
 func mpklnWriteGLB(outPath string, opts mpklnOptions) (mpklnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpklnReport{}, errors.New("meshpotterykiln: output path is required")
+		return mpklnReport{}, errors.New("gen mesh potterykiln: output path is required")
 	}
 
 	built, rep, err := mpklnBuild(opts)
@@ -496,14 +496,14 @@ func mpklnWriteGLB(outPath string, opts mpklnOptions) (mpklnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpklnReport{}, fmt.Errorf("meshpotterykiln: export glb: %w", err)
+		return mpklnReport{}, fmt.Errorf("gen mesh potterykiln: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpklnReport{}, fmt.Errorf("meshpotterykiln: mkdir: %w", err)
+		return mpklnReport{}, fmt.Errorf("gen mesh potterykiln: mkdir: %w", err)
 	}
 	if err := mpklnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpklnReport{}, fmt.Errorf("meshpotterykiln: write %s: %w", outPath, err)
+		return mpklnReport{}, fmt.Errorf("gen mesh potterykiln: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

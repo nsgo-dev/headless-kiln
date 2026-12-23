@@ -36,7 +36,7 @@ func TestMeshGoalpostAllStyles(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshgoalpost %s failed (exit %d): stdout=%s stderr=%s", tc.style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh goalpost %s failed (exit %d): stdout=%s stderr=%s", tc.style, code, stdout.String(), stderr.String())
 			}
 
 			var doc mglpsResult

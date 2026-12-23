@@ -33,7 +33,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDrink,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvending drink exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh vending drink exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mvndResult
@@ -72,7 +72,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 		"-stocked=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvending scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh vending scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "style=scifi") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -84,7 +84,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "mesh", "vending", "-style", style, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshvending %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh vending %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 	}
 }

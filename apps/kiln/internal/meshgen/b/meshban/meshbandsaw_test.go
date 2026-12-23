@@ -236,7 +236,7 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "bandsaw",
-		"-out", outPath,
+		"-o", outPath,
 		"-style", "woodshop",
 		"-material", "green",
 		"-width", "0.90",
@@ -301,7 +301,7 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	plainOut := filepath.Join(dir, "sawmill.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"gen", "mesh", "bandsaw", "-out", plainOut, "-style", "sawmill", "-material", "stainless", "-lit=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "bandsaw", "-o", plainOut, "-style", "sawmill", "-material", "stainless", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -312,14 +312,14 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	// Error cases.
 	errCases := [][]string{
 		{"gen", "mesh", "bandsaw"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-style", "laser"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-material", "neon"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
-		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "extra_arg"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-style", "laser"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-material", "neon"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
+		{"gen", "mesh", "bandsaw", "-o", filepath.Join(dir, "bad.glb"), "extra_arg"},
 	}
 	for _, args := range errCases {
 		stdout.Reset()

@@ -103,11 +103,11 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcranetruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cranetruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcranetruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cranetruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -329,22 +329,22 @@ func mcrntBuildCraneTruck(opts mcrntOptions) (*scenemodel.Built, mcrntReport, er
 		style = mcrntDefaultStyle
 	}
 	if !mcrntValidStyle(style) {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: invalid style %q", style)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: invalid style %q", style)
 	}
 	if !mcrntIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: width must be finite and >= 0, got %v", opts.Width)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mcrntIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: depth must be finite and >= 0, got %v", opts.Depth)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mcrntIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: height must be finite and >= 0, got %v", opts.Height)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mcrntIsFinite(opts.Elev) || opts.Elev < mcrntMinElev || opts.Elev > mcrntMaxElev {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: elev must be finite and in [%.0f, %.0f], got %v", mcrntMinElev, mcrntMaxElev, opts.Elev)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: elev must be finite and in [%.0f, %.0f], got %v", mcrntMinElev, mcrntMaxElev, opts.Elev)
 	}
 	if !mcrntIsFinite(opts.Slew) || opts.Slew < mcrntMinSlew || opts.Slew > mcrntMaxSlew {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: slew must be finite and in [%.0f, %.0f], got %v", mcrntMinSlew, mcrntMaxSlew, opts.Slew)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: slew must be finite and in [%.0f, %.0f], got %v", mcrntMinSlew, mcrntMaxSlew, opts.Slew)
 	}
 
 	defW, defD, defH := mcrntDefaultDims(style)
@@ -400,13 +400,13 @@ func mcrntBuildCraneTruck(opts mcrntOptions) (*scenemodel.Built, mcrntReport, er
 		matNames = append(matNames, mat.Name)
 	}
 	if len(parts) == 0 {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: style %q produced no geometry", style)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cranetruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrntReport{}, fmt.Errorf("meshcranetruck: build scene graph: %w", err)
+		return nil, mcrntReport{}, fmt.Errorf("gen mesh cranetruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -474,7 +474,7 @@ func mcrntBuildCraneTruck(opts mcrntOptions) (*scenemodel.Built, mcrntReport, er
 
 func mcrntWriteGLB(outPath string, opts mcrntOptions) (mcrntReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrntReport{}, errors.New("meshcranetruck: output path is required")
+		return mcrntReport{}, errors.New("gen mesh cranetruck: output path is required")
 	}
 	built, rep, err := mcrntBuildCraneTruck(opts)
 	if err != nil {
@@ -482,13 +482,13 @@ func mcrntWriteGLB(outPath string, opts mcrntOptions) (mcrntReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrntReport{}, fmt.Errorf("meshcranetruck: export glb: %w", err)
+		return mcrntReport{}, fmt.Errorf("gen mesh cranetruck: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrntReport{}, fmt.Errorf("meshcranetruck: mkdir: %w", err)
+		return mcrntReport{}, fmt.Errorf("gen mesh cranetruck: mkdir: %w", err)
 	}
 	if err := mcrntWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrntReport{}, fmt.Errorf("meshcranetruck: write %s: %w", outPath, err)
+		return mcrntReport{}, fmt.Errorf("gen mesh cranetruck: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

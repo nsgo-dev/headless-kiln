@@ -21,7 +21,7 @@ func TestTexBasaltCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "basalt",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -120,7 +120,7 @@ func TestTexBasaltCLIAllStylesAndMaps(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), tint)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "basalt", "-out", outDir, "-style", "columnar", "-size", "48", "-tint", tint, "-json",
+			"gen", "tex", "basalt", "-o", outDir, "-style", "columnar", "-size", "48", "-tint", tint, "-json",
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("tint=%s exit=%d stderr=%s", tint, code, stderr.String())
@@ -145,7 +145,7 @@ func TestTexBasaltCLIFilePrefixAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "basalt",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "cliff",
 		"-size", "48",
 		"-repeat", "2",
@@ -182,7 +182,7 @@ func TestTexBasaltDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "basalt",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "vesicular",
 			"-size", "48",
 			"-repeat", "3",
@@ -269,15 +269,15 @@ func TestTexBasaltCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "basalt", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "basalt", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "basalt", "-out", outDir, "-style", "granite", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "basalt", "-out", outDir, "-tint", "neon", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "basalt", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "basalt", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "basalt", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "basalt", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "basalt", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "basalt", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "basalt", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "basalt", "-o", outDir, "-style", "granite", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "basalt", "-o", outDir, "-tint", "neon", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "basalt", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "basalt", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "basalt", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "basalt", "-o", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "basalt", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "basalt", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

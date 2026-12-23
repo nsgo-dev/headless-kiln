@@ -41,13 +41,13 @@ func TestMeshHologramTableAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "hologramtable",
-				"-out", outPath,
+				"-o", outPath,
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshhologramtable %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hologramtable %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhlgtResult
@@ -173,7 +173,7 @@ func TestMeshHologramTableFlagsDimensionsAndMaterials(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "hologramtable",
-		"-out", outPath,
+		"-o", outPath,
 		"-style", "citygrid",
 		"-material", "brass",
 		"-lit=false",
@@ -262,12 +262,12 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "hologramtable"},
-		{"gen", "mesh", "hologramtable", "-out", out, "extra-arg"},
-		{"gen", "mesh", "hologramtable", "-out", out, "-style", "unknown"},
-		{"gen", "mesh", "hologramtable", "-out", out, "-material", "wood"},
-		{"gen", "mesh", "hologramtable", "-out", out, "-width", "0.5"},
-		{"gen", "mesh", "hologramtable", "-out", out, "-depth", "9.0"},
-		{"gen", "mesh", "hologramtable", "-out", out, "-height", "0.2"},
+		{"gen", "mesh", "hologramtable", "-o", out, "extra-arg"},
+		{"gen", "mesh", "hologramtable", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "hologramtable", "-o", out, "-material", "wood"},
+		{"gen", "mesh", "hologramtable", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "hologramtable", "-o", out, "-depth", "9.0"},
+		{"gen", "mesh", "hologramtable", "-o", out, "-height", "0.2"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -281,6 +281,6 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "mesh", "hologramtable", "-h"}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshhologramtable -h exit=%d, want ExitOK; stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hologramtable -h exit=%d, want ExitOK; stderr=%s", code, stderr.String())
 	}
 }

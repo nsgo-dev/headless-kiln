@@ -88,7 +88,7 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msdsDefaultPreset, "dish `preset`: telescope, military, rooftop, array, radome, or scifi")
 	fs.Float64Var(&scale, "scale", msdsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "elevation", msdsDefaultElevation, "dish elevation tilt angle in `degrees` (15..85)")
@@ -100,11 +100,11 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsatellitedish takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh satellitedish takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsatellitedish needs -out <output.glb>")
+			return clikit.Usagef("gen mesh satellitedish needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -333,27 +333,27 @@ func msdsBuild(opts msdsOptions) (*scenemodel.Built, msdsReport, error) {
 		preset = msdsDefaultPreset
 	}
 	if !msdsValidPreset(preset) {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: unknown preset %q", opts.Preset)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: unknown preset %q", opts.Preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = msdsDefaultScale
 	}
 	if !msdsIsFinite(scale) || scale <= 0 {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !msdsIsFinite(opts.Elevation) || opts.Elevation < msdsMinElevation || opts.Elevation > msdsMaxElevation {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: elevation must be in [%.0f, %.0f], got %v", msdsMinElevation, msdsMaxElevation, opts.Elevation)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: elevation must be in [%.0f, %.0f], got %v", msdsMinElevation, msdsMaxElevation, opts.Elevation)
 	}
 	if !msdsIsFinite(opts.Azimuth) || opts.Azimuth < msdsMinAzimuth || opts.Azimuth > msdsMaxAzimuth {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: azimuth must be in [%.0f, %.0f], got %v", msdsMinAzimuth, msdsMaxAzimuth, opts.Azimuth)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: azimuth must be in [%.0f, %.0f], got %v", msdsMinAzimuth, msdsMaxAzimuth, opts.Azimuth)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = msdsDefaultFinishForPreset(preset)
 	}
 	if !msdsValidFinish(finish) {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: unknown finish %q", opts.Finish)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: unknown finish %q", opts.Finish)
 	}
 
 	cfg := msdsOptions{
@@ -540,7 +540,7 @@ func msdsBuild(opts msdsOptions) (*scenemodel.Built, msdsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("satellite_dish")
 	if err := root.AddChild(node); err != nil {
-		return nil, msdsReport{}, fmt.Errorf("meshsatellitedish: build scene graph: %w", err)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -609,7 +609,7 @@ func msdsBuild(opts msdsOptions) (*scenemodel.Built, msdsReport, error) {
 
 func msdsWriteGLB(outPath string, opts msdsOptions) (msdsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msdsReport{}, errors.New("meshsatellitedish: output path is required")
+		return msdsReport{}, errors.New("gen mesh satellitedish: output path is required")
 	}
 	built, rep, err := msdsBuild(opts)
 	if err != nil {
@@ -617,10 +617,10 @@ func msdsWriteGLB(outPath string, opts msdsOptions) (msdsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msdsReport{}, fmt.Errorf("meshsatellitedish: export glb: %w", err)
+		return msdsReport{}, fmt.Errorf("gen mesh satellitedish: export glb: %w", err)
 	}
 	if err := msdsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msdsReport{}, fmt.Errorf("meshsatellitedish: write %s: %w", outPath, err)
+		return msdsReport{}, fmt.Errorf("gen mesh satellitedish: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

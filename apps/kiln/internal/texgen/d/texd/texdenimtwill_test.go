@@ -21,7 +21,7 @@ func TestTexDenimTwillAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "denimtwill",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -118,7 +118,7 @@ func TestTexDenimTwillDeterminismAndSeamlessness(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "denimtwill",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "stonewash",
 			"-size", "64",
 			"-repeat", "2",
@@ -126,7 +126,7 @@ func TestTexDenimTwillDeterminismAndSeamlessness(t *testing.T) {
 			"-seed", seed,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("texdenimtwill failed: exit=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen tex denimtwill failed: exit=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=stonewash") || !strings.Contains(stdout.String(), "repeat=2") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -205,7 +205,7 @@ func TestTexDenimTwillWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "denimtwill",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "indigo",
 		"-size", "64",
 		"-repeat", "2",
@@ -243,16 +243,16 @@ func TestTexDenimTwillCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "denimtwill", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "denimtwill", "-out", outDir, "extra", "-json"}},
-		{"unknown-style", []string{"gen", "tex", "denimtwill", "-out", outDir, "-style", "corduroy", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "denimtwill", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "denimtwill", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "denimtwill", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "denimtwill", "-out", outDir, "-repeat", "99", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "denimtwill", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "denimtwill", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"invalid-tint-short", []string{"gen", "tex", "denimtwill", "-out", outDir, "-tint", "#123", "-json"}},
-		{"invalid-tint-chars", []string{"gen", "tex", "denimtwill", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "denimtwill", "-o", outDir, "extra", "-json"}},
+		{"unknown-style", []string{"gen", "tex", "denimtwill", "-o", outDir, "-style", "corduroy", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "denimtwill", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "denimtwill", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "denimtwill", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "denimtwill", "-o", outDir, "-repeat", "99", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "denimtwill", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "denimtwill", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"invalid-tint-short", []string{"gen", "tex", "denimtwill", "-o", outDir, "-tint", "#123", "-json"}},
+		{"invalid-tint-chars", []string{"gen", "tex", "denimtwill", "-o", outDir, "-tint", "#ZZZZZZ", "-json"}},
 	}
 
 	for _, tc := range cases {

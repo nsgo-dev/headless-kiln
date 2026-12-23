@@ -216,7 +216,7 @@ func TestMeshBalloonCartCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshballooncart park exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ballooncart park exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblctResult
@@ -254,7 +254,7 @@ func TestMeshBalloonCartCLIOperations(t *testing.T) {
 		"-balloons", "22",
 		"-o", outFest,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshballooncart festival exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ballooncart festival exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFest) || !strings.Contains(stdout.String(), "style=festival") || !strings.Contains(stdout.String(), "balloons=22") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

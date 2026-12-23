@@ -31,7 +31,7 @@ func TestMeshDragonStatueAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdragonstatue %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dragonstatue %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdrgsResult
@@ -122,7 +122,7 @@ func TestMeshDragonStatueDimensionsTogglesAndDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "dragonstatue", "-style", "imperial", "-height", "4.0", "-seed", "77", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshdragonstatue determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh dragonstatue determinism run exit %d: %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=imperial") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())

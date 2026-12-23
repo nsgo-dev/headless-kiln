@@ -35,7 +35,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outColonnade,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcolumns colonnade exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh columns colonnade exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclmResult
@@ -73,7 +73,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 		"-count", "4",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcolumns scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh columns scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "count=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

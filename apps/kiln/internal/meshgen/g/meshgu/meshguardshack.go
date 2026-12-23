@@ -150,7 +150,7 @@ func mgrdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mgrdsDefaultStyle, "guard shack `style`: modern, military, or vintage")
 	fs.StringVar(&material, "material", "", "cladding `preset`: aluminum, concrete, timber, steel, or weathered (empty uses style default)")
 	fs.Float64Var(&width, "width", mgrdsDefaultWidth, "booth `width` along X in meters (1.4..8.0)")
@@ -163,11 +163,11 @@ func mgrdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshguardshack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh guardshack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshguardshack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh guardshack needs -o <output.glb>")
 		}
 
 		opts, err := mgrdsNormalizeOptions(mgrdsOptions{
@@ -1814,7 +1814,7 @@ func mgrdsCleanVec3(v [3]float64) [3]float64 {
 
 func mgrdsWriteGLB(outPath string, opts mgrdsOptions) (mgrdsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrdsReport{}, errors.New("meshguardshack: output path is required")
+		return mgrdsReport{}, errors.New("gen mesh guardshack: output path is required")
 	}
 
 	built, rep, err := mgrdsBuildScene(opts)
@@ -1824,14 +1824,14 @@ func mgrdsWriteGLB(outPath string, opts mgrdsOptions) (mgrdsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrdsReport{}, fmt.Errorf("meshguardshack: export glb: %w", err)
+		return mgrdsReport{}, fmt.Errorf("gen mesh guardshack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrdsReport{}, fmt.Errorf("meshguardshack: mkdir: %w", err)
+		return mgrdsReport{}, fmt.Errorf("gen mesh guardshack: mkdir: %w", err)
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mgrdsReport{}, fmt.Errorf("meshguardshack: write %s: %w", outPath, err)
+		return mgrdsReport{}, fmt.Errorf("gen mesh guardshack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

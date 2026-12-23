@@ -180,7 +180,7 @@ func TestMeshWaterCraneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCol,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatercrane column exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh watercrane column exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwcrResult
@@ -219,7 +219,7 @@ func TestMeshWaterCraneCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outDepot,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatercrane depot exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh watercrane depot exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDepot) ||
 		!strings.Contains(stdout.String(), "style=depot") ||

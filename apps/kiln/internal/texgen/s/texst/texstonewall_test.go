@@ -21,7 +21,7 @@ func TestTexStoneWallCLIAllPresetsAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "stonewall",
-				"-out", outDir,
+				"-o", outDir,
 				"-preset", preset,
 				"-size", "64",
 				"-rows", "6",
@@ -117,7 +117,7 @@ func TestTexStoneWallCLIFilePrefixAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "stonewall",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-preset", "ruin",
 		"-size", "48",
 		"-rows", "4",
@@ -154,7 +154,7 @@ func TestTexStoneWallDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "stonewall",
-			"-out", outDir,
+			"-o", outDir,
 			"-preset", "dungeon",
 			"-size", "48",
 			"-rows", "5",
@@ -233,18 +233,18 @@ func TestTexStoneWallCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "stonewall", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "stonewall", "-out", outDir, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "stonewall", "-out", outDir, "-preset", "marble", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-size", "4096", "-json"}},
-		{"rows-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-rows", "1", "-json"}},
-		{"rows-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-rows", "64", "-json"}},
-		{"mortar-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-mortar", "0.001", "-json"}},
-		{"mortar-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-mortar", "0.5", "-json"}},
-		{"moss-negative", []string{"gen", "tex", "stonewall", "-out", outDir, "-moss", "-0.1", "-json"}},
-		{"moss-over-one", []string{"gen", "tex", "stonewall", "-out", outDir, "-moss", "1.5", "-json"}},
-		{"weathering-negative", []string{"gen", "tex", "stonewall", "-out", outDir, "-weathering", "-0.2", "-json"}},
-		{"weathering-over-one", []string{"gen", "tex", "stonewall", "-out", outDir, "-weathering", "1.2", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "stonewall", "-o", outDir, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "stonewall", "-o", outDir, "-preset", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "stonewall", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "stonewall", "-o", outDir, "-size", "4096", "-json"}},
+		{"rows-too-small", []string{"gen", "tex", "stonewall", "-o", outDir, "-rows", "1", "-json"}},
+		{"rows-too-large", []string{"gen", "tex", "stonewall", "-o", outDir, "-rows", "64", "-json"}},
+		{"mortar-too-small", []string{"gen", "tex", "stonewall", "-o", outDir, "-mortar", "0.001", "-json"}},
+		{"mortar-too-large", []string{"gen", "tex", "stonewall", "-o", outDir, "-mortar", "0.5", "-json"}},
+		{"moss-negative", []string{"gen", "tex", "stonewall", "-o", outDir, "-moss", "-0.1", "-json"}},
+		{"moss-over-one", []string{"gen", "tex", "stonewall", "-o", outDir, "-moss", "1.5", "-json"}},
+		{"weathering-negative", []string{"gen", "tex", "stonewall", "-o", outDir, "-weathering", "-0.2", "-json"}},
+		{"weathering-over-one", []string{"gen", "tex", "stonewall", "-o", outDir, "-weathering", "1.2", "-json"}},
 	}
 
 	for _, tc := range cases {

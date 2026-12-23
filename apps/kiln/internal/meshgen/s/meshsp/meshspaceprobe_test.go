@@ -35,7 +35,7 @@ func TestMeshSpaceProbeAllStylesAndValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -144,7 +144,7 @@ func TestMeshSpaceProbeMaterialsFlagsAndDeterminism(t *testing.T) {
 			"-diameter", "2.6",
 			"-height", "3.4",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -219,12 +219,12 @@ func TestMeshSpaceProbeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "spaceprobe"},
-		{"gen", "mesh", "spaceprobe", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "spaceprobe", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "spaceprobe", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "spaceprobe", "-span", "-1", "-out", outPath},
-		{"gen", "mesh", "spaceprobe", "-diameter", "-2", "-out", outPath},
-		{"gen", "mesh", "spaceprobe", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spaceprobe", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "spaceprobe", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "spaceprobe", "-span", "-1", "-o", outPath},
+		{"gen", "mesh", "spaceprobe", "-diameter", "-2", "-o", outPath},
+		{"gen", "mesh", "spaceprobe", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

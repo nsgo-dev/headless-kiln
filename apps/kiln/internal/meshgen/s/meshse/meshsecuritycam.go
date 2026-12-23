@@ -104,7 +104,7 @@ func msccmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msccmDefaultStyle, "camera `style`: bullet, dome, or cyber")
 	fs.StringVar(&material, "material", msccmDefaultMaterial, "surface `material` preset: auto, white, charcoal, industrial, tactical, or cyber")
 	fs.Float64Var(&scale, "scale", msccmDefaultScale, "uniform `scale` multiplier (0.1..20)")
@@ -119,11 +119,11 @@ func msccmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsecuritycam takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh securitycam takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsecuritycam needs -out <output.glb>")
+			return clikit.Usagef("gen mesh securitycam needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1366,7 +1366,7 @@ func msccmBuild(opts msccmOptions) (*scenemodel.Built, msccmReport, error) {
 	case "cyber":
 		msccmBuildCyber(b, opts, rng)
 	default:
-		return nil, msccmReport{}, fmt.Errorf("meshsecuritycam: unknown style %q", opts.Style)
+		return nil, msccmReport{}, fmt.Errorf("gen mesh securitycam: unknown style %q", opts.Style)
 	}
 
 	resolvedMat := msccmResolveMaterialPreset(opts.Style, opts.Material)
@@ -1421,7 +1421,7 @@ func msccmBuild(opts msccmOptions) (*scenemodel.Built, msccmReport, error) {
 		}
 		mat, ok := mats[name]
 		if !ok {
-			return nil, msccmReport{}, fmt.Errorf("meshsecuritycam: missing material %q", name)
+			return nil, msccmReport{}, fmt.Errorf("gen mesh securitycam: missing material %q", name)
 		}
 		if mat.Emissive.X > 0 || mat.Emissive.Y > 0 || mat.Emissive.Z > 0 {
 			hasEmissive = true
@@ -1445,7 +1445,7 @@ func msccmBuild(opts msccmOptions) (*scenemodel.Built, msccmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msccmReport{}, fmt.Errorf("meshsecuritycam: build scene graph: %w", err)
+		return nil, msccmReport{}, fmt.Errorf("gen mesh securitycam: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1537,7 +1537,7 @@ func msccmWriteFileAtomic(path string, data []byte) error {
 
 func msccmWriteGLB(outPath string, opts msccmOptions) (msccmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msccmReport{}, errors.New("meshsecuritycam: output path is required")
+		return msccmReport{}, errors.New("gen mesh securitycam: output path is required")
 	}
 
 	built, rep, err := msccmBuild(opts)
@@ -1547,14 +1547,14 @@ func msccmWriteGLB(outPath string, opts msccmOptions) (msccmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msccmReport{}, fmt.Errorf("meshsecuritycam: export glb: %w", err)
+		return msccmReport{}, fmt.Errorf("gen mesh securitycam: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msccmReport{}, fmt.Errorf("meshsecuritycam: mkdir: %w", err)
+		return msccmReport{}, fmt.Errorf("gen mesh securitycam: mkdir: %w", err)
 	}
 	if err := msccmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msccmReport{}, fmt.Errorf("meshsecuritycam: write %s: %w", outPath, err)
+		return msccmReport{}, fmt.Errorf("gen mesh securitycam: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

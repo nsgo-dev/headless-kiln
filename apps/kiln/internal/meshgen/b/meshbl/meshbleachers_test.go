@@ -223,7 +223,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bleachers",
-		"-out", outJSON,
+		"-o", outJSON,
 		"-preset", "grandstand",
 		"-rows", "8",
 		"-length", "12.0",
@@ -234,7 +234,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 		"-seed", "9",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbleachers json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bleachers json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblcBleachersResult
@@ -256,12 +256,12 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bleachers",
-		"-out", outPlain,
+		"-o", outPlain,
 		"-preset", "gym",
 		"-rows", "5",
 		"-length", "7.5",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbleachers gym exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bleachers gym exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=gym") || !strings.Contains(stdout.String(), "rows=5") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -274,14 +274,14 @@ func TestMeshBleachersCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "bleachers"},
-		{"gen", "mesh", "bleachers", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-rows", "2", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-rows", "13", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-length", "0", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-length", "1.5", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-length", "65", "-out", outPath},
-		{"gen", "mesh", "bleachers", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "bleachers", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-rows", "2", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-rows", "13", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-length", "1.5", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-length", "65", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

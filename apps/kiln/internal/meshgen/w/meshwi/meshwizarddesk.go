@@ -107,11 +107,11 @@ func mwzdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwizarddesk takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wizarddesk takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwizarddesk needs -o <output.glb>")
+			return clikit.Usagef("gen mesh wizarddesk needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -190,13 +190,13 @@ type mwzdSlots struct {
 
 func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 	if opts.Width < mwzdMinWidth || opts.Width > mwzdMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mwzdReport{}, fmt.Errorf("meshwizarddesk: width must be in [%.2f, %.2f]", mwzdMinWidth, mwzdMaxWidth)
+		return nil, mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: width must be in [%.2f, %.2f]", mwzdMinWidth, mwzdMaxWidth)
 	}
 	if opts.Depth < mwzdMinDepth || opts.Depth > mwzdMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mwzdReport{}, fmt.Errorf("meshwizarddesk: depth must be in [%.2f, %.2f]", mwzdMinDepth, mwzdMaxDepth)
+		return nil, mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: depth must be in [%.2f, %.2f]", mwzdMinDepth, mwzdMaxDepth)
 	}
 	if opts.Height < mwzdMinHeight || opts.Height > mwzdMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mwzdReport{}, fmt.Errorf("meshwizarddesk: height must be in [%.2f, %.2f]", mwzdMinHeight, mwzdMaxHeight)
+		return nil, mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: height must be in [%.2f, %.2f]", mwzdMinHeight, mwzdMaxHeight)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -210,7 +210,7 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 	case "enchanter":
 		mwzdBuildEnchanter(&s, opts, rng)
 	default:
-		return nil, mwzdReport{}, fmt.Errorf("meshwizarddesk: unknown style %q", opts.Style)
+		return nil, mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: unknown style %q", opts.Style)
 	}
 
 	builders := []*mwzdBuilder{&s.wood, &s.trim, &s.leather, &s.parchment, &s.brass, &s.iron, &s.crystal, &s.flame}
@@ -223,7 +223,7 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mwzdReport{}, errors.New("meshwizarddesk: generated empty geometry")
+		return nil, mwzdReport{}, errors.New("gen mesh wizarddesk: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -282,7 +282,7 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mwzdReport{}, fmt.Errorf("meshwizarddesk: attach node: %w", err)
+		return nil, mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -317,7 +317,7 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 
 func mwzdWriteGLB(outPath string, opts mwzdOptions) (mwzdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwzdReport{}, errors.New("meshwizarddesk: output path is required")
+		return mwzdReport{}, errors.New("gen mesh wizarddesk: output path is required")
 	}
 
 	built, rep, err := mwzdBuild(opts)
@@ -327,14 +327,14 @@ func mwzdWriteGLB(outPath string, opts mwzdOptions) (mwzdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwzdReport{}, fmt.Errorf("meshwizarddesk: export glb: %w", err)
+		return mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwzdReport{}, fmt.Errorf("meshwizarddesk: mkdir: %w", err)
+		return mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: mkdir: %w", err)
 	}
 	if err := mwzdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwzdReport{}, fmt.Errorf("meshwizarddesk: write %s: %w", outPath, err)
+		return mwzdReport{}, fmt.Errorf("gen mesh wizarddesk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

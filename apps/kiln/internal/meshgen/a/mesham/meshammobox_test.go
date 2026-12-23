@@ -154,9 +154,9 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 		"-rounds", "16",
 		"-seed", "9",
 		"-json",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshammobox scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ammobox scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mamoResult
@@ -196,7 +196,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 			"-finish", fin,
 			"-rounds", "6",
 			"-seed", "3",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s (#%d) exit %d, stderr=%s", fin, i, code, stderr.String())
 		}
@@ -212,13 +212,13 @@ func TestMeshAmmoBoxCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "ammobox"},
-		{"gen", "mesh", "ammobox", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-rounds", "-1", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-rounds", "25", "-out", outPath},
-		{"gen", "mesh", "ammobox", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "ammobox", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-rounds", "-1", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-rounds", "25", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

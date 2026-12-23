@@ -25,7 +25,7 @@ func TestMeshPicnicAllPresetsAndValidity(t *testing.T) {
 			"-preset", preset,
 			"-seed", "42",
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("preset %s: exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -124,7 +124,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 		"-cloth",
 		"-seed", "19",
 		"-json",
-		"-out", outFull,
+		"-o", outFull,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("wood full exit %d, stderr=%s", code, stderr.String())
 	}
@@ -152,7 +152,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 			"-preset", "octagon",
 			"-finish", fin,
 			"-cloth",
-			"-out", outFin,
+			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
 		}
@@ -170,7 +170,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 		"-preset", "umbrella",
 		"-umbrella=false",
 		"-json",
-		"-out", outNoUmb,
+		"-o", outNoUmb,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("umbrella=false exit %d, stderr=%s", code, stderr.String())
 	}
@@ -195,7 +195,7 @@ func TestMeshPicnicDeterminism(t *testing.T) {
 			"-preset", "blanket",
 			"-umbrella",
 			"-seed", "12345",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%s): exit %d stderr=%s", out, code, stderr.String())
 		}
@@ -220,11 +220,11 @@ func TestMeshPicnicUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "picnic"},
-		{"gen", "mesh", "picnic", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "picnic", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "picnic", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "picnic", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "picnic", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "picnic", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "picnic", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "picnic", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "picnic", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "picnic", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

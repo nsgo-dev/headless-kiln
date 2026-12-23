@@ -172,11 +172,11 @@ func mbowParseHexColor(s, fallback, field string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshbow: %s %q must be #RRGGBB", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh bow: %s %q must be #RRGGBB", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshbow: invalid %s hex %q", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh bow: invalid %s hex %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -197,7 +197,7 @@ func mbowNormalizeStyle(s MeshBowStyle) (MeshBowStyle, error) {
 	case MeshBowStyleRecurve, MeshBowStyleLongbow, MeshBowStyleCompound, MeshBowStyleCrossbow, MeshBowStyleSciFi:
 		return MeshBowStyle(raw), nil
 	default:
-		return "", fmt.Errorf("meshbow: unknown style %q (want recurve, longbow, compound, crossbow, or scifi)", s)
+		return "", fmt.Errorf("gen mesh bow: unknown style %q (want recurve, longbow, compound, crossbow, or scifi)", s)
 	}
 }
 
@@ -210,13 +210,13 @@ func mbowNormalizeOptions(opts MeshBowOptions) (mbowNormalizedOpts, mbowStylePal
 
 	length := opts.Length
 	if !mbowIsFinite(length) || length < 0 {
-		return mbowNormalizedOpts{}, mbowStylePalette{}, fmt.Errorf("meshbow: length must be finite and >= 0, got %v", opts.Length)
+		return mbowNormalizedOpts{}, mbowStylePalette{}, fmt.Errorf("gen mesh bow: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = pal.defaultLen
 	}
 	if !mbowIsFinite(opts.Draw) || opts.Draw < 0 || opts.Draw > 1 {
-		return mbowNormalizedOpts{}, mbowStylePalette{}, fmt.Errorf("meshbow: draw must be in [0, 1], got %v", opts.Draw)
+		return mbowNormalizedOpts{}, mbowStylePalette{}, fmt.Errorf("gen mesh bow: draw must be in [0, 1], got %v", opts.Draw)
 	}
 
 	limbLin, err := mbowParseHexColor(opts.LimbColor, pal.limbHex, "limb-color")
@@ -1400,7 +1400,7 @@ func BuildMeshBow(opts MeshBowOptions) (*scenemodel.Built, MeshBowReport, error)
 func WriteMeshBowGLB(outPath string, opts MeshBowOptions) (MeshBowReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBowReport{}, fmt.Errorf("meshbow: output path is empty")
+		return MeshBowReport{}, fmt.Errorf("gen mesh bow: output path is empty")
 	}
 	built, report, err := BuildMeshBow(opts)
 	if err != nil {
@@ -1408,7 +1408,7 @@ func WriteMeshBowGLB(outPath string, opts MeshBowOptions) (MeshBowReport, error)
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBowReport{}, fmt.Errorf("meshbow: export GLB: %w", err)
+		return MeshBowReport{}, fmt.Errorf("gen mesh bow: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBowReport{}, err

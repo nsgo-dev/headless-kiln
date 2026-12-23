@@ -30,7 +30,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchariot roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chariot roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchtResult
@@ -65,7 +65,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 		"-spokes", "14",
 		"-o", outCarriage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchariot carriage exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chariot carriage exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCarriage) ||
 		!strings.Contains(stdout.String(), "style=carriage") ||
@@ -84,7 +84,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshchariot %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh chariot %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mchtResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

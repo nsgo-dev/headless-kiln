@@ -104,11 +104,11 @@ func mcrgsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcargoship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cargoship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcargoship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cargoship needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1467,19 +1467,19 @@ func mcrgsBuildTankerDeck(b *mcrgsBuilders, opts mcrgsOptions, hullH float64, rn
 
 func mcrgsBuild(opts mcrgsOptions) (*scenemodel.Built, mcrgsReport, error) {
 	if !mcrgsValidStyle(opts.Style) {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: invalid style %q", opts.Style)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: invalid style %q", opts.Style)
 	}
 	if !mcrgsIsFinite(opts.Width) || opts.Width <= 0 {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: invalid width %v", opts.Width)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: invalid width %v", opts.Width)
 	}
 	if !mcrgsIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: invalid depth %v", opts.Depth)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: invalid depth %v", opts.Depth)
 	}
 	if !mcrgsIsFinite(opts.Height) || opts.Height <= 0 {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: invalid height %v", opts.Height)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: invalid height %v", opts.Height)
 	}
 	if !mcrgsIsFinite(opts.Load) || opts.Load < 0 || opts.Load > 1 {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: invalid load %v", opts.Load)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: invalid load %v", opts.Load)
 	}
 
 	b := mcrgsNewBuilders()
@@ -1617,7 +1617,7 @@ func mcrgsBuild(opts mcrgsOptions) (*scenemodel.Built, mcrgsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cargoship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrgsReport{}, fmt.Errorf("meshcargoship: build scene graph: %w", err)
+		return nil, mcrgsReport{}, fmt.Errorf("gen mesh cargoship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1713,7 +1713,7 @@ func mcrgsWriteFileAtomic(path string, data []byte) error {
 
 func mcrgsWriteGLB(outPath string, opts mcrgsOptions) (mcrgsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrgsReport{}, errors.New("meshcargoship: output path is required")
+		return mcrgsReport{}, errors.New("gen mesh cargoship: output path is required")
 	}
 
 	built, rep, err := mcrgsBuild(opts)
@@ -1723,14 +1723,14 @@ func mcrgsWriteGLB(outPath string, opts mcrgsOptions) (mcrgsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrgsReport{}, fmt.Errorf("meshcargoship: export glb: %w", err)
+		return mcrgsReport{}, fmt.Errorf("gen mesh cargoship: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrgsReport{}, fmt.Errorf("meshcargoship: mkdir: %w", err)
+		return mcrgsReport{}, fmt.Errorf("gen mesh cargoship: mkdir: %w", err)
 	}
 	if err := mcrgsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrgsReport{}, fmt.Errorf("meshcargoship: write %s: %w", outPath, err)
+		return mcrgsReport{}, fmt.Errorf("gen mesh cargoship: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

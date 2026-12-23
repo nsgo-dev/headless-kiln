@@ -213,7 +213,7 @@ func TestMeshAmmoCrateCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshammocrate scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ammocrate scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mammcResult
@@ -250,7 +250,7 @@ func TestMeshAmmoCrateCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outTac,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshammocrate tactical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ammocrate tactical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTac) ||
 		!strings.Contains(stdout.String(), "style=tactical") ||

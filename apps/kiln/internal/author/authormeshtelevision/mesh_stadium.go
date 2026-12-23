@@ -133,29 +133,29 @@ func mstdNormalizeOptions(opts MeshStadiumOptions) (mstdNormalizedOpts, error) {
 	switch preset {
 	case "football", "baseball", "athletics", "dome", "scifi":
 	default:
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: unsupported preset %q (want football, baseball, athletics, dome, or scifi)", opts.Preset)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: unsupported preset %q (want football, baseball, athletics, dome, or scifi)", opts.Preset)
 	}
 
 	if !mstdIsFinite(opts.Length) || opts.Length <= 0 {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: length must be finite and > 0, got %v", opts.Length)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mstdIsFinite(opts.Width) || opts.Width <= 0 {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: width must be finite and > 0, got %v", opts.Width)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mstdIsFinite(opts.Height) || opts.Height <= 0 {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: height must be finite and > 0, got %v", opts.Height)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Tiers < mstdMinTiers || opts.Tiers > mstdMaxTiers {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: tiers must be in [%d, %d], got %d", mstdMinTiers, mstdMaxTiers, opts.Tiers)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: tiers must be in [%d, %d], got %d", mstdMinTiers, mstdMaxTiers, opts.Tiers)
 	}
 	if opts.LightTowers < mstdMinLightTowers || opts.LightTowers > mstdMaxLightTowers {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: light-towers must be in [%d, %d], got %d", mstdMinLightTowers, mstdMaxLightTowers, opts.LightTowers)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: light-towers must be in [%d, %d], got %d", mstdMinLightTowers, mstdMaxLightTowers, opts.LightTowers)
 	}
 	if !mstdIsFinite(opts.RoofCover) || opts.RoofCover < 0 || opts.RoofCover > 1 {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: roof-cover must be in [0, 1], got %v", opts.RoofCover)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: roof-cover must be in [0, 1], got %v", opts.RoofCover)
 	}
 	if opts.Segments < mstdMinSegments || opts.Segments > mstdMaxSegments {
-		return mstdNormalizedOpts{}, fmt.Errorf("meshstadium: segments must be in [%d, %d], got %d", mstdMinSegments, mstdMaxSegments, opts.Segments)
+		return mstdNormalizedOpts{}, fmt.Errorf("gen mesh stadium: segments must be in [%d, %d], got %d", mstdMinSegments, mstdMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -165,7 +165,7 @@ func mstdNormalizeOptions(opts MeshStadiumOptions) (mstdNormalizedOpts, error) {
 		}
 		c, err := mstdParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshstadium: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh stadium: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -259,7 +259,7 @@ func BuildMeshStadium(opts MeshStadiumOptions) (*scenemodel.Built, MeshStadiumRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stadium_" + cfg.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshStadiumReport{}, fmt.Errorf("meshstadium: build scene graph: %w", err)
+		return nil, MeshStadiumReport{}, fmt.Errorf("gen mesh stadium: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -329,7 +329,7 @@ func BuildMeshStadium(opts MeshStadiumOptions) (*scenemodel.Built, MeshStadiumRe
 // WriteMeshStadiumGLB generates a procedural stadium landmark and writes it atomically to outPath.
 func WriteMeshStadiumGLB(outPath string, opts MeshStadiumOptions) (MeshStadiumReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshStadiumReport{}, errors.New("meshstadium: output path is required")
+		return MeshStadiumReport{}, errors.New("gen mesh stadium: output path is required")
 	}
 
 	built, rep, err := BuildMeshStadium(opts)
@@ -339,14 +339,14 @@ func WriteMeshStadiumGLB(outPath string, opts MeshStadiumOptions) (MeshStadiumRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStadiumReport{}, fmt.Errorf("meshstadium: export glb: %w", err)
+		return MeshStadiumReport{}, fmt.Errorf("gen mesh stadium: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshStadiumReport{}, fmt.Errorf("meshstadium: mkdir: %w", err)
+		return MeshStadiumReport{}, fmt.Errorf("gen mesh stadium: mkdir: %w", err)
 	}
 	if err := mstdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshStadiumReport{}, fmt.Errorf("meshstadium: write %s: %w", outPath, err)
+		return MeshStadiumReport{}, fmt.Errorf("gen mesh stadium: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

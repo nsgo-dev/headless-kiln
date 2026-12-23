@@ -121,7 +121,7 @@ func mctpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "panel `style`: industrial, scifi, or nuclear")
 	fs.StringVar(&material, "material", defaults.Material, "enclosure `material` preset: steel, enamel, titanium, weathered, or hazard")
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 0.20..2.50)")
@@ -134,11 +134,11 @@ func mctpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcontrolpanel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh controlpanel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcontrolpanel needs -out <output.glb>")
+			return clikit.Usagef("gen mesh controlpanel needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -356,26 +356,26 @@ func mctpnClampColor(r, g, b float32) math3d.Vec4 {
 func mctpnBuild(opts mctpnOptions) (*scenemodel.Built, mctpnReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mctpnValidStyle(style) {
-		return nil, mctpnReport{}, fmt.Errorf("meshcontrolpanel: unknown style %q", opts.Style)
+		return nil, mctpnReport{}, fmt.Errorf("gen mesh controlpanel: unknown style %q", opts.Style)
 	}
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
 	if material == "" {
 		material = mctpnDefaultMaterial
 	}
 	if !mctpnValidMaterial(material) {
-		return nil, mctpnReport{}, fmt.Errorf("meshcontrolpanel: unknown material %q", opts.Material)
+		return nil, mctpnReport{}, fmt.Errorf("gen mesh controlpanel: unknown material %q", opts.Material)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mctpnReport{}, errors.New("meshcontrolpanel: width must be finite and >= 0")
+		return nil, mctpnReport{}, errors.New("gen mesh controlpanel: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mctpnReport{}, errors.New("meshcontrolpanel: depth must be finite and >= 0")
+		return nil, mctpnReport{}, errors.New("gen mesh controlpanel: depth must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mctpnReport{}, errors.New("meshcontrolpanel: height must be finite and >= 0")
+		return nil, mctpnReport{}, errors.New("gen mesh controlpanel: height must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Open) || math.IsInf(opts.Open, 0) || opts.Open < 0 || opts.Open > mctpnMaxOpen {
-		return nil, mctpnReport{}, fmt.Errorf("meshcontrolpanel: open must be in [0, %.0f]", mctpnMaxOpen)
+		return nil, mctpnReport{}, fmt.Errorf("gen mesh controlpanel: open must be in [0, %.0f]", mctpnMaxOpen)
 	}
 
 	rng := mctpnNewRNG(opts.Seed)
@@ -600,7 +600,7 @@ func mctpnBuild(opts mctpnOptions) (*scenemodel.Built, mctpnReport, error) {
 	nodeName := "controlpanel_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mctpnReport{}, fmt.Errorf("meshcontrolpanel: build scene graph: %w", err)
+		return nil, mctpnReport{}, fmt.Errorf("gen mesh controlpanel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -657,14 +657,14 @@ func mctpnWriteGLB(outPath string, opts mctpnOptions) (mctpnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctpnReport{}, fmt.Errorf("meshcontrolpanel: export glb: %w", err)
+		return mctpnReport{}, fmt.Errorf("gen mesh controlpanel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctpnReport{}, fmt.Errorf("meshcontrolpanel: mkdir: %w", err)
+		return mctpnReport{}, fmt.Errorf("gen mesh controlpanel: mkdir: %w", err)
 	}
 	if err := mctpnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctpnReport{}, fmt.Errorf("meshcontrolpanel: write %s: %w", outPath, err)
+		return mctpnReport{}, fmt.Errorf("gen mesh controlpanel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

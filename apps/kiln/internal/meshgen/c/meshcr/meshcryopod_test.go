@@ -33,7 +33,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStasis,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryopod stasis exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cryopod stasis exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrypResult
@@ -73,7 +73,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 		"-pipe-count", "2",
 		"-o", outHyper,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryopod hypersleep exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cryopod hypersleep exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHyper) ||
 		!strings.Contains(stdout.String(), "preset=hypersleep") ||

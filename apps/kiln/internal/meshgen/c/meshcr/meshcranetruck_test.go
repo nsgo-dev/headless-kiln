@@ -182,7 +182,7 @@ func TestMeshCraneTruckDeterminismAndSeed(t *testing.T) {
 		t.Fatalf("read c: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshcranetruck output is not deterministic for identical options")
+		t.Fatalf("gen mesh cranetruck output is not deterministic for identical options")
 	}
 	if bytes.Equal(bytesA, bytesC) {
 		t.Fatalf("expected different seed to change geometry micro-detail")
@@ -208,7 +208,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMobile,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcranetruck mobile exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cranetruck mobile exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrntResult
@@ -247,7 +247,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 		"-slew", "-45",
 		"-o", outUtility,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcranetruck utility exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cranetruck utility exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outUtility) || !strings.Contains(outText, "style=utility") || !strings.Contains(outText, "outriggers=true") {
@@ -265,7 +265,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outWrecker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcranetruck wrecker exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cranetruck wrecker exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=wrecker") || !strings.Contains(stdout.String(), "outriggers=false") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected wrecker stdout: %q", stdout.String())

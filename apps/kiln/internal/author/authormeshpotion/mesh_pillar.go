@@ -98,23 +98,23 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	switch style {
 	case "doric", "square", "octagon", "broken", "scifi":
 	default:
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: unsupported style %q (want doric, square, octagon, broken, or scifi)", opts.Style)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: unsupported style %q (want doric, square, octagon, broken, or scifi)", opts.Style)
 	}
 
 	if !mplrIsFinite(opts.Height) || opts.Height <= 0 {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: height must be finite and > 0, got %v", opts.Height)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mplrIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: radius must be finite and > 0, got %v", opts.Radius)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if opts.Sides < mplrMinSides || opts.Sides > mplrMaxSides {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: sides must be in [%d, %d], got %d", mplrMinSides, mplrMaxSides, opts.Sides)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: sides must be in [%d, %d], got %d", mplrMinSides, mplrMaxSides, opts.Sides)
 	}
 	if opts.Flutes < mplrMinFlutes || opts.Flutes > mplrMaxFlutes {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: flutes must be in [%d, %d], got %d", mplrMinFlutes, mplrMaxFlutes, opts.Flutes)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: flutes must be in [%d, %d], got %d", mplrMinFlutes, mplrMaxFlutes, opts.Flutes)
 	}
 	if !mplrIsFinite(opts.Taper) || opts.Taper <= mplrMinTaper || opts.Taper > mplrMaxTaper {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: taper must be in (%.1f, %.1f], got %v", mplrMinTaper, mplrMaxTaper, opts.Taper)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: taper must be in (%.1f, %.1f], got %v", mplrMinTaper, mplrMaxTaper, opts.Taper)
 	}
 
 	rawColor := strings.TrimSpace(opts.Color)
@@ -123,7 +123,7 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	}
 	shaftColor, err := mplrParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: color: %w", err)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -132,7 +132,7 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	}
 	trimColor, err := mplrParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mplrNormalizedOpts{}, fmt.Errorf("meshpillar: trim-color: %w", err)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: trim-color: %w", err)
 	}
 
 	return mplrNormalizedOpts{
@@ -237,7 +237,7 @@ func BuildMeshPillar(opts MeshPillarOptions) (*scenemodel.Built, MeshPillarRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pillar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPillarReport{}, fmt.Errorf("meshpillar: build scene graph: %w", err)
+		return nil, MeshPillarReport{}, fmt.Errorf("gen mesh pillar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -304,7 +304,7 @@ func BuildMeshPillar(opts MeshPillarOptions) (*scenemodel.Built, MeshPillarRepor
 // WriteMeshPillarGLB generates a modular architectural pillar and writes it atomically to outPath.
 func WriteMeshPillarGLB(outPath string, opts MeshPillarOptions) (MeshPillarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPillarReport{}, errors.New("meshpillar: output path is required")
+		return MeshPillarReport{}, errors.New("gen mesh pillar: output path is required")
 	}
 
 	built, rep, err := BuildMeshPillar(opts)
@@ -314,14 +314,14 @@ func WriteMeshPillarGLB(outPath string, opts MeshPillarOptions) (MeshPillarRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPillarReport{}, fmt.Errorf("meshpillar: export glb: %w", err)
+		return MeshPillarReport{}, fmt.Errorf("gen mesh pillar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPillarReport{}, fmt.Errorf("meshpillar: mkdir: %w", err)
+		return MeshPillarReport{}, fmt.Errorf("gen mesh pillar: mkdir: %w", err)
 	}
 	if err := mplrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPillarReport{}, fmt.Errorf("meshpillar: write %s: %w", outPath, err)
+		return MeshPillarReport{}, fmt.Errorf("gen mesh pillar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

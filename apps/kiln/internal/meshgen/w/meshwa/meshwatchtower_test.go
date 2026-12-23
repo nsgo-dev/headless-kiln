@@ -27,10 +27,10 @@ func TestMeshWatchtowerAllPresetsAndMeshValidity(t *testing.T) {
 				"-spotlight=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshwatchtower %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh watchtower %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwtwResult
@@ -124,7 +124,7 @@ func TestMeshWatchtowerFlagsAndDeterminism(t *testing.T) {
 			"-stairs=true",
 			"-spotlight=true",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): stderr=%s", code, stderr.String())
 		}
@@ -211,12 +211,12 @@ func TestMeshWatchtowerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "watchtower"},
-		{"gen", "mesh", "watchtower", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "watchtower", "-preset", "lighthouse", "-out", outPath},
-		{"gen", "mesh", "watchtower", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "watchtower", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "watchtower", "-tower-height", "-2", "-out", outPath},
-		{"gen", "mesh", "watchtower", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "watchtower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-preset", "lighthouse", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-tower-height", "-2", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

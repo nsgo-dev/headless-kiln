@@ -260,11 +260,11 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 	}
 	spec, ok := mhrpPresetDefaults(preset)
 	if !ok {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: unsupported preset %q (want concert, celtic, lyre, elven, or laser)", opts.Preset)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: unsupported preset %q (want concert, celtic, lyre, elven, or laser)", opts.Preset)
 	}
 
 	if !mhrpIsFinite(opts.Height) || opts.Height < 0 {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: height must be finite and >= 0, got %v", opts.Height)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: height must be finite and >= 0, got %v", opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -272,7 +272,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 	}
 
 	if !mhrpIsFinite(opts.Width) || opts.Width < 0 {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: width must be finite and >= 0, got %v", opts.Width)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: width must be finite and >= 0, got %v", opts.Width)
 	}
 	width := opts.Width
 	if width == 0 {
@@ -280,7 +280,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 	}
 
 	if !mhrpIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: depth must be finite and >= 0, got %v", opts.Depth)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	depth := opts.Depth
 	if depth == 0 {
@@ -292,7 +292,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 		numStrings = spec.strings
 	}
 	if numStrings < mhrpMinStrings || numStrings > mhrpMaxStrings {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: strings must be in [%d, %d], got %d", mhrpMinStrings, mhrpMaxStrings, numStrings)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: strings must be in [%d, %d], got %d", mhrpMinStrings, mhrpMaxStrings, numStrings)
 	}
 
 	pedals := opts.Pedals
@@ -300,7 +300,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 		pedals = spec.pedals
 	}
 	if pedals < 0 || pedals > mhrpMaxPedals {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: pedals must be in [0, %d], got %d", mhrpMaxPedals, pedals)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: pedals must be in [0, %d], got %d", mhrpMaxPedals, pedals)
 	}
 
 	segments := opts.Segments
@@ -308,7 +308,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 		segments = mhrpDefaultSegments
 	}
 	if segments < mhrpMinSegments || segments > mhrpMaxSegments {
-		return mhrpNormalizedOpts{}, fmt.Errorf("meshharp: segments must be in [%d, %d], got %d", mhrpMinSegments, mhrpMaxSegments, segments)
+		return mhrpNormalizedOpts{}, fmt.Errorf("gen mesh harp: segments must be in [%d, %d], got %d", mhrpMinSegments, mhrpMaxSegments, segments)
 	}
 
 	parseOrDefault := func(raw, fallback, label string) ([3]float64, bool, error) {
@@ -319,7 +319,7 @@ func mhrpNormalizeOptions(opts MeshHarpOptions) (mhrpNormalizedOpts, error) {
 		}
 		c, err := mhrpParseHexRGBLinear(trimmed)
 		if err != nil {
-			return [3]float64{}, false, fmt.Errorf("meshharp: %s: %w", label, err)
+			return [3]float64{}, false, fmt.Errorf("gen mesh harp: %s: %w", label, err)
 		}
 		return c, true, nil
 	}
@@ -536,7 +536,7 @@ func BuildMeshHarp(opts MeshHarpOptions) (*scenemodel.Built, MeshHarpReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHarpReport{}, fmt.Errorf("meshharp: build scene graph: %w", err)
+		return nil, MeshHarpReport{}, fmt.Errorf("gen mesh harp: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -607,7 +607,7 @@ func BuildMeshHarp(opts MeshHarpOptions) (*scenemodel.Built, MeshHarpReport, err
 // WriteMeshHarpGLB generates a procedural harp prop and writes it atomically to outPath.
 func WriteMeshHarpGLB(outPath string, opts MeshHarpOptions) (MeshHarpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHarpReport{}, errors.New("meshharp: output path is required")
+		return MeshHarpReport{}, errors.New("gen mesh harp: output path is required")
 	}
 
 	built, rep, err := BuildMeshHarp(opts)
@@ -617,14 +617,14 @@ func WriteMeshHarpGLB(outPath string, opts MeshHarpOptions) (MeshHarpReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHarpReport{}, fmt.Errorf("meshharp: export glb: %w", err)
+		return MeshHarpReport{}, fmt.Errorf("gen mesh harp: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHarpReport{}, fmt.Errorf("meshharp: mkdir: %w", err)
+		return MeshHarpReport{}, fmt.Errorf("gen mesh harp: mkdir: %w", err)
 	}
 	if err := mhrpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHarpReport{}, fmt.Errorf("meshharp: write %s: %w", outPath, err)
+		return MeshHarpReport{}, fmt.Errorf("gen mesh harp: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

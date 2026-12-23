@@ -116,7 +116,7 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tfbvlStyleRoyal, "velvet fabric `style` ("+strings.Join(tfbvlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tfbvlDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tfbvlMinSize, tfbvlMaxSize))
 	fs.IntVar(&repeat, "repeat", tfbvlDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tfbvlMinRepeat, tfbvlMaxRepeat))
@@ -127,11 +127,11 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfabricvelvet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex fabricvelvet takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texfabricvelvet requires -out <directory>")
+			return clikit.Usagef("gen tex fabricvelvet requires -o <directory>")
 		}
 
 		style, err := tfbvlParseStyle(styleStr)

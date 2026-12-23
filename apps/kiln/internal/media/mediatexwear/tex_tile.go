@@ -76,7 +76,7 @@ func ParseTexTilePattern(raw string) (TexTilePattern, error) {
 	case TexTileSubway, TexTileSquare, TexTileHex, TexTileChecker, TexTileMoroccan:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown textile pattern %q (want %s)", raw, strings.Join(ListTexTilePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex tile pattern %q (want %s)", raw, strings.Join(ListTexTilePatterns(), ", "))
 	}
 }
 
@@ -99,7 +99,7 @@ func ParseTexTilePreset(raw string) (TexTilePreset, error) {
 	case TexTileWhiteSubway, TexTilePoolAqua, TexTileTerracotta, TexTileDinerBW, TexTileEmeraldZellige, TexTileSlateModern:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown textile preset %q (want %s)", raw, strings.Join(ListTexTilePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex tile preset %q (want %s)", raw, strings.Join(ListTexTilePresets(), ", "))
 	}
 }
 

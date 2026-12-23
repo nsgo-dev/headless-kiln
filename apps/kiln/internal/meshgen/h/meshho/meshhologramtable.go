@@ -92,7 +92,7 @@ func mhlgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mhlgtDefaultStyle, "hologram table `style`: starmap, terrain, or citygrid")
 	fs.Float64Var(&width, "width", 0, "overall table `width` in meters (0 = style default; otherwise in [1.2, 6.0])")
 	fs.Float64Var(&depth, "depth", 0, "overall table `depth` in meters (0 = style default; otherwise in [1.2, 6.0])")
@@ -104,11 +104,11 @@ func mhlgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhologramtable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hologramtable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhologramtable needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hologramtable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -422,7 +422,7 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 		style = mhlgtDefaultStyle
 	}
 	if !mhlgtValidStyle(style) {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: unsupported style %q", opts.Style)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: unsupported style %q", opts.Style)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -430,7 +430,7 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 		matPreset = mhlgtDefaultMaterial(style)
 	}
 	if !mhlgtValidMaterial(matPreset) {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: unsupported material %q", opts.Material)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: unsupported material %q", opts.Material)
 	}
 
 	defW, defD, defH := mhlgtDefaultDims(style)
@@ -439,21 +439,21 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mhlgtMinWidth || width > mhlgtMaxWidth {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: width must be in [%.1f, %.1f], got %v", mhlgtMinWidth, mhlgtMaxWidth, opts.Width)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: width must be in [%.1f, %.1f], got %v", mhlgtMinWidth, mhlgtMaxWidth, opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mhlgtMinDepth || depth > mhlgtMaxDepth {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: depth must be in [%.1f, %.1f], got %v", mhlgtMinDepth, mhlgtMaxDepth, opts.Depth)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: depth must be in [%.1f, %.1f], got %v", mhlgtMinDepth, mhlgtMaxDepth, opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mhlgtMinHeight || height > mhlgtMaxHeight {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: height must be in [%.1f, %.1f], got %v", mhlgtMinHeight, mhlgtMaxHeight, opts.Height)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: height must be in [%.1f, %.1f], got %v", mhlgtMinHeight, mhlgtMaxHeight, opts.Height)
 	}
 
 	b := mhlgtNewBuilder(opts.Seed)
@@ -508,7 +508,7 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hologramtable")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhlgtReport{}, fmt.Errorf("meshhologramtable: build scene graph: %w", err)
+		return nil, mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -577,7 +577,7 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 
 func mhlgtWriteGLB(outPath string, opts mhlgtOptions) (mhlgtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhlgtReport{}, errors.New("meshhologramtable: output path is required")
+		return mhlgtReport{}, errors.New("gen mesh hologramtable: output path is required")
 	}
 	built, rep, err := mhlgtBuild(opts)
 	if err != nil {
@@ -585,13 +585,13 @@ func mhlgtWriteGLB(outPath string, opts mhlgtOptions) (mhlgtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhlgtReport{}, fmt.Errorf("meshhologramtable: export glb: %w", err)
+		return mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhlgtReport{}, fmt.Errorf("meshhologramtable: mkdir: %w", err)
+		return mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: mkdir: %w", err)
 	}
 	if err := mhlgtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhlgtReport{}, fmt.Errorf("meshhologramtable: write %s: %w", outPath, err)
+		return mhlgtReport{}, fmt.Errorf("gen mesh hologramtable: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

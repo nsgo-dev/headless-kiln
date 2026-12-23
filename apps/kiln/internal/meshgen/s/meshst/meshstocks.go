@@ -98,11 +98,11 @@ func mstkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstocks takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stocks takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstocks needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stocks needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1341,7 +1341,7 @@ func mstkBuildPillory(p *mstkParts, w, d, h, open float64, plinth bool, rng *mst
 
 func mstkBuild(opts mstkOptions) (*scenemodel.Built, mstkReport, error) {
 	if !mstkValidStyle(opts.Style) {
-		return nil, mstkReport{}, fmt.Errorf("meshstocks: invalid style %q", opts.Style)
+		return nil, mstkReport{}, fmt.Errorf("gen mesh stocks: invalid style %q", opts.Style)
 	}
 
 	defW, defD, defH := mstkDefaultDims(opts.Style)
@@ -1442,7 +1442,7 @@ func mstkBuild(opts mstkOptions) (*scenemodel.Built, mstkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stocks")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstkReport{}, fmt.Errorf("meshstocks: build scene graph: %w", err)
+		return nil, mstkReport{}, fmt.Errorf("gen mesh stocks: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1523,7 +1523,7 @@ func mstkCleanVec3(v [3]float64) [3]float64 {
 
 func mstkWriteGLB(outPath string, opts mstkOptions) (mstkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstkReport{}, errors.New("meshstocks: output path is required")
+		return mstkReport{}, errors.New("gen mesh stocks: output path is required")
 	}
 
 	built, rep, err := mstkBuild(opts)
@@ -1533,14 +1533,14 @@ func mstkWriteGLB(outPath string, opts mstkOptions) (mstkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstkReport{}, fmt.Errorf("meshstocks: export glb: %w", err)
+		return mstkReport{}, fmt.Errorf("gen mesh stocks: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstkReport{}, fmt.Errorf("meshstocks: mkdir: %w", err)
+		return mstkReport{}, fmt.Errorf("gen mesh stocks: mkdir: %w", err)
 	}
 	if err := mstkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstkReport{}, fmt.Errorf("meshstocks: write %s: %w", outPath, err)
+		return mstkReport{}, fmt.Errorf("gen mesh stocks: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -64,10 +64,10 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmetalplate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex metalplate takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texmetalplate requires -o <output.png>")
+			return clikit.Usagef("gen tex metalplate requires -o <output.png>")
 		}
 
 		pattern, err := mediacore.ParseTexMetalPlatePattern(patternStr)

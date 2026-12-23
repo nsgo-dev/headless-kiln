@@ -25,7 +25,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texflow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex flow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tflwResult
@@ -62,7 +62,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 		"-blue-speed=false",
 		"-o", vortexOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texflow text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex flow text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), vortexOut) || !strings.Contains(stdout.String(), "vortex 64x64") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -115,7 +115,7 @@ func TestTexFlowWavesAndReversedFlow(t *testing.T) {
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"gen", "tex", "flow", "-size", "32", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texflow %v: exit %d, stderr=%s", args, code, stderr.String())
+			t.Fatalf("gen tex flow %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		var doc tflwResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {

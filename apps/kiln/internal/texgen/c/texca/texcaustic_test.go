@@ -31,7 +31,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcaustic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex caustic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcstResult
@@ -69,7 +69,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 		"-cells", "4",
 		"-o", ripOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcaustic text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex caustic text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), ripOut) || !strings.Contains(stdout.String(), "mode=ripples") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

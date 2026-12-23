@@ -49,7 +49,7 @@ func ParseMeshRobotStyle(s string) (string, error) {
 			return valid, nil
 		}
 	}
-	return "", fmt.Errorf("meshrobot: unknown style %q (want one of: %s)", s, strings.Join(mrbtValidStyles, ", "))
+	return "", fmt.Errorf("gen mesh robot: unknown style %q (want one of: %s)", s, strings.Join(mrbtValidStyles, ", "))
 }
 
 // DefaultMeshRobotHeight returns the default overall height in metres for a robot style.
@@ -89,11 +89,11 @@ func ParseMeshRobotColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshrobot: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh robot: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshrobot: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh robot: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -171,13 +171,13 @@ func mrbtNormalizeOptions(o *MeshRobotOptions) (bodyLin, jointLin, glowLin [3]fl
 	o.Style = style
 
 	if math.IsNaN(o.Height) || math.IsInf(o.Height, 0) || o.Height < 0 {
-		return [3]float32{}, [3]float32{}, [3]float32{}, fmt.Errorf("meshrobot: height must be in [%.1f, %.1f], got %v", mrbtMinHeight, mrbtMaxHeight, o.Height)
+		return [3]float32{}, [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh robot: height must be in [%.1f, %.1f], got %v", mrbtMinHeight, mrbtMaxHeight, o.Height)
 	}
 	if o.Height == 0 {
 		o.Height = DefaultMeshRobotHeight(style)
 	}
 	if o.Height < mrbtMinHeight || o.Height > mrbtMaxHeight {
-		return [3]float32{}, [3]float32{}, [3]float32{}, fmt.Errorf("meshrobot: height must be in [%.1f, %.1f], got %v", mrbtMinHeight, mrbtMaxHeight, o.Height)
+		return [3]float32{}, [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh robot: height must be in [%.1f, %.1f], got %v", mrbtMinHeight, mrbtMaxHeight, o.Height)
 	}
 
 	defBody, defJoint, defGlow := DefaultMeshRobotColors(style)
@@ -210,7 +210,7 @@ func mrbtNormalizeOptions(o *MeshRobotOptions) (bodyLin, jointLin, glowLin [3]fl
 // BuildMeshRobotGLB generates a procedural robot and writes a deterministic GLB atomically to outPath.
 func BuildMeshRobotGLB(outPath string, opts MeshRobotOptions) (MeshRobotReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRobotReport{}, errors.New("meshrobot: output path is required")
+		return MeshRobotReport{}, errors.New("gen mesh robot: output path is required")
 	}
 	built, rep, err := BuildMeshRobotBuilt(opts)
 	if err != nil {
@@ -218,13 +218,13 @@ func BuildMeshRobotGLB(outPath string, opts MeshRobotOptions) (MeshRobotReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRobotReport{}, fmt.Errorf("meshrobot: export glb: %w", err)
+		return MeshRobotReport{}, fmt.Errorf("gen mesh robot: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRobotReport{}, fmt.Errorf("meshrobot: mkdir: %w", err)
+		return MeshRobotReport{}, fmt.Errorf("gen mesh robot: mkdir: %w", err)
 	}
 	if err := mrbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRobotReport{}, fmt.Errorf("meshrobot: write %s: %w", outPath, err)
+		return MeshRobotReport{}, fmt.Errorf("gen mesh robot: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)
@@ -259,7 +259,7 @@ func BuildMeshRobotBuilt(opts MeshRobotOptions) (*scenemodel.Built, MeshRobotRep
 	// Ground strictly at Y = 0 and scale uniformly to exact requested height.
 	minY, maxY := mrbtCombinedYRange(bodyBuf, jointBuf, glowBuf)
 	if math.IsInf(minY, 0) || math.IsNaN(minY) || maxY <= minY {
-		return nil, MeshRobotReport{}, errors.New("meshrobot: generated empty geometry")
+		return nil, MeshRobotReport{}, errors.New("gen mesh robot: generated empty geometry")
 	}
 	scale := opts.Height / (maxY - minY)
 	for _, b := range []*mrbtBuilder{bodyBuf, jointBuf, glowBuf} {

@@ -36,7 +36,7 @@ func TestMeshDiceAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdice %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dice %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdicResult
@@ -140,7 +140,7 @@ func TestMeshDiceFlagsDeterminismAndDimensions(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshdice output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh dice output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Target width/depth/height and tray=false.

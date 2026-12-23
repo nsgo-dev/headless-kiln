@@ -78,7 +78,7 @@ func mpwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpwlDefaultPreset, "powerline `preset`: pylon, woodpole, urban, hframe, span, or damaged")
 	fs.Float64Var(&scale, "scale", mpwlDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", mpwlDefaultTowerHeight, "tower or pole `height` in meters (0 uses preset default)")
@@ -90,14 +90,14 @@ func mpwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpowerline takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh powerline takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpowerline needs -out <output.glb>")
+			return clikit.Usagef("gen mesh powerline needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -138,13 +138,13 @@ func mpwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshpowerline: export glb: %w", err)
+			return fmt.Errorf("gen mesh powerline: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshpowerline: mkdir: %w", err)
+			return fmt.Errorf("gen mesh powerline: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshpowerline: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh powerline: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1239,7 +1239,7 @@ func mpwlCleanVec3(v [3]float64) [3]float64 {
 func mpwlBuildScene(opts mpwlOptions) (*scenemodel.Built, mpwlReport, error) {
 	spec, ok := mpwlPresetSpecFor(opts.Preset)
 	if !ok {
-		return nil, mpwlReport{}, fmt.Errorf("meshpowerline: unknown preset %q", opts.Preset)
+		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: unknown preset %q", opts.Preset)
 	}
 	h := opts.TowerHeight
 	if h <= 0 {
@@ -1282,7 +1282,7 @@ func mpwlBuildScene(opts mpwlOptions) (*scenemodel.Built, mpwlReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mpwlReport{}, fmt.Errorf("meshpowerline: generated empty geometry for preset %q", opts.Preset)
+		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: generated empty geometry for preset %q", opts.Preset)
 	}
 
 	for _, sm := range geom.allSubmeshes() {
@@ -1411,7 +1411,7 @@ func mpwlBuildScene(opts mpwlOptions) (*scenemodel.Built, mpwlReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("powerline")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpwlReport{}, fmt.Errorf("meshpowerline: build scene graph: %w", err)
+		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

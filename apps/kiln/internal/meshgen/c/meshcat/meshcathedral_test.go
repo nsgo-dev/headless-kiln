@@ -35,7 +35,7 @@ func TestMeshCathedralCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcathedral gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cathedral gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcthResult
@@ -73,7 +73,7 @@ func TestMeshCathedralCLIOperations(t *testing.T) {
 		"-buttresses=false",
 		"-o", outSanctum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcathedral sanctum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cathedral sanctum exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSanctum) ||
 		!strings.Contains(stdout.String(), "preset=sanctum") ||

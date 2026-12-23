@@ -176,9 +176,9 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 		"-color", "yellow",
 		"-seed", "9",
 		"-json",
-		"-out", outStraight,
+		"-o", outStraight,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconveyor straight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh conveyor straight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnvResult
@@ -216,9 +216,9 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 		"-color", "scifi",
 		"-crates", "2",
 		"-rails=false",
-		"-out", outScifi,
+		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconveyor scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh conveyor scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScifi) ||
 		!strings.Contains(stdout.String(), "preset=scifi") ||
@@ -241,15 +241,15 @@ func TestMeshConveyorCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "conveyor"},
-		{"gen", "mesh", "conveyor", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-length", "0", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-crates", "-1", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-crates", "6", "-out", outPath},
-		{"gen", "mesh", "conveyor", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "conveyor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-crates", "-1", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-crates", "6", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -108,7 +108,7 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tsclaDefaultStyle, "scale armor `style` (steel, dragon, bronze)")
 	fs.IntVar(&size, "size", tsclaDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsclaMinSize, tsclaMaxSize))
 	fs.IntVar(&repeat, "repeat", tsclaDefaultRepeat, fmt.Sprintf("seamless scale grid `repeat` factor (%d..%d)", tsclaMinRepeat, tsclaMaxRepeat))
@@ -119,11 +119,11 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texscalesarmor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex scalesarmor takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texscalesarmor requires -out <directory>")
+			return clikit.Usagef("gen tex scalesarmor requires -o <directory>")
 		}
 
 		style, err := tsclaParseStyle(styleStr)

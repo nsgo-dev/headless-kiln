@@ -184,9 +184,9 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 		"-eggs=true",
 		"-seed", "9",
 		"-json",
-		"-out", outCoop,
+		"-o", outCoop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhenhouse coop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh henhouse coop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhnhResult
@@ -222,9 +222,9 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 		"gen", "mesh", "henhouse",
 		"-preset", "modern",
 		"-ramp=false",
-		"-out", outModern,
+		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhenhouse modern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh henhouse modern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outModern) || !strings.Contains(stdout.String(), "preset=modern") || !strings.Contains(stdout.String(), "ramp=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -237,12 +237,12 @@ func TestMeshHenhouseCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "henhouse"},
-		{"gen", "mesh", "henhouse", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "henhouse", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "henhouse", "-finish", "neon", "-out", outPath},
-		{"gen", "mesh", "henhouse", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "henhouse", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "henhouse", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "henhouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-finish", "neon", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

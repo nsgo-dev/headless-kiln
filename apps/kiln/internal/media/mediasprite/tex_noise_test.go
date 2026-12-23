@@ -12,7 +12,7 @@ import (
 func TestTexNoiseParseAndList(t *testing.T) {
 	types := ListTexNoiseTypes()
 	if len(types) != 8 {
-		t.Fatalf("expected 8 texnoise types, got %d (%v)", len(types), types)
+		t.Fatalf("expected 8 gen tex noise types, got %d (%v)", len(types), types)
 	}
 	for _, name := range types {
 		got, err := ParseTexNoiseType("  " + name + " ")
@@ -24,7 +24,7 @@ func TestTexNoiseParseAndList(t *testing.T) {
 		}
 	}
 	if _, err := ParseTexNoiseType("not-a-noise"); err == nil {
-		t.Fatalf("expected error for invalid texnoise type")
+		t.Fatalf("expected error for invalid gen tex noise type")
 	}
 }
 

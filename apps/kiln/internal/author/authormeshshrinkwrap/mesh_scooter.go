@@ -162,30 +162,30 @@ func msctNormalizeOptions(opts MeshScooterOptions) (msctNormalizedOpts, error) {
 	switch preset {
 	case "vespa", "electric", "delivery", "trike", "cyberpunk":
 	default:
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: unsupported preset %q (want vespa, electric, delivery, trike, or cyberpunk)", opts.Preset)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: unsupported preset %q (want vespa, electric, delivery, trike, or cyberpunk)", opts.Preset)
 	}
 
 	if !msctIsFinite(opts.Length) || opts.Length <= 0 {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: length must be finite and > 0, got %v", opts.Length)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !msctIsFinite(opts.Width) || opts.Width <= 0 {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: width must be finite and > 0, got %v", opts.Width)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !msctIsFinite(opts.Height) || opts.Height <= 0 {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: height must be finite and > 0, got %v", opts.Height)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !msctIsFinite(opts.WheelRadius) || opts.WheelRadius <= 0 {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	maxWheel := math.Min(opts.Length*0.32, opts.Height*0.45)
 	if opts.WheelRadius > maxWheel {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: wheel-radius %v exceeds safe limit %.4f for length=%v height=%v", opts.WheelRadius, maxWheel, opts.Length, opts.Height)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: wheel-radius %v exceeds safe limit %.4f for length=%v height=%v", opts.WheelRadius, maxWheel, opts.Length, opts.Height)
 	}
 	if !msctIsFinite(opts.SteerAngle) || math.Abs(opts.SteerAngle) > msctMaxSteerDeg {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: steer-angle must be in [-%.0f, %.0f], got %v", msctMaxSteerDeg, msctMaxSteerDeg, opts.SteerAngle)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: steer-angle must be in [-%.0f, %.0f], got %v", msctMaxSteerDeg, msctMaxSteerDeg, opts.SteerAngle)
 	}
 	if opts.Segments < msctMinSegments || opts.Segments > msctMaxSegments {
-		return msctNormalizedOpts{}, fmt.Errorf("meshscooter: segments must be in [%d, %d], got %d", msctMinSegments, msctMaxSegments, opts.Segments)
+		return msctNormalizedOpts{}, fmt.Errorf("gen mesh scooter: segments must be in [%d, %d], got %d", msctMinSegments, msctMaxSegments, opts.Segments)
 	}
 
 	pal := msctPresetPalette(preset)
@@ -196,7 +196,7 @@ func msctNormalizeOptions(opts MeshScooterOptions) (msctNormalizedOpts, error) {
 		}
 		rgb, err := msctParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshscooter: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh scooter: %s: %w", flagName, err)
 		}
 		return rgb, nil
 	}
@@ -413,7 +413,7 @@ func BuildMeshScooter(opts MeshScooterOptions) (*scenemodel.Built, MeshScooterRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("scooter")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshScooterReport{}, fmt.Errorf("meshscooter: build scene graph: %w", err)
+		return nil, MeshScooterReport{}, fmt.Errorf("gen mesh scooter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -484,7 +484,7 @@ func BuildMeshScooter(opts MeshScooterOptions) (*scenemodel.Built, MeshScooterRe
 // WriteMeshScooterGLB generates a procedural scooter model and writes it atomically to outPath.
 func WriteMeshScooterGLB(outPath string, opts MeshScooterOptions) (MeshScooterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshScooterReport{}, errors.New("meshscooter: output path is required")
+		return MeshScooterReport{}, errors.New("gen mesh scooter: output path is required")
 	}
 
 	built, rep, err := BuildMeshScooter(opts)
@@ -494,14 +494,14 @@ func WriteMeshScooterGLB(outPath string, opts MeshScooterOptions) (MeshScooterRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshScooterReport{}, fmt.Errorf("meshscooter: export glb: %w", err)
+		return MeshScooterReport{}, fmt.Errorf("gen mesh scooter: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshScooterReport{}, fmt.Errorf("meshscooter: mkdir: %w", err)
+		return MeshScooterReport{}, fmt.Errorf("gen mesh scooter: mkdir: %w", err)
 	}
 	if err := msctScooterWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshScooterReport{}, fmt.Errorf("meshscooter: write %s: %w", outPath, err)
+		return MeshScooterReport{}, fmt.Errorf("gen mesh scooter: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

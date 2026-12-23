@@ -198,7 +198,7 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 		"-json",
 		"-o", outSoccer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdugout soccer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh dugout soccer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdgotResult
@@ -227,7 +227,7 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 		"-gear=false",
 		"-o", outPark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdugout park exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dugout park exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPark) ||
 		!strings.Contains(stdout.String(), "style=park") ||

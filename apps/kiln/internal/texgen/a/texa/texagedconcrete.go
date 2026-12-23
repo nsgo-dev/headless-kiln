@@ -132,7 +132,7 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tagcnDefaultStyle, "aged concrete `style` ("+strings.Join(tagcnStyleList, ", ")+")")
 	fs.IntVar(&size, "size", tagcnDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tagcnMinSize, tagcnMaxSize))
 	fs.IntVar(&repeat, "repeat", tagcnDefaultRepeat, fmt.Sprintf("periodic concrete panel or slab `repeat` count per tile (%d..%d)", tagcnMinRepeat, tagcnMaxRepeat))
@@ -143,11 +143,11 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texagedconcrete takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex agedconcrete takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texagedconcrete requires -out <path>")
+			return clikit.Usagef("gen tex agedconcrete requires -o <path>")
 		}
 
 		spec, err := tagcnLookupStyle(style)

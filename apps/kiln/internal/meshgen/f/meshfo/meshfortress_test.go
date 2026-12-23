@@ -32,7 +32,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfortress starfort exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fortress starfort exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrtResult
@@ -71,7 +71,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 		"-towers=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfortress scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fortress scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) ||
 		!strings.Contains(stdout.String(), "preset=scifi") ||

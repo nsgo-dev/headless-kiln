@@ -31,7 +31,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outExec,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdesk executive exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh desk executive exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdskResult
@@ -80,7 +80,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshdesk %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh desk %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		var stDoc mdskResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -110,7 +110,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 		"-monitors=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdesk plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh desk plain exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPlain) || !strings.Contains(outText, "style=computer") ||

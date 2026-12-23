@@ -95,7 +95,7 @@ func malkdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", malkdDefaultStyle, "airlock door `style`: starship, submarine, or bunker")
 	fs.StringVar(&material, "material", malkdDefaultMaterial, "surface `material` preset: steel, titanium, naval, weathered, or ceramic")
 	fs.Float64Var(&width, "width", malkdDefaultWidth, "overall assembly `width` along X in meters (> 0)")
@@ -108,11 +108,11 @@ func malkdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairlockdoor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airlockdoor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairlockdoor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh airlockdoor needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1732,13 +1732,13 @@ func malkdWriteGLB(outPath string, opts malkdOptions) (malkdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return malkdReport{}, fmt.Errorf("meshairlockdoor: export glb: %w", err)
+		return malkdReport{}, fmt.Errorf("gen mesh airlockdoor: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return malkdReport{}, fmt.Errorf("meshairlockdoor: mkdir: %w", err)
+		return malkdReport{}, fmt.Errorf("gen mesh airlockdoor: mkdir: %w", err)
 	}
 	if err := malkdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return malkdReport{}, fmt.Errorf("meshairlockdoor: write %s: %w", outPath, err)
+		return malkdReport{}, fmt.Errorf("gen mesh airlockdoor: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

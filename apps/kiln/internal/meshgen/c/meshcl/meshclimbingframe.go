@@ -87,11 +87,11 @@ func mclmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclimbingframe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh climbingframe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclimbingframe needs -o <output.glb>")
+			return clikit.Usagef("gen mesh climbingframe needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -157,20 +157,20 @@ func mclmfNormalizeOptions(opts mclmfOptions) (mclmfNormalizedOpts, error) {
 	switch style {
 	case "dome", "monkeybars", "tower":
 	default:
-		return mclmfNormalizedOpts{}, fmt.Errorf("meshclimbingframe: unsupported style %q", opts.Style)
+		return mclmfNormalizedOpts{}, fmt.Errorf("gen mesh climbingframe: unsupported style %q", opts.Style)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return mclmfNormalizedOpts{}, fmt.Errorf("meshclimbingframe: width must be finite and > 0, got %v", opts.Width)
+		return mclmfNormalizedOpts{}, fmt.Errorf("gen mesh climbingframe: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return mclmfNormalizedOpts{}, fmt.Errorf("meshclimbingframe: depth must be finite and > 0, got %v", opts.Depth)
+		return mclmfNormalizedOpts{}, fmt.Errorf("gen mesh climbingframe: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return mclmfNormalizedOpts{}, fmt.Errorf("meshclimbingframe: height must be finite and > 0, got %v", opts.Height)
+		return mclmfNormalizedOpts{}, fmt.Errorf("gen mesh climbingframe: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Rungs < mclmfMinRungs || opts.Rungs > mclmfMaxRungs {
-		return mclmfNormalizedOpts{}, fmt.Errorf("meshclimbingframe: rungs must be in [%d, %d], got %d", mclmfMinRungs, mclmfMaxRungs, opts.Rungs)
+		return mclmfNormalizedOpts{}, fmt.Errorf("gen mesh climbingframe: rungs must be in [%d, %d], got %d", mclmfMinRungs, mclmfMaxRungs, opts.Rungs)
 	}
 
 	return mclmfNormalizedOpts{
@@ -302,7 +302,7 @@ func mclmfBuild(opts mclmfOptions) (*scenemodel.Built, mclmfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("climbingframe")
 	if err := root.AddChild(node); err != nil {
-		return nil, mclmfReport{}, fmt.Errorf("meshclimbingframe: build scene graph: %w", err)
+		return nil, mclmfReport{}, fmt.Errorf("gen mesh climbingframe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -369,7 +369,7 @@ func mclmfBuild(opts mclmfOptions) (*scenemodel.Built, mclmfReport, error) {
 
 func mclmfWriteGLB(outPath string, opts mclmfOptions) (mclmfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclmfReport{}, errors.New("meshclimbingframe: output path is required")
+		return mclmfReport{}, errors.New("gen mesh climbingframe: output path is required")
 	}
 
 	built, rep, err := mclmfBuild(opts)
@@ -379,14 +379,14 @@ func mclmfWriteGLB(outPath string, opts mclmfOptions) (mclmfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclmfReport{}, fmt.Errorf("meshclimbingframe: export glb: %w", err)
+		return mclmfReport{}, fmt.Errorf("gen mesh climbingframe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclmfReport{}, fmt.Errorf("meshclimbingframe: mkdir: %w", err)
+		return mclmfReport{}, fmt.Errorf("gen mesh climbingframe: mkdir: %w", err)
 	}
 	if err := mclmfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclmfReport{}, fmt.Errorf("meshclimbingframe: write %s: %w", outPath, err)
+		return mclmfReport{}, fmt.Errorf("gen mesh climbingframe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

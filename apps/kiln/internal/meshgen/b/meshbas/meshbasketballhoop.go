@@ -87,11 +87,11 @@ func mbkhpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbasketballhoop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh basketballhoop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbasketballhoop needs -o <output.glb>")
+			return clikit.Usagef("gen mesh basketballhoop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1294,7 +1294,7 @@ func mbkhpBuildScene(opts mbkhpOptions) (*scenemodel.Built, mbkhpResult, error) 
 	case "driveway":
 		mbkhpBuildDriveway(b, opts, rng)
 	default:
-		return nil, mbkhpResult{}, fmt.Errorf("meshbasketballhoop: unsupported style %q", opts.style)
+		return nil, mbkhpResult{}, fmt.Errorf("gen mesh basketballhoop: unsupported style %q", opts.style)
 	}
 
 	// Ground entire mesh assembly cleanly at y = 0.
@@ -1469,7 +1469,7 @@ func mbkhpBuildScene(opts mbkhpOptions) (*scenemodel.Built, mbkhpResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("basketball_hoop")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbkhpResult{}, fmt.Errorf("meshbasketballhoop: build scene graph: %w", err)
+		return nil, mbkhpResult{}, fmt.Errorf("gen mesh basketballhoop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1547,7 +1547,7 @@ func mbkhpCleanVec3(v [3]float64) [3]float64 {
 
 func mbkhpWriteGLB(outPath string, opts mbkhpOptions) (mbkhpResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbkhpResult{}, errors.New("meshbasketballhoop: output path is required")
+		return mbkhpResult{}, errors.New("gen mesh basketballhoop: output path is required")
 	}
 	built, rep, err := mbkhpBuildScene(opts)
 	if err != nil {
@@ -1555,13 +1555,13 @@ func mbkhpWriteGLB(outPath string, opts mbkhpOptions) (mbkhpResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbkhpResult{}, fmt.Errorf("meshbasketballhoop: export glb: %w", err)
+		return mbkhpResult{}, fmt.Errorf("gen mesh basketballhoop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbkhpResult{}, fmt.Errorf("meshbasketballhoop: mkdir: %w", err)
+		return mbkhpResult{}, fmt.Errorf("gen mesh basketballhoop: mkdir: %w", err)
 	}
 	if err := mbkhpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbkhpResult{}, fmt.Errorf("meshbasketballhoop: write %s: %w", outPath, err)
+		return mbkhpResult{}, fmt.Errorf("gen mesh basketballhoop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

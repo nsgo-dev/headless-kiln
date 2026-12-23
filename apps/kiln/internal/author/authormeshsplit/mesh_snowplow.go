@@ -226,14 +226,14 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 	switch preset {
 	case "highway", "snowcat", "blower", "pickup", "arctic":
 	default:
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: unsupported preset %q (want highway, snowcat, blower, pickup, or arctic)", opts.Preset)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: unsupported preset %q (want highway, snowcat, blower, pickup, or arctic)", opts.Preset)
 	}
 
 	spec := msnpSpecForPreset(preset)
 
 	length := opts.Length
 	if !msnpIsFinite(length) || length < 0 {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: length must be finite and >= 0, got %v", opts.Length)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.length
@@ -241,7 +241,7 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 
 	width := opts.Width
 	if !msnpIsFinite(width) || width < 0 {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: width must be finite and >= 0, got %v", opts.Width)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -249,7 +249,7 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 
 	height := opts.Height
 	if !msnpIsFinite(height) || height < 0 {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: height must be finite and >= 0, got %v", opts.Height)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
@@ -257,17 +257,17 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 
 	bladeWidth := opts.BladeWidth
 	if !msnpIsFinite(bladeWidth) || bladeWidth < 0 {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: blade-width must be finite and >= 0, got %v", opts.BladeWidth)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: blade-width must be finite and >= 0, got %v", opts.BladeWidth)
 	}
 	if bladeWidth == 0 {
 		bladeWidth = spec.bladeWidth * (width / spec.width)
 	}
 
 	if !msnpIsFinite(opts.BladeAngle) || opts.BladeAngle < msnpMinBladeAngle || opts.BladeAngle > msnpMaxBladeAngle {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: blade-angle must be in [%v, %v], got %v", msnpMinBladeAngle, msnpMaxBladeAngle, opts.BladeAngle)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: blade-angle must be in [%v, %v], got %v", msnpMinBladeAngle, msnpMaxBladeAngle, opts.BladeAngle)
 	}
 	if !msnpIsFinite(opts.BladeLift) || opts.BladeLift < msnpMinBladeLift || opts.BladeLift > msnpMaxBladeLift {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: blade-lift must be in [%v, %v], got %v", msnpMinBladeLift, msnpMaxBladeLift, opts.BladeLift)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: blade-lift must be in [%v, %v], got %v", msnpMinBladeLift, msnpMaxBladeLift, opts.BladeLift)
 	}
 
 	segs := opts.Segments
@@ -275,7 +275,7 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 		segs = msnpDefaultSegments
 	}
 	if segs < msnpMinSegments || segs > msnpMaxSegments {
-		return msnpNormalizedOpts{}, fmt.Errorf("meshsnowplow: segments must be in [%d, %d], got %d", msnpMinSegments, msnpMaxSegments, segs)
+		return msnpNormalizedOpts{}, fmt.Errorf("gen mesh snowplow: segments must be in [%d, %d], got %d", msnpMinSegments, msnpMaxSegments, segs)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -285,7 +285,7 @@ func msnpNormalizeOptions(opts MeshSnowplowOptions) (msnpNormalizedOpts, error) 
 		}
 		col, err := msnpParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsnowplow: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh snowplow: %s: %w", label, err)
 		}
 		return col, nil
 	}
@@ -410,7 +410,7 @@ func BuildMeshSnowplow(opts MeshSnowplowOptions) (*scenemodel.Built, MeshSnowplo
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshSnowplowReport{}, fmt.Errorf("meshsnowplow: preset %q produced no geometry", cfg.preset)
+		return nil, MeshSnowplowReport{}, fmt.Errorf("gen mesh snowplow: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -518,7 +518,7 @@ func BuildMeshSnowplow(opts MeshSnowplowOptions) (*scenemodel.Built, MeshSnowplo
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("snowplow")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSnowplowReport{}, fmt.Errorf("meshsnowplow: build scene graph: %w", err)
+		return nil, MeshSnowplowReport{}, fmt.Errorf("gen mesh snowplow: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -586,7 +586,7 @@ func BuildMeshSnowplow(opts MeshSnowplowOptions) (*scenemodel.Built, MeshSnowplo
 // WriteMeshSnowplowGLB generates a procedural snowplow GLB and writes it atomically to outPath.
 func WriteMeshSnowplowGLB(outPath string, opts MeshSnowplowOptions) (MeshSnowplowReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSnowplowReport{}, errors.New("meshsnowplow: output path is required")
+		return MeshSnowplowReport{}, errors.New("gen mesh snowplow: output path is required")
 	}
 
 	built, rep, err := BuildMeshSnowplow(opts)
@@ -596,14 +596,14 @@ func WriteMeshSnowplowGLB(outPath string, opts MeshSnowplowOptions) (MeshSnowplo
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSnowplowReport{}, fmt.Errorf("meshsnowplow: export glb: %w", err)
+		return MeshSnowplowReport{}, fmt.Errorf("gen mesh snowplow: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSnowplowReport{}, fmt.Errorf("meshsnowplow: mkdir: %w", err)
+		return MeshSnowplowReport{}, fmt.Errorf("gen mesh snowplow: mkdir: %w", err)
 	}
 	if err := msnpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSnowplowReport{}, fmt.Errorf("meshsnowplow: write %s: %w", outPath, err)
+		return MeshSnowplowReport{}, fmt.Errorf("gen mesh snowplow: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

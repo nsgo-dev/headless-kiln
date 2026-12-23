@@ -34,7 +34,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCinema,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprojector cinema exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh projector cinema exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprjResult
@@ -69,7 +69,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 		"-beam-length", "0",
 		"-o", outHolo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprojector holo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh projector holo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHolo) || !strings.Contains(stdout.String(), "preset=holo") || !strings.Contains(stdout.String(), "submeshes=5") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

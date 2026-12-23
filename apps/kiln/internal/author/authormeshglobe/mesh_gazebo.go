@@ -127,14 +127,14 @@ func mgzbNormalizeOptions(opts MeshGazeboOptions) (mgzbNormalizedOpts, error) {
 	switch style {
 	case "victorian", "pavilion", "rotunda", "pergola", "bandstand":
 	default:
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: style must be victorian, pavilion, rotunda, pergola, or bandstand, got %q", opts.Style)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: style must be victorian, pavilion, rotunda, pergola, or bandstand, got %q", opts.Style)
 	}
 
 	if !mgzbIsFinite(opts.Radius) || opts.Radius < mgzbMinRadius || opts.Radius > mgzbMaxRadius {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: radius must be finite and in [%v, %v], got %v", mgzbMinRadius, mgzbMaxRadius, opts.Radius)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: radius must be finite and in [%v, %v], got %v", mgzbMinRadius, mgzbMaxRadius, opts.Radius)
 	}
 	if !mgzbIsFinite(opts.Height) || opts.Height < mgzbMinHeight || opts.Height > mgzbMaxHeight {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: height must be finite and in [%v, %v], got %v", mgzbMinHeight, mgzbMaxHeight, opts.Height)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: height must be finite and in [%v, %v], got %v", mgzbMinHeight, mgzbMaxHeight, opts.Height)
 	}
 
 	sides := opts.Sides
@@ -142,7 +142,7 @@ func mgzbNormalizeOptions(opts MeshGazeboOptions) (mgzbNormalizedOpts, error) {
 		sides = MeshGazeboStyleDefaultSides(style)
 	}
 	if sides < mgzbMinSides || sides > mgzbMaxSides {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: sides must be in [%d, %d], got %d", mgzbMinSides, mgzbMaxSides, opts.Sides)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: sides must be in [%d, %d], got %d", mgzbMinSides, mgzbMaxSides, opts.Sides)
 	}
 
 	defBody, defRoof, defFloor, defTrim, defMetal := mgzbStyleDefaultColors(style)
@@ -161,15 +161,15 @@ func mgzbNormalizeOptions(opts MeshGazeboOptions) (mgzbNormalizedOpts, error) {
 
 	bodyCol, err := mgzbParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: body-color: %w", err)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: body-color: %w", err)
 	}
 	roofCol, err := mgzbParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: roof-color: %w", err)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: roof-color: %w", err)
 	}
 	floorCol, err := mgzbParseHexRGBLinear(floorHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("meshgazebo: floor-color: %w", err)
+		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: floor-color: %w", err)
 	}
 	trimCol, _ := mgzbParseHexRGBLinear(defTrim)
 	metalCol, _ := mgzbParseHexRGBLinear(defMetal)
@@ -217,7 +217,7 @@ func BuildMeshGazebo(opts MeshGazeboOptions) (*scenemodel.Built, MeshGazeboRepor
 // WriteMeshGazeboGLB generates a procedural gazebo/pavilion asset and writes it atomically to outPath.
 func WriteMeshGazeboGLB(outPath string, opts MeshGazeboOptions) (MeshGazeboReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGazeboReport{}, errors.New("meshgazebo: output path is required")
+		return MeshGazeboReport{}, errors.New("gen mesh gazebo: output path is required")
 	}
 
 	built, rep, err := BuildMeshGazebo(opts)
@@ -227,14 +227,14 @@ func WriteMeshGazeboGLB(outPath string, opts MeshGazeboOptions) (MeshGazeboRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGazeboReport{}, fmt.Errorf("meshgazebo: export glb: %w", err)
+		return MeshGazeboReport{}, fmt.Errorf("gen mesh gazebo: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGazeboReport{}, fmt.Errorf("meshgazebo: mkdir: %w", err)
+		return MeshGazeboReport{}, fmt.Errorf("gen mesh gazebo: mkdir: %w", err)
 	}
 	if err := mgzbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGazeboReport{}, fmt.Errorf("meshgazebo: write %s: %w", outPath, err)
+		return MeshGazeboReport{}, fmt.Errorf("gen mesh gazebo: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -338,7 +338,7 @@ func (b *mgzbBuilder) Finalize(cfg mgzbNormalizedOpts) (*scenemodel.Built, MeshG
 		}
 	}
 	if !hasVerts {
-		return nil, MeshGazeboReport{}, errors.New("meshgazebo: generated empty geometry")
+		return nil, MeshGazeboReport{}, errors.New("gen mesh gazebo: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -401,7 +401,7 @@ func (b *mgzbBuilder) Finalize(cfg mgzbNormalizedOpts) (*scenemodel.Built, MeshG
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gazebo")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGazeboReport{}, fmt.Errorf("meshgazebo: build scene graph: %w", err)
+		return nil, MeshGazeboReport{}, fmt.Errorf("gen mesh gazebo: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

@@ -107,12 +107,12 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	switch style {
 	case "british", "retro", "japanese", "police", "cyberpunk":
 	default:
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: unsupported style %q (want british, retro, japanese, police, or cyberpunk)", opts.Style)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: unsupported style %q (want british, retro, japanese, police, or cyberpunk)", opts.Style)
 	}
 
 	height := opts.Height
 	if !mphbIsFinite(height) || height < 0 {
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: height must be finite and >= 0, got %v", opts.Height)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mphbDefaultHeight
@@ -120,7 +120,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 
 	doorAngle := opts.DoorAngle
 	if !mphbIsFinite(doorAngle) || doorAngle < 0 || doorAngle > mphbMaxDoorAngle {
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: door-angle must be in [0, %.0f], got %v", mphbMaxDoorAngle, opts.DoorAngle)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: door-angle must be in [0, %.0f], got %v", mphbMaxDoorAngle, opts.DoorAngle)
 	}
 
 	defBody, defGlass, defGlow := mphbStyleDefaultColors(style)
@@ -131,7 +131,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	bodyColor, bodyCanon, err := mphbParseHexColor(bodyHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: body-color: %w", err)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: body-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -140,7 +140,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	glassColor, glassCanon, err := mphbParseHexColor(glassHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: glass-color: %w", err)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: glass-color: %w", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -149,7 +149,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	glowColor, glowCanon, err := mphbParseHexColor(glowHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("meshphonebooth: glow-color: %w", err)
+		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: glow-color: %w", err)
 	}
 
 	return mphbNormalizedOpts{
@@ -196,14 +196,14 @@ func BuildMeshPhonebooth(opts MeshPhoneboothOptions) (*scenemodel.Built, MeshPho
 	}
 
 	if len(bodyB.pos) == 0 || len(interiorB.pos) == 0 || len(glassB.pos) == 0 || len(glowB.pos) == 0 {
-		return nil, MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground exactly at Y = 0 and scale uniformly so BoundsMax[1] == cfg.height.
 	bMin, bMax := mphbCombinedBounds(bodyB, interiorB, glassB, glowB)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: degenerate height for style %q", cfg.style)
+		return nil, MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -250,7 +250,7 @@ func BuildMeshPhonebooth(opts MeshPhoneboothOptions) (*scenemodel.Built, MeshPho
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: build scene graph: %w", err)
+		return nil, MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -289,7 +289,7 @@ func BuildMeshPhonebooth(opts MeshPhoneboothOptions) (*scenemodel.Built, MeshPho
 // WriteMeshPhoneboothGLB generates a procedural phone booth GLB and writes it atomically to outPath.
 func WriteMeshPhoneboothGLB(outPath string, opts MeshPhoneboothOptions) (MeshPhoneboothReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPhoneboothReport{}, errors.New("meshphonebooth: output path is required")
+		return MeshPhoneboothReport{}, errors.New("gen mesh phonebooth: output path is required")
 	}
 
 	built, rep, err := BuildMeshPhonebooth(opts)
@@ -299,14 +299,14 @@ func WriteMeshPhoneboothGLB(outPath string, opts MeshPhoneboothOptions) (MeshPho
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: export glb: %w", err)
+		return MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: mkdir: %w", err)
+		return MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: mkdir: %w", err)
 	}
 	if err := mphbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPhoneboothReport{}, fmt.Errorf("meshphonebooth: write %s: %w", outPath, err)
+		return MeshPhoneboothReport{}, fmt.Errorf("gen mesh phonebooth: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

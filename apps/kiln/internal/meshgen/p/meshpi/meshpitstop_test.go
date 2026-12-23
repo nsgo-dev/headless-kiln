@@ -29,10 +29,10 @@ func TestMeshPitStopAllPresets(t *testing.T) {
 				"-lit=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshpitstop %s failed (exit %d): stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh pitstop %s failed (exit %d): stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
 			}
 
 			var doc mpstPitResult
@@ -122,7 +122,7 @@ func TestMeshPitStopFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "pitstop", "-preset", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-out", out,
+			"gen", "mesh", "pitstop", "-preset", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -203,13 +203,13 @@ func TestMeshPitStopCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "pitstop"},
-		{"gen", "mesh", "pitstop", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-tires", "1", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-tires", "9", "-out", outPath},
-		{"gen", "mesh", "pitstop", "-team", "purple", "-out", outPath},
+		{"gen", "mesh", "pitstop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-tires", "1", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-tires", "9", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-team", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

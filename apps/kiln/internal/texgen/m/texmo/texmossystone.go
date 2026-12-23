@@ -119,7 +119,7 @@ func tmsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmsstDefaultStyle, "mossy stone masonry `style` ("+strings.Join(tmsstStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmsstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmsstMinSize, tmsstMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsstDefaultRepeat, fmt.Sprintf("masonry pattern tile `repeats` per edge (%d..%d)", tmsstMinRepeat, tmsstMaxRepeat))
@@ -130,11 +130,11 @@ func tmsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmossystone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex mossystone takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texmossystone requires -out <prefix>")
+			return clikit.Usagef("gen tex mossystone requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

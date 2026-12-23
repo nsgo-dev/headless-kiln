@@ -80,7 +80,7 @@ func mpdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpdmDefaultPreset, "podium `preset`: olympic, motorsport, lectern, esports, award, or marble")
 	fs.Float64Var(&scale, "scale", mpdmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&trophy, "trophy", true, "include championship trophy cup (preset default applies if omitted)")
@@ -92,11 +92,11 @@ func mpdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpodium takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh podium takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpodium needs -out <output.glb>")
+			return clikit.Usagef("gen mesh podium needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1359,7 +1359,7 @@ func mpdmBuildScene(opts mpdmOptions) (*scenemodel.Built, mpdmReport, error) {
 	case "marble":
 		mpdmBuildMarble(mats, opts, rng)
 	default:
-		return nil, mpdmReport{}, fmt.Errorf("meshpodium: unknown preset %q", opts.preset)
+		return nil, mpdmReport{}, fmt.Errorf("gen mesh podium: unknown preset %q", opts.preset)
 	}
 
 	pal := mpdmPaletteForFinish(opts.finish, opts.preset)
@@ -1493,7 +1493,7 @@ func mpdmBuildScene(opts mpdmOptions) (*scenemodel.Built, mpdmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("podium")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpdmReport{}, fmt.Errorf("meshpodium: build scene graph: %w", err)
+		return nil, mpdmReport{}, fmt.Errorf("gen mesh podium: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1577,13 +1577,13 @@ func mpdmWriteGLB(outPath string, opts mpdmOptions) (mpdmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpdmReport{}, fmt.Errorf("meshpodium: export glb: %w", err)
+		return mpdmReport{}, fmt.Errorf("gen mesh podium: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpdmReport{}, fmt.Errorf("meshpodium: mkdir: %w", err)
+		return mpdmReport{}, fmt.Errorf("gen mesh podium: mkdir: %w", err)
 	}
 	if err := mpdmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpdmReport{}, fmt.Errorf("meshpodium: write %s: %w", outPath, err)
+		return mpdmReport{}, fmt.Errorf("gen mesh podium: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

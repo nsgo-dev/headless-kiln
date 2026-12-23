@@ -24,11 +24,11 @@ func TestMeshWheelbarrowAllPresets(t *testing.T) {
 				"gen", "mesh", "wheelbarrow",
 				"-preset", preset,
 				"-seed", "42",
-				"-out", outPath,
+				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshwheelbarrow %s failed (exit %d): stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh wheelbarrow %s failed (exit %d): stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
 			}
 
 			var doc mwhbResult
@@ -156,7 +156,7 @@ func TestMeshWheelbarrowLoadsColorsShovelAndScale(t *testing.T) {
 		"-color", "yellow",
 		"-shovel",
 		"-scale", "1.2",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: stderr=%s", code, stderr.String())
 	}
@@ -172,8 +172,8 @@ func TestMeshWheelbarrowDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outA}
-	argsB := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -240,12 +240,12 @@ func TestMeshWheelbarrowCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "wheelbarrow"},
-		{"gen", "mesh", "wheelbarrow", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "wheelbarrow", "-preset", "hoverbarrow", "-out", outPath},
-		{"gen", "mesh", "wheelbarrow", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "wheelbarrow", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "wheelbarrow", "-load", "gold", "-out", outPath},
-		{"gen", "mesh", "wheelbarrow", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-preset", "hoverbarrow", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-load", "gold", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

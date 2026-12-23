@@ -29,7 +29,7 @@ func TestMeshSeedCabinetAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshseedcabinet %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh seedcabinet %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var doc msdcbResult

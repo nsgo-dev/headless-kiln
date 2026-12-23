@@ -110,11 +110,11 @@ func madkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairshipdock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airshipdock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairshipdock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh airshipdock needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -152,13 +152,13 @@ func madkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshairshipdock: export glb: %w", err)
+			return fmt.Errorf("gen mesh airshipdock: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshairshipdock: mkdir: %w", err)
+			return fmt.Errorf("gen mesh airshipdock: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshairshipdock: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh airshipdock: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1195,7 +1195,7 @@ func madkBuildDieselpunk(g *madkGeom, w, d, h float64, gangway, beacons bool, rn
 func madkBuildScene(opts madkOptions) (*scenemodel.Built, madkReport, error) {
 	spec, ok := madkStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, madkReport{}, fmt.Errorf("meshairshipdock: unknown style %q", opts.Style)
+		return nil, madkReport{}, fmt.Errorf("gen mesh airshipdock: unknown style %q", opts.Style)
 	}
 
 	w := opts.Width
@@ -1233,7 +1233,7 @@ func madkBuildScene(opts madkOptions) (*scenemodel.Built, madkReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, madkReport{}, fmt.Errorf("meshairshipdock: generated empty geometry for style %q", opts.Style)
+		return nil, madkReport{}, fmt.Errorf("gen mesh airshipdock: generated empty geometry for style %q", opts.Style)
 	}
 	for _, sm := range geom.allSubmeshes() {
 		for i := range sm.positions {
@@ -1377,7 +1377,7 @@ func madkBuildScene(opts madkOptions) (*scenemodel.Built, madkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("airshipdock")
 	if err := root.AddChild(node); err != nil {
-		return nil, madkReport{}, fmt.Errorf("meshairshipdock: build scene graph: %w", err)
+		return nil, madkReport{}, fmt.Errorf("gen mesh airshipdock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

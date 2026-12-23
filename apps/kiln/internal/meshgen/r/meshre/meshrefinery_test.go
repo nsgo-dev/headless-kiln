@@ -36,7 +36,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrefinery petrochem exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh refinery petrochem exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrfnResult
@@ -75,7 +75,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 		"-tanks", "2",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrefinery scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh refinery scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

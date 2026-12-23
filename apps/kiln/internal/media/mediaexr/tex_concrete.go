@@ -69,7 +69,7 @@ func ParseTexConcreteMode(raw string) (TexConcreteMode, error) {
 	case TexConcreteFormwork, TexConcreteAsphalt, TexConcreteSidewalk, TexConcreteAggregate:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texconcrete mode %q (want %s)", raw, strings.Join(ListTexConcreteModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex concrete mode %q (want %s)", raw, strings.Join(ListTexConcreteModes(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexConcretePreset(raw string) (TexConcretePreset, error) {
 		TexConcretePresetPaintedIndustrial:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texconcrete preset %q (want %s)", raw, strings.Join(ListTexConcretePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex concrete preset %q (want %s)", raw, strings.Join(ListTexConcretePresets(), ", "))
 	}
 }
 

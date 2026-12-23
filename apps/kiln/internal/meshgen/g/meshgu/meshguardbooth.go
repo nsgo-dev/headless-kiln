@@ -91,7 +91,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgdbPresetMilitary, "guard booth `preset`: military, parking, sentry, toll, industrial, or scifi")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&gate, "gate", true, "include adjacent striped drop-arm barrier gate (defaults false for sentry unless set)")
@@ -103,11 +103,11 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshguardbooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh guardbooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshguardbooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh guardbooth needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -324,7 +324,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 		preset = mgdbPresetMilitary
 	}
 	if !mgdbValidPreset(preset) {
-		return nil, mgdbReport{}, fmt.Errorf("meshguardbooth: unsupported preset %q", opts.preset)
+		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: unsupported preset %q", opts.preset)
 	}
 
 	scale := opts.scale
@@ -332,7 +332,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 		scale = 1.0
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mgdbMinScale || scale > mgdbMaxScale {
-		return nil, mgdbReport{}, fmt.Errorf("meshguardbooth: scale must be in [%.1f, %.1f], got %v", mgdbMinScale, mgdbMaxScale, opts.scale)
+		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: scale must be in [%.1f, %.1f], got %v", mgdbMinScale, mgdbMaxScale, opts.scale)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.finish))
@@ -340,7 +340,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 		finish = mgdbDefaultFinishForPreset(preset)
 	}
 	if !mgdbValidFinish(finish) {
-		return nil, mgdbReport{}, fmt.Errorf("meshguardbooth: unsupported finish %q", opts.finish)
+		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: unsupported finish %q", opts.finish)
 	}
 
 	b := &mgdbBuckets{
@@ -381,7 +381,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mgdbReport{}, errors.New("meshguardbooth: generated empty mesh")
+		return nil, mgdbReport{}, errors.New("gen mesh guardbooth: generated empty mesh")
 	}
 	shiftY := -minY
 	scaleF := float32(scale)
@@ -511,7 +511,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgdbReport{}, fmt.Errorf("meshguardbooth: build scene graph: %w", err)
+		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -576,7 +576,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 
 func mgdbWriteGLB(outPath string, opts mgdbOptions) (mgdbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgdbReport{}, errors.New("meshguardbooth: output path is required")
+		return mgdbReport{}, errors.New("gen mesh guardbooth: output path is required")
 	}
 
 	built, rep, err := mgdbBuild(opts)
@@ -586,14 +586,14 @@ func mgdbWriteGLB(outPath string, opts mgdbOptions) (mgdbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgdbReport{}, fmt.Errorf("meshguardbooth: export glb: %w", err)
+		return mgdbReport{}, fmt.Errorf("gen mesh guardbooth: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgdbReport{}, fmt.Errorf("meshguardbooth: mkdir: %w", err)
+		return mgdbReport{}, fmt.Errorf("gen mesh guardbooth: mkdir: %w", err)
 	}
 	if err := mgdbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgdbReport{}, fmt.Errorf("meshguardbooth: write %s: %w", outPath, err)
+		return mgdbReport{}, fmt.Errorf("gen mesh guardbooth: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -56,13 +56,13 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwater takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex water takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texwater requires -o <output.png>")
+			return clikit.Usagef("gen tex water requires -o <output.png>")
 		}
 		if normalMap && heightMap {
-			return clikit.Usagef("texwater cannot use -normal-map and -heightmap together")
+			return clikit.Usagef("gen tex water cannot use -normal-map and -heightmap together")
 		}
 
 		mode, err := mediatexwear.ParseTexWaterMode(modeStr)

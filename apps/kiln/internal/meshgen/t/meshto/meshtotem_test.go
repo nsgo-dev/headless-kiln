@@ -168,7 +168,7 @@ func TestMeshTotemDeterminism(t *testing.T) {
 			"-seed", seed,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtotem exit %d: stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh totem exit %d: stderr=%s", code, stderr.String())
 		}
 		data, err := os.ReadFile(out)
 		if err != nil {
@@ -206,7 +206,7 @@ func TestMeshTotemCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCedar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtotem cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh totem cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mttmResult
@@ -245,7 +245,7 @@ func TestMeshTotemCLIOperations(t *testing.T) {
 			"-tiers", "4",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtotem %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh totem %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+st) {
 			t.Fatalf("unexpected plain stdout for %s: %q", st, stdout.String())

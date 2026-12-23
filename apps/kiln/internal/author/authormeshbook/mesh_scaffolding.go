@@ -211,19 +211,19 @@ func mscfCleanZero64(v float64) float64 {
 func mscfParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshscaffolding: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh scaffolding: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshscaffolding: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh scaffolding: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshscaffolding: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh scaffolding: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshscaffolding: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh scaffolding: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -247,27 +247,27 @@ func mscfNormalizeOptions(o *MeshScaffoldingOptions) (palette mscfStylePalette, 
 	case mscfStyleSteel, mscfStyleTimber, mscfStyleBamboo, mscfStyleRolling, mscfStyleStage:
 	default:
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: unknown style %q (want steel, timber, bamboo, rolling, or stage)", o.Style)
+			fmt.Errorf("gen mesh scaffolding: unknown style %q (want steel, timber, bamboo, rolling, or stage)", o.Style)
 	}
 	if o.Bays < mscfMinBays || o.Bays > mscfMaxBays {
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: bays must be in [%d, %d], got %d", mscfMinBays, mscfMaxBays, o.Bays)
+			fmt.Errorf("gen mesh scaffolding: bays must be in [%d, %d], got %d", mscfMinBays, mscfMaxBays, o.Bays)
 	}
 	if o.Floors < mscfMinFloors || o.Floors > mscfMaxFloors {
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: floors must be in [%d, %d], got %d", mscfMinFloors, mscfMaxFloors, o.Floors)
+			fmt.Errorf("gen mesh scaffolding: floors must be in [%d, %d], got %d", mscfMinFloors, mscfMaxFloors, o.Floors)
 	}
 	if !mscfIsFinite(o.BayWidth) || o.BayWidth <= 0 {
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: bay-width must be finite and > 0, got %v", o.BayWidth)
+			fmt.Errorf("gen mesh scaffolding: bay-width must be finite and > 0, got %v", o.BayWidth)
 	}
 	if !mscfIsFinite(o.Depth) || o.Depth <= 0 {
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: depth must be finite and > 0, got %v", o.Depth)
+			fmt.Errorf("gen mesh scaffolding: depth must be finite and > 0, got %v", o.Depth)
 	}
 	if !mscfIsFinite(o.FloorHeight) || o.FloorHeight <= 0 {
 		return mscfStylePalette{}, math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{},
-			fmt.Errorf("meshscaffolding: floor-height must be finite and > 0, got %v", o.FloorHeight)
+			fmt.Errorf("gen mesh scaffolding: floor-height must be finite and > 0, got %v", o.FloorHeight)
 	}
 
 	palette = mscfPaletteForStyle(o.Style)
@@ -1472,7 +1472,7 @@ func BuildMeshScaffolding(opts MeshScaffoldingOptions) (*scenemodel.Built, MeshS
 // WriteMeshScaffoldingGLB generates modular scaffolding and writes it atomically to outPath as a GLB file.
 func WriteMeshScaffoldingGLB(outPath string, opts MeshScaffoldingOptions) (MeshScaffoldingReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshScaffoldingReport{}, errors.New("meshscaffolding: output path is required")
+		return MeshScaffoldingReport{}, errors.New("gen mesh scaffolding: output path is required")
 	}
 	built, rep, err := BuildMeshScaffolding(opts)
 	if err != nil {
@@ -1480,13 +1480,13 @@ func WriteMeshScaffoldingGLB(outPath string, opts MeshScaffoldingOptions) (MeshS
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshScaffoldingReport{}, fmt.Errorf("meshscaffolding: export glb: %w", err)
+		return MeshScaffoldingReport{}, fmt.Errorf("gen mesh scaffolding: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshScaffoldingReport{}, fmt.Errorf("meshscaffolding: mkdir: %w", err)
+		return MeshScaffoldingReport{}, fmt.Errorf("gen mesh scaffolding: mkdir: %w", err)
 	}
 	if err := mscfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshScaffoldingReport{}, fmt.Errorf("meshscaffolding: write %s: %w", outPath, err)
+		return MeshScaffoldingReport{}, fmt.Errorf("gen mesh scaffolding: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

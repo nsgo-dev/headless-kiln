@@ -111,11 +111,11 @@ func mckpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcockpit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cockpit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcockpit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cockpit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -197,7 +197,7 @@ func mckpBuild(opts mckpOptions) (*scenemodel.Built, mckpReport, error) {
 	switch style {
 	case "fighter", "mech", "shuttle":
 	default:
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: unsupported style %q", opts.Style)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: unsupported style %q", opts.Style)
 	}
 
 	hud := strings.ToLower(strings.TrimSpace(opts.HUD))
@@ -207,7 +207,7 @@ func mckpBuild(opts mckpOptions) (*scenemodel.Built, mckpReport, error) {
 	switch hud {
 	case "cyan", "green", "amber":
 	default:
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: unsupported hud palette %q", opts.HUD)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: unsupported hud palette %q", opts.HUD)
 	}
 
 	defW, defD, defH := mckpStyleDefaults(style)
@@ -222,13 +222,13 @@ func mckpBuild(opts mckpOptions) (*scenemodel.Built, mckpReport, error) {
 		h = defH
 	}
 	if !mckpIsFinite(w) || w < mckpMinWidth || w > mckpMaxWidth {
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: width out of range: %v", w)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: width out of range: %v", w)
 	}
 	if !mckpIsFinite(d) || d < mckpMinDepth || d > mckpMaxDepth {
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: depth out of range: %v", d)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: depth out of range: %v", d)
 	}
 	if !mckpIsFinite(h) || h < mckpMinHeight || h > mckpMaxHeight {
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: height out of range: %v", h)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: height out of range: %v", h)
 	}
 
 	opts.Style = style
@@ -379,7 +379,7 @@ func mckpBuild(opts mckpOptions) (*scenemodel.Built, mckpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cockpit")
 	if err := root.AddChild(node); err != nil {
-		return nil, mckpReport{}, fmt.Errorf("meshcockpit: build scene graph: %w", err)
+		return nil, mckpReport{}, fmt.Errorf("gen mesh cockpit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -449,7 +449,7 @@ func mckpBuild(opts mckpOptions) (*scenemodel.Built, mckpReport, error) {
 
 func mckpWriteGLB(outPath string, opts mckpOptions) (mckpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mckpReport{}, errors.New("meshcockpit: output path is required")
+		return mckpReport{}, errors.New("gen mesh cockpit: output path is required")
 	}
 	built, rep, err := mckpBuild(opts)
 	if err != nil {
@@ -457,13 +457,13 @@ func mckpWriteGLB(outPath string, opts mckpOptions) (mckpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mckpReport{}, fmt.Errorf("meshcockpit: export glb: %w", err)
+		return mckpReport{}, fmt.Errorf("gen mesh cockpit: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mckpReport{}, fmt.Errorf("meshcockpit: mkdir: %w", err)
+		return mckpReport{}, fmt.Errorf("gen mesh cockpit: mkdir: %w", err)
 	}
 	if err := mckpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mckpReport{}, fmt.Errorf("meshcockpit: write %s: %w", outPath, err)
+		return mckpReport{}, fmt.Errorf("gen mesh cockpit: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

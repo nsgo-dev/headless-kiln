@@ -89,7 +89,7 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mglfDefaultPreset, "golf prop `preset`: green, cart, bag, teebox, range, or minigolf")
 	fs.Float64Var(&scale, "scale", mglfDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&clubs, "clubs", mglfDefaultClubs, "number of `clubs` loaded in golf bags (1..14)")
@@ -102,11 +102,11 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgolf takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh golf takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgolf needs -out <output.glb>")
+			return clikit.Usagef("gen mesh golf needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1163,7 +1163,7 @@ func mglfBuild(opts mglfOptions) (*scenemodel.Built, mglfReport, error) {
 	case "minigolf":
 		mglfBuildMinigolf(opts, rng, &slots)
 	default:
-		return nil, mglfReport{}, fmt.Errorf("meshgolf: unsupported preset %q", opts.Preset)
+		return nil, mglfReport{}, fmt.Errorf("gen mesh golf: unsupported preset %q", opts.Preset)
 	}
 
 	// Uniformly scale all vertices and ground global minimum Y to 0.
@@ -1215,7 +1215,7 @@ func mglfBuild(opts mglfOptions) (*scenemodel.Built, mglfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("golf_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mglfReport{}, fmt.Errorf("meshgolf: build scene graph: %w", err)
+		return nil, mglfReport{}, fmt.Errorf("gen mesh golf: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1285,7 +1285,7 @@ func mglfBuild(opts mglfOptions) (*scenemodel.Built, mglfReport, error) {
 
 func mglfWriteGLB(outPath string, opts mglfOptions) (mglfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mglfReport{}, errors.New("meshgolf: output path is required")
+		return mglfReport{}, errors.New("gen mesh golf: output path is required")
 	}
 	built, rep, err := mglfBuild(opts)
 	if err != nil {
@@ -1293,13 +1293,13 @@ func mglfWriteGLB(outPath string, opts mglfOptions) (mglfReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mglfReport{}, fmt.Errorf("meshgolf: export glb: %w", err)
+		return mglfReport{}, fmt.Errorf("gen mesh golf: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mglfReport{}, fmt.Errorf("meshgolf: mkdir: %w", err)
+		return mglfReport{}, fmt.Errorf("gen mesh golf: mkdir: %w", err)
 	}
 	if err := mglfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mglfReport{}, fmt.Errorf("meshgolf: write %s: %w", outPath, err)
+		return mglfReport{}, fmt.Errorf("gen mesh golf: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

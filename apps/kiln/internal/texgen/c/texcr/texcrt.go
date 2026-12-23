@@ -37,7 +37,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input screen or monitor texture `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output opaque 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output opaque 8-bit RGBA PNG `file` (required)")
 	fs.Float64Var(&curvature, "curvature", defaults.Curvature, "CRT barrel distortion `strength` in [0, 1] (0 for flat screen)")
 	fs.Float64Var(&scanlines, "scanlines", defaults.Scanlines, "horizontal scanline darkening `depth` in [0, 1]")
 	fs.Float64Var(&scanlinePitch, "scanline-pitch", defaults.ScanlinePitch, "pixels per scanline `period` (>= 1.0)")
@@ -55,7 +55,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcrt requires -in <input-file>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcrt requires -out <output-file>")
+			return clikit.Usagef("texcrt requires -o <output-file>")
 		}
 
 		if err := tcrtCheckRange("curvature", curvature, 0, 1); err != nil {

@@ -37,7 +37,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVintage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtelevision vintage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh television vintage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtlvResult
@@ -77,7 +77,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 		"-antenna=false",
 		"-o", outOLED,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtelevision oled exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh television oled exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOLED) || !strings.Contains(stdout.String(), "preset=oled") || !strings.Contains(stdout.String(), "screenOn=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

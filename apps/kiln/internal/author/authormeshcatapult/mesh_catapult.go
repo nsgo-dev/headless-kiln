@@ -120,11 +120,11 @@ func mctpParseColor(flagName, s, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshcatapult: %s %q must be #RRGGBB", flagName, s)
+		return [3]float32{}, fmt.Errorf("gen mesh catapult: %s %q must be #RRGGBB", flagName, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshcatapult: invalid %s %q", flagName, s)
+		return [3]float32{}, fmt.Errorf("gen mesh catapult: invalid %s %q", flagName, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -144,16 +144,16 @@ func mctpNormalizeOptions(opts MeshCatapultOptions) (mctpNormalizedOpts, error) 
 	switch style {
 	case "mangonel", "trebuchet", "onager", "ram", "warwagon":
 	default:
-		return mctpNormalizedOpts{}, fmt.Errorf("meshcatapult: unsupported style %q (want mangonel, trebuchet, onager, ram, or warwagon)", opts.Style)
+		return mctpNormalizedOpts{}, fmt.Errorf("gen mesh catapult: unsupported style %q (want mangonel, trebuchet, onager, ram, or warwagon)", opts.Style)
 	}
 	if !mctpIsFinite(opts.Length) || opts.Length < mctpMinDim || opts.Length > mctpMaxDim {
-		return mctpNormalizedOpts{}, fmt.Errorf("meshcatapult: length must be in [%g, %g], got %v", mctpMinDim, mctpMaxDim, opts.Length)
+		return mctpNormalizedOpts{}, fmt.Errorf("gen mesh catapult: length must be in [%g, %g], got %v", mctpMinDim, mctpMaxDim, opts.Length)
 	}
 	if !mctpIsFinite(opts.Height) || opts.Height < mctpMinDim || opts.Height > mctpMaxDim {
-		return mctpNormalizedOpts{}, fmt.Errorf("meshcatapult: height must be in [%g, %g], got %v", mctpMinDim, mctpMaxDim, opts.Height)
+		return mctpNormalizedOpts{}, fmt.Errorf("gen mesh catapult: height must be in [%g, %g], got %v", mctpMinDim, mctpMaxDim, opts.Height)
 	}
 	if !mctpIsFinite(opts.ArmAngle) || opts.ArmAngle < mctpMinAngle || opts.ArmAngle > mctpMaxAngle {
-		return mctpNormalizedOpts{}, fmt.Errorf("meshcatapult: arm-angle must be in [%g, %g], got %v", mctpMinAngle, mctpMaxAngle, opts.ArmAngle)
+		return mctpNormalizedOpts{}, fmt.Errorf("gen mesh catapult: arm-angle must be in [%g, %g], got %v", mctpMinAngle, mctpMaxAngle, opts.ArmAngle)
 	}
 	woodLin, err := mctpParseColor("wood-color", opts.WoodColor, mctpDefaultWoodColor)
 	if err != nil {
@@ -1113,7 +1113,7 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshCatapultReport{}, fmt.Errorf("meshcatapult: generated empty geometry")
+		return nil, MeshCatapultReport{}, fmt.Errorf("gen mesh catapult: generated empty geometry")
 	}
 	shiftY := float32(-minY)
 
@@ -1224,7 +1224,7 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 func WriteMeshCatapultGLB(outPath string, opts MeshCatapultOptions) (MeshCatapultReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshCatapultReport{}, fmt.Errorf("meshcatapult: output path is empty")
+		return MeshCatapultReport{}, fmt.Errorf("gen mesh catapult: output path is empty")
 	}
 	built, report, err := BuildMeshCatapult(opts)
 	if err != nil {
@@ -1232,7 +1232,7 @@ func WriteMeshCatapultGLB(outPath string, opts MeshCatapultOptions) (MeshCatapul
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCatapultReport{}, fmt.Errorf("meshcatapult: export GLB: %w", err)
+		return MeshCatapultReport{}, fmt.Errorf("gen mesh catapult: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshCatapultReport{}, err

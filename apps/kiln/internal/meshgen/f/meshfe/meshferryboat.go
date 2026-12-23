@@ -102,11 +102,11 @@ func mfrbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshferryboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ferryboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshferryboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ferryboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1391,7 +1391,7 @@ func mfrbtBuild(opts mfrbtOptions) (*scenemodel.Built, mfrbtReport, error) {
 	case "heritage":
 		mfrbtBuildHeritage(rig, opts, rng)
 	default:
-		return nil, mfrbtReport{}, fmt.Errorf("meshferryboat: unknown style %q", opts.Style)
+		return nil, mfrbtReport{}, fmt.Errorf("gen mesh ferryboat: unknown style %q", opts.Style)
 	}
 
 	// Ground keel cleanly at y = 0.
@@ -1404,7 +1404,7 @@ func mfrbtBuild(opts mfrbtOptions) (*scenemodel.Built, mfrbtReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mfrbtReport{}, errors.New("meshferryboat: generated empty mesh")
+		return nil, mfrbtReport{}, errors.New("gen mesh ferryboat: generated empty mesh")
 	}
 	if math.Abs(minY) > 1e-9 {
 		for _, sub := range rig.all() {
@@ -1457,7 +1457,7 @@ func mfrbtBuild(opts mfrbtOptions) (*scenemodel.Built, mfrbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mfrbtReport{}, fmt.Errorf("meshferryboat: build scene graph: %w", err)
+		return nil, mfrbtReport{}, fmt.Errorf("gen mesh ferryboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1545,7 +1545,7 @@ func mfrbtWriteFileAtomic(path string, data []byte) error {
 
 func mfrbtWriteGLB(outPath string, opts mfrbtOptions) (mfrbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfrbtReport{}, errors.New("meshferryboat: output path is required")
+		return mfrbtReport{}, errors.New("gen mesh ferryboat: output path is required")
 	}
 
 	built, rep, err := mfrbtBuild(opts)
@@ -1555,14 +1555,14 @@ func mfrbtWriteGLB(outPath string, opts mfrbtOptions) (mfrbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfrbtReport{}, fmt.Errorf("meshferryboat: export glb: %w", err)
+		return mfrbtReport{}, fmt.Errorf("gen mesh ferryboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfrbtReport{}, fmt.Errorf("meshferryboat: mkdir: %w", err)
+		return mfrbtReport{}, fmt.Errorf("gen mesh ferryboat: mkdir: %w", err)
 	}
 	if err := mfrbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfrbtReport{}, fmt.Errorf("meshferryboat: write %s: %w", outPath, err)
+		return mfrbtReport{}, fmt.Errorf("gen mesh ferryboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

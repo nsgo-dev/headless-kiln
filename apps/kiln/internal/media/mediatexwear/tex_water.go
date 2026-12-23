@@ -60,7 +60,7 @@ func ParseTexWaterMode(raw string) (TexWaterMode, error) {
 	case TexWaterOcean, TexWaterPond, TexWaterToon, TexWaterRapids:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texwater mode %q (want %s)", raw, strings.Join(ListTexWaterModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex water mode %q (want %s)", raw, strings.Join(ListTexWaterModes(), ", "))
 	}
 }
 

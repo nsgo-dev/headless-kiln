@@ -69,7 +69,7 @@ func ParseTexDenimStyle(raw string) (TexDenimStyle, error) {
 	case TexDenimStyleDenim, TexDenimStyleCanvas, TexDenimStyleRipstop, TexDenimStyleTweed, TexDenimStyleBurlap:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texdenim style %q (want %s)", raw, strings.Join(ListTexDenimStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex denim style %q (want %s)", raw, strings.Join(ListTexDenimStyles(), ", "))
 	}
 }
 
@@ -90,7 +90,7 @@ func ParseTexDenimMode(raw string) (TexDenimMode, error) {
 	case TexDenimModeAlbedo, TexDenimModeHeight, TexDenimModeRoughness, TexDenimModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texdenim mode %q (want %s)", raw, strings.Join(ListTexDenimModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex denim mode %q (want %s)", raw, strings.Join(ListTexDenimModes(), ", "))
 	}
 }
 

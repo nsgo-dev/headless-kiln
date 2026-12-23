@@ -94,11 +94,11 @@ func mttmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtotem takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh totem takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtotem needs -o <output.glb>")
+			return clikit.Usagef("gen mesh totem needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -136,7 +136,7 @@ func mttmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshtotem: export glb: %w", err)
+			return fmt.Errorf("gen mesh totem: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return err
@@ -291,7 +291,7 @@ func mttmBuild(opts mttmOptions) (*scenemodel.Built, mttmReport, error) {
 	case "stone":
 		mttmBuildStone(mats, rng, opts.Tiers, opts.Wings)
 	default:
-		return nil, mttmReport{}, fmt.Errorf("meshtotem: unsupported style %q", opts.Style)
+		return nil, mttmReport{}, fmt.Errorf("gen mesh totem: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on y=0 and apply requested width, depth, and height scaling.
@@ -490,7 +490,7 @@ func mttmBuild(opts mttmOptions) (*scenemodel.Built, mttmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("totem")
 	if err := root.AddChild(node); err != nil {
-		return nil, mttmReport{}, fmt.Errorf("meshtotem: build scene graph: %w", err)
+		return nil, mttmReport{}, fmt.Errorf("gen mesh totem: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

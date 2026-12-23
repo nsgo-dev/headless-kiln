@@ -98,11 +98,11 @@ func mftbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfortunebox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fortunebox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfortunebox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh fortunebox needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1415,7 +1415,7 @@ func mftbBuildScene(opts mftbOptions) (*scenemodel.Built, mftbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fortune_box")
 	if err := root.AddChild(node); err != nil {
-		return nil, mftbReport{}, fmt.Errorf("meshfortunebox: build scene graph: %w", err)
+		return nil, mftbReport{}, fmt.Errorf("gen mesh fortunebox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1494,7 +1494,7 @@ func mftbCleanVec3(v [3]float64) [3]float64 {
 
 func mftbWriteGLB(outPath string, opts mftbOptions) (mftbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mftbReport{}, errors.New("meshfortunebox: output path is required")
+		return mftbReport{}, errors.New("gen mesh fortunebox: output path is required")
 	}
 
 	built, rep, err := mftbBuildScene(opts)
@@ -1504,14 +1504,14 @@ func mftbWriteGLB(outPath string, opts mftbOptions) (mftbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mftbReport{}, fmt.Errorf("meshfortunebox: export glb: %w", err)
+		return mftbReport{}, fmt.Errorf("gen mesh fortunebox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mftbReport{}, fmt.Errorf("meshfortunebox: mkdir: %w", err)
+		return mftbReport{}, fmt.Errorf("gen mesh fortunebox: mkdir: %w", err)
 	}
 	if err := mftbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mftbReport{}, fmt.Errorf("meshfortunebox: write %s: %w", outPath, err)
+		return mftbReport{}, fmt.Errorf("gen mesh fortunebox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

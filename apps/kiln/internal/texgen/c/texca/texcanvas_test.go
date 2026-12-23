@@ -25,7 +25,7 @@ func TestTexCanvasCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "canvas",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "8",
@@ -218,7 +218,7 @@ func TestTexCanvasTintWearAndOutputModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "canvas",
-		"-out", prefix,
+		"-o", prefix,
 		"-style", "tarp",
 		"-size", "48",
 		"-repeat", "6",
@@ -270,16 +270,16 @@ func TestTexCanvasCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "canvas", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "canvas", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "canvas", "-out", out, "-style", "silk", "-json"}},
-		{"bad-tint-short", []string{"gen", "tex", "canvas", "-out", out, "-tint", "#fff", "-json"}},
-		{"bad-tint-hex", []string{"gen", "tex", "canvas", "-out", out, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "canvas", "-out", out, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "canvas", "-out", out, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "canvas", "-out", out, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "canvas", "-out", out, "-repeat", "256", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "canvas", "-out", out, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "canvas", "-out", out, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "canvas", "-o", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "canvas", "-o", out, "-style", "silk", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "canvas", "-o", out, "-tint", "#fff", "-json"}},
+		{"bad-tint-hex", []string{"gen", "tex", "canvas", "-o", out, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "canvas", "-o", out, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "canvas", "-o", out, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "canvas", "-o", out, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "canvas", "-o", out, "-repeat", "256", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "canvas", "-o", out, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "canvas", "-o", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

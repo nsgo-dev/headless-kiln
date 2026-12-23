@@ -105,7 +105,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tclycDefaultStyle, "surface `style` ("+strings.Join(tclycValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tclycDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tclycMinSize, tclycMaxSize))
 	fs.IntVar(&repeat, "repeat", tclycDefaultRepeat, fmt.Sprintf("pattern sweep or rake `repeat` count per tile (%d..%d)", tclycMinRepeat, tclycMaxRepeat))
@@ -116,11 +116,11 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texclaycourt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex claycourt takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texclaycourt requires -out <directory>")
+			return clikit.Usagef("gen tex claycourt requires -o <directory>")
 		}
 
 		style, err := tclycParseStyle(styleStr)

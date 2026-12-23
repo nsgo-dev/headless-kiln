@@ -94,7 +94,7 @@ func mshjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mshjDefaultPreset, "shoji `preset`: sliding, folding, yukimi, moon, fusuma, or torn")
 	fs.Float64Var(&scale, "scale", mshjDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&panels, "panels", mshjDefaultPanels, "number of screen `panels` (2..6)")
@@ -106,11 +106,11 @@ func mshjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshoji takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shoji takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshoji needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shoji needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -641,19 +641,19 @@ func mshjPaletteFor(preset, finish string) mshjPalette {
 // mshjBuild constructs the procedural shoji scene and summary report.
 func mshjBuild(opts mshjOptions) (*scenemodel.Built, mshjReport, error) {
 	if !mshjValidPreset(opts.Preset) {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: invalid preset %q", opts.Preset)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid preset %q", opts.Preset)
 	}
 	if !mshjValidFinish(opts.Finish) {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: invalid finish %q", opts.Finish)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid finish %q", opts.Finish)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: invalid scale %v", opts.Scale)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid scale %v", opts.Scale)
 	}
 	if opts.Panels < mshjMinPanels || opts.Panels > mshjMaxPanels {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: panels must be in [%d, %d], got %d", mshjMinPanels, mshjMaxPanels, opts.Panels)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: panels must be in [%d, %d], got %d", mshjMinPanels, mshjMaxPanels, opts.Panels)
 	}
 	if math.IsNaN(opts.Open) || math.IsInf(opts.Open, 0) || opts.Open < 0 || opts.Open > 1 {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: open must be in [0, 1], got %v", opts.Open)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: open must be in [0, 1], got %v", opts.Open)
 	}
 
 	ms := mshjNewMeshSet()
@@ -808,7 +808,7 @@ func mshjBuild(opts mshjOptions) (*scenemodel.Built, mshjReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shoji")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshjReport{}, fmt.Errorf("meshshoji: build scene graph: %w", err)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -888,7 +888,7 @@ func mshjCleanVec3(v [3]float64) [3]float64 {
 
 func mshjWriteGLB(outPath string, opts mshjOptions) (mshjReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshjReport{}, errors.New("meshshoji: output path is required")
+		return mshjReport{}, errors.New("gen mesh shoji: output path is required")
 	}
 	built, rep, err := mshjBuild(opts)
 	if err != nil {
@@ -896,13 +896,13 @@ func mshjWriteGLB(outPath string, opts mshjOptions) (mshjReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshjReport{}, fmt.Errorf("meshshoji: export glb: %w", err)
+		return mshjReport{}, fmt.Errorf("gen mesh shoji: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshjReport{}, fmt.Errorf("meshshoji: mkdir: %w", err)
+		return mshjReport{}, fmt.Errorf("gen mesh shoji: mkdir: %w", err)
 	}
 	if err := mshjWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshjReport{}, fmt.Errorf("meshshoji: write %s: %w", outPath, err)
+		return mshjReport{}, fmt.Errorf("gen mesh shoji: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

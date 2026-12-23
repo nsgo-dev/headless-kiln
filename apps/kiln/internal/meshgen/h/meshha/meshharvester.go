@@ -63,11 +63,11 @@ func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshharvester takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh harvester takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshharvester needs -o <output.glb>")
+			return clikit.Usagef("gen mesh harvester needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

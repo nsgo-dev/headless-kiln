@@ -92,11 +92,11 @@ func mflsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshflowerstall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh flowerstall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshflowerstall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh flowerstall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -360,16 +360,16 @@ func mflsStyleMaterials(style string) (woodPrimary, woodDark, iron, awningPrimar
 // mflsBuild constructs the procedural florist stall scene and summary report.
 func mflsBuild(opts mflsOptions) (*scenemodel.Built, mflsReport, error) {
 	if !mflsValidStyle(opts.Style) {
-		return nil, mflsReport{}, fmt.Errorf("meshflowerstall: invalid style %q", opts.Style)
+		return nil, mflsReport{}, fmt.Errorf("gen mesh flowerstall: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mflsReport{}, fmt.Errorf("meshflowerstall: invalid width %v", opts.Width)
+		return nil, mflsReport{}, fmt.Errorf("gen mesh flowerstall: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mflsReport{}, fmt.Errorf("meshflowerstall: invalid depth %v", opts.Depth)
+		return nil, mflsReport{}, fmt.Errorf("gen mesh flowerstall: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mflsReport{}, fmt.Errorf("meshflowerstall: invalid height %v", opts.Height)
+		return nil, mflsReport{}, fmt.Errorf("gen mesh flowerstall: invalid height %v", opts.Height)
 	}
 
 	defW, defD, defH := mflsDefaultDims(opts.Style)
@@ -406,7 +406,7 @@ func mflsBuild(opts mflsOptions) (*scenemodel.Built, mflsReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mflsReport{}, errors.New("meshflowerstall: generated empty geometry")
+		return nil, mflsReport{}, errors.New("gen mesh flowerstall: generated empty geometry")
 	}
 
 	sx := float32(targetW / defW)
@@ -541,7 +541,7 @@ func mflsBuild(opts mflsOptions) (*scenemodel.Built, mflsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("flowerstall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mflsReport{}, fmt.Errorf("meshflowerstall: build scene graph: %w", err)
+		return nil, mflsReport{}, fmt.Errorf("gen mesh flowerstall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -609,7 +609,7 @@ func mflsBuild(opts mflsOptions) (*scenemodel.Built, mflsReport, error) {
 
 func mflsWriteGLB(outPath string, opts mflsOptions) (mflsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mflsReport{}, errors.New("meshflowerstall: output path is required")
+		return mflsReport{}, errors.New("gen mesh flowerstall: output path is required")
 	}
 	built, rep, err := mflsBuild(opts)
 	if err != nil {
@@ -617,13 +617,13 @@ func mflsWriteGLB(outPath string, opts mflsOptions) (mflsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflsReport{}, fmt.Errorf("meshflowerstall: export glb: %w", err)
+		return mflsReport{}, fmt.Errorf("gen mesh flowerstall: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflsReport{}, fmt.Errorf("meshflowerstall: mkdir: %w", err)
+		return mflsReport{}, fmt.Errorf("gen mesh flowerstall: mkdir: %w", err)
 	}
 	if err := mflsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflsReport{}, fmt.Errorf("meshflowerstall: write %s: %w", outPath, err)
+		return mflsReport{}, fmt.Errorf("gen mesh flowerstall: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

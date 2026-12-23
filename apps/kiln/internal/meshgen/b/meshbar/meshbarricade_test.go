@@ -30,7 +30,7 @@ func TestMeshBarricadeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarricade scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh barricade scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrcResult
@@ -67,7 +67,7 @@ func TestMeshBarricadeCLIOperations(t *testing.T) {
 			"-curve", "15",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbarricade %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh barricade %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())

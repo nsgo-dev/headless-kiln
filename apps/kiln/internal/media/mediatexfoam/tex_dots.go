@@ -62,7 +62,7 @@ func ParseTexDotsPattern(raw string) (TexDotsPattern, error) {
 	case TexDotsHexDots, TexDotsGridDots, TexDotsRings, TexDotsStuds, TexDotsScatter:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texdots pattern %q (want %s)", raw, strings.Join(ListTexDotsPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex dots pattern %q (want %s)", raw, strings.Join(ListTexDotsPatterns(), ", "))
 	}
 }
 

@@ -185,26 +185,26 @@ func mcrcNormalizeOptions(opts MeshCircusOptions) (mcrcNormalizedOpts, error) {
 	switch preset {
 	case "bigtop", "twinpole", "royal", "haunted", "bazaar":
 	default:
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: unsupported preset %q (want bigtop, twinpole, royal, haunted, or bazaar)", opts.Preset)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: unsupported preset %q (want bigtop, twinpole, royal, haunted, or bazaar)", opts.Preset)
 	}
 
 	if !mcrcIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: radius must be finite and > 0, got %v", opts.Radius)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mcrcIsFinite(opts.WallHeight) || opts.WallHeight <= 0 {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: wall-height must be finite and > 0, got %v", opts.WallHeight)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: wall-height must be finite and > 0, got %v", opts.WallHeight)
 	}
 	if !mcrcIsFinite(opts.PeakHeight) || opts.PeakHeight <= opts.WallHeight {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: peak-height must be finite and > wall-height (%v), got %v", opts.WallHeight, opts.PeakHeight)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: peak-height must be finite and > wall-height (%v), got %v", opts.WallHeight, opts.PeakHeight)
 	}
 	if opts.Stripes < mcrcMinStripes || opts.Stripes > mcrcMaxStripes {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: stripes must be in [%d, %d], got %d", mcrcMinStripes, mcrcMaxStripes, opts.Stripes)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: stripes must be in [%d, %d], got %d", mcrcMinStripes, mcrcMaxStripes, opts.Stripes)
 	}
 	if opts.Poles < mcrcMinPoles || opts.Poles > mcrcMaxPoles {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: poles must be in [%d, %d], got %d", mcrcMinPoles, mcrcMaxPoles, opts.Poles)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: poles must be in [%d, %d], got %d", mcrcMinPoles, mcrcMaxPoles, opts.Poles)
 	}
 	if opts.Segments < mcrcMinSegments || opts.Segments > mcrcMaxSegments {
-		return mcrcNormalizedOpts{}, fmt.Errorf("meshcircus: segments must be in [%d, %d], got %d", mcrcMinSegments, mcrcMaxSegments, opts.Segments)
+		return mcrcNormalizedOpts{}, fmt.Errorf("gen mesh circus: segments must be in [%d, %d], got %d", mcrcMinSegments, mcrcMaxSegments, opts.Segments)
 	}
 
 	pal := mcrcPresetPalette(preset)
@@ -216,7 +216,7 @@ func mcrcNormalizeOptions(opts MeshCircusOptions) (mcrcNormalizedOpts, error) {
 		}
 		c, err := mcrcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcircus: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh circus: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -384,7 +384,7 @@ func BuildMeshCircus(opts MeshCircusOptions) (*scenemodel.Built, MeshCircusRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("circus_tent")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCircusReport{}, fmt.Errorf("meshcircus: build scene graph: %w", err)
+		return nil, MeshCircusReport{}, fmt.Errorf("gen mesh circus: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -455,7 +455,7 @@ func BuildMeshCircus(opts MeshCircusOptions) (*scenemodel.Built, MeshCircusRepor
 // WriteMeshCircusGLB generates a procedural circus tent or pavilion and writes it atomically to outPath.
 func WriteMeshCircusGLB(outPath string, opts MeshCircusOptions) (MeshCircusReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCircusReport{}, errors.New("meshcircus: output path is required")
+		return MeshCircusReport{}, errors.New("gen mesh circus: output path is required")
 	}
 
 	built, rep, err := BuildMeshCircus(opts)
@@ -465,14 +465,14 @@ func WriteMeshCircusGLB(outPath string, opts MeshCircusOptions) (MeshCircusRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCircusReport{}, fmt.Errorf("meshcircus: export glb: %w", err)
+		return MeshCircusReport{}, fmt.Errorf("gen mesh circus: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCircusReport{}, fmt.Errorf("meshcircus: mkdir: %w", err)
+		return MeshCircusReport{}, fmt.Errorf("gen mesh circus: mkdir: %w", err)
 	}
 	if err := mcrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCircusReport{}, fmt.Errorf("meshcircus: write %s: %w", outPath, err)
+		return MeshCircusReport{}, fmt.Errorf("gen mesh circus: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

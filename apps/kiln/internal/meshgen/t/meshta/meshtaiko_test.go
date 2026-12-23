@@ -45,10 +45,10 @@ func TestMeshTaikoAllPresetsAndFinishes(t *testing.T) {
 				"-studs", "28",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtaiko %s/%s exit %d, stderr=%s stdout=%s", preset, finish, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh taiko %s/%s exit %d, stderr=%s stdout=%s", preset, finish, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtkoResult
@@ -239,9 +239,9 @@ func TestMeshTaikoPlainOutputAndUsageErrors(t *testing.T) {
 		"-preset", "war",
 		"-finish", "black",
 		"-studs", "20",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtaiko plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh taiko plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "preset=war") || !strings.Contains(stdout.String(), "finish=black") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -249,14 +249,14 @@ func TestMeshTaikoPlainOutputAndUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "taiko"},
-		{"gen", "mesh", "taiko", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "taiko", "-preset", "bogus", "-out", outPath},
-		{"gen", "mesh", "taiko", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "taiko", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "taiko", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "taiko", "-scale", "20", "-out", outPath},
-		{"gen", "mesh", "taiko", "-studs", "15", "-out", outPath},
-		{"gen", "mesh", "taiko", "-studs", "41", "-out", outPath},
+		{"gen", "mesh", "taiko", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "taiko", "-preset", "bogus", "-o", outPath},
+		{"gen", "mesh", "taiko", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "taiko", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "taiko", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "taiko", "-scale", "20", "-o", outPath},
+		{"gen", "mesh", "taiko", "-studs", "15", "-o", outPath},
+		{"gen", "mesh", "taiko", "-studs", "41", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

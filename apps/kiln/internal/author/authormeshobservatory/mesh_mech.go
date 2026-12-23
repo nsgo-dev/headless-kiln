@@ -178,14 +178,14 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 	switch preset {
 	case mmchPresetAssault, mmchPresetScout, mmchPresetLoader, mmchPresetSpider, mmchPresetSiege:
 	default:
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: unsupported preset %q (want assault, scout, loader, spider, or siege)", opts.Preset)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: unsupported preset %q (want assault, scout, loader, spider, or siege)", opts.Preset)
 	}
 
 	def := mmchDefaultsForPreset(preset)
 
 	height := opts.Height
 	if !mmchIsFinite(height) || height < 0 {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: height must be finite and >= 0, got %v", opts.Height)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = def.height
@@ -196,7 +196,7 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		torsoWidth = mmchDefaultTorsoWidth
 	}
 	if !mmchIsFinite(torsoWidth) || torsoWidth < mmchMinScale || torsoWidth > mmchMaxScale {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: torso-width must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.TorsoWidth)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: torso-width must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.TorsoWidth)
 	}
 
 	legLength := opts.LegLength
@@ -204,7 +204,7 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		legLength = mmchDefaultLegLength
 	}
 	if !mmchIsFinite(legLength) || legLength < mmchMinScale || legLength > mmchMaxScale {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: leg-length must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.LegLength)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: leg-length must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.LegLength)
 	}
 
 	armLength := opts.ArmLength
@@ -212,11 +212,11 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		armLength = mmchDefaultArmLength
 	}
 	if !mmchIsFinite(armLength) || armLength < mmchMinScale || armLength > mmchMaxScale {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: arm-length must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.ArmLength)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: arm-length must be in [%.1f, %.1f], got %v", mmchMinScale, mmchMaxScale, opts.ArmLength)
 	}
 
 	if !mmchIsFinite(opts.TorsoYaw) {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: torso-yaw must be finite, got %v", opts.TorsoYaw)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: torso-yaw must be finite, got %v", opts.TorsoYaw)
 	}
 
 	weaponScale := opts.WeaponScale
@@ -224,7 +224,7 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		weaponScale = mmchDefaultWeaponScale
 	}
 	if !mmchIsFinite(weaponScale) || weaponScale < mmchMinWeaponScale || weaponScale > mmchMaxWeaponScale {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: weapon-scale must be in [%.1f, %.1f], got %v", mmchMinWeaponScale, mmchMaxWeaponScale, opts.WeaponScale)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: weapon-scale must be in [%.1f, %.1f], got %v", mmchMinWeaponScale, mmchMaxWeaponScale, opts.WeaponScale)
 	}
 
 	segments := opts.Segments
@@ -232,7 +232,7 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		segments = mmchDefaultSegments
 	}
 	if segments < mmchMinSegments || segments > mmchMaxSegments {
-		return mmchNormalizedOpts{}, fmt.Errorf("meshmech: segments must be in [%d, %d], got %d", mmchMinSegments, mmchMaxSegments, opts.Segments)
+		return mmchNormalizedOpts{}, fmt.Errorf("gen mesh mech: segments must be in [%d, %d], got %d", mmchMinSegments, mmchMaxSegments, opts.Segments)
 	}
 
 	resolveColor := func(raw, fallback, label string) (string, [3]float64, error) {
@@ -242,7 +242,7 @@ func mmchNormalizeOptions(opts MeshMechOptions) (mmchNormalizedOpts, error) {
 		}
 		lin, err := mmchParseHexRGBLinear(c)
 		if err != nil {
-			return "", [3]float64{}, fmt.Errorf("meshmech: %s: %w", label, err)
+			return "", [3]float64{}, fmt.Errorf("gen mesh mech: %s: %w", label, err)
 		}
 		if !strings.HasPrefix(c, "#") {
 			c = "#" + c
@@ -433,7 +433,7 @@ func BuildMeshMech(opts MeshMechOptions) (*scenemodel.Built, MeshMechReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mech")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMechReport{}, fmt.Errorf("meshmech: build scene graph: %w", err)
+		return nil, MeshMechReport{}, fmt.Errorf("gen mesh mech: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -508,7 +508,7 @@ func BuildMeshMech(opts MeshMechOptions) (*scenemodel.Built, MeshMechReport, err
 // WriteMeshMechGLB generates a procedural mech/walker model and writes it atomically to outPath.
 func WriteMeshMechGLB(outPath string, opts MeshMechOptions) (MeshMechReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMechReport{}, errors.New("meshmech: output path is required")
+		return MeshMechReport{}, errors.New("gen mesh mech: output path is required")
 	}
 
 	built, rep, err := BuildMeshMech(opts)
@@ -518,14 +518,14 @@ func WriteMeshMechGLB(outPath string, opts MeshMechOptions) (MeshMechReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMechReport{}, fmt.Errorf("meshmech: export glb: %w", err)
+		return MeshMechReport{}, fmt.Errorf("gen mesh mech: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMechReport{}, fmt.Errorf("meshmech: mkdir: %w", err)
+		return MeshMechReport{}, fmt.Errorf("gen mesh mech: mkdir: %w", err)
 	}
 	if err := mmchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMechReport{}, fmt.Errorf("meshmech: write %s: %w", outPath, err)
+		return MeshMechReport{}, fmt.Errorf("gen mesh mech: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

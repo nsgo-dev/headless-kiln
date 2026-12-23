@@ -221,23 +221,23 @@ func mgrvyNormalizeOptions(opts MeshGraveyardOptions) (mgrvyNormalizedOpts, erro
 	switch preset {
 	case "gothic", "medieval", "haunted", "japanese", "memorial":
 	default:
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: unsupported preset %q (want gothic, medieval, haunted, japanese, or memorial)", opts.Preset)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: unsupported preset %q (want gothic, medieval, haunted, japanese, or memorial)", opts.Preset)
 	}
 
 	if !mgrvyIsFinite(opts.Width) || opts.Width < mgrvyMinDim || opts.Width > mgrvyMaxDim {
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: width must be in [%.1f, %.1f], got %v", mgrvyMinDim, mgrvyMaxDim, opts.Width)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: width must be in [%.1f, %.1f], got %v", mgrvyMinDim, mgrvyMaxDim, opts.Width)
 	}
 	if !mgrvyIsFinite(opts.Depth) || opts.Depth < mgrvyMinDim || opts.Depth > mgrvyMaxDim {
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: depth must be in [%.1f, %.1f], got %v", mgrvyMinDim, mgrvyMaxDim, opts.Depth)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: depth must be in [%.1f, %.1f], got %v", mgrvyMinDim, mgrvyMaxDim, opts.Depth)
 	}
 	if opts.Graves < mgrvyMinGraves || opts.Graves > mgrvyMaxGraves {
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: graves must be in [%d, %d], got %d", mgrvyMinGraves, mgrvyMaxGraves, opts.Graves)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: graves must be in [%d, %d], got %d", mgrvyMinGraves, mgrvyMaxGraves, opts.Graves)
 	}
 	if !mgrvyIsFinite(opts.Leaning) || opts.Leaning < 0 || opts.Leaning > 1 {
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: leaning must be in [0, 1], got %v", opts.Leaning)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: leaning must be in [0, 1], got %v", opts.Leaning)
 	}
 	if opts.Segments < mgrvyMinSegments || opts.Segments > mgrvyMaxSegments {
-		return mgrvyNormalizedOpts{}, fmt.Errorf("meshgraveyard: segments must be in [%d, %d], got %d", mgrvyMinSegments, mgrvyMaxSegments, opts.Segments)
+		return mgrvyNormalizedOpts{}, fmt.Errorf("gen mesh graveyard: segments must be in [%d, %d], got %d", mgrvyMinSegments, mgrvyMaxSegments, opts.Segments)
 	}
 
 	pal := mgrvyPaletteForPreset(preset)
@@ -248,7 +248,7 @@ func mgrvyNormalizeOptions(opts MeshGraveyardOptions) (mgrvyNormalizedOpts, erro
 		}
 		c, err := mgrvyParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshgraveyard: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh graveyard: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -455,7 +455,7 @@ func BuildMeshGraveyard(opts MeshGraveyardOptions) (*scenemodel.Built, MeshGrave
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("graveyard")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGraveyardReport{}, fmt.Errorf("meshgraveyard: build scene graph: %w", err)
+		return nil, MeshGraveyardReport{}, fmt.Errorf("gen mesh graveyard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -526,7 +526,7 @@ func BuildMeshGraveyard(opts MeshGraveyardOptions) (*scenemodel.Built, MeshGrave
 // WriteMeshGraveyardGLB generates a procedural graveyard diorama and writes it atomically to outPath.
 func WriteMeshGraveyardGLB(outPath string, opts MeshGraveyardOptions) (MeshGraveyardReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGraveyardReport{}, errors.New("meshgraveyard: output path is required")
+		return MeshGraveyardReport{}, errors.New("gen mesh graveyard: output path is required")
 	}
 
 	built, rep, err := BuildMeshGraveyard(opts)
@@ -536,14 +536,14 @@ func WriteMeshGraveyardGLB(outPath string, opts MeshGraveyardOptions) (MeshGrave
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGraveyardReport{}, fmt.Errorf("meshgraveyard: export glb: %w", err)
+		return MeshGraveyardReport{}, fmt.Errorf("gen mesh graveyard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGraveyardReport{}, fmt.Errorf("meshgraveyard: mkdir: %w", err)
+		return MeshGraveyardReport{}, fmt.Errorf("gen mesh graveyard: mkdir: %w", err)
 	}
 	if err := mgrvyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGraveyardReport{}, fmt.Errorf("meshgraveyard: write %s: %w", outPath, err)
+		return MeshGraveyardReport{}, fmt.Errorf("gen mesh graveyard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -70,7 +70,7 @@ func ParseTexHexGridStyle(raw string) (string, error) {
 			return name, nil
 		}
 	}
-	return "", fmt.Errorf("unknown texhexgrid style %q (want %s)", raw, strings.Join(thxgStyleNames, ", "))
+	return "", fmt.Errorf("unknown gen tex hexgrid style %q (want %s)", raw, strings.Join(thxgStyleNames, ", "))
 }
 
 // TexHexGridOptions configures seamless hexagonal grid texture synthesis.
@@ -213,7 +213,7 @@ func TexHexGrid(opts TexHexGridOptions) (*image.NRGBA, TexHexGridReport, error) 
 // TexHexGridFile synthesizes a seamless hex-grid texture and writes it atomically as PNG.
 func TexHexGridFile(outPath string, opts TexHexGridOptions) (TexHexGridReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return TexHexGridReport{}, fmt.Errorf("texhexgrid: output path is required")
+		return TexHexGridReport{}, fmt.Errorf("gen tex hexgrid: output path is required")
 	}
 	img, report, err := TexHexGrid(opts)
 	if err != nil {
@@ -222,11 +222,11 @@ func TexHexGridFile(outPath string, opts TexHexGridOptions) (TexHexGridReport, e
 	dir := filepath.Dir(outPath)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexHexGridReport{}, fmt.Errorf("texhexgrid: create output directory %s: %w", dir, err)
+			return TexHexGridReport{}, fmt.Errorf("gen tex hexgrid: create output directory %s: %w", dir, err)
 		}
 	}
 	if err := mediaexr.WritePNG(outPath, img); err != nil {
-		return TexHexGridReport{}, fmt.Errorf("texhexgrid: write %s: %w", outPath, err)
+		return TexHexGridReport{}, fmt.Errorf("gen tex hexgrid: write %s: %w", outPath, err)
 	}
 	report.Output = outPath
 	return report, nil
@@ -234,10 +234,10 @@ func TexHexGridFile(outPath string, opts TexHexGridOptions) (TexHexGridReport, e
 
 func thxgResolveParams(opts TexHexGridOptions) (thxgParams, error) {
 	if opts.Width < MinTexHexGridDim || opts.Width > MaxTexHexGridDim {
-		return thxgParams{}, fmt.Errorf("texhexgrid: width must be between %d and %d, got %d", MinTexHexGridDim, MaxTexHexGridDim, opts.Width)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: width must be between %d and %d, got %d", MinTexHexGridDim, MaxTexHexGridDim, opts.Width)
 	}
 	if opts.Height < MinTexHexGridDim || opts.Height > MaxTexHexGridDim {
-		return thxgParams{}, fmt.Errorf("texhexgrid: height must be between %d and %d, got %d", MinTexHexGridDim, MaxTexHexGridDim, opts.Height)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: height must be between %d and %d, got %d", MinTexHexGridDim, MaxTexHexGridDim, opts.Height)
 	}
 
 	styleRaw := opts.Style
@@ -246,14 +246,14 @@ func thxgResolveParams(opts TexHexGridOptions) (thxgParams, error) {
 	}
 	style, err := ParseTexHexGridStyle(styleRaw)
 	if err != nil {
-		return thxgParams{}, fmt.Errorf("texhexgrid: %w", err)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: %w", err)
 	}
 
 	if opts.Cols < MinTexHexGridCols || opts.Cols > MaxTexHexGridCols {
-		return thxgParams{}, fmt.Errorf("texhexgrid: cols must be between %d and %d, got %d", MinTexHexGridCols, MaxTexHexGridCols, opts.Cols)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: cols must be between %d and %d, got %d", MinTexHexGridCols, MaxTexHexGridCols, opts.Cols)
 	}
 	if opts.Rows < MinTexHexGridRows || opts.Rows > MaxTexHexGridRows {
-		return thxgParams{}, fmt.Errorf("texhexgrid: rows must be between %d and %d, got %d", MinTexHexGridRows, MaxTexHexGridRows, opts.Rows)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: rows must be between %d and %d, got %d", MinTexHexGridRows, MaxTexHexGridRows, opts.Rows)
 	}
 	// Ensure cols is even so the alternating flat-top hex columns tile seamlessly across X.
 	cols := opts.Cols
@@ -262,27 +262,27 @@ func thxgResolveParams(opts TexHexGridOptions) (thxgParams, error) {
 	}
 
 	if math.IsNaN(opts.LineWidth) || math.IsInf(opts.LineWidth, 0) || opts.LineWidth <= 0 || opts.LineWidth >= 0.5 {
-		return thxgParams{}, fmt.Errorf("texhexgrid: line-width must be in (0, 0.5), got %v", opts.LineWidth)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: line-width must be in (0, 0.5), got %v", opts.LineWidth)
 	}
 	if math.IsNaN(opts.Bevel) || math.IsInf(opts.Bevel, 0) || opts.Bevel < 0 || opts.Bevel > 0.5 {
-		return thxgParams{}, fmt.Errorf("texhexgrid: bevel must be in [0, 0.5], got %v", opts.Bevel)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: bevel must be in [0, 0.5], got %v", opts.Bevel)
 	}
 	if math.IsNaN(opts.Variation) || math.IsInf(opts.Variation, 0) || opts.Variation < 0 || opts.Variation > 1 {
-		return thxgParams{}, fmt.Errorf("texhexgrid: variation must be in [0, 1], got %v", opts.Variation)
+		return thxgParams{}, fmt.Errorf("gen tex hexgrid: variation must be in [0, 1], got %v", opts.Variation)
 	}
 
 	lineCol, cellCol := thxgDefaultColors(style)
 	if strings.TrimSpace(opts.LineColor) != "" {
 		parsed, err := thxgParseHex(opts.LineColor)
 		if err != nil {
-			return thxgParams{}, fmt.Errorf("texhexgrid: line-color: %w", err)
+			return thxgParams{}, fmt.Errorf("gen tex hexgrid: line-color: %w", err)
 		}
 		lineCol = parsed
 	}
 	if strings.TrimSpace(opts.CellColor) != "" {
 		parsed, err := thxgParseHex(opts.CellColor)
 		if err != nil {
-			return thxgParams{}, fmt.Errorf("texhexgrid: cell-color: %w", err)
+			return thxgParams{}, fmt.Errorf("gen tex hexgrid: cell-color: %w", err)
 		}
 		cellCol = parsed
 	}

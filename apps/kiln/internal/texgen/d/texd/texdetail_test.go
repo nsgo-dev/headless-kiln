@@ -37,7 +37,7 @@ func TestTexDetailCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texdetail",
 		"-in", inPath,
-		"-out", overlayOut,
+		"-o", overlayOut,
 		"-mode", "overlay",
 		"-radius", "3",
 		"-strength", "1.2",
@@ -79,7 +79,7 @@ func TestTexDetailCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texdetail",
 		"-in", normIn,
-		"-out", normOut,
+		"-o", normOut,
 		"-mode", "normal",
 		"-radius", "2",
 		"-strength", "1",
@@ -107,13 +107,13 @@ func TestTexDetailCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texdetail"},
 		{"texdetail", "-in", inPath},
-		{"texdetail", "-out", outPath},
-		{"texdetail", "-in", inPath, "-out", outPath, "extra"},
-		{"texdetail", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texdetail", "-in", inPath, "-out", outPath, "-radius", "0"},
-		{"texdetail", "-in", inPath, "-out", outPath, "-radius", "-1"},
-		{"texdetail", "-in", inPath, "-out", outPath, "-strength", "0"},
-		{"texdetail", "-in", inPath, "-out", outPath, "-strength", "-0.5"},
+		{"texdetail", "-o", outPath},
+		{"texdetail", "-in", inPath, "-o", outPath, "extra"},
+		{"texdetail", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texdetail", "-in", inPath, "-o", outPath, "-radius", "0"},
+		{"texdetail", "-in", inPath, "-o", outPath, "-radius", "-1"},
+		{"texdetail", "-in", inPath, "-o", outPath, "-strength", "0"},
+		{"texdetail", "-in", inPath, "-o", outPath, "-strength", "-0.5"},
 	}
 
 	for _, args := range cases {
@@ -128,7 +128,7 @@ func TestTexDetailCLIUsageErrors(t *testing.T) {
 	if code := Run([]string{
 		"texdetail",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)

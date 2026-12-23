@@ -101,11 +101,11 @@ func mhgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhangardoor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hangardoor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhangardoor needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hangardoor needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -167,32 +167,32 @@ func mhgdNormalizeOptions(opts mhgdOptions) (mhgdOptions, error) {
 		style = mhgdDefaultStyle
 	}
 	if !mhgdValidStyle(style) {
-		return mhgdOptions{}, fmt.Errorf("meshhangardoor: unsupported style %q", opts.Style)
+		return mhgdOptions{}, fmt.Errorf("gen mesh hangardoor: unsupported style %q", opts.Style)
 	}
 	w := opts.Width
 	if w == 0 {
 		w = mhgdDefaultWidth
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < mhgdMinWidth || w > mhgdMaxWidth {
-		return mhgdOptions{}, fmt.Errorf("meshhangardoor: width must be in [%.1f, %.1f], got %v", mhgdMinWidth, mhgdMaxWidth, w)
+		return mhgdOptions{}, fmt.Errorf("gen mesh hangardoor: width must be in [%.1f, %.1f], got %v", mhgdMinWidth, mhgdMaxWidth, w)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = mhgdDefaultHeight
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < mhgdMinHeight || h > mhgdMaxHeight {
-		return mhgdOptions{}, fmt.Errorf("meshhangardoor: height must be in [%.1f, %.1f], got %v", mhgdMinHeight, mhgdMaxHeight, h)
+		return mhgdOptions{}, fmt.Errorf("gen mesh hangardoor: height must be in [%.1f, %.1f], got %v", mhgdMinHeight, mhgdMaxHeight, h)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = mhgdDefaultDepth
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < mhgdMinDepth || d > mhgdMaxDepth {
-		return mhgdOptions{}, fmt.Errorf("meshhangardoor: depth must be in [%.1f, %.1f], got %v", mhgdMinDepth, mhgdMaxDepth, d)
+		return mhgdOptions{}, fmt.Errorf("gen mesh hangardoor: depth must be in [%.1f, %.1f], got %v", mhgdMinDepth, mhgdMaxDepth, d)
 	}
 	o := opts.Open
 	if math.IsNaN(o) || math.IsInf(o, 0) || o < 0 || o > 1 {
-		return mhgdOptions{}, fmt.Errorf("meshhangardoor: open must be in [0, 1], got %v", o)
+		return mhgdOptions{}, fmt.Errorf("gen mesh hangardoor: open must be in [0, 1], got %v", o)
 	}
 	return mhgdOptions{
 		Style:   style,
@@ -367,7 +367,7 @@ func mhgdBuildScene(opts mhgdOptions) (*scenemodel.Built, mhgdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hangar_door")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhgdReport{}, fmt.Errorf("meshhangardoor: build scene graph: %w", err)
+		return nil, mhgdReport{}, fmt.Errorf("gen mesh hangardoor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func mhgdBuildScene(opts mhgdOptions) (*scenemodel.Built, mhgdReport, error) {
 
 func mhgdWriteGLB(outPath string, opts mhgdOptions) (mhgdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhgdReport{}, errors.New("meshhangardoor: output path is required")
+		return mhgdReport{}, errors.New("gen mesh hangardoor: output path is required")
 	}
 
 	built, rep, err := mhgdBuildScene(opts)
@@ -446,14 +446,14 @@ func mhgdWriteGLB(outPath string, opts mhgdOptions) (mhgdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhgdReport{}, fmt.Errorf("meshhangardoor: export glb: %w", err)
+		return mhgdReport{}, fmt.Errorf("gen mesh hangardoor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhgdReport{}, fmt.Errorf("meshhangardoor: mkdir: %w", err)
+		return mhgdReport{}, fmt.Errorf("gen mesh hangardoor: mkdir: %w", err)
 	}
 	if err := mhgdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhgdReport{}, fmt.Errorf("meshhangardoor: write %s: %w", outPath, err)
+		return mhgdReport{}, fmt.Errorf("gen mesh hangardoor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

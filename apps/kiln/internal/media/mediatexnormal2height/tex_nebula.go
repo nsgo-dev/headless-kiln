@@ -100,7 +100,7 @@ func ParseTexNebulaPreset(raw string) (string, error) {
 		TexNebulaPresetEmerald:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texnebula preset %q (want %s)", raw, strings.Join(ListTexNebulaPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex nebula preset %q (want %s)", raw, strings.Join(ListTexNebulaPresets(), ", "))
 	}
 }
 

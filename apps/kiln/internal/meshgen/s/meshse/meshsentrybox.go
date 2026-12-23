@@ -108,11 +108,11 @@ func msnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsentrybox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sentrybox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsentrybox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sentrybox needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1399,7 +1399,7 @@ func msnbBuild(opts msnbOptions) (*scenemodel.Built, msnbReport, error) {
 		style = msnbDefaultStyle
 	}
 	if !msnbValidStyle(style) {
-		return nil, msnbReport{}, fmt.Errorf("meshsentrybox: invalid style %q", style)
+		return nil, msnbReport{}, fmt.Errorf("gen mesh sentrybox: invalid style %q", style)
 	}
 
 	defW, defD, defH := msnbDefaultDims(style)
@@ -1414,7 +1414,7 @@ func msnbBuild(opts msnbOptions) (*scenemodel.Built, msnbReport, error) {
 		h = defH
 	}
 	if w < msnbMinDim || w > msnbMaxDim || d < msnbMinDim || d > msnbMaxDim || h < msnbMinDim || h > msnbMaxDim {
-		return nil, msnbReport{}, fmt.Errorf("meshsentrybox: dimensions must be in [%v, %v]", msnbMinDim, msnbMaxDim)
+		return nil, msnbReport{}, fmt.Errorf("gen mesh sentrybox: dimensions must be in [%v, %v]", msnbMinDim, msnbMaxDim)
 	}
 
 	rng := msnbNewRNG(opts.Seed)
@@ -1490,7 +1490,7 @@ func msnbBuild(opts msnbOptions) (*scenemodel.Built, msnbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sentrybox")
 	if err := root.AddChild(node); err != nil {
-		return nil, msnbReport{}, fmt.Errorf("meshsentrybox: build scene graph: %w", err)
+		return nil, msnbReport{}, fmt.Errorf("gen mesh sentrybox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1573,7 +1573,7 @@ func msnbCleanVec3(v [3]float64) [3]float64 {
 
 func msnbWriteGLB(outPath string, opts msnbOptions) (msnbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msnbReport{}, errors.New("meshsentrybox: output path is required")
+		return msnbReport{}, errors.New("gen mesh sentrybox: output path is required")
 	}
 
 	built, rep, err := msnbBuild(opts)
@@ -1583,14 +1583,14 @@ func msnbWriteGLB(outPath string, opts msnbOptions) (msnbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msnbReport{}, fmt.Errorf("meshsentrybox: export glb: %w", err)
+		return msnbReport{}, fmt.Errorf("gen mesh sentrybox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msnbReport{}, fmt.Errorf("meshsentrybox: mkdir: %w", err)
+		return msnbReport{}, fmt.Errorf("gen mesh sentrybox: mkdir: %w", err)
 	}
 	if err := msnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msnbReport{}, fmt.Errorf("meshsentrybox: write %s: %w", outPath, err)
+		return msnbReport{}, fmt.Errorf("gen mesh sentrybox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

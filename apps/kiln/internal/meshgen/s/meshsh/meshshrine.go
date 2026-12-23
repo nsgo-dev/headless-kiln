@@ -57,11 +57,11 @@ func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshrine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shrine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshrine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh shrine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

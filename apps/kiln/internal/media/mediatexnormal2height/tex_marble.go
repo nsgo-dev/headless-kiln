@@ -70,7 +70,7 @@ func ParseTexMarblePattern(raw string) (TexMarblePattern, error) {
 	case TexMarblePatternVeined, TexMarblePatternGranite, TexMarblePatternTravertine, TexMarblePatternTerrazzo:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmarble pattern %q (want %s)", raw, strings.Join(ListTexMarblePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex marble pattern %q (want %s)", raw, strings.Join(ListTexMarblePatterns(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexMarblePreset(raw string) (TexMarblePreset, error) {
 		TexMarblePresetTerrazzoCream:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmarble preset %q (want %s)", raw, strings.Join(ListTexMarblePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex marble preset %q (want %s)", raw, strings.Join(ListTexMarblePresets(), ", "))
 	}
 }
 

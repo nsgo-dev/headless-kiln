@@ -27,10 +27,10 @@ func TestMeshLockerAllPresets(t *testing.T) {
 				"-open-bay", "2",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshlocker %s exit %d: stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh locker %s exit %d: stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
 			}
 
 			var doc mlckrResult
@@ -79,7 +79,7 @@ func TestMeshLockerFlagsAndDeterminism(t *testing.T) {
 			"-bench=true",
 			"-color", "red",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -105,14 +105,14 @@ func TestMeshLockerFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(dataA, dataB) {
-		t.Fatalf("meshlocker output is not deterministic across identical runs")
+		t.Fatalf("gen mesh locker output is not deterministic across identical runs")
 	}
 
 	// Verify all valid color options produce valid meshes.
 	for _, col := range []string{"blue", "gray", "red", "green", "olive", "rusted"} {
 		outCol := filepath.Join(dir, "col_"+col+".glb")
 		var out, errBuf bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "locker", "-color", col, "-bays", "2", "-out", outCol}, nil, &out, &errBuf); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "locker", "-color", col, "-bays", "2", "-o", outCol}, nil, &out, &errBuf); code != ExitOK {
 			t.Fatalf("color %s failed (exit %d): %s", col, code, errBuf.String())
 		}
 	}
@@ -155,16 +155,16 @@ func TestMeshLockerUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "locker"},
-		{"gen", "mesh", "locker", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "locker", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "locker", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "locker", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "locker", "-bays", "1", "-out", outPath},
-		{"gen", "mesh", "locker", "-bays", "7", "-out", outPath},
-		{"gen", "mesh", "locker", "-open-bay", "-1", "-out", outPath},
-		{"gen", "mesh", "locker", "-open-bay", "7", "-out", outPath},
-		{"gen", "mesh", "locker", "-bays", "3", "-open-bay", "4", "-out", outPath},
-		{"gen", "mesh", "locker", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "locker", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "locker", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "locker", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "locker", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "locker", "-bays", "1", "-o", outPath},
+		{"gen", "mesh", "locker", "-bays", "7", "-o", outPath},
+		{"gen", "mesh", "locker", "-open-bay", "-1", "-o", outPath},
+		{"gen", "mesh", "locker", "-open-bay", "7", "-o", outPath},
+		{"gen", "mesh", "locker", "-bays", "3", "-open-bay", "4", "-o", outPath},
+		{"gen", "mesh", "locker", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -78,7 +78,7 @@ func mspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mspsDefaultPreset, "speaker stack `preset`: guitar, festival, reggae, studio, wedge, or boombox")
 	fs.Float64Var(&scale, "scale", mspsDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&cabs, "cabs", mspsDefaultCabs, "number of stacked speaker `cabinets` or units (1..4)")
@@ -90,11 +90,11 @@ func mspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspeakerstack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh speakerstack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspeakerstack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh speakerstack needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -336,7 +336,7 @@ func mspsBuild(opts mspsOptions) (*scenemodel.Built, mspsResult, error) {
 	case "boombox":
 		mspsBuildBoombox(opts, rng, b)
 	default:
-		return nil, mspsResult{}, fmt.Errorf("meshspeakerstack: unsupported preset %q", opts.preset)
+		return nil, mspsResult{}, fmt.Errorf("gen mesh speakerstack: unsupported preset %q", opts.preset)
 	}
 
 	// Scale uniformly and ground lowest vertex cleanly on Y = 0.
@@ -395,7 +395,7 @@ func mspsBuild(opts mspsOptions) (*scenemodel.Built, mspsResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("speakerstack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspsResult{}, fmt.Errorf("meshspeakerstack: build scene graph: %w", err)
+		return nil, mspsResult{}, fmt.Errorf("gen mesh speakerstack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -463,7 +463,7 @@ func mspsBuild(opts mspsOptions) (*scenemodel.Built, mspsResult, error) {
 
 func mspsWriteGLB(outPath string, opts mspsOptions) (mspsResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspsResult{}, errors.New("meshspeakerstack: output path is required")
+		return mspsResult{}, errors.New("gen mesh speakerstack: output path is required")
 	}
 
 	built, rep, err := mspsBuild(opts)
@@ -473,14 +473,14 @@ func mspsWriteGLB(outPath string, opts mspsOptions) (mspsResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspsResult{}, fmt.Errorf("meshspeakerstack: export glb: %w", err)
+		return mspsResult{}, fmt.Errorf("gen mesh speakerstack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspsResult{}, fmt.Errorf("meshspeakerstack: mkdir: %w", err)
+		return mspsResult{}, fmt.Errorf("gen mesh speakerstack: mkdir: %w", err)
 	}
 	if err := mspsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspsResult{}, fmt.Errorf("meshspeakerstack: write %s: %w", outPath, err)
+		return mspsResult{}, fmt.Errorf("gen mesh speakerstack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

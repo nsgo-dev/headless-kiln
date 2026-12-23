@@ -189,9 +189,9 @@ func TestMeshMineCLIOperations(t *testing.T) {
 		"-chain=true",
 		"-seed", "7",
 		"-json",
-		"-out", outNaval,
+		"-o", outNaval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmine naval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mine naval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mminResult
@@ -225,9 +225,9 @@ func TestMeshMineCLIOperations(t *testing.T) {
 		"-preset", "space",
 		"-horns", "8",
 		"-armed=false",
-		"-out", outSpace,
+		"-o", outSpace,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmine space exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mine space exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpace) || !strings.Contains(stdout.String(), "preset=space") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -240,13 +240,13 @@ func TestMeshMineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mine"},
-		{"gen", "mesh", "mine", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "mine", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "mine", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "mine", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "mine", "-horns", "5", "-out", outPath},
-		{"gen", "mesh", "mine", "-horns", "19", "-out", outPath},
-		{"gen", "mesh", "mine", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "mine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mine", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "mine", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "mine", "-horns", "5", "-o", outPath},
+		{"gen", "mesh", "mine", "-horns", "19", "-o", outPath},
+		{"gen", "mesh", "mine", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

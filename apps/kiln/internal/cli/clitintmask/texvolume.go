@@ -120,7 +120,7 @@ func defineTexVolume(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texvolume takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex volume takes no positional arguments, got %d", len(args))
 		}
 		if !slices.Contains(texvolumeTypes, kind) {
 			return clicore.Usagef("-type must be one of %s, got %q", strings.Join(texvolumeTypes, ", "), kind)

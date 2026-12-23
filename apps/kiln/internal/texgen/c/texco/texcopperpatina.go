@@ -118,7 +118,7 @@ func tcprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "roof", "copper patina surface `style` ("+strings.Join(tcprpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcprpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcprpMinSize, tcprpMaxSize))
 	fs.IntVar(&repeat, "repeat", tcprpDefaultRepeat, fmt.Sprintf("panel, plate, or casting pattern `repeats` per tile (%d..%d)", tcprpMinRepeat, tcprpMaxRepeat))
@@ -129,11 +129,11 @@ func tcprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcopperpatina takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex copperpatina takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcopperpatina requires -out <prefix>")
+			return clikit.Usagef("gen tex copperpatina requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

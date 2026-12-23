@@ -105,23 +105,23 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	switch style {
 	case "drapes", "tieback", "stage", "blinds", "sheer":
 	default:
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: unsupported style %q (want drapes, tieback, stage, blinds, or sheer)", opts.Style)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: unsupported style %q (want drapes, tieback, stage, blinds, or sheer)", opts.Style)
 	}
 
 	if !mctnIsFinite(opts.Width) || opts.Width <= 0 {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: width must be finite and > 0, got %v", opts.Width)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mctnIsFinite(opts.Height) || opts.Height <= 0 {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: height must be finite and > 0, got %v", opts.Height)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mctnIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: open must be in [0, 1], got %v", opts.Open)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: open must be in [0, 1], got %v", opts.Open)
 	}
 	if opts.Folds < mctnMinFolds || opts.Folds > mctnMaxFolds {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: folds must be in [%d, %d], got %d", mctnMinFolds, mctnMaxFolds, opts.Folds)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: folds must be in [%d, %d], got %d", mctnMinFolds, mctnMaxFolds, opts.Folds)
 	}
 	if !mctnIsFinite(opts.Wind) || opts.Wind < 0 || opts.Wind > 1 {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: wind must be in [0, 1], got %v", opts.Wind)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: wind must be in [0, 1], got %v", opts.Wind)
 	}
 
 	clothHex := strings.TrimSpace(opts.ClothColor)
@@ -130,7 +130,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	clothColor, err := mctnParseHexRGBLinear(clothHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: cloth-color: %w", err)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: cloth-color: %w", err)
 	}
 
 	rodHex := strings.TrimSpace(opts.RodColor)
@@ -139,7 +139,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	rodColor, err := mctnParseHexRGBLinear(rodHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: rod-color: %w", err)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: rod-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -148,7 +148,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	trimColor, err := mctnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("meshcurtain: trim-color: %w", err)
+		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: trim-color: %w", err)
 	}
 
 	return mctnNormalizedOpts{
@@ -241,7 +241,7 @@ func BuildMeshCurtain(opts MeshCurtainOptions) (*scenemodel.Built, MeshCurtainRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("curtain")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCurtainReport{}, fmt.Errorf("meshcurtain: build scene graph: %w", err)
+		return nil, MeshCurtainReport{}, fmt.Errorf("gen mesh curtain: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -277,7 +277,7 @@ func BuildMeshCurtain(opts MeshCurtainOptions) (*scenemodel.Built, MeshCurtainRe
 // WriteMeshCurtainGLB generates a procedural curtain mesh and writes it atomically to outPath.
 func WriteMeshCurtainGLB(outPath string, opts MeshCurtainOptions) (MeshCurtainReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCurtainReport{}, errors.New("meshcurtain: output path is required")
+		return MeshCurtainReport{}, errors.New("gen mesh curtain: output path is required")
 	}
 
 	built, rep, err := BuildMeshCurtain(opts)
@@ -287,14 +287,14 @@ func WriteMeshCurtainGLB(outPath string, opts MeshCurtainOptions) (MeshCurtainRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCurtainReport{}, fmt.Errorf("meshcurtain: export glb: %w", err)
+		return MeshCurtainReport{}, fmt.Errorf("gen mesh curtain: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCurtainReport{}, fmt.Errorf("meshcurtain: mkdir: %w", err)
+		return MeshCurtainReport{}, fmt.Errorf("gen mesh curtain: mkdir: %w", err)
 	}
 	if err := mctnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCurtainReport{}, fmt.Errorf("meshcurtain: write %s: %w", outPath, err)
+		return MeshCurtainReport{}, fmt.Errorf("gen mesh curtain: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

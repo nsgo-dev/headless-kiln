@@ -98,7 +98,7 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "wedge", "acoustic panel `style` ("+strings.Join(tacstStyles, ", ")+")")
 	fs.IntVar(&size, "size", tacstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tacstMinSize, tacstMaxSize))
 	fs.IntVar(&repeat, "repeat", tacstDefaultRepeat, fmt.Sprintf("panel tile `repeats` per axis (%d..%d)", tacstMinRepeat, tacstMaxRepeat))
@@ -109,11 +109,11 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texacoustic takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex acoustic takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texacoustic requires -out <prefix>")
+			return clikit.Usagef("gen tex acoustic requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

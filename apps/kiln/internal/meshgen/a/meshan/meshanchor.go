@@ -78,7 +78,7 @@ func mancDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mancDefaultPreset, "anchor `preset`: admiralty, stockless, grapnel, shipwreck, monument, or danforth")
 	fs.Float64Var(&scale, "scale", mancDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&chain, "chain", mancDefaultChain, "include heavy forged iron anchor chain draped at base")
@@ -89,11 +89,11 @@ func mancDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshanchor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh anchor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshanchor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh anchor needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1310,17 +1310,17 @@ func mancSRGBToLinear(c float64) float64 {
 
 func mancBuild(opts mancOptions) (*scenemodel.Built, mancReport, error) {
 	if !mancValidPreset(opts.Preset) {
-		return nil, mancReport{}, fmt.Errorf("meshanchor: unknown preset %q", opts.Preset)
+		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: unknown preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mancReport{}, fmt.Errorf("meshanchor: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	finish := opts.Finish
 	if finish == "" {
 		finish = mancDefaultFinishForPreset(opts.Preset)
 	}
 	if !mancValidFinish(finish) {
-		return nil, mancReport{}, fmt.Errorf("meshanchor: unknown finish %q", finish)
+		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: unknown finish %q", finish)
 	}
 
 	mats := mancNewMaterials()
@@ -1453,7 +1453,7 @@ func mancBuild(opts mancOptions) (*scenemodel.Built, mancReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("anchor")
 	if err := root.AddChild(node); err != nil {
-		return nil, mancReport{}, fmt.Errorf("meshanchor: build scene graph: %w", err)
+		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1521,7 +1521,7 @@ func mancBuild(opts mancOptions) (*scenemodel.Built, mancReport, error) {
 
 func mancWriteGLB(outPath string, opts mancOptions) (mancReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mancReport{}, errors.New("meshanchor: output path is required")
+		return mancReport{}, errors.New("gen mesh anchor: output path is required")
 	}
 
 	built, rep, err := mancBuild(opts)
@@ -1531,14 +1531,14 @@ func mancWriteGLB(outPath string, opts mancOptions) (mancReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mancReport{}, fmt.Errorf("meshanchor: export glb: %w", err)
+		return mancReport{}, fmt.Errorf("gen mesh anchor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mancReport{}, fmt.Errorf("meshanchor: mkdir: %w", err)
+		return mancReport{}, fmt.Errorf("gen mesh anchor: mkdir: %w", err)
 	}
 	if err := mancWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mancReport{}, fmt.Errorf("meshanchor: write %s: %w", outPath, err)
+		return mancReport{}, fmt.Errorf("gen mesh anchor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

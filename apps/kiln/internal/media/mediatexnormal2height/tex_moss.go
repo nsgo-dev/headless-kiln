@@ -70,7 +70,7 @@ func ParseTexMossStyle(raw string) (TexMossStyle, error) {
 	case TexMossStyleCushion, TexMossStyleLichen, TexMossStyleClover, TexMossStyleSwamp, TexMossStyleRuin:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texmoss style %q (want %s)", raw, strings.Join(ListTexMossStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex moss style %q (want %s)", raw, strings.Join(ListTexMossStyles(), ", "))
 	}
 }
 
@@ -91,7 +91,7 @@ func ParseTexMossMode(raw string) (TexMossMode, error) {
 	case TexMossModeAlbedo, TexMossModeHeight, TexMossModeRoughness, TexMossModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmoss mode %q (want %s)", raw, strings.Join(ListTexMossModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex moss mode %q (want %s)", raw, strings.Join(ListTexMossModes(), ", "))
 	}
 }
 

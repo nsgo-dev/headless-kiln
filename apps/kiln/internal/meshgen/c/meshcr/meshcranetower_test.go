@@ -36,7 +36,7 @@ func TestMeshCraneTowerStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -144,7 +144,7 @@ func TestMeshCraneTowerDeterminismAndVariations(t *testing.T) {
 			"-trolley", "0.75",
 			"-material", "red",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("hammerhead run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -231,19 +231,19 @@ func TestMeshCraneTowerUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cranetower"},
-		{"gen", "mesh", "cranetower", "extra.glb", "-out", out},
-		{"gen", "mesh", "cranetower", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "cranetower", "-material", "neon", "-out", out},
-		{"gen", "mesh", "cranetower", "-height", "4", "-out", out},
-		{"gen", "mesh", "cranetower", "-height", "200", "-out", out},
-		{"gen", "mesh", "cranetower", "-jib", "5", "-out", out},
-		{"gen", "mesh", "cranetower", "-jib", "150", "-out", out},
-		{"gen", "mesh", "cranetower", "-width", "0.5", "-out", out},
-		{"gen", "mesh", "cranetower", "-width", "80", "-out", out},
-		{"gen", "mesh", "cranetower", "-yaw", "-200", "-out", out},
-		{"gen", "mesh", "cranetower", "-yaw", "200", "-out", out},
-		{"gen", "mesh", "cranetower", "-trolley", "-0.1", "-out", out},
-		{"gen", "mesh", "cranetower", "-trolley", "1.2", "-out", out},
+		{"gen", "mesh", "cranetower", "extra.glb", "-o", out},
+		{"gen", "mesh", "cranetower", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "cranetower", "-material", "neon", "-o", out},
+		{"gen", "mesh", "cranetower", "-height", "4", "-o", out},
+		{"gen", "mesh", "cranetower", "-height", "200", "-o", out},
+		{"gen", "mesh", "cranetower", "-jib", "5", "-o", out},
+		{"gen", "mesh", "cranetower", "-jib", "150", "-o", out},
+		{"gen", "mesh", "cranetower", "-width", "0.5", "-o", out},
+		{"gen", "mesh", "cranetower", "-width", "80", "-o", out},
+		{"gen", "mesh", "cranetower", "-yaw", "-200", "-o", out},
+		{"gen", "mesh", "cranetower", "-yaw", "200", "-o", out},
+		{"gen", "mesh", "cranetower", "-trolley", "-0.1", "-o", out},
+		{"gen", "mesh", "cranetower", "-trolley", "1.2", "-o", out},
 	}
 
 	for _, args := range cases {

@@ -885,9 +885,9 @@ kiln audiobake -sound song.wav -beatmap out/song.osu.txt -format osu
 `kiln enginesound` synthesizes a vehicle's engine as a set of seamless loops at RPM steps, as the engine designers of FMOD and Wwise and REV-style loop sets do, so a game crossfades them by RPM instead of pitching one recording across the whole range.
 
 ```sh
-kiln enginesound -preset v8 -steps 8 -load both -out audio/engine
-kiln enginesound -preset motorbike -idle-rpm 1400 -max-rpm 10500 -seed 3 -out audio/bike
-kiln enginesound -preset inline4 -cylinders 6 -name inline6 -loop-ms 3000 -json -out audio/inline6
+kiln enginesound -preset v8 -steps 8 -load both -o audio/engine
+kiln enginesound -preset motorbike -idle-rpm 1400 -max-rpm 10500 -seed 3 -o audio/bike
+kiln enginesound -preset inline4 -cylinders 6 -name inline6 -loop-ms 3000 -json -o audio/inline6
 ```
 
 - The presets are `inline4`, `v8` (cross-plane, firing 1-8-4-3-6-5-7-2), `motorbike` (a 90-degree V-twin firing at 0 and 270 degrees), `electric` (a four-pole-pair motor with gear whine) and `prop-plane` (a nine-cylinder radial turning a three-blade propeller at half speed). `-cylinders` sets the count, the pole pairs for `electric`, and fires a count other than the preset's evenly. `-idle-rpm` and `-max-rpm` override the range.
@@ -1153,7 +1153,7 @@ kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impac
 A scene spot light's `projector` names an sRGB cookie texture it projects across its cone, so window light, blinds and real fixture photometry reach `kiln render` on `cpu` and `gpu` as they reach NSGo Game. `kiln gen tex cookie` and `kiln texies` write that texture and, given `-scene` and `-light`, set it on the spot light of that id in place:
 
 ```sh
-kiln gen tex cookie -preset blinds -out textures/blinds.png -scene room.scene.yaml -light window_spot
+kiln gen tex cookie -preset blinds -o textures/blinds.png -scene room.scene.yaml -light window_spot
 kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.scene.yaml -light downlight
 ```
 

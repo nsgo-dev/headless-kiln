@@ -130,7 +130,7 @@ func mdckParseStyle(s MeshDockStyle) (MeshDockStyle, error) {
 	case MeshDockStylePier, MeshDockStyleJetty, MeshDockStyleTDock, MeshDockStylePontoon, MeshDockStyleQuay:
 		return raw, nil
 	default:
-		return "", fmt.Errorf("meshdock: unsupported style %q (want pier, jetty, tdock, pontoon, or quay)", s)
+		return "", fmt.Errorf("gen mesh dock: unsupported style %q (want pier, jetty, tdock, pontoon, or quay)", s)
 	}
 }
 
@@ -141,11 +141,11 @@ func mdckParseColor(s, fallback, label string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshdock: %s %q must be #RRGGBB", label, s)
+		return [3]float32{}, fmt.Errorf("gen mesh dock: %s %q must be #RRGGBB", label, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshdock: invalid %s %q", label, s)
+		return [3]float32{}, fmt.Errorf("gen mesh dock: invalid %s %q", label, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -163,13 +163,13 @@ func mdckNormalizeOptions(opts MeshDockOptions) (mdckNormalizedOpts, error) {
 		return mdckNormalizedOpts{}, err
 	}
 	if !mdckIsFinite(opts.Length) || opts.Length < mdckMinLength || opts.Length > mdckMaxLength {
-		return mdckNormalizedOpts{}, fmt.Errorf("meshdock: length must be in [%g, %g], got %v", mdckMinLength, mdckMaxLength, opts.Length)
+		return mdckNormalizedOpts{}, fmt.Errorf("gen mesh dock: length must be in [%g, %g], got %v", mdckMinLength, mdckMaxLength, opts.Length)
 	}
 	if !mdckIsFinite(opts.Width) || opts.Width < mdckMinWidth || opts.Width > mdckMaxWidth {
-		return mdckNormalizedOpts{}, fmt.Errorf("meshdock: width must be in [%g, %g], got %v", mdckMinWidth, mdckMaxWidth, opts.Width)
+		return mdckNormalizedOpts{}, fmt.Errorf("gen mesh dock: width must be in [%g, %g], got %v", mdckMinWidth, mdckMaxWidth, opts.Width)
 	}
 	if !mdckIsFinite(opts.DeckHeight) || opts.DeckHeight < mdckMinDeckHeight || opts.DeckHeight > mdckMaxDeckHeight {
-		return mdckNormalizedOpts{}, fmt.Errorf("meshdock: deck-height must be in [%g, %g], got %v", mdckMinDeckHeight, mdckMaxDeckHeight, opts.DeckHeight)
+		return mdckNormalizedOpts{}, fmt.Errorf("gen mesh dock: deck-height must be in [%g, %g], got %v", mdckMinDeckHeight, mdckMaxDeckHeight, opts.DeckHeight)
 	}
 	woodLin, err := mdckParseColor(opts.WoodColor, mdckDefaultWoodColor, "wood-color")
 	if err != nil {
@@ -1454,7 +1454,7 @@ func BuildMeshDock(opts MeshDockOptions) (*scenemodel.Built, MeshDockReport, err
 func WriteMeshDockGLB(outPath string, opts MeshDockOptions) (MeshDockReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshDockReport{}, fmt.Errorf("meshdock: output path is empty")
+		return MeshDockReport{}, fmt.Errorf("gen mesh dock: output path is empty")
 	}
 	built, report, err := BuildMeshDock(opts)
 	if err != nil {
@@ -1462,7 +1462,7 @@ func WriteMeshDockGLB(outPath string, opts MeshDockOptions) (MeshDockReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDockReport{}, fmt.Errorf("meshdock: export GLB: %w", err)
+		return MeshDockReport{}, fmt.Errorf("gen mesh dock: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshDockReport{}, err

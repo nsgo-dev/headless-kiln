@@ -29,7 +29,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCell,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshantenna cell exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh antenna cell exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mantResult
@@ -65,7 +65,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outYagi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshantenna yagi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh antenna yagi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outYagi) ||
 		!strings.Contains(stdout.String(), "style=yagi") ||
@@ -80,7 +80,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "mesh", "antenna", "-style", st, "-o", outP}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshantenna %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh antenna %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if _, err := os.Stat(outP); err != nil {
 			t.Fatalf("expected %s glb: %v", st, err)

@@ -36,9 +36,9 @@ func TestMeshHayBalePresetsAndMeshValidity(t *testing.T) {
 				"gen", "mesh", "haybale",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshhaybale %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh haybale %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhybResult
@@ -98,9 +98,9 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 		"-finish", "weathered",
 		"-seed", "42",
 		"-json",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhaybale custom exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh haybale custom exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhybResult
@@ -127,7 +127,7 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 			"gen", "mesh", "haybale",
 			"-preset", "rectangular",
 			"-finish", fin,
-			"-out", outFin,
+			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit %d stderr=%s", fin, code, stderr.String())
 		}
@@ -155,8 +155,8 @@ func TestMeshHayBaleDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outA}
-	argsB := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -187,14 +187,14 @@ func TestMeshHayBaleCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "haybale"},
-		{"gen", "mesh", "haybale", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "haybale", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "haybale", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "haybale", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "haybale", "-scale", "101", "-out", outPath},
-		{"gen", "mesh", "haybale", "-count", "0", "-out", outPath},
-		{"gen", "mesh", "haybale", "-count", "10", "-out", outPath},
-		{"gen", "mesh", "haybale", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "haybale", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "haybale", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "haybale", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "haybale", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "haybale", "-scale", "101", "-o", outPath},
+		{"gen", "mesh", "haybale", "-count", "0", "-o", outPath},
+		{"gen", "mesh", "haybale", "-count", "10", "-o", outPath},
+		{"gen", "mesh", "haybale", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

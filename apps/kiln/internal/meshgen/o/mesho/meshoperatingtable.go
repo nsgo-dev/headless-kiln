@@ -80,7 +80,7 @@ func moptTblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", moptDefaultPreset, "table `preset`: modern, vintage, dental, cyber, field, or abandoned")
 	fs.Float64Var(&scale, "scale", moptDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lamp, "lamp", moptDefaultLamp, "include articulated overhead surgical shadowless lamp")
@@ -92,11 +92,11 @@ func moptTblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshoperatingtable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh operatingtable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshoperatingtable needs -out <output.glb>")
+			return clikit.Usagef("gen mesh operatingtable needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -136,13 +136,13 @@ func moptTblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshoperatingtable: export glb: %w", err)
+			return fmt.Errorf("gen mesh operatingtable: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshoperatingtable: mkdir: %w", err)
+			return fmt.Errorf("gen mesh operatingtable: mkdir: %w", err)
 		}
 		if err := moptWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshoperatingtable: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh operatingtable: write %s: %w", outPath, err)
 		}
 
 		doc.Result = clikit.Result{Version: clikit.JSONVersion, Command: "meshoperatingtable"}
@@ -1189,7 +1189,7 @@ func moptBuild(opts moptOptions) (*scenemodel.Built, moptTblResult, error) {
 	case "abandoned":
 		b.buildAbandoned(opts)
 	default:
-		return nil, moptTblResult{}, fmt.Errorf("meshoperatingtable: unsupported preset %q", opts.preset)
+		return nil, moptTblResult{}, fmt.Errorf("gen mesh operatingtable: unsupported preset %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground strictly on y = 0.
@@ -1309,7 +1309,7 @@ func moptBuild(opts moptOptions) (*scenemodel.Built, moptTblResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("operating_table")
 	if err := root.AddChild(node); err != nil {
-		return nil, moptTblResult{}, fmt.Errorf("meshoperatingtable: build scene graph: %w", err)
+		return nil, moptTblResult{}, fmt.Errorf("gen mesh operatingtable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

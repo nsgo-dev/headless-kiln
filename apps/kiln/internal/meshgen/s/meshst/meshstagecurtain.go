@@ -109,11 +109,11 @@ func mstgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstagecurtain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stagecurtain takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstagecurtain needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stagecurtain needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -400,38 +400,38 @@ func mstgcBuild(opts mstgcOptions) (*scenemodel.Built, mstgcReport, error) {
 		style = mstgcDefaultStyle
 	}
 	if !mstgcValidStyle(style) {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: unsupported style %q", opts.Style)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: unsupported style %q", opts.Style)
 	}
 	width := opts.Width
 	if width == 0 {
 		width = mstgcDefaultWidth
 	}
 	if !mstgcFiniteInRange(width, mstgcMinWidth, mstgcMaxWidth) {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: invalid width %v", opts.Width)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: invalid width %v", opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = mstgcDefaultDepth
 	}
 	if !mstgcFiniteInRange(depth, mstgcMinDepth, mstgcMaxDepth) {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: invalid depth %v", opts.Depth)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: invalid depth %v", opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = mstgcDefaultHeight
 	}
 	if !mstgcFiniteInRange(height, mstgcMinHeight, mstgcMaxHeight) {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: invalid height %v", opts.Height)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: invalid height %v", opts.Height)
 	}
 	if !mstgcFiniteInRange(opts.Open, 0.0, 1.0) {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: invalid open %v", opts.Open)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: invalid open %v", opts.Open)
 	}
 	pleats := opts.Pleats
 	if pleats == 0 {
 		pleats = mstgcDefaultPleats
 	}
 	if pleats < mstgcMinPleats || pleats > mstgcMaxPleats {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: invalid pleats %d", opts.Pleats)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: invalid pleats %d", opts.Pleats)
 	}
 
 	normOpts := mstgcOptions{
@@ -556,7 +556,7 @@ func mstgcBuild(opts mstgcOptions) (*scenemodel.Built, mstgcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stagecurtain")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstgcReport{}, fmt.Errorf("meshstagecurtain: build scene graph: %w", err)
+		return nil, mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -627,7 +627,7 @@ func mstgcBuild(opts mstgcOptions) (*scenemodel.Built, mstgcReport, error) {
 
 func mstgcWriteGLB(outPath string, opts mstgcOptions) (mstgcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstgcReport{}, errors.New("meshstagecurtain: output path is required")
+		return mstgcReport{}, errors.New("gen mesh stagecurtain: output path is required")
 	}
 	built, rep, err := mstgcBuild(opts)
 	if err != nil {
@@ -635,15 +635,15 @@ func mstgcWriteGLB(outPath string, opts mstgcOptions) (mstgcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstgcReport{}, fmt.Errorf("meshstagecurtain: export glb: %w", err)
+		return mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: export glb: %w", err)
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return mstgcReport{}, fmt.Errorf("meshstagecurtain: create directory: %w", err)
+			return mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: create directory: %w", err)
 		}
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mstgcReport{}, fmt.Errorf("meshstagecurtain: write %s: %w", outPath, err)
+		return mstgcReport{}, fmt.Errorf("gen mesh stagecurtain: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -119,32 +119,32 @@ func msatNormalizeOptions(opts MeshSatelliteOptions) (msatNormalizedOpts, error)
 	switch preset {
 	case "comms", "telescope", "cubesat", "relay", "weather":
 	default:
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: unsupported preset %q (want comms, telescope, cubesat, relay, or weather)", opts.Preset)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: unsupported preset %q (want comms, telescope, cubesat, relay, or weather)", opts.Preset)
 	}
 
 	if !msatIsFinite(opts.BodyRadius) || opts.BodyRadius <= 0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: body-radius must be finite and > 0, got %v", opts.BodyRadius)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: body-radius must be finite and > 0, got %v", opts.BodyRadius)
 	}
 	if !msatIsFinite(opts.BodyLength) || opts.BodyLength <= 0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: body-length must be finite and > 0, got %v", opts.BodyLength)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: body-length must be finite and > 0, got %v", opts.BodyLength)
 	}
 	if !msatIsFinite(opts.WingSpan) || opts.WingSpan <= 0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: wing-span must be finite and > 0, got %v", opts.WingSpan)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: wing-span must be finite and > 0, got %v", opts.WingSpan)
 	}
 	if !msatIsFinite(opts.DishRadius) || opts.DishRadius <= 0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: dish-radius must be finite and > 0, got %v", opts.DishRadius)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: dish-radius must be finite and > 0, got %v", opts.DishRadius)
 	}
 	if opts.Segments < msatMinSegments || opts.Segments > msatMaxSegments {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: segments must be in [%d, %d], got %d", msatMinSegments, msatMaxSegments, opts.Segments)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: segments must be in [%d, %d], got %d", msatMinSegments, msatMaxSegments, opts.Segments)
 	}
 	if !msatIsFinite(opts.DeployAngle) || opts.DeployAngle < -90 || opts.DeployAngle > 90 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: deploy-angle must be in [-90, 90], got %v", opts.DeployAngle)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: deploy-angle must be in [-90, 90], got %v", opts.DeployAngle)
 	}
 	if !msatIsFinite(opts.Roughness) || opts.Roughness < 0.04 || opts.Roughness > 1.0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: roughness must be in [0.04, 1.0], got %v", opts.Roughness)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: roughness must be in [0.04, 1.0], got %v", opts.Roughness)
 	}
 	if !msatIsFinite(opts.Metallic) || opts.Metallic < 0.0 || opts.Metallic > 1.0 {
-		return msatNormalizedOpts{}, fmt.Errorf("meshsatellite: metallic must be in [0.0, 1.0], got %v", opts.Metallic)
+		return msatNormalizedOpts{}, fmt.Errorf("gen mesh satellite: metallic must be in [0.0, 1.0], got %v", opts.Metallic)
 	}
 
 	parseOrDefault := func(raw, fallback, label string) ([3]float64, error) {
@@ -154,7 +154,7 @@ func msatNormalizeOptions(opts MeshSatelliteOptions) (msatNormalizedOpts, error)
 		}
 		c, err := msatParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsatellite: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh satellite: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -325,7 +325,7 @@ func BuildMeshSatellite(opts MeshSatelliteOptions) (*scenemodel.Built, MeshSatel
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("satellite")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSatelliteReport{}, fmt.Errorf("meshsatellite: build scene graph: %w", err)
+		return nil, MeshSatelliteReport{}, fmt.Errorf("gen mesh satellite: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -395,7 +395,7 @@ func BuildMeshSatellite(opts MeshSatelliteOptions) (*scenemodel.Built, MeshSatel
 // WriteMeshSatelliteGLB generates a procedural satellite model and writes it atomically to outPath.
 func WriteMeshSatelliteGLB(outPath string, opts MeshSatelliteOptions) (MeshSatelliteReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSatelliteReport{}, errors.New("meshsatellite: output path is required")
+		return MeshSatelliteReport{}, errors.New("gen mesh satellite: output path is required")
 	}
 
 	built, rep, err := BuildMeshSatellite(opts)
@@ -405,14 +405,14 @@ func WriteMeshSatelliteGLB(outPath string, opts MeshSatelliteOptions) (MeshSatel
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSatelliteReport{}, fmt.Errorf("meshsatellite: export glb: %w", err)
+		return MeshSatelliteReport{}, fmt.Errorf("gen mesh satellite: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSatelliteReport{}, fmt.Errorf("meshsatellite: mkdir: %w", err)
+		return MeshSatelliteReport{}, fmt.Errorf("gen mesh satellite: mkdir: %w", err)
 	}
 	if err := msatWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSatelliteReport{}, fmt.Errorf("meshsatellite: write %s: %w", outPath, err)
+		return MeshSatelliteReport{}, fmt.Errorf("gen mesh satellite: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

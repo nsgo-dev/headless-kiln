@@ -188,9 +188,9 @@ func TestMeshCoolerCLIOperations(t *testing.T) {
 		"-color", "blue",
 		"-seed", "11",
 		"-json",
-		"-out", outClassic,
+		"-o", outClassic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcooler classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cooler classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclrResult
@@ -225,9 +225,9 @@ func TestMeshCoolerCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "cooler",
 		"-preset", "cryo",
-		"-out", outCryo,
+		"-o", outCryo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcooler cryo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cooler cryo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCryo) || !strings.Contains(stdout.String(), "preset=cryo") || !strings.Contains(stdout.String(), "color=white") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -240,13 +240,13 @@ func TestMeshCoolerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cooler"},
-		{"gen", "mesh", "cooler", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cooler", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "cooler", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "cooler", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "cooler", "-drinks", "-1", "-out", outPath},
-		{"gen", "mesh", "cooler", "-drinks", "11", "-out", outPath},
-		{"gen", "mesh", "cooler", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "cooler", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cooler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cooler", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "cooler", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "cooler", "-drinks", "-1", "-o", outPath},
+		{"gen", "mesh", "cooler", "-drinks", "11", "-o", outPath},
+		{"gen", "mesh", "cooler", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

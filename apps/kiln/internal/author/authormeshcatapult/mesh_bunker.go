@@ -116,12 +116,12 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	switch style {
 	case "pillbox", "shelter", "guardhouse", "dugout", "scifi":
 	default:
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: unsupported style %q (want pillbox, shelter, guardhouse, dugout, or scifi)", opts.Style)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: unsupported style %q (want pillbox, shelter, guardhouse, dugout, or scifi)", opts.Style)
 	}
 
 	width := opts.Width
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: width must be finite and > 0, got %v", opts.Width)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: width must be finite and > 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = mbnkDefaultWidth
@@ -129,7 +129,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 
 	depth := opts.Depth
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: depth must be finite and > 0, got %v", opts.Depth)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if depth == 0 {
 		depth = mbnkDefaultDepth
@@ -137,7 +137,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: height must be finite and > 0, got %v", opts.Height)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: height must be finite and > 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mbnkDefaultHeight
@@ -148,7 +148,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 		slits = mbnkDefaultSlits
 	}
 	if slits < 1 || slits > 5 {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: slits must be between 1 and 5, got %d", opts.Slits)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: slits must be between 1 and 5, got %d", opts.Slits)
 	}
 
 	wallHex := strings.TrimSpace(opts.WallColor)
@@ -157,7 +157,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	wallColor, wallCanon, err := mbnkParseHexColor(wallHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: invalid wall-color %q: %w", opts.WallColor, err)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid wall-color %q: %w", opts.WallColor, err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -166,7 +166,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	metalColor, metalCanon, err := mbnkParseHexColor(metalHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: invalid metal-color %q: %w", opts.MetalColor, err)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid metal-color %q: %w", opts.MetalColor, err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -175,7 +175,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	accentColor, accentCanon, err := mbnkParseHexColor(accentHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("meshbunker: invalid accent-color %q: %w", opts.AccentColor, err)
+		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid accent-color %q: %w", opts.AccentColor, err)
 	}
 
 	return mbnkNormalizedOpts{
@@ -220,14 +220,14 @@ func BuildMeshBunker(opts MeshBunkerOptions) (*scenemodel.Built, MeshBunkerRepor
 	}
 
 	if len(wall.pos) == 0 || len(metal.pos) == 0 || len(accent.pos) == 0 {
-		return nil, MeshBunkerReport{}, fmt.Errorf("meshbunker: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground strictly at Y = 0 and normalize height cleanly to cfg.height.
 	bMin, bMax := mbnkCombinedBounds(wall, metal, accent)
 	rawH := bMax[1] - bMin[1]
 	if rawH <= 1e-9 {
-		return nil, MeshBunkerReport{}, fmt.Errorf("meshbunker: degenerate height for style %q", cfg.style)
+		return nil, MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: degenerate height for style %q", cfg.style)
 	}
 	shiftY := -bMin[1]
 	scaleY := cfg.height / rawH
@@ -266,7 +266,7 @@ func BuildMeshBunker(opts MeshBunkerOptions) (*scenemodel.Built, MeshBunkerRepor
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshBunkerReport{}, fmt.Errorf("meshbunker: attach node: %w", err)
+		return nil, MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -303,7 +303,7 @@ func BuildMeshBunker(opts MeshBunkerOptions) (*scenemodel.Built, MeshBunkerRepor
 // WriteMeshBunkerGLB generates a bunker mesh and writes it atomically to outPath.
 func WriteMeshBunkerGLB(outPath string, opts MeshBunkerOptions) (MeshBunkerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBunkerReport{}, errors.New("meshbunker: output path is required")
+		return MeshBunkerReport{}, errors.New("gen mesh bunker: output path is required")
 	}
 
 	built, rep, err := BuildMeshBunker(opts)
@@ -313,14 +313,14 @@ func WriteMeshBunkerGLB(outPath string, opts MeshBunkerOptions) (MeshBunkerRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBunkerReport{}, fmt.Errorf("meshbunker: export glb: %w", err)
+		return MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBunkerReport{}, fmt.Errorf("meshbunker: mkdir: %w", err)
+		return MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: mkdir: %w", err)
 	}
 	if err := mbnkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBunkerReport{}, fmt.Errorf("meshbunker: write %s: %w", outPath, err)
+		return MeshBunkerReport{}, fmt.Errorf("gen mesh bunker: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

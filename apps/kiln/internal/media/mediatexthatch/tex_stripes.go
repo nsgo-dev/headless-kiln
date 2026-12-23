@@ -72,7 +72,7 @@ func ParseTexStripesPattern(raw string) (TexStripesPattern, error) {
 		TexStripesPatternCrosswalk, TexStripesPatternBarber:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstripes pattern %q (want %s)", raw, strings.Join(ListTexStripesPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex stripes pattern %q (want %s)", raw, strings.Join(ListTexStripesPatterns(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexStripesPreset(raw string) (TexStripesPreset, error) {
 		TexStripesPresetRacingRed, TexStripesPresetRoad:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstripes preset %q (want %s)", raw, strings.Join(ListTexStripesPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex stripes preset %q (want %s)", raw, strings.Join(ListTexStripesPresets(), ", "))
 	}
 }
 

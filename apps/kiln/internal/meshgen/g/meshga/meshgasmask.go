@@ -76,7 +76,7 @@ func mgsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgsmDefaultPreset, "gas mask `preset`: tactical, vintage, industrial, plague, scifi, or stand")
 	fs.Float64Var(&scale, "scale", mgsmDefaultScale, "uniform scale `factor` (> 0, <= 100)")
 	fs.IntVar(&filters, "filters", mgsmDefaultFilters, "number of filter `canisters`: 1 or 2 (default 1 for vintage, 2 for others)")
@@ -87,11 +87,11 @@ func mgsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgasmask takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gasmask takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgasmask needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gasmask needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1263,7 +1263,7 @@ func mgsmBuild(opts mgsmOptions) (*scenemodel.Built, mgsmReport, error) {
 	case "stand":
 		mgsmBuildStand(rig, opts, rng)
 	default:
-		return nil, mgsmReport{}, fmt.Errorf("meshgasmask: unknown preset %q", opts.Preset)
+		return nil, mgsmReport{}, fmt.Errorf("gen mesh gasmask: unknown preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.
@@ -1327,7 +1327,7 @@ func mgsmBuild(opts mgsmOptions) (*scenemodel.Built, mgsmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gasmask")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgsmReport{}, fmt.Errorf("meshgasmask: build scene graph: %w", err)
+		return nil, mgsmReport{}, fmt.Errorf("gen mesh gasmask: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1404,7 +1404,7 @@ func mgsmCleanVec3(v [3]float64) [3]float64 {
 
 func mgsmWriteGLB(outPath string, opts mgsmOptions) (mgsmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgsmReport{}, errors.New("meshgasmask: output path is required")
+		return mgsmReport{}, errors.New("gen mesh gasmask: output path is required")
 	}
 	built, rep, err := mgsmBuild(opts)
 	if err != nil {
@@ -1412,13 +1412,13 @@ func mgsmWriteGLB(outPath string, opts mgsmOptions) (mgsmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgsmReport{}, fmt.Errorf("meshgasmask: export glb: %w", err)
+		return mgsmReport{}, fmt.Errorf("gen mesh gasmask: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgsmReport{}, fmt.Errorf("meshgasmask: mkdir: %w", err)
+		return mgsmReport{}, fmt.Errorf("gen mesh gasmask: mkdir: %w", err)
 	}
 	if err := mgsmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgsmReport{}, fmt.Errorf("meshgasmask: write %s: %w", outPath, err)
+		return mgsmReport{}, fmt.Errorf("gen mesh gasmask: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

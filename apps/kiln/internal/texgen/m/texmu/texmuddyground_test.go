@@ -52,7 +52,7 @@ func TestTexMuddyGroundCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "muddyground",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -278,7 +278,7 @@ func TestTexMuddyGroundOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "muddyground",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "marsh",
 		"-size", "32",
 		"-repeat", "2",
@@ -303,7 +303,7 @@ func TestTexMuddyGroundOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "muddyground",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -326,16 +326,16 @@ func TestTexMuddyGroundValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "muddyground"}},
-		{"positional arg", []string{"gen", "tex", "muddyground", "-out", out, "extra"}},
-		{"invalid style", []string{"gen", "tex", "muddyground", "-out", out, "-style", "lava"}},
-		{"size too small", []string{"gen", "tex", "muddyground", "-out", out, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "muddyground", "-out", out, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "muddyground", "-out", out, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "muddyground", "-out", out, "-repeat", "32"}},
-		{"wear negative", []string{"gen", "tex", "muddyground", "-out", out, "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "muddyground", "-out", out, "-wear", "1.5"}},
-		{"invalid tint name", []string{"gen", "tex", "muddyground", "-out", out, "-tint", "neonpink"}},
-		{"invalid tint hex", []string{"gen", "tex", "muddyground", "-out", out, "-tint", "#12345"}},
+		{"positional arg", []string{"gen", "tex", "muddyground", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "tex", "muddyground", "-o", out, "-style", "lava"}},
+		{"size too small", []string{"gen", "tex", "muddyground", "-o", out, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "muddyground", "-o", out, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "muddyground", "-o", out, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "muddyground", "-o", out, "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "muddyground", "-o", out, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "muddyground", "-o", out, "-wear", "1.5"}},
+		{"invalid tint name", []string{"gen", "tex", "muddyground", "-o", out, "-tint", "neonpink"}},
+		{"invalid tint hex", []string{"gen", "tex", "muddyground", "-o", out, "-tint", "#12345"}},
 	}
 
 	for _, tc := range cases {

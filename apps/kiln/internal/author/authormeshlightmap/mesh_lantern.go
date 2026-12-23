@@ -149,11 +149,11 @@ func mlntParseHexColor(raw, fallback, label string) (string, [3]float32, error) 
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshlantern: %s %q must be #RRGGBB", label, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh lantern: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshlantern: invalid hex %s %q", label, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh lantern: invalid hex %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -174,18 +174,18 @@ func mlntNormalizeOptions(opts MeshLanternOptions) (mlntNormalizedOpts, error) {
 	switch style {
 	case MeshLanternMedieval, MeshLanternPaper, MeshLanternStone, MeshLanternHurricane, MeshLanternWall:
 	default:
-		return mlntNormalizedOpts{}, fmt.Errorf("meshlantern: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshLanternStyleNames(), ", "))
+		return mlntNormalizedOpts{}, fmt.Errorf("gen mesh lantern: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshLanternStyleNames(), ", "))
 	}
 
 	h := opts.Height
 	if math.IsNaN(h) || math.IsInf(h, 0) {
-		return mlntNormalizedOpts{}, fmt.Errorf("meshlantern: height must be finite, got %v", opts.Height)
+		return mlntNormalizedOpts{}, fmt.Errorf("gen mesh lantern: height must be finite, got %v", opts.Height)
 	}
 	if h == 0 {
 		h = MeshLanternDefaultHeight(style)
 	}
 	if h < mlntMinHeight || h > mlntMaxHeight {
-		return mlntNormalizedOpts{}, fmt.Errorf("meshlantern: height must be in [%g, %g], got %v", mlntMinHeight, mlntMaxHeight, opts.Height)
+		return mlntNormalizedOpts{}, fmt.Errorf("gen mesh lantern: height must be in [%g, %g], got %v", mlntMinHeight, mlntMaxHeight, opts.Height)
 	}
 
 	defFrame, defGlow := mlntDefaultColors(style)
@@ -1260,7 +1260,7 @@ func BuildMeshLantern(opts MeshLanternOptions) (*scenemodel.Built, MeshLanternRe
 	minY, maxY := mlntSetBoundsY(&bs)
 	rawH := maxY - minY
 	if math.IsInf(rawH, 0) || rawH <= 1e-9 {
-		return nil, MeshLanternReport{}, fmt.Errorf("meshlantern: style %q produced degenerate geometry", cfg.style)
+		return nil, MeshLanternReport{}, fmt.Errorf("gen mesh lantern: style %q produced degenerate geometry", cfg.style)
 	}
 	scale := cfg.height / rawH
 	shiftY := -minY
@@ -1460,7 +1460,7 @@ func BuildMeshLantern(opts MeshLanternOptions) (*scenemodel.Built, MeshLanternRe
 func WriteMeshLanternGLB(outPath string, opts MeshLanternOptions) (MeshLanternReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshLanternReport{}, fmt.Errorf("meshlantern: output path is empty")
+		return MeshLanternReport{}, fmt.Errorf("gen mesh lantern: output path is empty")
 	}
 	built, report, err := BuildMeshLantern(opts)
 	if err != nil {
@@ -1468,7 +1468,7 @@ func WriteMeshLanternGLB(outPath string, opts MeshLanternOptions) (MeshLanternRe
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLanternReport{}, fmt.Errorf("meshlantern: export GLB: %w", err)
+		return MeshLanternReport{}, fmt.Errorf("gen mesh lantern: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshLanternReport{}, err

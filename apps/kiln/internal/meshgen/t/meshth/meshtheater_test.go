@@ -36,7 +36,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOpera,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtheater opera exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh theater opera exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mthtResult
@@ -74,7 +74,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 		"-tiers", "4",
 		"-o", outConcert,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtheater concert exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh theater concert exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outConcert) || !strings.Contains(stdout.String(), "preset=concert") || !strings.Contains(stdout.String(), "tiers=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

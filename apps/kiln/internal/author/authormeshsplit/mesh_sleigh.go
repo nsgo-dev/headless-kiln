@@ -186,47 +186,47 @@ func mslgNormalizeOptions(opts MeshSleighOptions) (mslgNormalizedOpts, error) {
 		MeshSleighPresetIceQueen:
 	default:
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: unsupported preset %q (want holiday, troika, dogsled, bobsled, or icequeen)", opts.Preset)
+			"gen mesh sleigh: unsupported preset %q (want holiday, troika, dogsled, bobsled, or icequeen)", opts.Preset)
 	}
 
 	defL, defW, defH := MeshSleighPresetDefaults(preset)
 
 	length := opts.Length
 	if !mslgIsFinite(length) {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: length must be finite, got %v", opts.Length)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: length must be finite, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = defL
 	} else if length < mslgMinLength || length > mslgMaxLength {
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: length must be 0 or in [%v, %v], got %v", mslgMinLength, mslgMaxLength, opts.Length)
+			"gen mesh sleigh: length must be 0 or in [%v, %v], got %v", mslgMinLength, mslgMaxLength, opts.Length)
 	}
 
 	width := opts.Width
 	if !mslgIsFinite(width) {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: width must be finite, got %v", opts.Width)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: width must be finite, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = defW
 	} else if width < mslgMinWidth || width > mslgMaxWidth {
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: width must be 0 or in [%v, %v], got %v", mslgMinWidth, mslgMaxWidth, opts.Width)
+			"gen mesh sleigh: width must be 0 or in [%v, %v], got %v", mslgMinWidth, mslgMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
 	if !mslgIsFinite(height) {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: height must be finite, got %v", opts.Height)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: height must be finite, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = defH
 	} else if height < mslgMinHeight || height > mslgMaxHeight {
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: height must be 0 or in [%v, %v], got %v", mslgMinHeight, mslgMaxHeight, opts.Height)
+			"gen mesh sleigh: height must be 0 or in [%v, %v], got %v", mslgMinHeight, mslgMaxHeight, opts.Height)
 	}
 
 	if !mslgIsFinite(opts.RunnerCurl) || opts.RunnerCurl < mslgMinRunnerCurl || opts.RunnerCurl > mslgMaxRunnerCurl {
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: runner-curl must be finite in [%v, %v], got %v", mslgMinRunnerCurl, mslgMaxRunnerCurl, opts.RunnerCurl)
+			"gen mesh sleigh: runner-curl must be finite in [%v, %v], got %v", mslgMinRunnerCurl, mslgMaxRunnerCurl, opts.RunnerCurl)
 	}
 
 	segments := opts.Segments
@@ -235,7 +235,7 @@ func mslgNormalizeOptions(opts MeshSleighOptions) (mslgNormalizedOpts, error) {
 	}
 	if segments < mslgMinSegments || segments > mslgMaxSegments {
 		return mslgNormalizedOpts{}, fmt.Errorf(
-			"meshsleigh: segments must be in [%d, %d], got %d", mslgMinSegments, mslgMaxSegments, opts.Segments)
+			"gen mesh sleigh: segments must be in [%d, %d], got %d", mslgMinSegments, mslgMaxSegments, opts.Segments)
 	}
 
 	defBody, defTrim, defRunner, defSeat, defLight := mslgPresetDefaultColors(preset)
@@ -249,23 +249,23 @@ func mslgNormalizeOptions(opts MeshSleighOptions) (mslgNormalizedOpts, error) {
 
 	bodyCol, err := mslgParseHexRGBLinear(pickHex(opts.BodyColor, defBody))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: body-color: %w", err)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: body-color: %w", err)
 	}
 	trimCol, err := mslgParseHexRGBLinear(pickHex(opts.TrimColor, defTrim))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: trim-color: %w", err)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: trim-color: %w", err)
 	}
 	runnerCol, err := mslgParseHexRGBLinear(pickHex(opts.RunnerColor, defRunner))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: runner-color: %w", err)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: runner-color: %w", err)
 	}
 	seatCol, err := mslgParseHexRGBLinear(pickHex(opts.SeatColor, defSeat))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: seat-color: %w", err)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: seat-color: %w", err)
 	}
 	lightCol, err := mslgParseHexRGBLinear(pickHex(opts.LightColor, defLight))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("meshsleigh: light-color: %w", err)
+		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: light-color: %w", err)
 	}
 
 	return mslgNormalizedOpts{
@@ -315,7 +315,7 @@ func BuildMeshSleigh(opts MeshSleighOptions) (*scenemodel.Built, MeshSleighRepor
 // WriteMeshSleighGLB generates a procedural sleigh model and writes it atomically to outPath.
 func WriteMeshSleighGLB(outPath string, opts MeshSleighOptions) (MeshSleighReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSleighReport{}, errors.New("meshsleigh: output path is required")
+		return MeshSleighReport{}, errors.New("gen mesh sleigh: output path is required")
 	}
 
 	built, rep, err := BuildMeshSleigh(opts)
@@ -325,14 +325,14 @@ func WriteMeshSleighGLB(outPath string, opts MeshSleighOptions) (MeshSleighRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSleighReport{}, fmt.Errorf("meshsleigh: export glb: %w", err)
+		return MeshSleighReport{}, fmt.Errorf("gen mesh sleigh: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSleighReport{}, fmt.Errorf("meshsleigh: mkdir: %w", err)
+		return MeshSleighReport{}, fmt.Errorf("gen mesh sleigh: mkdir: %w", err)
 	}
 	if err := mslgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSleighReport{}, fmt.Errorf("meshsleigh: write %s: %w", outPath, err)
+		return MeshSleighReport{}, fmt.Errorf("gen mesh sleigh: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -489,7 +489,7 @@ func (b *mslgBuilder) Finalize(cfg mslgNormalizedOpts) (*scenemodel.Built, MeshS
 		}
 	}
 	if !hasVerts {
-		return nil, MeshSleighReport{}, errors.New("meshsleigh: generated empty geometry")
+		return nil, MeshSleighReport{}, errors.New("gen mesh sleigh: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -552,7 +552,7 @@ func (b *mslgBuilder) Finalize(cfg mslgNormalizedOpts) (*scenemodel.Built, MeshS
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sleigh")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSleighReport{}, fmt.Errorf("meshsleigh: build scene graph: %w", err)
+		return nil, MeshSleighReport{}, fmt.Errorf("gen mesh sleigh: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

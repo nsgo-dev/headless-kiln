@@ -32,7 +32,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLaser,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshturret laser exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh turret laser exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrtResult
@@ -72,7 +72,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		"-pitch", "-10",
 		"-o", outSentry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshturret sentry exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh turret sentry exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSentry) ||
 		!strings.Contains(stdout.String(), "style=sentry") ||
@@ -91,7 +91,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outStyle,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshturret %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh turret %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		var sdoc mtrtResult
 		if err := json.Unmarshal(stdout.Bytes(), &sdoc); err != nil {

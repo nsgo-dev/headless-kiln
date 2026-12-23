@@ -27,7 +27,7 @@ func TestTexFlipCLIOperations(t *testing.T) {
 	// Horizontal normal-map flip with -json.
 	outFlip := filepath.Join(dir, "flipped.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texflip", "-in", inPath, "-out", outFlip, "-horizontal", "-normal-map", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texflip", "-in", inPath, "-o", outFlip, "-horizontal", "-normal-map", "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texflip json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tflpResult
@@ -50,7 +50,7 @@ func TestTexFlipCLIOperations(t *testing.T) {
 	outRot := filepath.Join(dir, "rot90.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texflip", "-in", inPath, "-out", outRot, "-rotate", "90", "-normal-map", "-directx", "-swap-normal-y"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texflip", "-in", inPath, "-o", outRot, "-rotate", "90", "-normal-map", "-directx", "-swap-normal-y"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texflip plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRot) || !strings.Contains(stdout.String(), "4x2 -> 2x4") {
@@ -71,9 +71,9 @@ func TestTexFlipCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texflip"},
 		{"texflip", "-in", inPath},
-		{"texflip", "-out", outPath},
-		{"texflip", "-in", inPath, "-out", outPath, "-rotate", "45"},
-		{"texflip", "-in", inPath, "-out", outPath, "extra.png"},
+		{"texflip", "-o", outPath},
+		{"texflip", "-in", inPath, "-o", outPath, "-rotate", "45"},
+		{"texflip", "-in", inPath, "-o", outPath, "extra.png"},
 	}
 
 	for _, args := range cases {
@@ -85,7 +85,7 @@ func TestTexFlipCLIUsageErrors(t *testing.T) {
 
 	// Missing input file with -json should return ExitFailed and a JSON error document.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texflip", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texflip", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

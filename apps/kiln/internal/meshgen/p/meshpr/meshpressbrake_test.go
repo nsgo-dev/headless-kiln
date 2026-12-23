@@ -37,10 +37,10 @@ func TestMeshPressBrakeAllStylesAndValidity(t *testing.T) {
 				"-stroke", "0.40",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshpressbrake %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh pressbrake %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mprsbResult
@@ -142,10 +142,10 @@ func TestMeshPressBrakeVariationsAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "pressbrake", "-style", "hydraulic", "-seed", "77", "-out", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "pressbrake", "-style", "hydraulic", "-seed", "77", "-o", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"gen", "mesh", "pressbrake", "-style", "hydraulic", "-seed", "77", "-out", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "pressbrake", "-style", "hydraulic", "-seed", "77", "-o", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -324,14 +324,14 @@ func TestMeshPressBrakeFlagValidation(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "pressbrake"}},
-		{"positional_arg", []string{"gen", "mesh", "pressbrake", "-out", outPath, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-style", "laser"}},
-		{"bad_width", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-width", "0.1"}},
-		{"bad_depth", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-depth", "9.0"}},
-		{"bad_height", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-height", "0.5"}},
-		{"bad_stroke_low", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-stroke", "-0.1"}},
-		{"bad_stroke_high", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-stroke", "1.5"}},
-		{"bad_material", []string{"gen", "mesh", "pressbrake", "-out", outPath, "-material", "marble"}},
+		{"positional_arg", []string{"gen", "mesh", "pressbrake", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-style", "laser"}},
+		{"bad_width", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-width", "0.1"}},
+		{"bad_depth", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-depth", "9.0"}},
+		{"bad_height", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-height", "0.5"}},
+		{"bad_stroke_low", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-stroke", "-0.1"}},
+		{"bad_stroke_high", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-stroke", "1.5"}},
+		{"bad_material", []string{"gen", "mesh", "pressbrake", "-o", outPath, "-material", "marble"}},
 	}
 
 	for _, tc := range cases {

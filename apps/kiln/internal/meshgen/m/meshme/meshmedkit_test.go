@@ -36,7 +36,7 @@ func TestMeshMedkitPresetsAndValidity(t *testing.T) {
 				"gen", "mesh", "medkit",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s failed (exit %d): stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -137,7 +137,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 			"-color", col,
 			"-seed", "42",
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("emblem %s failed: exit=%d stderr=%s", emb, code, stderr.String())
 		}
@@ -157,7 +157,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	outBase := filepath.Join(dir, "scale1.glb")
 	outScaled := filepath.Join(dir, "scale25.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "1.0", "-json", "-out", outBase}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "1.0", "-json", "-o", outBase}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale1 failed: %s", stderr.String())
 	}
 	var docBase mmdkResult
@@ -170,7 +170,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "2.5", "-json", "-out", outScaled}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "2.5", "-json", "-o", outScaled}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale25 failed: %s", stderr.String())
 	}
 	var docScaled mmdkResult
@@ -191,7 +191,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 		"-open",
 		"-color", "scifi",
 		"-emblem", "heart",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %s", stderr.String())
 	}
@@ -214,7 +214,7 @@ func TestMeshMedkitDeterminism(t *testing.T) {
 			"-open",
 			"-emblem", "caduceus",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
@@ -241,14 +241,14 @@ func TestMeshMedkitUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"gen", "mesh", "medkit"}},
-		{"extra positional arg", []string{"gen", "mesh", "medkit", "-out", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "medkit", "-preset", "medieval", "-out", out}},
-		{"bad emblem", []string{"gen", "mesh", "medkit", "-emblem", "skull", "-out", out}},
-		{"bad color", []string{"gen", "mesh", "medkit", "-color", "purple", "-out", out}},
-		{"zero scale", []string{"gen", "mesh", "medkit", "-scale", "0", "-out", out}},
-		{"negative scale", []string{"gen", "mesh", "medkit", "-scale", "-1", "-out", out}},
-		{"scale too large", []string{"gen", "mesh", "medkit", "-scale", "25", "-out", out}},
+		{"missing -o", []string{"gen", "mesh", "medkit"}},
+		{"extra positional arg", []string{"gen", "mesh", "medkit", "-o", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "medkit", "-preset", "medieval", "-o", out}},
+		{"bad emblem", []string{"gen", "mesh", "medkit", "-emblem", "skull", "-o", out}},
+		{"bad color", []string{"gen", "mesh", "medkit", "-color", "purple", "-o", out}},
+		{"zero scale", []string{"gen", "mesh", "medkit", "-scale", "0", "-o", out}},
+		{"negative scale", []string{"gen", "mesh", "medkit", "-scale", "-1", "-o", out}},
+		{"scale too large", []string{"gen", "mesh", "medkit", "-scale", "25", "-o", out}},
 	}
 
 	for _, tc := range cases {

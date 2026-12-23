@@ -128,7 +128,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", thrrgDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", thrrgMinSize, thrrgMaxSize))
 	fs.IntVar(&repeat, "repeat", thrrgDefaultRepeat, fmt.Sprintf("herringbone pattern `repeats` across the tile (%d..%d)", thrrgMinRepeat, thrrgMaxRepeat))
@@ -139,11 +139,11 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texherringbone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex herringbone takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texherringbone requires -out <dir-or-prefix.png>")
+			return clikit.Usagef("gen tex herringbone requires -o <dir-or-prefix.png>")
 		}
 		spec, err := thrrgLookupStyle(style)
 		if err != nil {

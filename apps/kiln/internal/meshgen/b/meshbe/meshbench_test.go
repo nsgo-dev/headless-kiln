@@ -30,7 +30,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbench park exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bench park exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbncResult
@@ -70,7 +70,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbench %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh bench %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mbncResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -99,7 +99,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 		"-armrests=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbench plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bench plain exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPlain) || !strings.Contains(outText, "style=park") ||

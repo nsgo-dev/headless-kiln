@@ -105,11 +105,11 @@ func mwplkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshweaponlocker takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh weaponlocker takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshweaponlocker needs -o <output.glb>")
+			return clikit.Usagef("gen mesh weaponlocker needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -844,19 +844,19 @@ func mwplkMaterials(style string, lit bool) (body, trim, chrome, gunMetal, polym
 
 func mwplkBuild(opts mwplkOptions) (*scenemodel.Built, mwplkReport, error) {
 	if !mwplkValidStyle(opts.Style) {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: invalid style %q", opts.Style)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mwplkMinWidth || opts.Width > mwplkMaxWidth {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: width %v out of range", opts.Width)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: width %v out of range", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mwplkMinDepth || opts.Depth > mwplkMaxDepth {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: depth %v out of range", opts.Depth)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: depth %v out of range", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mwplkMinHeight || opts.Height > mwplkMaxHeight {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: height %v out of range", opts.Height)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: height %v out of range", opts.Height)
 	}
 	if math.IsNaN(opts.Open) || math.IsInf(opts.Open, 0) || opts.Open < mwplkMinOpen || opts.Open > mwplkMaxOpen {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: open %v out of range", opts.Open)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: open %v out of range", opts.Open)
 	}
 
 	b := mwplkNewBuilder(opts.Seed)
@@ -872,7 +872,7 @@ func mwplkBuild(opts mwplkOptions) (*scenemodel.Built, mwplkReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mwplkReport{}, errors.New("meshweaponlocker: generated empty geometry")
+		return nil, mwplkReport{}, errors.New("gen mesh weaponlocker: generated empty geometry")
 	}
 
 	yShift := float32(minY)
@@ -937,7 +937,7 @@ func mwplkBuild(opts mwplkOptions) (*scenemodel.Built, mwplkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("weaponlocker")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwplkReport{}, fmt.Errorf("meshweaponlocker: build scene graph: %w", err)
+		return nil, mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1003,7 +1003,7 @@ func mwplkBuild(opts mwplkOptions) (*scenemodel.Built, mwplkReport, error) {
 
 func mwplkWriteGLB(outPath string, opts mwplkOptions) (mwplkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwplkReport{}, errors.New("meshweaponlocker: output path is required")
+		return mwplkReport{}, errors.New("gen mesh weaponlocker: output path is required")
 	}
 	built, rep, err := mwplkBuild(opts)
 	if err != nil {
@@ -1011,13 +1011,13 @@ func mwplkWriteGLB(outPath string, opts mwplkOptions) (mwplkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwplkReport{}, fmt.Errorf("meshweaponlocker: export glb: %w", err)
+		return mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwplkReport{}, fmt.Errorf("meshweaponlocker: mkdir: %w", err)
+		return mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: mkdir: %w", err)
 	}
 	if err := mwplkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwplkReport{}, fmt.Errorf("meshweaponlocker: write %s: %w", outPath, err)
+		return mwplkReport{}, fmt.Errorf("gen mesh weaponlocker: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

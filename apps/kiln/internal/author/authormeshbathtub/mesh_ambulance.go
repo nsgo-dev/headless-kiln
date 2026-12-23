@@ -227,26 +227,26 @@ func mambNormalizeOptions(opts MeshAmbulanceOptions) (mambNormalizedOpts, error)
 	switch preset {
 	case "box", "van", "military", "vintage", "cyberpunk":
 	default:
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: unsupported preset %q (want box, van, military, vintage, or cyberpunk)", opts.Preset)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: unsupported preset %q (want box, van, military, vintage, or cyberpunk)", opts.Preset)
 	}
 
 	if !mambIsFinite(opts.Length) || opts.Length <= 0 {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: length must be finite and > 0, got %v", opts.Length)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mambIsFinite(opts.Width) || opts.Width <= 0 {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: width must be finite and > 0, got %v", opts.Width)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mambIsFinite(opts.Height) || opts.Height <= 0 {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: height must be finite and > 0, got %v", opts.Height)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mambIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: door-open must be in [0, 1], got %v", opts.DoorOpen)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: door-open must be in [0, 1], got %v", opts.DoorOpen)
 	}
 	if !mambIsFinite(opts.WheelRadius) || opts.WheelRadius <= 0 {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: wheel-radius must be finite and > 0, got %v", opts.WheelRadius)
 	}
 	if opts.Segments < mambMinSegments || opts.Segments > mambMaxSegments {
-		return mambNormalizedOpts{}, fmt.Errorf("meshambulance: segments must be in [%d, %d], got %d", mambMinSegments, mambMaxSegments, opts.Segments)
+		return mambNormalizedOpts{}, fmt.Errorf("gen mesh ambulance: segments must be in [%d, %d], got %d", mambMinSegments, mambMaxSegments, opts.Segments)
 	}
 
 	pal := mambPaletteForPreset(preset)
@@ -257,7 +257,7 @@ func mambNormalizeOptions(opts MeshAmbulanceOptions) (mambNormalizedOpts, error)
 		}
 		col, err := mambParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshambulance: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh ambulance: %s: %w", label, err)
 		}
 		return col, nil
 	}
@@ -373,7 +373,7 @@ func BuildMeshAmbulance(opts MeshAmbulanceOptions) (*scenemodel.Built, MeshAmbul
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshAmbulanceReport{}, fmt.Errorf("meshambulance: preset %q produced no geometry", cfg.preset)
+		return nil, MeshAmbulanceReport{}, fmt.Errorf("gen mesh ambulance: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -517,7 +517,7 @@ func BuildMeshAmbulance(opts MeshAmbulanceOptions) (*scenemodel.Built, MeshAmbul
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ambulance")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshAmbulanceReport{}, fmt.Errorf("meshambulance: build scene graph: %w", err)
+		return nil, MeshAmbulanceReport{}, fmt.Errorf("gen mesh ambulance: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -588,7 +588,7 @@ func BuildMeshAmbulance(opts MeshAmbulanceOptions) (*scenemodel.Built, MeshAmbul
 // WriteMeshAmbulanceGLB generates a procedural ambulance model and writes it atomically to outPath.
 func WriteMeshAmbulanceGLB(outPath string, opts MeshAmbulanceOptions) (MeshAmbulanceReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshAmbulanceReport{}, errors.New("meshambulance: output path is required")
+		return MeshAmbulanceReport{}, errors.New("gen mesh ambulance: output path is required")
 	}
 
 	built, rep, err := BuildMeshAmbulance(opts)
@@ -598,14 +598,14 @@ func WriteMeshAmbulanceGLB(outPath string, opts MeshAmbulanceOptions) (MeshAmbul
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAmbulanceReport{}, fmt.Errorf("meshambulance: export glb: %w", err)
+		return MeshAmbulanceReport{}, fmt.Errorf("gen mesh ambulance: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshAmbulanceReport{}, fmt.Errorf("meshambulance: mkdir: %w", err)
+		return MeshAmbulanceReport{}, fmt.Errorf("gen mesh ambulance: mkdir: %w", err)
 	}
 	if err := mambWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshAmbulanceReport{}, fmt.Errorf("meshambulance: write %s: %w", outPath, err)
+		return MeshAmbulanceReport{}, fmt.Errorf("gen mesh ambulance: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

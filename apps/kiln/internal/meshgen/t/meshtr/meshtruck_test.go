@@ -29,7 +29,7 @@ func TestMeshTruckCLIEndToEnd(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtruck exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh truck exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mthkResult
@@ -66,7 +66,7 @@ func TestMeshTruckCLIEndToEnd(t *testing.T) {
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtruck plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh truck plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "fire") ||

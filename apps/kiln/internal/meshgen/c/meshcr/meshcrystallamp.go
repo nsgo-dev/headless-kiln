@@ -83,11 +83,11 @@ func mclmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrystallamp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crystallamp takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrystallamp needs -o <output.glb>")
+			return clikit.Usagef("gen mesh crystallamp needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -386,13 +386,13 @@ func mclmpMaterialsForStyle(style string, lit bool, ms *mclmpMeshSet) []mclmpMat
 
 func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 	if math.IsNaN(opts.width) || math.IsInf(opts.width, 0) || opts.width < 0 {
-		return nil, mclmpReport{}, fmt.Errorf("meshcrystallamp: width must be finite and >= 0, got %v", opts.width)
+		return nil, mclmpReport{}, fmt.Errorf("gen mesh crystallamp: width must be finite and >= 0, got %v", opts.width)
 	}
 	if math.IsNaN(opts.depth) || math.IsInf(opts.depth, 0) || opts.depth < 0 {
-		return nil, mclmpReport{}, fmt.Errorf("meshcrystallamp: depth must be finite and >= 0, got %v", opts.depth)
+		return nil, mclmpReport{}, fmt.Errorf("gen mesh crystallamp: depth must be finite and >= 0, got %v", opts.depth)
 	}
 	if math.IsNaN(opts.height) || math.IsInf(opts.height, 0) || opts.height < 0 {
-		return nil, mclmpReport{}, fmt.Errorf("meshcrystallamp: height must be finite and >= 0, got %v", opts.height)
+		return nil, mclmpReport{}, fmt.Errorf("gen mesh crystallamp: height must be finite and >= 0, got %v", opts.height)
 	}
 
 	ms := mclmpNewMeshSet()
@@ -406,7 +406,7 @@ func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 	case "lantern":
 		mclmpBuildLantern(ms, rng)
 	default:
-		return nil, mclmpReport{}, fmt.Errorf("meshcrystallamp: unsupported style %q", opts.style)
+		return nil, mclmpReport{}, fmt.Errorf("gen mesh crystallamp: unsupported style %q", opts.style)
 	}
 
 	// Compute raw bounds to ground on Y=0 and apply dimension overrides.
@@ -436,14 +436,14 @@ func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[1], 1) {
-		return nil, mclmpReport{}, errors.New("meshcrystallamp: generated empty mesh")
+		return nil, mclmpReport{}, errors.New("gen mesh crystallamp: generated empty mesh")
 	}
 
 	rawW := rawMax[0] - rawMin[0]
 	rawH := rawMax[1] - rawMin[1]
 	rawD := rawMax[2] - rawMin[2]
 	if rawW < 1e-6 || rawH < 1e-6 || rawD < 1e-6 {
-		return nil, mclmpReport{}, errors.New("meshcrystallamp: degenerate mesh bounds")
+		return nil, mclmpReport{}, errors.New("gen mesh crystallamp: degenerate mesh bounds")
 	}
 
 	sx, sy, sz := 1.0, 1.0, 1.0
@@ -504,7 +504,7 @@ func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("crystal_lamp")
 	if err := root.AddChild(node); err != nil {
-		return nil, mclmpReport{}, fmt.Errorf("meshcrystallamp: build scene graph: %w", err)
+		return nil, mclmpReport{}, fmt.Errorf("gen mesh crystallamp: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -570,7 +570,7 @@ func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 
 func mclmpWriteGLB(outPath string, opts mclmpOptions) (mclmpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclmpReport{}, errors.New("meshcrystallamp: output path is required")
+		return mclmpReport{}, errors.New("gen mesh crystallamp: output path is required")
 	}
 	built, rep, err := mclmpBuild(opts)
 	if err != nil {
@@ -578,13 +578,13 @@ func mclmpWriteGLB(outPath string, opts mclmpOptions) (mclmpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclmpReport{}, fmt.Errorf("meshcrystallamp: export glb: %w", err)
+		return mclmpReport{}, fmt.Errorf("gen mesh crystallamp: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclmpReport{}, fmt.Errorf("meshcrystallamp: mkdir: %w", err)
+		return mclmpReport{}, fmt.Errorf("gen mesh crystallamp: mkdir: %w", err)
 	}
 	if err := mclmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclmpReport{}, fmt.Errorf("meshcrystallamp: write %s: %w", outPath, err)
+		return mclmpReport{}, fmt.Errorf("gen mesh crystallamp: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

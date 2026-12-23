@@ -37,7 +37,7 @@ func TestMeshATVAllStyles(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshatv %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh atv %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc matvqResult
@@ -255,7 +255,7 @@ func TestMeshATVDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshatv output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh atv output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
 	}
 }
 

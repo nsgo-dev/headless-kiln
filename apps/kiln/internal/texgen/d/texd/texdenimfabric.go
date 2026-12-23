@@ -127,7 +127,7 @@ func tdnmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tdnmfDefaultStyle, "denim fabric `style` ("+strings.Join(tdnmfStyleList, ", ")+")")
 	fs.IntVar(&size, "size", tdnmfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tdnmfMinSize, tdnmfMaxSize))
 	fs.IntVar(&repeat, "repeat", tdnmfDefaultRepeat, fmt.Sprintf("periodic weave `repeat` count per tile (%d..%d)", tdnmfMinRepeat, tdnmfMaxRepeat))
@@ -138,11 +138,11 @@ func tdnmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdenimfabric takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex denimfabric takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texdenimfabric requires -out <path>")
+			return clikit.Usagef("gen tex denimfabric requires -o <path>")
 		}
 
 		spec, err := tdnmfLookupStyle(style)

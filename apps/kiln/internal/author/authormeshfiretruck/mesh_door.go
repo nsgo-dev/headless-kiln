@@ -94,20 +94,20 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	switch style {
 	case "panel", "dungeon", "double", "scifi", "gate":
 	default:
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: unsupported style %q (want panel, dungeon, double, scifi, or gate)", opts.Style)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: unsupported style %q (want panel, dungeon, double, scifi, or gate)", opts.Style)
 	}
 
 	if !mdorIsFinite(opts.Width) || opts.Width <= 0 {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: width must be finite and > 0, got %v", opts.Width)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mdorIsFinite(opts.Height) || opts.Height <= 0 {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: height must be finite and > 0, got %v", opts.Height)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mdorIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: depth must be finite and > 0, got %v", opts.Depth)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mdorIsFinite(opts.OpenAngle) || opts.OpenAngle < mdorMinOpenAngle || opts.OpenAngle > mdorMaxOpenAngle {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: open-angle must be in [%.0f, %.0f], got %v", mdorMinOpenAngle, mdorMaxOpenAngle, opts.OpenAngle)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: open-angle must be in [%.0f, %.0f], got %v", mdorMinOpenAngle, mdorMaxOpenAngle, opts.OpenAngle)
 	}
 
 	rawColor := strings.TrimSpace(opts.Color)
@@ -116,7 +116,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	colorLin, err := mdorParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: color: %w", err)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: color: %w", err)
 	}
 
 	rawFrame := strings.TrimSpace(opts.FrameColor)
@@ -125,7 +125,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	frameLin, err := mdorParseHexRGBLinear(rawFrame)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: frame-color: %w", err)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: frame-color: %w", err)
 	}
 
 	rawHardware := strings.TrimSpace(opts.HardwareColor)
@@ -134,7 +134,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	hwLin, err := mdorParseHexRGBLinear(rawHardware)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("meshdoor: hardware-color: %w", err)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: hardware-color: %w", err)
 	}
 
 	return mdorNormalizedOpts{
@@ -229,7 +229,7 @@ func BuildMeshDoor(opts MeshDoorOptions) (*scenemodel.Built, MeshDoorReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("door")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDoorReport{}, fmt.Errorf("meshdoor: build scene graph: %w", err)
+		return nil, MeshDoorReport{}, fmt.Errorf("gen mesh door: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -263,7 +263,7 @@ func BuildMeshDoor(opts MeshDoorOptions) (*scenemodel.Built, MeshDoorReport, err
 // WriteMeshDoorGLB generates a modular door mesh and writes it atomically to outPath.
 func WriteMeshDoorGLB(outPath string, opts MeshDoorOptions) (MeshDoorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDoorReport{}, errors.New("meshdoor: output path is required")
+		return MeshDoorReport{}, errors.New("gen mesh door: output path is required")
 	}
 
 	built, rep, err := BuildMeshDoor(opts)
@@ -273,14 +273,14 @@ func WriteMeshDoorGLB(outPath string, opts MeshDoorOptions) (MeshDoorReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDoorReport{}, fmt.Errorf("meshdoor: export glb: %w", err)
+		return MeshDoorReport{}, fmt.Errorf("gen mesh door: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDoorReport{}, fmt.Errorf("meshdoor: mkdir: %w", err)
+		return MeshDoorReport{}, fmt.Errorf("gen mesh door: mkdir: %w", err)
 	}
 	if err := mdorWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDoorReport{}, fmt.Errorf("meshdoor: write %s: %w", outPath, err)
+		return MeshDoorReport{}, fmt.Errorf("gen mesh door: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

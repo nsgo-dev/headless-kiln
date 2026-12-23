@@ -31,7 +31,7 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&cvdType, "type", mediatexpack.TexColorBlindTypeDeuteranopia, "deficiency `type`: protanopia, deuteranopia, tritanopia, or achromatopsia")
 	fs.StringVar(&mode, "mode", mediatexpack.TexColorBlindModeSimulate, "processing `mode`: simulate (CVD preview) or daltonize (error-redistribution correction)")
 	fs.Float64Var(&severity, "severity", 1.0, "deficiency or correction `severity` in [0..1]")
@@ -39,13 +39,13 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcolorblind takes no positional arguments, got %d (use -in and -out)", len(args))
+			return clikit.Usagef("texcolorblind takes no positional arguments, got %d (use -in and -o)", len(args))
 		}
 		if strings.TrimSpace(inPath) == "" {
 			return clikit.Usagef("texcolorblind needs -in for the input image")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcolorblind needs -out for the output PNG file")
+			return clikit.Usagef("texcolorblind needs -o for the output PNG file")
 		}
 
 		normType, err := mediatexpack.ParseTexColorBlindType(cvdType)

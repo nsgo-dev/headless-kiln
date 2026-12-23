@@ -36,7 +36,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&out, "out", "", "output PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexwear.TexTrimModeAlpha, "trim `mode`: alpha or color")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha cutoff `value` in [0, 254] for alpha mode; pixels with alpha <= threshold are trimmed")
 	fs.StringVar(&bgColor, "bg-color", "", "background hex `color` (#RRGGBB or #RGB) for color mode; defaults to top-left pixel when empty")
@@ -55,7 +55,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("textrim needs -in <input-image>")
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("textrim needs -out <output.png>")
+			return clikit.Usagef("textrim needs -o <output.png>")
 		}
 
 		normMode := strings.ToLower(strings.TrimSpace(mode))

@@ -36,10 +36,10 @@ func TestMeshSiloAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsilo %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh silo %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msloResult
@@ -123,7 +123,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "silo", "-preset", "weathered", "-towers", "3", "-scale", "1.25", "-finish", "rusted", "-ladder=true", "-auger=true", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, argsBase...), "-out", out)
+		args := append(append([]string{}, argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d: stderr=%s", code, stderr.String())
 		}
@@ -137,7 +137,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshsilo output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh silo output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Scale, towers, ladder=false, auger=false, and finish override.
@@ -153,7 +153,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 		"-auger=false",
 		"-finish", "industrial",
 		"-json",
-		"-out", outMin,
+		"-o", outMin,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("grain minimal exit %d: stderr=%s", code, stderr.String())
 	}
@@ -175,7 +175,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 		"-ladder=true",
 		"-auger=true",
 		"-finish", "galvanized",
-		"-out", outFull,
+		"-o", outFull,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("grain full exit %d: stderr=%s", code, stderr.String())
 	}
@@ -207,14 +207,14 @@ func TestMeshSiloCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "silo"},
-		{"gen", "mesh", "silo", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "silo", "-out", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "silo", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "silo", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "silo", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "silo", "-towers", "0", "-out", outPath},
-		{"gen", "mesh", "silo", "-towers", "4", "-out", outPath},
-		{"gen", "mesh", "silo", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "silo", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "silo", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "silo", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "silo", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "silo", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "silo", "-towers", "0", "-o", outPath},
+		{"gen", "mesh", "silo", "-towers", "4", "-o", outPath},
+		{"gen", "mesh", "silo", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

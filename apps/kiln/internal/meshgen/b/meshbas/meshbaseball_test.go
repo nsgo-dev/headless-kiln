@@ -31,7 +31,7 @@ func TestMeshBaseballAllPresets(t *testing.T) {
 				"-bench=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s: exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -125,7 +125,7 @@ func TestMeshBaseballFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := func(out string, seed string) []string {
-		return []string{"gen", "mesh", "baseball", "-preset", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-out", out}
+		return []string{"gen", "mesh", "baseball", "-preset", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-o", out}
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -208,16 +208,16 @@ func TestMeshBaseballCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "baseball"},
-		{"gen", "mesh", "baseball", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "baseball", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "baseball", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "baseball", "-width", "-2", "-out", outPath},
-		{"gen", "mesh", "baseball", "-fence-height", "0", "-out", outPath},
-		{"gen", "mesh", "baseball", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "baseball", "-bats", "-1", "-out", outPath},
-		{"gen", "mesh", "baseball", "-bats", "25", "-out", outPath},
-		{"gen", "mesh", "baseball", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "baseball", "-balls", "65", "-out", outPath},
+		{"gen", "mesh", "baseball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "baseball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "baseball", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "baseball", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "baseball", "-fence-height", "0", "-o", outPath},
+		{"gen", "mesh", "baseball", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "baseball", "-bats", "-1", "-o", outPath},
+		{"gen", "mesh", "baseball", "-bats", "25", "-o", outPath},
+		{"gen", "mesh", "baseball", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "baseball", "-balls", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

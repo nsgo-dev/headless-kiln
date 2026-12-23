@@ -123,19 +123,19 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	switch style {
 	case MeshKitchenStyleCounter, MeshKitchenStyleStove, MeshKitchenStyleFridge, MeshKitchenStyleIsland, MeshKitchenStyleBar:
 	default:
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: unsupported style %q (want counter, stove, fridge, island, or bar)", opts.Style)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: unsupported style %q (want counter, stove, fridge, island, or bar)", opts.Style)
 	}
 
 	defW, defD, defH := mktnStyleDefaultDims(style)
 
 	if !mktnIsNonNegFinite(opts.Width) {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: width must be finite and >= 0, got %v", opts.Width)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mktnIsNonNegFinite(opts.Depth) {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: depth must be finite and >= 0, got %v", opts.Depth)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mktnIsNonNegFinite(opts.Height) {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: height must be finite and >= 0, got %v", opts.Height)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	w := opts.Width
@@ -157,7 +157,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	bodyColor, err := mktnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: body-color: %w", err)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: body-color: %w", err)
 	}
 
 	topHex := strings.TrimSpace(opts.TopColor)
@@ -166,7 +166,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	topColor, err := mktnParseHexRGBLinear(topHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: top-color: %w", err)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: top-color: %w", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -175,7 +175,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	metalColor, err := mktnParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("meshkitchen: metal-color: %w", err)
+		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: metal-color: %w", err)
 	}
 
 	return mktnNormalizedOpts{
@@ -342,14 +342,14 @@ func BuildMeshKitchen(opts MeshKitchenOptions) (*scenemodel.Built, MeshKitchenRe
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshKitchenReport{}, fmt.Errorf("meshkitchen: style %q produced no geometry", cfg.style)
+		return nil, MeshKitchenReport{}, fmt.Errorf("gen mesh kitchen: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "kitchen_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshKitchenReport{}, fmt.Errorf("meshkitchen: build scene graph: %w", err)
+		return nil, MeshKitchenReport{}, fmt.Errorf("gen mesh kitchen: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -383,7 +383,7 @@ func BuildMeshKitchen(opts MeshKitchenOptions) (*scenemodel.Built, MeshKitchenRe
 // WriteMeshKitchenGLB generates a procedural kitchen prop mesh and writes it atomically to outPath.
 func WriteMeshKitchenGLB(outPath string, opts MeshKitchenOptions) (MeshKitchenReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshKitchenReport{}, errors.New("meshkitchen: output path is required")
+		return MeshKitchenReport{}, errors.New("gen mesh kitchen: output path is required")
 	}
 
 	built, rep, err := BuildMeshKitchen(opts)
@@ -393,14 +393,14 @@ func WriteMeshKitchenGLB(outPath string, opts MeshKitchenOptions) (MeshKitchenRe
 
 	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshKitchenReport{}, fmt.Errorf("meshkitchen: export glb: %w", err)
+		return MeshKitchenReport{}, fmt.Errorf("gen mesh kitchen: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshKitchenReport{}, fmt.Errorf("meshkitchen: mkdir: %w", err)
+		return MeshKitchenReport{}, fmt.Errorf("gen mesh kitchen: mkdir: %w", err)
 	}
 	if err := mktnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshKitchenReport{}, fmt.Errorf("meshkitchen: write %s: %w", outPath, err)
+		return MeshKitchenReport{}, fmt.Errorf("gen mesh kitchen: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

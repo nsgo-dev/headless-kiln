@@ -59,7 +59,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "tweedwool",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", tc.name,
 				"-size", "64",
 				"-repeat", tc.repeat,
@@ -68,7 +68,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("textweedwool %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex tweedwool %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc ttwdwResult
@@ -177,9 +177,9 @@ func TestTexTweedWoolDeterminismAndTextOutput(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "tweedwool", "-out", pair.out, "-style", "herringbone", "-size", "48", "-seed", pair.seed,
+			"gen", "tex", "tweedwool", "-o", pair.out, "-style", "herringbone", "-size", "48", "-seed", pair.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("textweedwool failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex tweedwool failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), pair.out) || !strings.Contains(stdout.String(), "style=herringbone") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -220,10 +220,10 @@ func TestTexTweedWoolWearAndTintVariations(t *testing.T) {
 	outFresh := filepath.Join(dir, "fresh")
 	outWorn := filepath.Join(dir, "worn")
 	docFresh := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-out", outFresh, "-style", "houndstooth", "-size", "48", "-wear", "0.0", "-seed", "17", "-json",
+		"gen", "tex", "tweedwool", "-o", outFresh, "-style", "houndstooth", "-size", "48", "-wear", "0.0", "-seed", "17", "-json",
 	})
 	docWorn := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-out", outWorn, "-style", "houndstooth", "-size", "48", "-wear", "0.95", "-seed", "17", "-json",
+		"gen", "tex", "tweedwool", "-o", outWorn, "-style", "houndstooth", "-size", "48", "-wear", "0.95", "-seed", "17", "-json",
 	})
 	if math.Abs(docFresh.MeanRoughness-docWorn.MeanRoughness) < 0.005 {
 		t.Fatalf("expected wear to change mean roughness: fresh=%.4f worn=%.4f", docFresh.MeanRoughness, docWorn.MeanRoughness)
@@ -239,13 +239,13 @@ func TestTexTweedWoolWearAndTintVariations(t *testing.T) {
 	outRed := filepath.Join(dir, "tartan_red")
 	outShort := filepath.Join(dir, "tartan_short")
 	_ = ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-out", outBase, "-style", "tartan", "-size", "48", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outBase, "-style", "tartan", "-size", "48", "-seed", "21", "-json",
 	})
 	docRed := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-out", outRed, "-style", "tartan", "-size", "48", "-tint", "#B8322A", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outRed, "-style", "tartan", "-size", "48", "-tint", "#B8322A", "-seed", "21", "-json",
 	})
 	docShort := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-out", outShort, "-style", "tartan", "-size", "48", "-tint", "369", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outShort, "-style", "tartan", "-size", "48", "-tint", "369", "-seed", "21", "-json",
 	})
 	if docRed.Tint != "#b8322a" {
 		t.Fatalf("expected normalized tint #b8322a, got %q", docRed.Tint)
@@ -269,16 +269,16 @@ func TestTexTweedWoolUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "tweedwool"},
-		{"gen", "tex", "tweedwool", "extra-arg", "-out", out},
-		{"gen", "tex", "tweedwool", "-style", "plaid", "-out", out},
-		{"gen", "tex", "tweedwool", "-size", "8", "-out", out},
-		{"gen", "tex", "tweedwool", "-size", "8192", "-out", out},
-		{"gen", "tex", "tweedwool", "-repeat", "0", "-out", out},
-		{"gen", "tex", "tweedwool", "-repeat", "64", "-out", out},
-		{"gen", "tex", "tweedwool", "-wear", "-0.1", "-out", out},
-		{"gen", "tex", "tweedwool", "-wear", "1.5", "-out", out},
-		{"gen", "tex", "tweedwool", "-tint", "not-a-color", "-out", out},
-		{"gen", "tex", "tweedwool", "-tint", "#12345", "-out", out},
+		{"gen", "tex", "tweedwool", "extra-arg", "-o", out},
+		{"gen", "tex", "tweedwool", "-style", "plaid", "-o", out},
+		{"gen", "tex", "tweedwool", "-size", "8", "-o", out},
+		{"gen", "tex", "tweedwool", "-size", "8192", "-o", out},
+		{"gen", "tex", "tweedwool", "-repeat", "0", "-o", out},
+		{"gen", "tex", "tweedwool", "-repeat", "64", "-o", out},
+		{"gen", "tex", "tweedwool", "-wear", "-0.1", "-o", out},
+		{"gen", "tex", "tweedwool", "-wear", "1.5", "-o", out},
+		{"gen", "tex", "tweedwool", "-tint", "not-a-color", "-o", out},
+		{"gen", "tex", "tweedwool", "-tint", "#12345", "-o", out},
 	}
 
 	for _, args := range cases {

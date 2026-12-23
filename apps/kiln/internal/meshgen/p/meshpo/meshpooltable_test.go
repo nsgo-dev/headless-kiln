@@ -36,7 +36,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpooltable classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pooltable classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpltResult
@@ -74,7 +74,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 		"-cues=false",
 		"-o", outCarom,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpooltable carom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pooltable carom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCarom) || !strings.Contains(stdout.String(), "preset=carom") || !strings.Contains(stdout.String(), "cues=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

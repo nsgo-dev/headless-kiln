@@ -82,11 +82,11 @@ func msgbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsignalsbox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh signalsbox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsignalsbox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh signalsbox needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -355,7 +355,7 @@ func msgbBuildScene(opts msgbOptions) (*scenemodel.Built, msgbResult, error) {
 	case "alpine":
 		msgbBuildAlpine(mats, opts, rng)
 	default:
-		return nil, msgbResult{}, fmt.Errorf("meshsignalsbox: unsupported style %q", opts.Style)
+		return nil, msgbResult{}, fmt.Errorf("gen mesh signalsbox: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly so the lowest vertex sits at y = 0.
@@ -495,7 +495,7 @@ func msgbBuildScene(opts msgbOptions) (*scenemodel.Built, msgbResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("signalsbox")
 	if err := root.AddChild(node); err != nil {
-		return nil, msgbResult{}, fmt.Errorf("meshsignalsbox: build scene graph: %w", err)
+		return nil, msgbResult{}, fmt.Errorf("gen mesh signalsbox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -563,7 +563,7 @@ func msgbBuildScene(opts msgbOptions) (*scenemodel.Built, msgbResult, error) {
 
 func msgbWriteGLB(outPath string, opts msgbOptions) (msgbResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msgbResult{}, errors.New("meshsignalsbox: output path is required")
+		return msgbResult{}, errors.New("gen mesh signalsbox: output path is required")
 	}
 
 	built, res, err := msgbBuildScene(opts)
@@ -573,14 +573,14 @@ func msgbWriteGLB(outPath string, opts msgbOptions) (msgbResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msgbResult{}, fmt.Errorf("meshsignalsbox: export glb: %w", err)
+		return msgbResult{}, fmt.Errorf("gen mesh signalsbox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msgbResult{}, fmt.Errorf("meshsignalsbox: mkdir: %w", err)
+		return msgbResult{}, fmt.Errorf("gen mesh signalsbox: mkdir: %w", err)
 	}
 	if err := msgbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msgbResult{}, fmt.Errorf("meshsignalsbox: write %s: %w", outPath, err)
+		return msgbResult{}, fmt.Errorf("gen mesh signalsbox: write %s: %w", outPath, err)
 	}
 
 	res.Output = outPath

@@ -76,7 +76,7 @@ func ParseTexCoralPreset(raw string) (TexCoralPreset, error) {
 	case TexCoralBrain, TexCoralHoneycomb, TexCoralBleached, TexCoralReef, TexCoralBiolum:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcoral preset %q (want %s)", raw, strings.Join(ListTexCoralPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex coral preset %q (want %s)", raw, strings.Join(ListTexCoralPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexCoralMode(raw string) (TexCoralMode, error) {
 	case TexCoralAlbedo, TexCoralNormal, TexCoralRoughness, TexCoralHeight, TexCoralAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcoral mode %q (want %s)", raw, strings.Join(ListTexCoralModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex coral mode %q (want %s)", raw, strings.Join(ListTexCoralModes(), ", "))
 	}
 }
 

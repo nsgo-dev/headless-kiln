@@ -36,7 +36,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbank classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bank classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbankResult
@@ -74,7 +74,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 		"-vault-open", "0.75",
 		"-o", outVault,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbank vault exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bank vault exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVault) || !strings.Contains(stdout.String(), "preset=vault") || !strings.Contains(stdout.String(), "vaultOpen=0.75") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

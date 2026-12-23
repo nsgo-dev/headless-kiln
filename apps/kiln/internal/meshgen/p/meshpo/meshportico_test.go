@@ -177,7 +177,7 @@ func TestMeshPorticoCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDoric,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportico doric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh portico doric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprtcResult
@@ -218,7 +218,7 @@ func TestMeshPorticoCLIOperations(t *testing.T) {
 		"-columns", "8",
 		"-o", outCorinthian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportico corinthian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh portico corinthian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCorinthian) ||
 		!strings.Contains(stdout.String(), "style=corinthian") ||

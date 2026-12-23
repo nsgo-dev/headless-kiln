@@ -68,7 +68,7 @@ func ParseTexCarbonStyle(raw string) (TexCarbonStyle, error) {
 	case TexCarbonTwill, TexCarbonPlain, TexCarbonKevlar, TexCarbonForged, TexCarbonHexmesh:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texcarbon style %q (want %s)", raw, strings.Join(ListTexCarbonStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex carbon style %q (want %s)", raw, strings.Join(ListTexCarbonStyles(), ", "))
 	}
 }
 
@@ -89,7 +89,7 @@ func ParseTexCarbonMode(raw string) (TexCarbonMode, error) {
 	case TexCarbonAlbedo, TexCarbonHeight, TexCarbonRoughness, TexCarbonAnisotropy:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcarbon mode %q (want %s)", raw, strings.Join(ListTexCarbonModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex carbon mode %q (want %s)", raw, strings.Join(ListTexCarbonModes(), ", "))
 	}
 }
 

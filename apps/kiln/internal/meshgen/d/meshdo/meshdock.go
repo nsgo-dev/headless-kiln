@@ -54,11 +54,11 @@ func mdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dock needs -o <output.glb>")
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 1.0 || length > 80.0 {
 			return clikit.Usagef("-length must be finite and in [1.0, 80.0], got %v", length)

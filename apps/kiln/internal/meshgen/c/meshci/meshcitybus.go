@@ -94,11 +94,11 @@ func mctbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcitybus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh citybus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcitybus needs -o <output.glb>")
+			return clikit.Usagef("gen mesh citybus needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -325,17 +325,17 @@ func mctbsBuild(opts mctbsOptions) (*scenemodel.Built, mctbsReport, error) {
 		style = mctbsDefaultStyle
 	}
 	if !mctbsValidStyle(style) {
-		return nil, mctbsReport{}, fmt.Errorf("meshcitybus: unsupported style %q", opts.Style)
+		return nil, mctbsReport{}, fmt.Errorf("gen mesh citybus: unsupported style %q", opts.Style)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 || (opts.Width > 0 && (opts.Width < mctbsMinWidth || opts.Width > mctbsMaxWidth)) {
-		return nil, mctbsReport{}, fmt.Errorf("meshcitybus: width must be 0 or in [%.1f, %.1f], got %v", mctbsMinWidth, mctbsMaxWidth, opts.Width)
+		return nil, mctbsReport{}, fmt.Errorf("gen mesh citybus: width must be 0 or in [%.1f, %.1f], got %v", mctbsMinWidth, mctbsMaxWidth, opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 || (opts.Depth > 0 && (opts.Depth < mctbsMinDepth || opts.Depth > mctbsMaxDepth)) {
-		return nil, mctbsReport{}, fmt.Errorf("meshcitybus: depth must be 0 or in [%.1f, %.1f], got %v", mctbsMinDepth, mctbsMaxDepth, opts.Depth)
+		return nil, mctbsReport{}, fmt.Errorf("gen mesh citybus: depth must be 0 or in [%.1f, %.1f], got %v", mctbsMinDepth, mctbsMaxDepth, opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 || (opts.Height > 0 && (opts.Height < mctbsMinHeight || opts.Height > mctbsMaxHeight)) {
-		return nil, mctbsReport{}, fmt.Errorf("meshcitybus: height must be 0 or in [%.1f, %.1f], got %v", mctbsMinHeight, mctbsMaxHeight, opts.Height)
+		return nil, mctbsReport{}, fmt.Errorf("gen mesh citybus: height must be 0 or in [%.1f, %.1f], got %v", mctbsMinHeight, mctbsMaxHeight, opts.Height)
 	}
 
 	b := mctbsNewBuilder(opts.Seed)
@@ -392,7 +392,7 @@ func mctbsBuild(opts mctbsOptions) (*scenemodel.Built, mctbsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("citybus")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctbsReport{}, fmt.Errorf("meshcitybus: build scene graph: %w", err)
+		return nil, mctbsReport{}, fmt.Errorf("gen mesh citybus: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -464,7 +464,7 @@ func mctbsBuild(opts mctbsOptions) (*scenemodel.Built, mctbsReport, error) {
 
 func mctbsWriteGLB(outPath string, opts mctbsOptions) (mctbsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mctbsReport{}, errors.New("meshcitybus: output path is required")
+		return mctbsReport{}, errors.New("gen mesh citybus: output path is required")
 	}
 	built, rep, err := mctbsBuild(opts)
 	if err != nil {
@@ -472,13 +472,13 @@ func mctbsWriteGLB(outPath string, opts mctbsOptions) (mctbsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctbsReport{}, fmt.Errorf("meshcitybus: export glb: %w", err)
+		return mctbsReport{}, fmt.Errorf("gen mesh citybus: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctbsReport{}, fmt.Errorf("meshcitybus: mkdir: %w", err)
+		return mctbsReport{}, fmt.Errorf("gen mesh citybus: mkdir: %w", err)
 	}
 	if err := mctbsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctbsReport{}, fmt.Errorf("meshcitybus: write %s: %w", outPath, err)
+		return mctbsReport{}, fmt.Errorf("gen mesh citybus: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

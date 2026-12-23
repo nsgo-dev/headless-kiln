@@ -45,11 +45,11 @@ func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh crate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

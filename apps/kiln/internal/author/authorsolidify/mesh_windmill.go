@@ -185,11 +185,11 @@ func mwmlParseHexColor(input, fallback, fieldName string) (string, [3]float32, e
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshwindmill: %s %q must be #RRGGBB", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh windmill: %s %q must be #RRGGBB", fieldName, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshwindmill: invalid hex %s %q", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh windmill: invalid hex %s %q", fieldName, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -209,26 +209,26 @@ func mwmlNormalizeOptions(opts MeshWindmillOptions) (mwmlNormalizedOpts, error) 
 	}
 	pal, ok := mwmlPaletteForStyle(style)
 	if !ok {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: unsupported style %q (want dutch, stone, farm, mediterranean, or turbine)", opts.Style)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: unsupported style %q (want dutch, stone, farm, mediterranean, or turbine)", opts.Style)
 	}
 	if !mwmlIsFinite(opts.Height) || opts.Height <= 0 {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: height must be finite and > 0, got %v", opts.Height)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mwmlIsFinite(opts.BladeLength) || opts.BladeLength <= 0 {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: blade-length must be finite and > 0, got %v", opts.BladeLength)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: blade-length must be finite and > 0, got %v", opts.BladeLength)
 	}
 	if opts.BladeLength >= opts.Height {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: blade-length (%v) must be less than height (%v) so rotor clears ground", opts.BladeLength, opts.Height)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: blade-length (%v) must be less than height (%v) so rotor clears ground", opts.BladeLength, opts.Height)
 	}
 	blades := opts.Blades
 	if blades == 0 {
 		blades = pal.blades
 	}
 	if blades < mwmlMinBlades || blades > mwmlMaxBlades {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: blades must be 0 (style default) or in [%d, %d], got %d", mwmlMinBlades, mwmlMaxBlades, opts.Blades)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: blades must be 0 (style default) or in [%d, %d], got %d", mwmlMinBlades, mwmlMaxBlades, opts.Blades)
 	}
 	if !mwmlIsFinite(opts.Angle) {
-		return mwmlNormalizedOpts{}, fmt.Errorf("meshwindmill: angle must be finite, got %v", opts.Angle)
+		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: angle must be finite, got %v", opts.Angle)
 	}
 	wallHex, wallLin, err := mwmlParseHexColor(opts.WallColor, pal.wallHex, "wall-color")
 	if err != nil {
@@ -1273,7 +1273,7 @@ func BuildMeshWindmill(opts MeshWindmillOptions) (*scenemodel.Built, MeshWindmil
 func WriteMeshWindmillGLB(outPath string, opts MeshWindmillOptions) (MeshWindmillReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshWindmillReport{}, fmt.Errorf("meshwindmill: output path is empty")
+		return MeshWindmillReport{}, fmt.Errorf("gen mesh windmill: output path is empty")
 	}
 	built, report, err := BuildMeshWindmill(opts)
 	if err != nil {
@@ -1281,7 +1281,7 @@ func WriteMeshWindmillGLB(outPath string, opts MeshWindmillOptions) (MeshWindmil
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWindmillReport{}, fmt.Errorf("meshwindmill: export GLB: %w", err)
+		return MeshWindmillReport{}, fmt.Errorf("gen mesh windmill: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshWindmillReport{}, err

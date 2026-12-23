@@ -36,7 +36,7 @@ func TestMeshKennelAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshkennel %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh kennel %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mknlResult
@@ -142,7 +142,7 @@ func TestMeshKennelFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshkennel output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh kennel output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Different seed produces distinct deterministic geometry.

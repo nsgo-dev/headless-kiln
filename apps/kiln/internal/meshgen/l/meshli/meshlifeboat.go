@@ -92,11 +92,11 @@ func mlfbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlifeboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lifeboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlifeboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lifeboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -182,7 +182,7 @@ func mlfbtResolveConfig(opts mlfbtOptions) (mlfbtConfig, error) {
 		style = mlfbtDefaultStyle
 	}
 	if !mlfbtValidStyle(style) {
-		return mlfbtConfig{}, fmt.Errorf("meshlifeboat: unknown style %q", style)
+		return mlfbtConfig{}, fmt.Errorf("gen mesh lifeboat: unknown style %q", style)
 	}
 	defW, defD, defH := mlfbtStyleDefaults(style)
 
@@ -191,7 +191,7 @@ func mlfbtResolveConfig(opts mlfbtOptions) (mlfbtConfig, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return mlfbtConfig{}, fmt.Errorf("meshlifeboat: invalid width %v", width)
+		return mlfbtConfig{}, fmt.Errorf("gen mesh lifeboat: invalid width %v", width)
 	}
 
 	depth := opts.Depth
@@ -199,7 +199,7 @@ func mlfbtResolveConfig(opts mlfbtOptions) (mlfbtConfig, error) {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return mlfbtConfig{}, fmt.Errorf("meshlifeboat: invalid depth %v", depth)
+		return mlfbtConfig{}, fmt.Errorf("gen mesh lifeboat: invalid depth %v", depth)
 	}
 
 	height := opts.Height
@@ -207,7 +207,7 @@ func mlfbtResolveConfig(opts mlfbtOptions) (mlfbtConfig, error) {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mlfbtConfig{}, fmt.Errorf("meshlifeboat: invalid height %v", height)
+		return mlfbtConfig{}, fmt.Errorf("gen mesh lifeboat: invalid height %v", height)
 	}
 
 	return mlfbtConfig{
@@ -1762,7 +1762,7 @@ func mlfbtBuild(opts mlfbtOptions) (*scenemodel.Built, mlfbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lifeboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlfbtReport{}, fmt.Errorf("meshlifeboat: build scene graph: %w", err)
+		return nil, mlfbtReport{}, fmt.Errorf("gen mesh lifeboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1870,7 +1870,7 @@ func mlfbtWriteFileAtomic(path string, data []byte) error {
 
 func mlfbtWriteGLB(outPath string, opts mlfbtOptions) (mlfbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlfbtReport{}, errors.New("meshlifeboat: output path is required")
+		return mlfbtReport{}, errors.New("gen mesh lifeboat: output path is required")
 	}
 
 	built, rep, err := mlfbtBuild(opts)
@@ -1880,14 +1880,14 @@ func mlfbtWriteGLB(outPath string, opts mlfbtOptions) (mlfbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlfbtReport{}, fmt.Errorf("meshlifeboat: export glb: %w", err)
+		return mlfbtReport{}, fmt.Errorf("gen mesh lifeboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlfbtReport{}, fmt.Errorf("meshlifeboat: mkdir: %w", err)
+		return mlfbtReport{}, fmt.Errorf("gen mesh lifeboat: mkdir: %w", err)
 	}
 	if err := mlfbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlfbtReport{}, fmt.Errorf("meshlifeboat: write %s: %w", outPath, err)
+		return mlfbtReport{}, fmt.Errorf("gen mesh lifeboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

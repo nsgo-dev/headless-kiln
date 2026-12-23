@@ -86,7 +86,7 @@ func mprntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mprntDefaultStyle, "printer `style`: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder")
 	fs.StringVar(&material, "material", "", "material `preset`: office, charcoal, beige, industrial, or cleanroom (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall printer `width` in meters (0 uses style default)")
@@ -100,11 +100,11 @@ func mprntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshprinteroffice takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh printeroffice takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshprinteroffice needs -out <output.glb>")
+			return clikit.Usagef("gen mesh printeroffice needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1640,7 +1640,7 @@ func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 	switch style {
 	case "copier", "copier-jammed", "plotter", "dotmatrix", "desktop", "shredder":
 	default:
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: unknown style %q", opts.Style)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: unknown style %q", opts.Style)
 	}
 
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -1650,7 +1650,7 @@ func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 	switch material {
 	case "office", "charcoal", "beige", "industrial", "cleanroom":
 	default:
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: unknown material %q", opts.Material)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: unknown material %q", opts.Material)
 	}
 
 	defW, defD, defH := mprntDefaultDims(style)
@@ -1665,13 +1665,13 @@ func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 		H = defH
 	}
 	if math.IsNaN(W) || math.IsInf(W, 0) || W < mprntMinDim || W > mprntMaxDim {
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: width out of range: %v", W)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: width out of range: %v", W)
 	}
 	if math.IsNaN(D) || math.IsInf(D, 0) || D < mprntMinDim || D > mprntMaxDim {
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: depth out of range: %v", D)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: depth out of range: %v", D)
 	}
 	if math.IsNaN(H) || math.IsInf(H, 0) || H < mprntMinDim || H > mprntMaxDim {
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: height out of range: %v", H)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: height out of range: %v", H)
 	}
 
 	rng := mprntNewRNG(opts.Seed)
@@ -1837,7 +1837,7 @@ func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: build scene graph: %w", err)
+		return nil, mprntReport{}, fmt.Errorf("gen mesh printeroffice: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1915,15 +1915,15 @@ func mprntWriteGLB(outPath string, opts mprntOptions) (mprntReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprntReport{}, fmt.Errorf("meshprinteroffice: export glb: %w", err)
+		return mprntReport{}, fmt.Errorf("gen mesh printeroffice: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mprntReport{}, fmt.Errorf("meshprinteroffice: mkdir: %w", err)
+		return mprntReport{}, fmt.Errorf("gen mesh printeroffice: mkdir: %w", err)
 	}
 	if err := mprntWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprntReport{}, fmt.Errorf("meshprinteroffice: write %s: %w", outPath, err)
+		return mprntReport{}, fmt.Errorf("gen mesh printeroffice: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

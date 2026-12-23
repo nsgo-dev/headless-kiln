@@ -69,7 +69,7 @@ func ParseTexPanelMode(raw string) (TexPanelMode, error) {
 	case TexPanelHull, TexPanelBulkhead, TexPanelGreeble, TexPanelTrim:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texpanel mode %q (want %s)", raw, strings.Join(ListTexPanelModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex panel mode %q (want %s)", raw, strings.Join(ListTexPanelModes(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexPanelPreset(raw string) (TexPanelPreset, error) {
 		TexPanelPresetRustFreighter:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texpanel preset %q (want %s)", raw, strings.Join(ListTexPanelPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex panel preset %q (want %s)", raw, strings.Join(ListTexPanelPresets(), ", "))
 	}
 }
 

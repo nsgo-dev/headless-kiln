@@ -201,9 +201,9 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 		"-scale", "1.25",
 		"-seed", "11",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmace json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mace json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmceResult
@@ -236,9 +236,9 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 		"gen", "mesh", "mace",
 		"-preset", "scepter",
 		"-finish", "bronze",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmace scepter exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mace scepter exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=scepter") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -251,13 +251,13 @@ func TestMeshMaceCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mace"},
-		{"gen", "mesh", "mace", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "mace", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "mace", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "mace", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "mace", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "mace", "-flanges", "3", "-out", outPath},
-		{"gen", "mesh", "mace", "-flanges", "11", "-out", outPath},
+		{"gen", "mesh", "mace", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mace", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mace", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "mace", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "mace", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "mace", "-flanges", "3", "-o", outPath},
+		{"gen", "mesh", "mace", "-flanges", "11", "-o", outPath},
 	}
 
 	for _, args := range cases {

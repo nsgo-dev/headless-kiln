@@ -103,7 +103,7 @@ func mgsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mgsstDefaultStyle, "gas station canopy `style`: modern, retro, or outpost")
 	fs.Float64Var(&length, "length", mgsstDefaultLength, "overall canopy span length along X in `meters` (8.0..48.0)")
 	fs.Float64Var(&width, "width", mgsstDefaultWidth, "overall canopy drive-through width along Z in `meters` (5.0..28.0)")
@@ -116,11 +116,11 @@ func mgsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgasstation takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gasstation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgasstation needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gasstation needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1675,7 +1675,7 @@ func mgsstBuildScene(opts mgsstOptions) (*scenemodel.Built, mgsstReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gasstation")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgsstReport{}, fmt.Errorf("meshgasstation: build scene graph: %w", err)
+		return nil, mgsstReport{}, fmt.Errorf("gen mesh gasstation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1758,7 +1758,7 @@ func mgsstCleanVec3(v [3]float64) [3]float64 {
 
 func mgsstWriteGLB(outPath string, opts mgsstOptions) (mgsstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgsstReport{}, errors.New("meshgasstation: output path is required")
+		return mgsstReport{}, errors.New("gen mesh gasstation: output path is required")
 	}
 
 	built, rep, err := mgsstBuildScene(opts)
@@ -1768,14 +1768,14 @@ func mgsstWriteGLB(outPath string, opts mgsstOptions) (mgsstReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgsstReport{}, fmt.Errorf("meshgasstation: export glb: %w", err)
+		return mgsstReport{}, fmt.Errorf("gen mesh gasstation: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgsstReport{}, fmt.Errorf("meshgasstation: mkdir: %w", err)
+		return mgsstReport{}, fmt.Errorf("gen mesh gasstation: mkdir: %w", err)
 	}
 	if err := mgsstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgsstReport{}, fmt.Errorf("meshgasstation: write %s: %w", outPath, err)
+		return mgsstReport{}, fmt.Errorf("gen mesh gasstation: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

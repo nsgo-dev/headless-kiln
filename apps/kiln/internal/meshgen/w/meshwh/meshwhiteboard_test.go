@@ -40,7 +40,7 @@ func TestMeshWhiteboardPresetsAndGeometry(t *testing.T) {
 				"-markers=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -253,7 +253,7 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 		"-notes", "12",
 		"-strings=true",
 		"-markers=true",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -264,13 +264,13 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "whiteboard"},
-		{"gen", "mesh", "whiteboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-notes", "-1", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-notes", "17", "-out", outPath},
-		{"gen", "mesh", "whiteboard", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-notes", "-1", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-notes", "17", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-finish", "marble", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

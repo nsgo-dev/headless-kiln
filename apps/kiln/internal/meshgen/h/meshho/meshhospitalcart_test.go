@@ -36,9 +36,9 @@ func TestMeshHospitalCartAllStyles(t *testing.T) {
 				"-open", "0",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshhospitalcart %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hospitalcart %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhspcResult
@@ -175,7 +175,7 @@ func TestMeshHospitalCartOpenLitAndMaterials(t *testing.T) {
 		outPath := filepath.Join(dir, "mat-"+preset+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hospitalcart", "-style", "crash", "-material", preset, "-lit=false", "-out", outPath,
+			"gen", "mesh", "hospitalcart", "-style", "crash", "-material", preset, "-lit=false", "-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("material %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
@@ -202,7 +202,7 @@ func TestMeshHospitalCartDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hospitalcart", "-style", "crash", "-open", "0.5", "-seed", tc.seed, "-out", tc.out,
+			"gen", "mesh", "hospitalcart", "-style", "crash", "-open", "0.5", "-seed", tc.seed, "-o", tc.out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: %s", tc.seed, code, stderr.String())
 		}
@@ -234,14 +234,14 @@ func TestMeshHospitalCartValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "hospitalcart"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "extra"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-style", "ambulance"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-material", "neon-pink"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-width", "0"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-depth", "-0.5"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-height", "0"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-open", "-0.1"},
-		{"gen", "mesh", "hospitalcart", "-out", out, "-open", "1.2"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "extra"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-style", "ambulance"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-material", "neon-pink"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-width", "0"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-depth", "-0.5"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-height", "0"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-open", "-0.1"},
+		{"gen", "mesh", "hospitalcart", "-o", out, "-open", "1.2"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

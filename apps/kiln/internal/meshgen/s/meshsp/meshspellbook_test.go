@@ -35,9 +35,9 @@ func TestMeshSpellbookAllPresetsAndMeshValidity(t *testing.T) {
 				"gen", "mesh", "spellbook",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshspellbook %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh spellbook %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mspbResult
@@ -128,7 +128,7 @@ func TestMeshSpellbookFlagsAndColors(t *testing.T) {
 			"gen", "mesh", "spellbook",
 			"-preset", "closed",
 			"-color", col,
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s failed: exit=%d stderr=%s", col, code, stderr.String())
 		}
@@ -191,7 +191,7 @@ func TestMeshSpellbookDeterminism(t *testing.T) {
 			"-preset", "stack",
 			"-color", "obsidian",
 			"-seed", seed,
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run seed=%s exit=%d stderr=%s", seed, code, stderr.String())
 		}
@@ -220,11 +220,11 @@ func TestMeshSpellbookCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "spellbook"},
-		{"gen", "mesh", "spellbook", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "spellbook", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "spellbook", "-color", "neonpink", "-out", outPath},
-		{"gen", "mesh", "spellbook", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "spellbook", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "spellbook", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spellbook", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spellbook", "-color", "neonpink", "-o", outPath},
+		{"gen", "mesh", "spellbook", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "spellbook", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

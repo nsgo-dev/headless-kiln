@@ -110,7 +110,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", string(ttwdwStyleHerringbone), "wool weave `style` (herringbone, houndstooth, tartan)")
 	fs.IntVar(&size, "size", ttwdwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttwdwMinSize, ttwdwMaxSize))
 	fs.IntVar(&repeat, "repeat", ttwdwDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", ttwdwMinRepeat, ttwdwMaxRepeat))
@@ -121,11 +121,11 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("textweedwool takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex tweedwool takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("textweedwool requires -out <directory>")
+			return clikit.Usagef("gen tex tweedwool requires -o <directory>")
 		}
 
 		style, err := ttwdwParseStyle(styleStr)

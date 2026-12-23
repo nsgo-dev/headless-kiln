@@ -111,16 +111,16 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 	case "banner", "tapestry", "stand":
 		defW, defH = mflgVertDefaultFlagWidth, mflgVertDefaultFlagHeight
 	default:
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: unsupported style %q (want flagpole, banner, pennant, tapestry, or stand)", opts.Style)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: unsupported style %q (want flagpole, banner, pennant, tapestry, or stand)", opts.Style)
 	}
 
 	if !mflgIsFinite(opts.Height) || opts.Height <= 0 {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: height must be finite and > 0, got %v", opts.Height)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	flagW := opts.FlagWidth
 	if !mflgIsFinite(flagW) || flagW < 0 {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: flag-width must be finite and >= 0, got %v", opts.FlagWidth)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: flag-width must be finite and >= 0, got %v", opts.FlagWidth)
 	}
 	if flagW == 0 {
 		flagW = defW
@@ -128,14 +128,14 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 
 	flagH := opts.FlagHeight
 	if !mflgIsFinite(flagH) || flagH < 0 {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: flag-height must be finite and >= 0, got %v", opts.FlagHeight)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: flag-height must be finite and >= 0, got %v", opts.FlagHeight)
 	}
 	if flagH == 0 {
 		flagH = defH
 	}
 
 	if !mflgIsFinite(opts.WaveAmp) || opts.WaveAmp < 0 || opts.WaveAmp > 1 {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: wave must be in [0, 1], got %v", opts.WaveAmp)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: wave must be in [0, 1], got %v", opts.WaveAmp)
 	}
 
 	poleHex := strings.TrimSpace(opts.PoleColor)
@@ -144,7 +144,7 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 	}
 	poleCol, err := mflgParseHexRGBLinear(poleHex)
 	if err != nil {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: pole-color: %w", err)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: pole-color: %w", err)
 	}
 
 	clothHex := strings.TrimSpace(opts.ClothColor)
@@ -153,7 +153,7 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 	}
 	clothCol, err := mflgParseHexRGBLinear(clothHex)
 	if err != nil {
-		return mflgNormalizedOpts{}, fmt.Errorf("meshflag: cloth-color: %w", err)
+		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: cloth-color: %w", err)
 	}
 
 	return mflgNormalizedOpts{
@@ -858,10 +858,10 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	poleNode := scene3d.NewNode("flag_pole")
 	clothNode := scene3d.NewNode("flag_cloth")
 	if err := root.AddChild(poleNode); err != nil {
-		return nil, MeshFlagReport{}, fmt.Errorf("meshflag: build scene graph: %w", err)
+		return nil, MeshFlagReport{}, fmt.Errorf("gen mesh flag: build scene graph: %w", err)
 	}
 	if err := root.AddChild(clothNode); err != nil {
-		return nil, MeshFlagReport{}, fmt.Errorf("meshflag: build scene graph: %w", err)
+		return nil, MeshFlagReport{}, fmt.Errorf("gen mesh flag: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -908,7 +908,7 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 // WriteMeshFlagGLB generates a flag/banner mesh and writes it atomically to outPath.
 func WriteMeshFlagGLB(outPath string, opts MeshFlagOptions) (MeshFlagReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFlagReport{}, errors.New("meshflag: output path is required")
+		return MeshFlagReport{}, errors.New("gen mesh flag: output path is required")
 	}
 
 	built, rep, err := BuildMeshFlag(opts)
@@ -918,14 +918,14 @@ func WriteMeshFlagGLB(outPath string, opts MeshFlagOptions) (MeshFlagReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFlagReport{}, fmt.Errorf("meshflag: export glb: %w", err)
+		return MeshFlagReport{}, fmt.Errorf("gen mesh flag: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFlagReport{}, fmt.Errorf("meshflag: mkdir: %w", err)
+		return MeshFlagReport{}, fmt.Errorf("gen mesh flag: mkdir: %w", err)
 	}
 	if err := mflgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFlagReport{}, fmt.Errorf("meshflag: write %s: %w", outPath, err)
+		return MeshFlagReport{}, fmt.Errorf("gen mesh flag: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

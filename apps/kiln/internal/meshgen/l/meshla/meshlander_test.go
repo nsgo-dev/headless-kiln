@@ -160,7 +160,7 @@ func TestMeshLanderCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLunar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlander lunar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lander lunar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlndResult
@@ -197,7 +197,7 @@ func TestMeshLanderCLIOperations(t *testing.T) {
 		"-legs", "6",
 		"-o", outColony,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlander colony exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lander colony exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outColony) || !strings.Contains(stdout.String(), "style=colony") || !strings.Contains(stdout.String(), "legs=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

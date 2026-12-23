@@ -125,20 +125,20 @@ func mwwlNormalizeOptions(opts MeshWaterwheelOptions) (mwwlNormalizedOpts, error
 	switch style {
 	case "overshot", "undershot", "noria", "steampunk", "paddleboat":
 	default:
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: style must be overshot, undershot, noria, steampunk, or paddleboat, got %q", opts.Style)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: style must be overshot, undershot, noria, steampunk, or paddleboat, got %q", opts.Style)
 	}
 
 	if !mwwlIsFinite(opts.Radius) || opts.Radius < mwwlMinRadius || opts.Radius > mwwlMaxRadius {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: radius must be finite and in [%v, %v], got %v", mwwlMinRadius, mwwlMaxRadius, opts.Radius)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: radius must be finite and in [%v, %v], got %v", mwwlMinRadius, mwwlMaxRadius, opts.Radius)
 	}
 	if !mwwlIsFinite(opts.Width) || opts.Width < mwwlMinWidth || opts.Width > mwwlMaxWidth {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: width must be finite and in [%v, %v], got %v", mwwlMinWidth, mwwlMaxWidth, opts.Width)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: width must be finite and in [%v, %v], got %v", mwwlMinWidth, mwwlMaxWidth, opts.Width)
 	}
 	if opts.Buckets < mwwlMinBuckets || opts.Buckets > mwwlMaxBuckets {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: buckets must be in [%d, %d], got %d", mwwlMinBuckets, mwwlMaxBuckets, opts.Buckets)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: buckets must be in [%d, %d], got %d", mwwlMinBuckets, mwwlMaxBuckets, opts.Buckets)
 	}
 	if !mwwlIsFinite(opts.Angle) {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: angle must be finite, got %v", opts.Angle)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: angle must be finite, got %v", opts.Angle)
 	}
 
 	defWood, defMetal := mwwlStyleDefaultColors(style)
@@ -153,11 +153,11 @@ func mwwlNormalizeOptions(opts MeshWaterwheelOptions) (mwwlNormalizedOpts, error
 
 	woodCol, err := mwwlParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: wood-color: %w", err)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: wood-color: %w", err)
 	}
 	metalCol, err := mwwlParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mwwlNormalizedOpts{}, fmt.Errorf("meshwaterwheel: metal-color: %w", err)
+		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: metal-color: %w", err)
 	}
 
 	return mwwlNormalizedOpts{
@@ -222,7 +222,7 @@ func BuildMeshWaterwheel(opts MeshWaterwheelOptions) (*scenemodel.Built, MeshWat
 // WriteMeshWaterwheelGLB generates a procedural waterwheel prop and writes it atomically to outPath.
 func WriteMeshWaterwheelGLB(outPath string, opts MeshWaterwheelOptions) (MeshWaterwheelReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWaterwheelReport{}, errors.New("meshwaterwheel: output path is required")
+		return MeshWaterwheelReport{}, errors.New("gen mesh waterwheel: output path is required")
 	}
 
 	built, rep, err := BuildMeshWaterwheel(opts)
@@ -232,14 +232,14 @@ func WriteMeshWaterwheelGLB(outPath string, opts MeshWaterwheelOptions) (MeshWat
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWaterwheelReport{}, fmt.Errorf("meshwaterwheel: export glb: %w", err)
+		return MeshWaterwheelReport{}, fmt.Errorf("gen mesh waterwheel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWaterwheelReport{}, fmt.Errorf("meshwaterwheel: mkdir: %w", err)
+		return MeshWaterwheelReport{}, fmt.Errorf("gen mesh waterwheel: mkdir: %w", err)
 	}
 	if err := mwwlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWaterwheelReport{}, fmt.Errorf("meshwaterwheel: write %s: %w", outPath, err)
+		return MeshWaterwheelReport{}, fmt.Errorf("gen mesh waterwheel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -361,7 +361,7 @@ func (b *mwwlBuilder) Finalize(cfg mwwlNormalizedOpts) (*scenemodel.Built, MeshW
 		}
 	}
 	if !hasVerts {
-		return nil, MeshWaterwheelReport{}, errors.New("meshwaterwheel: generated empty geometry")
+		return nil, MeshWaterwheelReport{}, errors.New("gen mesh waterwheel: generated empty geometry")
 	}
 
 	// Ground to Y = 0 when stand is enabled; otherwise keep axle centered at (0, 0, 0).
@@ -426,7 +426,7 @@ func (b *mwwlBuilder) Finalize(cfg mwwlNormalizedOpts) (*scenemodel.Built, MeshW
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("waterwheel")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWaterwheelReport{}, fmt.Errorf("meshwaterwheel: build scene graph: %w", err)
+		return nil, MeshWaterwheelReport{}, fmt.Errorf("gen mesh waterwheel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

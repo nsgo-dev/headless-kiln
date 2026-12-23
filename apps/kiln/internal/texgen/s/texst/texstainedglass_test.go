@@ -34,7 +34,7 @@ func TestTexStainedGlassCLIOperations(t *testing.T) {
 		"-out-mask", maskPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texstainedglass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex stainedglass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsglResult
@@ -75,7 +75,7 @@ func TestTexStainedGlassCLIOperations(t *testing.T) {
 		"-scale", "6",
 		"-o", maskOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texstainedglass text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex stainedglass text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), maskOnly) || !strings.Contains(stdout.String(), "pattern=mosaic") || !strings.Contains(stdout.String(), "mode=mask") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

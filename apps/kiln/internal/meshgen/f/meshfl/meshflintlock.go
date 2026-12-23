@@ -76,7 +76,7 @@ func mflkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mflkDefaultPreset, "flintlock `preset`: pistol, blunderbuss, musket, dueling, double, or steampunk")
 	fs.Float64Var(&scale, "scale", mflkDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&ramrod, "ramrod", true, "include under-barrel wooden ramrod")
@@ -88,11 +88,11 @@ func mflkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshflintlock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh flintlock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshflintlock needs -out <output.glb>")
+			return clikit.Usagef("gen mesh flintlock needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -197,21 +197,21 @@ func mflkBuildScene(opts mflkOptions) (*scenemodel.Built, mflkReport, error) {
 		preset = mflkDefaultPreset
 	}
 	if !mflkValidPreset(preset) {
-		return nil, mflkReport{}, fmt.Errorf("meshflintlock: unsupported preset %q", opts.Preset)
+		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: unsupported preset %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mflkDefaultFinish
 	}
 	if !mflkValidFinish(finish) {
-		return nil, mflkReport{}, fmt.Errorf("meshflintlock: unsupported finish %q", opts.Finish)
+		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: unsupported finish %q", opts.Finish)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mflkDefaultScale
 	}
 	if !mflkIsFinite(scale) || scale <= 0 {
-		return nil, mflkReport{}, fmt.Errorf("meshflintlock: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	rng := mflkNewRNG(opts.Seed)
@@ -269,7 +269,7 @@ func mflkBuildScene(opts mflkOptions) (*scenemodel.Built, mflkReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, mflkReport{}, errors.New("meshflintlock: generated empty mesh")
+		return nil, mflkReport{}, errors.New("gen mesh flintlock: generated empty mesh")
 	}
 
 	cx := 0.5 * (minV[0] + maxV[0])
@@ -353,7 +353,7 @@ func mflkBuildScene(opts mflkOptions) (*scenemodel.Built, mflkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("flintlock_" + preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mflkReport{}, fmt.Errorf("meshflintlock: build scene graph: %w", err)
+		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -388,7 +388,7 @@ func mflkBuildScene(opts mflkOptions) (*scenemodel.Built, mflkReport, error) {
 
 func mflkWriteGLB(outPath string, opts mflkOptions) (mflkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mflkReport{}, errors.New("meshflintlock: output path is required")
+		return mflkReport{}, errors.New("gen mesh flintlock: output path is required")
 	}
 
 	built, rep, err := mflkBuildScene(opts)
@@ -398,14 +398,14 @@ func mflkWriteGLB(outPath string, opts mflkOptions) (mflkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflkReport{}, fmt.Errorf("meshflintlock: export glb: %w", err)
+		return mflkReport{}, fmt.Errorf("gen mesh flintlock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflkReport{}, fmt.Errorf("meshflintlock: mkdir: %w", err)
+		return mflkReport{}, fmt.Errorf("gen mesh flintlock: mkdir: %w", err)
 	}
 	if err := mflkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflkReport{}, fmt.Errorf("meshflintlock: write %s: %w", outPath, err)
+		return mflkReport{}, fmt.Errorf("gen mesh flintlock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

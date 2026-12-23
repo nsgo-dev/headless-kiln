@@ -100,7 +100,7 @@ func mrdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "barrier `style`: plastic, sawhorse, or boomgate")
 	fs.StringVar(&material, "material", defaults.Material, "material `preset`: standard, weathered, highvis, or tactical")
 	fs.Float64Var(&length, "length", defaults.Length, "overall barrier `length` along X in meters (0.8..6.0)")
@@ -113,11 +113,11 @@ func mrdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroadbarrier takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh roadbarrier takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroadbarrier needs -out <output.glb>")
+			return clikit.Usagef("gen mesh roadbarrier needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -318,20 +318,20 @@ func (b *mrdbbBuilder) sub(slot mrdbbSlot) *mrdbbSubmesh {
 func mrdbbBuild(opts mrdbbOptions) (*scenemodel.Built, mrdbbReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mrdbbValidStyle(style) {
-		return nil, mrdbbReport{}, fmt.Errorf("meshroadbarrier: unsupported style %q", opts.Style)
+		return nil, mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: unsupported style %q", opts.Style)
 	}
 	preset := strings.ToLower(strings.TrimSpace(opts.Material))
 	if preset == "" {
 		preset = mrdbbDefaultMaterial
 	}
 	if !mrdbbValidMaterial(preset) {
-		return nil, mrdbbReport{}, fmt.Errorf("meshroadbarrier: unsupported material preset %q", opts.Material)
+		return nil, mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: unsupported material preset %q", opts.Material)
 	}
 	if opts.Length <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mrdbbReport{}, fmt.Errorf("meshroadbarrier: dimensions must be > 0")
+		return nil, mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: dimensions must be > 0")
 	}
 	if opts.Open < 0 || opts.Open > 1 {
-		return nil, mrdbbReport{}, fmt.Errorf("meshroadbarrier: open fraction must be in [0, 1]")
+		return nil, mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: open fraction must be in [0, 1]")
 	}
 
 	b := mrdbbNewBuilder(opts.Seed)
@@ -400,7 +400,7 @@ func mrdbbBuild(opts mrdbbOptions) (*scenemodel.Built, mrdbbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("road_barrier")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrdbbReport{}, fmt.Errorf("meshroadbarrier: build scene graph: %w", err)
+		return nil, mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -470,7 +470,7 @@ func mrdbbBuild(opts mrdbbOptions) (*scenemodel.Built, mrdbbReport, error) {
 
 func mrdbbWriteGLB(outPath string, opts mrdbbOptions) (mrdbbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrdbbReport{}, errors.New("meshroadbarrier: output path is required")
+		return mrdbbReport{}, errors.New("gen mesh roadbarrier: output path is required")
 	}
 	built, rep, err := mrdbbBuild(opts)
 	if err != nil {
@@ -478,13 +478,13 @@ func mrdbbWriteGLB(outPath string, opts mrdbbOptions) (mrdbbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrdbbReport{}, fmt.Errorf("meshroadbarrier: export glb: %w", err)
+		return mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrdbbReport{}, fmt.Errorf("meshroadbarrier: mkdir: %w", err)
+		return mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: mkdir: %w", err)
 	}
 	if err := mrdbbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrdbbReport{}, fmt.Errorf("meshroadbarrier: write %s: %w", outPath, err)
+		return mrdbbReport{}, fmt.Errorf("gen mesh roadbarrier: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

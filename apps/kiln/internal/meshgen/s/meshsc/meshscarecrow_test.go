@@ -29,7 +29,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPumpkin,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscarecrow pumpkin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh scarecrow pumpkin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mscrwResult
@@ -69,7 +69,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscarecrow dark pumpkin exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh scarecrow dark pumpkin exit %d, stderr=%s", code, stderr.String())
 	}
 	var darkDoc mscrwResult
 	if err := json.Unmarshal(stdout.Bytes(), &darkDoc); err != nil {
@@ -87,7 +87,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		"gen", "mesh", "scarecrow",
 		"-o", outFarm,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscarecrow plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh scarecrow plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFarm) ||
 		!strings.Contains(stdout.String(), "style=farm") ||
@@ -102,7 +102,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "mesh", "scarecrow", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshscarecrow %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh scarecrow %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 	}
 }

@@ -41,7 +41,7 @@ func TestTexDamascusCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdamascus exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex damascus exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc txdmsResult
@@ -102,7 +102,7 @@ func TestTexDamascusCLIOperations(t *testing.T) {
 		"-mode", "metallic",
 		"-o", metalOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdamascus text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex damascus text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), metalOnly) ||
 		!strings.Contains(stdout.String(), "80x48") ||

@@ -121,7 +121,7 @@ func tcrmgxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", tcrmgxDefaultStyle, "ceramic tile grid `style` ("+strings.Join(tcrmgxStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrmgxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrmgxMinSize, tcrmgxMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrmgxDefaultRepeat, fmt.Sprintf("tile grid `repeats` per edge (%d..%d)", tcrmgxMinRepeat, tcrmgxMaxRepeat))
@@ -132,11 +132,11 @@ func tcrmgxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texceramicgrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ceramicgrid takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texceramicgrid requires -out <prefix>")
+			return clikit.Usagef("gen tex ceramicgrid requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

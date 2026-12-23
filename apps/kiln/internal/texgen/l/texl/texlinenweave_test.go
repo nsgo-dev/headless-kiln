@@ -22,7 +22,7 @@ func TestTexLinenWeaveAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "linenweave",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "128",
 				"-repeat", "4",
@@ -119,7 +119,7 @@ func TestTexLinenWeaveFilePrefixAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "linenweave",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "homespun",
 		"-size", "48",
 		"-repeat", "3",
@@ -180,7 +180,7 @@ func TestTexLinenWeaveDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "linenweave",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "flax",
 			"-size", "48",
 			"-repeat", "4",
@@ -221,7 +221,7 @@ func TestTexLinenWeaveWearAndTintVariations(t *testing.T) {
 		outDir := t.TempDir()
 		args := append([]string{
 			"gen", "tex", "linenweave",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "flax",
 			"-size", "64",
 			"-repeat", "4",
@@ -269,16 +269,16 @@ func TestTexLinenWeaveUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "linenweave"},
-		{"gen", "tex", "linenweave", "extra-arg", "-out", out},
-		{"gen", "tex", "linenweave", "-out", out, "-style", "silk"},
-		{"gen", "tex", "linenweave", "-out", out, "-size", "8"},
-		{"gen", "tex", "linenweave", "-out", out, "-size", "4096"},
-		{"gen", "tex", "linenweave", "-out", out, "-repeat", "0"},
-		{"gen", "tex", "linenweave", "-out", out, "-repeat", "64"},
-		{"gen", "tex", "linenweave", "-out", out, "-wear", "-0.1"},
-		{"gen", "tex", "linenweave", "-out", out, "-wear", "1.5"},
-		{"gen", "tex", "linenweave", "-out", out, "-tint", "not-a-color"},
-		{"gen", "tex", "linenweave", "-out", out, "-tint", "#123"},
+		{"gen", "tex", "linenweave", "extra-arg", "-o", out},
+		{"gen", "tex", "linenweave", "-o", out, "-style", "silk"},
+		{"gen", "tex", "linenweave", "-o", out, "-size", "8"},
+		{"gen", "tex", "linenweave", "-o", out, "-size", "4096"},
+		{"gen", "tex", "linenweave", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "linenweave", "-o", out, "-repeat", "64"},
+		{"gen", "tex", "linenweave", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "linenweave", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "linenweave", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "linenweave", "-o", out, "-tint", "#123"},
 	}
 
 	for _, args := range cases {

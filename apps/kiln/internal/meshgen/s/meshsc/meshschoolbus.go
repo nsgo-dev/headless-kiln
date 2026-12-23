@@ -98,11 +98,11 @@ func mschbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshschoolbus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh schoolbus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshschoolbus needs -o <output.glb>")
+			return clikit.Usagef("gen mesh schoolbus needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -342,7 +342,7 @@ func mschbBuild(opts mschbOptions) (*scenemodel.Built, mschbReport, error) {
 		style = mschbDefaultStyle
 	}
 	if !mschbValidStyle(style) {
-		return nil, mschbReport{}, fmt.Errorf("meshschoolbus: unsupported style %q", opts.Style)
+		return nil, mschbReport{}, fmt.Errorf("gen mesh schoolbus: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mschbDefaultDims(style)
@@ -351,21 +351,21 @@ func mschbBuild(opts mschbOptions) (*scenemodel.Built, mschbReport, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mschbMinWidth || width > mschbMaxWidth {
-		return nil, mschbReport{}, fmt.Errorf("meshschoolbus: width must be in [%.1f, %.1f], got %v", mschbMinWidth, mschbMaxWidth, opts.Width)
+		return nil, mschbReport{}, fmt.Errorf("gen mesh schoolbus: width must be in [%.1f, %.1f], got %v", mschbMinWidth, mschbMaxWidth, opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mschbMinDepth || depth > mschbMaxDepth {
-		return nil, mschbReport{}, fmt.Errorf("meshschoolbus: depth must be in [%.1f, %.1f], got %v", mschbMinDepth, mschbMaxDepth, opts.Depth)
+		return nil, mschbReport{}, fmt.Errorf("gen mesh schoolbus: depth must be in [%.1f, %.1f], got %v", mschbMinDepth, mschbMaxDepth, opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mschbMinHeight || height > mschbMaxHeight {
-		return nil, mschbReport{}, fmt.Errorf("meshschoolbus: height must be in [%.1f, %.1f], got %v", mschbMinHeight, mschbMaxHeight, opts.Height)
+		return nil, mschbReport{}, fmt.Errorf("gen mesh schoolbus: height must be in [%.1f, %.1f], got %v", mschbMinHeight, mschbMaxHeight, opts.Height)
 	}
 
 	b := mschbNewBuilder(opts.Seed)
@@ -423,7 +423,7 @@ func mschbBuild(opts mschbOptions) (*scenemodel.Built, mschbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("schoolbus")
 	if err := root.AddChild(node); err != nil {
-		return nil, mschbReport{}, fmt.Errorf("meshschoolbus: build scene graph: %w", err)
+		return nil, mschbReport{}, fmt.Errorf("gen mesh schoolbus: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mschbBuild(opts mschbOptions) (*scenemodel.Built, mschbReport, error) {
 
 func mschbWriteGLB(outPath string, opts mschbOptions) (mschbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mschbReport{}, errors.New("meshschoolbus: output path is required")
+		return mschbReport{}, errors.New("gen mesh schoolbus: output path is required")
 	}
 	built, rep, err := mschbBuild(opts)
 	if err != nil {
@@ -504,13 +504,13 @@ func mschbWriteGLB(outPath string, opts mschbOptions) (mschbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mschbReport{}, fmt.Errorf("meshschoolbus: export glb: %w", err)
+		return mschbReport{}, fmt.Errorf("gen mesh schoolbus: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mschbReport{}, fmt.Errorf("meshschoolbus: mkdir: %w", err)
+		return mschbReport{}, fmt.Errorf("gen mesh schoolbus: mkdir: %w", err)
 	}
 	if err := mschbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mschbReport{}, fmt.Errorf("meshschoolbus: write %s: %w", outPath, err)
+		return mschbReport{}, fmt.Errorf("gen mesh schoolbus: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

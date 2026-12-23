@@ -107,11 +107,11 @@ func malcvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshalchemyvat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh alchemyvat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshalchemyvat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh alchemyvat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -194,16 +194,16 @@ type malcvSlots struct {
 
 func malcvBuild(opts malcvOptions) (*scenemodel.Built, malcvReport, error) {
 	if opts.Width < malcvMinWidth || opts.Width > malcvMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: width must be in [%.2f, %.2f]", malcvMinWidth, malcvMaxWidth)
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: width must be in [%.2f, %.2f]", malcvMinWidth, malcvMaxWidth)
 	}
 	if opts.Depth < malcvMinDepth || opts.Depth > malcvMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: depth must be in [%.2f, %.2f]", malcvMinDepth, malcvMaxDepth)
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: depth must be in [%.2f, %.2f]", malcvMinDepth, malcvMaxDepth)
 	}
 	if opts.Height < malcvMinHeight || opts.Height > malcvMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: height must be in [%.2f, %.2f]", malcvMinHeight, malcvMaxHeight)
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: height must be in [%.2f, %.2f]", malcvMinHeight, malcvMaxHeight)
 	}
 	if opts.Fill < 0.0 || opts.Fill > 1.0 || math.IsNaN(opts.Fill) || math.IsInf(opts.Fill, 0) {
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: fill must be in [0.0, 1.0]")
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: fill must be in [0.0, 1.0]")
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -217,7 +217,7 @@ func malcvBuild(opts malcvOptions) (*scenemodel.Built, malcvReport, error) {
 	case "arcane":
 		malcvBuildArcane(&s, opts, rng)
 	default:
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: unknown style %q", opts.Style)
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: unknown style %q", opts.Style)
 	}
 
 	builders := []*malcvBuilder{&s.base, &s.metal, &s.accent, &s.glass, &s.liquid, &s.glow, &s.core, &s.dial}
@@ -230,7 +230,7 @@ func malcvBuild(opts malcvOptions) (*scenemodel.Built, malcvReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, malcvReport{}, errors.New("meshalchemyvat: generated empty geometry")
+		return nil, malcvReport{}, errors.New("gen mesh alchemyvat: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -289,7 +289,7 @@ func malcvBuild(opts malcvOptions) (*scenemodel.Built, malcvReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, malcvReport{}, fmt.Errorf("meshalchemyvat: attach node: %w", err)
+		return nil, malcvReport{}, fmt.Errorf("gen mesh alchemyvat: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -324,7 +324,7 @@ func malcvBuild(opts malcvOptions) (*scenemodel.Built, malcvReport, error) {
 
 func malcvWriteGLB(outPath string, opts malcvOptions) (malcvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return malcvReport{}, errors.New("meshalchemyvat: output path is required")
+		return malcvReport{}, errors.New("gen mesh alchemyvat: output path is required")
 	}
 
 	built, rep, err := malcvBuild(opts)
@@ -334,14 +334,14 @@ func malcvWriteGLB(outPath string, opts malcvOptions) (malcvReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return malcvReport{}, fmt.Errorf("meshalchemyvat: export glb: %w", err)
+		return malcvReport{}, fmt.Errorf("gen mesh alchemyvat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return malcvReport{}, fmt.Errorf("meshalchemyvat: mkdir: %w", err)
+		return malcvReport{}, fmt.Errorf("gen mesh alchemyvat: mkdir: %w", err)
 	}
 	if err := malcvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return malcvReport{}, fmt.Errorf("meshalchemyvat: write %s: %w", outPath, err)
+		return malcvReport{}, fmt.Errorf("gen mesh alchemyvat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -36,7 +36,7 @@ func TestMeshStreetBenchStylesAndValidity(t *testing.T) {
 				"-armrests=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
@@ -155,7 +155,7 @@ func TestMeshStreetBenchFinishesAndDeterminism(t *testing.T) {
 			"-depth", "0.68",
 			"-height", "0.86",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -216,13 +216,13 @@ func TestMeshStreetBenchValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "streetbench", "-style", "park"}},
-		{"bad_style", []string{"gen", "mesh", "streetbench", "-style", "hammock", "-out", out}},
-		{"bad_finish", []string{"gen", "mesh", "streetbench", "-finish", "gold", "-out", out}},
-		{"bad_length", []string{"gen", "mesh", "streetbench", "-length", "0.2", "-out", out}},
-		{"bad_depth", []string{"gen", "mesh", "streetbench", "-depth", "5.0", "-out", out}},
-		{"bad_height", []string{"gen", "mesh", "streetbench", "-height", "0.1", "-out", out}},
-		{"bad_slats", []string{"gen", "mesh", "streetbench", "-slats", "12", "-out", out}},
-		{"extra_pos_arg", []string{"gen", "mesh", "streetbench", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "streetbench", "-style", "hammock", "-o", out}},
+		{"bad_finish", []string{"gen", "mesh", "streetbench", "-finish", "gold", "-o", out}},
+		{"bad_length", []string{"gen", "mesh", "streetbench", "-length", "0.2", "-o", out}},
+		{"bad_depth", []string{"gen", "mesh", "streetbench", "-depth", "5.0", "-o", out}},
+		{"bad_height", []string{"gen", "mesh", "streetbench", "-height", "0.1", "-o", out}},
+		{"bad_slats", []string{"gen", "mesh", "streetbench", "-slats", "12", "-o", out}},
+		{"extra_pos_arg", []string{"gen", "mesh", "streetbench", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

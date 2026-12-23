@@ -106,11 +106,11 @@ func mgldpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgliderplane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gliderplane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgliderplane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gliderplane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1214,7 +1214,7 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 		style = mgldpDefaultStyle
 	}
 	if !mgldpValidStyle(style) {
-		return nil, mgldpReport{}, fmt.Errorf("meshgliderplane: invalid style %q", style)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: invalid style %q", style)
 	}
 
 	defW, defD, defH := mgldpDefaultDims(style)
@@ -1229,10 +1229,10 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 		h = defH
 	}
 	if w < mgldpMinDim || w > mgldpMaxDim || d < mgldpMinDim || d > mgldpMaxDim || h < mgldpMinDim || h > mgldpMaxDim {
-		return nil, mgldpReport{}, fmt.Errorf("meshgliderplane: dimensions must be in [%v, %v]", mgldpMinDim, mgldpMaxDim)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: dimensions must be in [%v, %v]", mgldpMinDim, mgldpMaxDim)
 	}
 	if math.IsNaN(opts.Bank) || math.IsInf(opts.Bank, 0) || opts.Bank < mgldpMinBank || opts.Bank > mgldpMaxBank {
-		return nil, mgldpReport{}, fmt.Errorf("meshgliderplane: bank must be in [%v, %v]", mgldpMinBank, mgldpMaxBank)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: bank must be in [%v, %v]", mgldpMinBank, mgldpMaxBank)
 	}
 
 	rng := mgldpNewRNG(opts.Seed)
@@ -1334,7 +1334,7 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gliderplane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgldpReport{}, fmt.Errorf("meshgliderplane: build scene graph: %w", err)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1416,7 +1416,7 @@ func mgldpCleanVec3(v [3]float64) [3]float64 {
 
 func mgldpWriteGLB(outPath string, opts mgldpOptions) (mgldpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgldpReport{}, errors.New("meshgliderplane: output path is required")
+		return mgldpReport{}, errors.New("gen mesh gliderplane: output path is required")
 	}
 
 	built, rep, err := mgldpBuild(opts)
@@ -1426,14 +1426,14 @@ func mgldpWriteGLB(outPath string, opts mgldpOptions) (mgldpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgldpReport{}, fmt.Errorf("meshgliderplane: export glb: %w", err)
+		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgldpReport{}, fmt.Errorf("meshgliderplane: mkdir: %w", err)
+		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: mkdir: %w", err)
 	}
 	if err := mgldpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgldpReport{}, fmt.Errorf("meshgliderplane: write %s: %w", outPath, err)
+		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

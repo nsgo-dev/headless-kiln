@@ -22,7 +22,7 @@ func TestTexCourtMapleAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "courtmaple",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -116,7 +116,7 @@ func TestTexCourtMapleAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "courtmaple",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "gym",
 		"-size", "32",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -145,7 +145,7 @@ func TestTexCourtMapleDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "courtmaple",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "gym",
 			"-size", "64",
 			"-repeat", "2",
@@ -270,16 +270,16 @@ func TestTexCourtMapleCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "courtmaple"},
-		{"gen", "tex", "courtmaple", "extra-arg", "-out", outDir},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "courtmaple", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "courtmaple", "extra-arg", "-o", outDir},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "courtmaple", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

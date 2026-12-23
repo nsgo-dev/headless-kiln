@@ -40,7 +40,7 @@ func TestMeshFloatingDockAllStyles(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshfloatingdock %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh floatingdock %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
 			}
 
 			var doc mfdkResult

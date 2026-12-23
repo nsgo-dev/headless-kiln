@@ -43,7 +43,7 @@ func TestTexAstroTurfAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "astroturf",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -149,7 +149,7 @@ func TestTexAstroTurfAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "astroturf",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "golf",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
@@ -207,7 +207,7 @@ func TestTexAstroTurfSeamlessAndDeterministic(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "astroturf",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "backyard",
 			"-size", "64",
 			"-repeat", "4",
@@ -310,15 +310,15 @@ func TestTexAstroTurfUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "astroturf"}},
-		{"positional arg", []string{"gen", "tex", "astroturf", "-out", dir, "extra"}},
-		{"bad style", []string{"gen", "tex", "astroturf", "-out", dir, "-style", "clay"}},
-		{"size too small", []string{"gen", "tex", "astroturf", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "astroturf", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "astroturf", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "astroturf", "-out", dir, "-repeat", "100"}},
-		{"wear negative", []string{"gen", "tex", "astroturf", "-out", dir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"gen", "tex", "astroturf", "-out", dir, "-wear", "1.5"}},
-		{"bad tint", []string{"gen", "tex", "astroturf", "-out", dir, "-tint", "not-a-color"}},
+		{"positional arg", []string{"gen", "tex", "astroturf", "-o", dir, "extra"}},
+		{"bad style", []string{"gen", "tex", "astroturf", "-o", dir, "-style", "clay"}},
+		{"size too small", []string{"gen", "tex", "astroturf", "-o", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "astroturf", "-o", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "astroturf", "-o", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "astroturf", "-o", dir, "-repeat", "100"}},
+		{"wear negative", []string{"gen", "tex", "astroturf", "-o", dir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "astroturf", "-o", dir, "-wear", "1.5"}},
+		{"bad tint", []string{"gen", "tex", "astroturf", "-o", dir, "-tint", "not-a-color"}},
 	}
 
 	for _, tc := range cases {

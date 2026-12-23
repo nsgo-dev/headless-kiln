@@ -105,7 +105,7 @@ func TestTexWovenBurlapCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "wovenburlap",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -325,7 +325,7 @@ func TestTexWovenBurlapOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "wovenburlap",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "sandbag",
 		"-size", "32",
 		"-repeat", "2",
@@ -350,7 +350,7 @@ func TestTexWovenBurlapOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "wovenburlap",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "hemp",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -372,15 +372,15 @@ func TestTexWovenBurlapCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "wovenburlap", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "wovenburlap", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "wovenburlap", "-out", out, "-style", "silk", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "wovenburlap", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "wovenburlap", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "wovenburlap", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "wovenburlap", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "wovenburlap", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "wovenburlap", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "wovenburlap", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "wovenburlap", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "wovenburlap", "-o", out, "-style", "silk", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "wovenburlap", "-o", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "wovenburlap", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "wovenburlap", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "wovenburlap", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "wovenburlap", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "wovenburlap", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "wovenburlap", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

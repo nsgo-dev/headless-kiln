@@ -177,7 +177,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshaltarstone cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh altarstone cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc maltsResult
@@ -211,7 +211,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "altarstone", "-style", "obsidian", "-lit=false", "-o", outObsidian}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshaltarstone obsidian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh altarstone obsidian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=obsidian") {
 		t.Fatalf("expected style=obsidian in stdout, got %q", stdout.String())

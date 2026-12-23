@@ -36,10 +36,10 @@ func TestMeshSonarStationAllStylesAndMeshValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsonarstation %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh sonarstation %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msnrxResult
@@ -242,36 +242,36 @@ func TestMeshSonarStationCLIValidationErrors(t *testing.T) {
 		{
 			name: "missing_output",
 			args: []string{"gen", "mesh", "sonarstation"},
-			want: "-out",
+			want: "-o",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-style", "radar"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "-style", "radar"},
 			want: "-style",
 		},
 		{
 			name: "invalid_material",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-material", "wood"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "-material", "wood"},
 			want: "-material",
 		},
 		{
 			name: "invalid_recorder",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-recorder", "tape"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "-recorder", "tape"},
 			want: "-recorder",
 		},
 		{
 			name: "negative_width",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-width", "-0.5"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "-width", "-0.5"},
 			want: "-width",
 		},
 		{
 			name: "oversized_height",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-height", "9.0"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "-height", "9.0"},
 			want: "-height",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "sonarstation", "-o", outPath, "extra"},
 			want: "positional",
 		},
 	}

@@ -120,11 +120,11 @@ func mwstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwrestlingring takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wrestlingring takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwrestlingring needs -o <output.glb>")
+			return clikit.Usagef("gen mesh wrestlingring needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -433,7 +433,7 @@ func mwstrMaterialSlots(rig *mwstrRig, style string) []struct {
 
 func mwstrBuild(opts mwstrOptions) (*scenemodel.Built, mwstrReport, error) {
 	if !mwstrValidStyle(opts.Style) {
-		return nil, mwstrReport{}, fmt.Errorf("meshwrestlingring: unknown style %q", opts.Style)
+		return nil, mwstrReport{}, fmt.Errorf("gen mesh wrestlingring: unknown style %q", opts.Style)
 	}
 	defW, defD, defH, ropeCount := mwstrStyleDefaults(opts.Style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
@@ -479,7 +479,7 @@ func mwstrBuild(opts mwstrOptions) (*scenemodel.Built, mwstrReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, mwstrReport{}, errors.New("meshwrestlingring: generated empty mesh")
+		return nil, mwstrReport{}, errors.New("gen mesh wrestlingring: generated empty mesh")
 	}
 
 	shiftY := -minY
@@ -552,7 +552,7 @@ func mwstrBuild(opts mwstrOptions) (*scenemodel.Built, mwstrReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mwstrReport{}, fmt.Errorf("meshwrestlingring: attach node: %w", err)
+		return nil, mwstrReport{}, fmt.Errorf("gen mesh wrestlingring: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -587,7 +587,7 @@ func mwstrBuild(opts mwstrOptions) (*scenemodel.Built, mwstrReport, error) {
 
 func mwstrWriteGLB(outPath string, opts mwstrOptions) (mwstrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwstrReport{}, errors.New("meshwrestlingring: output path is required")
+		return mwstrReport{}, errors.New("gen mesh wrestlingring: output path is required")
 	}
 	built, rep, err := mwstrBuild(opts)
 	if err != nil {
@@ -595,13 +595,13 @@ func mwstrWriteGLB(outPath string, opts mwstrOptions) (mwstrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwstrReport{}, fmt.Errorf("meshwrestlingring: export glb: %w", err)
+		return mwstrReport{}, fmt.Errorf("gen mesh wrestlingring: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwstrReport{}, fmt.Errorf("meshwrestlingring: mkdir: %w", err)
+		return mwstrReport{}, fmt.Errorf("gen mesh wrestlingring: mkdir: %w", err)
 	}
 	if err := mwstrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwstrReport{}, fmt.Errorf("meshwrestlingring: write %s: %w", outPath, err)
+		return mwstrReport{}, fmt.Errorf("gen mesh wrestlingring: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

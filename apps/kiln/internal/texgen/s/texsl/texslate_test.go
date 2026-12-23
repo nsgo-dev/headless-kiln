@@ -34,7 +34,7 @@ func TestTexSlateCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texslate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex slate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsltResult
@@ -81,7 +81,7 @@ func TestTexSlateCLIOperations(t *testing.T) {
 		"-mode", "roughness",
 		"-o", outObsidian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texslate text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex slate text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outObsidian) || !strings.Contains(stdout.String(), "style=obsidian") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

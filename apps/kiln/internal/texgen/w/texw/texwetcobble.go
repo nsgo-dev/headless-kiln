@@ -144,7 +144,7 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", twcblDefaultStyle, "wet cobblestone pattern `style` ("+strings.Join(twcblValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", twcblDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twcblMinSize, twcblMaxSize))
 	fs.IntVar(&repeat, "repeat", twcblDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", twcblMinRepeat, twcblMaxRepeat))
@@ -155,11 +155,11 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwetcobble takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex wetcobble takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texwetcobble requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex wetcobble requires -o <dir-or-file.png>")
 		}
 
 		spec, err := twcblResolveStyle(styleStr)

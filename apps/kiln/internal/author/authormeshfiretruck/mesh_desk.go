@@ -208,17 +208,17 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	spec, ok := mdskStyleDefaults(style)
 	if !ok {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: unsupported style %q (want executive, scholar, school, computer, or console)", opts.Style)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: unsupported style %q (want executive, scholar, school, computer, or console)", opts.Style)
 	}
 
 	if !mdskIsFinite(opts.Width) || opts.Width < mdskMinWidth || opts.Width > mdskMaxWidth {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: width must be in [%.2f, %.2f], got %v", mdskMinWidth, mdskMaxWidth, opts.Width)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: width must be in [%.2f, %.2f], got %v", mdskMinWidth, mdskMaxWidth, opts.Width)
 	}
 	if !mdskIsFinite(opts.Depth) || opts.Depth < mdskMinDepth || opts.Depth > mdskMaxDepth {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: depth must be in [%.2f, %.2f], got %v", mdskMinDepth, mdskMaxDepth, opts.Depth)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: depth must be in [%.2f, %.2f], got %v", mdskMinDepth, mdskMaxDepth, opts.Depth)
 	}
 	if !mdskIsFinite(opts.Height) || opts.Height < mdskMinHeight || opts.Height > mdskMaxHeight {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: height must be in [%.2f, %.2f], got %v", mdskMinHeight, mdskMaxHeight, opts.Height)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: height must be in [%.2f, %.2f], got %v", mdskMinHeight, mdskMaxHeight, opts.Height)
 	}
 
 	drawers := spec.defaultDrawers
@@ -236,7 +236,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	bodyColor, err := mdskParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: body-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: body-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -245,7 +245,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	trimColor, err := mdskParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: trim-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: trim-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -254,7 +254,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	accentColor, err := mdskParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("meshdesk: accent-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: accent-color: %w", err)
 	}
 
 	return mdskNormalizedOpts{
@@ -434,14 +434,14 @@ func BuildMeshDesk(opts MeshDeskOptions) (*scenemodel.Built, MeshDeskReport, err
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshDeskReport{}, errors.New("meshdesk: generated empty mesh")
+		return nil, MeshDeskReport{}, errors.New("gen mesh desk: generated empty mesh")
 	}
 
 	nodeName := "desk_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDeskReport{}, fmt.Errorf("meshdesk: build scene graph: %w", err)
+		return nil, MeshDeskReport{}, fmt.Errorf("gen mesh desk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -476,7 +476,7 @@ func BuildMeshDesk(opts MeshDeskOptions) (*scenemodel.Built, MeshDeskReport, err
 // WriteMeshDeskGLB generates a procedural desk GLB and writes it atomically to outPath.
 func WriteMeshDeskGLB(outPath string, opts MeshDeskOptions) (MeshDeskReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDeskReport{}, errors.New("meshdesk: output path is required")
+		return MeshDeskReport{}, errors.New("gen mesh desk: output path is required")
 	}
 
 	built, rep, err := BuildMeshDesk(opts)
@@ -486,14 +486,14 @@ func WriteMeshDeskGLB(outPath string, opts MeshDeskOptions) (MeshDeskReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDeskReport{}, fmt.Errorf("meshdesk: export glb: %w", err)
+		return MeshDeskReport{}, fmt.Errorf("gen mesh desk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDeskReport{}, fmt.Errorf("meshdesk: mkdir: %w", err)
+		return MeshDeskReport{}, fmt.Errorf("gen mesh desk: mkdir: %w", err)
 	}
 	if err := mdskWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDeskReport{}, fmt.Errorf("meshdesk: write glb: %w", err)
+		return MeshDeskReport{}, fmt.Errorf("gen mesh desk: write glb: %w", err)
 	}
 
 	rep.Output = outPath

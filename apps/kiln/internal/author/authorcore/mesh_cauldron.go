@@ -150,11 +150,11 @@ func ParseCauldronColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshcauldron: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh cauldron: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshcauldron: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh cauldron: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -289,31 +289,31 @@ func mcldNormalizeOptions(o CauldronOptions) (mcldNormOpts, mcldPalette, error) 
 	switch style {
 	case CauldronStyleWitch, CauldronStyleTripod, CauldronStyleAlchemy, CauldronStyleRitual, CauldronStyleKettle:
 	default:
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: unknown style %q (want one of: %s)",
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: unknown style %q (want one of: %s)",
 			o.Style, strings.Join(CauldronStyleNames(), ", "))
 	}
 
 	radius := o.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: radius must be positive, got %v", o.Radius)
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: radius must be positive, got %v", o.Radius)
 	}
 	if radius == 0 {
 		radius = DefaultCauldronRadius
 	}
 	if radius < MinCauldronRadius || radius > MaxCauldronRadius {
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: radius must be in [%.2f, %.2f], got %v",
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: radius must be in [%.2f, %.2f], got %v",
 			MinCauldronRadius, MaxCauldronRadius, radius)
 	}
 
 	height := o.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: height must be positive, got %v", o.Height)
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: height must be positive, got %v", o.Height)
 	}
 	if height == 0 {
 		height = DefaultCauldronHeightForStyle(style)
 	}
 	if height < MinCauldronHeight || height > MaxCauldronHeight {
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: height must be in [%.2f, %.2f], got %v",
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: height must be in [%.2f, %.2f], got %v",
 			MinCauldronHeight, MaxCauldronHeight, height)
 	}
 
@@ -322,7 +322,7 @@ func mcldNormalizeOptions(o CauldronOptions) (mcldNormOpts, mcldPalette, error) 
 		segments = DefaultCauldronSegments
 	}
 	if segments < MinCauldronSegments || segments > MaxCauldronSegments {
-		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("meshcauldron: segments must be in [%d, %d], got %d",
+		return mcldNormOpts{}, mcldPalette{}, fmt.Errorf("gen mesh cauldron: segments must be in [%d, %d], got %d",
 			MinCauldronSegments, MaxCauldronSegments, segments)
 	}
 
@@ -506,7 +506,7 @@ func BuildMeshCauldron(opts CauldronOptions) (*scenemodel.Built, CauldronReport,
 	}
 
 	if len(parts) == 0 {
-		return nil, CauldronReport{}, fmt.Errorf("meshcauldron: style %q produced no geometry", norm.style)
+		return nil, CauldronReport{}, fmt.Errorf("gen mesh cauldron: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "cauldron_" + string(norm.style)
@@ -551,7 +551,7 @@ func BuildMeshCauldron(opts CauldronOptions) (*scenemodel.Built, CauldronReport,
 // WriteMeshCauldronGLB builds the requested procedural cauldron and writes it as a binary glTF (.glb) file.
 func WriteMeshCauldronGLB(path string, opts CauldronOptions) (CauldronReport, error) {
 	if strings.TrimSpace(path) == "" {
-		return CauldronReport{}, fmt.Errorf("meshcauldron: output path is empty")
+		return CauldronReport{}, fmt.Errorf("gen mesh cauldron: output path is empty")
 	}
 	built, report, err := BuildMeshCauldron(opts)
 	if err != nil {
@@ -559,7 +559,7 @@ func WriteMeshCauldronGLB(path string, opts CauldronOptions) (CauldronReport, er
 	}
 	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return CauldronReport{}, fmt.Errorf("meshcauldron: export GLB: %w", err)
+		return CauldronReport{}, fmt.Errorf("gen mesh cauldron: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return CauldronReport{}, err

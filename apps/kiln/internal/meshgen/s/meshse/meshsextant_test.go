@@ -195,9 +195,9 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 		"-finish", "gold",
 		"-seed", "42",
 		"-json",
-		"-out", outCased,
+		"-o", outCased,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsextant cased exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sextant cased exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msxtResult
@@ -234,9 +234,9 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 		"-preset", "stand",
 		"-angle", "12",
 		"-shades=false",
-		"-out", outStand,
+		"-o", outStand,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsextant stand exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sextant stand exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStand) ||
 		!strings.Contains(stdout.String(), "preset=stand") ||
@@ -251,13 +251,13 @@ func TestMeshSextantCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "sextant"},
-		{"gen", "mesh", "sextant", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "sextant", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "sextant", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "sextant", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "sextant", "-angle", "-1", "-out", outPath},
-		{"gen", "mesh", "sextant", "-angle", "61", "-out", outPath},
-		{"gen", "mesh", "sextant", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "sextant", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sextant", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sextant", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "sextant", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "sextant", "-angle", "-1", "-o", outPath},
+		{"gen", "mesh", "sextant", "-angle", "61", "-o", outPath},
+		{"gen", "mesh", "sextant", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

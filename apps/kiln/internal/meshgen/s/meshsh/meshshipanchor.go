@@ -136,7 +136,7 @@ func mshpaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mshpaDefaultStyle, "anchor `style`: admiralty, stockless, or grapnel")
 	fs.Float64Var(&height, "height", mshpaDefaultHeight, "target height in `meters` (0 uses style default)")
 	fs.Float64Var(&width, "width", mshpaDefaultWidth, "target width in `meters` (0 uses style default)")
@@ -149,11 +149,11 @@ func mshpaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshipanchor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shipanchor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshipanchor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shipanchor needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -404,7 +404,7 @@ func mshpaBuild(opts mshpaOptions) (*scenemodel.Built, mshpaReport, error) {
 	case mshpaStyleGrapnel:
 		shackleAttach, baseRadius, barnacleSites = mshpaBuildGrapnel(&subs, opts, rng)
 	default:
-		return nil, mshpaReport{}, fmt.Errorf("meshshipanchor: unsupported style %q", opts.Style)
+		return nil, mshpaReport{}, fmt.Errorf("gen mesh shipanchor: unsupported style %q", opts.Style)
 	}
 
 	if opts.Chain {
@@ -443,7 +443,7 @@ func mshpaBuild(opts mshpaOptions) (*scenemodel.Built, mshpaReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mshpaReport{}, errors.New("meshshipanchor: generated empty geometry")
+		return nil, mshpaReport{}, errors.New("gen mesh shipanchor: generated empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -535,7 +535,7 @@ func mshpaBuild(opts mshpaOptions) (*scenemodel.Built, mshpaReport, error) {
 	nodeName := "shipanchor_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mshpaReport{}, fmt.Errorf("meshshipanchor: build scene graph: %w", err)
+		return nil, mshpaReport{}, fmt.Errorf("gen mesh shipanchor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -608,7 +608,7 @@ func mshpaResolveScales(natW, natH, natD, wantW, wantH, wantD float64) (float64,
 
 func mshpaWriteGLB(outPath string, opts mshpaOptions) (mshpaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshpaReport{}, errors.New("meshshipanchor: output path is required")
+		return mshpaReport{}, errors.New("gen mesh shipanchor: output path is required")
 	}
 
 	built, rep, err := mshpaBuild(opts)
@@ -618,14 +618,14 @@ func mshpaWriteGLB(outPath string, opts mshpaOptions) (mshpaReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshpaReport{}, fmt.Errorf("meshshipanchor: export glb: %w", err)
+		return mshpaReport{}, fmt.Errorf("gen mesh shipanchor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshpaReport{}, fmt.Errorf("meshshipanchor: mkdir: %w", err)
+		return mshpaReport{}, fmt.Errorf("gen mesh shipanchor: mkdir: %w", err)
 	}
 	if err := mshpaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshpaReport{}, fmt.Errorf("meshshipanchor: write %s: %w", outPath, err)
+		return mshpaReport{}, fmt.Errorf("gen mesh shipanchor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

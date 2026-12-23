@@ -124,7 +124,7 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "round", "sequin geometry `style` ("+strings.Join(tsqnxStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsqnxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsqnxMinSize, tsqnxMaxSize))
 	fs.IntVar(&repeat, "repeat", tsqnxDefaultRepeat, fmt.Sprintf("sequin column `repeats` per tile (%d..%d)", tsqnxMinRepeat, tsqnxMaxRepeat))
@@ -135,11 +135,11 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsequin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sequin takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texsequin requires -out <prefix>")
+			return clikit.Usagef("gen tex sequin requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

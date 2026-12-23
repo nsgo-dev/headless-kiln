@@ -85,7 +85,7 @@ func mlomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlomDefaultPreset, "loom `preset`: floor, tapestry, viking, industrial, tabletop, or workshop")
 	fs.Float64Var(&scale, "scale", mlomDefaultScale, "uniform output `scale` multiplier (> 0)")
 	fs.BoolVar(&bench, "bench", mlomDefaultBench, "include weaver's wooden bench and yarn basket")
@@ -96,11 +96,11 @@ func mlomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshloom takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh loom takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshloom needs -out <output.glb>")
+			return clikit.Usagef("gen mesh loom needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1490,7 +1490,7 @@ func mlomBuild(opts mlomOptions) (*scenemodel.Built, mlomReport, error) {
 	case "workshop":
 		mlomBuildWorkshop(&parts, opts.Bench, rng)
 	default:
-		return nil, mlomReport{}, fmt.Errorf("meshloom: unknown preset %q", opts.Preset)
+		return nil, mlomReport{}, fmt.Errorf("gen mesh loom: unknown preset %q", opts.Preset)
 	}
 
 	meshes := []*mlomMesh{
@@ -1593,7 +1593,7 @@ func mlomBuild(opts mlomOptions) (*scenemodel.Built, mlomReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("loom")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlomReport{}, fmt.Errorf("meshloom: build scene graph: %w", err)
+		return nil, mlomReport{}, fmt.Errorf("gen mesh loom: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1688,7 +1688,7 @@ func mlomWriteFileAtomic(path string, data []byte) error {
 
 func mlomWriteGLB(outPath string, opts mlomOptions) (mlomReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlomReport{}, errors.New("meshloom: output path is required")
+		return mlomReport{}, errors.New("gen mesh loom: output path is required")
 	}
 	built, rep, err := mlomBuild(opts)
 	if err != nil {
@@ -1696,13 +1696,13 @@ func mlomWriteGLB(outPath string, opts mlomOptions) (mlomReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlomReport{}, fmt.Errorf("meshloom: export glb: %w", err)
+		return mlomReport{}, fmt.Errorf("gen mesh loom: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlomReport{}, fmt.Errorf("meshloom: mkdir: %w", err)
+		return mlomReport{}, fmt.Errorf("gen mesh loom: mkdir: %w", err)
 	}
 	if err := mlomWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlomReport{}, fmt.Errorf("meshloom: write %s: %w", outPath, err)
+		return mlomReport{}, fmt.Errorf("gen mesh loom: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

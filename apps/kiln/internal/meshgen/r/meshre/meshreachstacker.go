@@ -98,11 +98,11 @@ func mrstkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshreachstacker takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh reachstacker takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshreachstacker needs -o <output.glb>")
+			return clikit.Usagef("gen mesh reachstacker needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -322,7 +322,7 @@ func mrstkBuildScene(opts mrstkOptions) (*scenemodel.Built, mrstkReport, error) 
 	case "container", "timber", "coil":
 		b.buildReachStacker(cfg)
 	default:
-		return nil, mrstkReport{}, fmt.Errorf("meshreachstacker: unsupported style %q", cfg.style)
+		return nil, mrstkReport{}, fmt.Errorf("gen mesh reachstacker: unsupported style %q", cfg.style)
 	}
 
 	pal := mrstkMaterialsForStyle(cfg.style, cfg.lit)
@@ -401,7 +401,7 @@ func mrstkBuildScene(opts mrstkOptions) (*scenemodel.Built, mrstkReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("reach_stacker")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrstkReport{}, fmt.Errorf("meshreachstacker: build scene graph: %w", err)
+		return nil, mrstkReport{}, fmt.Errorf("gen mesh reachstacker: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -475,13 +475,13 @@ func mrstkWriteGLB(outPath string, opts mrstkOptions) (mrstkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrstkReport{}, fmt.Errorf("meshreachstacker: export glb: %w", err)
+		return mrstkReport{}, fmt.Errorf("gen mesh reachstacker: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrstkReport{}, fmt.Errorf("meshreachstacker: mkdir: %w", err)
+		return mrstkReport{}, fmt.Errorf("gen mesh reachstacker: mkdir: %w", err)
 	}
 	if err := mrstkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrstkReport{}, fmt.Errorf("meshreachstacker: write %s: %w", outPath, err)
+		return mrstkReport{}, fmt.Errorf("gen mesh reachstacker: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

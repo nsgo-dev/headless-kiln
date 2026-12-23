@@ -22,7 +22,7 @@ func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "woodgrain",
-				"-out", out,
+				"-o", out,
 				"-preset", preset,
 				"-size", "64",
 				"-seed", "42",
@@ -100,7 +100,7 @@ func TestTexWoodgrainDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "woodgrain",
-			"-out", out,
+			"-o", out,
 			"-preset", "walnut",
 			"-size", "64",
 			"-rings", "14",
@@ -199,16 +199,16 @@ func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "woodgrain", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "woodgrain", "-out", out, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "woodgrain", "-out", out, "-preset", "bamboo", "-json"}},
-		{"small-size", []string{"gen", "tex", "woodgrain", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "woodgrain", "-out", out, "-size", "8192", "-json"}},
-		{"low-rings", []string{"gen", "tex", "woodgrain", "-out", out, "-rings", "0.5", "-json"}},
-		{"high-rings", []string{"gen", "tex", "woodgrain", "-out", out, "-rings", "99", "-json"}},
-		{"neg-knots", []string{"gen", "tex", "woodgrain", "-out", out, "-knots", "-1", "-json"}},
-		{"too-many-knots", []string{"gen", "tex", "woodgrain", "-out", out, "-knots", "7", "-json"}},
-		{"low-varnish", []string{"gen", "tex", "woodgrain", "-out", out, "-varnish", "-0.1", "-json"}},
-		{"high-varnish", []string{"gen", "tex", "woodgrain", "-out", out, "-varnish", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "woodgrain", "-o", out, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "woodgrain", "-o", out, "-preset", "bamboo", "-json"}},
+		{"small-size", []string{"gen", "tex", "woodgrain", "-o", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "woodgrain", "-o", out, "-size", "8192", "-json"}},
+		{"low-rings", []string{"gen", "tex", "woodgrain", "-o", out, "-rings", "0.5", "-json"}},
+		{"high-rings", []string{"gen", "tex", "woodgrain", "-o", out, "-rings", "99", "-json"}},
+		{"neg-knots", []string{"gen", "tex", "woodgrain", "-o", out, "-knots", "-1", "-json"}},
+		{"too-many-knots", []string{"gen", "tex", "woodgrain", "-o", out, "-knots", "7", "-json"}},
+		{"low-varnish", []string{"gen", "tex", "woodgrain", "-o", out, "-varnish", "-0.1", "-json"}},
+		{"high-varnish", []string{"gen", "tex", "woodgrain", "-o", out, "-varnish", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

@@ -35,7 +35,7 @@ func TestTexAsphaltCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texasphalt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex asphalt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc taspResult
@@ -82,7 +82,7 @@ func TestTexAsphaltCLIOperations(t *testing.T) {
 		"-puddles", "0.2",
 		"-o", outCrosswalk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texasphalt crosswalk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex asphalt crosswalk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCrosswalk) || !strings.Contains(stdout.String(), "style=crosswalk") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

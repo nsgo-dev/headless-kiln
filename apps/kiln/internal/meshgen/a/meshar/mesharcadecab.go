@@ -87,11 +87,11 @@ func marbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharcadecab takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh arcadecab takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharcadecab needs -o <output.glb>")
+			return clikit.Usagef("gen mesh arcadecab needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -207,14 +207,14 @@ func marbBuildScene(opts marbOptions) (*scenemodel.Built, marbReport, error) {
 		style = marbDefaultStyle
 	}
 	if !marbValidStyle(style) {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: unsupported style %q", opts.Style)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: unsupported style %q", opts.Style)
 	}
 	players := opts.Players
 	if players == 0 {
 		players = marbDefaultPlayers
 	}
 	if players < 1 || players > 2 {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: players must be 1 or 2, got %d", opts.Players)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: players must be 1 or 2, got %d", opts.Players)
 	}
 
 	defW, defD, defH := marbDefaultDims(style, players)
@@ -229,13 +229,13 @@ func marbBuildScene(opts marbOptions) (*scenemodel.Built, marbReport, error) {
 		h = defH
 	}
 	if !marbIsFinite(w) || w < 0.40 || w > 2.60 {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: width must be in [0.40, 2.60], got %v", w)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: width must be in [0.40, 2.60], got %v", w)
 	}
 	if !marbIsFinite(d) || d < 0.40 || d > 2.80 {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: depth must be in [0.40, 2.80], got %v", d)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: depth must be in [0.40, 2.80], got %v", d)
 	}
 	if !marbIsFinite(h) || h < 0.80 || h > 2.60 {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: height must be in [0.80, 2.60], got %v", h)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: height must be in [0.80, 2.60], got %v", h)
 	}
 
 	rng := marbNewRNG(opts.Seed)
@@ -289,7 +289,7 @@ func marbBuildScene(opts marbOptions) (*scenemodel.Built, marbReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, marbReport{}, errors.New("mesharcadecab: generated empty mesh")
+		return nil, marbReport{}, errors.New("gen mesh arcadecab: generated empty mesh")
 	}
 
 	cx := 0.5 * (minV[0] + maxV[0])
@@ -377,7 +377,7 @@ func marbBuildScene(opts marbOptions) (*scenemodel.Built, marbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("arcadecab_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, marbReport{}, fmt.Errorf("mesharcadecab: build scene graph: %w", err)
+		return nil, marbReport{}, fmt.Errorf("gen mesh arcadecab: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -412,7 +412,7 @@ func marbBuildScene(opts marbOptions) (*scenemodel.Built, marbReport, error) {
 
 func marbWriteGLB(outPath string, opts marbOptions) (marbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marbReport{}, errors.New("mesharcadecab: output path is required")
+		return marbReport{}, errors.New("gen mesh arcadecab: output path is required")
 	}
 
 	built, rep, err := marbBuildScene(opts)
@@ -422,14 +422,14 @@ func marbWriteGLB(outPath string, opts marbOptions) (marbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marbReport{}, fmt.Errorf("mesharcadecab: export glb: %w", err)
+		return marbReport{}, fmt.Errorf("gen mesh arcadecab: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marbReport{}, fmt.Errorf("mesharcadecab: mkdir: %w", err)
+		return marbReport{}, fmt.Errorf("gen mesh arcadecab: mkdir: %w", err)
 	}
 	if err := marbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marbReport{}, fmt.Errorf("mesharcadecab: write %s: %w", outPath, err)
+		return marbReport{}, fmt.Errorf("gen mesh arcadecab: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

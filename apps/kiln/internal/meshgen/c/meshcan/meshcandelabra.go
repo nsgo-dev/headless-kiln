@@ -83,7 +83,7 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcndDefaultPreset, "candelabra `preset`: table, floor, gothic, wall, menorah, or melted")
 	fs.Float64Var(&scale, "scale", mcndDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&arms, "arms", mcndDefaultArms, "number of candle `arms` (3, 5, or 7)")
@@ -95,11 +95,11 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcandelabra takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh candelabra takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcandelabra needs -out <output.glb>")
+			return clikit.Usagef("gen mesh candelabra needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1154,7 +1154,7 @@ func mcndBuildScene(opts mcndOptions) (*scenemodel.Built, mcndReport, error) {
 	case "melted":
 		mcndBuildMelted(metal, stone, wax, wick, flame, opts, rng)
 	default:
-		return nil, mcndReport{}, fmt.Errorf("meshcandelabra: unsupported preset %q", opts.Preset)
+		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: unsupported preset %q", opts.Preset)
 	}
 
 	slots := []*mcndSlot{metal, stone, wax, wick, flame}
@@ -1169,7 +1169,7 @@ func mcndBuildScene(opts mcndOptions) (*scenemodel.Built, mcndReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcndReport{}, fmt.Errorf("meshcandelabra: preset %q produced no geometry", opts.Preset)
+		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: preset %q produced no geometry", opts.Preset)
 	}
 
 	scaleF := float32(opts.Scale)
@@ -1289,7 +1289,7 @@ func mcndWriteGLB(outPath string, opts mcndOptions) (mcndReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcndReport{}, fmt.Errorf("meshcandelabra: export glb: %w", err)
+		return mcndReport{}, fmt.Errorf("gen mesh candelabra: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mcndReport{}, err

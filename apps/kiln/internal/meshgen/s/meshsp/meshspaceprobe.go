@@ -77,7 +77,7 @@ func mspcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mspcbDefaultStyle, "space probe `style`: voyager, orbiter, or recon")
 	fs.StringVar(&material, "material", mspcbDefaultMaterial, "surface `material` preset: nasa, stealth, scientific, or weathered")
 	fs.Float64Var(&span, "span", 0, "overall wing or boom `span` in meters (0 uses style default)")
@@ -89,11 +89,11 @@ func mspcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspaceprobe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spaceprobe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspaceprobe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh spaceprobe needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -188,7 +188,7 @@ func mspcbResolveConfig(opts mspcbOptions) (mspcbConfig, error) {
 		style = mspcbDefaultStyle
 	}
 	if !mspcbValidStyle(style) {
-		return mspcbConfig{}, fmt.Errorf("meshspaceprobe: unknown style %q", style)
+		return mspcbConfig{}, fmt.Errorf("gen mesh spaceprobe: unknown style %q", style)
 	}
 
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -196,7 +196,7 @@ func mspcbResolveConfig(opts mspcbOptions) (mspcbConfig, error) {
 		mat = mspcbDefaultMaterial
 	}
 	if !mspcbValidMaterial(mat) {
-		return mspcbConfig{}, fmt.Errorf("meshspaceprobe: unknown material preset %q", mat)
+		return mspcbConfig{}, fmt.Errorf("gen mesh spaceprobe: unknown material preset %q", mat)
 	}
 
 	dSpan, dDiam, dHeight := mspcbDefaultDims(style)
@@ -214,13 +214,13 @@ func mspcbResolveConfig(opts mspcbOptions) (mspcbConfig, error) {
 	}
 
 	if math.IsNaN(span) || math.IsInf(span, 0) || span <= 0 {
-		return mspcbConfig{}, fmt.Errorf("meshspaceprobe: invalid span %v", span)
+		return mspcbConfig{}, fmt.Errorf("gen mesh spaceprobe: invalid span %v", span)
 	}
 	if math.IsNaN(diam) || math.IsInf(diam, 0) || diam <= 0 {
-		return mspcbConfig{}, fmt.Errorf("meshspaceprobe: invalid diameter %v", diam)
+		return mspcbConfig{}, fmt.Errorf("gen mesh spaceprobe: invalid diameter %v", diam)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mspcbConfig{}, fmt.Errorf("meshspaceprobe: invalid height %v", height)
+		return mspcbConfig{}, fmt.Errorf("gen mesh spaceprobe: invalid height %v", height)
 	}
 
 	// Clamp minimum practical dimensions so spacecraft sub-assemblies remain well-formed.
@@ -1083,7 +1083,7 @@ func mspcbBuild(opts mspcbOptions) (*scenemodel.Built, mspcbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spaceprobe")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspcbReport{}, fmt.Errorf("meshspaceprobe: build scene graph: %w", err)
+		return nil, mspcbReport{}, fmt.Errorf("gen mesh spaceprobe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1939,7 +1939,7 @@ func mspcbWriteFileAtomic(path string, data []byte) error {
 
 func mspcbWriteGLB(outPath string, opts mspcbOptions) (mspcbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspcbReport{}, errors.New("meshspaceprobe: output path is required")
+		return mspcbReport{}, errors.New("gen mesh spaceprobe: output path is required")
 	}
 
 	built, rep, err := mspcbBuild(opts)
@@ -1949,14 +1949,14 @@ func mspcbWriteGLB(outPath string, opts mspcbOptions) (mspcbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspcbReport{}, fmt.Errorf("meshspaceprobe: export glb: %w", err)
+		return mspcbReport{}, fmt.Errorf("gen mesh spaceprobe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspcbReport{}, fmt.Errorf("meshspaceprobe: mkdir: %w", err)
+		return mspcbReport{}, fmt.Errorf("gen mesh spaceprobe: mkdir: %w", err)
 	}
 	if err := mspcbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspcbReport{}, fmt.Errorf("meshspaceprobe: write %s: %w", outPath, err)
+		return mspcbReport{}, fmt.Errorf("gen mesh spaceprobe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

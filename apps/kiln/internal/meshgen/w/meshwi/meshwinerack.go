@@ -91,7 +91,7 @@ func mwnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwnrDefaultPreset, "wine rack `preset`: cellar, diamond, iron, barrel, cooler, or counter")
 	fs.Float64Var(&scale, "scale", mwnrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&rows, "rows", mwnrDefaultRows, "number of bottle `tiers` (2..6)")
@@ -104,11 +104,11 @@ func mwnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwinerack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh winerack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwinerack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh winerack needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -366,26 +366,26 @@ func (b *mwnrBuilder) allSubmeshes() []*mwnrSubmesh {
 // mwnrBuild constructs the procedural wine rack scene and summary report.
 func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 	if !mwnrValidPreset(opts.Preset) {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: invalid preset %q", opts.Preset)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: invalid preset %q", opts.Preset)
 	}
 	finish := opts.Finish
 	if finish == "" {
 		finish = mwnrDefaultFinishForPreset(opts.Preset)
 	}
 	if !mwnrValidFinish(finish) {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: invalid finish %q", finish)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: invalid finish %q", finish)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: invalid scale %v", opts.Scale)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: invalid scale %v", opts.Scale)
 	}
 	if opts.Rows < mwnrMinRows || opts.Rows > mwnrMaxRows {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: rows %d out of range", opts.Rows)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: rows %d out of range", opts.Rows)
 	}
 	if opts.Cols < mwnrMinCols || opts.Cols > mwnrMaxCols {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: cols %d out of range", opts.Cols)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: cols %d out of range", opts.Cols)
 	}
 	if math.IsNaN(opts.Fill) || math.IsInf(opts.Fill, 0) || opts.Fill < mwnrMinFill || opts.Fill > mwnrMaxFill {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: fill %v out of range", opts.Fill)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: fill %v out of range", opts.Fill)
 	}
 
 	b := mwnrNewBuilder(opts.Seed)
@@ -414,7 +414,7 @@ func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mwnrReport{}, errors.New("meshwinerack: generated empty geometry")
+		return nil, mwnrReport{}, errors.New("gen mesh winerack: generated empty geometry")
 	}
 
 	s32 := float32(opts.Scale)
@@ -532,7 +532,7 @@ func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("winerack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwnrReport{}, fmt.Errorf("meshwinerack: build scene graph: %w", err)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -600,7 +600,7 @@ func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 
 func mwnrWriteGLB(outPath string, opts mwnrOptions) (mwnrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwnrReport{}, errors.New("meshwinerack: output path is required")
+		return mwnrReport{}, errors.New("gen mesh winerack: output path is required")
 	}
 	built, rep, err := mwnrBuild(opts)
 	if err != nil {
@@ -608,13 +608,13 @@ func mwnrWriteGLB(outPath string, opts mwnrOptions) (mwnrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwnrReport{}, fmt.Errorf("meshwinerack: export glb: %w", err)
+		return mwnrReport{}, fmt.Errorf("gen mesh winerack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwnrReport{}, fmt.Errorf("meshwinerack: mkdir: %w", err)
+		return mwnrReport{}, fmt.Errorf("gen mesh winerack: mkdir: %w", err)
 	}
 	if err := mwnrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwnrReport{}, fmt.Errorf("meshwinerack: write %s: %w", outPath, err)
+		return mwnrReport{}, fmt.Errorf("gen mesh winerack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

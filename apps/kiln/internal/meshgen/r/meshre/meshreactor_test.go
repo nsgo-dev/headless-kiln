@@ -34,7 +34,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTokamak,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshreactor tokamak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh reactor tokamak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrctResult
@@ -74,7 +74,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 		"-height", "1.8",
 		"-o", outCompact,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshreactor compact exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh reactor compact exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCompact) || !strings.Contains(stdout.String(), "preset=compact") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

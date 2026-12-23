@@ -37,7 +37,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output transparent RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output transparent RGBA PNG `file` (required)")
 	fs.IntVar(&size, "size", defaults.Size, "output square `size` in pixels (16..1024)")
 	fs.StringVar(&styleStr, "style", defaults.Style, "reticle `style` ("+strings.Join(mediatexdelight.ListTexCrosshairStyles(), ", ")+")")
 	fs.StringVar(&colorStr, "color", defaults.Color, "reticle fill hex `color` (#RRGGBB)")
@@ -51,10 +51,10 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcrosshair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex crosshair takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcrosshair requires -out <output.png>")
+			return clikit.Usagef("gen tex crosshair requires -o <output.png>")
 		}
 		if size < 16 || size > 1024 {
 			return clikit.Usagef("-size must be in [16, 1024], got %d", size)

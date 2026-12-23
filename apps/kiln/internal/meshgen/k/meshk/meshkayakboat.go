@@ -101,11 +101,11 @@ func mkykbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkayakboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kayakboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkayakboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh kayakboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -164,7 +164,7 @@ func mkykbNormalizeOptions(opts mkykbOptions) (mkykbOptions, error) {
 	switch opts.Style {
 	case "touring", "whitewater", "fishing":
 	default:
-		return mkykbOptions{}, fmt.Errorf("meshkayakboat: unsupported style %q", opts.Style)
+		return mkykbOptions{}, fmt.Errorf("gen mesh kayakboat: unsupported style %q", opts.Style)
 	}
 	defW, defD, defH := mkykbStyleDefaults(opts.Style)
 	if opts.Width == 0 {
@@ -177,13 +177,13 @@ func mkykbNormalizeOptions(opts mkykbOptions) (mkykbOptions, error) {
 		opts.Height = defH
 	}
 	if !mkykbIsFinite(opts.Width) || opts.Width < mkykbMinWidth || opts.Width > mkykbMaxWidth {
-		return mkykbOptions{}, fmt.Errorf("meshkayakboat: width must be in [%.2f, %.2f], got %v", mkykbMinWidth, mkykbMaxWidth, opts.Width)
+		return mkykbOptions{}, fmt.Errorf("gen mesh kayakboat: width must be in [%.2f, %.2f], got %v", mkykbMinWidth, mkykbMaxWidth, opts.Width)
 	}
 	if !mkykbIsFinite(opts.Depth) || opts.Depth < mkykbMinDepth || opts.Depth > mkykbMaxDepth {
-		return mkykbOptions{}, fmt.Errorf("meshkayakboat: depth must be in [%.2f, %.2f], got %v", mkykbMinDepth, mkykbMaxDepth, opts.Depth)
+		return mkykbOptions{}, fmt.Errorf("gen mesh kayakboat: depth must be in [%.2f, %.2f], got %v", mkykbMinDepth, mkykbMaxDepth, opts.Depth)
 	}
 	if !mkykbIsFinite(opts.Height) || opts.Height < mkykbMinHeight || opts.Height > mkykbMaxHeight {
-		return mkykbOptions{}, fmt.Errorf("meshkayakboat: height must be in [%.2f, %.2f], got %v", mkykbMinHeight, mkykbMaxHeight, opts.Height)
+		return mkykbOptions{}, fmt.Errorf("gen mesh kayakboat: height must be in [%.2f, %.2f], got %v", mkykbMinHeight, mkykbMaxHeight, opts.Height)
 	}
 	return opts, nil
 }
@@ -571,14 +571,14 @@ func mkykbBuild(opts mkykbOptions) (*scenemodel.Built, mkykbReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mkykbReport{}, fmt.Errorf("meshkayakboat: style %q produced no geometry", cfg.Style)
+		return nil, mkykbReport{}, fmt.Errorf("gen mesh kayakboat: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "kayak_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mkykbReport{}, fmt.Errorf("meshkayakboat: build scene graph: %w", err)
+		return nil, mkykbReport{}, fmt.Errorf("gen mesh kayakboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -612,7 +612,7 @@ func mkykbBuild(opts mkykbOptions) (*scenemodel.Built, mkykbReport, error) {
 
 func mkykbWriteGLB(outPath string, opts mkykbOptions) (mkykbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mkykbReport{}, errors.New("meshkayakboat: output path is required")
+		return mkykbReport{}, errors.New("gen mesh kayakboat: output path is required")
 	}
 
 	built, rep, err := mkykbBuild(opts)
@@ -622,14 +622,14 @@ func mkykbWriteGLB(outPath string, opts mkykbOptions) (mkykbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mkykbReport{}, fmt.Errorf("meshkayakboat: export glb: %w", err)
+		return mkykbReport{}, fmt.Errorf("gen mesh kayakboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mkykbReport{}, fmt.Errorf("meshkayakboat: mkdir: %w", err)
+		return mkykbReport{}, fmt.Errorf("gen mesh kayakboat: mkdir: %w", err)
 	}
 	if err := mkykbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mkykbReport{}, fmt.Errorf("meshkayakboat: write %s: %w", outPath, err)
+		return mkykbReport{}, fmt.Errorf("gen mesh kayakboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

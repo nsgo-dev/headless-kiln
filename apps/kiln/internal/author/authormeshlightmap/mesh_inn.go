@@ -180,26 +180,26 @@ func minnNormalizeOptions(opts MeshInnOptions) (minnNormalizedOpts, error) {
 	switch preset {
 	case "coaching", "ryokan", "chalet", "caravanserai", "motel":
 	default:
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: unsupported preset %q (want coaching, ryokan, chalet, caravanserai, or motel)", opts.Preset)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: unsupported preset %q (want coaching, ryokan, chalet, caravanserai, or motel)", opts.Preset)
 	}
 
 	if !minnIsFinite(opts.Length) || opts.Length <= 0 {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: length must be finite and > 0, got %v", opts.Length)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !minnIsFinite(opts.Width) || opts.Width <= 0 {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: width must be finite and > 0, got %v", opts.Width)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !minnIsFinite(opts.Height) || opts.Height <= 0 {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: height must be finite and > 0, got %v", opts.Height)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Stories < minnMinStories || opts.Stories > minnMaxStories {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: stories must be in [%d, %d], got %d", minnMinStories, minnMaxStories, opts.Stories)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: stories must be in [%d, %d], got %d", minnMinStories, minnMaxStories, opts.Stories)
 	}
 	if opts.Rooms < minnMinRooms || opts.Rooms > minnMaxRooms {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: rooms must be in [%d, %d], got %d", minnMinRooms, minnMaxRooms, opts.Rooms)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: rooms must be in [%d, %d], got %d", minnMinRooms, minnMaxRooms, opts.Rooms)
 	}
 	if opts.Segments < minnMinSegments || opts.Segments > minnMaxSegments {
-		return minnNormalizedOpts{}, fmt.Errorf("meshinn: segments must be in [%d, %d], got %d", minnMinSegments, minnMaxSegments, opts.Segments)
+		return minnNormalizedOpts{}, fmt.Errorf("gen mesh inn: segments must be in [%d, %d], got %d", minnMinSegments, minnMaxSegments, opts.Segments)
 	}
 
 	pal := minnDefaultPalette(preset)
@@ -210,7 +210,7 @@ func minnNormalizeOptions(opts MeshInnOptions) (minnNormalizedOpts, error) {
 		}
 		lin, canon, err := minnParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, "", fmt.Errorf("meshinn: %s: %w", label, err)
+			return [3]float64{}, "", fmt.Errorf("gen mesh inn: %s: %w", label, err)
 		}
 		return lin, canon, nil
 	}
@@ -301,7 +301,7 @@ func BuildMeshInn(opts MeshInnOptions) (*scenemodel.Built, MeshInnReport, error)
 	bMin, bMax := minnCombinedBounds(allSubmeshes)
 	rawH := bMax[1] - bMin[1]
 	if rawH <= 1e-9 {
-		return nil, MeshInnReport{}, fmt.Errorf("meshinn: preset %q produced degenerate height", cfg.preset)
+		return nil, MeshInnReport{}, fmt.Errorf("gen mesh inn: preset %q produced degenerate height", cfg.preset)
 	}
 	shiftY := -bMin[1]
 	scaleY := cfg.height / rawH
@@ -329,13 +329,13 @@ func BuildMeshInn(opts MeshInnOptions) (*scenemodel.Built, MeshInnReport, error)
 		})
 	}
 	if len(parts) == 0 {
-		return nil, MeshInnReport{}, fmt.Errorf("meshinn: preset %q produced no geometry", cfg.preset)
+		return nil, MeshInnReport{}, fmt.Errorf("gen mesh inn: preset %q produced no geometry", cfg.preset)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("inn")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshInnReport{}, fmt.Errorf("meshinn: build scene graph: %w", err)
+		return nil, MeshInnReport{}, fmt.Errorf("gen mesh inn: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -386,7 +386,7 @@ func BuildMeshInn(opts MeshInnOptions) (*scenemodel.Built, MeshInnReport, error)
 // WriteMeshInnGLB generates a procedural inn building and writes it atomically to outPath.
 func WriteMeshInnGLB(outPath string, opts MeshInnOptions) (MeshInnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshInnReport{}, errors.New("meshinn: output path is required")
+		return MeshInnReport{}, errors.New("gen mesh inn: output path is required")
 	}
 
 	built, rep, err := BuildMeshInn(opts)
@@ -396,14 +396,14 @@ func WriteMeshInnGLB(outPath string, opts MeshInnOptions) (MeshInnReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshInnReport{}, fmt.Errorf("meshinn: export glb: %w", err)
+		return MeshInnReport{}, fmt.Errorf("gen mesh inn: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshInnReport{}, fmt.Errorf("meshinn: mkdir: %w", err)
+		return MeshInnReport{}, fmt.Errorf("gen mesh inn: mkdir: %w", err)
 	}
 	if err := minnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshInnReport{}, fmt.Errorf("meshinn: write %s: %w", outPath, err)
+		return MeshInnReport{}, fmt.Errorf("gen mesh inn: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

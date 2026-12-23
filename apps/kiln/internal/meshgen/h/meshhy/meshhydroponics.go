@@ -99,11 +99,11 @@ func mhydpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhydroponics takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hydroponics takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhydroponics needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hydroponics needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -191,7 +191,7 @@ func mhydpResolveConfig(opts mhydpOptions) (mhydpConfig, error) {
 		style = mhydpDefaultStyle
 	}
 	if !mhydpValidStyle(style) {
-		return mhydpConfig{}, fmt.Errorf("meshhydroponics: unknown style %q", style)
+		return mhydpConfig{}, fmt.Errorf("gen mesh hydroponics: unknown style %q", style)
 	}
 
 	defW, defD, defH, defT := mhydpDefaultsForStyle(style)
@@ -213,16 +213,16 @@ func mhydpResolveConfig(opts mhydpOptions) (mhydpConfig, error) {
 	}
 
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mhydpConfig{}, fmt.Errorf("meshhydroponics: invalid width %v", w)
+		return mhydpConfig{}, fmt.Errorf("gen mesh hydroponics: invalid width %v", w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return mhydpConfig{}, fmt.Errorf("meshhydroponics: invalid depth %v", d)
+		return mhydpConfig{}, fmt.Errorf("gen mesh hydroponics: invalid depth %v", d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mhydpConfig{}, fmt.Errorf("meshhydroponics: invalid height %v", h)
+		return mhydpConfig{}, fmt.Errorf("gen mesh hydroponics: invalid height %v", h)
 	}
 	if t < mhydpMinTiers || t > mhydpMaxTiers {
-		return mhydpConfig{}, fmt.Errorf("meshhydroponics: tiers must be in [%d, %d], got %d", mhydpMinTiers, mhydpMaxTiers, t)
+		return mhydpConfig{}, fmt.Errorf("gen mesh hydroponics: tiers must be in [%d, %d], got %d", mhydpMinTiers, mhydpMaxTiers, t)
 	}
 
 	return mhydpConfig{
@@ -1320,7 +1320,7 @@ func mhydpBuild(opts mhydpOptions) (*scenemodel.Built, mhydpReport, error) {
 	case "pod":
 		mhydpBuildPod(ms, cfg, rng)
 	default:
-		return nil, mhydpReport{}, fmt.Errorf("meshhydroponics: unsupported style %q", cfg.style)
+		return nil, mhydpReport{}, fmt.Errorf("gen mesh hydroponics: unsupported style %q", cfg.style)
 	}
 
 	ms.groundAndCenter()
@@ -1452,7 +1452,7 @@ func mhydpBuild(opts mhydpOptions) (*scenemodel.Built, mhydpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hydroponics")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhydpReport{}, fmt.Errorf("meshhydroponics: build scene graph: %w", err)
+		return nil, mhydpReport{}, fmt.Errorf("gen mesh hydroponics: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1562,7 +1562,7 @@ func mhydpWriteFileAtomic(path string, data []byte) error {
 
 func mhydpWriteGLB(outPath string, opts mhydpOptions) (mhydpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhydpReport{}, errors.New("meshhydroponics: output path is required")
+		return mhydpReport{}, errors.New("gen mesh hydroponics: output path is required")
 	}
 
 	built, rep, err := mhydpBuild(opts)
@@ -1572,14 +1572,14 @@ func mhydpWriteGLB(outPath string, opts mhydpOptions) (mhydpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhydpReport{}, fmt.Errorf("meshhydroponics: export glb: %w", err)
+		return mhydpReport{}, fmt.Errorf("gen mesh hydroponics: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhydpReport{}, fmt.Errorf("meshhydroponics: mkdir: %w", err)
+		return mhydpReport{}, fmt.Errorf("gen mesh hydroponics: mkdir: %w", err)
 	}
 	if err := mhydpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhydpReport{}, fmt.Errorf("meshhydroponics: write %s: %w", outPath, err)
+		return mhydpReport{}, fmt.Errorf("gen mesh hydroponics: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -41,7 +41,7 @@ func TestMeshBandstandStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbandstand %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh bandstand %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbdsResult
@@ -137,7 +137,7 @@ func TestMeshBandstandLitToggleAndPlainOutput(t *testing.T) {
 		"-lit=true",
 		"-o", outLit,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbandstand lit exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bandstand lit exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLit) || !strings.Contains(stdout.String(), "style=seaside") || !strings.Contains(stdout.String(), "lit=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -179,7 +179,7 @@ func TestMeshBandstandLitToggleAndPlainOutput(t *testing.T) {
 		"-lit=false",
 		"-o", outDark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbandstand dark exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bandstand dark exit %d, stderr=%s", code, stderr.String())
 	}
 	if _, err := os.Stat(outDark); err != nil {
 		t.Fatalf("expected dark glb: %v", err)

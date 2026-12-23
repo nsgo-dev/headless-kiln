@@ -124,7 +124,7 @@ func mblbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mblbpDefaultStyle, "billboard `style`: highway, rooftop, or cyber")
 	fs.Float64Var(&width, "width", mblbpDefaultWidth, "display face `width` in meters (> 0, <= 100; defaults by style if omitted)")
 	fs.Float64Var(&depth, "depth", mblbpDefaultDepth, "structural `depth` in meters (> 0, <= 100; defaults by style if omitted)")
@@ -136,11 +136,11 @@ func mblbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbillboardprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh billboardprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbillboardprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh billboardprop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1241,7 +1241,7 @@ func mblbpBuild(opts mblbpOptions) (*scenemodel.Built, mblbpReport, error) {
 	case mblbpStyleCyber:
 		mblbpBuildCyber(rig, opts, rng)
 	default:
-		return nil, mblbpReport{}, fmt.Errorf("meshbillboardprop: unknown style %q", opts.Style)
+		return nil, mblbpReport{}, fmt.Errorf("gen mesh billboardprop: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly so lowest foundation / pad rests at Y = 0.
@@ -1300,7 +1300,7 @@ func mblbpBuild(opts mblbpOptions) (*scenemodel.Built, mblbpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("billboard_prop")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblbpReport{}, fmt.Errorf("meshbillboardprop: build scene graph: %w", err)
+		return nil, mblbpReport{}, fmt.Errorf("gen mesh billboardprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1378,7 +1378,7 @@ func mblbpCleanVec3(v [3]float64) [3]float64 {
 
 func mblbpWriteGLB(outPath string, opts mblbpOptions) (mblbpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblbpReport{}, errors.New("meshbillboardprop: output path is required")
+		return mblbpReport{}, errors.New("gen mesh billboardprop: output path is required")
 	}
 	built, rep, err := mblbpBuild(opts)
 	if err != nil {
@@ -1386,13 +1386,13 @@ func mblbpWriteGLB(outPath string, opts mblbpOptions) (mblbpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblbpReport{}, fmt.Errorf("meshbillboardprop: export glb: %w", err)
+		return mblbpReport{}, fmt.Errorf("gen mesh billboardprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblbpReport{}, fmt.Errorf("meshbillboardprop: mkdir: %w", err)
+		return mblbpReport{}, fmt.Errorf("gen mesh billboardprop: mkdir: %w", err)
 	}
 	if err := mblbpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblbpReport{}, fmt.Errorf("meshbillboardprop: write %s: %w", outPath, err)
+		return mblbpReport{}, fmt.Errorf("gen mesh billboardprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

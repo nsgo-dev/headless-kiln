@@ -101,11 +101,11 @@ func mrdrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshradarvan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh radarvan takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshradarvan needs -o <output.glb>")
+			return clikit.Usagef("gen mesh radarvan needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1298,7 +1298,7 @@ func mrdrvBuildScene(opts mrdrvOptions) (*scenemodel.Built, mrdrvReport, error) 
 	case "military":
 		mrdrvBuildMilitaryTruck(&m, opts, rng)
 	default:
-		return nil, mrdrvReport{}, fmt.Errorf("meshradarvan: unsupported style %q", opts.Style)
+		return nil, mrdrvReport{}, fmt.Errorf("gen mesh radarvan: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1448,7 +1448,7 @@ func mrdrvBuildScene(opts mrdrvOptions) (*scenemodel.Built, mrdrvReport, error) 
 	nodeName := "radarvan_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrdrvReport{}, fmt.Errorf("meshradarvan: build scene graph: %w", err)
+		return nil, mrdrvReport{}, fmt.Errorf("gen mesh radarvan: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1524,13 +1524,13 @@ func mrdrvWriteGLB(outPath string, opts mrdrvOptions) (mrdrvReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrdrvReport{}, fmt.Errorf("meshradarvan: export glb: %w", err)
+		return mrdrvReport{}, fmt.Errorf("gen mesh radarvan: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrdrvReport{}, fmt.Errorf("meshradarvan: mkdir: %w", err)
+		return mrdrvReport{}, fmt.Errorf("gen mesh radarvan: mkdir: %w", err)
 	}
 	if err := mrdrvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrdrvReport{}, fmt.Errorf("meshradarvan: write %s: %w", outPath, err)
+		return mrdrvReport{}, fmt.Errorf("gen mesh radarvan: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

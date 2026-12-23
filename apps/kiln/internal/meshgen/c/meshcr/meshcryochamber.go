@@ -97,11 +97,11 @@ func mcrycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcryochamber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cryochamber takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcryochamber needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cryochamber needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1274,7 +1274,7 @@ func mcrycMaterials(style string, lit bool) (hull, frame, chrome, glass, cushion
 
 func mcrycBuild(opts mcrycOptions) (*scenemodel.Built, mcrycReport, error) {
 	if !mcrycValidStyle(opts.Style) {
-		return nil, mcrycReport{}, fmt.Errorf("meshcryochamber: unsupported style %q", opts.Style)
+		return nil, mcrycReport{}, fmt.Errorf("gen mesh cryochamber: unsupported style %q", opts.Style)
 	}
 	w, d, h := mcrycResolveDims(opts)
 	rng := mcrycNewRNG(opts.Seed)
@@ -1337,7 +1337,7 @@ func mcrycBuild(opts mcrycOptions) (*scenemodel.Built, mcrycReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrycReport{}, fmt.Errorf("meshcryochamber: build scene graph: %w", err)
+		return nil, mcrycReport{}, fmt.Errorf("gen mesh cryochamber: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1413,15 +1413,15 @@ func mcrycWriteGLB(outPath string, opts mcrycOptions) (mcrycReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrycReport{}, fmt.Errorf("meshcryochamber: export glb: %w", err)
+		return mcrycReport{}, fmt.Errorf("gen mesh cryochamber: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mcrycReport{}, fmt.Errorf("meshcryochamber: mkdir: %w", err)
+		return mcrycReport{}, fmt.Errorf("gen mesh cryochamber: mkdir: %w", err)
 	}
 	if err := mcrycWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrycReport{}, fmt.Errorf("meshcryochamber: write %s: %w", outPath, err)
+		return mcrycReport{}, fmt.Errorf("gen mesh cryochamber: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -36,7 +36,7 @@ func TestMeshCargoTruckAllStylesAndValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -125,7 +125,7 @@ func TestMeshCargoTruckFlagsAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	flagSets := [][]string{
-		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "-seed", "99", "-out", outA},
+		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "-seed", "99", "-o", outA},
 		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "-seed", "99", "-o", outB},
 	}
 	for _, args := range flagSets {
@@ -198,14 +198,14 @@ func TestMeshCargoTruckUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "cargotruck"}},
-		{"bad_style", []string{"gen", "mesh", "cargotruck", "-out", out, "-style", "tanker"}},
-		{"bad_material", []string{"gen", "mesh", "cargotruck", "-out", out, "-material", "chrome"}},
-		{"bad_length_zero", []string{"gen", "mesh", "cargotruck", "-out", out, "-length", "0"}},
-		{"bad_length_neg", []string{"gen", "mesh", "cargotruck", "-out", out, "-length", "-5"}},
-		{"bad_width_zero", []string{"gen", "mesh", "cargotruck", "-out", out, "-width", "0"}},
-		{"bad_height_neg", []string{"gen", "mesh", "cargotruck", "-out", out, "-height", "-2"}},
-		{"bad_axles", []string{"gen", "mesh", "cargotruck", "-out", out, "-axles", "4"}},
-		{"extra_arg", []string{"gen", "mesh", "cargotruck", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "cargotruck", "-o", out, "-style", "tanker"}},
+		{"bad_material", []string{"gen", "mesh", "cargotruck", "-o", out, "-material", "chrome"}},
+		{"bad_length_zero", []string{"gen", "mesh", "cargotruck", "-o", out, "-length", "0"}},
+		{"bad_length_neg", []string{"gen", "mesh", "cargotruck", "-o", out, "-length", "-5"}},
+		{"bad_width_zero", []string{"gen", "mesh", "cargotruck", "-o", out, "-width", "0"}},
+		{"bad_height_neg", []string{"gen", "mesh", "cargotruck", "-o", out, "-height", "-2"}},
+		{"bad_axles", []string{"gen", "mesh", "cargotruck", "-o", out, "-axles", "4"}},
+		{"extra_arg", []string{"gen", "mesh", "cargotruck", "-o", out, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -219,7 +219,7 @@ func TestMeshCargoTruckUsageErrors(t *testing.T) {
 
 	// Verify -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "mesh", "cargotruck", "-json", "-style", "unknown", "-out", out}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "cargotruck", "-json", "-style", "unknown", "-o", out}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json error exit=%d, want %d", code, ExitUsage)
 	}

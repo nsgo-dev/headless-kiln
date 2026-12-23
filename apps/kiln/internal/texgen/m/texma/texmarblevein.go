@@ -147,7 +147,7 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory for seamless veined marble PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "o", "", "output directory for seamless veined marble PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tmrbvDefaultStyle, "marble stone `style` ("+strings.Join(tmrbvValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmrbvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmrbvMinSize, tmrbvMaxSize))
 	fs.IntVar(&repeat, "repeat", tmrbvDefaultRepeat, fmt.Sprintf("vein pattern tile `repeat` frequency (%d..%d)", tmrbvMinRepeat, tmrbvMaxRepeat))
@@ -158,11 +158,11 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmarblevein takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex marblevein takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texmarblevein requires -out <dir>")
+			return clikit.Usagef("gen tex marblevein requires -o <dir>")
 		}
 
 		spec, err := tmrbvResolveStyle(styleStr)

@@ -211,7 +211,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPub,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarcounter pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh barcounter pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrcnResult
@@ -253,7 +253,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outSaloon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbarcounter saloon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh barcounter saloon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSaloon) ||
 		!strings.Contains(stdout.String(), "style=saloon") ||

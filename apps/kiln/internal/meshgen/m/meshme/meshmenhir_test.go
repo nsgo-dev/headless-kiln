@@ -232,7 +232,7 @@ func TestMeshMenhirCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmenhir forest exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh menhir forest exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmnhResult
@@ -271,7 +271,7 @@ func TestMeshMenhirCLIOperations(t *testing.T) {
 		"-glow=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmenhir runic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh menhir runic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=runic") || !strings.Contains(stdout.String(), "glow=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

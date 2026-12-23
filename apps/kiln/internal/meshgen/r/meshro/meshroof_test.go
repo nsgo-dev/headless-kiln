@@ -32,7 +32,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPagoda,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh roof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrofResult
@@ -67,7 +67,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 		"-trim=false",
 		"-o", outDome,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroof dome exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh roof dome exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDome) || !strings.Contains(stdout.String(), "style=dome") || !strings.Contains(stdout.String(), "submeshes=1") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

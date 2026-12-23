@@ -108,11 +108,11 @@ func mbthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboathouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boathouse takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboathouse needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boathouse needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -170,7 +170,7 @@ func mbthsNormalizeOptions(opts mbthsOptions) (mbthsOptions, error) {
 	switch style {
 	case mbthsStyleLakeside, mbthsStyleNordic, mbthsStyleHarbor:
 	default:
-		return mbthsOptions{}, fmt.Errorf("meshboathouse: unsupported style %q", opts.Style)
+		return mbthsOptions{}, fmt.Errorf("gen mesh boathouse: unsupported style %q", opts.Style)
 	}
 
 	width := opts.Width
@@ -178,7 +178,7 @@ func mbthsNormalizeOptions(opts mbthsOptions) (mbthsOptions, error) {
 		width = mbthsDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mbthsMinWidth || width > mbthsMaxWidth {
-		return mbthsOptions{}, fmt.Errorf("meshboathouse: width must be in [%.1f, %.1f], got %v", mbthsMinWidth, mbthsMaxWidth, opts.Width)
+		return mbthsOptions{}, fmt.Errorf("gen mesh boathouse: width must be in [%.1f, %.1f], got %v", mbthsMinWidth, mbthsMaxWidth, opts.Width)
 	}
 
 	depth := opts.Depth
@@ -186,7 +186,7 @@ func mbthsNormalizeOptions(opts mbthsOptions) (mbthsOptions, error) {
 		depth = mbthsDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mbthsMinDepth || depth > mbthsMaxDepth {
-		return mbthsOptions{}, fmt.Errorf("meshboathouse: depth must be in [%.1f, %.1f], got %v", mbthsMinDepth, mbthsMaxDepth, opts.Depth)
+		return mbthsOptions{}, fmt.Errorf("gen mesh boathouse: depth must be in [%.1f, %.1f], got %v", mbthsMinDepth, mbthsMaxDepth, opts.Depth)
 	}
 
 	height := opts.Height
@@ -194,7 +194,7 @@ func mbthsNormalizeOptions(opts mbthsOptions) (mbthsOptions, error) {
 		height = mbthsDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mbthsMinHeight || height > mbthsMaxHeight {
-		return mbthsOptions{}, fmt.Errorf("meshboathouse: height must be in [%.1f, %.1f], got %v", mbthsMinHeight, mbthsMaxHeight, opts.Height)
+		return mbthsOptions{}, fmt.Errorf("gen mesh boathouse: height must be in [%.1f, %.1f], got %v", mbthsMinHeight, mbthsMaxHeight, opts.Height)
 	}
 
 	pilingHeight := opts.PilingHeight
@@ -202,7 +202,7 @@ func mbthsNormalizeOptions(opts mbthsOptions) (mbthsOptions, error) {
 		pilingHeight = mbthsDefaultPilingHeight
 	}
 	if math.IsNaN(pilingHeight) || math.IsInf(pilingHeight, 0) || pilingHeight < mbthsMinPilingHeight || pilingHeight > mbthsMaxPilingHeight {
-		return mbthsOptions{}, fmt.Errorf("meshboathouse: piling-height must be in [%.1f, %.1f], got %v", mbthsMinPilingHeight, mbthsMaxPilingHeight, opts.PilingHeight)
+		return mbthsOptions{}, fmt.Errorf("gen mesh boathouse: piling-height must be in [%.1f, %.1f], got %v", mbthsMinPilingHeight, mbthsMaxPilingHeight, opts.PilingHeight)
 	}
 
 	return mbthsOptions{
@@ -1619,7 +1619,7 @@ func mbthsBuildModel(rawOpts mbthsOptions) (*scenemodel.Built, mbthsReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boathouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbthsReport{}, fmt.Errorf("meshboathouse: build scene graph: %w", err)
+		return nil, mbthsReport{}, fmt.Errorf("gen mesh boathouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1697,7 +1697,7 @@ func mbthsCleanVec3(v [3]float64) [3]float64 {
 
 func mbthsWriteGLB(outPath string, opts mbthsOptions) (mbthsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbthsReport{}, errors.New("meshboathouse: output path is required")
+		return mbthsReport{}, errors.New("gen mesh boathouse: output path is required")
 	}
 
 	built, rep, err := mbthsBuildModel(opts)
@@ -1707,14 +1707,14 @@ func mbthsWriteGLB(outPath string, opts mbthsOptions) (mbthsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbthsReport{}, fmt.Errorf("meshboathouse: export glb: %w", err)
+		return mbthsReport{}, fmt.Errorf("gen mesh boathouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbthsReport{}, fmt.Errorf("meshboathouse: mkdir: %w", err)
+		return mbthsReport{}, fmt.Errorf("gen mesh boathouse: mkdir: %w", err)
 	}
 	if err := mbthsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbthsReport{}, fmt.Errorf("meshboathouse: write %s: %w", outPath, err)
+		return mbthsReport{}, fmt.Errorf("gen mesh boathouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

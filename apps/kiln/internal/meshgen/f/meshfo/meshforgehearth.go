@@ -97,11 +97,11 @@ func mfghtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshforgehearth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh forgehearth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshforgehearth needs -o <output.glb>")
+			return clikit.Usagef("gen mesh forgehearth needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1483,7 +1483,7 @@ func mfghtBuildPortable(c *mfghtCollector, opts mfghtOptions, rng *mfghtRNG) {
 
 func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, error) {
 	if !mfghtValidStyle(opts.Style) {
-		return nil, mfghtReport{}, fmt.Errorf("meshforgehearth: invalid style %q", opts.Style)
+		return nil, mfghtReport{}, fmt.Errorf("gen mesh forgehearth: invalid style %q", opts.Style)
 	}
 	rng := mfghtNewRNG(opts.Seed)
 	pal := mfghtBuildPalette(opts.Style, opts.Lit)
@@ -1527,7 +1527,7 @@ func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, e
 		}
 	}
 	if !anyVert {
-		return nil, mfghtReport{}, errors.New("meshforgehearth: generated empty geometry")
+		return nil, mfghtReport{}, errors.New("gen mesh forgehearth: generated empty geometry")
 	}
 
 	shiftY := float32(-bMin[1])
@@ -1687,7 +1687,7 @@ func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, e
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forge_hearth")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfghtReport{}, fmt.Errorf("meshforgehearth: build scene graph: %w", err)
+		return nil, mfghtReport{}, fmt.Errorf("gen mesh forgehearth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1730,7 +1730,7 @@ func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, e
 
 func mfghtWriteGLB(outPath string, opts mfghtOptions) (mfghtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfghtReport{}, errors.New("meshforgehearth: output path is required")
+		return mfghtReport{}, errors.New("gen mesh forgehearth: output path is required")
 	}
 	built, rep, err := mfghtBuildForgeHearth(opts)
 	if err != nil {
@@ -1738,13 +1738,13 @@ func mfghtWriteGLB(outPath string, opts mfghtOptions) (mfghtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfghtReport{}, fmt.Errorf("meshforgehearth: export glb: %w", err)
+		return mfghtReport{}, fmt.Errorf("gen mesh forgehearth: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfghtReport{}, fmt.Errorf("meshforgehearth: mkdir: %w", err)
+		return mfghtReport{}, fmt.Errorf("gen mesh forgehearth: mkdir: %w", err)
 	}
 	if err := mfghtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfghtReport{}, fmt.Errorf("meshforgehearth: write %s: %w", outPath, err)
+		return mfghtReport{}, fmt.Errorf("gen mesh forgehearth: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

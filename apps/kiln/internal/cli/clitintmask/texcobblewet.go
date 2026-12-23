@@ -126,7 +126,7 @@ func tcblwDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tcblwDefaultStyle, "wet cobblestone surface `style` ("+strings.Join(TcblwValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcblwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tcblwMinSize, tcblwMaxSize))
 	fs.IntVar(&repeat, "repeat", tcblwDefaultRepeat, fmt.Sprintf("cobble course `repeat` factor per tile (%d..%d)", tcblwMinRepeat, tcblwMaxRepeat))
@@ -137,11 +137,11 @@ func tcblwDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texcobblewet takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex cobblewet takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clicore.Usagef("texcobblewet requires -out <dir>")
+			return clicore.Usagef("gen tex cobblewet requires -o <dir>")
 		}
 
 		style, err := tcblwParseStyle(styleStr)

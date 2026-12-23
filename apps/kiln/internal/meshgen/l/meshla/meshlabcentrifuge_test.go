@@ -37,7 +37,7 @@ func TestMeshLabCentrifugeAllStyles(t *testing.T) {
 				"-lit",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("style %s failed (exit %d): stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -140,7 +140,7 @@ func TestMeshLabCentrifugeOpenTubesLitMaterialsAndDeterminism(t *testing.T) {
 			"-open", "0.65",
 			"-tubes", "10",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -251,16 +251,16 @@ func TestMeshLabCentrifugeUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "labcentrifuge"},
-		{"gen", "mesh", "labcentrifuge", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-depth", "-0.5", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-height", "-0.2", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-open", "1.1", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-tubes", "3", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-tubes", "13", "-out", outPath},
-		{"gen", "mesh", "labcentrifuge", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-height", "-0.2", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-tubes", "3", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-tubes", "13", "-o", outPath},
+		{"gen", "mesh", "labcentrifuge", "-material", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

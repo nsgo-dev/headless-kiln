@@ -105,11 +105,11 @@ func mcdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcyberdesk takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cyberdesk takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcyberdesk needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cyberdesk needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -401,24 +401,24 @@ func mcdkBuildPalette(style, accentHex string) (mcdkPalette, error) {
 
 func mcdkBuild(opts mcdkOptions) (*scenemodel.Built, mcdkReport, error) {
 	if !mcdkValidStyle(opts.Style) {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: unsupported style %q", opts.Style)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: unsupported style %q", opts.Style)
 	}
 	if !mcdkIsFinite(opts.Width) || opts.Width < mcdkMinWidth || opts.Width > mcdkMaxWidth {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: width out of range: %v", opts.Width)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: width out of range: %v", opts.Width)
 	}
 	if !mcdkIsFinite(opts.Depth) || opts.Depth < mcdkMinDepth || opts.Depth > mcdkMaxDepth {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: depth out of range: %v", opts.Depth)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: depth out of range: %v", opts.Depth)
 	}
 	if !mcdkIsFinite(opts.Height) || opts.Height < mcdkMinHeight || opts.Height > mcdkMaxHeight {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: height out of range: %v", opts.Height)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: height out of range: %v", opts.Height)
 	}
 	if opts.Monitors < 0 || opts.Monitors > mcdkMaxMonitors {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: monitors out of range: %d", opts.Monitors)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: monitors out of range: %d", opts.Monitors)
 	}
 
 	pal, err := mcdkBuildPalette(opts.Style, opts.Accent)
 	if err != nil {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: %w", err)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: %w", err)
 	}
 
 	monCount := opts.Monitors
@@ -589,7 +589,7 @@ func mcdkBuild(opts mcdkOptions) (*scenemodel.Built, mcdkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cyberdesk")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcdkReport{}, fmt.Errorf("meshcyberdesk: build scene graph: %w", err)
+		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -659,7 +659,7 @@ func mcdkBuild(opts mcdkOptions) (*scenemodel.Built, mcdkReport, error) {
 
 func mcdkWriteGLB(outPath string, opts mcdkOptions) (mcdkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcdkReport{}, errors.New("meshcyberdesk: output path is required")
+		return mcdkReport{}, errors.New("gen mesh cyberdesk: output path is required")
 	}
 	built, rep, err := mcdkBuild(opts)
 	if err != nil {
@@ -667,13 +667,13 @@ func mcdkWriteGLB(outPath string, opts mcdkOptions) (mcdkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcdkReport{}, fmt.Errorf("meshcyberdesk: export glb: %w", err)
+		return mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcdkReport{}, fmt.Errorf("meshcyberdesk: mkdir: %w", err)
+		return mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: mkdir: %w", err)
 	}
 	if err := mcdkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcdkReport{}, fmt.Errorf("meshcyberdesk: write glb: %w", err)
+		return mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

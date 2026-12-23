@@ -127,7 +127,7 @@ func marcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", marcbDefaultStyle, "arcade cabinet `style`: upright, candy, or cyber")
 	fs.StringVar(&material, "material", "", "material `preset`: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "cabinet `width` in meters [0.45, 1.60] (0 uses style default)")
@@ -139,11 +139,11 @@ func marcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharcadebox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh arcadebox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharcadebox needs -out <output.glb>")
+			return clikit.Usagef("gen mesh arcadebox needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -193,13 +193,13 @@ func marcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("mesharcadebox: export glb: %w", err)
+			return fmt.Errorf("gen mesh arcadebox: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("mesharcadebox: mkdir: %w", err)
+			return fmt.Errorf("gen mesh arcadebox: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("mesharcadebox: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh arcadebox: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -519,7 +519,7 @@ func marcbBuild(opts marcbOptions) (*scenemodel.Built, marcbReport, error) {
 	case marcbStyleCyber:
 		marcbBuildCyber(mats, opts, rng)
 	default:
-		return nil, marcbReport{}, fmt.Errorf("mesharcadebox: unsupported style %q", opts.Style)
+		return nil, marcbReport{}, fmt.Errorf("gen mesh arcadebox: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -568,7 +568,7 @@ func marcbBuild(opts marcbOptions) (*scenemodel.Built, marcbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("arcade_cabinet")
 	if err := root.AddChild(node); err != nil {
-		return nil, marcbReport{}, fmt.Errorf("mesharcadebox: build scene graph: %w", err)
+		return nil, marcbReport{}, fmt.Errorf("gen mesh arcadebox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

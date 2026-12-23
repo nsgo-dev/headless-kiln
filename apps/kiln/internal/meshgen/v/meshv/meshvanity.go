@@ -89,11 +89,11 @@ func mvntyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshvanity takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh vanity takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshvanity needs -o <output.glb>")
+			return clikit.Usagef("gen mesh vanity needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1731,7 +1731,7 @@ func mvntyBuildScene(opts mvntyOptions) (*scenemodel.Built, mvntyResult, error) 
 	objName := "vanity_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mvntyResult{}, fmt.Errorf("meshvanity: build scene graph: %w", err)
+		return nil, mvntyResult{}, fmt.Errorf("gen mesh vanity: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1823,7 +1823,7 @@ func mvntyWriteFileAtomic(path string, data []byte) error {
 
 func mvntyWriteGLB(outPath string, opts mvntyOptions) (mvntyResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mvntyResult{}, errors.New("meshvanity: output path is required")
+		return mvntyResult{}, errors.New("gen mesh vanity: output path is required")
 	}
 	built, rep, err := mvntyBuildScene(opts)
 	if err != nil {
@@ -1831,13 +1831,13 @@ func mvntyWriteGLB(outPath string, opts mvntyOptions) (mvntyResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvntyResult{}, fmt.Errorf("meshvanity: export glb: %w", err)
+		return mvntyResult{}, fmt.Errorf("gen mesh vanity: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvntyResult{}, fmt.Errorf("meshvanity: mkdir: %w", err)
+		return mvntyResult{}, fmt.Errorf("gen mesh vanity: mkdir: %w", err)
 	}
 	if err := mvntyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvntyResult{}, fmt.Errorf("meshvanity: write %s: %w", outPath, err)
+		return mvntyResult{}, fmt.Errorf("gen mesh vanity: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

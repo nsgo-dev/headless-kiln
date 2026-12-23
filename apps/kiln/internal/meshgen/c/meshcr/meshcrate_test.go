@@ -28,7 +28,7 @@ func TestMeshCrateCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrate scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh crate scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrtResult
@@ -64,7 +64,7 @@ func TestMeshCrateCLIOperations(t *testing.T) {
 		"-style", "crate",
 		"-o", outCrate,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrate crate exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh crate crate exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCrate) || !strings.Contains(stdout.String(), "style=crate") || !strings.Contains(stdout.String(), "submeshes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

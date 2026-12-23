@@ -115,7 +115,7 @@ func trbrrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "corrugated", "anti-slip rubber `style` ("+strings.Join(trbrrStyles, ", ")+")")
 	fs.IntVar(&size, "size", trbrrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trbrrMinSize, trbrrMaxSize))
 	fs.IntVar(&repeat, "repeat", trbrrDefaultRepeat, fmt.Sprintf("rib or mat cell `repeats` per tile (%d..%d)", trbrrMinRepeat, trbrrMaxRepeat))
@@ -126,11 +126,11 @@ func trbrrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texribbedrubber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ribbedrubber takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texribbedrubber requires -out <prefix>")
+			return clikit.Usagef("gen tex ribbedrubber requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

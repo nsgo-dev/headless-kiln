@@ -234,7 +234,7 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCommuter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshferryboat commuter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ferryboat commuter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrbtResult
@@ -271,7 +271,7 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outHeritage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshferryboat heritage exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ferryboat heritage exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=heritage") ||
 		!strings.Contains(stdout.String(), "ramp=false") ||

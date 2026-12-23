@@ -110,7 +110,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tbrkbStylePaper, "birch bark `style` ("+strings.Join(tbrkbValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrkbDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrkbMinSize, tbrkbMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrkbDefaultRepeat, fmt.Sprintf("seamless pattern `repeat` count per tile (%d..%d)", tbrkbMinRepeat, tbrkbMaxRepeat))
@@ -121,11 +121,11 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbarkbirch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex barkbirch takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texbarkbirch requires -out <directory>")
+			return clikit.Usagef("gen tex barkbirch requires -o <directory>")
 		}
 		style, err := tbrkbParseStyle(styleStr)
 		if err != nil {

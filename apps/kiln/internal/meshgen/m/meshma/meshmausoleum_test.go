@@ -36,7 +36,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmausoleum classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mausoleum classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmslResult
@@ -74,7 +74,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 		"-columns", "8",
 		"-o", outRotunda,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmausoleum rotunda exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mausoleum rotunda exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRotunda) || !strings.Contains(stdout.String(), "preset=rotunda") || !strings.Contains(stdout.String(), "columns=8") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

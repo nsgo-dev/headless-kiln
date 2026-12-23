@@ -236,7 +236,7 @@ func TestMeshHangarDoorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBlast,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhangardoor blast exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hangardoor blast exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhgdResult
@@ -275,7 +275,7 @@ func TestMeshHangarDoorCLIOperations(t *testing.T) {
 		"-height", "10",
 		"-o", outField,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhangardoor forcefield exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hangardoor forcefield exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outField) || !strings.Contains(stdout.String(), "style=forcefield") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

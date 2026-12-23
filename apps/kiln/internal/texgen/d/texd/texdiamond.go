@@ -115,7 +115,7 @@ func txdmParsePreset(raw string) (txdmPreset, error) {
 	case txdmPresetAluminum, txdmPresetSteel, txdmPresetRusted, txdmPresetPainted, txdmPresetRubber, txdmPresetFivebar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texdiamond preset %q (want %s)", raw, strings.Join(txdmListPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex diamond preset %q (want %s)", raw, strings.Join(txdmListPresets(), ", "))
 	}
 }
 
@@ -131,7 +131,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
+	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", string(txdmPresetAluminum), "diamond-plate material `preset` ("+strings.Join(txdmListPresets(), ", ")+")")
 	fs.IntVar(&size, "size", txdmDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", txdmMinSize, txdmMaxSize))
 	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d)", txdmMinCells, txdmMaxCells))
@@ -142,11 +142,11 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdiamond takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex diamond takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texdiamond requires -out <path>")
+			return clikit.Usagef("gen tex diamond requires -o <path>")
 		}
 		preset, err := txdmParsePreset(presetStr)
 		if err != nil {

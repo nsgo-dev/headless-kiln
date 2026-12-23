@@ -32,7 +32,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", yataiOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkiosk yatai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh kiosk yatai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var ydoc mkskResult
@@ -75,7 +75,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", ticketOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkiosk ticket exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kiosk ticket exit %d, stderr=%s", code, stderr.String())
 	}
 	var tdoc mkskResult
 	if err := json.Unmarshal(stdout.Bytes(), &tdoc); err != nil {
@@ -95,7 +95,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", cyberOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkiosk cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kiosk cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	var cdoc mkskResult
 	if err := json.Unmarshal(stdout.Bytes(), &cdoc); err != nil {
@@ -115,7 +115,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 			"-style", st,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshkiosk %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh kiosk %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style="+st) {
 			t.Fatalf("unexpected plain output for %s: %q", st, stdout.String())

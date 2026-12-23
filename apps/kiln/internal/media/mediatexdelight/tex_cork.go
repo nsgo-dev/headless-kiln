@@ -76,7 +76,7 @@ func ParseTexCorkPreset(raw string) (TexCorkPreset, error) {
 	case TexCorkBoard, TexCorkNatural, TexCorkSmoked, TexCorkRaw, TexCorkTiled:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcork preset %q (want %s)", raw, strings.Join(ListTexCorkPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex cork preset %q (want %s)", raw, strings.Join(ListTexCorkPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexCorkMode(raw string) (TexCorkMode, error) {
 	case TexCorkAlbedo, TexCorkNormal, TexCorkRoughness, TexCorkHeight, TexCorkAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcork mode %q (want %s)", raw, strings.Join(ListTexCorkModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex cork mode %q (want %s)", raw, strings.Join(ListTexCorkModes(), ", "))
 	}
 }
 

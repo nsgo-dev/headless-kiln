@@ -45,11 +45,11 @@ func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgenerator takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh generator takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgenerator needs -o <output.glb>")
+			return clikit.Usagef("gen mesh generator needs -o <output.glb>")
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < 0.5 || scale > 2.0 {
 			return clikit.Usagef("-scale must be finite and in [0.5, 2.0], got %v", scale)

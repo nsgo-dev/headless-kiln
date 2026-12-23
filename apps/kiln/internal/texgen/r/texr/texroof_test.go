@@ -28,7 +28,7 @@ func TestTexRoofCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texroof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex roof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trofResult
@@ -64,7 +64,7 @@ func TestTexRoofCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texroof heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex roof heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "mode=standing-seam") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

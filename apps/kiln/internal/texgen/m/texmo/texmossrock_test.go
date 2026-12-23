@@ -22,7 +22,7 @@ func TestTexMossRockAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "mossrock",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -125,7 +125,7 @@ func TestTexMossRockTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "mossrock",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "lichen",
 		"-size", "48",
 		"-repeat", "4",
@@ -146,7 +146,7 @@ func TestTexMossRockDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "mossrock",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "forest",
 			"-size", "48",
 			"-repeat", "3",
@@ -236,14 +236,14 @@ func TestTexMossRockWearAndTintVariations(t *testing.T) {
 
 	var stdoutBase, stderrBase bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "mossrock", "-out", baseDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
+		"gen", "tex", "mossrock", "-o", baseDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
 	}, nil, &stdoutBase, &stderrBase); code != ExitOK {
 		t.Fatalf("base run failed: %d stderr=%s", code, stderrBase.String())
 	}
 
 	var stdoutTint, stderrTint bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "mossrock", "-out", tintDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
+		"gen", "tex", "mossrock", "-o", tintDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
 	}, nil, &stdoutTint, &stderrTint); code != ExitOK {
 		t.Fatalf("tint run failed: %d stderr=%s", code, stderrTint.String())
 	}
@@ -272,16 +272,16 @@ func TestTexMossRockCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "mossrock", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "mossrock", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "mossrock", "-out", outDir, "-style", "marble", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "mossrock", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "mossrock", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "mossrock", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "mossrock", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "mossrock", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "mossrock", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-short", []string{"gen", "tex", "mossrock", "-out", outDir, "-tint", "#12345", "-json"}},
-		{"bad-tint-chars", []string{"gen", "tex", "mossrock", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "mossrock", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "mossrock", "-o", outDir, "-style", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "mossrock", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "mossrock", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "mossrock", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "mossrock", "-o", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "mossrock", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "mossrock", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "mossrock", "-o", outDir, "-tint", "#12345", "-json"}},
+		{"bad-tint-chars", []string{"gen", "tex", "mossrock", "-o", outDir, "-tint", "#ZZZZZZ", "-json"}},
 	}
 
 	for _, tc := range cases {

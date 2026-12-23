@@ -90,11 +90,11 @@ func mwysDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwaystone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh waystone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwaystone needs -o <output.glb>")
+			return clikit.Usagef("gen mesh waystone needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -921,7 +921,7 @@ func mwysBuildScene(opts mwysOptions) (*scenemodel.Built, mwysReport, error) {
 	case "celtic":
 		mwysBuildCeltic(ms, rng)
 	default:
-		return nil, mwysReport{}, fmt.Errorf("meshwaystone: unsupported style %q", opts.Style)
+		return nil, mwysReport{}, fmt.Errorf("gen mesh waystone: unsupported style %q", opts.Style)
 	}
 
 	// Scale from canonical dimensions (2.4 x 3.6 x 2.4) to requested width/height/depth,
@@ -1062,7 +1062,7 @@ func mwysBuildScene(opts mwysOptions) (*scenemodel.Built, mwysReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("waystone")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwysReport{}, fmt.Errorf("meshwaystone: build scene graph: %w", err)
+		return nil, mwysReport{}, fmt.Errorf("gen mesh waystone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1153,7 +1153,7 @@ func mwysWriteFileAtomic(path string, data []byte) error {
 
 func mwysWriteGLB(outPath string, opts mwysOptions) (mwysReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwysReport{}, errors.New("meshwaystone: output path is required")
+		return mwysReport{}, errors.New("gen mesh waystone: output path is required")
 	}
 
 	built, rep, err := mwysBuildScene(opts)
@@ -1163,14 +1163,14 @@ func mwysWriteGLB(outPath string, opts mwysOptions) (mwysReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwysReport{}, fmt.Errorf("meshwaystone: export glb: %w", err)
+		return mwysReport{}, fmt.Errorf("gen mesh waystone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwysReport{}, fmt.Errorf("meshwaystone: mkdir: %w", err)
+		return mwysReport{}, fmt.Errorf("gen mesh waystone: mkdir: %w", err)
 	}
 	if err := mwysWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwysReport{}, fmt.Errorf("meshwaystone: write %s: %w", outPath, err)
+		return mwysReport{}, fmt.Errorf("gen mesh waystone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

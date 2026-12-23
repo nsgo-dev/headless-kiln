@@ -102,11 +102,11 @@ func mwrhnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwarhorn takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh warhorn takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwarhorn needs -o <output.glb>")
+			return clikit.Usagef("gen mesh warhorn needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -183,13 +183,13 @@ type mwrhnSlots struct {
 
 func mwrhnBuild(opts mwrhnOptions) (*scenemodel.Built, mwrhnReport, error) {
 	if opts.Width < mwrhnMinWidth || opts.Width > mwrhnMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mwrhnReport{}, fmt.Errorf("meshwarhorn: width must be in [%.2f, %.2f]", mwrhnMinWidth, mwrhnMaxWidth)
+		return nil, mwrhnReport{}, fmt.Errorf("gen mesh warhorn: width must be in [%.2f, %.2f]", mwrhnMinWidth, mwrhnMaxWidth)
 	}
 	if opts.Depth < mwrhnMinDepth || opts.Depth > mwrhnMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mwrhnReport{}, fmt.Errorf("meshwarhorn: depth must be in [%.2f, %.2f]", mwrhnMinDepth, mwrhnMaxDepth)
+		return nil, mwrhnReport{}, fmt.Errorf("gen mesh warhorn: depth must be in [%.2f, %.2f]", mwrhnMinDepth, mwrhnMaxDepth)
 	}
 	if opts.Height < mwrhnMinHeight || opts.Height > mwrhnMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mwrhnReport{}, fmt.Errorf("meshwarhorn: height must be in [%.2f, %.2f]", mwrhnMinHeight, mwrhnMaxHeight)
+		return nil, mwrhnReport{}, fmt.Errorf("gen mesh warhorn: height must be in [%.2f, %.2f]", mwrhnMinHeight, mwrhnMaxHeight)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -203,7 +203,7 @@ func mwrhnBuild(opts mwrhnOptions) (*scenemodel.Built, mwrhnReport, error) {
 	case "dwarven":
 		mwrhnBuildDwarven(&s, opts, rng)
 	default:
-		return nil, mwrhnReport{}, fmt.Errorf("meshwarhorn: unknown style %q", opts.Style)
+		return nil, mwrhnReport{}, fmt.Errorf("gen mesh warhorn: unknown style %q", opts.Style)
 	}
 
 	builders := []*mwrhnBuilder{&s.horn, &s.hornTip, &s.metal, &s.iron, &s.strap, &s.stand, &s.accent}
@@ -216,7 +216,7 @@ func mwrhnBuild(opts mwrhnOptions) (*scenemodel.Built, mwrhnReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mwrhnReport{}, errors.New("meshwarhorn: generated empty geometry")
+		return nil, mwrhnReport{}, errors.New("gen mesh warhorn: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -275,7 +275,7 @@ func mwrhnBuild(opts mwrhnOptions) (*scenemodel.Built, mwrhnReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mwrhnReport{}, fmt.Errorf("meshwarhorn: attach node: %w", err)
+		return nil, mwrhnReport{}, fmt.Errorf("gen mesh warhorn: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -309,7 +309,7 @@ func mwrhnBuild(opts mwrhnOptions) (*scenemodel.Built, mwrhnReport, error) {
 
 func mwrhnWriteGLB(outPath string, opts mwrhnOptions) (mwrhnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwrhnReport{}, errors.New("meshwarhorn: output path is required")
+		return mwrhnReport{}, errors.New("gen mesh warhorn: output path is required")
 	}
 
 	built, rep, err := mwrhnBuild(opts)
@@ -319,14 +319,14 @@ func mwrhnWriteGLB(outPath string, opts mwrhnOptions) (mwrhnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwrhnReport{}, fmt.Errorf("meshwarhorn: export glb: %w", err)
+		return mwrhnReport{}, fmt.Errorf("gen mesh warhorn: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwrhnReport{}, fmt.Errorf("meshwarhorn: mkdir: %w", err)
+		return mwrhnReport{}, fmt.Errorf("gen mesh warhorn: mkdir: %w", err)
 	}
 	if err := mwrhnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwrhnReport{}, fmt.Errorf("meshwarhorn: write %s: %w", outPath, err)
+		return mwrhnReport{}, fmt.Errorf("gen mesh warhorn: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

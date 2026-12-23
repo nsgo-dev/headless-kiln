@@ -78,7 +78,7 @@ func mktsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mktsDefaultPreset, "kotatsu `preset`: classic, ryokan, modern, round, summer, or hearth")
 	fs.Float64Var(&scale, "scale", mktsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&cushions, "cushions", mktsDefaultCushions, "number of zabuton floor `cushions` or zaisu chairs (0..4)")
@@ -90,11 +90,11 @@ func mktsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkotatsu takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kotatsu takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkotatsu needs -out <output.glb>")
+			return clikit.Usagef("gen mesh kotatsu needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -959,7 +959,7 @@ func mktsBuild(opts mktsOptions) (*scenemodel.Built, mktsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("kotatsu")
 	if err := root.AddChild(node); err != nil {
-		return nil, mktsReport{}, fmt.Errorf("meshkotatsu: build scene graph: %w", err)
+		return nil, mktsReport{}, fmt.Errorf("gen mesh kotatsu: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1028,7 +1028,7 @@ func mktsBuild(opts mktsOptions) (*scenemodel.Built, mktsReport, error) {
 
 func mktsWriteGLB(outPath string, opts mktsOptions) (mktsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mktsReport{}, errors.New("meshkotatsu: output path is required")
+		return mktsReport{}, errors.New("gen mesh kotatsu: output path is required")
 	}
 
 	built, rep, err := mktsBuild(opts)
@@ -1038,14 +1038,14 @@ func mktsWriteGLB(outPath string, opts mktsOptions) (mktsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mktsReport{}, fmt.Errorf("meshkotatsu: export glb: %w", err)
+		return mktsReport{}, fmt.Errorf("gen mesh kotatsu: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mktsReport{}, fmt.Errorf("meshkotatsu: mkdir: %w", err)
+		return mktsReport{}, fmt.Errorf("gen mesh kotatsu: mkdir: %w", err)
 	}
 	if err := mktsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mktsReport{}, fmt.Errorf("meshkotatsu: write %s: %w", outPath, err)
+		return mktsReport{}, fmt.Errorf("gen mesh kotatsu: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

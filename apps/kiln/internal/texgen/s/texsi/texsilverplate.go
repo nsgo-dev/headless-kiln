@@ -125,7 +125,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", tslvpStyleSterling, "silver plate `style` ("+strings.Join(tslvpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tslvpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tslvpMinSize, tslvpMaxSize))
 	fs.IntVar(&repeat, "repeat", tslvpDefaultRepeat, fmt.Sprintf("integer periodic motif `repeat` across the tile (%d..%d)", tslvpMinRepeat, tslvpMaxRepeat))
@@ -136,11 +136,11 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsilverplate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex silverplate takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texsilverplate requires -out <directory>")
+			return clikit.Usagef("gen tex silverplate requires -o <directory>")
 		}
 
 		style, err := tslvpParseStyle(styleStr)

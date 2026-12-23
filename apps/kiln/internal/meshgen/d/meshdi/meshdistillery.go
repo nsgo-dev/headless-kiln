@@ -75,7 +75,7 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdstDefaultPreset, "distillery `preset`: copper, moonshine, brewery, alchemist, column, or cellar")
 	fs.Float64Var(&scale, "scale", mdstDefaultScale, "uniform scale multiplier (> 0)")
 	fs.IntVar(&barrels, "barrels", mdstDefaultBarrels, "number of oak aging or condenser `barrels` (0..4)")
@@ -86,11 +86,11 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdistillery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh distillery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdistillery needs -out <output.glb>")
+			return clikit.Usagef("gen mesh distillery needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1595,7 +1595,7 @@ func mdstBuild(opts mdstOptions) (*scenemodel.Built, mdstReport, error) {
 	case "cellar":
 		mdstBuildCellar(slots, opts, rng)
 	default:
-		return nil, mdstReport{}, fmt.Errorf("meshdistillery: unknown preset %q", opts.Preset)
+		return nil, mdstReport{}, fmt.Errorf("gen mesh distillery: unknown preset %q", opts.Preset)
 	}
 
 	// Ground all geometry cleanly on y = 0 and apply uniform scale.
@@ -1644,7 +1644,7 @@ func mdstBuild(opts mdstOptions) (*scenemodel.Built, mdstReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("distillery")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdstReport{}, fmt.Errorf("meshdistillery: build scene graph: %w", err)
+		return nil, mdstReport{}, fmt.Errorf("gen mesh distillery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1723,7 +1723,7 @@ func mdstCleanVec3(v [3]float64) [3]float64 {
 
 func mdstWriteGLB(outPath string, opts mdstOptions) (mdstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdstReport{}, errors.New("meshdistillery: output path is required")
+		return mdstReport{}, errors.New("gen mesh distillery: output path is required")
 	}
 	built, rep, err := mdstBuild(opts)
 	if err != nil {
@@ -1731,13 +1731,13 @@ func mdstWriteGLB(outPath string, opts mdstOptions) (mdstReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdstReport{}, fmt.Errorf("meshdistillery: export glb: %w", err)
+		return mdstReport{}, fmt.Errorf("gen mesh distillery: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdstReport{}, fmt.Errorf("meshdistillery: mkdir: %w", err)
+		return mdstReport{}, fmt.Errorf("gen mesh distillery: mkdir: %w", err)
 	}
 	if err := mdstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdstReport{}, fmt.Errorf("meshdistillery: write %s: %w", outPath, err)
+		return mdstReport{}, fmt.Errorf("gen mesh distillery: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

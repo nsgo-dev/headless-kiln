@@ -73,7 +73,7 @@ func mdnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdnbDefaultPreset, "booth `preset`: retro, curved, cafe, fastfood, noir, or cyber")
 	fs.Float64Var(&scale, "scale", mdnbDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.BoolVar(&props, "props", true, "populate tabletop with napkin dispenser, condiments, mugs, or wallbox")
@@ -84,11 +84,11 @@ func mdnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdinerbooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dinerbooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdinerbooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh dinerbooth needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1198,17 +1198,17 @@ func mdnbMaterialsForPreset(preset, colorName string) [8]scenemodel.Material {
 
 func mdnbBuild(opts mdnbOptions) (*scenemodel.Built, mdnbReport, error) {
 	if !mdnbValidPreset(opts.preset) {
-		return nil, mdnbReport{}, fmt.Errorf("meshdinerbooth: invalid preset %q", opts.preset)
+		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid preset %q", opts.preset)
 	}
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale < mdnbMinScale || opts.scale > mdnbMaxScale {
-		return nil, mdnbReport{}, fmt.Errorf("meshdinerbooth: invalid scale %v", opts.scale)
+		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid scale %v", opts.scale)
 	}
 	colorName := opts.color
 	if colorName == "" {
 		colorName = mdnbDefaultColorForPreset(opts.preset)
 	}
 	if !mdnbValidColor(colorName) {
-		return nil, mdnbReport{}, fmt.Errorf("meshdinerbooth: invalid color %q", colorName)
+		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid color %q", colorName)
 	}
 
 	rng := mdnbNewRNG(opts.seed)
@@ -1275,7 +1275,7 @@ func mdnbBuild(opts mdnbOptions) (*scenemodel.Built, mdnbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdnbReport{}, fmt.Errorf("meshdinerbooth: build scene graph: %w", err)
+		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1353,13 +1353,13 @@ func mdnbWriteGLB(outPath string, opts mdnbOptions) (mdnbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdnbReport{}, fmt.Errorf("meshdinerbooth: export glb: %w", err)
+		return mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdnbReport{}, fmt.Errorf("meshdinerbooth: create output dir: %w", err)
+		return mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: create output dir: %w", err)
 	}
 	if err := mdnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdnbReport{}, fmt.Errorf("meshdinerbooth: write output: %w", err)
+		return mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: write output: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

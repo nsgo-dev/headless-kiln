@@ -43,7 +43,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", defaults.Mode, "recolor `mode` (hsv, colorize, duotone, or tritone)")
 	fs.Float64Var(&hueShift, "hue-shift", defaults.HueShift, "hue rotation in `degrees` [-360..360] for hsv mode")
 	fs.Float64Var(&targetHue, "target-hue", defaults.TargetHue, "target hue in `degrees` [0..360) for selective hsv or colorize")
@@ -66,7 +66,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcolorize needs -in <input.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcolorize needs -out <output.png>")
+			return clikit.Usagef("texcolorize needs -o <output.png>")
 		}
 		switch strings.ToLower(strings.TrimSpace(mode)) {
 		case mediatexpack.TexColorizeModeHSV, mediatexpack.TexColorizeModeColorize, mediatexpack.TexColorizeModeDuotone, mediatexpack.TexColorizeModeTritone:

@@ -236,7 +236,7 @@ func TestMeshHorseWagonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCarriage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhorsewagon carriage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh horsewagon carriage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhwgResult
@@ -274,7 +274,7 @@ func TestMeshHorseWagonCLIOperations(t *testing.T) {
 		"-cargo=false",
 		"-o", outBuckboard,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhorsewagon buckboard exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh horsewagon buckboard exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBuckboard) ||
 		!strings.Contains(stdout.String(), "style=buckboard") ||

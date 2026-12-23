@@ -39,7 +39,7 @@ func TestMeshSteamshipAllStyles(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsteamship %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh steamship %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
 			}
 
 			var doc mstmsResult

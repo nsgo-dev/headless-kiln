@@ -72,7 +72,7 @@ func ParseTexDirtStyle(raw string) (TexDirtStyle, error) {
 	case TexDirtStyleLoam, TexDirtStyleCracked, TexDirtStylePlowed, TexDirtStyleTrail, TexDirtStyleRedClay:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texdirt style %q (want %s)", raw, strings.Join(ListTexDirtStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex dirt style %q (want %s)", raw, strings.Join(ListTexDirtStyles(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexDirtMode(raw string) (TexDirtMode, error) {
 	case TexDirtModeAlbedo, TexDirtModeHeight, TexDirtModeRoughness, TexDirtModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texdirt mode %q (want %s)", raw, strings.Join(ListTexDirtModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex dirt mode %q (want %s)", raw, strings.Join(ListTexDirtModes(), ", "))
 	}
 }
 

@@ -84,7 +84,7 @@ func mlwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "lawnmower `preset`: push, riding, zeroturn, reel, robot, or electric")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&bag, "bag", defaults.Bag, "include rear grass-catcher bag attachment")
@@ -94,11 +94,11 @@ func mlwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlawnmower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lawnmower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlawnmower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lawnmower needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -146,7 +146,7 @@ func mlwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mlwmWriteGLB(outPath string, opts mlwmOptions) (mlwmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlwmReport{}, errors.New("meshlawnmower: output path is required")
+		return mlwmReport{}, errors.New("gen mesh lawnmower: output path is required")
 	}
 	built, rep, err := mlwmBuildScene(opts)
 	if err != nil {
@@ -154,13 +154,13 @@ func mlwmWriteGLB(outPath string, opts mlwmOptions) (mlwmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlwmReport{}, fmt.Errorf("meshlawnmower: export glb: %w", err)
+		return mlwmReport{}, fmt.Errorf("gen mesh lawnmower: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlwmReport{}, fmt.Errorf("meshlawnmower: mkdir: %w", err)
+		return mlwmReport{}, fmt.Errorf("gen mesh lawnmower: mkdir: %w", err)
 	}
 	if err := mlwmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlwmReport{}, fmt.Errorf("meshlawnmower: write %s: %w", outPath, err)
+		return mlwmReport{}, fmt.Errorf("gen mesh lawnmower: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -313,7 +313,7 @@ func mlwmBuildScene(opts mlwmOptions) (*scenemodel.Built, mlwmReport, error) {
 		lightEmissive = math3d.Vec3{X: 0.20, Y: 0.92, Z: 0.48}
 		mlwmBuildElectric(b, opts)
 	default:
-		return nil, mlwmReport{}, fmt.Errorf("meshlawnmower: unsupported preset %q", opts.Preset)
+		return nil, mlwmReport{}, fmt.Errorf("gen mesh lawnmower: unsupported preset %q", opts.Preset)
 	}
 
 	slots := []mlwmSlot{
@@ -383,7 +383,7 @@ func mlwmBuildScene(opts mlwmOptions) (*scenemodel.Built, mlwmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lawnmower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlwmReport{}, fmt.Errorf("meshlawnmower: build scene graph: %w", err)
+		return nil, mlwmReport{}, fmt.Errorf("gen mesh lawnmower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

@@ -137,7 +137,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 	switch preset {
 	case "brick", "modern", "rural", "airport", "victorian":
 	default:
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: unsupported preset %q (want brick, modern, rural, airport, or victorian)", opts.Preset)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: unsupported preset %q (want brick, modern, rural, airport, or victorian)", opts.Preset)
 	}
 
 	defW, defD, defH, defBays, defTH := MeshFirestationPresetDefaults(preset)
@@ -147,7 +147,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		width = defW
 	}
 	if !mfstIsFinite(width) || width <= 0 {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: width must be finite and > 0, got %v", opts.Width)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: width must be finite and > 0, got %v", opts.Width)
 	}
 
 	depth := opts.Depth
@@ -155,7 +155,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		depth = defD
 	}
 	if !mfstIsFinite(depth) || depth <= 0 {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: depth must be finite and > 0, got %v", opts.Depth)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: depth must be finite and > 0, got %v", opts.Depth)
 	}
 
 	height := opts.Height
@@ -163,7 +163,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		height = defH
 	}
 	if !mfstIsFinite(height) || height <= 0 {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: height must be finite and > 0, got %v", opts.Height)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	bays := opts.Bays
@@ -171,7 +171,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		bays = defBays
 	}
 	if bays < mfstMinBays || bays > mfstMaxBays {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: bays must be in [%d, %d], got %d", mfstMinBays, mfstMaxBays, opts.Bays)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: bays must be in [%d, %d], got %d", mfstMinBays, mfstMaxBays, opts.Bays)
 	}
 
 	towerHeight := opts.TowerHeight
@@ -179,11 +179,11 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		towerHeight = defTH
 	}
 	if !mfstIsFinite(towerHeight) || towerHeight < 0 {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: tower-height must be finite and >= 0, got %v", opts.TowerHeight)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: tower-height must be finite and >= 0, got %v", opts.TowerHeight)
 	}
 
 	if !mfstIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: door-open must be finite and in [0, 1], got %v", opts.DoorOpen)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: door-open must be finite and in [0, 1], got %v", opts.DoorOpen)
 	}
 
 	segments := opts.Segments
@@ -191,7 +191,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		segments = mfstDefaultSegments
 	}
 	if segments < mfstMinSegments || segments > mfstMaxSegments {
-		return mfstNormalizedOpts{}, fmt.Errorf("meshfirestation: segments must be in [%d, %d], got %d", mfstMinSegments, mfstMaxSegments, opts.Segments)
+		return mfstNormalizedOpts{}, fmt.Errorf("gen mesh firestation: segments must be in [%d, %d], got %d", mfstMinSegments, mfstMaxSegments, opts.Segments)
 	}
 
 	defWall, defDoor, defTrim, defRoof, defLight := mfstPresetDefaultColors(preset)
@@ -203,7 +203,7 @@ func mfstNormalizeOptions(opts MeshFirestationOptions) (mfstNormalizedOpts, erro
 		}
 		c, err := mfstParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshfirestation: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh firestation: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -438,7 +438,7 @@ func BuildMeshFirestation(opts MeshFirestationOptions) (*scenemodel.Built, MeshF
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("firestation")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFirestationReport{}, fmt.Errorf("meshfirestation: build scene graph: %w", err)
+		return nil, MeshFirestationReport{}, fmt.Errorf("gen mesh firestation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -509,7 +509,7 @@ func BuildMeshFirestation(opts MeshFirestationOptions) (*scenemodel.Built, MeshF
 // WriteMeshFirestationGLB generates a procedural fire station building and writes it atomically to outPath.
 func WriteMeshFirestationGLB(outPath string, opts MeshFirestationOptions) (MeshFirestationReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFirestationReport{}, errors.New("meshfirestation: output path is required")
+		return MeshFirestationReport{}, errors.New("gen mesh firestation: output path is required")
 	}
 
 	built, rep, err := BuildMeshFirestation(opts)
@@ -519,14 +519,14 @@ func WriteMeshFirestationGLB(outPath string, opts MeshFirestationOptions) (MeshF
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFirestationReport{}, fmt.Errorf("meshfirestation: export glb: %w", err)
+		return MeshFirestationReport{}, fmt.Errorf("gen mesh firestation: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFirestationReport{}, fmt.Errorf("meshfirestation: mkdir: %w", err)
+		return MeshFirestationReport{}, fmt.Errorf("gen mesh firestation: mkdir: %w", err)
 	}
 	if err := mfstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFirestationReport{}, fmt.Errorf("meshfirestation: write %s: %w", outPath, err)
+		return MeshFirestationReport{}, fmt.Errorf("gen mesh firestation: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

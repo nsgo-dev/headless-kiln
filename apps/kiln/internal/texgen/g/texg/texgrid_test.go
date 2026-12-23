@@ -31,7 +31,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex grid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tgrdGridResult
@@ -67,7 +67,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 		"-subdivisions", "4",
 		"-o", bpOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgrid text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex grid text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), bpOut) || !strings.Contains(stdout.String(), "mode=blueprint") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

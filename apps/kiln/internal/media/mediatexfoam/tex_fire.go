@@ -69,7 +69,7 @@ func ParseTexFireMode(raw string) (TexFireMode, error) {
 		TexFireModeWisp:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfire mode %q (want %s)", raw, strings.Join(ListTexFireModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex fire mode %q (want %s)", raw, strings.Join(ListTexFireModes(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexFirePalette(raw string) (TexFirePalette, error) {
 		TexFirePaletteSoul:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfire palette %q (want %s)", raw, strings.Join(ListTexFirePalettes(), ", "))
+		return "", fmt.Errorf("unknown gen tex fire palette %q (want %s)", raw, strings.Join(ListTexFirePalettes(), ", "))
 	}
 }
 

@@ -230,7 +230,7 @@ func tgrmResolveOptions(base *image.NRGBA, opts TexGrimeOptions) (tgrmResolved, 
 	switch style {
 	case "streaks", "ground", "splatter", "soot":
 	default:
-		return tgrmResolved{}, fmt.Errorf("media: unknown texgrime style %q (want streaks, ground, splatter or soot)", opts.Style)
+		return tgrmResolved{}, fmt.Errorf("media: unknown gen tex grime style %q (want streaks, ground, splatter or soot)", opts.Style)
 	}
 
 	var w, h int

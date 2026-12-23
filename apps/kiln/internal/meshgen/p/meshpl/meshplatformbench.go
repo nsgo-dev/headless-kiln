@@ -103,11 +103,11 @@ func mplbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplatformbench takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh platformbench takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplatformbench needs -o <output.glb>")
+			return clikit.Usagef("gen mesh platformbench needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -446,19 +446,19 @@ func mplbnMaterialSlots(b *mplbnBuckets, style string, lit bool) []mplbnMatSlot 
 
 func mplbnBuild(opts mplbnOptions) (*scenemodel.Built, mplbnReport, error) {
 	if !mplbnValidStyle(opts.Style) {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: unknown style %q", opts.Style)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: unknown style %q", opts.Style)
 	}
 	if !mplbnIsFinite(opts.Width) || opts.Width < mplbnMinWidth || opts.Width > mplbnMaxWidth {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: width must be in [%.1f, %.1f], got %v", mplbnMinWidth, mplbnMaxWidth, opts.Width)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: width must be in [%.1f, %.1f], got %v", mplbnMinWidth, mplbnMaxWidth, opts.Width)
 	}
 	if !mplbnIsFinite(opts.Depth) || opts.Depth < mplbnMinDepth || opts.Depth > mplbnMaxDepth {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: depth must be in [%.1f, %.1f], got %v", mplbnMinDepth, mplbnMaxDepth, opts.Depth)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: depth must be in [%.1f, %.1f], got %v", mplbnMinDepth, mplbnMaxDepth, opts.Depth)
 	}
 	if !mplbnIsFinite(opts.Height) || (opts.Height != 0 && (opts.Height < mplbnMinHeight || opts.Height > mplbnMaxHeight)) {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: height must be 0 or in [%.1f, %.1f], got %v", mplbnMinHeight, mplbnMaxHeight, opts.Height)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: height must be 0 or in [%.1f, %.1f], got %v", mplbnMinHeight, mplbnMaxHeight, opts.Height)
 	}
 	if opts.Slats < mplbnMinSlats || opts.Slats > mplbnMaxSlats {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: slats must be in [%d, %d], got %d", mplbnMinSlats, mplbnMaxSlats, opts.Slats)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: slats must be in [%d, %d], got %d", mplbnMinSlats, mplbnMaxSlats, opts.Slats)
 	}
 
 	resolvedH := mplbnResolveHeight(opts.Style, opts.Height)
@@ -530,7 +530,7 @@ func mplbnBuild(opts mplbnOptions) (*scenemodel.Built, mplbnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("platformbench")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplbnReport{}, fmt.Errorf("meshplatformbench: build scene graph: %w", err)
+		return nil, mplbnReport{}, fmt.Errorf("gen mesh platformbench: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -599,7 +599,7 @@ func mplbnBuild(opts mplbnOptions) (*scenemodel.Built, mplbnReport, error) {
 
 func mplbnWriteGLB(outPath string, opts mplbnOptions) (mplbnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplbnReport{}, errors.New("meshplatformbench: output path is required")
+		return mplbnReport{}, errors.New("gen mesh platformbench: output path is required")
 	}
 	built, rep, err := mplbnBuild(opts)
 	if err != nil {
@@ -607,13 +607,13 @@ func mplbnWriteGLB(outPath string, opts mplbnOptions) (mplbnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplbnReport{}, fmt.Errorf("meshplatformbench: export glb: %w", err)
+		return mplbnReport{}, fmt.Errorf("gen mesh platformbench: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplbnReport{}, fmt.Errorf("meshplatformbench: mkdir: %w", err)
+		return mplbnReport{}, fmt.Errorf("gen mesh platformbench: mkdir: %w", err)
 	}
 	if err := mplbnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplbnReport{}, fmt.Errorf("meshplatformbench: write %s: %w", outPath, err)
+		return mplbnReport{}, fmt.Errorf("gen mesh platformbench: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

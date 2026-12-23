@@ -38,10 +38,10 @@ func TestMeshRadarConsoleAllStylesAndMeshValidity(t *testing.T) {
 				"-sweep", "65",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshradarconsole %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh radarconsole %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrdcnResult
@@ -274,46 +274,46 @@ func TestMeshRadarConsoleCLIValidationErrors(t *testing.T) {
 		{
 			name: "missing_out",
 			args: []string{"gen", "mesh", "radarconsole"},
-			want: "-out",
+			want: "-o",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-style", "submarine"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-style", "submarine"},
 			want: "-style",
 		},
 		{
 			name: "invalid_material",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-material", "wood"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-material", "wood"},
 			want: "-material",
 		},
 		{
 			name: "negative_width",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-width", "-0.5"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-width", "-0.5"},
 			want: "-width",
 		},
 		{
 			name: "excessive_height",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-height", "9.0"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-height", "9.0"},
 			want: "-height",
 		},
 		{
 			name: "blips_negative",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-blips", "-1"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-blips", "-1"},
 			want: "-blips",
 		},
 		{
 			name: "blips_too_many",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-blips", "25"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-blips", "25"},
 			want: "-blips",
 		},
 		{
 			name: "sweep_out_of_range",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-sweep", "400"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "-sweep", "400"},
 			want: "-sweep",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "radarconsole", "-o", outPath, "extra"},
 			want: "positional",
 		},
 	}

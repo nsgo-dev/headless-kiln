@@ -100,11 +100,11 @@ func mswfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshswingframe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh swingframe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshswingframe needs -o <output.glb>")
+			return clikit.Usagef("gen mesh swingframe needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1265,7 +1265,7 @@ func mswfrBuildScene(opts mswfrOptions) (*scenemodel.Built, mswfrReport, error) 
 	case "tire":
 		mswfrBuildTire(mats, opts, rng)
 	default:
-		return nil, mswfrReport{}, fmt.Errorf("meshswingframe: unsupported style %q", opts.style)
+		return nil, mswfrReport{}, fmt.Errorf("gen mesh swingframe: unsupported style %q", opts.style)
 	}
 
 	// Deterministic subtle powder-coat steel hue choice for park style based on seed.
@@ -1399,7 +1399,7 @@ func mswfrBuildScene(opts mswfrOptions) (*scenemodel.Built, mswfrReport, error) 
 	nodeName := "swingframe_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mswfrReport{}, fmt.Errorf("meshswingframe: build scene graph: %w", err)
+		return nil, mswfrReport{}, fmt.Errorf("gen mesh swingframe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1479,7 +1479,7 @@ func mswfrCleanVec3(v [3]float64) [3]float64 {
 
 func mswfrWriteGLB(outPath string, opts mswfrOptions) (mswfrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mswfrReport{}, errors.New("meshswingframe: output path is required")
+		return mswfrReport{}, errors.New("gen mesh swingframe: output path is required")
 	}
 
 	built, rep, err := mswfrBuildScene(opts)
@@ -1489,14 +1489,14 @@ func mswfrWriteGLB(outPath string, opts mswfrOptions) (mswfrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mswfrReport{}, fmt.Errorf("meshswingframe: export glb: %w", err)
+		return mswfrReport{}, fmt.Errorf("gen mesh swingframe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mswfrReport{}, fmt.Errorf("meshswingframe: mkdir: %w", err)
+		return mswfrReport{}, fmt.Errorf("gen mesh swingframe: mkdir: %w", err)
 	}
 	if err := mswfrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mswfrReport{}, fmt.Errorf("meshswingframe: write %s: %w", outPath, err)
+		return mswfrReport{}, fmt.Errorf("gen mesh swingframe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -36,7 +36,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRailway,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshviaduct railway exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh viaduct railway exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mvdcResult
@@ -75,7 +75,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 		"-curve-angle", "-25",
 		"-o", outMaglev,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshviaduct maglev exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh viaduct maglev exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMaglev) || !strings.Contains(stdout.String(), "preset=maglev") || !strings.Contains(stdout.String(), "spans=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

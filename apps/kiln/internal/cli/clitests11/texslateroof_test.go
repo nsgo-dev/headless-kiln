@@ -23,7 +23,7 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := cliassetgraph.Run([]string{
 		"gen", "tex", "slateroof",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "rectangular",
 		"-size", "64",
 		"-repeat", "4",
@@ -96,7 +96,7 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := cliassetgraph.Run([]string{
 		"gen", "tex", "slateroof",
-		"-out", scallopedDir,
+		"-o", scallopedDir,
 		"-style", "scalloped",
 		"-size", "64",
 		"-repeat", "3",
@@ -227,7 +227,7 @@ func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{
 			"gen", "tex", "slateroof",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "mossy",
 			"-size", "64",
 			"-repeat", "4",
@@ -290,16 +290,16 @@ func TestTexSlateRoofCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "slateroof"},
-		{"gen", "tex", "slateroof", "extra-arg", "-out", outDir},
-		{"gen", "tex", "slateroof", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "slateroof", "-size", "8", "-out", outDir},
-		{"gen", "tex", "slateroof", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "slateroof", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "slateroof", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "slateroof", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "slateroof", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "slateroof", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "slateroof", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "slateroof", "extra-arg", "-o", outDir},
+		{"gen", "tex", "slateroof", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "slateroof", "-size", "8", "-o", outDir},
+		{"gen", "tex", "slateroof", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "slateroof", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "slateroof", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "slateroof", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "slateroof", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "slateroof", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "slateroof", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

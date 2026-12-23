@@ -36,7 +36,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input equirectangular or cubemap image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG `file` (required for hcross, vcross, strip, equirect)")
+	fs.StringVar(&outPath, "o", "", "output PNG `file` (required for hcross, vcross, strip, equirect)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for 6 face PNGs (required for faces)")
 	fs.StringVar(&layout, "layout", defaults.Layout, "output `layout`: hcross, vcross, strip, faces, or equirect")
 	fs.IntVar(&faceSize, "face-size", defaults.FaceSize, fmt.Sprintf("cubemap face `pixels` (0 = auto, or %d..%d)", mediatexdelight.MinTexCubemapFaceSize, mediatexdelight.MaxTexCubemapFaceSize))
@@ -78,7 +78,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			dst = outDir
 		} else {
 			if strings.TrimSpace(outPath) == "" {
-				return clikit.Usagef("texcubemap -layout %s requires -out <output.png>", normLayout)
+				return clikit.Usagef("texcubemap -layout %s requires -o <output.png>", normLayout)
 			}
 		}
 

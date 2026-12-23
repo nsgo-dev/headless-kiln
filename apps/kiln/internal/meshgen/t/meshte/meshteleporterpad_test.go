@@ -36,7 +36,7 @@ func TestMeshTeleporterPadStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -141,7 +141,7 @@ func TestMeshTeleporterPadDeterminismAndVariations(t *testing.T) {
 			"-diameter", "5.0",
 			"-height", "4.0",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("quantum run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -220,13 +220,13 @@ func TestMeshTeleporterPadValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "teleporterpad"}},
-		{"bad_style", []string{"gen", "mesh", "teleporterpad", "-style", "wormhole", "-out", out}},
-		{"bad_material", []string{"gen", "mesh", "teleporterpad", "-material", "wood", "-out", out}},
-		{"diameter_low", []string{"gen", "mesh", "teleporterpad", "-diameter", "0.5", "-out", out}},
-		{"diameter_high", []string{"gen", "mesh", "teleporterpad", "-diameter", "20.0", "-out", out}},
-		{"height_low", []string{"gen", "mesh", "teleporterpad", "-height", "0.4", "-out", out}},
-		{"height_high", []string{"gen", "mesh", "teleporterpad", "-height", "25.0", "-out", out}},
-		{"positional_arg", []string{"gen", "mesh", "teleporterpad", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "teleporterpad", "-style", "wormhole", "-o", out}},
+		{"bad_material", []string{"gen", "mesh", "teleporterpad", "-material", "wood", "-o", out}},
+		{"diameter_low", []string{"gen", "mesh", "teleporterpad", "-diameter", "0.5", "-o", out}},
+		{"diameter_high", []string{"gen", "mesh", "teleporterpad", "-diameter", "20.0", "-o", out}},
+		{"height_low", []string{"gen", "mesh", "teleporterpad", "-height", "0.4", "-o", out}},
+		{"height_high", []string{"gen", "mesh", "teleporterpad", "-height", "25.0", "-o", out}},
+		{"positional_arg", []string{"gen", "mesh", "teleporterpad", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

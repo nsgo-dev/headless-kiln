@@ -121,23 +121,23 @@ func mdngNormalizeOptions(opts MeshDungeonOptions) (mdngNormalizedOpts, error) {
 	switch preset {
 	case "corridor", "hall", "prison", "flooded", "obsidian":
 	default:
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: unsupported preset %q (want corridor, hall, prison, flooded, or obsidian)", opts.Preset)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: unsupported preset %q (want corridor, hall, prison, flooded, or obsidian)", opts.Preset)
 	}
 
 	if !mdngIsFinite(opts.Length) || opts.Length <= 0 {
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: length must be finite and > 0, got %v", opts.Length)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mdngIsFinite(opts.Width) || opts.Width <= 0 {
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: width must be finite and > 0, got %v", opts.Width)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mdngIsFinite(opts.Height) || opts.Height <= 0 {
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: height must be finite and > 0, got %v", opts.Height)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Bays < mdngMinBays || opts.Bays > mdngMaxBays {
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: bays must be in [%d, %d], got %d", mdngMinBays, mdngMaxBays, opts.Bays)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: bays must be in [%d, %d], got %d", mdngMinBays, mdngMaxBays, opts.Bays)
 	}
 	if opts.Segments < mdngMinSegments || opts.Segments > mdngMaxSegments {
-		return mdngNormalizedOpts{}, fmt.Errorf("meshdungeon: segments must be in [%d, %d], got %d", mdngMinSegments, mdngMaxSegments, opts.Segments)
+		return mdngNormalizedOpts{}, fmt.Errorf("gen mesh dungeon: segments must be in [%d, %d], got %d", mdngMinSegments, mdngMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -147,7 +147,7 @@ func mdngNormalizeOptions(opts MeshDungeonOptions) (mdngNormalizedOpts, error) {
 		}
 		c, err := mdngParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshdungeon: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh dungeon: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -337,7 +337,7 @@ func BuildMeshDungeon(opts MeshDungeonOptions) (*scenemodel.Built, MeshDungeonRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dungeon")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDungeonReport{}, fmt.Errorf("meshdungeon: build scene graph: %w", err)
+		return nil, MeshDungeonReport{}, fmt.Errorf("gen mesh dungeon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -408,7 +408,7 @@ func BuildMeshDungeon(opts MeshDungeonOptions) (*scenemodel.Built, MeshDungeonRe
 // WriteMeshDungeonGLB generates a procedural dungeon module and writes it atomically to outPath.
 func WriteMeshDungeonGLB(outPath string, opts MeshDungeonOptions) (MeshDungeonReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDungeonReport{}, errors.New("meshdungeon: output path is required")
+		return MeshDungeonReport{}, errors.New("gen mesh dungeon: output path is required")
 	}
 
 	built, rep, err := BuildMeshDungeon(opts)
@@ -418,14 +418,14 @@ func WriteMeshDungeonGLB(outPath string, opts MeshDungeonOptions) (MeshDungeonRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDungeonReport{}, fmt.Errorf("meshdungeon: export glb: %w", err)
+		return MeshDungeonReport{}, fmt.Errorf("gen mesh dungeon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDungeonReport{}, fmt.Errorf("meshdungeon: mkdir: %w", err)
+		return MeshDungeonReport{}, fmt.Errorf("gen mesh dungeon: mkdir: %w", err)
 	}
 	if err := mdngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDungeonReport{}, fmt.Errorf("meshdungeon: write %s: %w", outPath, err)
+		return MeshDungeonReport{}, fmt.Errorf("gen mesh dungeon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

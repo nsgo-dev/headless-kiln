@@ -28,7 +28,7 @@ func TestTexRuneCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrune exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex rune exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trunResult
@@ -68,7 +68,7 @@ func TestTexRuneCLIOperations(t *testing.T) {
 		"-bg", "#000000",
 		"-o", addOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrune text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex rune text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), addOut) || !strings.Contains(stdout.String(), "style=holo") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

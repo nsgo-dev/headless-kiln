@@ -93,7 +93,7 @@ func mhckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhckDefaultPreset, "hockey `preset`: goal, boards, penaltybox, pond, street, or crease")
 	fs.Float64Var(&width, "width", mhckDefaultWidth, "goal, board section, or booth `width` in meters (> 0)")
 	fs.Float64Var(&goalHeight, "goal-height", mhckDefaultGoalHeight, "goal cage or dasher board `height` in meters (> 0)")
@@ -107,11 +107,11 @@ func mhckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhockey takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hockey takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhockey needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hockey needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1090,7 +1090,7 @@ func mhckBuildScene(opts mhckOptions) (*scenemodel.Built, mhckReport, error) {
 	case "crease":
 		mhckBuildCrease(mats, opts, rng)
 	default:
-		return nil, mhckReport{}, fmt.Errorf("meshhockey: unknown preset %q", opts.preset)
+		return nil, mhckReport{}, fmt.Errorf("gen mesh hockey: unknown preset %q", opts.preset)
 	}
 
 	// Ground entire asset cleanly onto y=0.
@@ -1242,7 +1242,7 @@ func mhckBuildScene(opts mhckOptions) (*scenemodel.Built, mhckReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hockey_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mhckReport{}, fmt.Errorf("meshhockey: build scene graph: %w", err)
+		return nil, mhckReport{}, fmt.Errorf("gen mesh hockey: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1324,7 +1324,7 @@ func mhckCleanVec3(v [3]float64) [3]float64 {
 
 func mhckWriteGLB(outPath string, opts mhckOptions) (mhckReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhckReport{}, errors.New("meshhockey: output path is required")
+		return mhckReport{}, errors.New("gen mesh hockey: output path is required")
 	}
 
 	built, rep, err := mhckBuildScene(opts)
@@ -1334,14 +1334,14 @@ func mhckWriteGLB(outPath string, opts mhckOptions) (mhckReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhckReport{}, fmt.Errorf("meshhockey: export glb: %w", err)
+		return mhckReport{}, fmt.Errorf("gen mesh hockey: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhckReport{}, fmt.Errorf("meshhockey: mkdir: %w", err)
+		return mhckReport{}, fmt.Errorf("gen mesh hockey: mkdir: %w", err)
 	}
 	if err := mhckWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhckReport{}, fmt.Errorf("meshhockey: write %s: %w", outPath, err)
+		return mhckReport{}, fmt.Errorf("gen mesh hockey: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

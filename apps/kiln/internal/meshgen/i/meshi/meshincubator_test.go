@@ -186,9 +186,9 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 		"-color", "amber",
 		"-seed", "17",
 		"-json",
-		"-out", outHatchery,
+		"-o", outHatchery,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshincubator hatchery exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh incubator hatchery exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mincResult
@@ -225,9 +225,9 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 		"-preset", "broken",
 		"-glow=false",
 		"-color", "green",
-		"-out", outBroken,
+		"-o", outBroken,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshincubator broken exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh incubator broken exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBroken) || !strings.Contains(stdout.String(), "preset=broken") || !strings.Contains(stdout.String(), "glow=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -240,13 +240,13 @@ func TestMeshIncubatorCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "incubator"},
-		{"gen", "mesh", "incubator", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "incubator", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "incubator", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "incubator", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "incubator", "-eggs", "0", "-out", outPath},
-		{"gen", "mesh", "incubator", "-eggs", "7", "-out", outPath},
-		{"gen", "mesh", "incubator", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "incubator", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "incubator", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "incubator", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "incubator", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "incubator", "-eggs", "0", "-o", outPath},
+		{"gen", "mesh", "incubator", "-eggs", "7", "-o", outPath},
+		{"gen", "mesh", "incubator", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

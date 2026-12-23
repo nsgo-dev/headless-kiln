@@ -97,7 +97,7 @@ func mtkoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtkoDefaultPreset, "taiko drum `preset`: odaiko, nagado, shime, war, ensemble, or festival")
 	fs.Float64Var(&scale, "scale", mtkoDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&sticks, "sticks", mtkoDefaultSticks, "include paired wooden bachi drumsticks")
@@ -108,11 +108,11 @@ func mtkoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtaiko takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh taiko takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtaiko needs -out <output.glb>")
+			return clikit.Usagef("gen mesh taiko needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1279,7 +1279,7 @@ func mtkoBuild(opts mtkoOptions) (*scenemodel.Built, mtkoReport, error) {
 	case mtkoPresetFestival:
 		b.buildFestival(opts, rng)
 	default:
-		return nil, mtkoReport{}, fmt.Errorf("meshtaiko: unsupported preset %q", opts.Preset)
+		return nil, mtkoReport{}, fmt.Errorf("gen mesh taiko: unsupported preset %q", opts.Preset)
 	}
 
 	pal := mtkoResolvePalette(opts.Preset, opts.Finish)
@@ -1373,7 +1373,7 @@ func mtkoBuild(opts mtkoOptions) (*scenemodel.Built, mtkoReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("taiko")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtkoReport{}, fmt.Errorf("meshtaiko: build scene graph: %w", err)
+		return nil, mtkoReport{}, fmt.Errorf("gen mesh taiko: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1450,7 +1450,7 @@ func mtkoCleanVec3(v [3]float64) [3]float64 {
 
 func mtkoWriteGLB(outPath string, opts mtkoOptions) (mtkoReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtkoReport{}, errors.New("meshtaiko: output path is required")
+		return mtkoReport{}, errors.New("gen mesh taiko: output path is required")
 	}
 
 	built, rep, err := mtkoBuild(opts)
@@ -1460,14 +1460,14 @@ func mtkoWriteGLB(outPath string, opts mtkoOptions) (mtkoReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtkoReport{}, fmt.Errorf("meshtaiko: export glb: %w", err)
+		return mtkoReport{}, fmt.Errorf("gen mesh taiko: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtkoReport{}, fmt.Errorf("meshtaiko: mkdir: %w", err)
+		return mtkoReport{}, fmt.Errorf("gen mesh taiko: mkdir: %w", err)
 	}
 	if err := mtkoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtkoReport{}, fmt.Errorf("meshtaiko: write %s: %w", outPath, err)
+		return mtkoReport{}, fmt.Errorf("gen mesh taiko: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

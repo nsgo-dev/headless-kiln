@@ -31,7 +31,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClawfoot,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbathtub clawfoot exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bathtub clawfoot exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbtbResult
@@ -65,7 +65,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 		"-faucet=false",
 		"-o", outHinoki,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbathtub hinoki exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bathtub hinoki exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHinoki) ||
 		!strings.Contains(stdout.String(), "style=hinoki") ||
@@ -86,7 +86,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbathtub %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh bathtub %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mbtbResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

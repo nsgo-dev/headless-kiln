@@ -114,12 +114,12 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 	switch style {
 	case "church", "temple", "ship", "handbell", "desk":
 	default:
-		return mbelNormalizedOpts{}, fmt.Errorf("meshbell: unsupported style %q (want church, temple, ship, handbell, or desk)", opts.Style)
+		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: unsupported style %q (want church, temple, ship, handbell, or desk)", opts.Style)
 	}
 
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
-		return mbelNormalizedOpts{}, fmt.Errorf("meshbell: radius must be finite and >= 0, got %v", opts.Radius)
+		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = mbelDefaultRadiusForStyle(style)
@@ -127,7 +127,7 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 
 	swing := opts.Swing
 	if math.IsNaN(swing) || math.IsInf(swing, 0) || swing < -45 || swing > 45 {
-		return mbelNormalizedOpts{}, fmt.Errorf("meshbell: swing must be between -45 and 45 degrees, got %v", opts.Swing)
+		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: swing must be between -45 and 45 degrees, got %v", opts.Swing)
 	}
 
 	bellHex := strings.TrimSpace(opts.BellColor)
@@ -136,7 +136,7 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 	}
 	bellColor, bellCanonHex, err := mbelParseHexColor(bellHex)
 	if err != nil {
-		return mbelNormalizedOpts{}, fmt.Errorf("meshbell: invalid bell-color %q: %w", opts.BellColor, err)
+		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: invalid bell-color %q: %w", opts.BellColor, err)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -145,7 +145,7 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 	}
 	woodColor, woodCanonHex, err := mbelParseHexColor(woodHex)
 	if err != nil {
-		return mbelNormalizedOpts{}, fmt.Errorf("meshbell: invalid wood-color %q: %w", opts.WoodColor, err)
+		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: invalid wood-color %q: %w", opts.WoodColor, err)
 	}
 
 	hasFrame := false
@@ -190,7 +190,7 @@ func BuildMeshBell(opts MeshBellOptions) (*scenemodel.Built, MeshBellReport, err
 	}
 
 	if len(bell.pos) == 0 {
-		return nil, MeshBellReport{}, fmt.Errorf("meshbell: style %q produced empty bell geometry", cfg.style)
+		return nil, MeshBellReport{}, fmt.Errorf("gen mesh bell: style %q produced empty bell geometry", cfg.style)
 	}
 
 	// Ground combined geometry at Y = 0.
@@ -300,7 +300,7 @@ func BuildMeshBell(opts MeshBellOptions) (*scenemodel.Built, MeshBellReport, err
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshBellReport{}, fmt.Errorf("meshbell: attach node: %w", err)
+		return nil, MeshBellReport{}, fmt.Errorf("gen mesh bell: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -334,7 +334,7 @@ func BuildMeshBell(opts MeshBellOptions) (*scenemodel.Built, MeshBellReport, err
 // WriteMeshBellGLB generates a bell prop mesh and writes it atomically to outPath.
 func WriteMeshBellGLB(outPath string, opts MeshBellOptions) (MeshBellReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBellReport{}, errors.New("meshbell: output path is required")
+		return MeshBellReport{}, errors.New("gen mesh bell: output path is required")
 	}
 
 	built, rep, err := BuildMeshBell(opts)
@@ -344,14 +344,14 @@ func WriteMeshBellGLB(outPath string, opts MeshBellOptions) (MeshBellReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBellReport{}, fmt.Errorf("meshbell: export glb: %w", err)
+		return MeshBellReport{}, fmt.Errorf("gen mesh bell: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBellReport{}, fmt.Errorf("meshbell: mkdir: %w", err)
+		return MeshBellReport{}, fmt.Errorf("gen mesh bell: mkdir: %w", err)
 	}
 	if err := mbelWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBellReport{}, fmt.Errorf("meshbell: write %s: %w", outPath, err)
+		return MeshBellReport{}, fmt.Errorf("gen mesh bell: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

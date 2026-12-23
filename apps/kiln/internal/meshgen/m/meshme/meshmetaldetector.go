@@ -79,7 +79,7 @@ func mmtdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmtdDefaultPreset, "detector `preset`: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi")
 	fs.Float64Var(&scale, "scale", mmtdDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&alarm, "alarm", mmtdDefaultAlarm, "show red alert LEDs instead of green clear status")
@@ -91,11 +91,11 @@ func mmtdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmetaldetector takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh metaldetector takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmetaldetector needs -out <output.glb>")
+			return clikit.Usagef("gen mesh metaldetector needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -313,10 +313,10 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 		preset = mmtdDefaultPreset
 	}
 	if !mmtdValidPreset(preset) {
-		return nil, mmtdReport{}, fmt.Errorf("meshmetaldetector: unsupported preset %q", preset)
+		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: unsupported preset %q", preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mmtdReport{}, fmt.Errorf("meshmetaldetector: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -324,7 +324,7 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 		finish = mmtdDefaultFinishForPreset(preset)
 	}
 	if !mmtdValidFinish(finish) {
-		return nil, mmtdReport{}, fmt.Errorf("meshmetaldetector: unsupported finish %q", finish)
+		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: unsupported finish %q", finish)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -549,7 +549,7 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("metaldetector")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmtdReport{}, fmt.Errorf("meshmetaldetector: build scene graph: %w", err)
+		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -618,7 +618,7 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 
 func mmtdWriteGLB(outPath string, opts mmtdOptions) (mmtdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmtdReport{}, errors.New("meshmetaldetector: output path is required")
+		return mmtdReport{}, errors.New("gen mesh metaldetector: output path is required")
 	}
 
 	built, rep, err := mmtdBuild(opts)
@@ -628,14 +628,14 @@ func mmtdWriteGLB(outPath string, opts mmtdOptions) (mmtdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmtdReport{}, fmt.Errorf("meshmetaldetector: export glb: %w", err)
+		return mmtdReport{}, fmt.Errorf("gen mesh metaldetector: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmtdReport{}, fmt.Errorf("meshmetaldetector: mkdir: %w", err)
+		return mmtdReport{}, fmt.Errorf("gen mesh metaldetector: mkdir: %w", err)
 	}
 	if err := mmtdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmtdReport{}, fmt.Errorf("meshmetaldetector: write %s: %w", outPath, err)
+		return mmtdReport{}, fmt.Errorf("gen mesh metaldetector: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

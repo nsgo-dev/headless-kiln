@@ -129,7 +129,7 @@ func tcrbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tcrbhDefaultStyle, "honeycomb surface `style` ("+strings.Join(tcrbhStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrbhDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrbhMinSize, tcrbhMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrbhDefaultRepeat, fmt.Sprintf("hexagonal lattice `repeats` per edge (%d..%d)", tcrbhMinRepeat, tcrbhMaxRepeat))
@@ -140,11 +140,11 @@ func tcrbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcarbonhoneycomb takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex carbonhoneycomb takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcarbonhoneycomb requires -out <prefix>")
+			return clikit.Usagef("gen tex carbonhoneycomb requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

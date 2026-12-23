@@ -75,7 +75,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlftDefaultPreset, "lift `preset`: scissor, carlift, freight, palletjack, enginehoist, or scifi")
 	fs.Float64Var(&scale, "scale", mlftDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "elevation", mlftDefaultElevation, "normalized lift `extension` height (0.0..1.0)")
@@ -86,11 +86,11 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlift takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lift takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlift needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lift needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1298,7 +1298,7 @@ func mlftBuild(opts mlftOptions) (*scenemodel.Built, mlftReport, error) {
 	case "scifi":
 		mlftBuildSciFi(ms, opts, rng)
 	default:
-		return nil, mlftReport{}, fmt.Errorf("meshlift: unknown preset %q", opts.Preset)
+		return nil, mlftReport{}, fmt.Errorf("gen mesh lift: unknown preset %q", opts.Preset)
 	}
 
 	subs := []*mlftSubmesh{ms.frame, ms.chrome, ms.deck, ms.rubber, ms.hazard, ms.console, ms.accent}
@@ -1421,7 +1421,7 @@ func mlftBuild(opts mlftOptions) (*scenemodel.Built, mlftReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lift")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlftReport{}, fmt.Errorf("meshlift: build scene graph: %w", err)
+		return nil, mlftReport{}, fmt.Errorf("gen mesh lift: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1489,7 +1489,7 @@ func mlftBuild(opts mlftOptions) (*scenemodel.Built, mlftReport, error) {
 
 func mlftWriteGLB(outPath string, opts mlftOptions) (mlftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlftReport{}, errors.New("meshlift: output path is required")
+		return mlftReport{}, errors.New("gen mesh lift: output path is required")
 	}
 	built, rep, err := mlftBuild(opts)
 	if err != nil {
@@ -1497,13 +1497,13 @@ func mlftWriteGLB(outPath string, opts mlftOptions) (mlftReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlftReport{}, fmt.Errorf("meshlift: export glb: %w", err)
+		return mlftReport{}, fmt.Errorf("gen mesh lift: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlftReport{}, fmt.Errorf("meshlift: mkdir: %w", err)
+		return mlftReport{}, fmt.Errorf("gen mesh lift: mkdir: %w", err)
 	}
 	if err := mlftWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlftReport{}, fmt.Errorf("meshlift: write %s: %w", outPath, err)
+		return mlftReport{}, fmt.Errorf("gen mesh lift: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

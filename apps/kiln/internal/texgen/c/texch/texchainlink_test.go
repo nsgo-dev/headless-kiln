@@ -22,7 +22,7 @@ func TestTexChainlinkCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "chainlink",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -131,7 +131,7 @@ func TestTexChainlinkDirectoryOutputAndTextMode(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "chainlink",
-		"-out", outDir + string(os.PathSeparator),
+		"-o", outDir + string(os.PathSeparator),
 		"-style", "welded",
 		"-size", "32",
 		"-repeat", "2",
@@ -239,15 +239,15 @@ func TestTexChainlinkValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "chainlink"}},
-		{"positional arg", []string{"gen", "tex", "chainlink", "-out", prefix, "extra"}},
-		{"bad style", []string{"gen", "tex", "chainlink", "-out", prefix, "-style", "barbed"}},
-		{"bad tint", []string{"gen", "tex", "chainlink", "-out", prefix, "-tint", "magenta"}},
-		{"size too small", []string{"gen", "tex", "chainlink", "-out", prefix, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "chainlink", "-out", prefix, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "chainlink", "-out", prefix, "-repeat", "1"}},
-		{"repeat too large", []string{"gen", "tex", "chainlink", "-out", prefix, "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "chainlink", "-out", prefix, "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "chainlink", "-out", prefix, "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "chainlink", "-o", prefix, "extra"}},
+		{"bad style", []string{"gen", "tex", "chainlink", "-o", prefix, "-style", "barbed"}},
+		{"bad tint", []string{"gen", "tex", "chainlink", "-o", prefix, "-tint", "magenta"}},
+		{"size too small", []string{"gen", "tex", "chainlink", "-o", prefix, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "chainlink", "-o", prefix, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "chainlink", "-o", prefix, "-repeat", "1"}},
+		{"repeat too large", []string{"gen", "tex", "chainlink", "-o", prefix, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "chainlink", "-o", prefix, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "chainlink", "-o", prefix, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

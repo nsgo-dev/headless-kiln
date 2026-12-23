@@ -107,11 +107,11 @@ func mrndhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroundhouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh roundhouse takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroundhouse needs -o <output.glb>")
+			return clikit.Usagef("gen mesh roundhouse needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -469,35 +469,35 @@ func mrndhBuild(opts mrndhOptions) (*scenemodel.Built, mrndhReport, error) {
 		style = mrndhDefaultStyle
 	}
 	if !mrndhValidStyle(style) {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: unsupported style %q", opts.Style)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: unsupported style %q", opts.Style)
 	}
 	baysCount := opts.Bays
 	if baysCount == 0 {
 		baysCount = mrndhDefaultBays
 	}
 	if baysCount < mrndhMinBays || baysCount > mrndhMaxBays {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: invalid bays %d", opts.Bays)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: invalid bays %d", opts.Bays)
 	}
 	width := opts.Width
 	if width == 0 {
 		width = mrndhDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mrndhMinWidth || width > mrndhMaxWidth {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: invalid width %v", opts.Width)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: invalid width %v", opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = mrndhDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mrndhMinDepth || depth > mrndhMaxDepth {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: invalid depth %v", opts.Depth)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: invalid depth %v", opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = mrndhDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mrndhMinHeight || height > mrndhMaxHeight {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: invalid height %v", opts.Height)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: invalid height %v", opts.Height)
 	}
 
 	normOpts := mrndhOptions{
@@ -615,7 +615,7 @@ func mrndhBuild(opts mrndhOptions) (*scenemodel.Built, mrndhReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("roundhouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrndhReport{}, fmt.Errorf("meshroundhouse: build scene graph: %w", err)
+		return nil, mrndhReport{}, fmt.Errorf("gen mesh roundhouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1408,7 +1408,7 @@ func mrndhBuildIndustrialCrane(b *mrndhBuckets, bays []mrndhBay, opts mrndhOptio
 
 func mrndhWriteGLB(outPath string, opts mrndhOptions) (mrndhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrndhReport{}, errors.New("meshroundhouse: output path is required")
+		return mrndhReport{}, errors.New("gen mesh roundhouse: output path is required")
 	}
 	built, rep, err := mrndhBuild(opts)
 	if err != nil {
@@ -1416,13 +1416,13 @@ func mrndhWriteGLB(outPath string, opts mrndhOptions) (mrndhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrndhReport{}, fmt.Errorf("meshroundhouse: export glb: %w", err)
+		return mrndhReport{}, fmt.Errorf("gen mesh roundhouse: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrndhReport{}, fmt.Errorf("meshroundhouse: mkdir: %w", err)
+		return mrndhReport{}, fmt.Errorf("gen mesh roundhouse: mkdir: %w", err)
 	}
 	if err := mrndhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrndhReport{}, fmt.Errorf("meshroundhouse: write %s: %w", outPath, err)
+		return mrndhReport{}, fmt.Errorf("gen mesh roundhouse: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

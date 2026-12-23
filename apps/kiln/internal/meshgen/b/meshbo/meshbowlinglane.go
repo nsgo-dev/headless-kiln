@@ -100,11 +100,11 @@ func mbwlnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbowlinglane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bowlinglane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbowlinglane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bowlinglane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1018,7 +1018,7 @@ func mbwlnBuildScene(opts mbwlnOptions) (*scenemodel.Built, mbwlnReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bowling_lane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbwlnReport{}, fmt.Errorf("meshbowlinglane: build scene graph: %w", err)
+		return nil, mbwlnReport{}, fmt.Errorf("gen mesh bowlinglane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1514,7 +1514,7 @@ func mbwlnCleanVec3(v [3]float64) [3]float64 {
 
 func mbwlnWriteGLB(outPath string, opts mbwlnOptions) (mbwlnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbwlnReport{}, errors.New("meshbowlinglane: output path is required")
+		return mbwlnReport{}, errors.New("gen mesh bowlinglane: output path is required")
 	}
 	built, rep, err := mbwlnBuildScene(opts)
 	if err != nil {
@@ -1522,13 +1522,13 @@ func mbwlnWriteGLB(outPath string, opts mbwlnOptions) (mbwlnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbwlnReport{}, fmt.Errorf("meshbowlinglane: export glb: %w", err)
+		return mbwlnReport{}, fmt.Errorf("gen mesh bowlinglane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbwlnReport{}, fmt.Errorf("meshbowlinglane: mkdir: %w", err)
+		return mbwlnReport{}, fmt.Errorf("gen mesh bowlinglane: mkdir: %w", err)
 	}
 	if err := mbwlnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbwlnReport{}, fmt.Errorf("meshbowlinglane: write %s: %w", outPath, err)
+		return mbwlnReport{}, fmt.Errorf("gen mesh bowlinglane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

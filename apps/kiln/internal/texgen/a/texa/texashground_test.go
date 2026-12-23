@@ -22,7 +22,7 @@ func TestTexAshGroundAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "ashground",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -107,7 +107,7 @@ func TestTexAshGroundAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "ashground",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "wildfire",
 		"-size", "32",
 		"-repeat", "2",
@@ -136,7 +136,7 @@ func TestTexAshGroundDeterminismAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "ashground",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "embers",
 			"-size", "64",
 			"-repeat", "3",
@@ -240,16 +240,16 @@ func TestTexAshGroundCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "ashground"},
-		{"gen", "tex", "ashground", "extra-arg", "-out", outDir},
-		{"gen", "tex", "ashground", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "ashground", "-size", "8", "-out", outDir},
-		{"gen", "tex", "ashground", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "ashground", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "ashground", "-repeat", "32", "-out", outDir},
-		{"gen", "tex", "ashground", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "ashground", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "ashground", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "ashground", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "ashground", "extra-arg", "-o", outDir},
+		{"gen", "tex", "ashground", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "ashground", "-size", "8", "-o", outDir},
+		{"gen", "tex", "ashground", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "ashground", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "ashground", "-repeat", "32", "-o", outDir},
+		{"gen", "tex", "ashground", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "ashground", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "ashground", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "ashground", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

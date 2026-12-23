@@ -83,7 +83,7 @@ func mxcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "crossbow `preset`: arbalest, repeating, tactical, pistol, gothic, or mounted")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform world `scale` multiplier (> 0)")
 	fs.BoolVar(&bolt, "bolt", defaults.Bolt, "include a loaded bolt on the flight rail")
@@ -95,11 +95,11 @@ func mxcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrossbow takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crossbow takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrossbow needs -out <output.glb>")
+			return clikit.Usagef("gen mesh crossbow needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1427,7 +1427,7 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 		opts.Finish = mxcbDefaultFinishFor(opts.Preset)
 	}
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, mxcbReport{}, fmt.Errorf("meshcrossbow: scale must be finite and > 0")
+		return nil, mxcbReport{}, fmt.Errorf("gen mesh crossbow: scale must be finite and > 0")
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -1447,7 +1447,7 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 	case "mounted":
 		mxcbBuildMounted(&mb, opts, rng)
 	default:
-		return nil, mxcbReport{}, fmt.Errorf("meshcrossbow: unknown preset %q", opts.Preset)
+		return nil, mxcbReport{}, fmt.Errorf("gen mesh crossbow: unknown preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.
@@ -1584,7 +1584,7 @@ func mxcbWriteGLB(outPath string, opts mxcbOptions) (mxcbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mxcbReport{}, fmt.Errorf("meshcrossbow: export GLB: %w", err)
+		return mxcbReport{}, fmt.Errorf("gen mesh crossbow: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mxcbReport{}, err

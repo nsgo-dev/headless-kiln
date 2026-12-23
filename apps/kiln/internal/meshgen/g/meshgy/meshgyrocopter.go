@@ -96,11 +96,11 @@ func mgyrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgyrocopter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gyrocopter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgyrocopter needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gyrocopter needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1571,7 +1571,7 @@ func mgyrcBuild(opts mgyrcOptions) (*scenemodel.Built, mgyrcReport, error) {
 	switch style {
 	case "sport", "enclosed", "scrap":
 	default:
-		return nil, mgyrcReport{}, fmt.Errorf("meshgyrocopter: unknown style %q", opts.Style)
+		return nil, mgyrcReport{}, fmt.Errorf("gen mesh gyrocopter: unknown style %q", opts.Style)
 	}
 
 	rng := mgyrcNewRNG(opts.Seed)
@@ -1892,7 +1892,7 @@ func mgyrcBuild(opts mgyrcOptions) (*scenemodel.Built, mgyrcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gyrocopter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgyrcReport{}, fmt.Errorf("meshgyrocopter: build scene graph: %w", err)
+		return nil, mgyrcReport{}, fmt.Errorf("gen mesh gyrocopter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1962,7 +1962,7 @@ func mgyrcBuild(opts mgyrcOptions) (*scenemodel.Built, mgyrcReport, error) {
 
 func mgyrcWriteGLB(outPath string, opts mgyrcOptions) (mgyrcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgyrcReport{}, errors.New("meshgyrocopter: output path is required")
+		return mgyrcReport{}, errors.New("gen mesh gyrocopter: output path is required")
 	}
 	built, rep, err := mgyrcBuild(opts)
 	if err != nil {
@@ -1970,13 +1970,13 @@ func mgyrcWriteGLB(outPath string, opts mgyrcOptions) (mgyrcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgyrcReport{}, fmt.Errorf("meshgyrocopter: export glb: %w", err)
+		return mgyrcReport{}, fmt.Errorf("gen mesh gyrocopter: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgyrcReport{}, fmt.Errorf("meshgyrocopter: mkdir: %w", err)
+		return mgyrcReport{}, fmt.Errorf("gen mesh gyrocopter: mkdir: %w", err)
 	}
 	if err := mgyrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgyrcReport{}, fmt.Errorf("meshgyrocopter: write %s: %w", outPath, err)
+		return mgyrcReport{}, fmt.Errorf("gen mesh gyrocopter: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

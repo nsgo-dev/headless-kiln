@@ -25,7 +25,7 @@ func TestTexBirchAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "birch",
-				"-out", outPrefix,
+				"-o", outPrefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -141,7 +141,7 @@ func TestTexBirchDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "birch",
-			"-out", out,
+			"-o", out,
 			"-style", "paper",
 			"-size", "64",
 			"-repeat", "2",
@@ -301,7 +301,7 @@ func TestTexBirchOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "birch",
-		"-out", dir,
+		"-o", dir,
 		"-style", "silver",
 		"-size", "32",
 		"-repeat", "2",
@@ -330,15 +330,15 @@ func TestTexBirchCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "birch", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "birch", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "birch", "-out", out, "-style", "pine", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "birch", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "birch", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "birch", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"gen", "tex", "birch", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"gen", "tex", "birch", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
-		{"wear-negative", []string{"gen", "tex", "birch", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"gen", "tex", "birch", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "birch", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "birch", "-o", out, "-style", "pine", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "birch", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "birch", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "birch", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "birch", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "birch", "-o", out, "-repeat", "16", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "birch", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "birch", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

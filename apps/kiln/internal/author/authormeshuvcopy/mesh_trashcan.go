@@ -168,13 +168,13 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	switch style {
 	case "metal", "dumpster", "wheelie", "park", "office":
 	default:
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("meshtrashcan: unsupported style %q (want metal, dumpster, wheelie, park, or office)", opts.Style)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: unsupported style %q (want metal, dumpster, wheelie, park, or office)", opts.Style)
 	}
 
 	pal := mtrsPaletteForStyle(style)
 
 	if !mtrsIsFinite(opts.Height) || opts.Height < 0 {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("meshtrashcan: height must be finite and >= 0, got %v", opts.Height)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: height must be finite and >= 0, got %v", opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -182,7 +182,7 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	}
 
 	if !mtrsIsFinite(opts.OpenAngle) || opts.OpenAngle < 0 || opts.OpenAngle > mtrsMaxOpenAngle {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("meshtrashcan: open-angle must be finite and in [0, %g], got %v", mtrsMaxOpenAngle, opts.OpenAngle)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: open-angle must be finite and in [0, %g], got %v", mtrsMaxOpenAngle, opts.OpenAngle)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -191,7 +191,7 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	}
 	bodyColor, err := mtrsParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("meshtrashcan: body-color: %w", err)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: body-color: %w", err)
 	}
 
 	lidHex := strings.TrimSpace(opts.LidColor)
@@ -200,7 +200,7 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	}
 	lidColor, err := mtrsParseHexRGBLinear(lidHex)
 	if err != nil {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("meshtrashcan: lid-color: %w", err)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: lid-color: %w", err)
 	}
 
 	return mtrsNormalizedOpts{
@@ -332,7 +332,7 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 	nodeName := "meshtrashcan_" + cfg.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTrashcanReport{}, fmt.Errorf("meshtrashcan: build scene graph: %w", err)
+		return nil, MeshTrashcanReport{}, fmt.Errorf("gen mesh trashcan: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -365,7 +365,7 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 // WriteMeshTrashcanGLB generates a procedural trash can mesh and writes it atomically to outPath.
 func WriteMeshTrashcanGLB(outPath string, opts MeshTrashcanOptions) (MeshTrashcanReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTrashcanReport{}, errors.New("meshtrashcan: output path is required")
+		return MeshTrashcanReport{}, errors.New("gen mesh trashcan: output path is required")
 	}
 
 	built, rep, err := BuildMeshTrashcan(opts)
@@ -375,14 +375,14 @@ func WriteMeshTrashcanGLB(outPath string, opts MeshTrashcanOptions) (MeshTrashca
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTrashcanReport{}, fmt.Errorf("meshtrashcan: export glb: %w", err)
+		return MeshTrashcanReport{}, fmt.Errorf("gen mesh trashcan: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTrashcanReport{}, fmt.Errorf("meshtrashcan: mkdir: %w", err)
+		return MeshTrashcanReport{}, fmt.Errorf("gen mesh trashcan: mkdir: %w", err)
 	}
 	if err := mtrsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTrashcanReport{}, fmt.Errorf("meshtrashcan: write %s: %w", outPath, err)
+		return MeshTrashcanReport{}, fmt.Errorf("gen mesh trashcan: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

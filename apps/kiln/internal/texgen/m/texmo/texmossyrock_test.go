@@ -22,7 +22,7 @@ func TestTexMossyRockCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "mossyrock",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -135,7 +135,7 @@ func TestTexMossyRockCLIFilePrefixTintAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "mossyrock",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "ruin",
 		"-size", "48",
 		"-repeat", "3",
@@ -172,7 +172,7 @@ func TestTexMossyRockDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "mossyrock",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "forest",
 			"-size", "48",
 			"-repeat", "4",
@@ -249,15 +249,15 @@ func TestTexMossyRockCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "mossyrock", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "mossyrock", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "mossyrock", "-out", outDir, "-style", "lava", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "mossyrock", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "mossyrock", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "mossyrock", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "mossyrock", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "mossyrock", "-out", outDir, "-tint", "not-a-color", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "mossyrock", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "mossyrock", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "mossyrock", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "mossyrock", "-o", outDir, "-style", "lava", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "mossyrock", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "mossyrock", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "mossyrock", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "mossyrock", "-o", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "mossyrock", "-o", outDir, "-tint", "not-a-color", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "mossyrock", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "mossyrock", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

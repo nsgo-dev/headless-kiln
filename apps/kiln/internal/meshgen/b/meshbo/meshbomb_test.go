@@ -27,10 +27,10 @@ func TestMeshBombAllPresetsAndValidity(t *testing.T) {
 				"-stand=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbomb %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh bomb %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbmbResult
@@ -110,9 +110,9 @@ func TestMeshBombFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "bomb", "-preset", "cartoon", "-seed", "99", "-scale", "1.25", "-finish", "olive", "-out", p,
+			"gen", "mesh", "bomb", "-preset", "cartoon", "-seed", "99", "-scale", "1.25", "-finish", "olive", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbomb determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh bomb determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -178,9 +178,9 @@ func TestMeshBombFlagsAndDeterminism(t *testing.T) {
 		outF := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "bomb", "-preset", "c4", "-finish", fin, "-spark=false", "-stand=false", "-out", outF,
+			"gen", "mesh", "bomb", "-preset", "c4", "-finish", fin, "-spark=false", "-stand=false", "-o", outF,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbomb finish %s exit %d: %s", fin, code, stderr.String())
+			t.Fatalf("gen mesh bomb finish %s exit %d: %s", fin, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "finish="+fin) || !strings.Contains(stdout.String(), "preset=c4") {
 			t.Fatalf("unexpected plain stdout for finish %s: %q", fin, stdout.String())
@@ -194,13 +194,13 @@ func TestMeshBombCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "bomb"},
-		{"gen", "mesh", "bomb", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "bomb", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "bomb", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "bomb", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "bomb", "-sticks", "2", "-out", outPath},
-		{"gen", "mesh", "bomb", "-sticks", "10", "-out", outPath},
-		{"gen", "mesh", "bomb", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "bomb", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bomb", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bomb", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "bomb", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "bomb", "-sticks", "2", "-o", outPath},
+		{"gen", "mesh", "bomb", "-sticks", "10", "-o", outPath},
+		{"gen", "mesh", "bomb", "-finish", "gold", "-o", outPath},
 	}
 
 	for _, args := range cases {

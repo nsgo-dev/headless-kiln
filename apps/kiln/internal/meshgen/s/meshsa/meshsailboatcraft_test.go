@@ -230,7 +230,7 @@ func TestMeshSailboatCraftCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCutter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsailboatcraft cutter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sailboatcraft cutter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mslbcResult
@@ -263,7 +263,7 @@ func TestMeshSailboatCraftCLIOperations(t *testing.T) {
 		"-style", "outrigger",
 		"-o", outProa,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsailboatcraft outrigger exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sailboatcraft outrigger exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outProa) ||
 		!strings.Contains(stdout.String(), "style=outrigger") {

@@ -73,7 +73,7 @@ func ParseTexMetalGridStyle(raw string) (TexMetalGridStyle, error) {
 	case TexMetalGridChainlink, TexMetalGridPerforated, TexMetalGridExpanded, TexMetalGridGrating, TexMetalGridHexGrille:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texmetalgrid style %q (want %s)", raw, strings.Join(ListTexMetalGridStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex metalgrid style %q (want %s)", raw, strings.Join(ListTexMetalGridStyles(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexMetalGridMode(raw string) (TexMetalGridMode, error) {
 	case TexMetalGridModeAlbedo, TexMetalGridModeHeight, TexMetalGridModeRoughness, TexMetalGridModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmetalgrid mode %q (want %s)", raw, strings.Join(ListTexMetalGridModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex metalgrid mode %q (want %s)", raw, strings.Join(ListTexMetalGridModes(), ", "))
 	}
 }
 

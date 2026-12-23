@@ -99,11 +99,11 @@ func mrrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshreactorroom takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh reactorroom takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshreactorroom needs -o <output.glb>")
+			return clikit.Usagef("gen mesh reactorroom needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1148,7 +1148,7 @@ func mrrkBuildScene(opts mrrkOptions) (*scenemodel.Built, mrrkReport, error) {
 	case "fission":
 		mrrkBuildFission(b, opts, rng)
 	default:
-		return nil, mrrkReport{}, fmt.Errorf("meshreactorroom: unknown style %q", opts.Style)
+		return nil, mrrkReport{}, fmt.Errorf("gen mesh reactorroom: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1217,7 +1217,7 @@ func mrrkBuildScene(opts mrrkOptions) (*scenemodel.Built, mrrkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("reactor_room")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrrkReport{}, fmt.Errorf("meshreactorroom: build scene graph: %w", err)
+		return nil, mrrkReport{}, fmt.Errorf("gen mesh reactorroom: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1285,7 +1285,7 @@ func mrrkBuildScene(opts mrrkOptions) (*scenemodel.Built, mrrkReport, error) {
 
 func mrrkWriteGLB(outPath string, opts mrrkOptions) (mrrkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrrkReport{}, errors.New("meshreactorroom: output path is required")
+		return mrrkReport{}, errors.New("gen mesh reactorroom: output path is required")
 	}
 	built, rep, err := mrrkBuildScene(opts)
 	if err != nil {
@@ -1293,13 +1293,13 @@ func mrrkWriteGLB(outPath string, opts mrrkOptions) (mrrkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrrkReport{}, fmt.Errorf("meshreactorroom: export glb: %w", err)
+		return mrrkReport{}, fmt.Errorf("gen mesh reactorroom: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrrkReport{}, fmt.Errorf("meshreactorroom: mkdir: %w", err)
+		return mrrkReport{}, fmt.Errorf("gen mesh reactorroom: mkdir: %w", err)
 	}
 	if err := mrrkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrrkReport{}, fmt.Errorf("meshreactorroom: write %s: %w", outPath, err)
+		return mrrkReport{}, fmt.Errorf("gen mesh reactorroom: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

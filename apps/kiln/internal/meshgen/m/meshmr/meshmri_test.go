@@ -198,9 +198,9 @@ func TestMeshMRICLIOperations(t *testing.T) {
 		"-finish", "blue",
 		"-seed", "7",
 		"-json",
-		"-out", outMRI,
+		"-o", outMRI,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmri exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mri exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmriResult
@@ -235,9 +235,9 @@ func TestMeshMRICLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "mri",
 		"-preset", "scifi",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmri scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mri scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "finish=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -250,13 +250,13 @@ func TestMeshMRICLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mri"},
-		{"gen", "mesh", "mri", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "mri", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "mri", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "mri", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "mri", "-table-pos", "-0.1", "-out", outPath},
-		{"gen", "mesh", "mri", "-table-pos", "1.1", "-out", outPath},
-		{"gen", "mesh", "mri", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "mri", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mri", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mri", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "mri", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "mri", "-table-pos", "-0.1", "-o", outPath},
+		{"gen", "mesh", "mri", "-table-pos", "1.1", "-o", outPath},
+		{"gen", "mesh", "mri", "-finish", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

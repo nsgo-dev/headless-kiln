@@ -73,7 +73,7 @@ func mtprTapeReelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtprDefaultPreset, "tape reel `preset`: studio, computer, wiretap, mastering, desktop, or scifi")
 	fs.Float64Var(&scale, "scale", mtprDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include glowing amber VU meters and transport status lamps")
@@ -84,11 +84,11 @@ func mtprTapeReelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtapereel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tapereel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtapereel needs -out <output.glb>")
+			return clikit.Usagef("gen mesh tapereel needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1311,7 +1311,7 @@ func mtprBuildScene(opts mtprOptions) (*scenemodel.Built, mtprReport, error) {
 	case "scifi":
 		mtprBuildSciFi(b, rng, opts.Stand)
 	default:
-		return nil, mtprReport{}, fmt.Errorf("meshtapereel: unsupported preset %q", opts.Preset)
+		return nil, mtprReport{}, fmt.Errorf("gen mesh tapereel: unsupported preset %q", opts.Preset)
 	}
 
 	// Scale uniformly and ground cleanly on y = 0.
@@ -1452,7 +1452,7 @@ func mtprBuildScene(opts mtprOptions) (*scenemodel.Built, mtprReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tapereel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtprReport{}, fmt.Errorf("meshtapereel: build scene graph: %w", err)
+		return nil, mtprReport{}, fmt.Errorf("gen mesh tapereel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1558,7 +1558,7 @@ func mtprWriteFileAtomic(path string, data []byte) error {
 
 func mtprWriteGLB(outPath string, opts mtprOptions) (mtprReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtprReport{}, errors.New("meshtapereel: output path is required")
+		return mtprReport{}, errors.New("gen mesh tapereel: output path is required")
 	}
 	built, rep, err := mtprBuildScene(opts)
 	if err != nil {
@@ -1566,13 +1566,13 @@ func mtprWriteGLB(outPath string, opts mtprOptions) (mtprReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtprReport{}, fmt.Errorf("meshtapereel: export glb: %w", err)
+		return mtprReport{}, fmt.Errorf("gen mesh tapereel: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtprReport{}, fmt.Errorf("meshtapereel: mkdir: %w", err)
+		return mtprReport{}, fmt.Errorf("gen mesh tapereel: mkdir: %w", err)
 	}
 	if err := mtprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtprReport{}, fmt.Errorf("meshtapereel: write %s: %w", outPath, err)
+		return mtprReport{}, fmt.Errorf("gen mesh tapereel: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

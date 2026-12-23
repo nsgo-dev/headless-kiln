@@ -179,29 +179,29 @@ func mmsqNormalizeOptions(opts MeshMosqueOptions) (mmsqNormalizedOpts, error) {
 	switch preset {
 	case "ottoman", "persian", "moorish", "mughal", "sahel":
 	default:
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: unsupported preset %q (want ottoman, persian, moorish, mughal, or sahel)", opts.Preset)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: unsupported preset %q (want ottoman, persian, moorish, mughal, or sahel)", opts.Preset)
 	}
 
 	if !mmsqIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: width must be finite and > 0, got %v", opts.Width)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmsqIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: depth must be finite and > 0, got %v", opts.Depth)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mmsqIsFinite(opts.HallHeight) || opts.HallHeight <= 0 {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: hall-height must be finite and > 0, got %v", opts.HallHeight)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: hall-height must be finite and > 0, got %v", opts.HallHeight)
 	}
 	if !mmsqIsFinite(opts.DomeRadius) || opts.DomeRadius <= 0 {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
 	}
 	if opts.Minarets < mmsqMinMinarets || opts.Minarets > mmsqMaxMinarets {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: minarets must be in [%d, %d], got %d", mmsqMinMinarets, mmsqMaxMinarets, opts.Minarets)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: minarets must be in [%d, %d], got %d", mmsqMinMinarets, mmsqMaxMinarets, opts.Minarets)
 	}
 	if !mmsqIsFinite(opts.MinaretHeight) || opts.MinaretHeight <= 0 {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: minaret-height must be finite and > 0, got %v", opts.MinaretHeight)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: minaret-height must be finite and > 0, got %v", opts.MinaretHeight)
 	}
 	if opts.Segments < mmsqMinSegments || opts.Segments > mmsqMaxSegments {
-		return mmsqNormalizedOpts{}, fmt.Errorf("meshmosque: segments must be in [%d, %d], got %d", mmsqMinSegments, mmsqMaxSegments, opts.Segments)
+		return mmsqNormalizedOpts{}, fmt.Errorf("gen mesh mosque: segments must be in [%d, %d], got %d", mmsqMinSegments, mmsqMaxSegments, opts.Segments)
 	}
 
 	pal := mmsqPresetPalette(preset)
@@ -213,7 +213,7 @@ func mmsqNormalizeOptions(opts MeshMosqueOptions) (mmsqNormalizedOpts, error) {
 		}
 		rgb, err := mmsqParseHexRGBLinear(c)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshmosque: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh mosque: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -345,7 +345,7 @@ func BuildMeshMosque(opts MeshMosqueOptions) (*scenemodel.Built, MeshMosqueRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mosque")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMosqueReport{}, fmt.Errorf("meshmosque: build scene graph: %w", err)
+		return nil, MeshMosqueReport{}, fmt.Errorf("gen mesh mosque: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -416,7 +416,7 @@ func BuildMeshMosque(opts MeshMosqueOptions) (*scenemodel.Built, MeshMosqueRepor
 // WriteMeshMosqueGLB generates a procedural mosque landmark and writes it atomically to outPath.
 func WriteMeshMosqueGLB(outPath string, opts MeshMosqueOptions) (MeshMosqueReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMosqueReport{}, errors.New("meshmosque: output path is required")
+		return MeshMosqueReport{}, errors.New("gen mesh mosque: output path is required")
 	}
 
 	built, rep, err := BuildMeshMosque(opts)
@@ -426,14 +426,14 @@ func WriteMeshMosqueGLB(outPath string, opts MeshMosqueOptions) (MeshMosqueRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMosqueReport{}, fmt.Errorf("meshmosque: export glb: %w", err)
+		return MeshMosqueReport{}, fmt.Errorf("gen mesh mosque: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMosqueReport{}, fmt.Errorf("meshmosque: mkdir: %w", err)
+		return MeshMosqueReport{}, fmt.Errorf("gen mesh mosque: mkdir: %w", err)
 	}
 	if err := mmsqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMosqueReport{}, fmt.Errorf("meshmosque: write %s: %w", outPath, err)
+		return MeshMosqueReport{}, fmt.Errorf("gen mesh mosque: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

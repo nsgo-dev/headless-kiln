@@ -21,7 +21,7 @@ func TestTexHexPaverCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "hexpaver",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -122,7 +122,7 @@ func TestTexHexPaverCLIFilePrefixTintAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "hexpaver",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "terracotta",
 		"-size", "48",
 		"-repeat", "3",
@@ -159,7 +159,7 @@ func TestTexHexPaverDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "hexpaver",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "mossy",
 			"-size", "48",
 			"-repeat", "4",
@@ -236,15 +236,15 @@ func TestTexHexPaverCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "hexpaver", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "hexpaver", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "hexpaver", "-out", outDir, "-style", "marble", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "hexpaver", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "hexpaver", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "hexpaver", "-out", outDir, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "hexpaver", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "hexpaver", "-out", outDir, "-tint", "nothex", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "hexpaver", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "hexpaver", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "hexpaver", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "hexpaver", "-o", outDir, "-style", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "hexpaver", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "hexpaver", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "hexpaver", "-o", outDir, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "hexpaver", "-o", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "hexpaver", "-o", outDir, "-tint", "nothex", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "hexpaver", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "hexpaver", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

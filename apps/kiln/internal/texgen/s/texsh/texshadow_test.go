@@ -29,7 +29,7 @@ func TestTexShadowCLIEndToEnd(t *testing.T) {
 	code := Run([]string{
 		"texshadow",
 		"-in", inPath,
-		"-out", outJSON,
+		"-o", outJSON,
 		"-offset-x", "4",
 		"-offset-y", "4",
 		"-blur", "2",
@@ -66,7 +66,7 @@ func TestTexShadowCLIEndToEnd(t *testing.T) {
 	code = Run([]string{
 		"texshadow",
 		"-in", inPath,
-		"-out", outGlow,
+		"-o", outGlow,
 		"-offset-x", "0",
 		"-offset-y", "0",
 		"-blur", "2",
@@ -104,13 +104,13 @@ func TestTexShadowCLIErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texshadow"},
 		{"texshadow", "-in", inPath},
-		{"texshadow", "-out", outPath},
-		{"texshadow", "-in", inPath, "-out", outPath, "extra.png"},
-		{"texshadow", "-in", inPath, "-out", outPath, "-blur", "-1"},
-		{"texshadow", "-in", inPath, "-out", outPath, "-spread", "-2"},
-		{"texshadow", "-in", inPath, "-out", outPath, "-opacity", "1.5"},
-		{"texshadow", "-in", inPath, "-out", outPath, "-opacity", "-0.1"},
-		{"texshadow", "-in", inPath, "-out", outPath, "-color", "not-hex"},
+		{"texshadow", "-o", outPath},
+		{"texshadow", "-in", inPath, "-o", outPath, "extra.png"},
+		{"texshadow", "-in", inPath, "-o", outPath, "-blur", "-1"},
+		{"texshadow", "-in", inPath, "-o", outPath, "-spread", "-2"},
+		{"texshadow", "-in", inPath, "-o", outPath, "-opacity", "1.5"},
+		{"texshadow", "-in", inPath, "-o", outPath, "-opacity", "-0.1"},
+		{"texshadow", "-in", inPath, "-o", outPath, "-color", "not-hex"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -121,7 +121,7 @@ func TestTexShadowCLIErrors(t *testing.T) {
 
 	// Missing input file returns non-zero runtime error and valid -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texshadow", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texshadow", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code == ExitOK {
 		t.Fatalf("expected non-zero exit for missing input file")
 	}

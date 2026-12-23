@@ -98,11 +98,11 @@ func msbmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubmersible takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh submersible takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubmersible needs -o <output.glb>")
+			return clikit.Usagef("gen mesh submersible needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -167,16 +167,16 @@ func msbmsBuild(opts msbmsOptions) (*scenemodel.Built, msbmsReport, error) {
 	switch style {
 	case "research", "bathysphere", "rover":
 	default:
-		return nil, msbmsReport{}, fmt.Errorf("meshsubmersible: unsupported style %q", opts.Style)
+		return nil, msbmsReport{}, fmt.Errorf("gen mesh submersible: unsupported style %q", opts.Style)
 	}
 	if !msbmsIsFinite(opts.Width) || opts.Width < msbmsMinWidth || opts.Width > msbmsMaxWidth {
-		return nil, msbmsReport{}, fmt.Errorf("meshsubmersible: width out of range: %v", opts.Width)
+		return nil, msbmsReport{}, fmt.Errorf("gen mesh submersible: width out of range: %v", opts.Width)
 	}
 	if !msbmsIsFinite(opts.Depth) || opts.Depth < msbmsMinDepth || opts.Depth > msbmsMaxDepth {
-		return nil, msbmsReport{}, fmt.Errorf("meshsubmersible: depth out of range: %v", opts.Depth)
+		return nil, msbmsReport{}, fmt.Errorf("gen mesh submersible: depth out of range: %v", opts.Depth)
 	}
 	if !msbmsIsFinite(opts.Height) || opts.Height < msbmsMinHeight || opts.Height > msbmsMaxHeight {
-		return nil, msbmsReport{}, fmt.Errorf("meshsubmersible: height out of range: %v", opts.Height)
+		return nil, msbmsReport{}, fmt.Errorf("gen mesh submersible: height out of range: %v", opts.Height)
 	}
 
 	mats := &msbmsMaterials{
@@ -226,7 +226,7 @@ func msbmsBuild(opts msbmsOptions) (*scenemodel.Built, msbmsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("submersible")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbmsReport{}, fmt.Errorf("meshsubmersible: build scene graph: %w", err)
+		return nil, msbmsReport{}, fmt.Errorf("gen mesh submersible: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -295,7 +295,7 @@ func msbmsBuild(opts msbmsOptions) (*scenemodel.Built, msbmsReport, error) {
 
 func msbmsWriteGLB(outPath string, opts msbmsOptions) (msbmsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbmsReport{}, errors.New("meshsubmersible: output path is required")
+		return msbmsReport{}, errors.New("gen mesh submersible: output path is required")
 	}
 	built, rep, err := msbmsBuild(opts)
 	if err != nil {
@@ -303,13 +303,13 @@ func msbmsWriteGLB(outPath string, opts msbmsOptions) (msbmsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbmsReport{}, fmt.Errorf("meshsubmersible: export glb: %w", err)
+		return msbmsReport{}, fmt.Errorf("gen mesh submersible: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msbmsReport{}, fmt.Errorf("meshsubmersible: mkdir: %w", err)
+		return msbmsReport{}, fmt.Errorf("gen mesh submersible: mkdir: %w", err)
 	}
 	if err := msbmsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbmsReport{}, fmt.Errorf("meshsubmersible: write %s: %w", outPath, err)
+		return msbmsReport{}, fmt.Errorf("gen mesh submersible: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

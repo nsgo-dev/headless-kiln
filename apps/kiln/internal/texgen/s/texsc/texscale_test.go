@@ -42,7 +42,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 		"-out-height", heightPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscale dragon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex scale dragon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc txscResult
@@ -103,7 +103,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 		"-rows", "8",
 		"-o", armorOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscale armor exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scale armor exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), armorOut) || !strings.Contains(stdout.String(), "style=armor") || !strings.Contains(stdout.String(), "mode=metallic") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -123,7 +123,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 		"-o", koiOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscale koi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scale koi exit %d, stderr=%s", code, stderr.String())
 	}
 	var koiDoc txscResult
 	if err := json.Unmarshal(stdout.Bytes(), &koiDoc); err != nil {

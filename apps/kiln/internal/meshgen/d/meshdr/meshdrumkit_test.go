@@ -36,7 +36,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRock,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrumkit rock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh drumkit rock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdrmResult
@@ -74,7 +74,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 		"-throne=false",
 		"-o", outTaiko,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrumkit taiko exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh drumkit taiko exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTaiko) ||
 		!strings.Contains(stdout.String(), "preset=taiko") ||

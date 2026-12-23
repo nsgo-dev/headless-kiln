@@ -109,7 +109,7 @@ func tchkpxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` (or .png base path) for PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` (or .png base path) for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "steel", "checker plate `style` ("+strings.Join(tchkpxStyles, ", ")+")")
 	fs.IntVar(&size, "size", tchkpxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchkpxMinSize, tchkpxMaxSize))
 	fs.IntVar(&repeat, "repeat", tchkpxDefaultRepeat, fmt.Sprintf("checker pattern `repeats` per tile (%d..%d)", tchkpxMinRepeat, tchkpxMaxRepeat))
@@ -120,11 +120,11 @@ func tchkpxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcheckerplate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex checkerplate takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcheckerplate requires -out <dir>")
+			return clikit.Usagef("gen tex checkerplate requires -o <dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

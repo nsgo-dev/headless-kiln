@@ -112,7 +112,7 @@ func TestMeshArcheryDeterminismAndFlags(t *testing.T) {
 		t.Fatalf("read c: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("mesharchery output is not deterministic for identical options")
+		t.Fatalf("gen mesh archery output is not deterministic for identical options")
 	}
 	if bytes.Equal(bytesA, bytesC) {
 		t.Fatalf("expected different seed to change arrow placement")
@@ -166,9 +166,9 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 		"-quiver",
 		"-seed", "7",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharchery range exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh archery range exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marcArcheryResult
@@ -205,9 +205,9 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 		"-arrows", "3",
 		"-bows", "1",
 		"-quiver=false",
-		"-out", outKyudo,
+		"-o", outKyudo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharchery kyudo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh archery kyudo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKyudo) || !strings.Contains(stdout.String(), "preset=kyudo") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -220,15 +220,15 @@ func TestMeshArcheryCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "archery"},
-		{"gen", "mesh", "archery", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "archery", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "archery", "-theme", "neon", "-out", outPath},
-		{"gen", "mesh", "archery", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "archery", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "archery", "-arrows", "-1", "-out", outPath},
-		{"gen", "mesh", "archery", "-arrows", "13", "-out", outPath},
-		{"gen", "mesh", "archery", "-bows", "-1", "-out", outPath},
-		{"gen", "mesh", "archery", "-bows", "5", "-out", outPath},
+		{"gen", "mesh", "archery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "archery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "archery", "-theme", "neon", "-o", outPath},
+		{"gen", "mesh", "archery", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "archery", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "archery", "-arrows", "-1", "-o", outPath},
+		{"gen", "mesh", "archery", "-arrows", "13", "-o", outPath},
+		{"gen", "mesh", "archery", "-bows", "-1", "-o", outPath},
+		{"gen", "mesh", "archery", "-bows", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -33,7 +33,7 @@ func TestMeshMahjongStylesAndValidity(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshmahjong %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh mahjong %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmhjgResult
@@ -217,7 +217,7 @@ func TestMeshMahjongDimensionsAndDeterminism(t *testing.T) {
 			"-seed", "99",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshmahjong determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh mahjong determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)

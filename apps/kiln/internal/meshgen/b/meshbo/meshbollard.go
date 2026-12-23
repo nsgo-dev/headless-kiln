@@ -97,7 +97,7 @@ func mblxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mblxDefaultPreset, "bollard `preset`: urban, chain, harbor, light, hydraulic, or victorian")
 	fs.Float64Var(&scale, "scale", mblxDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&count, "count", mblxDefaultCount, "number of bollards in a row (1..5; chain preset defaults to 3)")
@@ -110,11 +110,11 @@ func mblxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbollard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bollard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbollard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bollard needs -o <output.glb>")
 		}
 
 		setFlags := map[string]bool{}
@@ -489,7 +489,7 @@ func mblxBuildScene(cfg mblxResolved) (*scenemodel.Built, mblxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bollard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblxReport{}, fmt.Errorf("meshbollard: build scene graph: %w", err)
+		return nil, mblxReport{}, fmt.Errorf("gen mesh bollard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -559,7 +559,7 @@ func mblxBuildScene(cfg mblxResolved) (*scenemodel.Built, mblxReport, error) {
 
 func mblxWriteGLB(outPath string, cfg mblxResolved) (mblxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblxReport{}, errors.New("meshbollard: output path is required")
+		return mblxReport{}, errors.New("gen mesh bollard: output path is required")
 	}
 
 	built, rep, err := mblxBuildScene(cfg)
@@ -569,30 +569,30 @@ func mblxWriteGLB(outPath string, cfg mblxResolved) (mblxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblxReport{}, fmt.Errorf("meshbollard: export glb: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mblxReport{}, fmt.Errorf("meshbollard: mkdir: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshbollard-*.glb")
 	if err != nil {
-		return mblxReport{}, fmt.Errorf("meshbollard: create temp: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: create temp: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mblxReport{}, fmt.Errorf("meshbollard: write glb: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: write glb: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mblxReport{}, fmt.Errorf("meshbollard: close temp: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: close temp: %w", err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mblxReport{}, fmt.Errorf("meshbollard: rename: %w", err)
+		return mblxReport{}, fmt.Errorf("gen mesh bollard: rename: %w", err)
 	}
 
 	rep.Output = outPath

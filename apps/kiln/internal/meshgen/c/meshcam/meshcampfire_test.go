@@ -31,7 +31,7 @@ func TestMeshCampfireCLIAllStylesJSON(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcampfire -style %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh campfire -style %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcmpResult
@@ -70,7 +70,7 @@ func TestMeshCampfireCLIUnlitAndTextOutput(t *testing.T) {
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshcampfire exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh campfire exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=brazier") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Errorf("unexpected text output: %s", stdout.String())

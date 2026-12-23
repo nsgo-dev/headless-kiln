@@ -58,10 +58,10 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgradient takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex gradient takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texgradient requires -o <output.png>")
+			return clikit.Usagef("gen tex gradient requires -o <output.png>")
 		}
 		gradType, err := mediatexheight2normal.ParseTexGradientType(typeStr)
 		if err != nil {

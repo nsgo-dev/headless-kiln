@@ -130,11 +130,11 @@ func mswdNormalizeOptions(opts MeshSwordOptions) (mswdNormalizedOpts, error) {
 	}
 	spec, ok := mswdLookupStyle(style)
 	if !ok {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: unsupported style %q (want broadsword, katana, greatsword, dagger, or scifi)", opts.Style)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: unsupported style %q (want broadsword, katana, greatsword, dagger, or scifi)", opts.Style)
 	}
 
 	if !mswdIsFinite(opts.Length) || opts.Length < 0 {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: length must be finite and >= 0, got %v", opts.Length)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: length must be finite and >= 0, got %v", opts.Length)
 	}
 	length := opts.Length
 	if length == 0 {
@@ -142,7 +142,7 @@ func mswdNormalizeOptions(opts MeshSwordOptions) (mswdNormalizedOpts, error) {
 	}
 
 	if !mswdIsFinite(opts.BladeWidth) || opts.BladeWidth < 0 {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: blade-width must be finite and >= 0, got %v", opts.BladeWidth)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: blade-width must be finite and >= 0, got %v", opts.BladeWidth)
 	}
 	bladeWidth := opts.BladeWidth
 	if bladeWidth == 0 {
@@ -159,7 +159,7 @@ func mswdNormalizeOptions(opts MeshSwordOptions) (mswdNormalizedOpts, error) {
 	}
 	bladeColor, err := mswdParseHexRGBLinear(bladeHex)
 	if err != nil {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: blade-color: %w", err)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: blade-color: %w", err)
 	}
 
 	guardHex := strings.TrimSpace(opts.GuardColor)
@@ -168,7 +168,7 @@ func mswdNormalizeOptions(opts MeshSwordOptions) (mswdNormalizedOpts, error) {
 	}
 	guardColor, err := mswdParseHexRGBLinear(guardHex)
 	if err != nil {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: guard-color: %w", err)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: guard-color: %w", err)
 	}
 
 	gripHex := strings.TrimSpace(opts.GripColor)
@@ -177,7 +177,7 @@ func mswdNormalizeOptions(opts MeshSwordOptions) (mswdNormalizedOpts, error) {
 	}
 	gripColor, err := mswdParseHexRGBLinear(gripHex)
 	if err != nil {
-		return mswdNormalizedOpts{}, fmt.Errorf("meshsword: grip-color: %w", err)
+		return mswdNormalizedOpts{}, fmt.Errorf("gen mesh sword: grip-color: %w", err)
 	}
 
 	return mswdNormalizedOpts{
@@ -320,7 +320,7 @@ func BuildMeshSword(opts MeshSwordOptions) (*scenemodel.Built, MeshSwordReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sword")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSwordReport{}, fmt.Errorf("meshsword: build scene graph: %w", err)
+		return nil, MeshSwordReport{}, fmt.Errorf("gen mesh sword: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -350,7 +350,7 @@ func BuildMeshSword(opts MeshSwordOptions) (*scenemodel.Built, MeshSwordReport, 
 // WriteMeshSwordGLB generates a procedural melee weapon and writes it atomically to outPath.
 func WriteMeshSwordGLB(outPath string, opts MeshSwordOptions) (MeshSwordReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSwordReport{}, errors.New("meshsword: output path is required")
+		return MeshSwordReport{}, errors.New("gen mesh sword: output path is required")
 	}
 
 	built, rep, err := BuildMeshSword(opts)
@@ -360,14 +360,14 @@ func WriteMeshSwordGLB(outPath string, opts MeshSwordOptions) (MeshSwordReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSwordReport{}, fmt.Errorf("meshsword: export glb: %w", err)
+		return MeshSwordReport{}, fmt.Errorf("gen mesh sword: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSwordReport{}, fmt.Errorf("meshsword: mkdir: %w", err)
+		return MeshSwordReport{}, fmt.Errorf("gen mesh sword: mkdir: %w", err)
 	}
 	if err := mswdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSwordReport{}, fmt.Errorf("meshsword: write %s: %w", outPath, err)
+		return MeshSwordReport{}, fmt.Errorf("gen mesh sword: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -96,11 +96,11 @@ func mjnksDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshjunkship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh junkship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshjunkship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh junkship needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -172,19 +172,19 @@ func mjnksNormalizeOptions(opts mjnksOptions) (mjnksNormalizedOpts, error) {
 		style = mjnksDefaultStyle
 	}
 	if !mjnksValidStyle(style) {
-		return mjnksNormalizedOpts{}, fmt.Errorf("meshjunkship: unsupported style %q", opts.Style)
+		return mjnksNormalizedOpts{}, fmt.Errorf("gen mesh junkship: unsupported style %q", opts.Style)
 	}
 	if !mjnksIsFinite(opts.Width) || opts.Width <= 0 {
-		return mjnksNormalizedOpts{}, fmt.Errorf("meshjunkship: width must be finite and > 0, got %v", opts.Width)
+		return mjnksNormalizedOpts{}, fmt.Errorf("gen mesh junkship: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mjnksIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mjnksNormalizedOpts{}, fmt.Errorf("meshjunkship: depth must be finite and > 0, got %v", opts.Depth)
+		return mjnksNormalizedOpts{}, fmt.Errorf("gen mesh junkship: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mjnksIsFinite(opts.Height) || opts.Height <= 0 {
-		return mjnksNormalizedOpts{}, fmt.Errorf("meshjunkship: height must be finite and > 0, got %v", opts.Height)
+		return mjnksNormalizedOpts{}, fmt.Errorf("gen mesh junkship: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mjnksIsFinite(opts.Sail) || opts.Sail < 0 || opts.Sail > 1 {
-		return mjnksNormalizedOpts{}, fmt.Errorf("meshjunkship: sail must be finite and in [0.0, 1.0], got %v", opts.Sail)
+		return mjnksNormalizedOpts{}, fmt.Errorf("gen mesh junkship: sail must be finite and in [0.0, 1.0], got %v", opts.Sail)
 	}
 	return mjnksNormalizedOpts{
 		style:  style,
@@ -604,7 +604,7 @@ func mjnksBuildJunkShip(opts mjnksOptions) (*scenemodel.Built, mjnksReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("junkship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mjnksReport{}, fmt.Errorf("meshjunkship: build scene graph: %w", err)
+		return nil, mjnksReport{}, fmt.Errorf("gen mesh junkship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -673,7 +673,7 @@ func mjnksBuildJunkShip(opts mjnksOptions) (*scenemodel.Built, mjnksReport, erro
 
 func mjnksWriteGLB(outPath string, opts mjnksOptions) (mjnksReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mjnksReport{}, errors.New("meshjunkship: output path is required")
+		return mjnksReport{}, errors.New("gen mesh junkship: output path is required")
 	}
 	built, rep, err := mjnksBuildJunkShip(opts)
 	if err != nil {
@@ -681,13 +681,13 @@ func mjnksWriteGLB(outPath string, opts mjnksOptions) (mjnksReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mjnksReport{}, fmt.Errorf("meshjunkship: export glb: %w", err)
+		return mjnksReport{}, fmt.Errorf("gen mesh junkship: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mjnksReport{}, fmt.Errorf("meshjunkship: mkdir: %w", err)
+		return mjnksReport{}, fmt.Errorf("gen mesh junkship: mkdir: %w", err)
 	}
 	if err := mjnksWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mjnksReport{}, fmt.Errorf("meshjunkship: write %s: %w", outPath, err)
+		return mjnksReport{}, fmt.Errorf("gen mesh junkship: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

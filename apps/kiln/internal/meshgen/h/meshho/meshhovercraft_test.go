@@ -35,7 +35,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMilitary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhovercraft military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hovercraft military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhvcResult
@@ -72,7 +72,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 		"-preset", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhovercraft scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hovercraft scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "fans=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

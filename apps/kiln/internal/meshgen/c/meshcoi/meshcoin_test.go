@@ -28,7 +28,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCred,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcoin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh coin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcinResult
@@ -64,7 +64,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 		"-seed", "99",
 		"-o", outPile,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcoin pile exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh coin pile exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPile) ||
 		!strings.Contains(stdout.String(), "style=pile") ||

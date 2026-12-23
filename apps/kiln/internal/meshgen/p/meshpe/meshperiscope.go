@@ -76,7 +76,7 @@ func mprscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mprscDefaultPreset, "periscope `preset`: submarine, mast, trench, tank, steampunk, or scifi")
 	fs.Float64Var(&scale, "scale", mprscDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&height, "height", 0, "override mast or column `height` in meters (0 uses preset default)")
@@ -87,11 +87,11 @@ func mprscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshperiscope takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh periscope takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshperiscope needs -out <output.glb>")
+			return clikit.Usagef("gen mesh periscope needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -393,17 +393,17 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 		preset = mprscDefaultPreset
 	}
 	if !mprscValidPreset(preset) {
-		return nil, mprscReport{}, fmt.Errorf("meshperiscope: invalid preset %q", preset)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: invalid preset %q", preset)
 	}
 
 	scale := opts.Scale
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mprscReport{}, fmt.Errorf("meshperiscope: scale must be > 0, got %v", scale)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: scale must be > 0, got %v", scale)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return nil, mprscReport{}, fmt.Errorf("meshperiscope: height must be >= 0, got %v", height)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: height must be >= 0, got %v", height)
 	}
 	if height == 0 {
 		height = mprscDefaultHeightForPreset(preset)
@@ -414,7 +414,7 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 		finish = mprscDefaultFinishForPreset(preset)
 	}
 	if !mprscValidFinish(finish) {
-		return nil, mprscReport{}, fmt.Errorf("meshperiscope: invalid finish %q", finish)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: invalid finish %q", finish)
 	}
 
 	mats := mprscNewMatSet()
@@ -581,7 +581,7 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("periscope")
 	if err := root.AddChild(node); err != nil {
-		return nil, mprscReport{}, fmt.Errorf("meshperiscope: build scene graph: %w", err)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -649,7 +649,7 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 
 func mprscWriteGLB(outPath string, opts mprscOptions) (mprscReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprscReport{}, errors.New("meshperiscope: output path is required")
+		return mprscReport{}, errors.New("gen mesh periscope: output path is required")
 	}
 
 	built, rep, err := mprscBuild(opts)
@@ -659,14 +659,14 @@ func mprscWriteGLB(outPath string, opts mprscOptions) (mprscReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprscReport{}, fmt.Errorf("meshperiscope: export glb: %w", err)
+		return mprscReport{}, fmt.Errorf("gen mesh periscope: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprscReport{}, fmt.Errorf("meshperiscope: mkdir: %w", err)
+		return mprscReport{}, fmt.Errorf("gen mesh periscope: mkdir: %w", err)
 	}
 	if err := mprscWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprscReport{}, fmt.Errorf("meshperiscope: write %s: %w", outPath, err)
+		return mprscReport{}, fmt.Errorf("gen mesh periscope: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

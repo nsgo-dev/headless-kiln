@@ -200,7 +200,7 @@ func TestMeshStoneArchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstonearch gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stonearch gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msarResult
@@ -233,7 +233,7 @@ func TestMeshStoneArchCLIOperations(t *testing.T) {
 		"-style", "canyon",
 		"-o", outCanyon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstonearch canyon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stonearch canyon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCanyon) ||
 		!strings.Contains(stdout.String(), "style=canyon") {

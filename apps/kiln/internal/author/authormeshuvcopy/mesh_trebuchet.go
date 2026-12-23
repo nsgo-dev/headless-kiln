@@ -126,26 +126,26 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	switch preset {
 	case "counterweight", "warwolf", "traction", "rampart", "arcane":
 	default:
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: unsupported preset %q (want counterweight, warwolf, traction, rampart, or arcane)", opts.Preset)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: unsupported preset %q (want counterweight, warwolf, traction, rampart, or arcane)", opts.Preset)
 	}
 
 	if !mtrebIsFinite(opts.Length) || opts.Length < mtrebMinLength || opts.Length > mtrebMaxLength {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: length must be in [%v, %v], got %v", mtrebMinLength, mtrebMaxLength, opts.Length)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: length must be in [%v, %v], got %v", mtrebMinLength, mtrebMaxLength, opts.Length)
 	}
 	if !mtrebIsFinite(opts.Width) || opts.Width < mtrebMinWidth || opts.Width > mtrebMaxWidth {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: width must be in [%v, %v], got %v", mtrebMinWidth, mtrebMaxWidth, opts.Width)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: width must be in [%v, %v], got %v", mtrebMinWidth, mtrebMaxWidth, opts.Width)
 	}
 	if !mtrebIsFinite(opts.Height) || opts.Height < mtrebMinHeight || opts.Height > mtrebMaxHeight {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: height must be in [%v, %v], got %v", mtrebMinHeight, mtrebMaxHeight, opts.Height)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: height must be in [%v, %v], got %v", mtrebMinHeight, mtrebMaxHeight, opts.Height)
 	}
 	if !mtrebIsFinite(opts.ArmAngle) || opts.ArmAngle < mtrebMinArmAngle || opts.ArmAngle > mtrebMaxArmAngle {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: arm-angle must be in [%v, %v], got %v", mtrebMinArmAngle, mtrebMaxArmAngle, opts.ArmAngle)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: arm-angle must be in [%v, %v], got %v", mtrebMinArmAngle, mtrebMaxArmAngle, opts.ArmAngle)
 	}
 	if !mtrebIsFinite(opts.WheelRadius) || opts.WheelRadius < mtrebMinWheelRadius || opts.WheelRadius > mtrebMaxWheelRadius {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: wheel-radius must be in [%v, %v], got %v", mtrebMinWheelRadius, mtrebMaxWheelRadius, opts.WheelRadius)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: wheel-radius must be in [%v, %v], got %v", mtrebMinWheelRadius, mtrebMaxWheelRadius, opts.WheelRadius)
 	}
 	if opts.Segments < mtrebMinSegments || opts.Segments > mtrebMaxSegments {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: segments must be in [%d, %d], got %d", mtrebMinSegments, mtrebMaxSegments, opts.Segments)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: segments must be in [%d, %d], got %d", mtrebMinSegments, mtrebMaxSegments, opts.Segments)
 	}
 
 	defWood, defIron, defStone, defRope := mtrebPresetDefaultColors(preset)
@@ -156,7 +156,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	woodColor, err := mtrebParseHexRGBLinear(rawWood)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: wood-color: %w", err)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: wood-color: %w", err)
 	}
 
 	rawIron := strings.TrimSpace(opts.IronColor)
@@ -165,7 +165,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	ironColor, err := mtrebParseHexRGBLinear(rawIron)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: iron-color: %w", err)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: iron-color: %w", err)
 	}
 
 	rawStone := strings.TrimSpace(opts.StoneColor)
@@ -174,7 +174,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	stoneColor, err := mtrebParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: stone-color: %w", err)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: stone-color: %w", err)
 	}
 
 	rawRope := strings.TrimSpace(opts.RopeColor)
@@ -183,7 +183,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	ropeColor, err := mtrebParseHexRGBLinear(rawRope)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("meshtrebuchet: rope-color: %w", err)
+		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: rope-color: %w", err)
 	}
 
 	return mtrebNormalizedOpts{
@@ -323,7 +323,7 @@ func BuildMeshTrebuchet(opts MeshTrebuchetOptions) (*scenemodel.Built, MeshTrebu
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trebuchet")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTrebuchetReport{}, fmt.Errorf("meshtrebuchet: build scene graph: %w", err)
+		return nil, MeshTrebuchetReport{}, fmt.Errorf("gen mesh trebuchet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -393,7 +393,7 @@ func BuildMeshTrebuchet(opts MeshTrebuchetOptions) (*scenemodel.Built, MeshTrebu
 // WriteMeshTrebuchetGLB generates a procedural trebuchet siege engine and writes it atomically to outPath.
 func WriteMeshTrebuchetGLB(outPath string, opts MeshTrebuchetOptions) (MeshTrebuchetReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTrebuchetReport{}, errors.New("meshtrebuchet: output path is required")
+		return MeshTrebuchetReport{}, errors.New("gen mesh trebuchet: output path is required")
 	}
 
 	built, rep, err := BuildMeshTrebuchet(opts)
@@ -403,14 +403,14 @@ func WriteMeshTrebuchetGLB(outPath string, opts MeshTrebuchetOptions) (MeshTrebu
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTrebuchetReport{}, fmt.Errorf("meshtrebuchet: export glb: %w", err)
+		return MeshTrebuchetReport{}, fmt.Errorf("gen mesh trebuchet: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTrebuchetReport{}, fmt.Errorf("meshtrebuchet: mkdir: %w", err)
+		return MeshTrebuchetReport{}, fmt.Errorf("gen mesh trebuchet: mkdir: %w", err)
 	}
 	if err := mtrebWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTrebuchetReport{}, fmt.Errorf("meshtrebuchet: write %s: %w", outPath, err)
+		return MeshTrebuchetReport{}, fmt.Errorf("gen mesh trebuchet: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

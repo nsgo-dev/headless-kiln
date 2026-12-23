@@ -10,7 +10,7 @@ order: 48
 ## 拼贴一张贴图
 
 ```sh
-kiln texsynth -in rocks.png -out rocks_tile.png -width 1024 -height 1024 \
+kiln texsynth -in rocks.png -o rocks_tile.png -width 1024 -height 1024 \
   -companion normal=rocks_normal.png -companion roughness=rocks_rough.png
 ```
 

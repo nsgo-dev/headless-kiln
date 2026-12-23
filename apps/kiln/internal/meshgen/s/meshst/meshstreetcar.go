@@ -165,7 +165,7 @@ func mstrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mstrcDefaultPreset, "streetcar `preset`: vintage, euro, modern, doubledecker, cyber, or wrecked")
 	fs.Float64Var(&scale, "scale", mstrcDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&pantograph, "pantograph", true, "include roof overhead pantograph or trolley pole")
@@ -177,14 +177,14 @@ func mstrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstreetcar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh streetcar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstreetcar needs -out <output.glb>")
+			return clikit.Usagef("gen mesh streetcar needs -o <output.glb>")
 		}
 		if strings.ToLower(filepath.Ext(outPath)) != ".glb" {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -401,7 +401,7 @@ func mstrcBuildBuilt(opts mstrcOptions) (*scenemodel.Built, mstrcReport, error) 
 	case "wrecked":
 		mstrcBuildWrecked(b, opts, railTopY)
 	default:
-		return nil, mstrcReport{}, fmt.Errorf("meshstreetcar: unknown preset %q", opts.Preset)
+		return nil, mstrcReport{}, fmt.Errorf("gen mesh streetcar: unknown preset %q", opts.Preset)
 	}
 
 	// Ground all vertices cleanly on Y = 0 and apply uniform scale.
@@ -414,7 +414,7 @@ func mstrcBuildBuilt(opts mstrcOptions) (*scenemodel.Built, mstrcReport, error) 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mstrcReport{}, errors.New("meshstreetcar: generated empty mesh")
+		return nil, mstrcReport{}, errors.New("gen mesh streetcar: generated empty mesh")
 	}
 
 	s := float32(opts.Scale)
@@ -515,7 +515,7 @@ func mstrcBuildBuilt(opts mstrcOptions) (*scenemodel.Built, mstrcReport, error) 
 	objName := "streetcar_" + opts.Preset
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mstrcReport{}, fmt.Errorf("meshstreetcar: build scene graph: %w", err)
+		return nil, mstrcReport{}, fmt.Errorf("gen mesh streetcar: build scene graph: %w", err)
 	}
 
 	var (
@@ -591,13 +591,13 @@ func mstrcWriteGLB(outPath string, opts mstrcOptions) (mstrcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstrcReport{}, fmt.Errorf("meshstreetcar: export GLB: %w", err)
+		return mstrcReport{}, fmt.Errorf("gen mesh streetcar: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstrcReport{}, fmt.Errorf("meshstreetcar: create output directory: %w", err)
+		return mstrcReport{}, fmt.Errorf("gen mesh streetcar: create output directory: %w", err)
 	}
 	if err := mstrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstrcReport{}, fmt.Errorf("meshstreetcar: write %s: %w", outPath, err)
+		return mstrcReport{}, fmt.Errorf("gen mesh streetcar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

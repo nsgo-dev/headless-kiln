@@ -98,11 +98,11 @@ func msthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstonehenge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stonehenge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstonehenge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stonehenge needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -172,19 +172,19 @@ type msthBuilders struct {
 
 func msthBuild(opts msthOptions) (*scenemodel.Built, msthReport, error) {
 	if !msthValidStyle(opts.Style) {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: invalid style %q", opts.Style)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: invalid width %v", opts.Width)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: invalid depth %v", opts.Depth)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: invalid height %v", opts.Height)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: invalid height %v", opts.Height)
 	}
 	if math.IsNaN(opts.Ruined) || math.IsInf(opts.Ruined, 0) || opts.Ruined < 0 || opts.Ruined > 1 {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: invalid ruined %v", opts.Ruined)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: invalid ruined %v", opts.Ruined)
 	}
 
 	b := &msthBuilders{
@@ -327,7 +327,7 @@ func msthBuild(opts msthOptions) (*scenemodel.Built, msthReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stonehenge")
 	if err := root.AddChild(node); err != nil {
-		return nil, msthReport{}, fmt.Errorf("meshstonehenge: build scene graph: %w", err)
+		return nil, msthReport{}, fmt.Errorf("gen mesh stonehenge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -395,7 +395,7 @@ func msthBuild(opts msthOptions) (*scenemodel.Built, msthReport, error) {
 
 func msthWriteGLB(outPath string, opts msthOptions) (msthReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msthReport{}, errors.New("meshstonehenge: output path is required")
+		return msthReport{}, errors.New("gen mesh stonehenge: output path is required")
 	}
 
 	built, rep, err := msthBuild(opts)
@@ -405,14 +405,14 @@ func msthWriteGLB(outPath string, opts msthOptions) (msthReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msthReport{}, fmt.Errorf("meshstonehenge: export glb: %w", err)
+		return msthReport{}, fmt.Errorf("gen mesh stonehenge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msthReport{}, fmt.Errorf("meshstonehenge: mkdir: %w", err)
+		return msthReport{}, fmt.Errorf("gen mesh stonehenge: mkdir: %w", err)
 	}
 	if err := msthWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msthReport{}, fmt.Errorf("meshstonehenge: write %s: %w", outPath, err)
+		return msthReport{}, fmt.Errorf("gen mesh stonehenge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

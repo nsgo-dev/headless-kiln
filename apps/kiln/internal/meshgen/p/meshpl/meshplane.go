@@ -46,11 +46,11 @@ func mplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh plane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh plane needs -o <output.glb>")
 		}
 		if math.IsNaN(wingspan) || math.IsInf(wingspan, 0) || wingspan < 0 {
 			return clikit.Usagef("-wingspan must be finite and >= 0, got %v", wingspan)

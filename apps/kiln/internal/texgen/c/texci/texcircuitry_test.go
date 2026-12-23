@@ -33,7 +33,7 @@ func TestTexCircuitryCLIOperations(t *testing.T) {
 		"-out-metallic", outMetallic,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcircuitry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex circuitry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrcyResult
@@ -77,7 +77,7 @@ func TestTexCircuitryCLIOperations(t *testing.T) {
 		"-trace-color", "#33FF99",
 		"-pad-color", "#AAFFDD",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcircuitry text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex circuitry text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAlien) || !strings.Contains(stdout.String(), "style=alien") || !strings.Contains(stdout.String(), "mode=emissive") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

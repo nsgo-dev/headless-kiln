@@ -84,7 +84,7 @@ func mbtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbtpDefaultPreset, "beer tap `preset`: tbar, bridge, kegerator, cask, tavern, or cyber")
 	fs.Float64Var(&scale, "scale", mbtpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&taps, "taps", mbtpDefaultTaps, "number of draft `faucets` (2..6)")
@@ -96,11 +96,11 @@ func mbtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbeertap takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh beertap takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbeertap needs -out <output.glb>")
+			return clikit.Usagef("gen mesh beertap needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -199,23 +199,23 @@ func mbtpNormalizeOptions(opts mbtpOptions) (mbtpNormalizedOpts, error) {
 		preset = mbtpDefaultPreset
 	}
 	if !mbtpValidPreset(preset) {
-		return mbtpNormalizedOpts{}, fmt.Errorf("meshbeertap: invalid preset %q", opts.Preset)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: invalid preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return mbtpNormalizedOpts{}, fmt.Errorf("meshbeertap: scale must be finite and > 0, got %v", opts.Scale)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Taps < mbtpMinTaps || opts.Taps > mbtpMaxTaps {
-		return mbtpNormalizedOpts{}, fmt.Errorf("meshbeertap: taps must be in [%d, %d], got %d", mbtpMinTaps, mbtpMaxTaps, opts.Taps)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: taps must be in [%d, %d], got %d", mbtpMinTaps, mbtpMaxTaps, opts.Taps)
 	}
 	if opts.Pints < mbtpMinPints || opts.Pints > mbtpMaxPints {
-		return mbtpNormalizedOpts{}, fmt.Errorf("meshbeertap: pints must be in [%d, %d], got %d", mbtpMinPints, mbtpMaxPints, opts.Pints)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: pints must be in [%d, %d], got %d", mbtpMinPints, mbtpMaxPints, opts.Pints)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mbtpDefaultFinishForPreset(preset)
 	}
 	if !mbtpValidFinish(finish) {
-		return mbtpNormalizedOpts{}, fmt.Errorf("meshbeertap: invalid finish %q", opts.Finish)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: invalid finish %q", opts.Finish)
 	}
 	return mbtpNormalizedOpts{
 		preset: preset,
@@ -327,7 +327,7 @@ func mbtpBuild(opts mbtpOptions) (*scenemodel.Built, mbtpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbtpReport{}, fmt.Errorf("meshbeertap: build scene graph: %w", err)
+		return nil, mbtpReport{}, fmt.Errorf("gen mesh beertap: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -397,7 +397,7 @@ func mbtpBuild(opts mbtpOptions) (*scenemodel.Built, mbtpReport, error) {
 
 func mbtpWriteGLB(outPath string, opts mbtpOptions) (mbtpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbtpReport{}, errors.New("meshbeertap: output path is required")
+		return mbtpReport{}, errors.New("gen mesh beertap: output path is required")
 	}
 	built, rep, err := mbtpBuild(opts)
 	if err != nil {
@@ -405,13 +405,13 @@ func mbtpWriteGLB(outPath string, opts mbtpOptions) (mbtpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbtpReport{}, fmt.Errorf("meshbeertap: export glb: %w", err)
+		return mbtpReport{}, fmt.Errorf("gen mesh beertap: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbtpReport{}, fmt.Errorf("meshbeertap: mkdir: %w", err)
+		return mbtpReport{}, fmt.Errorf("gen mesh beertap: mkdir: %w", err)
 	}
 	if err := mbtpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbtpReport{}, fmt.Errorf("meshbeertap: write %s: %w", outPath, err)
+		return mbtpReport{}, fmt.Errorf("gen mesh beertap: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

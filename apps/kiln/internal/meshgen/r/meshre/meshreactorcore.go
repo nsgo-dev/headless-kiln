@@ -166,7 +166,7 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mrctcDefaultStyle, "reactor core `style`: warp, tokamak, or fission")
 	fs.Float64Var(&diameter, "diameter", 0, "overall reactor `diameter` in meters (0 = style default; otherwise in [2.0, 24.0])")
 	fs.Float64Var(&height, "height", 0, "overall reactor `height` in meters (0 = style default; otherwise in [2.5, 32.0])")
@@ -180,11 +180,11 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshreactorcore takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh reactorcore takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshreactorcore needs -out <output.glb>")
+			return clikit.Usagef("gen mesh reactorcore needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1630,7 +1630,7 @@ func mrctcBuildScene(opts mrctcOptions) (*scenemodel.Built, mrctcReport, error) 
 	case mrctcStyleFission:
 		mrctcBuildFission(b, opts, rng)
 	default:
-		return nil, mrctcReport{}, fmt.Errorf("meshreactorcore: unknown style %q", opts.Style)
+		return nil, mrctcReport{}, fmt.Errorf("gen mesh reactorcore: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1707,7 +1707,7 @@ func mrctcBuildScene(opts mrctcOptions) (*scenemodel.Built, mrctcReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("reactor_core")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrctcReport{}, fmt.Errorf("meshreactorcore: build scene graph: %w", err)
+		return nil, mrctcReport{}, fmt.Errorf("gen mesh reactorcore: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1779,7 +1779,7 @@ func mrctcBuildScene(opts mrctcOptions) (*scenemodel.Built, mrctcReport, error) 
 
 func mrctcWriteGLB(outPath string, opts mrctcOptions) (mrctcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrctcReport{}, errors.New("meshreactorcore: output path is required")
+		return mrctcReport{}, errors.New("gen mesh reactorcore: output path is required")
 	}
 	built, rep, err := mrctcBuildScene(opts)
 	if err != nil {
@@ -1787,13 +1787,13 @@ func mrctcWriteGLB(outPath string, opts mrctcOptions) (mrctcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrctcReport{}, fmt.Errorf("meshreactorcore: export glb: %w", err)
+		return mrctcReport{}, fmt.Errorf("gen mesh reactorcore: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrctcReport{}, fmt.Errorf("meshreactorcore: mkdir: %w", err)
+		return mrctcReport{}, fmt.Errorf("gen mesh reactorcore: mkdir: %w", err)
 	}
 	if err := mrctcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrctcReport{}, fmt.Errorf("meshreactorcore: write %s: %w", outPath, err)
+		return mrctcReport{}, fmt.Errorf("gen mesh reactorcore: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

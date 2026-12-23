@@ -28,10 +28,10 @@ func TestMeshOvenAllPresets(t *testing.T) {
 				"-open=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshoven %s exit %d: stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh oven %s exit %d: stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
 			}
 
 			var doc movnResult
@@ -82,7 +82,7 @@ func TestMeshOvenFlagsColorsAndScale(t *testing.T) {
 			"-lit=false",
 			"-cookware=false",
 			"-open=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("color %s exit %d: stderr=%s", c, code, stderr.String())
@@ -185,11 +185,11 @@ func TestMeshOvenCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "oven"},
-		{"gen", "mesh", "oven", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "oven", "-preset", "microwave", "-out", outPath},
-		{"gen", "mesh", "oven", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "oven", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "oven", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "oven", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "oven", "-preset", "microwave", "-o", outPath},
+		{"gen", "mesh", "oven", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "oven", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "oven", "-color", "purple", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

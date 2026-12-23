@@ -77,7 +77,7 @@ func mgrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgrnDefaultPreset, "grenade `preset`: pineapple, frag, smoke, flashbang, stick, or scifi")
 	fs.Float64Var(&scale, "scale", mgrnDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&count, "count", mgrnDefaultCount, "number of grenades arranged in a cluster or tray (1..6)")
@@ -89,11 +89,11 @@ func mgrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrenade takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grenade takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrenade needs -out <output.glb>")
+			return clikit.Usagef("gen mesh grenade needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -296,13 +296,13 @@ func mgrnPresetFootprint(preset string) (radius, height float64) {
 
 func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 	if !mgrnValidPreset(opts.Preset) {
-		return nil, mgrnReport{}, fmt.Errorf("meshgrenade: invalid preset %q", opts.Preset)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid preset %q", opts.Preset)
 	}
 	if !mgrnIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return nil, mgrnReport{}, fmt.Errorf("meshgrenade: invalid scale %v", opts.Scale)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid scale %v", opts.Scale)
 	}
 	if opts.Count < mgrnMinCount || opts.Count > mgrnMaxCount {
-		return nil, mgrnReport{}, fmt.Errorf("meshgrenade: count must be in [%d, %d], got %d", mgrnMinCount, mgrnMaxCount, opts.Count)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: count must be in [%d, %d], got %d", mgrnMinCount, mgrnMaxCount, opts.Count)
 	}
 
 	finish := opts.Finish
@@ -310,7 +310,7 @@ func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 		finish = mgrnDefaultFinishForPreset(opts.Preset)
 	}
 	if !mgrnValidFinish(finish) {
-		return nil, mgrnReport{}, fmt.Errorf("meshgrenade: invalid finish %q", finish)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid finish %q", finish)
 	}
 
 	rng := mgrnNewRNG(opts.Seed)
@@ -498,7 +498,7 @@ func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("grenade")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrnReport{}, fmt.Errorf("meshgrenade: build scene graph: %w", err)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -566,7 +566,7 @@ func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 
 func mgrnWriteGLB(outPath string, opts mgrnOptions) (mgrnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrnReport{}, errors.New("meshgrenade: output path is required")
+		return mgrnReport{}, errors.New("gen mesh grenade: output path is required")
 	}
 	built, rep, err := mgrnBuild(opts)
 	if err != nil {
@@ -574,13 +574,13 @@ func mgrnWriteGLB(outPath string, opts mgrnOptions) (mgrnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrnReport{}, fmt.Errorf("meshgrenade: export glb: %w", err)
+		return mgrnReport{}, fmt.Errorf("gen mesh grenade: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrnReport{}, fmt.Errorf("meshgrenade: mkdir: %w", err)
+		return mgrnReport{}, fmt.Errorf("gen mesh grenade: mkdir: %w", err)
 	}
 	if err := mgrnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrnReport{}, fmt.Errorf("meshgrenade: write %s: %w", outPath, err)
+		return mgrnReport{}, fmt.Errorf("gen mesh grenade: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

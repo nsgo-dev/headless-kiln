@@ -190,7 +190,7 @@ func TestMeshRuinedWallCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outConcrete,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshruinedwall concrete exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ruinedwall concrete exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrwlResult
@@ -223,7 +223,7 @@ func TestMeshRuinedWallCLIOperations(t *testing.T) {
 		"-style", "temple",
 		"-o", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshruinedwall temple exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ruinedwall temple exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTemple) ||
 		!strings.Contains(stdout.String(), "style=temple") {

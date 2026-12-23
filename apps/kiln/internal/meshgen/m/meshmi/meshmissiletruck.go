@@ -120,11 +120,11 @@ func mmstkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmissiletruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh missiletruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmissiletruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh missiletruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1365,7 +1365,7 @@ func mmstkBuild(opts mmstkOptions) (*scenemodel.Built, mmstkReport, error) {
 	case "scifi":
 		mmstkBuildSciFi(buckets, rng, opts)
 	default:
-		return nil, mmstkReport{}, fmt.Errorf("meshmissiletruck: unsupported style %q", opts.Style)
+		return nil, mmstkReport{}, fmt.Errorf("gen mesh missiletruck: unsupported style %q", opts.Style)
 	}
 
 	bMin, bMax := mmstkScaleAndGround(buckets, opts.Width, opts.Depth, opts.Height)
@@ -1416,7 +1416,7 @@ func mmstkBuild(opts mmstkOptions) (*scenemodel.Built, mmstkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("missiletruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmstkReport{}, fmt.Errorf("meshmissiletruck: build scene graph: %w", err)
+		return nil, mmstkReport{}, fmt.Errorf("gen mesh missiletruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1452,7 +1452,7 @@ func mmstkBuild(opts mmstkOptions) (*scenemodel.Built, mmstkReport, error) {
 
 func mmstkWriteGLB(outPath string, opts mmstkOptions) (mmstkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmstkReport{}, errors.New("meshmissiletruck: output path is required")
+		return mmstkReport{}, errors.New("gen mesh missiletruck: output path is required")
 	}
 	built, rep, err := mmstkBuild(opts)
 	if err != nil {
@@ -1460,13 +1460,13 @@ func mmstkWriteGLB(outPath string, opts mmstkOptions) (mmstkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmstkReport{}, fmt.Errorf("meshmissiletruck: export glb: %w", err)
+		return mmstkReport{}, fmt.Errorf("gen mesh missiletruck: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmstkReport{}, fmt.Errorf("meshmissiletruck: mkdir: %w", err)
+		return mmstkReport{}, fmt.Errorf("gen mesh missiletruck: mkdir: %w", err)
 	}
 	if err := mmstkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmstkReport{}, fmt.Errorf("meshmissiletruck: write %s: %w", outPath, err)
+		return mmstkReport{}, fmt.Errorf("gen mesh missiletruck: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

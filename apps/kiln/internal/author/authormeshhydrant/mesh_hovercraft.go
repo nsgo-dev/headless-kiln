@@ -192,14 +192,14 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	switch preset {
 	case "military", "rescue", "swamp", "ferry", "scifi":
 	default:
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: unsupported preset %q (want military, rescue, swamp, ferry, or scifi)", opts.Preset)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: unsupported preset %q (want military, rescue, swamp, ferry, or scifi)", opts.Preset)
 	}
 
 	def := mhvcDefaultsForPreset(preset)
 
 	length := opts.Length
 	if !mhvcIsFinite(length) || length < 0 {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: length must be finite and >= 0, got %v", opts.Length)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = def.length
@@ -207,7 +207,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 
 	width := opts.Width
 	if !mhvcIsFinite(width) || width < 0 {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: width must be finite and >= 0, got %v", opts.Width)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = def.width
@@ -215,7 +215,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 
 	height := opts.Height
 	if !mhvcIsFinite(height) || height < 0 {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: height must be finite and >= 0, got %v", opts.Height)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = def.height
@@ -223,13 +223,13 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 
 	skirtHeight := opts.SkirtHeight
 	if !mhvcIsFinite(skirtHeight) || skirtHeight < 0 {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: skirt-height must be finite and >= 0, got %v", opts.SkirtHeight)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: skirt-height must be finite and >= 0, got %v", opts.SkirtHeight)
 	}
 	if skirtHeight == 0 {
 		skirtHeight = def.skirtHeight * (height / def.height)
 	}
 	if skirtHeight >= height*0.65 {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: skirt-height (%v) must be less than 65%% of height (%v)", skirtHeight, height)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: skirt-height (%v) must be less than 65%% of height (%v)", skirtHeight, height)
 	}
 
 	fanCount := opts.FanCount
@@ -237,7 +237,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 		fanCount = def.fanCount
 	}
 	if fanCount < mhvcMinFanCount || fanCount > mhvcMaxFanCount {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: fan-count must be in [%d, %d], got %d", mhvcMinFanCount, mhvcMaxFanCount, fanCount)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: fan-count must be in [%d, %d], got %d", mhvcMinFanCount, mhvcMaxFanCount, fanCount)
 	}
 
 	segments := opts.Segments
@@ -245,7 +245,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 		segments = mhvcDefaultSegments
 	}
 	if segments < mhvcMinSegments || segments > mhvcMaxSegments {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: segments must be in [%d, %d], got %d", mhvcMinSegments, mhvcMaxSegments, segments)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: segments must be in [%d, %d], got %d", mhvcMinSegments, mhvcMaxSegments, segments)
 	}
 
 	hullHex := strings.TrimSpace(opts.HullColor)
@@ -254,7 +254,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	hullColor, err := mhvcParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: hull-color: %w", err)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: hull-color: %w", err)
 	}
 
 	skirtHex := strings.TrimSpace(opts.SkirtColor)
@@ -263,7 +263,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	skirtColor, err := mhvcParseHexRGBLinear(skirtHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: skirt-color: %w", err)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: skirt-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -272,7 +272,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	glassColor, err := mhvcParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: glass-color: %w", err)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: glass-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -281,7 +281,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	accentColor, err := mhvcParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("meshhovercraft: accent-color: %w", err)
+		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: accent-color: %w", err)
 	}
 
 	return mhvcNormalizedOpts{
@@ -477,7 +477,7 @@ func BuildMeshHovercraft(opts MeshHovercraftOptions) (*scenemodel.Built, MeshHov
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hovercraft")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHovercraftReport{}, fmt.Errorf("meshhovercraft: build scene graph: %w", err)
+		return nil, MeshHovercraftReport{}, fmt.Errorf("gen mesh hovercraft: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -551,7 +551,7 @@ func BuildMeshHovercraft(opts MeshHovercraftOptions) (*scenemodel.Built, MeshHov
 // WriteMeshHovercraftGLB generates a procedural hovercraft vehicle and writes it atomically to outPath.
 func WriteMeshHovercraftGLB(outPath string, opts MeshHovercraftOptions) (MeshHovercraftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHovercraftReport{}, errors.New("meshhovercraft: output path is required")
+		return MeshHovercraftReport{}, errors.New("gen mesh hovercraft: output path is required")
 	}
 
 	built, rep, err := BuildMeshHovercraft(opts)
@@ -561,14 +561,14 @@ func WriteMeshHovercraftGLB(outPath string, opts MeshHovercraftOptions) (MeshHov
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHovercraftReport{}, fmt.Errorf("meshhovercraft: export glb: %w", err)
+		return MeshHovercraftReport{}, fmt.Errorf("gen mesh hovercraft: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHovercraftReport{}, fmt.Errorf("meshhovercraft: mkdir: %w", err)
+		return MeshHovercraftReport{}, fmt.Errorf("gen mesh hovercraft: mkdir: %w", err)
 	}
 	if err := mhvcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHovercraftReport{}, fmt.Errorf("meshhovercraft: write %s: %w", outPath, err)
+		return MeshHovercraftReport{}, fmt.Errorf("gen mesh hovercraft: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

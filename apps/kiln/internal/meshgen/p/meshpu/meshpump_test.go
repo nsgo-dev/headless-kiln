@@ -166,9 +166,9 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 		"-color", "red",
 		"-seed", "11",
 		"-json",
-		"-out", outGas,
+		"-o", outGas,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpump gas exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pump gas exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpmpResult
@@ -203,9 +203,9 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 		"-hose=false",
 		"-gauges=false",
 		"-color", "rusted",
-		"-out", outJack,
+		"-o", outJack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpump pumpjack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pump pumpjack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outJack) ||
 		!strings.Contains(stdout.String(), "preset=pumpjack") ||
@@ -221,12 +221,12 @@ func TestMeshPumpCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "pump"},
-		{"gen", "mesh", "pump", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "pump", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "pump", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "pump", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "pump", "-scale", "100", "-out", outPath},
-		{"gen", "mesh", "pump", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "pump", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pump", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pump", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "pump", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "pump", "-scale", "100", "-o", outPath},
+		{"gen", "mesh", "pump", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -104,7 +104,7 @@ func mmslpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mmslpStyleSAM, "launcher `style`: sam, rocket, or vls")
 	fs.Float64Var(&width, "width", mmslpDefaultWidth, "overall launcher footprint `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mmslpDefaultDepth, "overall launcher footprint `depth` in meters (> 0)")
@@ -119,11 +119,11 @@ func mmslpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmissilepod takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh missilepod takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmissilepod needs -out <output.glb>")
+			return clikit.Usagef("gen mesh missilepod needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1215,7 +1215,7 @@ func mmslpBuild(opts mmslpOptions) (*scenemodel.Built, mmslpReport, error) {
 	case mmslpStyleVLS:
 		mmslpBuildVLS(&bs, opts, rng)
 	default:
-		return nil, mmslpReport{}, fmt.Errorf("meshmissilepod: unsupported style %q", opts.Style)
+		return nil, mmslpReport{}, fmt.Errorf("gen mesh missilepod: unsupported style %q", opts.Style)
 	}
 
 	// Compute canonical bounding box, scale accurately to requested (Width, Height, Depth), and ground at y=0.
@@ -1243,7 +1243,7 @@ func mmslpBuild(opts mmslpOptions) (*scenemodel.Built, mmslpReport, error) {
 	natH := cMax[1] - cMin[1]
 	natD := cMax[2] - cMin[2]
 	if natW < mmslpEps || natH < mmslpEps || natD < mmslpEps {
-		return nil, mmslpReport{}, fmt.Errorf("meshmissilepod: degenerate canonical bounds")
+		return nil, mmslpReport{}, fmt.Errorf("gen mesh missilepod: degenerate canonical bounds")
 	}
 
 	sx := opts.Width / natW
@@ -1414,13 +1414,13 @@ func mmslpWriteGLB(outPath string, opts mmslpOptions) (mmslpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmslpReport{}, fmt.Errorf("meshmissilepod: export glb: %w", err)
+		return mmslpReport{}, fmt.Errorf("gen mesh missilepod: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmslpReport{}, fmt.Errorf("meshmissilepod: mkdir: %w", err)
+		return mmslpReport{}, fmt.Errorf("gen mesh missilepod: mkdir: %w", err)
 	}
 	if err := mmslpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmslpReport{}, fmt.Errorf("meshmissilepod: write %s: %w", outPath, err)
+		return mmslpReport{}, fmt.Errorf("gen mesh missilepod: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

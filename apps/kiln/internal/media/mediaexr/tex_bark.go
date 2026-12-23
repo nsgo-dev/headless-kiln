@@ -56,7 +56,7 @@ func ParseTexBarkSpecies(raw string) (TexBarkSpecies, error) {
 	case TexBarkOak, TexBarkBirch, TexBarkPine, TexBarkRedwood, TexBarkCharred:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texbark species %q (want %s)", raw, strings.Join(ListTexBarkSpecies(), ", "))
+		return "", fmt.Errorf("unknown gen tex bark species %q (want %s)", raw, strings.Join(ListTexBarkSpecies(), ", "))
 	}
 }
 

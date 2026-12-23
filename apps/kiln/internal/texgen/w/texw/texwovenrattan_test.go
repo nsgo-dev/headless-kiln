@@ -105,7 +105,7 @@ func TestTexWovenRattanCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "wovenrattan",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -322,7 +322,7 @@ func TestTexWovenRattanOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "wovenrattan",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "wicker",
 		"-size", "32",
 		"-repeat", "2",
@@ -347,7 +347,7 @@ func TestTexWovenRattanOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "wovenrattan",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "tropical",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -369,15 +369,15 @@ func TestTexWovenRattanCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "wovenrattan", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "wovenrattan", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "wovenrattan", "-out", out, "-style", "metal", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "wovenrattan", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "wovenrattan", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "wovenrattan", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "wovenrattan", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "wovenrattan", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "wovenrattan", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "wovenrattan", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "wovenrattan", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "wovenrattan", "-o", out, "-style", "metal", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "wovenrattan", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "wovenrattan", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "wovenrattan", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "wovenrattan", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "wovenrattan", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "wovenrattan", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "wovenrattan", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

@@ -27,7 +27,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHolo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshglobe exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh globe exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mglbResult
@@ -64,7 +64,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 		"gen", "mesh", "globe",
 		"-o", outDesk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshglobe plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh globe plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDesk) ||
 		!strings.Contains(stdout.String(), "style=desk") ||
@@ -84,7 +84,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHoloOff,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshglobe holo -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh globe holo -glow=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var docOff mglbResult
 	if err := json.Unmarshal(stdout.Bytes(), &docOff); err != nil {

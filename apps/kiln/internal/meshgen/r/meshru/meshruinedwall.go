@@ -93,11 +93,11 @@ func mrwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshruinedwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ruinedwall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshruinedwall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ruinedwall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -641,7 +641,7 @@ func mrwlBuild(opts mrwlOptions) (*scenemodel.Built, mrwlReport, error) {
 	case "temple":
 		mrwlBuildTemple(opts, builders, rng)
 	default:
-		return nil, mrwlReport{}, fmt.Errorf("meshruinedwall: unsupported style %q", opts.Style)
+		return nil, mrwlReport{}, fmt.Errorf("gen mesh ruinedwall: unsupported style %q", opts.Style)
 	}
 
 	// Ground entire assembly so minY == 0.
@@ -1418,7 +1418,7 @@ func mrwlWriteGLB(outPath string, opts mrwlOptions) (mrwlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrwlReport{}, fmt.Errorf("meshruinedwall: export glb: %w", err)
+		return mrwlReport{}, fmt.Errorf("gen mesh ruinedwall: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mrwlReport{}, err

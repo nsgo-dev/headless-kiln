@@ -130,7 +130,7 @@ func mtlbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtlbtDefaultStyle, "toll booth `style`: highway, automated, or customs")
 	fs.Float64Var(&length, "length", 0, "overall longitudinal island/lane `length` along Z in meters (0 uses style default; range 4.0..24.0)")
 	fs.Float64Var(&width, "width", 0, "overall canopy and lane `width` along X in meters (0 uses style default; range 3.0..14.0)")
@@ -143,11 +143,11 @@ func mtlbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtollbooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tollbooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtollbooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh tollbooth needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1552,10 +1552,10 @@ func mtlbtCleanVec3(v [3]float64) [3]float64 {
 
 func mtlbtBuildScene(opts mtlbtOptions) (*scenemodel.Built, mtlbtReport, error) {
 	if !mtlbtValidStyle(opts.Style) {
-		return nil, mtlbtReport{}, fmt.Errorf("meshtollbooth: invalid style %q", opts.Style)
+		return nil, mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: invalid style %q", opts.Style)
 	}
 	if !mtlbtValidMaterial(opts.Material) {
-		return nil, mtlbtReport{}, fmt.Errorf("meshtollbooth: invalid material %q", opts.Material)
+		return nil, mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: invalid material %q", opts.Material)
 	}
 
 	ly := mtlbtComputeLayout(opts)
@@ -1649,7 +1649,7 @@ func mtlbtBuildScene(opts mtlbtOptions) (*scenemodel.Built, mtlbtReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tollbooth")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtlbtReport{}, fmt.Errorf("meshtollbooth: build scene graph: %w", err)
+		return nil, mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1720,7 +1720,7 @@ func mtlbtBuildScene(opts mtlbtOptions) (*scenemodel.Built, mtlbtReport, error) 
 
 func mtlbtWriteGLB(outPath string, opts mtlbtOptions) (mtlbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtlbtReport{}, errors.New("meshtollbooth: output path is required")
+		return mtlbtReport{}, errors.New("gen mesh tollbooth: output path is required")
 	}
 	built, rep, err := mtlbtBuildScene(opts)
 	if err != nil {
@@ -1728,13 +1728,13 @@ func mtlbtWriteGLB(outPath string, opts mtlbtOptions) (mtlbtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtlbtReport{}, fmt.Errorf("meshtollbooth: export glb: %w", err)
+		return mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtlbtReport{}, fmt.Errorf("meshtollbooth: mkdir: %w", err)
+		return mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: mkdir: %w", err)
 	}
 	if err := mtlbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtlbtReport{}, fmt.Errorf("meshtollbooth: write %s: %w", outPath, err)
+		return mtlbtReport{}, fmt.Errorf("gen mesh tollbooth: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

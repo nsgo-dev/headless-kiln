@@ -196,9 +196,9 @@ func TestMeshWaterCoolerCLIOperations(t *testing.T) {
 		"-color", "white",
 		"-seed", "7",
 		"-json",
-		"-out", outOffice,
+		"-o", outOffice,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatercooler office exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh watercooler office exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwclResult
@@ -235,9 +235,9 @@ func TestMeshWaterCoolerCLIOperations(t *testing.T) {
 		"-preset", "rack",
 		"-cups=false",
 		"-level", "0.65",
-		"-out", outRack,
+		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatercooler rack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh watercooler rack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRack) || !strings.Contains(stdout.String(), "preset=rack") || !strings.Contains(stdout.String(), "cups=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -250,13 +250,13 @@ func TestMeshWaterCoolerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "watercooler"},
-		{"gen", "mesh", "watercooler", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-level", "0.1", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-level", "0.99", "-out", outPath},
-		{"gen", "mesh", "watercooler", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "watercooler", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-level", "0.1", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-level", "0.99", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -87,11 +87,11 @@ func mgndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgondolaboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gondolaboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgondolaboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gondolaboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1396,7 +1396,7 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 		style = mgndbDefaultStyle
 	}
 	if !mgndbValidStyle(style) {
-		return nil, mgndbReport{}, fmt.Errorf("meshgondolaboat: invalid style %q", style)
+		return nil, mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: invalid style %q", style)
 	}
 
 	defW, defD, defH := mgndbDefaultDims(style)
@@ -1405,21 +1405,21 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return nil, mgndbReport{}, fmt.Errorf("meshgondolaboat: invalid width %v", width)
+		return nil, mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: invalid width %v", width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return nil, mgndbReport{}, fmt.Errorf("meshgondolaboat: invalid depth %v", depth)
+		return nil, mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: invalid depth %v", depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return nil, mgndbReport{}, fmt.Errorf("meshgondolaboat: invalid height %v", height)
+		return nil, mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: invalid height %v", height)
 	}
 
 	rng := mgndbNewRNG(opts.Seed)
@@ -1568,7 +1568,7 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gondolaboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgndbReport{}, fmt.Errorf("meshgondolaboat: build scene graph: %w", err)
+		return nil, mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1636,7 +1636,7 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 
 func mgndbWriteGLB(outPath string, opts mgndbOptions) (mgndbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgndbReport{}, errors.New("meshgondolaboat: output path is required")
+		return mgndbReport{}, errors.New("gen mesh gondolaboat: output path is required")
 	}
 	built, rep, err := mgndbBuildGondolaBoat(opts)
 	if err != nil {
@@ -1644,13 +1644,13 @@ func mgndbWriteGLB(outPath string, opts mgndbOptions) (mgndbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgndbReport{}, fmt.Errorf("meshgondolaboat: export glb: %w", err)
+		return mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgndbReport{}, fmt.Errorf("meshgondolaboat: mkdir: %w", err)
+		return mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: mkdir: %w", err)
 	}
 	if err := mgndbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgndbReport{}, fmt.Errorf("meshgondolaboat: write %s: %w", outPath, err)
+		return mgndbReport{}, fmt.Errorf("gen mesh gondolaboat: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

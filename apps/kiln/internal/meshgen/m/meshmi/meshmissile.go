@@ -79,7 +79,7 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmslDefaultPreset, "ordnance `preset`: airtoair, sam, cruise, silo, pod, or scifi")
 	fs.Float64Var(&scale, "scale", mmslDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&fins, "fins", mmslDefaultFins, "stabilizer `fins` count: 4 or 6")
@@ -91,11 +91,11 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmissile takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh missile takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmissile needs -out <output.glb>")
+			return clikit.Usagef("gen mesh missile needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -139,13 +139,13 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshmissile: export glb: %w", err)
+			return fmt.Errorf("gen mesh missile: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshmissile: mkdir: %w", err)
+			return fmt.Errorf("gen mesh missile: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshmissile: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh missile: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -252,7 +252,7 @@ func mmslBuild(opts mmslOptions) (*scenemodel.Built, mmslReport, error) {
 	case "scifi":
 		mmslBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mmslReport{}, fmt.Errorf("meshmissile: unsupported preset %q", opts.Preset)
+		return nil, mmslReport{}, fmt.Errorf("gen mesh missile: unsupported preset %q", opts.Preset)
 	}
 
 	// Scale uniformly and ground cleanly on y = 0.
@@ -377,7 +377,7 @@ func mmslBuild(opts mmslOptions) (*scenemodel.Built, mmslReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("missile")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmslReport{}, fmt.Errorf("meshmissile: build scene graph: %w", err)
+		return nil, mmslReport{}, fmt.Errorf("gen mesh missile: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

@@ -110,11 +110,11 @@ func mlcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlasercannon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lasercannon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlasercannon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lasercannon needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -424,7 +424,7 @@ func mlcnBuild(opts mlcnOptions) (*scenemodel.Built, mlcnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lasercannon")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlcnReport{}, fmt.Errorf("meshlasercannon: build scene graph: %w", err)
+		return nil, mlcnReport{}, fmt.Errorf("gen mesh lasercannon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -476,13 +476,13 @@ func mlcnWriteGLB(outPath string, opts mlcnOptions) (mlcnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlcnReport{}, fmt.Errorf("meshlasercannon: export glb: %w", err)
+		return mlcnReport{}, fmt.Errorf("gen mesh lasercannon: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlcnReport{}, fmt.Errorf("meshlasercannon: mkdir: %w", err)
+		return mlcnReport{}, fmt.Errorf("gen mesh lasercannon: mkdir: %w", err)
 	}
 	if err := mlcnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlcnReport{}, fmt.Errorf("meshlasercannon: write %s: %w", outPath, err)
+		return mlcnReport{}, fmt.Errorf("gen mesh lasercannon: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

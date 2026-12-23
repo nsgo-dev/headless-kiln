@@ -206,9 +206,9 @@ func TestMeshFoosballCLIOperations(t *testing.T) {
 		"-finish", "black",
 		"-seed", "7",
 		"-json",
-		"-out", outPub,
+		"-o", outPub,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfoosball pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh foosball pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfsbResult
@@ -242,9 +242,9 @@ func TestMeshFoosballCLIOperations(t *testing.T) {
 		"gen", "mesh", "foosball",
 		"-preset", "mini",
 		"-finish", "wood",
-		"-out", outMini,
+		"-o", outMini,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfoosball mini exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh foosball mini exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMini) || !strings.Contains(stdout.String(), "preset=mini") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -257,17 +257,17 @@ func TestMeshFoosballCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "foosball"},
-		{"gen", "mesh", "foosball", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "foosball", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "foosball", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "foosball", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "foosball", "-rods", "5", "-out", outPath},
-		{"gen", "mesh", "foosball", "-rods", "-2", "-out", outPath},
-		{"gen", "mesh", "foosball", "-score-a", "-1", "-out", outPath},
-		{"gen", "mesh", "foosball", "-score-a", "11", "-out", outPath},
-		{"gen", "mesh", "foosball", "-score-b", "-1", "-out", outPath},
-		{"gen", "mesh", "foosball", "-score-b", "11", "-out", outPath},
-		{"gen", "mesh", "foosball", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "foosball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "foosball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "foosball", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "foosball", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "foosball", "-rods", "5", "-o", outPath},
+		{"gen", "mesh", "foosball", "-rods", "-2", "-o", outPath},
+		{"gen", "mesh", "foosball", "-score-a", "-1", "-o", outPath},
+		{"gen", "mesh", "foosball", "-score-a", "11", "-o", outPath},
+		{"gen", "mesh", "foosball", "-score-b", "-1", "-o", outPath},
+		{"gen", "mesh", "foosball", "-score-b", "11", "-o", outPath},
+		{"gen", "mesh", "foosball", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

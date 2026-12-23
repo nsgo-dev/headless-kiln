@@ -72,7 +72,7 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mspbDefaultPreset, "spellbook `preset`: lectern, closed, floating, chained, stack, or altar")
 	fs.Float64Var(&scale, "scale", mspbDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", true, "open fanned pages instead of clasped closed cover (defaults per preset when omitted)")
@@ -83,11 +83,11 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspellbook takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spellbook takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspellbook needs -out <output.glb>")
+			return clikit.Usagef("gen mesh spellbook needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -140,13 +140,13 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshspellbook: export glb: %w", err)
+			return fmt.Errorf("gen mesh spellbook: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshspellbook: mkdir: %w", err)
+			return fmt.Errorf("gen mesh spellbook: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshspellbook: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh spellbook: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1108,7 +1108,7 @@ func mspbBuild(opts mspbOptions) (*scenemodel.Built, mspbReport, error) {
 	case "altar":
 		mspbBuildAltar(&b, opts, rng)
 	default:
-		return nil, mspbReport{}, fmt.Errorf("meshspellbook: unknown preset %q", opts.preset)
+		return nil, mspbReport{}, fmt.Errorf("gen mesh spellbook: unknown preset %q", opts.preset)
 	}
 
 	subs := []*mspbSubmesh{&b.leather, &b.parchment, &b.brass, &b.ribbon, &b.arcane, &b.wood}
@@ -1230,7 +1230,7 @@ func mspbBuild(opts mspbOptions) (*scenemodel.Built, mspbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spellbook")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspbReport{}, fmt.Errorf("meshspellbook: build scene graph: %w", err)
+		return nil, mspbReport{}, fmt.Errorf("gen mesh spellbook: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

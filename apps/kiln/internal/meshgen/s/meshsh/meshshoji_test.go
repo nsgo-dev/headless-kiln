@@ -217,9 +217,9 @@ func TestMeshShojiCLIOperations(t *testing.T) {
 		"-lit",
 		"-seed", "12",
 		"-json",
-		"-out", outYukimi,
+		"-o", outYukimi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshoji yukimi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shoji yukimi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mshjResult
@@ -254,9 +254,9 @@ func TestMeshShojiCLIOperations(t *testing.T) {
 		"-finish", "bamboo",
 		"-panels", "4",
 		"-open", "0.5",
-		"-out", outMoon,
+		"-o", outMoon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshoji moon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shoji moon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMoon) || !strings.Contains(stdout.String(), "preset=moon") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -269,15 +269,15 @@ func TestMeshShojiCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "shoji"},
-		{"gen", "mesh", "shoji", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "shoji", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "shoji", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "shoji", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "shoji", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "shoji", "-panels", "1", "-out", outPath},
-		{"gen", "mesh", "shoji", "-panels", "7", "-out", outPath},
-		{"gen", "mesh", "shoji", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "shoji", "-open", "1.1", "-out", outPath},
+		{"gen", "mesh", "shoji", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "shoji", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shoji", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "shoji", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "shoji", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "shoji", "-panels", "1", "-o", outPath},
+		{"gen", "mesh", "shoji", "-panels", "7", "-o", outPath},
+		{"gen", "mesh", "shoji", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "shoji", "-open", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

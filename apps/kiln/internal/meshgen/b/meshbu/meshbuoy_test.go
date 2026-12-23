@@ -39,9 +39,9 @@ func TestMeshBuoyPresetsAndValidity(t *testing.T) {
 				"-scale", "1.0",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshbuoy %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh buoy %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbuyResult
@@ -131,7 +131,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 			"gen", "mesh", "buoy",
 			"-preset", "channel",
 			"-color", col,
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s failed: exit %d stderr=%s", col, code, stderr.String())
 		}
@@ -186,7 +186,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 		{outC, "456"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "buoy", "-preset", "channel", "-seed", pair.seed, "-out", pair.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "buoy", "-preset", "channel", "-seed", pair.seed, "-o", pair.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run %s failed: %d %s", pair.path, code, stderr.String())
 		}
 	}
@@ -216,11 +216,11 @@ func TestMeshBuoyCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "buoy"},
-		{"gen", "mesh", "buoy", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "buoy", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "buoy", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "buoy", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "buoy", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "buoy", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "buoy", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "buoy", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "buoy", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "buoy", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

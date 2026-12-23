@@ -98,11 +98,11 @@ func mlfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlifeguardchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lifeguardchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlifeguardchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lifeguardchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -234,7 +234,7 @@ func mlfgcNormalizeOptions(opts mlfgcOptions) (mlfgcOptions, error) {
 	switch style {
 	case "beach", "pool", "tower":
 	default:
-		return mlfgcOptions{}, fmt.Errorf("meshlifeguardchair: unknown style %q", opts.Style)
+		return mlfgcOptions{}, fmt.Errorf("gen mesh lifeguardchair: unknown style %q", opts.Style)
 	}
 
 	defW, defD, defH := mlfgcStyleDefaults(style)
@@ -243,7 +243,7 @@ func mlfgcNormalizeOptions(opts mlfgcOptions) (mlfgcOptions, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return mlfgcOptions{}, fmt.Errorf("meshlifeguardchair: width must be finite and > 0, got %v", opts.Width)
+		return mlfgcOptions{}, fmt.Errorf("gen mesh lifeguardchair: width must be finite and > 0, got %v", opts.Width)
 	}
 
 	depth := opts.Depth
@@ -251,7 +251,7 @@ func mlfgcNormalizeOptions(opts mlfgcOptions) (mlfgcOptions, error) {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return mlfgcOptions{}, fmt.Errorf("meshlifeguardchair: depth must be finite and > 0, got %v", opts.Depth)
+		return mlfgcOptions{}, fmt.Errorf("gen mesh lifeguardchair: depth must be finite and > 0, got %v", opts.Depth)
 	}
 
 	height := opts.Height
@@ -259,7 +259,7 @@ func mlfgcNormalizeOptions(opts mlfgcOptions) (mlfgcOptions, error) {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mlfgcOptions{}, fmt.Errorf("meshlifeguardchair: height must be finite and > 0, got %v", opts.Height)
+		return mlfgcOptions{}, fmt.Errorf("gen mesh lifeguardchair: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	return mlfgcOptions{
@@ -436,7 +436,7 @@ func mlfgcBuild(opts mlfgcOptions) (*scenemodel.Built, mlfgcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lifeguardchair")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlfgcReport{}, fmt.Errorf("meshlifeguardchair: build scene graph: %w", err)
+		return nil, mlfgcReport{}, fmt.Errorf("gen mesh lifeguardchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -504,7 +504,7 @@ func mlfgcBuild(opts mlfgcOptions) (*scenemodel.Built, mlfgcReport, error) {
 
 func mlfgcWriteGLB(outPath string, opts mlfgcOptions) (mlfgcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlfgcReport{}, errors.New("meshlifeguardchair: output path is required")
+		return mlfgcReport{}, errors.New("gen mesh lifeguardchair: output path is required")
 	}
 	built, rep, err := mlfgcBuild(opts)
 	if err != nil {
@@ -512,13 +512,13 @@ func mlfgcWriteGLB(outPath string, opts mlfgcOptions) (mlfgcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlfgcReport{}, fmt.Errorf("meshlifeguardchair: export glb: %w", err)
+		return mlfgcReport{}, fmt.Errorf("gen mesh lifeguardchair: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlfgcReport{}, fmt.Errorf("meshlifeguardchair: mkdir: %w", err)
+		return mlfgcReport{}, fmt.Errorf("gen mesh lifeguardchair: mkdir: %w", err)
 	}
 	if err := mlfgcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlfgcReport{}, fmt.Errorf("meshlifeguardchair: write %s: %w", outPath, err)
+		return mlfgcReport{}, fmt.Errorf("gen mesh lifeguardchair: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -152,22 +152,22 @@ func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {
 	}
 	style, err := ParseMeshPotteryStyle(styleStr)
 	if err != nil {
-		return cfg, fmt.Errorf("meshpottery: %w", err)
+		return cfg, fmt.Errorf("gen mesh pottery: %w", err)
 	}
 	cfg.style = style
 
 	if !mpotIsFinite(o.Height) || o.Height <= 0 {
-		return cfg, fmt.Errorf("meshpottery: height must be finite and > 0, got %v", o.Height)
+		return cfg, fmt.Errorf("gen mesh pottery: height must be finite and > 0, got %v", o.Height)
 	}
 	cfg.height = o.Height
 
 	if !mpotIsFinite(o.Radius) || o.Radius <= 0 {
-		return cfg, fmt.Errorf("meshpottery: radius must be finite and > 0, got %v", o.Radius)
+		return cfg, fmt.Errorf("gen mesh pottery: radius must be finite and > 0, got %v", o.Radius)
 	}
 	cfg.radius = o.Radius
 
 	if o.Segments < mpotMinSegments || o.Segments > mpotMaxSegments {
-		return cfg, fmt.Errorf("meshpottery: segments must be in [%d, %d], got %d", mpotMinSegments, mpotMaxSegments, o.Segments)
+		return cfg, fmt.Errorf("gen mesh pottery: segments must be in [%d, %d], got %d", mpotMinSegments, mpotMaxSegments, o.Segments)
 	}
 	cfg.segments = o.Segments
 
@@ -186,7 +186,7 @@ func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {
 	}
 	bodyLin, err := ParseMeshPotteryColor(bodyHex)
 	if err != nil {
-		return cfg, fmt.Errorf("meshpottery: body-color: %w", err)
+		return cfg, fmt.Errorf("gen mesh pottery: body-color: %w", err)
 	}
 	cfg.bodyLin = bodyLin
 
@@ -196,7 +196,7 @@ func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {
 	}
 	trimLin, err := ParseMeshPotteryColor(trimHex)
 	if err != nil {
-		return cfg, fmt.Errorf("meshpottery: trim-color: %w", err)
+		return cfg, fmt.Errorf("gen mesh pottery: trim-color: %w", err)
 	}
 	cfg.trimLin = trimLin
 
@@ -366,7 +366,7 @@ func BuildMeshPottery(opts MeshPotteryOptions) (*scenemodel.Built, MeshPotteryRe
 // MeshPotteryGLB builds the pottery vessel from opts and writes it atomically as a GLB to outPath.
 func MeshPotteryGLB(outPath string, opts MeshPotteryOptions) (MeshPotteryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPotteryReport{}, errors.New("meshpottery: output path is required")
+		return MeshPotteryReport{}, errors.New("gen mesh pottery: output path is required")
 	}
 	b, rep, err := BuildMeshPottery(opts)
 	if err != nil {
@@ -374,13 +374,13 @@ func MeshPotteryGLB(outPath string, opts MeshPotteryOptions) (MeshPotteryReport,
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
-		return MeshPotteryReport{}, fmt.Errorf("meshpottery: export glb: %w", err)
+		return MeshPotteryReport{}, fmt.Errorf("gen mesh pottery: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPotteryReport{}, fmt.Errorf("meshpottery: mkdir: %w", err)
+		return MeshPotteryReport{}, fmt.Errorf("gen mesh pottery: mkdir: %w", err)
 	}
 	if err := mpotWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPotteryReport{}, fmt.Errorf("meshpottery: write %s: %w", outPath, err)
+		return MeshPotteryReport{}, fmt.Errorf("gen mesh pottery: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

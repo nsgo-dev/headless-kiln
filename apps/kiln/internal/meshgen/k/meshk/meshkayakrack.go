@@ -90,11 +90,11 @@ func mkyrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkayakrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kayakrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkayakrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh kayakrack needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -162,20 +162,20 @@ func mkyrkNormalizeOptions(opts mkyrkOptions) (mkyrkNormalizedOpts, error) {
 	switch style {
 	case "lakeside", "marina", "canoe":
 	default:
-		return mkyrkNormalizedOpts{}, fmt.Errorf("meshkayakrack: unsupported style %q", opts.Style)
+		return mkyrkNormalizedOpts{}, fmt.Errorf("gen mesh kayakrack: unsupported style %q", opts.Style)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return mkyrkNormalizedOpts{}, fmt.Errorf("meshkayakrack: width must be finite and > 0, got %v", opts.Width)
+		return mkyrkNormalizedOpts{}, fmt.Errorf("gen mesh kayakrack: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return mkyrkNormalizedOpts{}, fmt.Errorf("meshkayakrack: depth must be finite and > 0, got %v", opts.Depth)
+		return mkyrkNormalizedOpts{}, fmt.Errorf("gen mesh kayakrack: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return mkyrkNormalizedOpts{}, fmt.Errorf("meshkayakrack: height must be finite and > 0, got %v", opts.Height)
+		return mkyrkNormalizedOpts{}, fmt.Errorf("gen mesh kayakrack: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Tiers < 1 || opts.Tiers > 4 {
-		return mkyrkNormalizedOpts{}, fmt.Errorf("meshkayakrack: tiers must be in [1, 4], got %d", opts.Tiers)
+		return mkyrkNormalizedOpts{}, fmt.Errorf("gen mesh kayakrack: tiers must be in [1, 4], got %d", opts.Tiers)
 	}
 
 	return mkyrkNormalizedOpts{
@@ -360,7 +360,7 @@ func mkyrkBuild(opts mkyrkOptions) (*scenemodel.Built, mkyrkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("kayakrack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mkyrkReport{}, fmt.Errorf("meshkayakrack: build scene graph: %w", err)
+		return nil, mkyrkReport{}, fmt.Errorf("gen mesh kayakrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -428,7 +428,7 @@ func mkyrkBuild(opts mkyrkOptions) (*scenemodel.Built, mkyrkReport, error) {
 
 func mkyrkWriteGLB(outPath string, opts mkyrkOptions) (mkyrkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mkyrkReport{}, errors.New("meshkayakrack: output path is required")
+		return mkyrkReport{}, errors.New("gen mesh kayakrack: output path is required")
 	}
 
 	built, rep, err := mkyrkBuild(opts)
@@ -438,14 +438,14 @@ func mkyrkWriteGLB(outPath string, opts mkyrkOptions) (mkyrkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mkyrkReport{}, fmt.Errorf("meshkayakrack: export glb: %w", err)
+		return mkyrkReport{}, fmt.Errorf("gen mesh kayakrack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mkyrkReport{}, fmt.Errorf("meshkayakrack: mkdir: %w", err)
+		return mkyrkReport{}, fmt.Errorf("gen mesh kayakrack: mkdir: %w", err)
 	}
 	if err := mkyrkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mkyrkReport{}, fmt.Errorf("meshkayakrack: write %s: %w", outPath, err)
+		return mkyrkReport{}, fmt.Errorf("gen mesh kayakrack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

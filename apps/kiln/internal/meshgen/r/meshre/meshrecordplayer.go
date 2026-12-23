@@ -81,7 +81,7 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mrcpDefaultPreset, "record player `preset`: hifi, console, suitcase, dj, audiophile, or crate")
 	fs.Float64Var(&scale, "scale", mrcpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&cover, "cover", mrcpDefaultCover, "include hinged clear tinted acrylic dust cover (or suitcase speaker lid)")
@@ -93,11 +93,11 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrecordplayer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh recordplayer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrecordplayer needs -out <output.glb>")
+			return clikit.Usagef("gen mesh recordplayer needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -259,17 +259,17 @@ func mrcpBuild(opts mrcpOptions) (*scenemodel.Built, mrcpReport, error) {
 	switch preset {
 	case "hifi", "console", "suitcase", "dj", "audiophile", "crate":
 	default:
-		return nil, mrcpReport{}, fmt.Errorf("meshrecordplayer: unknown preset %q", preset)
+		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: unknown preset %q", preset)
 	}
 	scale := opts.scale
 	if scale == 0 {
 		scale = mrcpDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mrcpReport{}, fmt.Errorf("meshrecordplayer: invalid scale %v", scale)
+		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: invalid scale %v", scale)
 	}
 	if opts.records < mrcpMinRecords || opts.records > mrcpMaxRecords {
-		return nil, mrcpReport{}, fmt.Errorf("meshrecordplayer: records %d out of range [%d, %d]", opts.records, mrcpMinRecords, mrcpMaxRecords)
+		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: records %d out of range [%d, %d]", opts.records, mrcpMinRecords, mrcpMaxRecords)
 	}
 
 	finish := mrcpResolveFinish(preset, strings.ToLower(strings.TrimSpace(opts.finish)))
@@ -463,7 +463,7 @@ func mrcpBuild(opts mrcpOptions) (*scenemodel.Built, mrcpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("record_player")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrcpReport{}, fmt.Errorf("meshrecordplayer: build scene graph: %w", err)
+		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -533,7 +533,7 @@ func mrcpBuild(opts mrcpOptions) (*scenemodel.Built, mrcpReport, error) {
 
 func mrcpWriteGLB(outPath string, opts mrcpOptions) (mrcpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrcpReport{}, errors.New("meshrecordplayer: output path is required")
+		return mrcpReport{}, errors.New("gen mesh recordplayer: output path is required")
 	}
 
 	built, rep, err := mrcpBuild(opts)
@@ -543,14 +543,14 @@ func mrcpWriteGLB(outPath string, opts mrcpOptions) (mrcpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrcpReport{}, fmt.Errorf("meshrecordplayer: export glb: %w", err)
+		return mrcpReport{}, fmt.Errorf("gen mesh recordplayer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrcpReport{}, fmt.Errorf("meshrecordplayer: mkdir: %w", err)
+		return mrcpReport{}, fmt.Errorf("gen mesh recordplayer: mkdir: %w", err)
 	}
 	if err := mrcpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrcpReport{}, fmt.Errorf("meshrecordplayer: write %s: %w", outPath, err)
+		return mrcpReport{}, fmt.Errorf("gen mesh recordplayer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

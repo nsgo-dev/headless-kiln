@@ -38,7 +38,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCovered,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwagon covered exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh wagon covered exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwgnResult
@@ -76,7 +76,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 		"-cargo=false",
 		"-o", outVardo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwagon vardo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh wagon vardo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVardo) || !strings.Contains(stdout.String(), "preset=vardo") || !strings.Contains(stdout.String(), "cargo=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

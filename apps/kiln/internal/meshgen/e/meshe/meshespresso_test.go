@@ -170,9 +170,9 @@ func TestMeshEspressoCLIOperations(t *testing.T) {
 		"-color", "red",
 		"-seed", "9",
 		"-json",
-		"-out", outComm,
+		"-o", outComm,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshespresso commercial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh espresso commercial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mespResult
@@ -207,9 +207,9 @@ func TestMeshEspressoCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "espresso",
 		"-preset", "barista",
-		"-out", outBarista,
+		"-o", outBarista,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshespresso barista exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh espresso barista exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBarista) || !strings.Contains(stdout.String(), "preset=barista") || !strings.Contains(stdout.String(), "grinder=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -222,15 +222,15 @@ func TestMeshEspressoCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "espresso"},
-		{"gen", "mesh", "espresso", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "espresso", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "espresso", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "espresso", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "espresso", "-groups", "0", "-out", outPath},
-		{"gen", "mesh", "espresso", "-groups", "4", "-out", outPath},
-		{"gen", "mesh", "espresso", "-cups", "-1", "-out", outPath},
-		{"gen", "mesh", "espresso", "-cups", "9", "-out", outPath},
-		{"gen", "mesh", "espresso", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "espresso", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "espresso", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "espresso", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "espresso", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "espresso", "-groups", "0", "-o", outPath},
+		{"gen", "mesh", "espresso", "-groups", "4", "-o", outPath},
+		{"gen", "mesh", "espresso", "-cups", "-1", "-o", outPath},
+		{"gen", "mesh", "espresso", "-cups", "9", "-o", outPath},
+		{"gen", "mesh", "espresso", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

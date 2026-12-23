@@ -109,11 +109,11 @@ func msbwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubwaytrain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh subwaytrain takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubwaytrain needs -o <output.glb>")
+			return clikit.Usagef("gen mesh subwaytrain needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -290,10 +290,10 @@ func (b *msbwtBuilder) sub(slot msbwtSlot) *msbwtSubmesh {
 func msbwtBuild(opts msbwtOptions) (*scenemodel.Built, msbwtReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !msbwtValidStyle(style) {
-		return nil, msbwtReport{}, fmt.Errorf("meshsubwaytrain: unsupported style %q", opts.Style)
+		return nil, msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: unsupported style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, msbwtReport{}, fmt.Errorf("meshsubwaytrain: dimensions must be > 0")
+		return nil, msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: dimensions must be > 0")
 	}
 
 	b := msbwtNewBuilder(opts.Seed)
@@ -351,7 +351,7 @@ func msbwtBuild(opts msbwtOptions) (*scenemodel.Built, msbwtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("subwaytrain")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbwtReport{}, fmt.Errorf("meshsubwaytrain: build scene graph: %w", err)
+		return nil, msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -420,7 +420,7 @@ func msbwtBuild(opts msbwtOptions) (*scenemodel.Built, msbwtReport, error) {
 
 func msbwtWriteGLB(outPath string, opts msbwtOptions) (msbwtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbwtReport{}, errors.New("meshsubwaytrain: output path is required")
+		return msbwtReport{}, errors.New("gen mesh subwaytrain: output path is required")
 	}
 	built, rep, err := msbwtBuild(opts)
 	if err != nil {
@@ -428,13 +428,13 @@ func msbwtWriteGLB(outPath string, opts msbwtOptions) (msbwtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbwtReport{}, fmt.Errorf("meshsubwaytrain: export glb: %w", err)
+		return msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msbwtReport{}, fmt.Errorf("meshsubwaytrain: mkdir: %w", err)
+		return msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: mkdir: %w", err)
 	}
 	if err := msbwtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbwtReport{}, fmt.Errorf("meshsubwaytrain: write %s: %w", outPath, err)
+		return msbwtReport{}, fmt.Errorf("gen mesh subwaytrain: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

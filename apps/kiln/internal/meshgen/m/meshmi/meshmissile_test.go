@@ -35,10 +35,10 @@ func TestMeshMissileAllPresets(t *testing.T) {
 				"gen", "mesh", "missile",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshmissile %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh missile %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmslMissileResult
@@ -224,10 +224,10 @@ func TestMeshMissileDeterminismAndPlainOutput(t *testing.T) {
 			"-bands=true",
 			"-finish", "scifi",
 			"-seed", "42",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshmissile scifi exit %d: stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh missile scifi exit %d: stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "fins=6") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -253,13 +253,13 @@ func TestMeshMissileCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "missile"},
-		{"gen", "mesh", "missile", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "missile", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "missile", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "missile", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "missile", "-fins", "3", "-out", outPath},
-		{"gen", "mesh", "missile", "-fins", "5", "-out", outPath},
-		{"gen", "mesh", "missile", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "missile", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "missile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "missile", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "missile", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "missile", "-fins", "3", "-o", outPath},
+		{"gen", "mesh", "missile", "-fins", "5", "-o", outPath},
+		{"gen", "mesh", "missile", "-finish", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

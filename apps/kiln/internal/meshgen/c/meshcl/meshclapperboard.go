@@ -108,11 +108,11 @@ func mclbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclapperboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh clapperboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclapperboard needs -o <output.glb>")
+			return clikit.Usagef("gen mesh clapperboard needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -184,7 +184,7 @@ func mclbNormalizeOptions(opts mclbOptions) (mclbConfig, error) {
 	switch style {
 	case mclbStyleClassic, mclbStyleTimecode, mclbStyleVintage, mclbStyleDirector:
 	default:
-		return mclbConfig{}, fmt.Errorf("meshclapperboard: unsupported style %q", opts.Style)
+		return mclbConfig{}, fmt.Errorf("gen mesh clapperboard: unsupported style %q", opts.Style)
 	}
 
 	w := opts.Width
@@ -192,7 +192,7 @@ func mclbNormalizeOptions(opts mclbOptions) (mclbConfig, error) {
 		w = mclbDefaultWidth
 	}
 	if !mclbIsFinite(w) || w < mclbMinWidth || w > mclbMaxWidth {
-		return mclbConfig{}, fmt.Errorf("meshclapperboard: width must be in [%g, %g], got %v", mclbMinWidth, mclbMaxWidth, opts.Width)
+		return mclbConfig{}, fmt.Errorf("gen mesh clapperboard: width must be in [%g, %g], got %v", mclbMinWidth, mclbMaxWidth, opts.Width)
 	}
 
 	h := opts.Height
@@ -200,7 +200,7 @@ func mclbNormalizeOptions(opts mclbOptions) (mclbConfig, error) {
 		h = mclbDefaultHeight
 	}
 	if !mclbIsFinite(h) || h < mclbMinHeight || h > mclbMaxHeight {
-		return mclbConfig{}, fmt.Errorf("meshclapperboard: height must be in [%g, %g], got %v", mclbMinHeight, mclbMaxHeight, opts.Height)
+		return mclbConfig{}, fmt.Errorf("gen mesh clapperboard: height must be in [%g, %g], got %v", mclbMinHeight, mclbMaxHeight, opts.Height)
 	}
 
 	d := opts.Depth
@@ -208,12 +208,12 @@ func mclbNormalizeOptions(opts mclbOptions) (mclbConfig, error) {
 		d = mclbDefaultDepth
 	}
 	if !mclbIsFinite(d) || d < mclbMinDepth || d > mclbMaxDepth {
-		return mclbConfig{}, fmt.Errorf("meshclapperboard: depth must be in [%g, %g], got %v", mclbMinDepth, mclbMaxDepth, opts.Depth)
+		return mclbConfig{}, fmt.Errorf("gen mesh clapperboard: depth must be in [%g, %g], got %v", mclbMinDepth, mclbMaxDepth, opts.Depth)
 	}
 
 	openAmt := opts.Open
 	if !mclbIsFinite(openAmt) || openAmt < 0 || openAmt > 1 {
-		return mclbConfig{}, fmt.Errorf("meshclapperboard: open must be in [0, 1], got %v", opts.Open)
+		return mclbConfig{}, fmt.Errorf("gen mesh clapperboard: open must be in [0, 1], got %v", opts.Open)
 	}
 
 	return mclbConfig{
@@ -727,7 +727,7 @@ func mclbBuildClapperboard(opts mclbOptions) (*scenemodel.Built, mclbReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("clapperboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mclbReport{}, fmt.Errorf("meshclapperboard: build scene graph: %w", err)
+		return nil, mclbReport{}, fmt.Errorf("gen mesh clapperboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1689,7 +1689,7 @@ func mclbBuildParts(mats *mclbMats, cfg mclbConfig) ([]scenemodel.Part, []string
 
 func mclbWriteGLB(outPath string, opts mclbOptions) (mclbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclbReport{}, errors.New("meshclapperboard: output path is required")
+		return mclbReport{}, errors.New("gen mesh clapperboard: output path is required")
 	}
 	built, rep, err := mclbBuildClapperboard(opts)
 	if err != nil {
@@ -1697,13 +1697,13 @@ func mclbWriteGLB(outPath string, opts mclbOptions) (mclbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclbReport{}, fmt.Errorf("meshclapperboard: export glb: %w", err)
+		return mclbReport{}, fmt.Errorf("gen mesh clapperboard: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclbReport{}, fmt.Errorf("meshclapperboard: mkdir: %w", err)
+		return mclbReport{}, fmt.Errorf("gen mesh clapperboard: mkdir: %w", err)
 	}
 	if err := mclbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclbReport{}, fmt.Errorf("meshclapperboard: write %s: %w", outPath, err)
+		return mclbReport{}, fmt.Errorf("gen mesh clapperboard: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

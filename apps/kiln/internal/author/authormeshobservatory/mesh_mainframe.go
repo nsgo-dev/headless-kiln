@@ -178,29 +178,29 @@ func mmfrNormalizeOptions(opts MeshMainframeOptions) (mmfrNormalizedOpts, error)
 	switch preset {
 	case "ibm360", "bunker", "vaulttec", "pdp", "cyberpunk":
 	default:
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: unsupported preset %q (want ibm360, bunker, vaulttec, pdp, or cyberpunk)", opts.Preset)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: unsupported preset %q (want ibm360, bunker, vaulttec, pdp, or cyberpunk)", opts.Preset)
 	}
 
 	if !mmfrIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: width must be finite and > 0, got %v", opts.Width)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmfrIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: depth must be finite and > 0, got %v", opts.Depth)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mmfrIsFinite(opts.Height) || opts.Height <= 0 {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: height must be finite and > 0, got %v", opts.Height)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Bays < mmfrMinBays || opts.Bays > mmfrMaxBays {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: bays must be in [%d, %d], got %d", mmfrMinBays, mmfrMaxBays, opts.Bays)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: bays must be in [%d, %d], got %d", mmfrMinBays, mmfrMaxBays, opts.Bays)
 	}
 	if opts.Reels < mmfrMinReels || opts.Reels > mmfrMaxReels {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: reels must be in [%d, %d], got %d", mmfrMinReels, mmfrMaxReels, opts.Reels)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: reels must be in [%d, %d], got %d", mmfrMinReels, mmfrMaxReels, opts.Reels)
 	}
 	if opts.Lights < mmfrMinLights || opts.Lights > mmfrMaxLights {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: lights must be in [%d, %d], got %d", mmfrMinLights, mmfrMaxLights, opts.Lights)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: lights must be in [%d, %d], got %d", mmfrMinLights, mmfrMaxLights, opts.Lights)
 	}
 	if opts.Segments < mmfrMinSegments || opts.Segments > mmfrMaxSegments {
-		return mmfrNormalizedOpts{}, fmt.Errorf("meshmainframe: segments must be in [%d, %d], got %d", mmfrMinSegments, mmfrMaxSegments, opts.Segments)
+		return mmfrNormalizedOpts{}, fmt.Errorf("gen mesh mainframe: segments must be in [%d, %d], got %d", mmfrMinSegments, mmfrMaxSegments, opts.Segments)
 	}
 
 	pal := mmfrPresetPalette(preset)
@@ -212,7 +212,7 @@ func mmfrNormalizeOptions(opts MeshMainframeOptions) (mmfrNormalizedOpts, error)
 		}
 		rgb, err := mmfrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshmainframe: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh mainframe: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -469,7 +469,7 @@ func BuildMeshMainframe(opts MeshMainframeOptions) (*scenemodel.Built, MeshMainf
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mainframe")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMainframeReport{}, fmt.Errorf("meshmainframe: build scene graph: %w", err)
+		return nil, MeshMainframeReport{}, fmt.Errorf("gen mesh mainframe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -540,7 +540,7 @@ func BuildMeshMainframe(opts MeshMainframeOptions) (*scenemodel.Built, MeshMainf
 // WriteMeshMainframeGLB generates a procedural mainframe prop and writes it atomically to outPath.
 func WriteMeshMainframeGLB(outPath string, opts MeshMainframeOptions) (MeshMainframeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMainframeReport{}, errors.New("meshmainframe: output path is required")
+		return MeshMainframeReport{}, errors.New("gen mesh mainframe: output path is required")
 	}
 
 	built, rep, err := BuildMeshMainframe(opts)
@@ -550,14 +550,14 @@ func WriteMeshMainframeGLB(outPath string, opts MeshMainframeOptions) (MeshMainf
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMainframeReport{}, fmt.Errorf("meshmainframe: export glb: %w", err)
+		return MeshMainframeReport{}, fmt.Errorf("gen mesh mainframe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMainframeReport{}, fmt.Errorf("meshmainframe: mkdir: %w", err)
+		return MeshMainframeReport{}, fmt.Errorf("gen mesh mainframe: mkdir: %w", err)
 	}
 	if err := mmfrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMainframeReport{}, fmt.Errorf("meshmainframe: write %s: %w", outPath, err)
+		return MeshMainframeReport{}, fmt.Errorf("gen mesh mainframe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

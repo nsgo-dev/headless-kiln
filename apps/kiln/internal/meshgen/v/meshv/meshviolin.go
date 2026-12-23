@@ -87,7 +87,7 @@ func mvlnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mvlnPresetViolin, "instrument `preset`: violin, viola, cello, doublebass, baroque, or electric")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.BoolVar(&bow, "bow", true, "include horsehair bow resting beside the instrument")
@@ -99,11 +99,11 @@ func mvlnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshviolin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh violin takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshviolin needs -out <output.glb>")
+			return clikit.Usagef("gen mesh violin needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1334,7 +1334,7 @@ func mvlnBuild(opts mvlnOptions) (*scenemodel.Built, mvlnReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mvlnReport{}, fmt.Errorf("meshviolin: generated empty mesh")
+		return nil, mvlnReport{}, fmt.Errorf("gen mesh violin: generated empty mesh")
 	}
 
 	// Apply uniform scale and vertical grounding shift.
@@ -1481,13 +1481,13 @@ func mvlnWriteGLB(outPath string, opts mvlnOptions) (mvlnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvlnReport{}, fmt.Errorf("meshviolin: export glb: %w", err)
+		return mvlnReport{}, fmt.Errorf("gen mesh violin: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvlnReport{}, fmt.Errorf("meshviolin: mkdir: %w", err)
+		return mvlnReport{}, fmt.Errorf("gen mesh violin: mkdir: %w", err)
 	}
 	if err := mvlnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvlnReport{}, fmt.Errorf("meshviolin: write %s: %w", outPath, err)
+		return mvlnReport{}, fmt.Errorf("gen mesh violin: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

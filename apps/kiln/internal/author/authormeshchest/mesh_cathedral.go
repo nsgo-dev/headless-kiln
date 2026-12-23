@@ -155,29 +155,29 @@ func mcthNormalizeOptions(opts MeshCathedralOptions) (mcthNormalizedOpts, error)
 	switch preset {
 	case "gothic", "romanesque", "byzantine", "ruined", "sanctum":
 	default:
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: unsupported preset %q (want gothic, romanesque, byzantine, ruined, or sanctum)", opts.Preset)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: unsupported preset %q (want gothic, romanesque, byzantine, ruined, or sanctum)", opts.Preset)
 	}
 
 	if !mcthIsFinite(opts.Length) || opts.Length <= 0 {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: length must be finite and > 0, got %v", opts.Length)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcthIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: width must be finite and > 0, got %v", opts.Width)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcthIsFinite(opts.NaveHeight) || opts.NaveHeight <= 0 {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: nave-height must be finite and > 0, got %v", opts.NaveHeight)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: nave-height must be finite and > 0, got %v", opts.NaveHeight)
 	}
 	if !mcthIsFinite(opts.SpireHeight) || opts.SpireHeight <= 0 {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: spire-height must be finite and > 0, got %v", opts.SpireHeight)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: spire-height must be finite and > 0, got %v", opts.SpireHeight)
 	}
 	if opts.SpireHeight < opts.NaveHeight {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: spire-height (%v) must be >= nave-height (%v)", opts.SpireHeight, opts.NaveHeight)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: spire-height (%v) must be >= nave-height (%v)", opts.SpireHeight, opts.NaveHeight)
 	}
 	if opts.Bays < mcthMinBays || opts.Bays > mcthMaxBays {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: bays must be in [%d, %d], got %d", mcthMinBays, mcthMaxBays, opts.Bays)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: bays must be in [%d, %d], got %d", mcthMinBays, mcthMaxBays, opts.Bays)
 	}
 	if opts.Segments < mcthMinSegments || opts.Segments > mcthMaxSegments {
-		return mcthNormalizedOpts{}, fmt.Errorf("meshcathedral: segments must be in [%d, %d], got %d", mcthMinSegments, mcthMaxSegments, opts.Segments)
+		return mcthNormalizedOpts{}, fmt.Errorf("gen mesh cathedral: segments must be in [%d, %d], got %d", mcthMinSegments, mcthMaxSegments, opts.Segments)
 	}
 
 	pal := mcthPaletteForPreset(preset)
@@ -188,7 +188,7 @@ func mcthNormalizeOptions(opts MeshCathedralOptions) (mcthNormalizedOpts, error)
 		}
 		c, err := mcthParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcathedral: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh cathedral: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -366,7 +366,7 @@ func BuildMeshCathedral(opts MeshCathedralOptions) (*scenemodel.Built, MeshCathe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cathedral")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCathedralReport{}, fmt.Errorf("meshcathedral: build scene graph: %w", err)
+		return nil, MeshCathedralReport{}, fmt.Errorf("gen mesh cathedral: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -437,7 +437,7 @@ func BuildMeshCathedral(opts MeshCathedralOptions) (*scenemodel.Built, MeshCathe
 // WriteMeshCathedralGLB generates a procedural cathedral landmark and writes it atomically to outPath.
 func WriteMeshCathedralGLB(outPath string, opts MeshCathedralOptions) (MeshCathedralReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCathedralReport{}, errors.New("meshcathedral: output path is required")
+		return MeshCathedralReport{}, errors.New("gen mesh cathedral: output path is required")
 	}
 
 	built, rep, err := BuildMeshCathedral(opts)
@@ -447,14 +447,14 @@ func WriteMeshCathedralGLB(outPath string, opts MeshCathedralOptions) (MeshCathe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCathedralReport{}, fmt.Errorf("meshcathedral: export glb: %w", err)
+		return MeshCathedralReport{}, fmt.Errorf("gen mesh cathedral: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCathedralReport{}, fmt.Errorf("meshcathedral: mkdir: %w", err)
+		return MeshCathedralReport{}, fmt.Errorf("gen mesh cathedral: mkdir: %w", err)
 	}
 	if err := mcthWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCathedralReport{}, fmt.Errorf("meshcathedral: write %s: %w", outPath, err)
+		return MeshCathedralReport{}, fmt.Errorf("gen mesh cathedral: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

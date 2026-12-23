@@ -39,10 +39,10 @@ func TestMeshSkeeAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshskee %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh skee %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mskeResult
@@ -150,9 +150,9 @@ func TestMeshSkeeFlagsAndThemes(t *testing.T) {
 		"-cage=true",
 		"-tickets=true",
 		"-seed", "7",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshskee custom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh skee custom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "theme=neon") || !strings.Contains(stdout.String(), "balls=9") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -269,16 +269,16 @@ func TestMeshSkeeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "skee"},
-		{"gen", "mesh", "skee", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "skee", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "skee", "-theme", "unknown", "-out", outPath},
-		{"gen", "mesh", "skee", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "skee", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "skee", "-scale", "25", "-out", outPath},
-		{"gen", "mesh", "skee", "-length", "0.5", "-out", outPath},
-		{"gen", "mesh", "skee", "-length", "10.0", "-out", outPath},
-		{"gen", "mesh", "skee", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "skee", "-balls", "10", "-out", outPath},
+		{"gen", "mesh", "skee", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "skee", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "skee", "-theme", "unknown", "-o", outPath},
+		{"gen", "mesh", "skee", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "skee", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "skee", "-scale", "25", "-o", outPath},
+		{"gen", "mesh", "skee", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "skee", "-length", "10.0", "-o", outPath},
+		{"gen", "mesh", "skee", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "skee", "-balls", "10", "-o", outPath},
 	}
 
 	for _, args := range cases {

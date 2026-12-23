@@ -102,11 +102,11 @@ func mshgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshogitable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shogitable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshogitable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh shogitable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1546,7 +1546,7 @@ func mshgtBuild(opts mshgtOptions) (*scenemodel.Built, mshgtReport, error) {
 	case "club":
 		mshgtBuildClub(ms, opts, rng)
 	default:
-		return nil, mshgtReport{}, fmt.Errorf("meshshogitable: unknown style %q", opts.Style)
+		return nil, mshgtReport{}, fmt.Errorf("gen mesh shogitable: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly at Y=0.
@@ -1609,7 +1609,7 @@ func mshgtBuild(opts mshgtOptions) (*scenemodel.Built, mshgtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shogitable")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshgtReport{}, fmt.Errorf("meshshogitable: build scene graph: %w", err)
+		return nil, mshgtReport{}, fmt.Errorf("gen mesh shogitable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1685,7 +1685,7 @@ func mshgtBuild(opts mshgtOptions) (*scenemodel.Built, mshgtReport, error) {
 
 func mshgtWriteGLB(outPath string, opts mshgtOptions) (mshgtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshgtReport{}, errors.New("meshshogitable: output path is required")
+		return mshgtReport{}, errors.New("gen mesh shogitable: output path is required")
 	}
 
 	built, rep, err := mshgtBuild(opts)
@@ -1695,30 +1695,30 @@ func mshgtWriteGLB(outPath string, opts mshgtOptions) (mshgtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshgtReport{}, fmt.Errorf("meshshogitable: export glb: %w", err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mshgtReport{}, fmt.Errorf("meshshogitable: mkdir: %w", err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshshogitable-*.tmp")
 	if err != nil {
-		return mshgtReport{}, fmt.Errorf("meshshogitable: temp file: %w", err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mshgtReport{}, fmt.Errorf("meshshogitable: write %s: %w", outPath, err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: write %s: %w", outPath, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mshgtReport{}, fmt.Errorf("meshshogitable: close %s: %w", outPath, err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: close %s: %w", outPath, err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mshgtReport{}, fmt.Errorf("meshshogitable: rename %s: %w", outPath, err)
+		return mshgtReport{}, fmt.Errorf("gen mesh shogitable: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

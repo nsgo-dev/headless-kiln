@@ -213,7 +213,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	def, ok := mwgnDefaultsForPreset(preset)
 	if !ok {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: unsupported preset %q (want covered, merchant, vardo, prisoner, or peddler)", opts.Preset)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: unsupported preset %q (want covered, merchant, vardo, prisoner, or peddler)", opts.Preset)
 	}
 
 	length := opts.Length
@@ -221,7 +221,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		length = def.length
 	}
 	if !mwgnIsFinite(length) || length < mwgnMinLength || length > mwgnMaxLength {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: length must be 0 or in [%g, %g], got %v", mwgnMinLength, mwgnMaxLength, opts.Length)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: length must be 0 or in [%g, %g], got %v", mwgnMinLength, mwgnMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -229,7 +229,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		width = def.width
 	}
 	if !mwgnIsFinite(width) || width < mwgnMinWidth || width > mwgnMaxWidth {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: width must be 0 or in [%g, %g], got %v", mwgnMinWidth, mwgnMaxWidth, opts.Width)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: width must be 0 or in [%g, %g], got %v", mwgnMinWidth, mwgnMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
@@ -237,7 +237,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		height = def.height
 	}
 	if !mwgnIsFinite(height) || height < mwgnMinHeight || height > mwgnMaxHeight {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: height must be 0 or in [%g, %g], got %v", mwgnMinHeight, mwgnMaxHeight, opts.Height)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: height must be 0 or in [%g, %g], got %v", mwgnMinHeight, mwgnMaxHeight, opts.Height)
 	}
 
 	wheelRadius := opts.WheelRadius
@@ -245,10 +245,10 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		wheelRadius = def.wheelRadius
 	}
 	if !mwgnIsFinite(wheelRadius) || wheelRadius < mwgnMinWheelRadius || wheelRadius > mwgnMaxWheelRadius {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: wheel-radius must be 0 or in [%g, %g], got %v", mwgnMinWheelRadius, mwgnMaxWheelRadius, opts.WheelRadius)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: wheel-radius must be 0 or in [%g, %g], got %v", mwgnMinWheelRadius, mwgnMaxWheelRadius, opts.WheelRadius)
 	}
 	if wheelRadius*2.0 >= height*0.85 {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: wheel-radius (%v) is too large for height (%v)", wheelRadius, height)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: wheel-radius (%v) is too large for height (%v)", wheelRadius, height)
 	}
 
 	hoops := opts.Hoops
@@ -256,7 +256,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		hoops = def.hoops
 	}
 	if hoops < mwgnMinHoops || hoops > mwgnMaxHoops {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: hoops must be 0 or in [%d, %d], got %d", mwgnMinHoops, mwgnMaxHoops, opts.Hoops)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: hoops must be 0 or in [%d, %d], got %d", mwgnMinHoops, mwgnMaxHoops, opts.Hoops)
 	}
 
 	spokes := opts.Spokes
@@ -264,7 +264,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		spokes = def.spokes
 	}
 	if spokes < mwgnMinSpokes || spokes > mwgnMaxSpokes {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: spokes must be 0 or in [%d, %d], got %d", mwgnMinSpokes, mwgnMaxSpokes, opts.Spokes)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: spokes must be 0 or in [%d, %d], got %d", mwgnMinSpokes, mwgnMaxSpokes, opts.Spokes)
 	}
 
 	segments := opts.Segments
@@ -272,7 +272,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 		segments = mwgnDefaultSegments
 	}
 	if segments < mwgnMinSegments || segments > mwgnMaxSegments {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: segments must be in [%d, %d], got %d", mwgnMinSegments, mwgnMaxSegments, opts.Segments)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: segments must be in [%d, %d], got %d", mwgnMinSegments, mwgnMaxSegments, opts.Segments)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -281,7 +281,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	woodColor, err := mwgnParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: wood-color: %w", err)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: wood-color: %w", err)
 	}
 
 	canvasHex := strings.TrimSpace(opts.CanvasColor)
@@ -290,7 +290,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	canvasColor, err := mwgnParseHexRGBLinear(canvasHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: canvas-color: %w", err)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: canvas-color: %w", err)
 	}
 
 	ironHex := strings.TrimSpace(opts.IronColor)
@@ -299,7 +299,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	ironColor, err := mwgnParseHexRGBLinear(ironHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: iron-color: %w", err)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: iron-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -308,7 +308,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	accentColor, err := mwgnParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: accent-color: %w", err)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: accent-color: %w", err)
 	}
 
 	lightHex := strings.TrimSpace(opts.LightColor)
@@ -317,7 +317,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	lightColor, err := mwgnParseHexRGBLinear(lightHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("meshwagon: light-color: %w", err)
+		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: light-color: %w", err)
 	}
 
 	return mwgnNormalizedOpts{
@@ -501,7 +501,7 @@ func BuildMeshWagon(opts MeshWagonOptions) (*scenemodel.Built, MeshWagonReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("wagon")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWagonReport{}, fmt.Errorf("meshwagon: build scene graph: %w", err)
+		return nil, MeshWagonReport{}, fmt.Errorf("gen mesh wagon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -575,7 +575,7 @@ func BuildMeshWagon(opts MeshWagonOptions) (*scenemodel.Built, MeshWagonReport, 
 // WriteMeshWagonGLB generates a procedural wagon model and writes it atomically to outPath.
 func WriteMeshWagonGLB(outPath string, opts MeshWagonOptions) (MeshWagonReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWagonReport{}, errors.New("meshwagon: output path is required")
+		return MeshWagonReport{}, errors.New("gen mesh wagon: output path is required")
 	}
 
 	built, rep, err := BuildMeshWagon(opts)
@@ -585,14 +585,14 @@ func WriteMeshWagonGLB(outPath string, opts MeshWagonOptions) (MeshWagonReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWagonReport{}, fmt.Errorf("meshwagon: export glb: %w", err)
+		return MeshWagonReport{}, fmt.Errorf("gen mesh wagon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWagonReport{}, fmt.Errorf("meshwagon: mkdir: %w", err)
+		return MeshWagonReport{}, fmt.Errorf("gen mesh wagon: mkdir: %w", err)
 	}
 	if err := mwgnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWagonReport{}, fmt.Errorf("meshwagon: write %s: %w", outPath, err)
+		return MeshWagonReport{}, fmt.Errorf("gen mesh wagon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

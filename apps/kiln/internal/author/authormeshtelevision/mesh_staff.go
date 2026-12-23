@@ -211,11 +211,11 @@ func mstfParseColor(raw, fallback, label string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshstaff: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh staff: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshstaff: invalid %s %q", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh staff: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -234,14 +234,14 @@ func mstfNormalizeOptions(opts MeshStaffOptions) (mstfNormOpts, error) {
 	}
 	pal, ok := mstfStylePalette(style)
 	if !ok {
-		return mstfNormOpts{}, fmt.Errorf("meshstaff: unknown style %q (want one of %s)", opts.Style, strings.Join(MeshStaffStyleNames(), ", "))
+		return mstfNormOpts{}, fmt.Errorf("gen mesh staff: unknown style %q (want one of %s)", opts.Style, strings.Join(MeshStaffStyleNames(), ", "))
 	}
 	length := opts.Length
 	if length == 0 {
 		length = pal.defLength
 	}
 	if !mstfIsFinite(length) || length < mstfMinLength || length > mstfMaxLength {
-		return mstfNormOpts{}, fmt.Errorf("meshstaff: length must be finite and in [%.2f, %.2f], got %v", mstfMinLength, mstfMaxLength, opts.Length)
+		return mstfNormOpts{}, fmt.Errorf("gen mesh staff: length must be finite and in [%.2f, %.2f], got %v", mstfMinLength, mstfMaxLength, opts.Length)
 	}
 	shaftLin, err := mstfParseColor(opts.ShaftColor, pal.shaftHex, "shaft-color")
 	if err != nil {
@@ -1175,7 +1175,7 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 	case MeshStaffScepter:
 		mstfBuildScepter(&bufs, cfg.length, rng)
 	default:
-		return nil, MeshStaffReport{}, fmt.Errorf("meshstaff: unsupported style %q", cfg.style)
+		return nil, MeshStaffReport{}, fmt.Errorf("gen mesh staff: unsupported style %q", cfg.style)
 	}
 
 	gemEmissive := math3d.Vec3{}
@@ -1279,7 +1279,7 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshStaffReport{}, fmt.Errorf("meshstaff: style %q produced no geometry", cfg.style)
+		return nil, MeshStaffReport{}, fmt.Errorf("gen mesh staff: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "mesh_staff_" + string(cfg.style)
@@ -1324,7 +1324,7 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 func WriteMeshStaffGLB(outPath string, opts MeshStaffOptions) (MeshStaffReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshStaffReport{}, fmt.Errorf("meshstaff: output path is empty")
+		return MeshStaffReport{}, fmt.Errorf("gen mesh staff: output path is empty")
 	}
 	built, report, err := BuildMeshStaff(opts)
 	if err != nil {
@@ -1332,7 +1332,7 @@ func WriteMeshStaffGLB(outPath string, opts MeshStaffOptions) (MeshStaffReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStaffReport{}, fmt.Errorf("meshstaff: export GLB: %w", err)
+		return MeshStaffReport{}, fmt.Errorf("gen mesh staff: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshStaffReport{}, err

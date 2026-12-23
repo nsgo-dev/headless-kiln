@@ -109,11 +109,11 @@ func mporgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpipeorgan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pipeorgan takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpipeorgan needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pipeorgan needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -233,7 +233,7 @@ func mporgResolveConfig(opts mporgOptions) (mporgConfig, error) {
 		cfg.pipes = 19
 		cfg.manuals = 2
 	default:
-		return mporgConfig{}, fmt.Errorf("meshpipeorgan: unsupported style %q", opts.Style)
+		return mporgConfig{}, fmt.Errorf("gen mesh pipeorgan: unsupported style %q", opts.Style)
 	}
 
 	if opts.WidthSet || (opts.Width > 0 && opts.Width != mporgDefaultWidth) {
@@ -255,13 +255,13 @@ func mporgResolveConfig(opts mporgOptions) (mporgConfig, error) {
 	if cfg.width < mporgMinDim || cfg.width > mporgMaxDim ||
 		cfg.depth < mporgMinDim || cfg.depth > mporgMaxDim ||
 		cfg.height < mporgMinDim || cfg.height > mporgMaxDim {
-		return mporgConfig{}, fmt.Errorf("meshpipeorgan: dimensions out of bounds (%v x %v x %v)", cfg.width, cfg.depth, cfg.height)
+		return mporgConfig{}, fmt.Errorf("gen mesh pipeorgan: dimensions out of bounds (%v x %v x %v)", cfg.width, cfg.depth, cfg.height)
 	}
 	if cfg.pipes < mporgMinPipes || cfg.pipes > mporgMaxPipes {
-		return mporgConfig{}, fmt.Errorf("meshpipeorgan: pipes out of bounds (%d)", cfg.pipes)
+		return mporgConfig{}, fmt.Errorf("gen mesh pipeorgan: pipes out of bounds (%d)", cfg.pipes)
 	}
 	if cfg.manuals < mporgMinManuals || cfg.manuals > mporgMaxManuals {
-		return mporgConfig{}, fmt.Errorf("meshpipeorgan: manuals out of bounds (%d)", cfg.manuals)
+		return mporgConfig{}, fmt.Errorf("gen mesh pipeorgan: manuals out of bounds (%d)", cfg.manuals)
 	}
 
 	return cfg, nil
@@ -394,7 +394,7 @@ func mporgBuildScene(opts mporgOptions) (*scenemodel.Built, mporgReport, error) 
 	case "manor":
 		mporgBuildManor(cfg, rng, p)
 	default:
-		return nil, mporgReport{}, fmt.Errorf("meshpipeorgan: unsupported style %q", cfg.style)
+		return nil, mporgReport{}, fmt.Errorf("gen mesh pipeorgan: unsupported style %q", cfg.style)
 	}
 
 	allSubs := []*mporgSubmesh{
@@ -567,7 +567,7 @@ func mporgBuildScene(opts mporgOptions) (*scenemodel.Built, mporgReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mporgReport{}, fmt.Errorf("meshpipeorgan: build scene graph: %w", err)
+		return nil, mporgReport{}, fmt.Errorf("gen mesh pipeorgan: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -604,7 +604,7 @@ func mporgBuildScene(opts mporgOptions) (*scenemodel.Built, mporgReport, error) 
 
 func mporgWriteGLB(outPath string, opts mporgOptions) (mporgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mporgReport{}, errors.New("meshpipeorgan: output path is required")
+		return mporgReport{}, errors.New("gen mesh pipeorgan: output path is required")
 	}
 
 	built, rep, err := mporgBuildScene(opts)
@@ -614,14 +614,14 @@ func mporgWriteGLB(outPath string, opts mporgOptions) (mporgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mporgReport{}, fmt.Errorf("meshpipeorgan: export glb: %w", err)
+		return mporgReport{}, fmt.Errorf("gen mesh pipeorgan: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mporgReport{}, fmt.Errorf("meshpipeorgan: mkdir: %w", err)
+		return mporgReport{}, fmt.Errorf("gen mesh pipeorgan: mkdir: %w", err)
 	}
 	if err := mporgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mporgReport{}, fmt.Errorf("meshpipeorgan: write %s: %w", outPath, err)
+		return mporgReport{}, fmt.Errorf("gen mesh pipeorgan: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

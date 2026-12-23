@@ -181,29 +181,29 @@ func mlibNormalizeOptions(opts MeshLibraryOptions) (mlibNormalizedOpts, error) {
 	switch preset {
 	case "classical", "gothic", "arcane", "modern", "readingroom":
 	default:
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: unsupported preset %q (want classical, gothic, arcane, modern, or readingroom)", opts.Preset)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: unsupported preset %q (want classical, gothic, arcane, modern, or readingroom)", opts.Preset)
 	}
 
 	if !mlibIsFinite(opts.Length) || opts.Length <= 0 {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: length must be finite and > 0, got %v", opts.Length)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mlibIsFinite(opts.Width) || opts.Width <= 0 {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: width must be finite and > 0, got %v", opts.Width)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mlibIsFinite(opts.Height) || opts.Height <= 0 {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: height must be finite and > 0, got %v", opts.Height)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Columns < mlibMinColumns || opts.Columns > mlibMaxColumns {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: columns must be in [%d, %d], got %d", mlibMinColumns, mlibMaxColumns, opts.Columns)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: columns must be in [%d, %d], got %d", mlibMinColumns, mlibMaxColumns, opts.Columns)
 	}
 	if opts.Steps < mlibMinSteps || opts.Steps > mlibMaxSteps {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: steps must be in [%d, %d], got %d", mlibMinSteps, mlibMaxSteps, opts.Steps)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: steps must be in [%d, %d], got %d", mlibMinSteps, mlibMaxSteps, opts.Steps)
 	}
 	if opts.Shelves < mlibMinShelves || opts.Shelves > mlibMaxShelves {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: shelves must be in [%d, %d], got %d", mlibMinShelves, mlibMaxShelves, opts.Shelves)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: shelves must be in [%d, %d], got %d", mlibMinShelves, mlibMaxShelves, opts.Shelves)
 	}
 	if opts.Segments < mlibMinSegments || opts.Segments > mlibMaxSegments {
-		return mlibNormalizedOpts{}, fmt.Errorf("meshlibrary: segments must be in [%d, %d], got %d", mlibMinSegments, mlibMaxSegments, opts.Segments)
+		return mlibNormalizedOpts{}, fmt.Errorf("gen mesh library: segments must be in [%d, %d], got %d", mlibMinSegments, mlibMaxSegments, opts.Segments)
 	}
 
 	pal := mlibPresetPalette(preset)
@@ -214,7 +214,7 @@ func mlibNormalizeOptions(opts MeshLibraryOptions) (mlibNormalizedOpts, error) {
 		}
 		c, err := mlibParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshlibrary: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh library: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -345,7 +345,7 @@ func BuildMeshLibrary(opts MeshLibraryOptions) (*scenemodel.Built, MeshLibraryRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("library")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshLibraryReport{}, fmt.Errorf("meshlibrary: build scene graph: %w", err)
+		return nil, MeshLibraryReport{}, fmt.Errorf("gen mesh library: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -416,7 +416,7 @@ func BuildMeshLibrary(opts MeshLibraryOptions) (*scenemodel.Built, MeshLibraryRe
 // WriteMeshLibraryGLB generates a procedural library model and writes it atomically to outPath.
 func WriteMeshLibraryGLB(outPath string, opts MeshLibraryOptions) (MeshLibraryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshLibraryReport{}, errors.New("meshlibrary: output path is required")
+		return MeshLibraryReport{}, errors.New("gen mesh library: output path is required")
 	}
 
 	built, rep, err := BuildMeshLibrary(opts)
@@ -426,14 +426,14 @@ func WriteMeshLibraryGLB(outPath string, opts MeshLibraryOptions) (MeshLibraryRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLibraryReport{}, fmt.Errorf("meshlibrary: export glb: %w", err)
+		return MeshLibraryReport{}, fmt.Errorf("gen mesh library: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshLibraryReport{}, fmt.Errorf("meshlibrary: mkdir: %w", err)
+		return MeshLibraryReport{}, fmt.Errorf("gen mesh library: mkdir: %w", err)
 	}
 	if err := mlibWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshLibraryReport{}, fmt.Errorf("meshlibrary: write %s: %w", outPath, err)
+		return MeshLibraryReport{}, fmt.Errorf("gen mesh library: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

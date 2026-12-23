@@ -82,7 +82,7 @@ func mwktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwktDefaultPreset, "walkie-talkie `preset`: tactical, retro, manpack, firefighter, scifi, or charger")
 	fs.Float64Var(&scale, "scale", mwktDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&antenna, "antenna", mwktDefaultAntenna, "antenna length `multiplier` (0.5..2.0)")
@@ -94,11 +94,11 @@ func mwktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwalkietalkie takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh walkietalkie takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwalkietalkie needs -out <output.glb>")
+			return clikit.Usagef("gen mesh walkietalkie needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1401,7 +1401,7 @@ func mwktBuildScene(opts mwktOptions) (*scenemodel.Built, mwktReport, error) {
 	case "charger":
 		mwktBuildCharger(&ms, opts, rng)
 	default:
-		return nil, mwktReport{}, fmt.Errorf("meshwalkietalkie: unknown preset %q", opts.Preset)
+		return nil, mwktReport{}, fmt.Errorf("gen mesh walkietalkie: unknown preset %q", opts.Preset)
 	}
 
 	ms.finalize(opts.Scale)
@@ -1519,7 +1519,7 @@ func mwktBuildScene(opts mwktOptions) (*scenemodel.Built, mwktReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("walkietalkie")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwktReport{}, fmt.Errorf("meshwalkietalkie: build scene graph: %w", err)
+		return nil, mwktReport{}, fmt.Errorf("gen mesh walkietalkie: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1610,7 +1610,7 @@ func mwktWriteFileAtomic(path string, data []byte) error {
 
 func mwktWriteGLB(outPath string, opts mwktOptions) (mwktReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwktReport{}, errors.New("meshwalkietalkie: output path is required")
+		return mwktReport{}, errors.New("gen mesh walkietalkie: output path is required")
 	}
 
 	built, rep, err := mwktBuildScene(opts)
@@ -1620,14 +1620,14 @@ func mwktWriteGLB(outPath string, opts mwktOptions) (mwktReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwktReport{}, fmt.Errorf("meshwalkietalkie: export glb: %w", err)
+		return mwktReport{}, fmt.Errorf("gen mesh walkietalkie: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwktReport{}, fmt.Errorf("meshwalkietalkie: mkdir: %w", err)
+		return mwktReport{}, fmt.Errorf("gen mesh walkietalkie: mkdir: %w", err)
 	}
 	if err := mwktWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwktReport{}, fmt.Errorf("meshwalkietalkie: write %s: %w", outPath, err)
+		return mwktReport{}, fmt.Errorf("gen mesh walkietalkie: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -29,7 +29,7 @@ func TestMeshMagicMirrorAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshmagicmirror %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh magicmirror %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmgmResult
@@ -123,7 +123,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "magicmirror", "-style", "gilded", "-seed", "99", "-width", "1.4", "-height", "2.6", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshmagicmirror determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh magicmirror determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -144,7 +144,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "magicmirror", "-style", "gilded", "-seed", "100", "-width", "1.4", "-height", "2.6", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
-		t.Fatalf("meshmagicmirror seed 100 run exit %d: %s", code, stderrC.String())
+		t.Fatalf("gen mesh magicmirror seed 100 run exit %d: %s", code, stderrC.String())
 	}
 	bytesC, err := os.ReadFile(outC)
 	if err != nil {
@@ -191,7 +191,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "magicmirror", "-style", "tabletop", "-glow=false", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmagicmirror plain run exit %d: %s", code, stderr.String())
+		t.Fatalf("gen mesh magicmirror plain run exit %d: %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=tabletop") || !strings.Contains(stdout.String(), "glow=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

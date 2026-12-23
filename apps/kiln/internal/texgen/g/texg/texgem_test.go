@@ -28,7 +28,7 @@ func TestTexGemCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgem exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex gem exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tgemResult
@@ -68,7 +68,7 @@ func TestTexGemCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgem text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex gem text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) ||
 		!strings.Contains(stdout.String(), "mode=geode") ||

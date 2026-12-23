@@ -69,7 +69,7 @@ func ParseTexMetalPattern(raw string) (TexMetalPattern, error) {
 	case TexMetalBrushed, TexMetalDiamondPlate, TexMetalCorrugated, TexMetalRiveted, TexMetalHexMesh:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmetal pattern %q (want %s)", raw, strings.Join(ListTexMetalPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex metal pattern %q (want %s)", raw, strings.Join(ListTexMetalPatterns(), ", "))
 	}
 }
 
@@ -92,7 +92,7 @@ func ParseTexMetalPreset(raw string) (TexMetalPreset, error) {
 	case TexMetalSteel, TexMetalAluminum, TexMetalCopper, TexMetalBrass, TexMetalGunmetal, TexMetalRustedIron:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmetal preset %q (want %s)", raw, strings.Join(ListTexMetalPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex metal preset %q (want %s)", raw, strings.Join(ListTexMetalPresets(), ", "))
 	}
 }
 

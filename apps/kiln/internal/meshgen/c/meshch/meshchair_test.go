@@ -33,7 +33,7 @@ func TestMeshChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchair scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chair scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchrResult
@@ -72,7 +72,7 @@ func TestMeshChairCLIOperations(t *testing.T) {
 		"-cushion",
 		"-o", outTavern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchair tavern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chair tavern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTavern) ||
 		!strings.Contains(stdout.String(), "style=tavern") ||
@@ -93,7 +93,7 @@ func TestMeshChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outThrone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchair throne exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chair throne exit %d, stderr=%s", code, stderr.String())
 	}
 	var throneDoc mchrResult
 	if err := json.Unmarshal(stdout.Bytes(), &throneDoc); err != nil {
@@ -115,7 +115,7 @@ func TestMeshChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStool,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchair stool exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chair stool exit %d, stderr=%s", code, stderr.String())
 	}
 	var stoolDoc mchrResult
 	if err := json.Unmarshal(stdout.Bytes(), &stoolDoc); err != nil {

@@ -36,7 +36,7 @@ func TestMeshAmbulanceCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBox,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshambulance box exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ambulance box exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mambResult
@@ -74,7 +74,7 @@ func TestMeshAmbulanceCLIOperations(t *testing.T) {
 		"-door-open", "0.75",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshambulance cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ambulance cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "preset=cyberpunk") || !strings.Contains(stdout.String(), "door-open=0.75") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

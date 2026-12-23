@@ -32,7 +32,7 @@ func TestMeshDistilleryAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "distillery",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", tc.name,
 				"-barrels", "2",
 				"-glow=true",
@@ -131,7 +131,7 @@ func TestMeshDistilleryFlagsDeterminismAndScale(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "distillery",
-			"-out", out,
+			"-o", out,
 			"-preset", "alchemist",
 			"-finish", "brass",
 			"-scale", "1.25",
@@ -200,13 +200,13 @@ func TestMeshDistilleryCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "distillery"}},
-		{"extra_arg", []string{"gen", "mesh", "distillery", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "distillery", "-out", outPath, "-preset", "unknown"}},
-		{"bad_scale_zero", []string{"gen", "mesh", "distillery", "-out", outPath, "-scale", "0"}},
-		{"bad_scale_neg", []string{"gen", "mesh", "distillery", "-out", outPath, "-scale", "-1.5"}},
-		{"bad_barrels_low", []string{"gen", "mesh", "distillery", "-out", outPath, "-barrels", "-1"}},
-		{"bad_barrels_high", []string{"gen", "mesh", "distillery", "-out", outPath, "-barrels", "5"}},
-		{"bad_finish", []string{"gen", "mesh", "distillery", "-out", outPath, "-finish", "plastic"}},
+		{"extra_arg", []string{"gen", "mesh", "distillery", "-o", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "distillery", "-o", outPath, "-preset", "unknown"}},
+		{"bad_scale_zero", []string{"gen", "mesh", "distillery", "-o", outPath, "-scale", "0"}},
+		{"bad_scale_neg", []string{"gen", "mesh", "distillery", "-o", outPath, "-scale", "-1.5"}},
+		{"bad_barrels_low", []string{"gen", "mesh", "distillery", "-o", outPath, "-barrels", "-1"}},
+		{"bad_barrels_high", []string{"gen", "mesh", "distillery", "-o", outPath, "-barrels", "5"}},
+		{"bad_finish", []string{"gen", "mesh", "distillery", "-o", outPath, "-finish", "plastic"}},
 	}
 
 	for _, tc := range cases {

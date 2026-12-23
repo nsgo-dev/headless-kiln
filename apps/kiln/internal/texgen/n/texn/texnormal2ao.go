@@ -36,7 +36,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&inPath, "in", "", "input tangent-space normal map `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output opaque grayscale RGBA PNG or JPEG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output opaque grayscale RGBA PNG or JPEG `file` (required)")
 	fs.IntVar(&radius, "radius", defaults.Radius, "horizon ray-march `radius` in pixels (1..64)")
 	fs.IntVar(&directions, "directions", defaults.Directions, "number of evenly spaced 2D ray `directions` (4..64)")
 	fs.Float64Var(&strength, "strength", defaults.Strength, "ambient occlusion `strength` multiplier (>0)")
@@ -54,7 +54,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texnormal2ao needs -in for the input normal map")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texnormal2ao needs -out for the output file")
+			return clikit.Usagef("texnormal2ao needs -o for the output file")
 		}
 		if radius < 1 || radius > 64 {
 			return clikit.Usagef("-radius must be between 1 and 64, got %d", radius)

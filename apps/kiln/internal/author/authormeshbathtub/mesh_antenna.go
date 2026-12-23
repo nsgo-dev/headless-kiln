@@ -176,7 +176,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	switch style {
 	case mantStyleYagi, mantStyleCell, mantStyleMilitary, mantStyleBroadcast, mantStyleSciFi:
 	default:
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: unsupported style %q (want yagi, cell, military, broadcast, or scifi)", opts.Style)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: unsupported style %q (want yagi, cell, military, broadcast, or scifi)", opts.Style)
 	}
 
 	height := opts.Height
@@ -184,7 +184,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 		height = DefaultMeshAntennaHeight(style)
 	}
 	if !mantIsFinite(height) || height < mantMinHeight || height > mantMaxHeight {
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: height must be in [%.1f, %.1f], got %v", mantMinHeight, mantMaxHeight, opts.Height)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: height must be in [%.1f, %.1f], got %v", mantMinHeight, mantMaxHeight, opts.Height)
 	}
 
 	elements := opts.Elements
@@ -192,7 +192,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 		elements = mantDefaultElements
 	}
 	if elements < mantMinElements || elements > mantMaxElements {
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: elements must be in [%d, %d], got %d", mantMinElements, mantMaxElements, opts.Elements)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: elements must be in [%d, %d], got %d", mantMinElements, mantMaxElements, opts.Elements)
 	}
 
 	pal := mantPaletteForStyle(style)
@@ -203,7 +203,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	mastLin, mastNormHex, err := mantParseHexColor(mastHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: mast-color: %w", err)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: mast-color: %w", err)
 	}
 
 	panelHex := strings.TrimSpace(opts.PanelColor)
@@ -212,7 +212,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	panelLin, panelNormHex, err := mantParseHexColor(panelHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: panel-color: %w", err)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: panel-color: %w", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -221,7 +221,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	glowLin, glowNormHex, err := mantParseHexColor(glowHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("meshantenna: glow-color: %w", err)
+		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: glow-color: %w", err)
 	}
 
 	return mantNormalizedOpts{
@@ -376,7 +376,7 @@ func BuildMeshAntenna(opts MeshAntennaOptions) (*scenemodel.Built, MeshAntennaRe
 func WriteMeshAntennaGLB(outPath string, opts MeshAntennaOptions) (MeshAntennaReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshAntennaReport{}, fmt.Errorf("meshantenna: output path is required")
+		return MeshAntennaReport{}, fmt.Errorf("gen mesh antenna: output path is required")
 	}
 	built, rep, err := BuildMeshAntenna(opts)
 	if err != nil {
@@ -384,15 +384,15 @@ func WriteMeshAntennaGLB(outPath string, opts MeshAntennaOptions) (MeshAntennaRe
 	}
 	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAntennaReport{}, fmt.Errorf("meshantenna: export glb: %w", err)
+		return MeshAntennaReport{}, fmt.Errorf("gen mesh antenna: export glb: %w", err)
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return MeshAntennaReport{}, fmt.Errorf("meshantenna: create output dir: %w", err)
+			return MeshAntennaReport{}, fmt.Errorf("gen mesh antenna: create output dir: %w", err)
 		}
 	}
 	if err := os.WriteFile(outPath, glb, 0o644); err != nil {
-		return MeshAntennaReport{}, fmt.Errorf("meshantenna: write %s: %w", outPath, err)
+		return MeshAntennaReport{}, fmt.Errorf("gen mesh antenna: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glb)

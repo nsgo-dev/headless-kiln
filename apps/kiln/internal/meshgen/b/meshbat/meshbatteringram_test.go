@@ -168,7 +168,7 @@ func TestMeshBatteringRamCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCovered,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbatteringram covered exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh batteringram covered exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbtrResult
@@ -204,7 +204,7 @@ func TestMeshBatteringRamCLIOperations(t *testing.T) {
 		"-style", "war",
 		"-o", outWar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbatteringram war exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh batteringram war exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWar) || !strings.Contains(stdout.String(), "style=war") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

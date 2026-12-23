@@ -94,11 +94,11 @@ func mzmbiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshzamboni takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh zamboni takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshzamboni needs -o <output.glb>")
+			return clikit.Usagef("gen mesh zamboni needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -433,7 +433,7 @@ func mzmbiBuildScene(opts mzmbiOptions) (*scenemodel.Built, mzmbiReport, error) 
 	case "vintage":
 		b.mzmbiBuildVintage(cfg)
 	default:
-		return nil, mzmbiReport{}, fmt.Errorf("meshzamboni: unsupported style %q", cfg.style)
+		return nil, mzmbiReport{}, fmt.Errorf("gen mesh zamboni: unsupported style %q", cfg.style)
 	}
 
 	pal := mzmbiMaterialsForStyle(cfg.style, cfg.lit)
@@ -504,7 +504,7 @@ func mzmbiBuildScene(opts mzmbiOptions) (*scenemodel.Built, mzmbiReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("zamboni")
 	if err := root.AddChild(node); err != nil {
-		return nil, mzmbiReport{}, fmt.Errorf("meshzamboni: build scene graph: %w", err)
+		return nil, mzmbiReport{}, fmt.Errorf("gen mesh zamboni: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -578,13 +578,13 @@ func mzmbiWriteGLB(outPath string, opts mzmbiOptions) (mzmbiReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mzmbiReport{}, fmt.Errorf("meshzamboni: export glb: %w", err)
+		return mzmbiReport{}, fmt.Errorf("gen mesh zamboni: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mzmbiReport{}, fmt.Errorf("meshzamboni: mkdir: %w", err)
+		return mzmbiReport{}, fmt.Errorf("gen mesh zamboni: mkdir: %w", err)
 	}
 	if err := mzmbiWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mzmbiReport{}, fmt.Errorf("meshzamboni: write %s: %w", outPath, err)
+		return mzmbiReport{}, fmt.Errorf("gen mesh zamboni: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

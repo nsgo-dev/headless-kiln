@@ -37,7 +37,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshapothecary medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh apothecary medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mapoResult
@@ -76,7 +76,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 		"-vials", "6",
 		"-o", outAlchemist,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshapothecary alchemist exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh apothecary alchemist exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAlchemist) || !strings.Contains(stdout.String(), "preset=alchemist") || !strings.Contains(stdout.String(), "chimney=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

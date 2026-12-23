@@ -230,9 +230,9 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 		"-count", "1",
 		"-seed", "17",
 		"-json",
-		"-out", outRitual,
+		"-o", outRitual,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdagger ritual exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh dagger ritual exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdgrResult
@@ -266,9 +266,9 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 		"-preset", "kunai",
 		"-finish", "obsidian",
 		"-count", "3",
-		"-out", outKunai,
+		"-o", outKunai,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdagger kunai exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dagger kunai exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKunai) ||
 		!strings.Contains(stdout.String(), "preset=kunai") ||
@@ -283,13 +283,13 @@ func TestMeshDaggerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "dagger"},
-		{"gen", "mesh", "dagger", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "dagger", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "dagger", "-finish", "bronze", "-out", outPath},
-		{"gen", "mesh", "dagger", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "dagger", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "dagger", "-count", "0", "-out", outPath},
-		{"gen", "mesh", "dagger", "-count", "4", "-out", outPath},
+		{"gen", "mesh", "dagger", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dagger", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dagger", "-finish", "bronze", "-o", outPath},
+		{"gen", "mesh", "dagger", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "dagger", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "dagger", "-count", "0", "-o", outPath},
+		{"gen", "mesh", "dagger", "-count", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {

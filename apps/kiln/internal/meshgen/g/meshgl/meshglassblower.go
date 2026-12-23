@@ -101,11 +101,11 @@ func mgblwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshglassblower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh glassblower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshglassblower needs -o <output.glb>")
+			return clikit.Usagef("gen mesh glassblower needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1115,7 +1115,7 @@ type mgblwSlot struct {
 
 func mgblwBuild(opts mgblwOptions) (*scenemodel.Built, mgblwReport, error) {
 	if !mgblwValidStyle(opts.Style) {
-		return nil, mgblwReport{}, fmt.Errorf("meshglassblower: invalid style %q", opts.Style)
+		return nil, mgblwReport{}, fmt.Errorf("gen mesh glassblower: invalid style %q", opts.Style)
 	}
 	rng := mgblwNewRNG(opts.Seed)
 	pal := mgblwMakePalette(opts.Style, opts.Lit)
@@ -1169,7 +1169,7 @@ func mgblwBuild(opts mgblwOptions) (*scenemodel.Built, mgblwReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mgblwReport{}, errors.New("meshglassblower: empty geometry")
+		return nil, mgblwReport{}, errors.New("gen mesh glassblower: empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -1258,7 +1258,7 @@ func mgblwBuild(opts mgblwOptions) (*scenemodel.Built, mgblwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgblwReport{}, fmt.Errorf("meshglassblower: build scene graph: %w", err)
+		return nil, mgblwReport{}, fmt.Errorf("gen mesh glassblower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1336,7 +1336,7 @@ func mgblwCleanVec3(v [3]float64) [3]float64 {
 
 func mgblwWriteGLB(outPath string, opts mgblwOptions) (mgblwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgblwReport{}, errors.New("meshglassblower: output path is required")
+		return mgblwReport{}, errors.New("gen mesh glassblower: output path is required")
 	}
 
 	built, rep, err := mgblwBuild(opts)
@@ -1346,14 +1346,14 @@ func mgblwWriteGLB(outPath string, opts mgblwOptions) (mgblwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgblwReport{}, fmt.Errorf("meshglassblower: export glb: %w", err)
+		return mgblwReport{}, fmt.Errorf("gen mesh glassblower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgblwReport{}, fmt.Errorf("meshglassblower: mkdir: %w", err)
+		return mgblwReport{}, fmt.Errorf("gen mesh glassblower: mkdir: %w", err)
 	}
 	if err := mgblwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgblwReport{}, fmt.Errorf("meshglassblower: write %s: %w", outPath, err)
+		return mgblwReport{}, fmt.Errorf("gen mesh glassblower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

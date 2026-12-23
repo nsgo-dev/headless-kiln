@@ -120,26 +120,26 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	switch preset {
 	case "straight", "junction", "suspended", "refinery", "scifi":
 	default:
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: unsupported preset %q (want straight, junction, suspended, refinery, or scifi)", opts.Preset)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: unsupported preset %q (want straight, junction, suspended, refinery, or scifi)", opts.Preset)
 	}
 
 	if !mctwIsFinite(opts.Length) || opts.Length <= 0 {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: length must be finite and > 0, got %v", opts.Length)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mctwIsFinite(opts.Width) || opts.Width <= 0 {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: width must be finite and > 0, got %v", opts.Width)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mctwIsFinite(opts.DeckHeight) || opts.DeckHeight <= 0 {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: deck-height must be finite and > 0, got %v", opts.DeckHeight)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: deck-height must be finite and > 0, got %v", opts.DeckHeight)
 	}
 	if !mctwIsFinite(opts.RailHeight) || opts.RailHeight <= 0 {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: rail-height must be finite and > 0, got %v", opts.RailHeight)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: rail-height must be finite and > 0, got %v", opts.RailHeight)
 	}
 	if opts.Bays < mctwMinBays || opts.Bays > mctwMaxBays {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: bays must be in [%d, %d], got %d", mctwMinBays, mctwMaxBays, opts.Bays)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: bays must be in [%d, %d], got %d", mctwMinBays, mctwMaxBays, opts.Bays)
 	}
 	if opts.Segments < mctwMinSegments || opts.Segments > mctwMaxSegments {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: segments must be in [%d, %d], got %d", mctwMinSegments, mctwMaxSegments, opts.Segments)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: segments must be in [%d, %d], got %d", mctwMinSegments, mctwMaxSegments, opts.Segments)
 	}
 
 	rawSteel := strings.TrimSpace(opts.SteelColor)
@@ -148,7 +148,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	steelColor, err := mctwParseHexRGBLinear(rawSteel)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: steel-color: %w", err)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: steel-color: %w", err)
 	}
 
 	rawGrate := strings.TrimSpace(opts.GrateColor)
@@ -157,7 +157,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	grateColor, err := mctwParseHexRGBLinear(rawGrate)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: grate-color: %w", err)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: grate-color: %w", err)
 	}
 
 	rawRail := strings.TrimSpace(opts.RailColor)
@@ -166,7 +166,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	railColor, err := mctwParseHexRGBLinear(rawRail)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: rail-color: %w", err)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: rail-color: %w", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -175,7 +175,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	accentColor, err := mctwParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("meshcatwalk: accent-color: %w", err)
+		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: accent-color: %w", err)
 	}
 
 	return mctwNormalizedOpts{
@@ -338,7 +338,7 @@ func BuildMeshCatwalk(opts MeshCatwalkOptions) (*scenemodel.Built, MeshCatwalkRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("catwalk")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCatwalkReport{}, fmt.Errorf("meshcatwalk: build scene graph: %w", err)
+		return nil, MeshCatwalkReport{}, fmt.Errorf("gen mesh catwalk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -409,7 +409,7 @@ func BuildMeshCatwalk(opts MeshCatwalkOptions) (*scenemodel.Built, MeshCatwalkRe
 // WriteMeshCatwalkGLB generates a procedural modular catwalk and writes it atomically to outPath.
 func WriteMeshCatwalkGLB(outPath string, opts MeshCatwalkOptions) (MeshCatwalkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCatwalkReport{}, errors.New("meshcatwalk: output path is required")
+		return MeshCatwalkReport{}, errors.New("gen mesh catwalk: output path is required")
 	}
 
 	built, rep, err := BuildMeshCatwalk(opts)
@@ -419,14 +419,14 @@ func WriteMeshCatwalkGLB(outPath string, opts MeshCatwalkOptions) (MeshCatwalkRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCatwalkReport{}, fmt.Errorf("meshcatwalk: export glb: %w", err)
+		return MeshCatwalkReport{}, fmt.Errorf("gen mesh catwalk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCatwalkReport{}, fmt.Errorf("meshcatwalk: mkdir: %w", err)
+		return MeshCatwalkReport{}, fmt.Errorf("gen mesh catwalk: mkdir: %w", err)
 	}
 	if err := mctwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCatwalkReport{}, fmt.Errorf("meshcatwalk: write %s: %w", outPath, err)
+		return MeshCatwalkReport{}, fmt.Errorf("gen mesh catwalk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

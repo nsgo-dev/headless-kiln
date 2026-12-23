@@ -82,11 +82,11 @@ func mdnchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdiningchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh diningchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdiningchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh diningchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1464,7 +1464,7 @@ func mdnchBuildScene(opts mdnchOptions) (*scenemodel.Built, mdnchResult, error) 
 	case "modern":
 		mdnchBuildModern(b, opts, rng)
 	default:
-		return nil, mdnchResult{}, fmt.Errorf("meshdiningchair: unsupported style %q", opts.style)
+		return nil, mdnchResult{}, fmt.Errorf("gen mesh diningchair: unsupported style %q", opts.style)
 	}
 
 	// Ground entire chair assembly cleanly at y = 0.
@@ -1666,7 +1666,7 @@ func mdnchBuildScene(opts mdnchOptions) (*scenemodel.Built, mdnchResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dining_chair")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdnchResult{}, fmt.Errorf("meshdiningchair: build scene graph: %w", err)
+		return nil, mdnchResult{}, fmt.Errorf("gen mesh diningchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1743,7 +1743,7 @@ func mdnchCleanVec3(v [3]float64) [3]float64 {
 
 func mdnchWriteGLB(outPath string, opts mdnchOptions) (mdnchResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdnchResult{}, errors.New("meshdiningchair: output path is required")
+		return mdnchResult{}, errors.New("gen mesh diningchair: output path is required")
 	}
 	built, rep, err := mdnchBuildScene(opts)
 	if err != nil {
@@ -1751,13 +1751,13 @@ func mdnchWriteGLB(outPath string, opts mdnchOptions) (mdnchResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdnchResult{}, fmt.Errorf("meshdiningchair: export glb: %w", err)
+		return mdnchResult{}, fmt.Errorf("gen mesh diningchair: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdnchResult{}, fmt.Errorf("meshdiningchair: mkdir: %w", err)
+		return mdnchResult{}, fmt.Errorf("gen mesh diningchair: mkdir: %w", err)
 	}
 	if err := mdnchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdnchResult{}, fmt.Errorf("meshdiningchair: write %s: %w", outPath, err)
+		return mdnchResult{}, fmt.Errorf("gen mesh diningchair: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

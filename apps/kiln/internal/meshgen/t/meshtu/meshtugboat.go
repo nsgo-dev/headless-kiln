@@ -102,11 +102,11 @@ func mtgbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtugboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tugboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtugboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tugboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1876,7 +1876,7 @@ func mtgbtBuild(opts mtgbtOptions) (*scenemodel.Built, mtgbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtgbtReport{}, fmt.Errorf("meshtugboat: build scene graph: %w", err)
+		return nil, mtgbtReport{}, fmt.Errorf("gen mesh tugboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1964,7 +1964,7 @@ func mtgbtWriteFileAtomic(path string, data []byte) error {
 
 func mtgbtWriteGLB(outPath string, opts mtgbtOptions) (mtgbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtgbtReport{}, errors.New("meshtugboat: output path is required")
+		return mtgbtReport{}, errors.New("gen mesh tugboat: output path is required")
 	}
 
 	built, rep, err := mtgbtBuild(opts)
@@ -1974,14 +1974,14 @@ func mtgbtWriteGLB(outPath string, opts mtgbtOptions) (mtgbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtgbtReport{}, fmt.Errorf("meshtugboat: export glb: %w", err)
+		return mtgbtReport{}, fmt.Errorf("gen mesh tugboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtgbtReport{}, fmt.Errorf("meshtugboat: mkdir: %w", err)
+		return mtgbtReport{}, fmt.Errorf("gen mesh tugboat: mkdir: %w", err)
 	}
 	if err := mtgbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtgbtReport{}, fmt.Errorf("meshtugboat: write %s: %w", outPath, err)
+		return mtgbtReport{}, fmt.Errorf("gen mesh tugboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

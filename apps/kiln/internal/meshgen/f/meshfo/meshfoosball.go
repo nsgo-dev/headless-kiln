@@ -82,7 +82,7 @@ func mfsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfsbDefaultPreset, "foosball table `preset`: tournament, pub, modern, retro, outdoor, or mini")
 	fs.Float64Var(&scale, "scale", mfsbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&rods, "rods", 0, "number of steel player `rods`: 4, 6, or 8 (0 uses preset default: 4 for mini, 8 otherwise)")
@@ -95,11 +95,11 @@ func mfsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfoosball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh foosball takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfoosball needs -out <output.glb>")
+			return clikit.Usagef("gen mesh foosball needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -207,11 +207,11 @@ func mfsbNormalizeConfig(opts mfsbOptions) (mfsbConfig, error) {
 	switch preset {
 	case "tournament", "pub", "modern", "retro", "outdoor", "mini":
 	default:
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: unsupported preset %q", preset)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: unsupported preset %q", preset)
 	}
 
 	if !mfsbIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: scale must be finite and > 0, got %v", opts.Scale)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	rods := opts.Rods
@@ -223,14 +223,14 @@ func mfsbNormalizeConfig(opts mfsbOptions) (mfsbConfig, error) {
 		}
 	}
 	if rods != 4 && rods != 6 && rods != 8 {
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: rods must be 4, 6, or 8, got %d", rods)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: rods must be 4, 6, or 8, got %d", rods)
 	}
 
 	if opts.ScoreA < 0 || opts.ScoreA > mfsbMaxScore {
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: score-a must be in [0, %d], got %d", mfsbMaxScore, opts.ScoreA)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: score-a must be in [0, %d], got %d", mfsbMaxScore, opts.ScoreA)
 	}
 	if opts.ScoreB < 0 || opts.ScoreB > mfsbMaxScore {
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: score-b must be in [0, %d], got %d", mfsbMaxScore, opts.ScoreB)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: score-b must be in [0, %d], got %d", mfsbMaxScore, opts.ScoreB)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -247,7 +247,7 @@ func mfsbNormalizeConfig(opts mfsbOptions) (mfsbConfig, error) {
 	switch finish {
 	case "wood", "black", "chrome", "arcade":
 	default:
-		return mfsbConfig{}, fmt.Errorf("meshfoosball: unsupported finish %q", finish)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: unsupported finish %q", finish)
 	}
 
 	glass := opts.Glass
@@ -639,7 +639,7 @@ func mfsbBuild(opts mfsbOptions) (*scenemodel.Built, mfsbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("foosball_table")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfsbReport{}, fmt.Errorf("meshfoosball: build scene graph: %w", err)
+		return nil, mfsbReport{}, fmt.Errorf("gen mesh foosball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -710,7 +710,7 @@ func mfsbBuild(opts mfsbOptions) (*scenemodel.Built, mfsbReport, error) {
 
 func mfsbWriteGLB(outPath string, opts mfsbOptions) (mfsbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfsbReport{}, errors.New("meshfoosball: output path is required")
+		return mfsbReport{}, errors.New("gen mesh foosball: output path is required")
 	}
 
 	built, rep, err := mfsbBuild(opts)
@@ -720,14 +720,14 @@ func mfsbWriteGLB(outPath string, opts mfsbOptions) (mfsbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfsbReport{}, fmt.Errorf("meshfoosball: export glb: %w", err)
+		return mfsbReport{}, fmt.Errorf("gen mesh foosball: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfsbReport{}, fmt.Errorf("meshfoosball: mkdir: %w", err)
+		return mfsbReport{}, fmt.Errorf("gen mesh foosball: mkdir: %w", err)
 	}
 	if err := mfsbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfsbReport{}, fmt.Errorf("meshfoosball: write %s: %w", outPath, err)
+		return mfsbReport{}, fmt.Errorf("gen mesh foosball: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

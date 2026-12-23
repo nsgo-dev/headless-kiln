@@ -92,7 +92,7 @@ func ParseAirshipStyle(raw string) (AirshipStyle, error) {
 	case AirshipStyleZeppelin, AirshipStyleSkyGalleon, AirshipStyleBalloon, AirshipStyleBlimp, AirshipStyleCarrier:
 		return norm, nil
 	default:
-		return "", fmt.Errorf("meshairship: unsupported style %q (want one of: %s)", raw, strings.Join(AirshipStyleNames(), ", "))
+		return "", fmt.Errorf("gen mesh airship: unsupported style %q (want one of: %s)", raw, strings.Join(AirshipStyleNames(), ", "))
 	}
 }
 
@@ -157,11 +157,11 @@ func mashSRGBToLinear(c float64) float64 {
 func mashParseHexColor(name, raw string) ([3]float32, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return [3]float32{}, fmt.Errorf("meshairship: %s %q must be #RRGGBB", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh airship: %s %q must be #RRGGBB", name, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshairship: invalid hex %s %q", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh airship: invalid hex %s %q", name, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -184,7 +184,7 @@ func mashResolveOptions(opts MeshAirshipOptions) (mashResolvedOpts, error) {
 		length = DefaultAirshipLengthForStyle(style)
 	}
 	if math.IsNaN(length) || math.IsInf(length, 0) || length < MinAirshipLength || length > MaxAirshipLength {
-		return mashResolvedOpts{}, fmt.Errorf("meshairship: length must be in [%.1f, %.1f], got %v", MinAirshipLength, MaxAirshipLength, length)
+		return mashResolvedOpts{}, fmt.Errorf("gen mesh airship: length must be in [%.1f, %.1f], got %v", MinAirshipLength, MaxAirshipLength, length)
 	}
 
 	hullHex := strings.TrimSpace(opts.HullColor)
@@ -1494,7 +1494,7 @@ func BuildMeshAirship(opts MeshAirshipOptions) (*scenemodel.Built, MeshAirshipRe
 	case AirshipStyleCarrier:
 		mashBuildCarrier(&bs, rng)
 	default:
-		return nil, MeshAirshipReport{}, fmt.Errorf("meshairship: unsupported style %q", norm.style)
+		return nil, MeshAirshipReport{}, fmt.Errorf("gen mesh airship: unsupported style %q", norm.style)
 	}
 
 	mashNormalizeCenterAndScale(&bs, norm.style, norm.length)
@@ -1636,7 +1636,7 @@ func BuildMeshAirship(opts MeshAirshipOptions) (*scenemodel.Built, MeshAirshipRe
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshAirshipReport{}, fmt.Errorf("meshairship: style %q produced no geometry", norm.style)
+		return nil, MeshAirshipReport{}, fmt.Errorf("gen mesh airship: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "airship_" + string(norm.style)
@@ -1682,7 +1682,7 @@ func BuildMeshAirship(opts MeshAirshipOptions) (*scenemodel.Built, MeshAirshipRe
 // WriteMeshAirshipGLB generates the requested airship and writes it atomically as a GLB file.
 func WriteMeshAirshipGLB(path string, opts MeshAirshipOptions) (MeshAirshipReport, error) {
 	if strings.TrimSpace(path) == "" {
-		return MeshAirshipReport{}, fmt.Errorf("meshairship: output path is empty")
+		return MeshAirshipReport{}, fmt.Errorf("gen mesh airship: output path is empty")
 	}
 	built, report, err := BuildMeshAirship(opts)
 	if err != nil {
@@ -1690,7 +1690,7 @@ func WriteMeshAirshipGLB(path string, opts MeshAirshipOptions) (MeshAirshipRepor
 	}
 	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAirshipReport{}, fmt.Errorf("meshairship: export GLB: %w", err)
+		return MeshAirshipReport{}, fmt.Errorf("gen mesh airship: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return MeshAirshipReport{}, err

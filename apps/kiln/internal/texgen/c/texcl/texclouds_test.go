@@ -33,7 +33,7 @@ func TestTexCloudsCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texclouds exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex clouds exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcldResult
@@ -71,7 +71,7 @@ func TestTexCloudsCLIOperations(t *testing.T) {
 		"-scale", "3",
 		"-o", cumulusOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texclouds text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex clouds text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), cumulusOut) || !strings.Contains(stdout.String(), "mode=cumulus") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

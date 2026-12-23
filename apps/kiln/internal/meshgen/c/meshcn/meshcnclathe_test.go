@@ -32,7 +32,7 @@ func TestMeshCNCLatheStylesAndMeshValidity(t *testing.T) {
 				"gen", "mesh", "cnclathe",
 				"-style", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -275,15 +275,15 @@ func TestMeshCNCLatheUsageErrorsAndHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"gen", "mesh", "cnclathe"}, "-out"},
-		{"extra positional", []string{"gen", "mesh", "cnclathe", "-out", validOut, "extra"}, "no positional"},
-		{"bad style", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-style", "wood"}, "-style"},
-		{"bad material", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-material", "neon"}, "-material"},
-		{"bad length", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-length", "-1"}, "-length"},
-		{"bad width", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-width", "0"}, "-width"},
-		{"bad height", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-height", "-2"}, "-height"},
-		{"open negative", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-open", "-0.1"}, "-open"},
-		{"open above one", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-open", "1.5"}, "-open"},
+		{"missing out", []string{"gen", "mesh", "cnclathe"}, "-o"},
+		{"extra positional", []string{"gen", "mesh", "cnclathe", "-o", validOut, "extra"}, "no positional"},
+		{"bad style", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-style", "wood"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-material", "neon"}, "-material"},
+		{"bad length", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-length", "-1"}, "-length"},
+		{"bad width", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-width", "0"}, "-width"},
+		{"bad height", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-height", "-2"}, "-height"},
+		{"open negative", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-open", "-0.1"}, "-open"},
+		{"open above one", []string{"gen", "mesh", "cnclathe", "-o", validOut, "-open", "1.5"}, "-open"},
 	}
 
 	for _, tc := range cases {
@@ -303,6 +303,6 @@ func TestMeshCNCLatheUsageErrorsAndHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "mesh", "cnclathe", "-h"}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshcnclathe -h returned %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cnclathe -h returned %d, stderr=%s", code, stderr.String())
 	}
 }

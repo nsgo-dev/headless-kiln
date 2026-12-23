@@ -143,7 +143,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tmsrkDefaultStyle, "mossy rock surface `style` ("+strings.Join(tmsrkValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmsrkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmsrkMinSize, tmsrkMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsrkDefaultRepeat, fmt.Sprintf("macro boulder or masonry `repeats` per tile (%d..%d)", tmsrkMinRepeat, tmsrkMaxRepeat))
@@ -154,11 +154,11 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmossyrock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex mossyrock takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texmossyrock requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex mossyrock requires -o <dir-or-file.png>")
 		}
 
 		spec, err := tmsrkResolveStyle(styleStr)

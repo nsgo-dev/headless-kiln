@@ -34,7 +34,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLibrary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbookshelf exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bookshelf exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbksResult
@@ -73,7 +73,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outEmpty,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbookshelf empty exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bookshelf empty exit %d, stderr=%s", code, stderr.String())
 	}
 	var emptyDoc mbksResult
 	if err := json.Unmarshal(stdout.Bytes(), &emptyDoc); err != nil {
@@ -92,7 +92,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 		"-shelves", "4",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbookshelf modern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bookshelf modern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outModern) || !strings.Contains(stdout.String(), "style=modern") {
 		t.Fatalf("unexpected text output: %q", stdout.String())

@@ -47,7 +47,7 @@ func TestMeshZigguratStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshziggurat %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh ziggurat %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mzgrtResult
@@ -243,7 +243,7 @@ func TestMeshZigguratDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(aBytes, bBytes) {
-		t.Fatalf("meshziggurat output is not byte-for-byte deterministic")
+		t.Fatalf("gen mesh ziggurat output is not byte-for-byte deterministic")
 	}
 }
 

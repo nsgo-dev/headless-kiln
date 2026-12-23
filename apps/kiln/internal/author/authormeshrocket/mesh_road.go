@@ -144,19 +144,19 @@ type mrodNormalizedOpts struct {
 
 func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	if opts.StepsPerSegment < mrodMinSteps || opts.StepsPerSegment > mrodMaxSteps {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: steps must be in [%d, %d], got %d", mrodMinSteps, mrodMaxSteps, opts.StepsPerSegment)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: steps must be in [%d, %d], got %d", mrodMinSteps, mrodMaxSteps, opts.StepsPerSegment)
 	}
 	if !mrodIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: width must be finite and > 0, got %v", opts.Width)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mrodIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if !mrodIsFinite(opts.Camber) || opts.Camber < mrodMinCamber || opts.Camber > mrodMaxCamber {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: camber must be in [%.1f, %.1f], got %v", mrodMinCamber, mrodMaxCamber, opts.Camber)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: camber must be in [%.1f, %.1f], got %v", mrodMinCamber, mrodMaxCamber, opts.Camber)
 	}
 	if !mrodIsFinite(opts.UVTileV) || opts.UVTileV <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: uv-tile-v must be finite and > 0, got %v", opts.UVTileV)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: uv-tile-v must be finite and > 0, got %v", opts.UVTileV)
 	}
 
 	hexColor := strings.TrimSpace(opts.Color)
@@ -165,7 +165,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	roadColor, err := mrodParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: color: %w", err)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: color: %w", err)
 	}
 
 	hexCurb := strings.TrimSpace(opts.CurbColor)
@@ -174,7 +174,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	curbColor, err := mrodParseHexRGBLinear(hexCurb)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("meshroad: curb-color: %w", err)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: curb-color: %w", err)
 	}
 
 	var (
@@ -189,12 +189,12 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 			minPts = 3
 		}
 		if len(opts.Points) < minPts {
-			return mrodNormalizedOpts{}, fmt.Errorf("meshroad: need at least %d control points (closed=%v), got %d", minPts, closed, len(opts.Points))
+			return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: need at least %d control points (closed=%v), got %d", minPts, closed, len(opts.Points))
 		}
 		pts = make([]mrodVec3, len(opts.Points))
 		for i, p := range opts.Points {
 			if !mrodIsFinite(p[0]) || !mrodIsFinite(p[1]) || !mrodIsFinite(p[2]) {
-				return mrodNormalizedOpts{}, fmt.Errorf("meshroad: control point %d contains non-finite coordinate", i)
+				return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: control point %d contains non-finite coordinate", i)
 			}
 			pts[i] = mrodVec3{p[0], p[1], p[2]}
 		}
@@ -275,7 +275,7 @@ func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
 			{0, 0, 20},
 		}, false, nil
 	default:
-		return nil, false, fmt.Errorf("meshroad: unsupported preset %q (want straight, s-curve, turn90, loop, or bridge)", preset)
+		return nil, false, fmt.Errorf("gen mesh road: unsupported preset %q (want straight, s-curve, turn90, loop, or bridge)", preset)
 	}
 }
 
@@ -372,7 +372,7 @@ func mrodSampleSpline(pts []mrodVec3, steps int, closed bool) ([]mrodSample, flo
 		samples[i].arcLen = arcLen
 	}
 	if arcLen <= 1e-6 {
-		return nil, 0, errors.New("meshroad: path has zero arc length")
+		return nil, 0, errors.New("gen mesh road: path has zero arc length")
 	}
 
 	// Build upright-aligned frames: right = normalize(cross(tangent, worldUp)).
@@ -686,7 +686,7 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("road")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRoadReport{}, fmt.Errorf("meshroad: build scene graph: %w", err)
+		return nil, MeshRoadReport{}, fmt.Errorf("gen mesh road: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -721,7 +721,7 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 // WriteMeshRoadGLB generates a procedural road mesh and writes it atomically to outPath.
 func WriteMeshRoadGLB(outPath string, opts MeshRoadOptions) (MeshRoadReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRoadReport{}, errors.New("meshroad: output path is required")
+		return MeshRoadReport{}, errors.New("gen mesh road: output path is required")
 	}
 
 	built, rep, err := BuildMeshRoad(opts)
@@ -731,14 +731,14 @@ func WriteMeshRoadGLB(outPath string, opts MeshRoadOptions) (MeshRoadReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRoadReport{}, fmt.Errorf("meshroad: export glb: %w", err)
+		return MeshRoadReport{}, fmt.Errorf("gen mesh road: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRoadReport{}, fmt.Errorf("meshroad: mkdir: %w", err)
+		return MeshRoadReport{}, fmt.Errorf("gen mesh road: mkdir: %w", err)
 	}
 	if err := mrodWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRoadReport{}, fmt.Errorf("meshroad: write %s: %w", outPath, err)
+		return MeshRoadReport{}, fmt.Errorf("gen mesh road: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

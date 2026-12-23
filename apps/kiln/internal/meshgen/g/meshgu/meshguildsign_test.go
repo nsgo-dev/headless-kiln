@@ -28,7 +28,7 @@ func TestMeshGuildSignAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshguildsign %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh guildsign %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgsnResult
@@ -119,7 +119,7 @@ func TestMeshGuildSignDeterminismAndOptions(t *testing.T) {
 		args := append([]string{"gen", "mesh", "guildsign", "-o", out}, extra...)
 		code := Run(args, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshguildsign %v exit %d: stderr=%s", args, code, stderr.String())
+			t.Fatalf("gen mesh guildsign %v exit %d: stderr=%s", args, code, stderr.String())
 		}
 		return stdout.String()
 	}

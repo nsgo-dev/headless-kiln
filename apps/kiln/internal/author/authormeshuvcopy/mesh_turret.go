@@ -157,17 +157,17 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 		}
 	}
 	if !valid {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: unsupported style %q (want %s)", opts.Style, strings.Join(MeshTurretStyles(), ", "))
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: unsupported style %q (want %s)", opts.Style, strings.Join(MeshTurretStyles(), ", "))
 	}
 
 	if !mtrtIsFinite(opts.Height) || opts.Height < MinMeshTurretHeight || opts.Height > MaxMeshTurretHeight {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: height must be in [%.2f, %.2f], got %v", MinMeshTurretHeight, MaxMeshTurretHeight, opts.Height)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: height must be in [%.2f, %.2f], got %v", MinMeshTurretHeight, MaxMeshTurretHeight, opts.Height)
 	}
 	if !mtrtIsFinite(opts.Yaw) || opts.Yaw < MinMeshTurretYaw || opts.Yaw > MaxMeshTurretYaw {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: yaw must be in [%.0f, %.0f], got %v", MinMeshTurretYaw, MaxMeshTurretYaw, opts.Yaw)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: yaw must be in [%.0f, %.0f], got %v", MinMeshTurretYaw, MaxMeshTurretYaw, opts.Yaw)
 	}
 	if !mtrtIsFinite(opts.Pitch) || opts.Pitch < MinMeshTurretPitch || opts.Pitch > MaxMeshTurretPitch {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: pitch must be in [%.0f, %.0f], got %v", MinMeshTurretPitch, MaxMeshTurretPitch, opts.Pitch)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: pitch must be in [%.0f, %.0f], got %v", MinMeshTurretPitch, MaxMeshTurretPitch, opts.Pitch)
 	}
 
 	defHull, defMetal, defGlow, hR, hM, mR, mM, emScale := mtrtStyleMaterials(style)
@@ -178,7 +178,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	hullRGB, err := mtrtParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: hull-color: %w", err)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: hull-color: %w", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -187,7 +187,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	metalRGB, err := mtrtParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: metal-color: %w", err)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: metal-color: %w", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -196,7 +196,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	glowRGB, err := mtrtParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("meshturret: glow-color: %w", err)
+		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: glow-color: %w", err)
 	}
 
 	var glowEmissive math3d.Vec3
@@ -360,14 +360,14 @@ func BuildMeshTurret(opts MeshTurretOptions) (*scenemodel.Built, MeshTurretRepor
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshTurretReport{}, fmt.Errorf("meshturret: style %q produced no geometry", cfg.style)
+		return nil, MeshTurretReport{}, fmt.Errorf("gen mesh turret: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "turret_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTurretReport{}, fmt.Errorf("meshturret: build scene graph: %w", err)
+		return nil, MeshTurretReport{}, fmt.Errorf("gen mesh turret: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -402,7 +402,7 @@ func BuildMeshTurret(opts MeshTurretOptions) (*scenemodel.Built, MeshTurretRepor
 // WriteMeshTurretGLB generates a procedural defense turret mesh and writes it atomically to outPath.
 func WriteMeshTurretGLB(outPath string, opts MeshTurretOptions) (MeshTurretReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTurretReport{}, errors.New("meshturret: output path is required")
+		return MeshTurretReport{}, errors.New("gen mesh turret: output path is required")
 	}
 
 	built, rep, err := BuildMeshTurret(opts)
@@ -412,14 +412,14 @@ func WriteMeshTurretGLB(outPath string, opts MeshTurretOptions) (MeshTurretRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTurretReport{}, fmt.Errorf("meshturret: export glb: %w", err)
+		return MeshTurretReport{}, fmt.Errorf("gen mesh turret: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTurretReport{}, fmt.Errorf("meshturret: mkdir: %w", err)
+		return MeshTurretReport{}, fmt.Errorf("gen mesh turret: mkdir: %w", err)
 	}
 	if err := mtrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTurretReport{}, fmt.Errorf("meshturret: write %s: %w", outPath, err)
+		return MeshTurretReport{}, fmt.Errorf("gen mesh turret: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

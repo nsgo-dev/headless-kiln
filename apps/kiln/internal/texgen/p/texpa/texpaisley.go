@@ -60,10 +60,10 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpaisley takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex paisley takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texpaisley requires -o <output.png>")
+			return clikit.Usagef("gen tex paisley requires -o <output.png>")
 		}
 
 		preset, err := mediatexpixelscale.ParseTexPaisleyPreset(presetStr)

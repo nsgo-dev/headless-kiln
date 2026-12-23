@@ -30,7 +30,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsky exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex sky exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tskyResult
@@ -64,7 +64,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 		"-preset", "aurora",
 		"-o", auroraOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsky text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex sky text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), auroraOut) || !strings.Contains(stdout.String(), "preset=aurora") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

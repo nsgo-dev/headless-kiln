@@ -59,7 +59,7 @@ func ParseTexIceMode(raw string) (TexIceMode, error) {
 	case TexIceGlacier, TexIceFrost, TexIceFrozenLake, TexIceSnowCrust:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texice mode %q (want %s)", raw, strings.Join(ListTexIceModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex ice mode %q (want %s)", raw, strings.Join(ListTexIceModes(), ", "))
 	}
 }
 

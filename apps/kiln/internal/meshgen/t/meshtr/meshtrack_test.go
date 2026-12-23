@@ -28,7 +28,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRailroad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrack railroad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh track railroad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrkResult
@@ -62,7 +62,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		"-style", "minecart",
 		"-o", outMinecart,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrack minecart exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh track minecart exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMinecart) ||
 		!strings.Contains(stdout.String(), "style=minecart") ||
@@ -82,7 +82,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMonorail,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrack monorail exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh track monorail exit %d, stderr=%s", code, stderr.String())
 	}
 	var monoDoc mtrkResult
 	if err := json.Unmarshal(stdout.Bytes(), &monoDoc); err != nil {
@@ -98,7 +98,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "mesh", "track", "-style", st, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtrack %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh track %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mtrkResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

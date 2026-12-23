@@ -168,26 +168,26 @@ func mhngNormalizeOptions(opts MeshHangarOptions) (mhngNormalizedOpts, error) {
 	switch preset {
 	case "arched", "military", "commercial", "starship", "vintage":
 	default:
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: unsupported preset %q (want arched, military, commercial, starship, or vintage)", opts.Preset)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: unsupported preset %q (want arched, military, commercial, starship, or vintage)", opts.Preset)
 	}
 
 	if !mhngIsFinite(opts.Length) || opts.Length <= 0 {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: length must be finite and > 0, got %v", opts.Length)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mhngIsFinite(opts.Width) || opts.Width <= 0 {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: width must be finite and > 0, got %v", opts.Width)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mhngIsFinite(opts.Height) || opts.Height <= 0 {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: height must be finite and > 0, got %v", opts.Height)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mhngIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: door-open must be finite and in [0, 1], got %v", opts.DoorOpen)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: door-open must be finite and in [0, 1], got %v", opts.DoorOpen)
 	}
 	if opts.Ribs < mhngMinRibs || opts.Ribs > mhngMaxRibs {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: ribs must be in [%d, %d], got %d", mhngMinRibs, mhngMaxRibs, opts.Ribs)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: ribs must be in [%d, %d], got %d", mhngMinRibs, mhngMaxRibs, opts.Ribs)
 	}
 	if opts.Segments < mhngMinSegments || opts.Segments > mhngMaxSegments {
-		return mhngNormalizedOpts{}, fmt.Errorf("meshhangar: segments must be in [%d, %d], got %d", mhngMinSegments, mhngMaxSegments, opts.Segments)
+		return mhngNormalizedOpts{}, fmt.Errorf("gen mesh hangar: segments must be in [%d, %d], got %d", mhngMinSegments, mhngMaxSegments, opts.Segments)
 	}
 
 	pal := mhngDefaultPalette(preset)
@@ -198,7 +198,7 @@ func mhngNormalizeOptions(opts MeshHangarOptions) (mhngNormalizedOpts, error) {
 		}
 		lin, canon, err := mhngParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, "", fmt.Errorf("meshhangar: %s: %w", flagName, err)
+			return [3]float64{}, "", fmt.Errorf("gen mesh hangar: %s: %w", flagName, err)
 		}
 		return lin, canon, nil
 	}
@@ -305,13 +305,13 @@ func BuildMeshHangar(opts MeshHangarOptions) (*scenemodel.Built, MeshHangarRepor
 		})
 	}
 	if len(parts) == 0 {
-		return nil, MeshHangarReport{}, fmt.Errorf("meshhangar: preset %q produced empty geometry", cfg.preset)
+		return nil, MeshHangarReport{}, fmt.Errorf("gen mesh hangar: preset %q produced empty geometry", cfg.preset)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hangar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHangarReport{}, fmt.Errorf("meshhangar: build scene graph: %w", err)
+		return nil, MeshHangarReport{}, fmt.Errorf("gen mesh hangar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -382,7 +382,7 @@ func BuildMeshHangar(opts MeshHangarOptions) (*scenemodel.Built, MeshHangarRepor
 // WriteMeshHangarGLB generates a procedural hangar building and writes it atomically to outPath.
 func WriteMeshHangarGLB(outPath string, opts MeshHangarOptions) (MeshHangarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHangarReport{}, errors.New("meshhangar: output path is required")
+		return MeshHangarReport{}, errors.New("gen mesh hangar: output path is required")
 	}
 
 	built, rep, err := BuildMeshHangar(opts)
@@ -392,14 +392,14 @@ func WriteMeshHangarGLB(outPath string, opts MeshHangarOptions) (MeshHangarRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHangarReport{}, fmt.Errorf("meshhangar: export glb: %w", err)
+		return MeshHangarReport{}, fmt.Errorf("gen mesh hangar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHangarReport{}, fmt.Errorf("meshhangar: mkdir: %w", err)
+		return MeshHangarReport{}, fmt.Errorf("gen mesh hangar: mkdir: %w", err)
 	}
 	if err := mhngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHangarReport{}, fmt.Errorf("meshhangar: write %s: %w", outPath, err)
+		return MeshHangarReport{}, fmt.Errorf("gen mesh hangar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

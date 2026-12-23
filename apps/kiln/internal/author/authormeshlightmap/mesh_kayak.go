@@ -199,7 +199,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 	}
 	spec, ok := mkykPresetSpec(preset)
 	if !ok {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: unsupported preset %q (want touring, whitewater, tandem, inuit, or fishing)", opts.Preset)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: unsupported preset %q (want touring, whitewater, tandem, inuit, or fishing)", opts.Preset)
 	}
 
 	length := opts.Length
@@ -207,7 +207,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		length = spec.length
 	}
 	if !mkykIsFinite(length) || length < mkykMinLength || length > mkykMaxLength {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: length must be finite and in [%.2f, %.2f], got %v", mkykMinLength, mkykMaxLength, opts.Length)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: length must be finite and in [%.2f, %.2f], got %v", mkykMinLength, mkykMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -215,7 +215,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		width = spec.width
 	}
 	if !mkykIsFinite(width) || width < mkykMinWidth || width > mkykMaxWidth {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: width must be finite and in [%.2f, %.2f], got %v", mkykMinWidth, mkykMaxWidth, opts.Width)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: width must be finite and in [%.2f, %.2f], got %v", mkykMinWidth, mkykMaxWidth, opts.Width)
 	}
 
 	depth := opts.Depth
@@ -223,7 +223,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		depth = spec.depth
 	}
 	if !mkykIsFinite(depth) || depth < mkykMinDepth || depth > mkykMaxDepth {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: depth must be finite and in [%.2f, %.2f], got %v", mkykMinDepth, mkykMaxDepth, opts.Depth)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: depth must be finite and in [%.2f, %.2f], got %v", mkykMinDepth, mkykMaxDepth, opts.Depth)
 	}
 
 	rocker := opts.Rocker
@@ -231,7 +231,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		rocker = spec.rocker
 	}
 	if !mkykIsFinite(rocker) || rocker < mkykMinRocker || rocker > mkykMaxRocker {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: rocker must be finite and in [%.2f, %.2f], got %v", mkykMinRocker, mkykMaxRocker, opts.Rocker)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: rocker must be finite and in [%.2f, %.2f], got %v", mkykMinRocker, mkykMaxRocker, opts.Rocker)
 	}
 
 	cockpits := opts.Cockpits
@@ -239,11 +239,11 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		cockpits = spec.cockpits
 	}
 	if cockpits < mkykMinCockpits || cockpits > mkykMaxCockpits {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: cockpits must be in [%d, %d], got %d", mkykMinCockpits, mkykMaxCockpits, opts.Cockpits)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: cockpits must be in [%d, %d], got %d", mkykMinCockpits, mkykMaxCockpits, opts.Cockpits)
 	}
 
 	if opts.Segments < mkykMinSegments || opts.Segments > mkykMaxSegments {
-		return mkykNormalizedOpts{}, fmt.Errorf("meshkayak: segments must be in [%d, %d], got %d", mkykMinSegments, mkykMaxSegments, opts.Segments)
+		return mkykNormalizedOpts{}, fmt.Errorf("gen mesh kayak: segments must be in [%d, %d], got %d", mkykMinSegments, mkykMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(flagName, raw, fallback string) ([3]float64, error) {
@@ -253,7 +253,7 @@ func mkykNormalizeOptions(opts MeshKayakOptions) (mkykNormalizedOpts, error) {
 		}
 		c, err := mkykParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshkayak: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh kayak: %s: %w", flagName, err)
 		}
 		return c, nil
 	}
@@ -381,7 +381,7 @@ func BuildMeshKayak(opts MeshKayakOptions) (*scenemodel.Built, MeshKayakReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("kayak")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshKayakReport{}, fmt.Errorf("meshkayak: build scene graph: %w", err)
+		return nil, MeshKayakReport{}, fmt.Errorf("gen mesh kayak: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -451,7 +451,7 @@ func BuildMeshKayak(opts MeshKayakOptions) (*scenemodel.Built, MeshKayakReport, 
 // WriteMeshKayakGLB generates a procedural kayak GLB and writes it atomically to outPath.
 func WriteMeshKayakGLB(outPath string, opts MeshKayakOptions) (MeshKayakReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshKayakReport{}, errors.New("meshkayak: output path is required")
+		return MeshKayakReport{}, errors.New("gen mesh kayak: output path is required")
 	}
 
 	built, rep, err := BuildMeshKayak(opts)
@@ -461,14 +461,14 @@ func WriteMeshKayakGLB(outPath string, opts MeshKayakOptions) (MeshKayakReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshKayakReport{}, fmt.Errorf("meshkayak: export glb: %w", err)
+		return MeshKayakReport{}, fmt.Errorf("gen mesh kayak: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshKayakReport{}, fmt.Errorf("meshkayak: mkdir: %w", err)
+		return MeshKayakReport{}, fmt.Errorf("gen mesh kayak: mkdir: %w", err)
 	}
 	if err := mkykWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshKayakReport{}, fmt.Errorf("meshkayak: write %s: %w", outPath, err)
+		return MeshKayakReport{}, fmt.Errorf("gen mesh kayak: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

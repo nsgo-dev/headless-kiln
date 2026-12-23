@@ -59,7 +59,7 @@ func TestMeshStocksAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshstocks %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh stocks %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mstkResult
@@ -229,7 +229,7 @@ func TestMeshStocksDeterminismAndCustomDims(t *testing.T) {
 			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshstocks deterministic run failed: code=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh stocks deterministic run failed: code=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=covered") || !strings.Contains(stdout.String(), "open=0.40") {
 			t.Fatalf("unexpected text output: %s", stdout.String())

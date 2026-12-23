@@ -222,32 +222,32 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	switch preset {
 	case "greek", "mayan", "egyptian", "asian", "ruined":
 	default:
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: unsupported preset %q (want greek, mayan, egyptian, asian, or ruined)", opts.Preset)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: unsupported preset %q (want greek, mayan, egyptian, asian, or ruined)", opts.Preset)
 	}
 
 	if !mtmpIsFinite(opts.Length) || opts.Length <= 0 {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: length must be finite and > 0, got %v", opts.Length)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mtmpIsFinite(opts.Width) || opts.Width <= 0 {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: width must be finite and > 0, got %v", opts.Width)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mtmpIsFinite(opts.Height) || opts.Height <= 0 {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: height must be finite and > 0, got %v", opts.Height)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.ColumnsX < mtmpMinColumnsX || opts.ColumnsX > mtmpMaxColumnsX {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: columnsX must be in [%d, %d], got %d", mtmpMinColumnsX, mtmpMaxColumnsX, opts.ColumnsX)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: columnsX must be in [%d, %d], got %d", mtmpMinColumnsX, mtmpMaxColumnsX, opts.ColumnsX)
 	}
 	if opts.ColumnsZ < mtmpMinColumnsZ || opts.ColumnsZ > mtmpMaxColumnsZ {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: columnsZ must be in [%d, %d], got %d", mtmpMinColumnsZ, mtmpMaxColumnsZ, opts.ColumnsZ)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: columnsZ must be in [%d, %d], got %d", mtmpMinColumnsZ, mtmpMaxColumnsZ, opts.ColumnsZ)
 	}
 	if opts.Steps < mtmpMinSteps || opts.Steps > mtmpMaxSteps {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: steps must be in [%d, %d], got %d", mtmpMinSteps, mtmpMaxSteps, opts.Steps)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: steps must be in [%d, %d], got %d", mtmpMinSteps, mtmpMaxSteps, opts.Steps)
 	}
 	if !mtmpIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: damage must be finite and in [0, 1], got %v", opts.Damage)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: damage must be finite and in [0, 1], got %v", opts.Damage)
 	}
 	if opts.Segments < mtmpMinSegments || opts.Segments > mtmpMaxSegments {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: segments must be in [%d, %d], got %d", mtmpMinSegments, mtmpMaxSegments, opts.Segments)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: segments must be in [%d, %d], got %d", mtmpMinSegments, mtmpMaxSegments, opts.Segments)
 	}
 
 	pal := mtmpPresetPalette(preset)
@@ -258,7 +258,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	stoneColor, err := mtmpParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: stone-color: %w", err)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: stone-color: %w", err)
 	}
 
 	rawRoof := strings.TrimSpace(opts.RoofColor)
@@ -267,7 +267,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	roofColor, err := mtmpParseHexRGBLinear(rawRoof)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: roof-color: %w", err)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: roof-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -276,7 +276,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	trimColor, err := mtmpParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: trim-color: %w", err)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: trim-color: %w", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -285,7 +285,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	accentColor, err := mtmpParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("meshtemple: accent-color: %w", err)
+		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: accent-color: %w", err)
 	}
 
 	return mtmpNormalizedOpts{
@@ -437,7 +437,7 @@ func BuildMeshTemple(opts MeshTempleOptions) (*scenemodel.Built, MeshTempleRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("temple")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTempleReport{}, fmt.Errorf("meshtemple: build scene graph: %w", err)
+		return nil, MeshTempleReport{}, fmt.Errorf("gen mesh temple: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -508,7 +508,7 @@ func BuildMeshTemple(opts MeshTempleOptions) (*scenemodel.Built, MeshTempleRepor
 // WriteMeshTempleGLB generates a procedural temple landmark and writes it atomically to outPath.
 func WriteMeshTempleGLB(outPath string, opts MeshTempleOptions) (MeshTempleReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTempleReport{}, errors.New("meshtemple: output path is required")
+		return MeshTempleReport{}, errors.New("gen mesh temple: output path is required")
 	}
 
 	built, rep, err := BuildMeshTemple(opts)
@@ -518,14 +518,14 @@ func WriteMeshTempleGLB(outPath string, opts MeshTempleOptions) (MeshTempleRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTempleReport{}, fmt.Errorf("meshtemple: export glb: %w", err)
+		return MeshTempleReport{}, fmt.Errorf("gen mesh temple: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTempleReport{}, fmt.Errorf("meshtemple: mkdir: %w", err)
+		return MeshTempleReport{}, fmt.Errorf("gen mesh temple: mkdir: %w", err)
 	}
 	if err := mtmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTempleReport{}, fmt.Errorf("meshtemple: write %s: %w", outPath, err)
+		return MeshTempleReport{}, fmt.Errorf("gen mesh temple: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -86,11 +86,11 @@ func marmcxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharmchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh armchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharmchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh armchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1175,7 +1175,7 @@ func marmcxBuildScene(opts marmcxOptions) (*scenemodel.Built, marmcxReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("armchair")
 	if err := root.AddChild(node); err != nil {
-		return nil, marmcxReport{}, fmt.Errorf("mesharmchair: build scene graph: %w", err)
+		return nil, marmcxReport{}, fmt.Errorf("gen mesh armchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1832,7 +1832,7 @@ func marmcxCleanVec3(v [3]float64) [3]float64 {
 
 func marmcxWriteGLB(outPath string, opts marmcxOptions) (marmcxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marmcxReport{}, errors.New("mesharmchair: output path is required")
+		return marmcxReport{}, errors.New("gen mesh armchair: output path is required")
 	}
 	built, rep, err := marmcxBuildScene(opts)
 	if err != nil {
@@ -1840,13 +1840,13 @@ func marmcxWriteGLB(outPath string, opts marmcxOptions) (marmcxReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marmcxReport{}, fmt.Errorf("mesharmchair: export glb: %w", err)
+		return marmcxReport{}, fmt.Errorf("gen mesh armchair: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marmcxReport{}, fmt.Errorf("mesharmchair: mkdir: %w", err)
+		return marmcxReport{}, fmt.Errorf("gen mesh armchair: mkdir: %w", err)
 	}
 	if err := marmcxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marmcxReport{}, fmt.Errorf("mesharmchair: write %s: %w", outPath, err)
+		return marmcxReport{}, fmt.Errorf("gen mesh armchair: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

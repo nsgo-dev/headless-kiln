@@ -99,11 +99,11 @@ func mbdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbandstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bandstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbandstand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bandstand needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1398,7 +1398,7 @@ func mbdsBuild(opts mbdsOptions) (*scenemodel.Built, mbdsReport, error) {
 	case "seaside":
 		mbdsBuildSeaside(ms, opts, rng)
 	default:
-		return nil, mbdsReport{}, fmt.Errorf("meshbandstand: unknown style %q", opts.Style)
+		return nil, mbdsReport{}, fmt.Errorf("gen mesh bandstand: unknown style %q", opts.Style)
 	}
 
 	// Ground the entire assembly so BoundsMin.Y == 0.
@@ -1458,7 +1458,7 @@ func mbdsBuild(opts mbdsOptions) (*scenemodel.Built, mbdsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bandstand")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbdsReport{}, fmt.Errorf("meshbandstand: build scene graph: %w", err)
+		return nil, mbdsReport{}, fmt.Errorf("gen mesh bandstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1528,7 +1528,7 @@ func mbdsBuild(opts mbdsOptions) (*scenemodel.Built, mbdsReport, error) {
 
 func mbdsWriteGLB(outPath string, opts mbdsOptions) (mbdsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbdsReport{}, errors.New("meshbandstand: output path is required")
+		return mbdsReport{}, errors.New("gen mesh bandstand: output path is required")
 	}
 
 	built, rep, err := mbdsBuild(opts)
@@ -1538,30 +1538,30 @@ func mbdsWriteGLB(outPath string, opts mbdsOptions) (mbdsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbdsReport{}, fmt.Errorf("meshbandstand: export glb: %w", err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mbdsReport{}, fmt.Errorf("meshbandstand: mkdir: %w", err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshbandstand-*.tmp")
 	if err != nil {
-		return mbdsReport{}, fmt.Errorf("meshbandstand: temp file: %w", err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mbdsReport{}, fmt.Errorf("meshbandstand: write %s: %w", outPath, err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: write %s: %w", outPath, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mbdsReport{}, fmt.Errorf("meshbandstand: close %s: %w", outPath, err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: close %s: %w", outPath, err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mbdsReport{}, fmt.Errorf("meshbandstand: rename %s: %w", outPath, err)
+		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

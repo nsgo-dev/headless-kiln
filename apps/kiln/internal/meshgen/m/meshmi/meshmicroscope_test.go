@@ -35,7 +35,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLab,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmicroscope lab exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh microscope lab exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmcrResult
@@ -73,7 +73,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 		"-slide=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmicroscope scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh microscope scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "slide=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

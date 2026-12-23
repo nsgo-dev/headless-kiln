@@ -182,9 +182,9 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 		"-finish", "walnut",
 		"-seed", "9",
 		"-json",
-		"-out", outFloor,
+		"-o", outFloor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshloom floor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh loom floor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlomResult
@@ -223,9 +223,9 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 		"-bench=false",
 		"-cloth-color", "ochre",
 		"-finish", "iron",
-		"-out", outInd,
+		"-o", outInd,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshloom industrial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh loom industrial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outInd) ||
 		!strings.Contains(stdout.String(), "preset=industrial") ||
@@ -240,12 +240,12 @@ func TestMeshLoomCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "loom"},
-		{"gen", "mesh", "loom", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "loom", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "loom", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "loom", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "loom", "-cloth-color", "purple", "-out", outPath},
-		{"gen", "mesh", "loom", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "loom", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "loom", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "loom", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "loom", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "loom", "-cloth-color", "purple", "-o", outPath},
+		{"gen", "mesh", "loom", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

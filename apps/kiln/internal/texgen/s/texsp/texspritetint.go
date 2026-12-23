@@ -35,7 +35,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "status-effect `preset`: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette")
 	fs.StringVar(&blend, "blend", defaults.Blend, "blend `mode`: tint, flash, multiply, screen, or silhouette")
 	fs.StringVar(&colorHex, "color", defaults.Color, "RGB hex `color` (#RRGGBB); overrides preset color when passed")
@@ -51,7 +51,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texspritetint needs -in <input.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texspritetint needs -out <output.png>")
+			return clikit.Usagef("texspritetint needs -o <output.png>")
 		}
 
 		normPreset := strings.ToLower(strings.TrimSpace(preset))

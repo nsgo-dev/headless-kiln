@@ -113,11 +113,11 @@ func mvkbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshvikingboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh vikingboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshvikingboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh vikingboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -304,16 +304,16 @@ func (hp mvkbtHullProfile) sectionPoint(u, t float64) (float64, float64) {
 
 func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 	if opts.Width < mvkbtMinWidth || opts.Width > mvkbtMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: width must be in [%.2f, %.2f]", mvkbtMinWidth, mvkbtMaxWidth)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: width must be in [%.2f, %.2f]", mvkbtMinWidth, mvkbtMaxWidth)
 	}
 	if opts.Depth < mvkbtMinDepth || opts.Depth > mvkbtMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: depth must be in [%.2f, %.2f]", mvkbtMinDepth, mvkbtMaxDepth)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: depth must be in [%.2f, %.2f]", mvkbtMinDepth, mvkbtMaxDepth)
 	}
 	if opts.Height < mvkbtMinHeight || opts.Height > mvkbtMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: height must be in [%.2f, %.2f]", mvkbtMinHeight, mvkbtMaxHeight)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: height must be in [%.2f, %.2f]", mvkbtMinHeight, mvkbtMaxHeight)
 	}
 	if opts.Shields < mvkbtMinShields || opts.Shields > mvkbtMaxShields {
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: shields must be in [%d, %d]", mvkbtMinShields, mvkbtMaxShields)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: shields must be in [%d, %d]", mvkbtMinShields, mvkbtMaxShields)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -336,7 +336,7 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 		mvkbtBuildDeckAndThwarts(&s, hp, false)
 		mvkbtBuildKarveSerpentPosts(&s, hp)
 	default:
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: unknown style %q", opts.Style)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: unknown style %q", opts.Style)
 	}
 
 	// 3. Mast, yardarm, billowing/furled striped square sail, and hemp rigging.
@@ -377,7 +377,7 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mvkbtReport{}, errors.New("meshvikingboat: generated empty geometry")
+		return nil, mvkbtReport{}, errors.New("gen mesh vikingboat: generated empty geometry")
 	}
 	for _, b := range builders {
 		b.translateY(-minY)
@@ -435,7 +435,7 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mvkbtReport{}, fmt.Errorf("meshvikingboat: attach node: %w", err)
+		return nil, mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -471,7 +471,7 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 
 func mvkbtWriteGLB(outPath string, opts mvkbtOptions) (mvkbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mvkbtReport{}, errors.New("meshvikingboat: output path is required")
+		return mvkbtReport{}, errors.New("gen mesh vikingboat: output path is required")
 	}
 
 	built, rep, err := mvkbtBuild(opts)
@@ -481,14 +481,14 @@ func mvkbtWriteGLB(outPath string, opts mvkbtOptions) (mvkbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvkbtReport{}, fmt.Errorf("meshvikingboat: export glb: %w", err)
+		return mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvkbtReport{}, fmt.Errorf("meshvikingboat: mkdir: %w", err)
+		return mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: mkdir: %w", err)
 	}
 	if err := mvkbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvkbtReport{}, fmt.Errorf("meshvikingboat: write %s: %w", outPath, err)
+		return mvkbtReport{}, fmt.Errorf("gen mesh vikingboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

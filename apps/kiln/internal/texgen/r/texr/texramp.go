@@ -52,10 +52,10 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texramp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ramp takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texramp needs -o <output.png>")
+			return clikit.Usagef("gen tex ramp needs -o <output.png>")
 		}
 		rampType, err := mediatexsandstone.ParseTexRampType(typeStr)
 		if err != nil {

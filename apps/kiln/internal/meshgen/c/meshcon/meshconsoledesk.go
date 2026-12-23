@@ -86,11 +86,11 @@ func mcnsdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshconsoledesk takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh consoledesk takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshconsoledesk needs -o <output.glb>")
+			return clikit.Usagef("gen mesh consoledesk needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1125,7 +1125,7 @@ func mcnsdBuild(opts mcnsdOptions) (*scenemodel.Built, mcnsdReport, error) {
 	case "security":
 		mcnsdBuildSecurity(&b, rng)
 	default:
-		return nil, mcnsdReport{}, fmt.Errorf("meshconsoledesk: unsupported style %q", opts.Style)
+		return nil, mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: unsupported style %q", opts.Style)
 	}
 
 	// Compute raw bounds to normalize/scale to exact requested (Width, Height, Depth),
@@ -1160,7 +1160,7 @@ func mcnsdBuild(opts mcnsdOptions) (*scenemodel.Built, mcnsdReport, error) {
 	rawH := rawMax[1] - rawMin[1]
 	rawD := rawMax[2] - rawMin[2]
 	if rawW <= 1e-6 || rawH <= 1e-6 || rawD <= 1e-6 {
-		return nil, mcnsdReport{}, fmt.Errorf("meshconsoledesk: empty geometry for style %q", opts.Style)
+		return nil, mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: empty geometry for style %q", opts.Style)
 	}
 
 	sx := opts.Width / rawW
@@ -1239,7 +1239,7 @@ func mcnsdBuild(opts mcnsdOptions) (*scenemodel.Built, mcnsdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnsdReport{}, fmt.Errorf("meshconsoledesk: build scene graph: %w", err)
+		return nil, mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1314,15 +1314,15 @@ func mcnsdWriteGLB(outPath string, opts mcnsdOptions) (mcnsdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnsdReport{}, fmt.Errorf("meshconsoledesk: export glb: %w", err)
+		return mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mcnsdReport{}, fmt.Errorf("meshconsoledesk: mkdir: %w", err)
+		return mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: mkdir: %w", err)
 	}
 	if err := mcnsdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnsdReport{}, fmt.Errorf("meshconsoledesk: write %s: %w", outPath, err)
+		return mcnsdReport{}, fmt.Errorf("gen mesh consoledesk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

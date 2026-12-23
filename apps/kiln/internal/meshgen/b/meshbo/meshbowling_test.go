@@ -37,7 +37,7 @@ func TestMeshBowlingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbowling lane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bowling lane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbwlResult
@@ -77,7 +77,7 @@ func TestMeshBowlingCLIOperations(t *testing.T) {
 		"-gutters=false",
 		"-o", outSkittles,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbowling skittles exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bowling skittles exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSkittles) || !strings.Contains(stdout.String(), "preset=skittles") || !strings.Contains(stdout.String(), "gutters=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

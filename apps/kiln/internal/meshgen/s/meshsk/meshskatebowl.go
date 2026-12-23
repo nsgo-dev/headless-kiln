@@ -100,11 +100,11 @@ func msktbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshskatebowl takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh skatebowl takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshskatebowl needs -o <output.glb>")
+			return clikit.Usagef("gen mesh skatebowl needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -313,28 +313,28 @@ func msktbBuild(opts msktbOptions) (*scenemodel.Built, msktbReport, error) {
 		style = msktbDefaultStyle
 	}
 	if !msktbValidStyle(style) {
-		return nil, msktbReport{}, fmt.Errorf("meshskatebowl: unsupported style %q", opts.Style)
+		return nil, msktbReport{}, fmt.Errorf("gen mesh skatebowl: unsupported style %q", opts.Style)
 	}
 	width := opts.Width
 	if width == 0 {
 		width = msktbDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < msktbMinWidth || width > msktbMaxWidth {
-		return nil, msktbReport{}, fmt.Errorf("meshskatebowl: invalid width %v", opts.Width)
+		return nil, msktbReport{}, fmt.Errorf("gen mesh skatebowl: invalid width %v", opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = msktbDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < msktbMinDepth || depth > msktbMaxDepth {
-		return nil, msktbReport{}, fmt.Errorf("meshskatebowl: invalid depth %v", opts.Depth)
+		return nil, msktbReport{}, fmt.Errorf("gen mesh skatebowl: invalid depth %v", opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = msktbDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < msktbMinHeight || height > msktbMaxHeight {
-		return nil, msktbReport{}, fmt.Errorf("meshskatebowl: invalid height %v", opts.Height)
+		return nil, msktbReport{}, fmt.Errorf("gen mesh skatebowl: invalid height %v", opts.Height)
 	}
 
 	normOpts := msktbOptions{
@@ -430,7 +430,7 @@ func msktbBuild(opts msktbOptions) (*scenemodel.Built, msktbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("skatebowl")
 	if err := root.AddChild(node); err != nil {
-		return nil, msktbReport{}, fmt.Errorf("meshskatebowl: build scene graph: %w", err)
+		return nil, msktbReport{}, fmt.Errorf("gen mesh skatebowl: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -494,7 +494,7 @@ func msktbBuild(opts msktbOptions) (*scenemodel.Built, msktbReport, error) {
 
 func msktbWriteGLB(outPath string, opts msktbOptions) (msktbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msktbReport{}, errors.New("meshskatebowl: output path is required")
+		return msktbReport{}, errors.New("gen mesh skatebowl: output path is required")
 	}
 
 	built, rep, err := msktbBuild(opts)
@@ -504,14 +504,14 @@ func msktbWriteGLB(outPath string, opts msktbOptions) (msktbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msktbReport{}, fmt.Errorf("meshskatebowl: export glb: %w", err)
+		return msktbReport{}, fmt.Errorf("gen mesh skatebowl: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msktbReport{}, fmt.Errorf("meshskatebowl: mkdir: %w", err)
+		return msktbReport{}, fmt.Errorf("gen mesh skatebowl: mkdir: %w", err)
 	}
 	if err := msktbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msktbReport{}, fmt.Errorf("meshskatebowl: write %s: %w", outPath, err)
+		return msktbReport{}, fmt.Errorf("gen mesh skatebowl: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

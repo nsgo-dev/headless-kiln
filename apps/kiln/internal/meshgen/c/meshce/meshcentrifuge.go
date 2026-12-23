@@ -82,7 +82,7 @@ func mcntfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcntfDefaultPreset, "centrifuge `preset`: bench, floor, industrial, aerospace, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", mcntfDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", mcntfDefaultOpen, "open lid, door, hatch, or canopy revealing rotor and sample tubes")
@@ -94,11 +94,11 @@ func mcntfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcentrifuge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh centrifuge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcentrifuge needs -out <output.glb>")
+			return clikit.Usagef("gen mesh centrifuge needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -347,7 +347,7 @@ func mcntfBuildScene(opts mcntfOptions) (*scenemodel.Built, mcntfReport, error) 
 	case "scifi":
 		mcntfBuildSciFi(opts, rng, housing, accent, rotor, glass, sample, display)
 	default:
-		return nil, mcntfReport{}, fmt.Errorf("meshcentrifuge: unsupported preset %q", opts.preset)
+		return nil, mcntfReport{}, fmt.Errorf("gen mesh centrifuge: unsupported preset %q", opts.preset)
 	}
 
 	allSubs := []*mcntfSubmesh{housing, accent, rotor, glass, sample, display}
@@ -493,7 +493,7 @@ func mcntfBuildScene(opts mcntfOptions) (*scenemodel.Built, mcntfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("centrifuge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcntfReport{}, fmt.Errorf("meshcentrifuge: build scene graph: %w", err)
+		return nil, mcntfReport{}, fmt.Errorf("gen mesh centrifuge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -562,7 +562,7 @@ func mcntfBuildScene(opts mcntfOptions) (*scenemodel.Built, mcntfReport, error) 
 
 func mcntfWriteGLB(outPath string, opts mcntfOptions) (mcntfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcntfReport{}, errors.New("meshcentrifuge: output path is required")
+		return mcntfReport{}, errors.New("gen mesh centrifuge: output path is required")
 	}
 
 	built, rep, err := mcntfBuildScene(opts)
@@ -572,14 +572,14 @@ func mcntfWriteGLB(outPath string, opts mcntfOptions) (mcntfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcntfReport{}, fmt.Errorf("meshcentrifuge: export glb: %w", err)
+		return mcntfReport{}, fmt.Errorf("gen mesh centrifuge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcntfReport{}, fmt.Errorf("meshcentrifuge: mkdir: %w", err)
+		return mcntfReport{}, fmt.Errorf("gen mesh centrifuge: mkdir: %w", err)
 	}
 	if err := mcntfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcntfReport{}, fmt.Errorf("meshcentrifuge: write %s: %w", outPath, err)
+		return mcntfReport{}, fmt.Errorf("gen mesh centrifuge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

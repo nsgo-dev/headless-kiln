@@ -94,11 +94,11 @@ func mobdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshobservatorydome takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh observatorydome takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshobservatorydome needs -o <output.glb>")
+			return clikit.Usagef("gen mesh observatorydome needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1314,7 +1314,7 @@ func mobdmBuild(opts mobdmOptions) (*scenemodel.Built, mobdmReport, error) {
 	natH := cMax[1] - cMin[1]
 	natD := cMax[2] - cMin[2]
 	if natW < mobdmEps || natH < mobdmEps || natD < mobdmEps {
-		return nil, mobdmReport{}, fmt.Errorf("meshobservatorydome: degenerate canonical bounds")
+		return nil, mobdmReport{}, fmt.Errorf("gen mesh observatorydome: degenerate canonical bounds")
 	}
 
 	sx := opts.Width / natW
@@ -1484,13 +1484,13 @@ func mobdmWriteGLB(outPath string, opts mobdmOptions) (mobdmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mobdmReport{}, fmt.Errorf("meshobservatorydome: export glb: %w", err)
+		return mobdmReport{}, fmt.Errorf("gen mesh observatorydome: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mobdmReport{}, fmt.Errorf("meshobservatorydome: mkdir: %w", err)
+		return mobdmReport{}, fmt.Errorf("gen mesh observatorydome: mkdir: %w", err)
 	}
 	if err := mobdmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mobdmReport{}, fmt.Errorf("meshobservatorydome: write %s: %w", outPath, err)
+		return mobdmReport{}, fmt.Errorf("gen mesh observatorydome: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

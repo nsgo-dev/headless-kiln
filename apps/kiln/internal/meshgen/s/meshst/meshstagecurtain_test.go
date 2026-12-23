@@ -268,7 +268,7 @@ func TestMeshStageCurtainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOpera,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstagecurtain opera exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stagecurtain opera exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstgcResult
@@ -307,7 +307,7 @@ func TestMeshStageCurtainCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outCinema,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstagecurtain cinema exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stagecurtain cinema exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCinema) || !strings.Contains(stdout.String(), "style=cinema") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -34,7 +34,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRooftop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhelipad rooftop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh helipad rooftop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhlpResult
@@ -74,7 +74,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 		"-windsock=false",
 		"-o", outOffshore,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhelipad offshore exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh helipad offshore exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOffshore) || !strings.Contains(stdout.String(), "preset=offshore") || !strings.Contains(stdout.String(), "windsock=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

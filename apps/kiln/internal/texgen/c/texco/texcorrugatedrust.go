@@ -104,7 +104,7 @@ func tcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&out, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&style, "style", tcrgrDefaultStyle, "corrugated weathered metal `style` ("+strings.Join(tcrgrStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tcrgrDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrgrMinSize, tcrgrMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrgrDefaultRepeat, fmt.Sprintf("corrugation tile `repeat` density across the sheet (%d..%d)", tcrgrMinRepeat, tcrgrMaxRepeat))
@@ -115,11 +115,11 @@ func tcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcorrugatedrust takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex corrugatedrust takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texcorrugatedrust requires -out <directory>")
+			return clikit.Usagef("gen tex corrugatedrust requires -o <directory>")
 		}
 		parsedStyle, err := tcrgrParseStyle(style)
 		if err != nil {

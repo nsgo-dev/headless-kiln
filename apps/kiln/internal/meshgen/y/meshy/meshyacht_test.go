@@ -36,7 +36,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSuper,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshyacht superyacht exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh yacht superyacht exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mychResult
@@ -73,7 +73,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 		"-preset", "sailing",
 		"-o", outSailing,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshyacht sailing exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh yacht sailing exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSailing) ||
 		!strings.Contains(stdout.String(), "preset=sailing") ||

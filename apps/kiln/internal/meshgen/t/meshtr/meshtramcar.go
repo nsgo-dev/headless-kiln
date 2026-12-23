@@ -98,11 +98,11 @@ func mtrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtramcar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tramcar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtramcar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tramcar needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -284,13 +284,13 @@ func (ms *mtrmcMeshSet) all() []*mtrmcSubmesh {
 
 func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return nil, mtrmcReport{}, fmt.Errorf("meshtramcar: width must be finite and > 0, got %v", opts.Width)
+		return nil, mtrmcReport{}, fmt.Errorf("gen mesh tramcar: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return nil, mtrmcReport{}, fmt.Errorf("meshtramcar: depth must be finite and > 0, got %v", opts.Depth)
+		return nil, mtrmcReport{}, fmt.Errorf("gen mesh tramcar: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, mtrmcReport{}, fmt.Errorf("meshtramcar: height must be finite and > 0, got %v", opts.Height)
+		return nil, mtrmcReport{}, fmt.Errorf("gen mesh tramcar: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	ms := mtrmcNewMeshSet()
@@ -304,7 +304,7 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 	case "doubledeck":
 		mtrmcBuildDoubleDeck(ms, rng, opts.Open)
 	default:
-		return nil, mtrmcReport{}, fmt.Errorf("meshtramcar: unsupported style %q", opts.Style)
+		return nil, mtrmcReport{}, fmt.Errorf("gen mesh tramcar: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on Y = 0 and scale X/Y/Z to match requested width, height, and depth.
@@ -335,7 +335,7 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mtrmcReport{}, errors.New("meshtramcar: generated empty mesh")
+		return nil, mtrmcReport{}, errors.New("gen mesh tramcar: generated empty mesh")
 	}
 
 	spanX := maxX - minX
@@ -515,7 +515,7 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tramcar")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrmcReport{}, fmt.Errorf("meshtramcar: build scene graph: %w", err)
+		return nil, mtrmcReport{}, fmt.Errorf("gen mesh tramcar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -581,7 +581,7 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 
 func mtrmcWriteGLB(outPath string, opts mtrmcOptions) (mtrmcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrmcReport{}, errors.New("meshtramcar: output path is required")
+		return mtrmcReport{}, errors.New("gen mesh tramcar: output path is required")
 	}
 	built, rep, err := mtrmcBuild(opts)
 	if err != nil {
@@ -589,13 +589,13 @@ func mtrmcWriteGLB(outPath string, opts mtrmcOptions) (mtrmcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrmcReport{}, fmt.Errorf("meshtramcar: export glb: %w", err)
+		return mtrmcReport{}, fmt.Errorf("gen mesh tramcar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrmcReport{}, fmt.Errorf("meshtramcar: mkdir: %w", err)
+		return mtrmcReport{}, fmt.Errorf("gen mesh tramcar: mkdir: %w", err)
 	}
 	if err := mtrmcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrmcReport{}, fmt.Errorf("meshtramcar: write %s: %w", outPath, err)
+		return mtrmcReport{}, fmt.Errorf("gen mesh tramcar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

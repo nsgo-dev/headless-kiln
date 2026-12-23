@@ -107,11 +107,11 @@ func mmrgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmerrygoround takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh merrygoround takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmerrygoround needs -o <output.glb>")
+			return clikit.Usagef("gen mesh merrygoround needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -216,19 +216,19 @@ func mmrgdBuild(opts mmrgdOptions) (*scenemodel.Built, mmrgdReport, error) {
 	switch style {
 	case "classic", "seated", "fairground":
 	default:
-		return nil, mmrgdReport{}, fmt.Errorf("meshmerrygoround: unknown style %q", opts.Style)
+		return nil, mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Radius) || math.IsInf(opts.Radius, 0) || opts.Radius < 0 {
-		return nil, mmrgdReport{}, errors.New("meshmerrygoround: radius must be finite and >= 0")
+		return nil, mmrgdReport{}, errors.New("gen mesh merrygoround: radius must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mmrgdReport{}, errors.New("meshmerrygoround: height must be finite and >= 0")
+		return nil, mmrgdReport{}, errors.New("gen mesh merrygoround: height must be finite and >= 0")
 	}
 	if opts.Bars < 3 || opts.Bars > 8 {
-		return nil, mmrgdReport{}, fmt.Errorf("meshmerrygoround: bars must be in [3, 8], got %d", opts.Bars)
+		return nil, mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: bars must be in [3, 8], got %d", opts.Bars)
 	}
 	if math.IsNaN(opts.Spin) || math.IsInf(opts.Spin, 0) {
-		return nil, mmrgdReport{}, errors.New("meshmerrygoround: spin must be finite")
+		return nil, mmrgdReport{}, errors.New("gen mesh merrygoround: spin must be finite")
 	}
 
 	deckRadius := opts.Radius
@@ -426,7 +426,7 @@ func mmrgdBuild(opts mmrgdOptions) (*scenemodel.Built, mmrgdReport, error) {
 	nodeName := "merrygoround_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmrgdReport{}, fmt.Errorf("meshmerrygoround: build scene graph: %w", err)
+		return nil, mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -480,14 +480,14 @@ func mmrgdWriteGLB(outPath string, opts mmrgdOptions) (mmrgdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmrgdReport{}, fmt.Errorf("meshmerrygoround: export glb: %w", err)
+		return mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmrgdReport{}, fmt.Errorf("meshmerrygoround: mkdir: %w", err)
+		return mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: mkdir: %w", err)
 	}
 	if err := mmrgdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmrgdReport{}, fmt.Errorf("meshmerrygoround: write %s: %w", outPath, err)
+		return mmrgdReport{}, fmt.Errorf("gen mesh merrygoround: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

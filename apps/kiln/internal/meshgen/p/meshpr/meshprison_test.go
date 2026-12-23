@@ -37,7 +37,7 @@ func TestMeshPrisonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCompound,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprison compound exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh prison compound exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprsResult
@@ -77,7 +77,7 @@ func TestMeshPrisonCLIOperations(t *testing.T) {
 		"-light-color", "#ff3b24",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshprison scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh prison scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -76,7 +76,7 @@ func mvnddDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mvnddDefaultStyle, "vending machine `style`: japanese, american, or cyber")
 	fs.StringVar(&material, "material", mvnddDefaultMaterial, "cabinet material `preset`: auto, enamel, retro, stainless, weathered, or neon")
 	fs.Float64Var(&width, "width", 0, "optional overall width in `metres` (0 uses style default)")
@@ -88,11 +88,11 @@ func mvnddDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshvendingdrink takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh vendingdrink takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshvendingdrink needs -out <output.glb>")
+			return clikit.Usagef("gen mesh vendingdrink needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -520,13 +520,13 @@ func mvnddMaterialsFor(style, resolvedMat string, lit bool, seed int64, ms *mvnd
 
 func mvnddBuild(opts mvnddOptions) (*scenemodel.Built, mvnddReport, error) {
 	if math.IsNaN(opts.width) || math.IsInf(opts.width, 0) || opts.width < 0 {
-		return nil, mvnddReport{}, fmt.Errorf("meshvendingdrink: width must be finite and >= 0, got %v", opts.width)
+		return nil, mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: width must be finite and >= 0, got %v", opts.width)
 	}
 	if math.IsNaN(opts.depth) || math.IsInf(opts.depth, 0) || opts.depth < 0 {
-		return nil, mvnddReport{}, fmt.Errorf("meshvendingdrink: depth must be finite and >= 0, got %v", opts.depth)
+		return nil, mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: depth must be finite and >= 0, got %v", opts.depth)
 	}
 	if math.IsNaN(opts.height) || math.IsInf(opts.height, 0) || opts.height < 0 {
-		return nil, mvnddReport{}, fmt.Errorf("meshvendingdrink: height must be finite and >= 0, got %v", opts.height)
+		return nil, mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: height must be finite and >= 0, got %v", opts.height)
 	}
 
 	resolvedMat := mvnddResolveMaterial(opts.style, opts.material)
@@ -541,7 +541,7 @@ func mvnddBuild(opts mvnddOptions) (*scenemodel.Built, mvnddReport, error) {
 	case "cyber":
 		mvnddBuildCyber(ms, rng)
 	default:
-		return nil, mvnddReport{}, fmt.Errorf("meshvendingdrink: unsupported style %q", opts.style)
+		return nil, mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: unsupported style %q", opts.style)
 	}
 
 	rawMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -570,14 +570,14 @@ func mvnddBuild(opts mvnddOptions) (*scenemodel.Built, mvnddReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[1], 1) {
-		return nil, mvnddReport{}, errors.New("meshvendingdrink: generated empty mesh")
+		return nil, mvnddReport{}, errors.New("gen mesh vendingdrink: generated empty mesh")
 	}
 
 	rawW := rawMax[0] - rawMin[0]
 	rawH := rawMax[1] - rawMin[1]
 	rawD := rawMax[2] - rawMin[2]
 	if rawW < 1e-6 || rawH < 1e-6 || rawD < 1e-6 {
-		return nil, mvnddReport{}, errors.New("meshvendingdrink: degenerate mesh bounds")
+		return nil, mvnddReport{}, errors.New("gen mesh vendingdrink: degenerate mesh bounds")
 	}
 
 	sx, sy, sz := 1.0, 1.0, 1.0
@@ -638,7 +638,7 @@ func mvnddBuild(opts mvnddOptions) (*scenemodel.Built, mvnddReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("vending_machine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mvnddReport{}, fmt.Errorf("meshvendingdrink: build scene graph: %w", err)
+		return nil, mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -705,7 +705,7 @@ func mvnddBuild(opts mvnddOptions) (*scenemodel.Built, mvnddReport, error) {
 
 func mvnddWriteGLB(outPath string, opts mvnddOptions) (mvnddReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mvnddReport{}, errors.New("meshvendingdrink: output path is required")
+		return mvnddReport{}, errors.New("gen mesh vendingdrink: output path is required")
 	}
 	built, rep, err := mvnddBuild(opts)
 	if err != nil {
@@ -713,13 +713,13 @@ func mvnddWriteGLB(outPath string, opts mvnddOptions) (mvnddReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvnddReport{}, fmt.Errorf("meshvendingdrink: export glb: %w", err)
+		return mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvnddReport{}, fmt.Errorf("meshvendingdrink: mkdir: %w", err)
+		return mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: mkdir: %w", err)
 	}
 	if err := mvnddWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvnddReport{}, fmt.Errorf("meshvendingdrink: write %s: %w", outPath, err)
+		return mvnddReport{}, fmt.Errorf("gen mesh vendingdrink: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

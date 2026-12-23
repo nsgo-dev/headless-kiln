@@ -71,7 +71,7 @@ func ParseTexSkyPreset(raw string) (TexSkyPreset, error) {
 	case TexSkyDay, TexSkySunset, TexSkyNight, TexSkyAurora, TexSkyOvercast, TexSkyAlien:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texsky preset %q (want %s)", raw, strings.Join(ListTexSkyPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex sky preset %q (want %s)", raw, strings.Join(ListTexSkyPresets(), ", "))
 	}
 }
 

@@ -22,7 +22,7 @@ func TestTexRedClayAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "redclay",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -110,7 +110,7 @@ func TestTexRedClayTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "redclay",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "terracotta",
 		"-size", "32",
 		"-repeat", "3",
@@ -143,7 +143,7 @@ func TestTexRedClayDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "redclay",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "canyon",
 			"-size", "64",
 			"-repeat", "2",
@@ -266,16 +266,16 @@ func TestTexRedClayCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 	cases := [][]string{
 		{"gen", "tex", "redclay"},
-		{"gen", "tex", "redclay", "extra-arg", "-out", outDir},
-		{"gen", "tex", "redclay", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "redclay", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "redclay", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "redclay", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "redclay", "-out", outDir, "-repeat", "32"},
-		{"gen", "tex", "redclay", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "redclay", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "redclay", "-out", outDir, "-tint", "not-hex"},
-		{"gen", "tex", "redclay", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "redclay", "extra-arg", "-o", outDir},
+		{"gen", "tex", "redclay", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "redclay", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "redclay", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "redclay", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "redclay", "-o", outDir, "-repeat", "32"},
+		{"gen", "tex", "redclay", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "redclay", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "redclay", "-o", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "redclay", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

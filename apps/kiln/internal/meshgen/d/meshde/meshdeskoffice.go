@@ -87,7 +87,7 @@ func mdskoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mdskoDefaultStyle, "desk `style`: executive, standing, or detective")
 	fs.Float64Var(&width, "width", 0, "desk `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "desk `depth` in meters (0 uses style default)")
@@ -101,11 +101,11 @@ func mdskoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdeskoffice takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh deskoffice takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdeskoffice needs -out <output.glb>")
+			return clikit.Usagef("gen mesh deskoffice needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -220,19 +220,19 @@ func mdskoNormalizeOptions(opts mdskoOptions) (mdskoNormalizedOpts, error) {
 		style = mdskoDefaultStyle
 	}
 	if !mdskoValidStyle(style) {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: unsupported style %q", opts.Style)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defMat, defLamp := mdskoStyleDefaults(style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > mdskoMaxWidth {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: invalid width %v", opts.Width)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 || d > mdskoMaxDepth {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: invalid depth %v", opts.Depth)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h > mdskoMaxHeight {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: invalid height %v", opts.Height)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: invalid height %v", opts.Height)
 	}
 	if w == 0 {
 		w = defW
@@ -249,7 +249,7 @@ func mdskoNormalizeOptions(opts mdskoOptions) (mdskoNormalizedOpts, error) {
 		drawers = mdskoDefaultDrawers
 	}
 	if drawers < mdskoMinDrawers || drawers > mdskoMaxDrawers {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: drawers must be in [%d, %d], got %d", mdskoMinDrawers, mdskoMaxDrawers, drawers)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: drawers must be in [%d, %d], got %d", mdskoMinDrawers, mdskoMaxDrawers, drawers)
 	}
 
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -257,7 +257,7 @@ func mdskoNormalizeOptions(opts mdskoOptions) (mdskoNormalizedOpts, error) {
 		mat = defMat
 	}
 	if !mdskoValidMaterial(mat) {
-		return mdskoNormalizedOpts{}, fmt.Errorf("meshdeskoffice: unsupported material %q", opts.Material)
+		return mdskoNormalizedOpts{}, fmt.Errorf("gen mesh deskoffice: unsupported material %q", opts.Material)
 	}
 
 	lamp := defLamp
@@ -459,7 +459,7 @@ func mdskoBuild(opts mdskoOptions) (*scenemodel.Built, mdskoReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("desk_office")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdskoReport{}, fmt.Errorf("meshdeskoffice: build scene graph: %w", err)
+		return nil, mdskoReport{}, fmt.Errorf("gen mesh deskoffice: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -530,7 +530,7 @@ func mdskoBuild(opts mdskoOptions) (*scenemodel.Built, mdskoReport, error) {
 
 func mdskoWriteGLB(outPath string, opts mdskoOptions) (mdskoReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdskoReport{}, errors.New("meshdeskoffice: output path is required")
+		return mdskoReport{}, errors.New("gen mesh deskoffice: output path is required")
 	}
 
 	built, rep, err := mdskoBuild(opts)
@@ -540,14 +540,14 @@ func mdskoWriteGLB(outPath string, opts mdskoOptions) (mdskoReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdskoReport{}, fmt.Errorf("meshdeskoffice: export glb: %w", err)
+		return mdskoReport{}, fmt.Errorf("gen mesh deskoffice: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdskoReport{}, fmt.Errorf("meshdeskoffice: mkdir: %w", err)
+		return mdskoReport{}, fmt.Errorf("gen mesh deskoffice: mkdir: %w", err)
 	}
 	if err := mdskoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdskoReport{}, fmt.Errorf("meshdeskoffice: write %s: %w", outPath, err)
+		return mdskoReport{}, fmt.Errorf("gen mesh deskoffice: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

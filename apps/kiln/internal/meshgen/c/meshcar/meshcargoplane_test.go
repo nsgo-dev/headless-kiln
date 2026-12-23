@@ -219,7 +219,7 @@ func TestMeshCargoPlaneDeterminism(t *testing.T) {
 			"-lit",
 			"-material", "stealth",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -261,9 +261,9 @@ func TestMeshCargoPlaneCLIOperations(t *testing.T) {
 		"-material", "desert",
 		"-seed", "17",
 		"-json",
-		"-out", outMil,
+		"-o", outMil,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcargoplane military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cargoplane military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrgpResult
@@ -297,9 +297,9 @@ func TestMeshCargoPlaneCLIOperations(t *testing.T) {
 		"-style", "bush",
 		"-open", "1.0",
 		"-lit=false",
-		"-out", outBush,
+		"-o", outBush,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcargoplane bush exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cargoplane bush exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outBush) || !strings.Contains(plain, "style=bush") || !strings.Contains(plain, "material=arctic") || !strings.Contains(plain, "lit=false") {
@@ -313,17 +313,17 @@ func TestMeshCargoPlaneCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cargoplane"},
-		{"gen", "mesh", "cargoplane", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-style", "glider", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-material", "chrome", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-length", "5.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-length", "80.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-wingspan", "8.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-wingspan", "90.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-height", "2.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-height", "25.0", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "cargoplane", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "cargoplane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-style", "glider", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-material", "chrome", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-length", "5.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-length", "80.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-wingspan", "8.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-wingspan", "90.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-height", "25.0", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "cargoplane", "-open", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

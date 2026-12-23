@@ -93,11 +93,11 @@ func mrsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshraisedbed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh raisedbed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshraisedbed needs -o <output.glb>")
+			return clikit.Usagef("gen mesh raisedbed needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1568,7 +1568,7 @@ func mrsbBuildColdFrame(p *mrsbParts, opts mrsbOptions, rng *mrsbRNG) {
 
 func mrsbBuild(opts mrsbOptions) (*scenemodel.Built, mrsbReport, error) {
 	if !mrsbValidStyle(opts.Style) {
-		return nil, mrsbReport{}, fmt.Errorf("meshraisedbed: invalid style %q", opts.Style)
+		return nil, mrsbReport{}, fmt.Errorf("gen mesh raisedbed: invalid style %q", opts.Style)
 	}
 
 	rng := mrsbNewRNG(opts.Seed)
@@ -1772,7 +1772,7 @@ func mrsbBuild(opts mrsbOptions) (*scenemodel.Built, mrsbReport, error) {
 	nodeName := "raisedbed_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrsbReport{}, fmt.Errorf("meshraisedbed: build scene graph: %w", err)
+		return nil, mrsbReport{}, fmt.Errorf("gen mesh raisedbed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1819,7 +1819,7 @@ func mrsbCleanVec3(v [3]float64) [3]float64 {
 
 func mrsbWriteGLB(outPath string, opts mrsbOptions) (mrsbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrsbReport{}, errors.New("meshraisedbed: output path is required")
+		return mrsbReport{}, errors.New("gen mesh raisedbed: output path is required")
 	}
 
 	built, rep, err := mrsbBuild(opts)
@@ -1829,14 +1829,14 @@ func mrsbWriteGLB(outPath string, opts mrsbOptions) (mrsbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrsbReport{}, fmt.Errorf("meshraisedbed: export glb: %w", err)
+		return mrsbReport{}, fmt.Errorf("gen mesh raisedbed: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrsbReport{}, fmt.Errorf("meshraisedbed: mkdir: %w", err)
+		return mrsbReport{}, fmt.Errorf("gen mesh raisedbed: mkdir: %w", err)
 	}
 	if err := mrsbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrsbReport{}, fmt.Errorf("meshraisedbed: write %s: %w", outPath, err)
+		return mrsbReport{}, fmt.Errorf("gen mesh raisedbed: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

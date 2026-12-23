@@ -43,7 +43,7 @@ func TestMeshCementMixerAllStyles(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshcementmixer %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh cementmixer %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcmxrResult
@@ -242,7 +242,7 @@ func TestMeshCementMixerPlainOutput(t *testing.T) {
 		"-seed", "3",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcementmixer plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cementmixer plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=portable") ||

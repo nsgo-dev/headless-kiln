@@ -30,7 +30,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVillage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwell village exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh well village exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwelResult
@@ -65,7 +65,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 		"-bucket=false",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwell stone exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh well stone exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStone) ||
 		!strings.Contains(stdout.String(), "style=stone") ||
@@ -85,7 +85,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDesert,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwell desert exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh well desert exit %d, stderr=%s", code, stderr.String())
 	}
 	var desertDoc mwelResult
 	if err := json.Unmarshal(stdout.Bytes(), &desertDoc); err != nil {
@@ -105,7 +105,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOriental,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwell oriental exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh well oriental exit %d, stderr=%s", code, stderr.String())
 	}
 	var orientalDoc mwelResult
 	if err := json.Unmarshal(stdout.Bytes(), &orientalDoc); err != nil {

@@ -28,7 +28,7 @@ func TestTexCamoCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcamo exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex camo exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcamResult
@@ -67,7 +67,7 @@ func TestTexCamoCLIOperations(t *testing.T) {
 		"-scale", "3",
 		"-o", woodlandOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcamo text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex camo text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), woodlandOut) ||
 		!strings.Contains(stdout.String(), "pattern=woodland") ||

@@ -92,11 +92,11 @@ func mgrgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgargoyleperch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gargoyleperch takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgargoyleperch needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gargoyleperch needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -198,19 +198,19 @@ func mgrgpBuild(opts mgrgpOptions) (*scenemodel.Built, mgrgpReport, error) {
 	switch style {
 	case "horned", "chimera", "mossy":
 	default:
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: invalid style %q", opts.Style)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: invalid width %v", opts.Width)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: invalid depth %v", opts.Depth)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: invalid height %v", opts.Height)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: invalid height %v", opts.Height)
 	}
 	if math.IsNaN(opts.Wings) || math.IsInf(opts.Wings, 0) || opts.Wings < 0 || opts.Wings > 1 {
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: invalid wings %v", opts.Wings)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: invalid wings %v", opts.Wings)
 	}
 
 	rng := mgrgpNewRNG(opts.Seed)
@@ -404,7 +404,7 @@ func mgrgpBuild(opts mgrgpOptions) (*scenemodel.Built, mgrgpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gargoyle_perch_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrgpReport{}, fmt.Errorf("meshgargoyleperch: build scene graph: %w", err)
+		return nil, mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -475,7 +475,7 @@ func mgrgpBuild(opts mgrgpOptions) (*scenemodel.Built, mgrgpReport, error) {
 
 func mgrgpWriteGLB(outPath string, opts mgrgpOptions) (mgrgpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrgpReport{}, errors.New("meshgargoyleperch: output path is required")
+		return mgrgpReport{}, errors.New("gen mesh gargoyleperch: output path is required")
 	}
 	built, rep, err := mgrgpBuild(opts)
 	if err != nil {
@@ -483,13 +483,13 @@ func mgrgpWriteGLB(outPath string, opts mgrgpOptions) (mgrgpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrgpReport{}, fmt.Errorf("meshgargoyleperch: export glb: %w", err)
+		return mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrgpReport{}, fmt.Errorf("meshgargoyleperch: mkdir: %w", err)
+		return mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: mkdir: %w", err)
 	}
 	if err := mgrgpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrgpReport{}, fmt.Errorf("meshgargoyleperch: write %s: %w", outPath, err)
+		return mgrgpReport{}, fmt.Errorf("gen mesh gargoyleperch: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

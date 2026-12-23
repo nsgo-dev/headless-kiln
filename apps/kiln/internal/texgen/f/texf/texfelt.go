@@ -60,10 +60,10 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfelt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex felt takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texfelt requires -o <output.png>")
+			return clikit.Usagef("gen tex felt requires -o <output.png>")
 		}
 
 		preset, err := mediatexfoam.ParseTexFeltPreset(presetStr)

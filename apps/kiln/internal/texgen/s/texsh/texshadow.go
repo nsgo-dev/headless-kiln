@@ -38,7 +38,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.IntVar(&offsetX, "offset-x", defaults.OffsetX, "shadow horizontal displacement in `pixels` (0 for centered outer glow)")
 	fs.IntVar(&offsetY, "offset-y", defaults.OffsetY, "shadow vertical displacement in `pixels` (0 for centered outer glow)")
 	fs.Float64Var(&blur, "blur", defaults.Blur, "separable Gaussian blur sigma in `pixels` (>= 0)")
@@ -57,7 +57,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texshadow needs -in <input.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texshadow needs -out <output.png>")
+			return clikit.Usagef("texshadow needs -o <output.png>")
 		}
 		if math.IsNaN(blur) || math.IsInf(blur, 0) || blur < 0 {
 			return clikit.Usagef("-blur must be >= 0, got %v", blur)

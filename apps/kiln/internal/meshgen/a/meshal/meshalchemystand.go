@@ -92,11 +92,11 @@ func malsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshalchemystand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh alchemystand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshalchemystand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh alchemystand needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -161,28 +161,28 @@ func malsNormalize(opts malsOptions) (malsNormOpts, error) {
 		style = malsDefaultStyle
 	}
 	if !malsValidStyle(style) {
-		return malsNormOpts{}, fmt.Errorf("meshalchemystand: unknown style %q", style)
+		return malsNormOpts{}, fmt.Errorf("gen mesh alchemystand: unknown style %q", style)
 	}
 	w := opts.Width
 	if w == 0 {
 		w = malsDefaultWidth
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < malsMinWidth || w > malsMaxWidth {
-		return malsNormOpts{}, fmt.Errorf("meshalchemystand: invalid width %v", w)
+		return malsNormOpts{}, fmt.Errorf("gen mesh alchemystand: invalid width %v", w)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = malsDefaultDepth
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < malsMinDepth || d > malsMaxDepth {
-		return malsNormOpts{}, fmt.Errorf("meshalchemystand: invalid depth %v", d)
+		return malsNormOpts{}, fmt.Errorf("gen mesh alchemystand: invalid depth %v", d)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = malsDefaultHeight
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < malsMinHeight || h > malsMaxHeight {
-		return malsNormOpts{}, fmt.Errorf("meshalchemystand: invalid height %v", h)
+		return malsNormOpts{}, fmt.Errorf("gen mesh alchemystand: invalid height %v", h)
 	}
 	return malsNormOpts{
 		style:  style,
@@ -1701,7 +1701,7 @@ func malsBuildScene(opts malsOptions) (*scenemodel.Built, malsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("alchemystand")
 	if err := root.AddChild(node); err != nil {
-		return nil, malsReport{}, fmt.Errorf("meshalchemystand: build scene graph: %w", err)
+		return nil, malsReport{}, fmt.Errorf("gen mesh alchemystand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1768,7 +1768,7 @@ func malsBuildScene(opts malsOptions) (*scenemodel.Built, malsReport, error) {
 
 func malsWriteGLB(outPath string, opts malsOptions) (malsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return malsReport{}, errors.New("meshalchemystand: output path is required")
+		return malsReport{}, errors.New("gen mesh alchemystand: output path is required")
 	}
 	built, rep, err := malsBuildScene(opts)
 	if err != nil {
@@ -1776,13 +1776,13 @@ func malsWriteGLB(outPath string, opts malsOptions) (malsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return malsReport{}, fmt.Errorf("meshalchemystand: export glb: %w", err)
+		return malsReport{}, fmt.Errorf("gen mesh alchemystand: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return malsReport{}, fmt.Errorf("meshalchemystand: mkdir: %w", err)
+		return malsReport{}, fmt.Errorf("gen mesh alchemystand: mkdir: %w", err)
 	}
 	if err := malsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return malsReport{}, fmt.Errorf("meshalchemystand: write %s: %w", outPath, err)
+		return malsReport{}, fmt.Errorf("gen mesh alchemystand: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

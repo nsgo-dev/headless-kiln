@@ -195,9 +195,9 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 		"-finish", "sandstone",
 		"-seed", "123",
 		"-json",
-		"-out", outKasuga,
+		"-o", outKasuga,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpagodalantern kasuga exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pagodalantern kasuga exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpglResult
@@ -233,9 +233,9 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 		"gen", "mesh", "pagodalantern",
 		"-preset", "pagoda",
 		"-tiers", "3",
-		"-out", outPagoda,
+		"-o", outPagoda,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpagodalantern pagoda exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pagodalantern pagoda exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPagoda) ||
 		!strings.Contains(stdout.String(), "preset=pagoda") ||
@@ -250,13 +250,13 @@ func TestMeshPagodaLanternCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "pagodalantern"},
-		{"gen", "mesh", "pagodalantern", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-tiers", "0", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-tiers", "4", "-out", outPath},
-		{"gen", "mesh", "pagodalantern", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-tiers", "4", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -102,11 +102,11 @@ func mdrnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdronequad takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dronequad takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdronequad needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dronequad needs -o <output.glb>")
 		}
 
 		opts := mdrnqOptions{
@@ -1358,7 +1358,7 @@ func mdrnqBuildScene(opts mdrnqOptions) (*scenemodel.Built, mdrnqReport, error) 
 func mdrnqWriteGLB(outPath string, opts mdrnqOptions) (mdrnqReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mdrnqReport{}, fmt.Errorf("meshdronequad: output path is empty")
+		return mdrnqReport{}, fmt.Errorf("gen mesh dronequad: output path is empty")
 	}
 	built, rep, err := mdrnqBuildScene(opts)
 	if err != nil {
@@ -1366,7 +1366,7 @@ func mdrnqWriteGLB(outPath string, opts mdrnqOptions) (mdrnqReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrnqReport{}, fmt.Errorf("meshdronequad: export GLB: %w", err)
+		return mdrnqReport{}, fmt.Errorf("gen mesh dronequad: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mdrnqReport{}, err

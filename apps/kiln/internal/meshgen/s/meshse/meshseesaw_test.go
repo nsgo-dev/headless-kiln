@@ -216,7 +216,7 @@ func TestMeshSeesawCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outQuad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshseesaw quad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh seesaw quad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mseswResult
@@ -250,7 +250,7 @@ func TestMeshSeesawCLIOperations(t *testing.T) {
 		"-style", "spring",
 		"-o", outSpring,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshseesaw spring exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh seesaw spring exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpring) || !strings.Contains(stdout.String(), "style=spring") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

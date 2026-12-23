@@ -185,7 +185,7 @@ func TestMeshClimbingFrameCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDome,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclimbingframe dome exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh climbingframe dome exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclmfResult
@@ -210,7 +210,7 @@ func TestMeshClimbingFrameCLIOperations(t *testing.T) {
 		"-rungs", "9",
 		"-o", outBars,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclimbingframe monkeybars exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh climbingframe monkeybars exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBars) || !strings.Contains(stdout.String(), "style=monkeybars") || !strings.Contains(stdout.String(), "rungs=9") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

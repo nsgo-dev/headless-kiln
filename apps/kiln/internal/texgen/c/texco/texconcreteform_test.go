@@ -22,7 +22,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "concreteform",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -123,7 +123,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "concreteform",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "brutalist",
 		"-size", "32",
 		"-repeat", "2",
@@ -152,7 +152,7 @@ func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "concreteform",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "board",
 			"-size", "64",
 			"-repeat", "3",
@@ -284,16 +284,16 @@ func TestTexConcreteFormCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "concreteform"},
-		{"gen", "tex", "concreteform", "extra-arg", "-out", outDir},
-		{"gen", "tex", "concreteform", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "concreteform", "-size", "8", "-out", outDir},
-		{"gen", "tex", "concreteform", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "concreteform", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "concreteform", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "concreteform", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "concreteform", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "concreteform", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "concreteform", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "concreteform", "extra-arg", "-o", outDir},
+		{"gen", "tex", "concreteform", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "concreteform", "-size", "8", "-o", outDir},
+		{"gen", "tex", "concreteform", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "concreteform", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "concreteform", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "concreteform", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "concreteform", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "concreteform", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "concreteform", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

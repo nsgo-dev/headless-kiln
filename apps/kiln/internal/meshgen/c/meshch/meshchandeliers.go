@@ -111,11 +111,11 @@ func mchndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchandeliers takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chandeliers takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchandeliers needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chandeliers needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -177,13 +177,13 @@ func mchndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshchandeliers: export glb: %w", err)
+			return fmt.Errorf("gen mesh chandeliers: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshchandeliers: mkdir: %w", err)
+			return fmt.Errorf("gen mesh chandeliers: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshchandeliers: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh chandeliers: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -231,16 +231,16 @@ func mchndBuildScene(opts mchndOptions) (*scenemodel.Built, mchndReport, error) 
 	opts.Style = style
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mchndMinWidth || opts.Width > mchndMaxWidth {
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: width must be in [%.2f, %.2f]", mchndMinWidth, mchndMaxWidth)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: width must be in [%.2f, %.2f]", mchndMinWidth, mchndMaxWidth)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mchndMinDepth || opts.Depth > mchndMaxDepth {
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: depth must be in [%.2f, %.2f]", mchndMinDepth, mchndMaxDepth)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: depth must be in [%.2f, %.2f]", mchndMinDepth, mchndMaxDepth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mchndMinHeight || opts.Height > mchndMaxHeight {
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: height must be in [%.2f, %.2f]", mchndMinHeight, mchndMaxHeight)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: height must be in [%.2f, %.2f]", mchndMinHeight, mchndMaxHeight)
 	}
 	if opts.Candles < mchndMinCandles || opts.Candles > mchndMaxCandles {
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: candles must be in [%d, %d]", mchndMinCandles, mchndMaxCandles)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: candles must be in [%d, %d]", mchndMinCandles, mchndMaxCandles)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -254,7 +254,7 @@ func mchndBuildScene(opts mchndOptions) (*scenemodel.Built, mchndReport, error) 
 	case "antler":
 		mchndBuildAntler(&s, opts, rng)
 	default:
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: unknown style %q", opts.Style)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: unknown style %q", opts.Style)
 	}
 
 	builders := []*mchndBuilder{
@@ -276,7 +276,7 @@ func mchndBuildScene(opts mchndOptions) (*scenemodel.Built, mchndReport, error) 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mchndReport{}, errors.New("meshchandeliers: generated empty geometry")
+		return nil, mchndReport{}, errors.New("gen mesh chandeliers: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -335,7 +335,7 @@ func mchndBuildScene(opts mchndOptions) (*scenemodel.Built, mchndReport, error) 
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mchndReport{}, fmt.Errorf("meshchandeliers: attach node: %w", err)
+		return nil, mchndReport{}, fmt.Errorf("gen mesh chandeliers: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{

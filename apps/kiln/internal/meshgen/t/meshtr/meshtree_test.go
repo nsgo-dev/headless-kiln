@@ -29,7 +29,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOak,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtree oak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tree oak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtreResult
@@ -64,7 +64,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 		"-wind-colors=false",
 		"-o", outDead,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtree deadwood exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tree deadwood exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDead) || !strings.Contains(stdout.String(), "species=deadwood") || !strings.Contains(stdout.String(), "submeshes=1") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

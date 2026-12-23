@@ -88,7 +88,7 @@ func mflcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mflcbDefaultStyle, "cabinet `style`: steel, library, or vault")
 	fs.Float64Var(&width, "width", mflcbDefaultWidth, "overall cabinet `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mflcbDefaultDepth, "overall cabinet `depth` in meters (> 0)")
@@ -101,11 +101,11 @@ func mflcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfilecabinet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh filecabinet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfilecabinet needs -out <output.glb>")
+			return clikit.Usagef("gen mesh filecabinet needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -208,7 +208,7 @@ func mflcbNormalizeOptions(opts mflcbOptions) (mflcbNormalizedOpts, error) {
 		style = mflcbDefaultStyle
 	}
 	if !mflcbValidStyle(style) {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: unsupported style %q", opts.Style)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: unsupported style %q", opts.Style)
 	}
 
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -216,23 +216,23 @@ func mflcbNormalizeOptions(opts mflcbOptions) (mflcbNormalizedOpts, error) {
 		mat = mflcbDefaultMaterialForStyle(style)
 	}
 	if !mflcbValidMaterial(mat) {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: unsupported material %q", opts.Material)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: unsupported material %q", opts.Material)
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: width must be finite and > 0, got %v", opts.Width)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: depth must be finite and > 0, got %v", opts.Depth)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: height must be finite and > 0, got %v", opts.Height)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Drawers < mflcbMinDrawers || opts.Drawers > mflcbMaxDrawers {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: drawers must be in [%d, %d], got %d", mflcbMinDrawers, mflcbMaxDrawers, opts.Drawers)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: drawers must be in [%d, %d], got %d", mflcbMinDrawers, mflcbMaxDrawers, opts.Drawers)
 	}
 	if math.IsNaN(opts.Open) || math.IsInf(opts.Open, 0) || opts.Open < 0 || opts.Open > mflcbMaxOpen {
-		return mflcbNormalizedOpts{}, fmt.Errorf("meshfilecabinet: open must be finite and in [0, %.2f], got %v", mflcbMaxOpen, opts.Open)
+		return mflcbNormalizedOpts{}, fmt.Errorf("gen mesh filecabinet: open must be finite and in [0, %.2f], got %v", mflcbMaxOpen, opts.Open)
 	}
 
 	return mflcbNormalizedOpts{
@@ -482,7 +482,7 @@ func mflcbBuild(opts mflcbOptions) (*scenemodel.Built, mflcbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("filecabinet")
 	if err := root.AddChild(node); err != nil {
-		return nil, mflcbReport{}, fmt.Errorf("meshfilecabinet: build scene graph: %w", err)
+		return nil, mflcbReport{}, fmt.Errorf("gen mesh filecabinet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -553,7 +553,7 @@ func mflcbBuild(opts mflcbOptions) (*scenemodel.Built, mflcbReport, error) {
 
 func mflcbWriteGLB(outPath string, opts mflcbOptions) (mflcbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mflcbReport{}, errors.New("meshfilecabinet: output path is required")
+		return mflcbReport{}, errors.New("gen mesh filecabinet: output path is required")
 	}
 
 	built, rep, err := mflcbBuild(opts)
@@ -563,14 +563,14 @@ func mflcbWriteGLB(outPath string, opts mflcbOptions) (mflcbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflcbReport{}, fmt.Errorf("meshfilecabinet: export glb: %w", err)
+		return mflcbReport{}, fmt.Errorf("gen mesh filecabinet: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflcbReport{}, fmt.Errorf("meshfilecabinet: mkdir: %w", err)
+		return mflcbReport{}, fmt.Errorf("gen mesh filecabinet: mkdir: %w", err)
 	}
 	if err := mflcbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflcbReport{}, fmt.Errorf("meshfilecabinet: write %s: %w", outPath, err)
+		return mflcbReport{}, fmt.Errorf("gen mesh filecabinet: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

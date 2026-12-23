@@ -83,7 +83,7 @@ func ParseTexStainedGlassPattern(raw string) (TexStainedGlassPattern, error) {
 	case TexStainedGlassRose, TexStainedGlassLancet, TexStainedGlassDiamond, TexStainedGlassMosaic, TexStainedGlassArcane:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstainedglass pattern %q (want %s)", raw, strings.Join(ListTexStainedGlassPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex stainedglass pattern %q (want %s)", raw, strings.Join(ListTexStainedGlassPatterns(), ", "))
 	}
 }
 
@@ -104,7 +104,7 @@ func ParseTexStainedGlassMode(raw string) (TexStainedGlassMode, error) {
 	case TexStainedGlassAlbedo, TexStainedGlassEmissive, TexStainedGlassRoughness, TexStainedGlassMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texstainedglass mode %q (want %s)", raw, strings.Join(ListTexStainedGlassModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex stainedglass mode %q (want %s)", raw, strings.Join(ListTexStainedGlassModes(), ", "))
 	}
 }
 
@@ -126,7 +126,7 @@ func ParseTexStainedGlassPalette(raw string) (TexStainedGlassPalette, error) {
 	case TexStainedGlassCathedral, TexStainedGlassRoyal, TexStainedGlassArcanePal, TexStainedGlassWarm, TexStainedGlassIce:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstainedglass palette %q (want %s)", raw, strings.Join(ListTexStainedGlassPalettes(), ", "))
+		return "", fmt.Errorf("unknown gen tex stainedglass palette %q (want %s)", raw, strings.Join(ListTexStainedGlassPalettes(), ", "))
 	}
 }
 
@@ -401,10 +401,10 @@ func tsglResolveParams(opts TexStainedGlassOptions) (tsglParams, error) {
 		h = DefaultTexStainedGlassHeight
 	}
 	if w < MinTexStainedGlassDim || w > MaxTexStainedGlassDim {
-		return tsglParams{}, fmt.Errorf("media: texstainedglass width must be between %d and %d, got %d", MinTexStainedGlassDim, MaxTexStainedGlassDim, w)
+		return tsglParams{}, fmt.Errorf("media: gen tex stainedglass width must be between %d and %d, got %d", MinTexStainedGlassDim, MaxTexStainedGlassDim, w)
 	}
 	if h < MinTexStainedGlassDim || h > MaxTexStainedGlassDim {
-		return tsglParams{}, fmt.Errorf("media: texstainedglass height must be between %d and %d, got %d", MinTexStainedGlassDim, MaxTexStainedGlassDim, h)
+		return tsglParams{}, fmt.Errorf("media: gen tex stainedglass height must be between %d and %d, got %d", MinTexStainedGlassDim, MaxTexStainedGlassDim, h)
 	}
 
 	pattern := opts.Pattern
@@ -439,7 +439,7 @@ func tsglResolveParams(opts TexStainedGlassOptions) (tsglParams, error) {
 		petals = DefaultTexStainedGlassPetals
 	}
 	if petals < MinTexStainedGlassPetals || petals > MaxTexStainedGlassPetals {
-		return tsglParams{}, fmt.Errorf("media: texstainedglass petals must be between %d and %d, got %d", MinTexStainedGlassPetals, MaxTexStainedGlassPetals, petals)
+		return tsglParams{}, fmt.Errorf("media: gen tex stainedglass petals must be between %d and %d, got %d", MinTexStainedGlassPetals, MaxTexStainedGlassPetals, petals)
 	}
 
 	scale := opts.Scale
@@ -447,7 +447,7 @@ func tsglResolveParams(opts TexStainedGlassOptions) (tsglParams, error) {
 		scale = DefaultTexStainedGlassScale
 	}
 	if scale < MinTexStainedGlassScale || scale > MaxTexStainedGlassScale {
-		return tsglParams{}, fmt.Errorf("media: texstainedglass scale must be between %d and %d, got %d", MinTexStainedGlassScale, MaxTexStainedGlassScale, scale)
+		return tsglParams{}, fmt.Errorf("media: gen tex stainedglass scale must be between %d and %d, got %d", MinTexStainedGlassScale, MaxTexStainedGlassScale, scale)
 	}
 
 	lead := opts.Lead
@@ -455,7 +455,7 @@ func tsglResolveParams(opts TexStainedGlassOptions) (tsglParams, error) {
 		lead = DefaultTexStainedGlassLead
 	}
 	if math.IsNaN(lead) || math.IsInf(lead, 0) || lead < MinTexStainedGlassLead || lead > MaxTexStainedGlassLead {
-		return tsglParams{}, fmt.Errorf("media: texstainedglass lead must be between %g and %g, got %v", MinTexStainedGlassLead, MaxTexStainedGlassLead, lead)
+		return tsglParams{}, fmt.Errorf("media: gen tex stainedglass lead must be between %g and %g, got %v", MinTexStainedGlassLead, MaxTexStainedGlassLead, lead)
 	}
 
 	leadHex := strings.TrimSpace(opts.LeadColor)

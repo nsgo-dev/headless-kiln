@@ -22,7 +22,7 @@ func TestTexPorcelainCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "porcelain",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -131,7 +131,7 @@ func TestTexPorcelainTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "porcelain",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "bone",
 		"-size", "32",
 		"-repeat", "2",
@@ -201,7 +201,7 @@ func TestTexPorcelainWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "porcelain",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "bone",
 		"-size", "48",
 		"-tint", "#B8D8F8",
@@ -287,16 +287,16 @@ func TestTexPorcelainValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "porcelain"}},
-		{"positional arg", []string{"gen", "tex", "porcelain", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "porcelain", "-out", "foo", "-style", "terracotta"}},
-		{"bad tint short", []string{"gen", "tex", "porcelain", "-out", "foo", "-tint", "#FFF"}},
-		{"bad tint hex", []string{"gen", "tex", "porcelain", "-out", "foo", "-tint", "#GGGGGG"}},
-		{"size too small", []string{"gen", "tex", "porcelain", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "porcelain", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "porcelain", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "porcelain", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "porcelain", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "porcelain", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "porcelain", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "porcelain", "-o", "foo", "-style", "terracotta"}},
+		{"bad tint short", []string{"gen", "tex", "porcelain", "-o", "foo", "-tint", "#FFF"}},
+		{"bad tint hex", []string{"gen", "tex", "porcelain", "-o", "foo", "-tint", "#GGGGGG"}},
+		{"size too small", []string{"gen", "tex", "porcelain", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "porcelain", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "porcelain", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "porcelain", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "porcelain", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "porcelain", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

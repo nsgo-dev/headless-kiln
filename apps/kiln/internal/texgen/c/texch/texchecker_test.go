@@ -32,7 +32,7 @@ func TestTexCheckerCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texchecker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex checker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tchkResult
@@ -60,7 +60,7 @@ func TestTexCheckerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "checker", "-style", "diamond", "-mode", "height", "-size", "64", "-scale", "10", "-o", heightOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texchecker text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex checker text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "style=diamond") ||
 		!strings.Contains(stdout.String(), "mode=height") || !strings.Contains(stdout.String(), "grid=10x10") {

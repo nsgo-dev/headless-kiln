@@ -30,7 +30,7 @@ func TestMeshRobotCLIAllStylesAndJSON(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshrobot %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh robot %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrbtResult
@@ -78,7 +78,7 @@ func TestMeshRobotCLITextOutputAndOptions(t *testing.T) {
 		"-glow-color", "#00ff88",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrobot exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh robot exit %d: stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=helper") || !strings.Contains(stdout.String(), "3 submeshes") {
 		t.Fatalf("unexpected text output: %q", stdout.String())

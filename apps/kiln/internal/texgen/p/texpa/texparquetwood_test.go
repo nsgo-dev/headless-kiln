@@ -23,7 +23,7 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "parquetwood",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -140,7 +140,7 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "parquetwood",
-		"-out", textOut,
+		"-o", textOut,
 		"-style", "chevron",
 		"-size", "32",
 		"-repeat", "1",
@@ -169,7 +169,7 @@ func TestTexParquetWoodDeterminismAndSeamlessness(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "parquetwood",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "herringbone",
 			"-size", "64",
 			"-repeat", "2",
@@ -282,16 +282,16 @@ func TestTexParquetWoodCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "parquetwood"},
-		{"gen", "tex", "parquetwood", "extra-arg", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-size", "8", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-repeat", "32", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "parquetwood", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "parquetwood", "extra-arg", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-size", "8", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-repeat", "32", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "parquetwood", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

@@ -30,7 +30,7 @@ func TestTexNeonCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texneon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex neon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tnonResult
@@ -63,7 +63,7 @@ func TestTexNeonCLIOperations(t *testing.T) {
 		"-transparent",
 		"-o", arrowOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texneon text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex neon text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), arrowOut) || !strings.Contains(stdout.String(), "mode=arrow") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

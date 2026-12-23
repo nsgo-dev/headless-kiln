@@ -78,7 +78,7 @@ func mplrPilloryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mplrDefaultPreset, "pillory `preset`: standing, stocks, double, platform, dungeon, or weathered")
 	fs.Float64Var(&scale, "scale", mplrDefaultScale, "uniform scale `factor` (0.1..10.0)")
 	fs.BoolVar(&open, "open", false, "raise hinged top yoke open (defaults to true for weathered preset)")
@@ -89,11 +89,11 @@ func mplrPilloryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpillory takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pillory takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpillory needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pillory needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -276,7 +276,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 	switch preset {
 	case "standing", "stocks", "double", "platform", "dungeon", "weathered":
 	default:
-		return nil, mplrReport{}, fmt.Errorf("meshpillory: unknown preset %q", preset)
+		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: unknown preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -284,7 +284,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 		scale = mplrDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mplrMinScale || scale > mplrMaxScale {
-		return nil, mplrReport{}, fmt.Errorf("meshpillory: invalid scale %v", scale)
+		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: invalid scale %v", scale)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -294,7 +294,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 	switch finish {
 	case "oak", "darkwood", "weathered", "iron":
 	default:
-		return nil, mplrReport{}, fmt.Errorf("meshpillory: unknown finish %q", finish)
+		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: unknown finish %q", finish)
 	}
 
 	open := opts.Open
@@ -418,7 +418,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pillory")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplrReport{}, fmt.Errorf("meshpillory: build scene graph: %w", err)
+		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +486,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 
 func mplrWriteGLB(outPath string, opts mplrOptions) (mplrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplrReport{}, errors.New("meshpillory: output path is required")
+		return mplrReport{}, errors.New("gen mesh pillory: output path is required")
 	}
 
 	built, rep, err := mplrBuild(opts)
@@ -496,14 +496,14 @@ func mplrWriteGLB(outPath string, opts mplrOptions) (mplrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplrReport{}, fmt.Errorf("meshpillory: export glb: %w", err)
+		return mplrReport{}, fmt.Errorf("gen mesh pillory: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplrReport{}, fmt.Errorf("meshpillory: mkdir: %w", err)
+		return mplrReport{}, fmt.Errorf("gen mesh pillory: mkdir: %w", err)
 	}
 	if err := mplrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplrReport{}, fmt.Errorf("meshpillory: write %s: %w", outPath, err)
+		return mplrReport{}, fmt.Errorf("gen mesh pillory: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

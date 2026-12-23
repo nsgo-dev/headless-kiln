@@ -195,7 +195,7 @@ func TestMeshLoggingTruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSemi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshloggingtruck semi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh loggingtruck semi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlgtkResult
@@ -232,7 +232,7 @@ func TestMeshLoggingTruckCLIOperations(t *testing.T) {
 		"-style", "forwarder",
 		"-o", outForwarder,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshloggingtruck forwarder exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh loggingtruck forwarder exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outForwarder) ||
 		!strings.Contains(stdout.String(), "style=forwarder") {

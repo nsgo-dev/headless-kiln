@@ -183,7 +183,7 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", ttrvtDefaultStyle, "travertine stone `style` ("+strings.Join(ttrvtValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", ttrvtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrvtMinSize, ttrvtMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrvtDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", ttrvtMinRepeat, ttrvtMaxRepeat))
@@ -194,11 +194,11 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("textravertine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex travertine takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("textravertine requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex travertine requires -o <dir-or-file.png>")
 		}
 
 		styleSpec, err := ttrvtResolveStyle(styleStr)

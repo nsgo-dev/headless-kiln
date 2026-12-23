@@ -34,7 +34,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStadium,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshblimp stadium exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh blimp stadium exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblpResult
@@ -69,7 +69,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 		"-led-sign=false",
 		"-o", outSurvey,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshblimp survey exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh blimp survey exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSurvey) || !strings.Contains(stdout.String(), "preset=survey") || !strings.Contains(stdout.String(), "ledSign=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

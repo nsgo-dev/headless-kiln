@@ -35,7 +35,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBreakwater,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetty breakwater exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh jetty breakwater exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mjtyResult
@@ -76,7 +76,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 		"-lanterns", "6",
 		"-o", outTropical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetty tropical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh jetty tropical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTropical) || !strings.Contains(stdout.String(), "preset=tropical") || !strings.Contains(stdout.String(), "lanterns=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

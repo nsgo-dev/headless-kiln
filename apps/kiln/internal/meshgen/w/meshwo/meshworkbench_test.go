@@ -36,10 +36,10 @@ func TestMeshWorkbenchAllPresetsAndMeshValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshworkbench %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh workbench %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwbhResult
@@ -192,7 +192,7 @@ func TestMeshWorkbenchFlagsAndFinishes(t *testing.T) {
 			"-pegboard=false",
 			"-vise=false",
 			"-tools=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
 		}
@@ -217,7 +217,7 @@ func TestMeshWorkbenchDeterminism(t *testing.T) {
 			"-preset", "scifi",
 			"-scale", "1.25",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %d stderr=%s", code, stderr.String())
 		}
@@ -242,11 +242,11 @@ func TestMeshWorkbenchCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "workbench"},
-		{"gen", "mesh", "workbench", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "workbench", "-preset", "blacksmith", "-out", outPath},
-		{"gen", "mesh", "workbench", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "workbench", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "workbench", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "workbench", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "workbench", "-preset", "blacksmith", "-o", outPath},
+		{"gen", "mesh", "workbench", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "workbench", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "workbench", "-scale", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

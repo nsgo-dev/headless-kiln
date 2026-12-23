@@ -133,11 +133,11 @@ func mcnnfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcannonfield takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cannonfield takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcannonfield needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cannonfield needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -180,13 +180,13 @@ func mcnnfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshcannonfield: export glb: %w", err)
+			return fmt.Errorf("gen mesh cannonfield: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshcannonfield: mkdir: %w", err)
+			return fmt.Errorf("gen mesh cannonfield: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshcannonfield: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh cannonfield: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1263,7 +1263,7 @@ func mcnnfCleanVec3(v [3]float64) [3]float64 {
 func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) {
 	spec, ok := mcnnfStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, mcnnfReport{}, fmt.Errorf("meshcannonfield: unknown style %q", opts.Style)
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: unknown style %q", opts.Style)
 	}
 
 	rng := mcnnfNewRNG(opts.Seed)
@@ -1309,7 +1309,7 @@ func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) 
 	rawH := maxY - minY
 	rawD := maxZ - minZ
 	if rawW <= 0 || rawH <= 0 || rawD <= 0 {
-		return nil, mcnnfReport{}, fmt.Errorf("meshcannonfield: generated empty geometry")
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: generated empty geometry")
 	}
 
 	// Apply explicit axis scales if requested; otherwise preserve natural real-world dimensions.
@@ -1416,7 +1416,7 @@ func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cannonfield")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnnfReport{}, fmt.Errorf("meshcannonfield: build scene graph: %w", err)
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

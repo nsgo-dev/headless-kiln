@@ -31,7 +31,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMountains,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshterrain exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh terrain exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mterResult
@@ -68,7 +68,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 		"-biome-colors=false",
 		"-o", outDunes,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshterrain dunes exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh terrain dunes exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDunes) || !strings.Contains(stdout.String(), "preset=dunes") || !strings.Contains(stdout.String(), "tris=512") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -30,7 +30,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWarhammer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhammer warhammer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hammer warhammer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhmrResult
@@ -69,7 +69,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhammer scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hammer scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	var scifiDoc mhmrResult
 	if err := json.Unmarshal(stdout.Bytes(), &scifiDoc); err != nil {
@@ -88,7 +88,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 		"-style", "mace",
 		"-o", outMace,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhammer mace exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hammer mace exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMace) || !strings.Contains(stdout.String(), "style=mace") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -36,7 +36,7 @@ func TestTexDirtCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdirt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex dirt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tdrtResult
@@ -83,7 +83,7 @@ func TestTexDirtCLIOperations(t *testing.T) {
 		"-wet", "0.5",
 		"-o", outCracked,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdirt cracked exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex dirt cracked exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCracked) || !strings.Contains(stdout.String(), "style=cracked") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

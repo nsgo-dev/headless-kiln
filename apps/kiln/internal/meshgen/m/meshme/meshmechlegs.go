@@ -132,7 +132,7 @@ func mmchlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mmchlDefaultStyle, "mech legs `style`: reverse, biped, or quad")
 	fs.Float64Var(&width, "width", 0, "overall stance `width` in meters (0 uses style default; otherwise 0.5..40.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall stance `depth` in meters (0 uses style default; otherwise 0.5..40.0)")
@@ -145,11 +145,11 @@ func mmchlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmechlegs takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mechlegs takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmechlegs needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mechlegs needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -572,7 +572,7 @@ func mmchlBuildScene(opts mmchlOptions) (*scenemodel.Built, mmchlReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mechlegs")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmchlReport{}, fmt.Errorf("meshmechlegs: build scene graph: %w", err)
+		return nil, mmchlReport{}, fmt.Errorf("gen mesh mechlegs: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -647,13 +647,13 @@ func mmchlWriteGLB(outPath string, opts mmchlOptions) (mmchlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmchlReport{}, fmt.Errorf("meshmechlegs: export GLB: %w", err)
+		return mmchlReport{}, fmt.Errorf("gen mesh mechlegs: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmchlReport{}, fmt.Errorf("meshmechlegs: mkdir output dir: %w", err)
+		return mmchlReport{}, fmt.Errorf("gen mesh mechlegs: mkdir output dir: %w", err)
 	}
 	if err := mmchlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmchlReport{}, fmt.Errorf("meshmechlegs: write %s: %w", outPath, err)
+		return mmchlReport{}, fmt.Errorf("gen mesh mechlegs: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

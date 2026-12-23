@@ -29,7 +29,7 @@ func TestMeshMaildropAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshmaildrop %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh maildrop %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmdrResult
@@ -132,7 +132,7 @@ func TestMeshMaildropDeterministicOutput(t *testing.T) {
 			"-seed", "1234",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshmaildrop failed: exit=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh maildrop failed: exit=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=japanese") || !strings.Contains(stdout.String(), out) {
 			t.Fatalf("unexpected text output: %s", stdout.String())

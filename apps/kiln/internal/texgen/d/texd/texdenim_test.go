@@ -34,7 +34,7 @@ func TestTexDenimCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdenim exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex denim exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tdnmResult
@@ -85,7 +85,7 @@ func TestTexDenimCLIOperations(t *testing.T) {
 		"-wear", "0.1",
 		"-o", outRipstop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdenim ripstop exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex denim ripstop exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRipstop) || !strings.Contains(stdout.String(), "style=ripstop") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

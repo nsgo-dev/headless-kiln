@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
 // TestFlagUsagePlaceholders holds every flag's usage text to what the flag package reads from it: the first backquoted word names the value, so a boolean flag, which takes none, quotes nothing, and any other flag quotes at most that one word, since every later backquote reaches kiln help and the reference as a literal one.
@@ -66,5 +67,73 @@ func TestSizeFlagsTakeN(t *testing.T) {
 	var s clicore.Size
 	if err := s.Set("48"); err != nil || s != (clicore.Size{W: 48, H: 48}) {
 		t.Errorf("Size.Set(\"48\") = %+v, %v; want 48x48", s, err)
+	}
+}
+
+// TestOutputFlagIsO holds every command and generator to one name for its output, -o: none defines -out, and a generator names itself in its summary and flag usages as kiln gen runs it, never by the command name it had before kiln gen held it.
+func TestOutputFlagIsO(t *testing.T) {
+	type named struct {
+		c   *cliassemble2.Command
+		old string
+	}
+	var cmds []named
+	for _, c := range cliassetgraph.Commands {
+		cmds = append(cmds, named{c, ""})
+	}
+	for _, g := range cligen.Catalog {
+		cmds = append(cmds, named{g.Named(), g.OldName()})
+	}
+	for _, n := range cmds {
+		fs := flag.NewFlagSet("kiln "+n.c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		n.c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		if fs.Lookup("out") != nil {
+			t.Errorf("kiln %s defines -out; name its output -o", n.c.Name)
+		}
+		if n.old == "" {
+			continue
+		}
+		texts := []string{n.c.Summary, n.c.Args}
+		fs.VisitAll(func(f *flag.Flag) { texts = append(texts, f.Usage) })
+		for _, s := range texts {
+			if containsWord(s, n.old) {
+				t.Errorf("kiln %s calls itself %s in %q; name it kiln %s", n.c.Name, n.old, s, n.c.Name)
+			}
+		}
+	}
+}
+
+// containsWord reports whether word appears in s as a word of its own, not inside a longer name or a path such as out/texvolume.
+func containsWord(s, word string) bool {
+	for i := 0; ; {
+		j := strings.Index(s[i:], word)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(word)
+		if (start == 0 || !isWordByte(s[start-1])) && (end == len(s) || !isWordByte(s[end])) {
+			return true
+		}
+		i = end
+	}
+}
+
+func isWordByte(b byte) bool {
+	return b == '-' || b == '_' || b == '/' || b == '.' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
+
+// TestOldOutputFlagPointsAtO holds -out, which some commands took before kiln's first release, to an error that names -o and its description, with and without -json.
+func TestOldOutputFlagPointsAtO(t *testing.T) {
+	code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "backpack", "-out", "x.glb")
+	want := "flag provided but not defined: -out\nuse -o, the output flag of every kiln command\nusage: kiln gen mesh backpack [flags]\n  -o file\n"
+	if code != clicore.ExitUsage || !strings.HasPrefix(stderr, want) {
+		t.Errorf("gen mesh backpack -out: exit %d, stderr %q; want exit %d starting %q", code, stderr, clicore.ExitUsage, want)
+	}
+	code, stdout, _ := clitest1.RunCapture(t, "bake", "-json", "-out", "x.lightmaps.yaml", "scene.yaml")
+	if code != clicore.ExitUsage || !strings.Contains(stdout, `"error": "flag provided but not defined: -out; use -o, the output flag of every kiln command"`) {
+		t.Errorf("bake -json -out: exit %d, stdout %q", code, stdout)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "inspect", "-out", "x"); strings.Contains(stderr, "use -o") {
+		t.Errorf("inspect has no -o, yet -out points at it: %q", stderr)
 	}
 }

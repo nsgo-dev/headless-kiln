@@ -37,7 +37,7 @@ func TestMeshGuardBoothAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -208,7 +208,7 @@ func TestMeshGuardBoothFlagsAndOptions(t *testing.T) {
 			"-gate-open=true",
 			"-lit=false",
 			"-scale", "1.25",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
@@ -225,8 +225,8 @@ func TestMeshGuardBoothDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outA}
-	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outB}
+	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-o", outA}
+	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -257,12 +257,12 @@ func TestMeshGuardBoothCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "guardbooth"},
-		{"gen", "mesh", "guardbooth", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "guardbooth", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "guardbooth", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "guardbooth", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "guardbooth", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "guardbooth", "-scale", "20", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

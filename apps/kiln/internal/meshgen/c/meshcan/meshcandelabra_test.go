@@ -267,9 +267,9 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 		"-finish", "silver",
 		"-seed", "11",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcandelabra json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh candelabra json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcndResult
@@ -291,9 +291,9 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 		"-preset", "melted",
 		"-finish", "iron",
 		"-arms", "7",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcandelabra melted exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh candelabra melted exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=melted") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -306,13 +306,13 @@ func TestMeshCandelabraCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "candelabra"},
-		{"gen", "mesh", "candelabra", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-arms", "4", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-arms", "9", "-out", outPath},
-		{"gen", "mesh", "candelabra", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "candelabra", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-arms", "4", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-arms", "9", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

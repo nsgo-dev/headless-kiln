@@ -37,7 +37,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexwear.TexWarpModeWave, "warp `mode`: wave, ripple, bulge, turbulence, polar, or cartesian")
 	fs.Float64Var(&strength, "strength", 0.05, "distortion `strength` in [-2..2] (negative pinches in bulge mode)")
 	fs.Float64Var(&freq, "freq", 4.0, "wave, ripple, or turbulence `frequency` (>0)")
@@ -57,7 +57,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwarp needs -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texwarp needs -out for the output file")
+			return clikit.Usagef("texwarp needs -o for the output file")
 		}
 		normMode, err := mediatexwear.ParseTexWarpMode(mode)
 		if err != nil {

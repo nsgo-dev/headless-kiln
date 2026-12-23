@@ -32,7 +32,7 @@ func TestMeshSwingCLIAllStyles(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshswing %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh swing %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var res mswgResult
@@ -69,7 +69,7 @@ func TestMeshSwingCLIHumanOutput(t *testing.T) {
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshswing failed (exit %d): stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh swing failed (exit %d): stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=park") || !strings.Contains(stdout.String(), "tris=") {
 		t.Errorf("unexpected human summary: %q", stdout.String())

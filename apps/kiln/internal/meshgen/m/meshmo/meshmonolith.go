@@ -81,7 +81,7 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmnlDefaultPreset, "monolith `preset`: alien, precursor, stonehenge, brutalist, eldritch, or portal")
 	fs.Float64Var(&scale, "scale", mmnlDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.Float64Var(&height, "height", mmnlDefaultHeight, "monolith `height` in meters (> 0)")
@@ -93,11 +93,11 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmonolith takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh monolith takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmonolith needs -out <output.glb>")
+			return clikit.Usagef("gen mesh monolith needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -265,19 +265,19 @@ func mmnlNormalizeOptions(opts mmnlOptions) (mmnlNormalizedOpts, error) {
 		preset = mmnlDefaultPreset
 	}
 	if !mmnlValidPreset(preset) {
-		return mmnlNormalizedOpts{}, fmt.Errorf("meshmonolith: unsupported preset %q", opts.Preset)
+		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: unsupported preset %q", opts.Preset)
 	}
 	if !mmnlIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mmnlNormalizedOpts{}, fmt.Errorf("meshmonolith: scale must be finite and > 0, got %v", opts.Scale)
+		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mmnlIsFinite(opts.Height) || opts.Height <= 0 {
-		return mmnlNormalizedOpts{}, fmt.Errorf("meshmonolith: height must be finite and > 0, got %v", opts.Height)
+		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: height must be finite and > 0, got %v", opts.Height)
 	}
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
 	if color == "" {
 		color = mmnlDefaultColorForPreset(preset)
 	} else if !mmnlValidColor(color) {
-		return mmnlNormalizedOpts{}, fmt.Errorf("meshmonolith: unsupported color %q", opts.Color)
+		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: unsupported color %q", opts.Color)
 	}
 	return mmnlNormalizedOpts{
 		preset:   preset,
@@ -418,7 +418,7 @@ func mmnlBuildMonolith(opts mmnlOptions) (*scenemodel.Built, mmnlReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("monolith")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmnlReport{}, fmt.Errorf("meshmonolith: build scene graph: %w", err)
+		return nil, mmnlReport{}, fmt.Errorf("gen mesh monolith: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -487,7 +487,7 @@ func mmnlBuildMonolith(opts mmnlOptions) (*scenemodel.Built, mmnlReport, error) 
 
 func mmnlWriteGLB(outPath string, opts mmnlOptions) (mmnlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmnlReport{}, errors.New("meshmonolith: output path is required")
+		return mmnlReport{}, errors.New("gen mesh monolith: output path is required")
 	}
 	built, rep, err := mmnlBuildMonolith(opts)
 	if err != nil {
@@ -495,13 +495,13 @@ func mmnlWriteGLB(outPath string, opts mmnlOptions) (mmnlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmnlReport{}, fmt.Errorf("meshmonolith: export glb: %w", err)
+		return mmnlReport{}, fmt.Errorf("gen mesh monolith: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmnlReport{}, fmt.Errorf("meshmonolith: mkdir: %w", err)
+		return mmnlReport{}, fmt.Errorf("gen mesh monolith: mkdir: %w", err)
 	}
 	if err := mmnlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmnlReport{}, fmt.Errorf("meshmonolith: write %s: %w", outPath, err)
+		return mmnlReport{}, fmt.Errorf("gen mesh monolith: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

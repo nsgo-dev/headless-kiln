@@ -28,7 +28,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkey exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh key exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mkeyResult
@@ -69,7 +69,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 		"-json",
 		"-o", noGemPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkey ornate -gem=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh key ornate -gem=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var noGemDoc mkeyResult
 	if err := json.Unmarshal(stdout.Bytes(), &noGemDoc); err != nil {
@@ -89,7 +89,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 		"-teeth", "5",
 		"-o", cardOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkey keycard exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh key keycard exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=keycard") || !strings.Contains(stdout.String(), "teeth=5") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())

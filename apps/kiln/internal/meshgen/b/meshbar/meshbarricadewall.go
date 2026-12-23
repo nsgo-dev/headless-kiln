@@ -125,7 +125,7 @@ func mbrcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbrcwDefaultStyle, "barricade wall `style`: concrete, sandbag, or scifi")
 	fs.Float64Var(&width, "width", 0, "overall wall `width` in meters (0 uses style default; 0.8..12.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall wall `depth` in meters (0 uses style default; 0.3..6.0)")
@@ -141,11 +141,11 @@ func mbrcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbarricadewall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh barricadewall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbarricadewall needs -out <output.glb>")
+			return clikit.Usagef("gen mesh barricadewall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -393,7 +393,7 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 	switch style {
 	case "concrete", "sandbag", "scifi":
 	default:
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: unsupported style %q", opts.Style)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mbrcwStyleDefaults(style)
@@ -410,16 +410,16 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 		h = defH
 	}
 	if !mbrcwIsFinite(w) || w < mbrcwMinWidth || w > mbrcwMaxWidth {
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: width out of range: %v", w)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: width out of range: %v", w)
 	}
 	if !mbrcwIsFinite(d) || d < mbrcwMinDepth || d > mbrcwMaxDepth {
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: depth out of range: %v", d)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: depth out of range: %v", d)
 	}
 	if !mbrcwIsFinite(h) || h < mbrcwMinHeight || h > mbrcwMaxHeight {
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: height out of range: %v", h)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: height out of range: %v", h)
 	}
 	if !mbrcwIsFinite(opts.Damage) || opts.Damage < 0.0 || opts.Damage > 1.0 {
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: damage out of range: %v", opts.Damage)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: damage out of range: %v", opts.Damage)
 	}
 
 	topRail := strings.ToLower(strings.TrimSpace(opts.TopRail))
@@ -429,7 +429,7 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 	switch topRail {
 	case "wire", "chevron", "none":
 	default:
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: unsupported toprail %q", opts.TopRail)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: unsupported toprail %q", opts.TopRail)
 	}
 
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -439,7 +439,7 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 	switch material {
 	case "weathered", "desert", "urban", "military", "tactical":
 	default:
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: unsupported material %q", opts.Material)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: unsupported material %q", opts.Material)
 	}
 
 	resolvedOpts := mbrcwOptions{
@@ -600,7 +600,7 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("barricadewall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrcwReport{}, fmt.Errorf("meshbarricadewall: build scene graph: %w", err)
+		return nil, mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -673,7 +673,7 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 
 func mbrcwWriteGLB(outPath string, opts mbrcwOptions) (mbrcwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbrcwReport{}, errors.New("meshbarricadewall: output path is required")
+		return mbrcwReport{}, errors.New("gen mesh barricadewall: output path is required")
 	}
 	built, rep, err := mbrcwBuild(opts)
 	if err != nil {
@@ -681,13 +681,13 @@ func mbrcwWriteGLB(outPath string, opts mbrcwOptions) (mbrcwReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrcwReport{}, fmt.Errorf("meshbarricadewall: export glb: %w", err)
+		return mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrcwReport{}, fmt.Errorf("meshbarricadewall: mkdir: %w", err)
+		return mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: mkdir: %w", err)
 	}
 	if err := mbrcwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrcwReport{}, fmt.Errorf("meshbarricadewall: write %s: %w", outPath, err)
+		return mbrcwReport{}, fmt.Errorf("gen mesh barricadewall: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

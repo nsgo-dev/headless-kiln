@@ -52,11 +52,11 @@ func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstairs takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stairs takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstairs needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stairs needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshStairsOptions{
@@ -74,7 +74,7 @@ func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshStairsGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshstairs: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh stairs: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

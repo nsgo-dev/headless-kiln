@@ -34,7 +34,7 @@ func TestMeshArmoryRackAllPresetsJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "armoryrack",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", tc.name,
 				"-slots", "5",
 				"-shields=true",
@@ -163,7 +163,7 @@ func TestMeshArmoryRackFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "mesh", "armoryrack", "-out", out, "-preset", "medieval", "-slots", "5", "-seed", "99",
+			"gen", "mesh", "armoryrack", "-o", out, "-preset", "medieval", "-slots", "5", "-seed", "99",
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
@@ -231,7 +231,7 @@ func TestMeshArmoryRackFlagsAndDeterminism(t *testing.T) {
 		outFin := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "mesh", "armoryrack", "-out", outFin, "-preset", "wall", "-finish", fin, "-json",
+			"gen", "mesh", "armoryrack", "-o", outFin, "-preset", "wall", "-finish", fin, "-json",
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
@@ -258,13 +258,13 @@ func TestMeshArmoryRackCLIErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing_out", []string{"gen", "mesh", "armoryrack"}, ExitUsage},
-		{"extra_arg", []string{"gen", "mesh", "armoryrack", "-out", outPath, "extra"}, ExitUsage},
-		{"bad_preset", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-preset", "invalid"}, ExitUsage},
-		{"zero_scale", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-scale", "0"}, ExitUsage},
-		{"neg_scale", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-scale", "-1"}, ExitUsage},
-		{"slots_too_low", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-slots", "2"}, ExitUsage},
-		{"slots_too_high", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-slots", "9"}, ExitUsage},
-		{"bad_finish", []string{"gen", "mesh", "armoryrack", "-out", outPath, "-finish", "marble"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "armoryrack", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_preset", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-preset", "invalid"}, ExitUsage},
+		{"zero_scale", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-scale", "0"}, ExitUsage},
+		{"neg_scale", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-scale", "-1"}, ExitUsage},
+		{"slots_too_low", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-slots", "2"}, ExitUsage},
+		{"slots_too_high", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-slots", "9"}, ExitUsage},
+		{"bad_finish", []string{"gen", "mesh", "armoryrack", "-o", outPath, "-finish", "marble"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

@@ -80,7 +80,7 @@ func mspwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mspwDefaultPreset, "spinning wheel `preset`: saxony, castle, greatwheel, fairytale, cottage, or weathered")
 	fs.Float64Var(&scale, "scale", mspwDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", mspwDefaultSpokes, "turned wooden drive wheel `spokes` (8..16)")
@@ -92,11 +92,11 @@ func mspwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspinningwheel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spinningwheel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspinningwheel needs -out <output.glb>")
+			return clikit.Usagef("gen mesh spinningwheel needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -202,20 +202,20 @@ func mspwNormalizeOptions(opts mspwOptions) (mspwNormalizedOpts, error) {
 		preset = mspwDefaultPreset
 	}
 	if !mspwValidPreset(preset) {
-		return mspwNormalizedOpts{}, fmt.Errorf("meshspinningwheel: unknown preset %q", opts.Preset)
+		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: unknown preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return mspwNormalizedOpts{}, fmt.Errorf("meshspinningwheel: scale must be finite and > 0, got %v", opts.Scale)
+		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Spokes < mspwMinSpokes || opts.Spokes > mspwMaxSpokes {
-		return mspwNormalizedOpts{}, fmt.Errorf("meshspinningwheel: spokes must be in [%d, %d], got %d", mspwMinSpokes, mspwMaxSpokes, opts.Spokes)
+		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: spokes must be in [%d, %d], got %d", mspwMinSpokes, mspwMaxSpokes, opts.Spokes)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mspwDefaultFinishForPreset(preset)
 	}
 	if !mspwValidFinish(finish) {
-		return mspwNormalizedOpts{}, fmt.Errorf("meshspinningwheel: unknown finish %q", opts.Finish)
+		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: unknown finish %q", opts.Finish)
 	}
 	return mspwNormalizedOpts{
 		preset:  preset,
@@ -462,7 +462,7 @@ func mspwBuild(opts mspwOptions) (*scenemodel.Built, mspwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spinning_wheel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspwReport{}, fmt.Errorf("meshspinningwheel: build scene graph: %w", err)
+		return nil, mspwReport{}, fmt.Errorf("gen mesh spinningwheel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -531,7 +531,7 @@ func mspwBuild(opts mspwOptions) (*scenemodel.Built, mspwReport, error) {
 
 func mspwWriteGLB(outPath string, opts mspwOptions) (mspwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspwReport{}, errors.New("meshspinningwheel: output path is required")
+		return mspwReport{}, errors.New("gen mesh spinningwheel: output path is required")
 	}
 
 	built, rep, err := mspwBuild(opts)
@@ -541,14 +541,14 @@ func mspwWriteGLB(outPath string, opts mspwOptions) (mspwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspwReport{}, fmt.Errorf("meshspinningwheel: export glb: %w", err)
+		return mspwReport{}, fmt.Errorf("gen mesh spinningwheel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspwReport{}, fmt.Errorf("meshspinningwheel: mkdir: %w", err)
+		return mspwReport{}, fmt.Errorf("gen mesh spinningwheel: mkdir: %w", err)
 	}
 	if err := mspwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspwReport{}, fmt.Errorf("meshspinningwheel: write %s: %w", outPath, err)
+		return mspwReport{}, fmt.Errorf("gen mesh spinningwheel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

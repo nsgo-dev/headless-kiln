@@ -28,7 +28,7 @@ func TestMeshBellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbell exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bell exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbelResult
@@ -67,7 +67,7 @@ func TestMeshBellCLIOperations(t *testing.T) {
 		"-frame=false",
 		"-o", outChurch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbell plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bell plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outChurch) ||
 		!strings.Contains(stdout.String(), "style=church") ||

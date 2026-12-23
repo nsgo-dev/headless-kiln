@@ -37,7 +37,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLoop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrollercoaster loop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh rollercoaster loop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrrcResult
@@ -75,7 +75,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 		"-cars", "3",
 		"-o", outWooden,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrollercoaster wooden exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh rollercoaster wooden exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWooden) || !strings.Contains(stdout.String(), "preset=wooden") || !strings.Contains(stdout.String(), "cars=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -31,7 +31,7 @@ func TestMeshBunkerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbunker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bunker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbnkResult
@@ -68,7 +68,7 @@ func TestMeshBunkerCLIOperations(t *testing.T) {
 		"gen", "mesh", "bunker",
 		"-o", outPillbox,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbunker plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bunker plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPillbox) ||
 		!strings.Contains(stdout.String(), "style=pillbox") ||

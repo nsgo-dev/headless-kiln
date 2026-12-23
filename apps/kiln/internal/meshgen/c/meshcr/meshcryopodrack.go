@@ -124,7 +124,7 @@ func mcrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcrprDefaultStyle, "cryo-rack `style`: wallbank, carousel, or colony")
 	fs.StringVar(&material, "material", mcrprDefaultMaterial, "material `preset`: starship, industrial, colony, or derelict")
 	fs.Float64Var(&width, "width", mcrprDefaultWidth, "overall rack `width` in meters (1.4..12.0)")
@@ -138,11 +138,11 @@ func mcrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcryopodrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cryopodrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcryopodrack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cryopodrack needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1349,7 +1349,7 @@ func mcrprBuildScene(opts mcrprOptions) (*scenemodel.Built, mcrprReport, error) 
 	case mcrprStyleColony:
 		mcrprBuildColony(b, opts, rng)
 	default:
-		return nil, mcrprReport{}, fmt.Errorf("meshcryopodrack: unsupported style %q", opts.Style)
+		return nil, mcrprReport{}, fmt.Errorf("gen mesh cryopodrack: unsupported style %q", opts.Style)
 	}
 
 	// Ground all geometry cleanly on y = 0.
@@ -1434,7 +1434,7 @@ func mcrprBuildScene(opts mcrprOptions) (*scenemodel.Built, mcrprReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cryo_pod_rack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrprReport{}, fmt.Errorf("meshcryopodrack: build scene graph: %w", err)
+		return nil, mcrprReport{}, fmt.Errorf("gen mesh cryopodrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1506,7 +1506,7 @@ func mcrprBuildScene(opts mcrprOptions) (*scenemodel.Built, mcrprReport, error) 
 
 func mcrprWriteGLB(outPath string, opts mcrprOptions) (mcrprReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrprReport{}, errors.New("meshcryopodrack: output path is required")
+		return mcrprReport{}, errors.New("gen mesh cryopodrack: output path is required")
 	}
 	built, rep, err := mcrprBuildScene(opts)
 	if err != nil {
@@ -1514,13 +1514,13 @@ func mcrprWriteGLB(outPath string, opts mcrprOptions) (mcrprReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrprReport{}, fmt.Errorf("meshcryopodrack: export glb: %w", err)
+		return mcrprReport{}, fmt.Errorf("gen mesh cryopodrack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrprReport{}, fmt.Errorf("meshcryopodrack: mkdir: %w", err)
+		return mcrprReport{}, fmt.Errorf("gen mesh cryopodrack: mkdir: %w", err)
 	}
 	if err := mcrprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrprReport{}, fmt.Errorf("meshcryopodrack: write %s: %w", outPath, err)
+		return mcrprReport{}, fmt.Errorf("gen mesh cryopodrack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

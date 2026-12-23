@@ -192,7 +192,7 @@ func tcbwvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
+	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
 	fs.StringVar(&styleStr, "style", string(tcbwvStyleTwill), "carbon-fiber composite `style` ("+strings.Join(tcbwvListStyles(), ", ")+")")
 	fs.IntVar(&size, "size", tcbwvDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcbwvMinSize, tcbwvMaxSize))
 	fs.IntVar(&repeat, "repeat", tcbwvDefaultRepeat, fmt.Sprintf("weave or chopped-tow pattern `repeat` count per tile (%d..%d)", tcbwvMinRepeat, tcbwvMaxRepeat))
@@ -203,11 +203,11 @@ func tcbwvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcarbonweave takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex carbonweave takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texcarbonweave requires -out <path>")
+			return clikit.Usagef("gen tex carbonweave requires -o <path>")
 		}
 
 		style, err := tcbwvParseStyle(styleStr)

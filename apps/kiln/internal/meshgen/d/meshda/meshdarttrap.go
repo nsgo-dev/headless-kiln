@@ -102,11 +102,11 @@ func mdrtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdarttrap takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh darttrap takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdarttrap needs -o <output.glb>")
+			return clikit.Usagef("gen mesh darttrap needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1154,7 +1154,7 @@ func mdrtpBuildSaw(p *mdrtpParts, rng *mdrtpRNG, opts mdrtpOptions) {
 
 func mdrtpBuild(opts mdrtpOptions) (*scenemodel.Built, mdrtpReport, error) {
 	if !mdrtpValidStyle(opts.Style) {
-		return nil, mdrtpReport{}, fmt.Errorf("meshdarttrap: invalid style %q", opts.Style)
+		return nil, mdrtpReport{}, fmt.Errorf("gen mesh darttrap: invalid style %q", opts.Style)
 	}
 
 	rng := mdrtpNewRNG(opts.Seed)
@@ -1232,7 +1232,7 @@ func mdrtpBuild(opts mdrtpOptions) (*scenemodel.Built, mdrtpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("darttrap")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrtpReport{}, fmt.Errorf("meshdarttrap: build scene graph: %w", err)
+		return nil, mdrtpReport{}, fmt.Errorf("gen mesh darttrap: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1313,7 +1313,7 @@ func mdrtpCleanVec3(v [3]float64) [3]float64 {
 
 func mdrtpWriteGLB(outPath string, opts mdrtpOptions) (mdrtpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdrtpReport{}, errors.New("meshdarttrap: output path is required")
+		return mdrtpReport{}, errors.New("gen mesh darttrap: output path is required")
 	}
 
 	built, rep, err := mdrtpBuild(opts)
@@ -1323,14 +1323,14 @@ func mdrtpWriteGLB(outPath string, opts mdrtpOptions) (mdrtpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrtpReport{}, fmt.Errorf("meshdarttrap: export glb: %w", err)
+		return mdrtpReport{}, fmt.Errorf("gen mesh darttrap: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdrtpReport{}, fmt.Errorf("meshdarttrap: mkdir: %w", err)
+		return mdrtpReport{}, fmt.Errorf("gen mesh darttrap: mkdir: %w", err)
 	}
 	if err := mdrtpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdrtpReport{}, fmt.Errorf("meshdarttrap: write %s: %w", outPath, err)
+		return mdrtpReport{}, fmt.Errorf("gen mesh darttrap: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

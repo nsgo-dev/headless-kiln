@@ -53,7 +53,7 @@ func TestTexNormal2HeightCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texnormal2height",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-iterations", "48",
 		"-wrap=true",
 		"-normalize=true",
@@ -95,7 +95,7 @@ func TestTexNormal2HeightCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texnormal2height",
 		"-in", inPath,
-		"-out", invPath,
+		"-o", invPath,
 		"-invert",
 		"-flip-y",
 		"-wrap=false",
@@ -116,12 +116,12 @@ func TestTexNormal2HeightCLIErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texnormal2height"},
 		{"texnormal2height", "-in", inPath},
-		{"texnormal2height", "-out", outPath},
-		{"texnormal2height", "-in", inPath, "-out", outPath, "extra"},
-		{"texnormal2height", "-in", inPath, "-out", outPath, "-iterations", "0"},
-		{"texnormal2height", "-in", inPath, "-out", outPath, "-iterations", "1025"},
-		{"texnormal2height", "-in", inPath, "-out", outPath, "-scale", "0"},
-		{"texnormal2height", "-in", inPath, "-out", outPath, "-scale", "-1"},
+		{"texnormal2height", "-o", outPath},
+		{"texnormal2height", "-in", inPath, "-o", outPath, "extra"},
+		{"texnormal2height", "-in", inPath, "-o", outPath, "-iterations", "0"},
+		{"texnormal2height", "-in", inPath, "-o", outPath, "-iterations", "1025"},
+		{"texnormal2height", "-in", inPath, "-o", outPath, "-scale", "0"},
+		{"texnormal2height", "-in", inPath, "-o", outPath, "-scale", "-1"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -135,7 +135,7 @@ func TestTexNormal2HeightCLIErrors(t *testing.T) {
 	code := Run([]string{
 		"texnormal2height",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitFailed {

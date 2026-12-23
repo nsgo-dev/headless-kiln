@@ -92,11 +92,11 @@ func mhvccDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhovercar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hovercar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhovercar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hovercar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -304,7 +304,7 @@ func mhvccBuild(opts mhvccOptions) (*scenemodel.Built, mhvccReport, error) {
 		style = mhvccDefaultStyle
 	}
 	if !mhvccValidStyle(style) {
-		return nil, mhvccReport{}, fmt.Errorf("meshhovercar: unknown style %q", opts.Style)
+		return nil, mhvccReport{}, fmt.Errorf("gen mesh hovercar: unknown style %q", opts.Style)
 	}
 
 	defW, defD, defH := mhvccDefaultDims(style)
@@ -375,7 +375,7 @@ func mhvccBuild(opts mhvccOptions) (*scenemodel.Built, mhvccReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hovercar")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhvccReport{}, fmt.Errorf("meshhovercar: build scene graph: %w", err)
+		return nil, mhvccReport{}, fmt.Errorf("gen mesh hovercar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -443,7 +443,7 @@ func mhvccBuild(opts mhvccOptions) (*scenemodel.Built, mhvccReport, error) {
 
 func mhvccWriteGLB(outPath string, opts mhvccOptions) (mhvccReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhvccReport{}, errors.New("meshhovercar: output path is required")
+		return mhvccReport{}, errors.New("gen mesh hovercar: output path is required")
 	}
 	built, rep, err := mhvccBuild(opts)
 	if err != nil {
@@ -451,13 +451,13 @@ func mhvccWriteGLB(outPath string, opts mhvccOptions) (mhvccReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhvccReport{}, fmt.Errorf("meshhovercar: export glb: %w", err)
+		return mhvccReport{}, fmt.Errorf("gen mesh hovercar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhvccReport{}, fmt.Errorf("meshhovercar: mkdir: %w", err)
+		return mhvccReport{}, fmt.Errorf("gen mesh hovercar: mkdir: %w", err)
 	}
 	if err := mhvccWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhvccReport{}, fmt.Errorf("meshhovercar: write %s: %w", outPath, err)
+		return mhvccReport{}, fmt.Errorf("gen mesh hovercar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

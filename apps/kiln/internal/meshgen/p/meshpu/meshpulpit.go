@@ -103,11 +103,11 @@ func mplptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpulpit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pulpit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpulpit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pulpit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1572,7 +1572,7 @@ func mplptBuild(opts mplptOptions) (*scenemodel.Built, mplptReport, error) {
 	case "rostrum":
 		mplptBuildRostrum(pal, rng, opts.Book, opts.Lit)
 	default:
-		return nil, mplptReport{}, fmt.Errorf("meshpulpit: unknown style %q", opts.Style)
+		return nil, mplptReport{}, fmt.Errorf("gen mesh pulpit: unknown style %q", opts.Style)
 	}
 
 	// Compute raw bounds to derive exact scaling and grounding.
@@ -1746,7 +1746,7 @@ func mplptWriteGLB(outPath string, opts mplptOptions) (mplptReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplptReport{}, fmt.Errorf("meshpulpit: export glb: %w", err)
+		return mplptReport{}, fmt.Errorf("gen mesh pulpit: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mplptReport{}, err

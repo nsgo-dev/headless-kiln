@@ -66,7 +66,7 @@ func ParseTexScratchesMode(raw string) (TexScratchesMode, error) {
 	case TexScratchesMicro, TexScratchesGouges, TexScratchesDirectional, TexScratchesCracks:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texscratches mode %q (want %s)", raw, strings.Join(ListTexScratchesModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex scratches mode %q (want %s)", raw, strings.Join(ListTexScratchesModes(), ", "))
 	}
 }
 

@@ -92,11 +92,11 @@ func matvqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshatv takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh atv takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshatv needs -o <output.glb>")
+			return clikit.Usagef("gen mesh atv needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1726,7 +1726,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 	switch opts.Style {
 	case "utility", "sport", "tactical":
 	default:
-		return nil, matvqReport{}, fmt.Errorf("meshatv: unknown style %q", opts.Style)
+		return nil, matvqReport{}, fmt.Errorf("gen mesh atv: unknown style %q", opts.Style)
 	}
 
 	ms := matvqNewMeshSet()
@@ -1852,7 +1852,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("atv")
 	if err := root.AddChild(node); err != nil {
-		return nil, matvqReport{}, fmt.Errorf("meshatv: build scene graph: %w", err)
+		return nil, matvqReport{}, fmt.Errorf("gen mesh atv: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1922,7 +1922,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 
 func matvqWriteGLB(outPath string, opts matvqOptions) (matvqReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return matvqReport{}, errors.New("meshatv: output path is required")
+		return matvqReport{}, errors.New("gen mesh atv: output path is required")
 	}
 	built, rep, err := matvqBuild(opts)
 	if err != nil {
@@ -1930,13 +1930,13 @@ func matvqWriteGLB(outPath string, opts matvqOptions) (matvqReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return matvqReport{}, fmt.Errorf("meshatv: export glb: %w", err)
+		return matvqReport{}, fmt.Errorf("gen mesh atv: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return matvqReport{}, fmt.Errorf("meshatv: mkdir: %w", err)
+		return matvqReport{}, fmt.Errorf("gen mesh atv: mkdir: %w", err)
 	}
 	if err := matvqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return matvqReport{}, fmt.Errorf("meshatv: write %s: %w", outPath, err)
+		return matvqReport{}, fmt.Errorf("gen mesh atv: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

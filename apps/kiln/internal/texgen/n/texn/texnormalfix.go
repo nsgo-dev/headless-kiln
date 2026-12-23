@@ -37,7 +37,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output repaired normal map PNG or JPEG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output repaired normal map PNG or JPEG `file` (required)")
 	fs.Float64Var(&strength, "strength", defaults.Strength, "normal slope `multiplier` (>=0; 0 flattens to neutral 128,128,255)")
 	fs.BoolVar(&flipX, "flip-x", defaults.FlipX, "negate normal X (red) channel")
 	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "negate normal Y (green) channel for OpenGL/DirectX conversion")
@@ -55,7 +55,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texnormalfix requires -in <normal.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texnormalfix requires -out <fixed.png>")
+			return clikit.Usagef("texnormalfix requires -o <fixed.png>")
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 {
 			return clikit.Usagef("-strength must be finite and >= 0, got %v", strength)

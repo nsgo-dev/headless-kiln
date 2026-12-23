@@ -38,7 +38,7 @@ func TestMeshTollBoothStylesAndValidity(t *testing.T) {
 				"-material", "standard",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -144,7 +144,7 @@ func TestMeshTollBoothDeterminismAndVariations(t *testing.T) {
 			"-material", "stainless",
 			"-open", "0.3",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("highway run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -239,17 +239,17 @@ func TestMeshTollBoothUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "tollbooth"},
-		{"gen", "mesh", "tollbooth", "extra.glb", "-out", out},
-		{"gen", "mesh", "tollbooth", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "tollbooth", "-material", "marble", "-out", out},
-		{"gen", "mesh", "tollbooth", "-length", "2.0", "-out", out},
-		{"gen", "mesh", "tollbooth", "-length", "50.0", "-out", out},
-		{"gen", "mesh", "tollbooth", "-width", "1.5", "-out", out},
-		{"gen", "mesh", "tollbooth", "-width", "30.0", "-out", out},
-		{"gen", "mesh", "tollbooth", "-height", "2.0", "-out", out},
-		{"gen", "mesh", "tollbooth", "-height", "20.0", "-out", out},
-		{"gen", "mesh", "tollbooth", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "tollbooth", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "tollbooth", "extra.glb", "-o", out},
+		{"gen", "mesh", "tollbooth", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "tollbooth", "-material", "marble", "-o", out},
+		{"gen", "mesh", "tollbooth", "-length", "2.0", "-o", out},
+		{"gen", "mesh", "tollbooth", "-length", "50.0", "-o", out},
+		{"gen", "mesh", "tollbooth", "-width", "1.5", "-o", out},
+		{"gen", "mesh", "tollbooth", "-width", "30.0", "-o", out},
+		{"gen", "mesh", "tollbooth", "-height", "2.0", "-o", out},
+		{"gen", "mesh", "tollbooth", "-height", "20.0", "-o", out},
+		{"gen", "mesh", "tollbooth", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "tollbooth", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

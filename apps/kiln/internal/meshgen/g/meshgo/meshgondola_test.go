@@ -36,7 +36,7 @@ func TestMeshGondolaCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAlpine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgondola alpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gondola alpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgondResult
@@ -74,7 +74,7 @@ func TestMeshGondolaCLIOperations(t *testing.T) {
 		"-seats", "4",
 		"-o", outVenetian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgondola venetian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gondola venetian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVenetian) || !strings.Contains(stdout.String(), "preset=venetian") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

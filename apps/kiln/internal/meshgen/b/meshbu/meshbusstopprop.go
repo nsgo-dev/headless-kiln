@@ -110,7 +110,7 @@ func mbsspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbsspDefaultStyle, "bus stop shelter `style`: modern, rural, or cyber")
 	fs.Float64Var(&width, "width", mbsspDefaultWidth, "overall shelter bay `width` in meters (> 0, <= 100)")
 	fs.Float64Var(&depth, "depth", mbsspDefaultDepth, "overall cantilevered canopy `depth` in meters (> 0, <= 100)")
@@ -122,11 +122,11 @@ func mbsspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbusstopprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh busstopprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbusstopprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh busstopprop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1467,7 +1467,7 @@ func mbsspBuild(opts mbsspOptions) (*scenemodel.Built, mbsspReport, error) {
 	case mbsspStyleCyber:
 		mbsspBuildCyber(rig, opts, rng)
 	default:
-		return nil, mbsspReport{}, fmt.Errorf("meshbusstopprop: unknown style %q", opts.Style)
+		return nil, mbsspReport{}, fmt.Errorf("gen mesh busstopprop: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly so lowest baseplate rests at Y = 0.
@@ -1527,7 +1527,7 @@ func mbsspBuild(opts mbsspOptions) (*scenemodel.Built, mbsspReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bus_stop_shelter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbsspReport{}, fmt.Errorf("meshbusstopprop: build scene graph: %w", err)
+		return nil, mbsspReport{}, fmt.Errorf("gen mesh busstopprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1605,7 +1605,7 @@ func mbsspCleanVec3(v [3]float64) [3]float64 {
 
 func mbsspWriteGLB(outPath string, opts mbsspOptions) (mbsspReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbsspReport{}, errors.New("meshbusstopprop: output path is required")
+		return mbsspReport{}, errors.New("gen mesh busstopprop: output path is required")
 	}
 	built, rep, err := mbsspBuild(opts)
 	if err != nil {
@@ -1613,13 +1613,13 @@ func mbsspWriteGLB(outPath string, opts mbsspOptions) (mbsspReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbsspReport{}, fmt.Errorf("meshbusstopprop: export glb: %w", err)
+		return mbsspReport{}, fmt.Errorf("gen mesh busstopprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbsspReport{}, fmt.Errorf("meshbusstopprop: mkdir: %w", err)
+		return mbsspReport{}, fmt.Errorf("gen mesh busstopprop: mkdir: %w", err)
 	}
 	if err := mbsspWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbsspReport{}, fmt.Errorf("meshbusstopprop: write %s: %w", outPath, err)
+		return mbsspReport{}, fmt.Errorf("gen mesh busstopprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

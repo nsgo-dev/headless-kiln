@@ -108,7 +108,7 @@ func tprqwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for parquet PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for parquet PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tprqwDefaultStyle, "parquet wood flooring `style` ("+strings.Join(tprqwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprqwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tprqwMinSize, tprqwMaxSize))
 	fs.IntVar(&repeat, "repeat", tprqwDefaultRepeat, fmt.Sprintf("parquet pattern `repeats` per tile (%d..%d)", tprqwMinRepeat, tprqwMaxRepeat))
@@ -119,11 +119,11 @@ func tprqwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texparquetwood takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex parquetwood takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texparquetwood requires -out <directory>")
+			return clikit.Usagef("gen tex parquetwood requires -o <directory>")
 		}
 
 		style, err := tprqwParseStyle(styleStr)

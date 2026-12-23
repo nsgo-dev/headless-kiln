@@ -126,7 +126,7 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output `directory` or file prefix for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output `directory` or file prefix for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmcrmDefaultStyle, "knotted-cord pattern `style` ("+strings.Join(tmcrmStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmcrmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmcrmMinSize, tmcrmMaxSize))
 	fs.IntVar(&repeat, "repeat", tmcrmDefaultRepeat, fmt.Sprintf("lattice or column pattern `repeats` per tile (%d..%d)", tmcrmMinRepeat, tmcrmMaxRepeat))
@@ -137,11 +137,11 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmacrame takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex macrame takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texmacrame requires -out <prefix>")
+			return clikit.Usagef("gen tex macrame requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

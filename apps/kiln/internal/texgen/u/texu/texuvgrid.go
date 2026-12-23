@@ -33,7 +33,7 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output UV calibration grid PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output UV calibration grid PNG `file` (required)")
 	fs.IntVar(&size, "size", mediatexwear.DefaultTexUVGridSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize))
 	fs.IntVar(&tiles, "tiles", mediatexwear.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d; e.g. 8 gives A1..H8)", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles))
 	fs.IntVar(&subDiv, "subdiv", mediatexwear.DefaultTexUVGridSubDiv, fmt.Sprintf("sub-checker `divisions` per major tile (%d..%d)", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv))
@@ -45,10 +45,10 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texuvgrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex uvgrid takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texuvgrid requires -out <output.png>")
+			return clikit.Usagef("gen tex uvgrid requires -o <output.png>")
 		}
 		if size < mediatexwear.MinTexUVGridSize || size > mediatexwear.MaxTexUVGridSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize, size)

@@ -38,7 +38,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outIBM,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmainframe ibm360 exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mainframe ibm360 exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmfrResult
@@ -76,7 +76,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 		"-bays", "2",
 		"-o", outPDP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmainframe pdp exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mainframe pdp exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPDP) || !strings.Contains(stdout.String(), "preset=pdp") || !strings.Contains(stdout.String(), "bays=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

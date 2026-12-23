@@ -101,7 +101,7 @@ func MeshCrystalStyles() []string {
 func GenerateMeshCrystalGLB(outPath string, opts MeshCrystalOptions) (MeshCrystalReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshCrystalReport{}, fmt.Errorf("meshcrystal: output path is required")
+		return MeshCrystalReport{}, fmt.Errorf("gen mesh crystal: output path is required")
 	}
 	glb, rep, err := BuildMeshCrystalGLB(opts)
 	if err != nil {
@@ -109,11 +109,11 @@ func GenerateMeshCrystalGLB(outPath string, opts MeshCrystalOptions) (MeshCrysta
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return MeshCrystalReport{}, fmt.Errorf("meshcrystal: create output dir: %w", err)
+			return MeshCrystalReport{}, fmt.Errorf("gen mesh crystal: create output dir: %w", err)
 		}
 	}
 	if err := os.WriteFile(outPath, glb, 0o644); err != nil {
-		return MeshCrystalReport{}, fmt.Errorf("meshcrystal: write %s: %w", outPath, err)
+		return MeshCrystalReport{}, fmt.Errorf("gen mesh crystal: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -216,7 +216,7 @@ func BuildMeshCrystalGLB(opts MeshCrystalOptions) ([]byte, MeshCrystalReport, er
 
 	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return nil, MeshCrystalReport{}, fmt.Errorf("meshcrystal: export glb: %w", err)
+		return nil, MeshCrystalReport{}, fmt.Errorf("gen mesh crystal: export glb: %w", err)
 	}
 
 	totalVerts := 0
@@ -256,17 +256,17 @@ func mcryValidateOptions(opts MeshCrystalOptions) (MeshCrystalOptions, math3d.Ve
 	switch norm.Style {
 	case mcryStyleCluster, mcryStyleSpire, mcryStyleGeode, mcryStyleOre, mcryStyleFloating:
 	default:
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: invalid style %q (expected cluster, spire, geode, ore or floating)", opts.Style)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: invalid style %q (expected cluster, spire, geode, ore or floating)", opts.Style)
 	}
 
 	if math.IsNaN(norm.Height) || math.IsInf(norm.Height, 0) || norm.Height <= 0 {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: height must be finite and > 0, got %v", opts.Height)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: height must be finite and > 0, got %v", opts.Height)
 	}
 	if norm.Shards < mcryMinShards || norm.Shards > mcryMaxShards {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: shards must be in [%d, %d], got %d", mcryMinShards, mcryMaxShards, opts.Shards)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: shards must be in [%d, %d], got %d", mcryMinShards, mcryMaxShards, opts.Shards)
 	}
 	if norm.Sides < mcryMinSides || norm.Sides > mcryMaxSides {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: sides must be in [%d, %d], got %d", mcryMinSides, mcryMaxSides, opts.Sides)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: sides must be in [%d, %d], got %d", mcryMinSides, mcryMaxSides, opts.Sides)
 	}
 
 	norm.CrystalColor = strings.TrimSpace(norm.CrystalColor)
@@ -275,7 +275,7 @@ func mcryValidateOptions(opts MeshCrystalOptions) (MeshCrystalOptions, math3d.Ve
 	}
 	cryLin, cryHex, err := mcryParseHexColor(norm.CrystalColor)
 	if err != nil {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: invalid crystal color: %w", err)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: invalid crystal color: %w", err)
 	}
 	norm.CrystalColor = cryHex
 
@@ -285,7 +285,7 @@ func mcryValidateOptions(opts MeshCrystalOptions) (MeshCrystalOptions, math3d.Ve
 	}
 	baseLin, baseHex, err := mcryParseHexColor(norm.BaseColor)
 	if err != nil {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrystal: invalid base color: %w", err)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: invalid base color: %w", err)
 	}
 	norm.BaseColor = baseHex
 

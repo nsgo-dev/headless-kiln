@@ -225,9 +225,9 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 		"-dock=true",
 		"-seed", "7",
 		"-json",
-		"-out", outCyber,
+		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhoverboard cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hoverboard cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhvbResult
@@ -259,9 +259,9 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "hoverboard",
 		"-preset", "retro",
-		"-out", outRetro,
+		"-o", outRetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhoverboard retro exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hoverboard retro exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRetro) || !strings.Contains(stdout.String(), "preset=retro") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -274,11 +274,11 @@ func TestMeshHoverboardCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "hoverboard"},
-		{"gen", "mesh", "hoverboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "hoverboard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "hoverboard", "-theme", "neon", "-out", outPath},
-		{"gen", "mesh", "hoverboard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "hoverboard", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "hoverboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hoverboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hoverboard", "-theme", "neon", "-o", outPath},
+		{"gen", "mesh", "hoverboard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "hoverboard", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

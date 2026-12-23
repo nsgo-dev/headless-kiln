@@ -21,7 +21,7 @@ func TestTexSandstoneWallAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "sandstonewall",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -146,7 +146,7 @@ func TestTexSandstoneWallDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "sandstonewall",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "petra",
 			"-size", "48",
 			"-repeat", "3",
@@ -266,16 +266,16 @@ func TestTexSandstoneWallCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "sandstonewall", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "sandstonewall", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-style", "granite", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "sandstonewall", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-style", "granite", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "sandstonewall", "-o", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {

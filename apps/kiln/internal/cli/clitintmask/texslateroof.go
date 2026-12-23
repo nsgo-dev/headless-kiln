@@ -116,7 +116,7 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsltrDefaultStyle, "slate roof shingle `style` (rectangular, scalloped, mossy)")
 	fs.IntVar(&size, "size", tsltrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsltrMinSize, tsltrMaxSize))
 	fs.IntVar(&repeat, "repeat", tsltrDefaultRepeat, fmt.Sprintf("shingle column `repeat` count per tile (%d..%d)", tsltrMinRepeat, tsltrMaxRepeat))
@@ -127,11 +127,11 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texslateroof takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex slateroof takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clicore.Usagef("texslateroof requires -out <directory>")
+			return clicore.Usagef("gen tex slateroof requires -o <directory>")
 		}
 
 		style, err := tsltrParseStyle(styleStr)

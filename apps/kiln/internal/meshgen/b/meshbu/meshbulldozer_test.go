@@ -38,7 +38,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCrawler,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbulldozer crawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bulldozer crawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbldResult
@@ -76,7 +76,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 		"-ripper=false",
 		"-o", outWheeled,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbulldozer wheeled exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bulldozer wheeled exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWheeled) || !strings.Contains(stdout.String(), "preset=wheeled") || !strings.Contains(stdout.String(), "ripper=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

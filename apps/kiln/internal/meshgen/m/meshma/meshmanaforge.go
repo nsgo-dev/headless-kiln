@@ -86,11 +86,11 @@ func mmfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmanaforge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh manaforge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmanaforge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh manaforge needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -357,7 +357,7 @@ func mmfgBuildScene(opts mmfgOptions) (*scenemodel.Built, mmfgReport, error) {
 	case "crystal":
 		b.buildCrystal(canonW, canonD, canonH)
 	default:
-		return nil, mmfgReport{}, fmt.Errorf("meshmanaforge: unsupported style %q", cfg.style)
+		return nil, mmfgReport{}, fmt.Errorf("gen mesh manaforge: unsupported style %q", cfg.style)
 	}
 
 	pal := mmfgMaterialsForStyle(cfg.style)
@@ -438,7 +438,7 @@ func mmfgBuildScene(opts mmfgOptions) (*scenemodel.Built, mmfgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("manaforge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmfgReport{}, fmt.Errorf("meshmanaforge: build scene graph: %w", err)
+		return nil, mmfgReport{}, fmt.Errorf("gen mesh manaforge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -510,13 +510,13 @@ func mmfgWriteGLB(outPath string, opts mmfgOptions) (mmfgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmfgReport{}, fmt.Errorf("meshmanaforge: export glb: %w", err)
+		return mmfgReport{}, fmt.Errorf("gen mesh manaforge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmfgReport{}, fmt.Errorf("meshmanaforge: mkdir: %w", err)
+		return mmfgReport{}, fmt.Errorf("gen mesh manaforge: mkdir: %w", err)
 	}
 	if err := mmfgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmfgReport{}, fmt.Errorf("meshmanaforge: write %s: %w", outPath, err)
+		return mmfgReport{}, fmt.Errorf("gen mesh manaforge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

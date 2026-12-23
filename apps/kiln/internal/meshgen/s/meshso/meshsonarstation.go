@@ -99,7 +99,7 @@ func msnrxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msnrxDefaultStyle, "station `style`: submarine, bathymetry, or abyssal")
 	fs.Float64Var(&width, "width", 0, "overall station `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall station `depth` in meters (0 uses style default)")
@@ -113,11 +113,11 @@ func msnrxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsonarstation takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sonarstation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsonarstation needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sonarstation needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -246,7 +246,7 @@ func msnrxNormalizeOptions(opts msnrxOptions) (msnrxNormalizedOpts, error) {
 		style = msnrxDefaultStyle
 	}
 	if !msnrxValidStyle(style) {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: unsupported style %q", opts.Style)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: unsupported style %q", opts.Style)
 	}
 
 	material := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -254,7 +254,7 @@ func msnrxNormalizeOptions(opts msnrxOptions) (msnrxNormalizedOpts, error) {
 		material = msnrxDefaultMaterial
 	}
 	if !msnrxValidMaterial(material) {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: unsupported material %q", opts.Material)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: unsupported material %q", opts.Material)
 	}
 
 	rec := strings.ToLower(strings.TrimSpace(opts.Recorder))
@@ -262,20 +262,20 @@ func msnrxNormalizeOptions(opts msnrxOptions) (msnrxNormalizedOpts, error) {
 		rec = msnrxDefaultRecorder
 	}
 	if !msnrxValidRecorder(rec) {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: unsupported recorder %q", opts.Recorder)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: unsupported recorder %q", opts.Recorder)
 	}
 	resolvedRec := msnrxResolveRecorder(style, rec)
 
 	defW, defD, defH := msnrxStyleDefaults(style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > msnrxMaxDim {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: invalid width %v", opts.Width)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 || d > msnrxMaxDim {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: invalid depth %v", opts.Depth)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h > msnrxMaxDim {
-		return msnrxNormalizedOpts{}, fmt.Errorf("meshsonarstation: invalid height %v", opts.Height)
+		return msnrxNormalizedOpts{}, fmt.Errorf("gen mesh sonarstation: invalid height %v", opts.Height)
 	}
 	if w == 0 {
 		w = defW
@@ -619,7 +619,7 @@ func msnrxBuild(opts msnrxOptions) (*scenemodel.Built, msnrxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msnrxReport{}, fmt.Errorf("meshsonarstation: build scene graph: %w", err)
+		return nil, msnrxReport{}, fmt.Errorf("gen mesh sonarstation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -691,7 +691,7 @@ func msnrxBuild(opts msnrxOptions) (*scenemodel.Built, msnrxReport, error) {
 
 func msnrxWriteGLB(outPath string, opts msnrxOptions) (msnrxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msnrxReport{}, errors.New("meshsonarstation: output path is required")
+		return msnrxReport{}, errors.New("gen mesh sonarstation: output path is required")
 	}
 
 	built, rep, err := msnrxBuild(opts)
@@ -701,14 +701,14 @@ func msnrxWriteGLB(outPath string, opts msnrxOptions) (msnrxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msnrxReport{}, fmt.Errorf("meshsonarstation: export glb: %w", err)
+		return msnrxReport{}, fmt.Errorf("gen mesh sonarstation: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msnrxReport{}, fmt.Errorf("meshsonarstation: mkdir: %w", err)
+		return msnrxReport{}, fmt.Errorf("gen mesh sonarstation: mkdir: %w", err)
 	}
 	if err := msnrxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msnrxReport{}, fmt.Errorf("meshsonarstation: write %s: %w", outPath, err)
+		return msnrxReport{}, fmt.Errorf("gen mesh sonarstation: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

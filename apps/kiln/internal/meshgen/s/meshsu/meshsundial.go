@@ -85,7 +85,7 @@ func msndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msndDefaultPreset, "sundial `preset`: garden, armillary, roman, ancient, plaza, or puzzle")
 	fs.Float64Var(&scale, "scale", msndDefaultScale, "overall uniform `scale` multiplier (0.1..20)")
 	fs.Float64Var(&latitude, "latitude", msndDefaultLatitude, "gnomon inclination `angle` in degrees (15..65)")
@@ -97,11 +97,11 @@ func msndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsundial takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sundial takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsundial needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sundial needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1323,7 +1323,7 @@ func msndBuildSundial(opts msndOptions) (*scenemodel.Built, msndReport, error) {
 	case "puzzle":
 		msndBuildPuzzle(opts, rng, rig)
 	default:
-		return nil, msndReport{}, fmt.Errorf("meshsundial: unsupported preset %q", opts.Preset)
+		return nil, msndReport{}, fmt.Errorf("gen mesh sundial: unsupported preset %q", opts.Preset)
 	}
 
 	allSubs := []*msndSubmesh{rig.pedestal, rig.dial, rig.markers, rig.moss, rig.crystal}
@@ -1386,7 +1386,7 @@ func msndBuildSundial(opts msndOptions) (*scenemodel.Built, msndReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sundial")
 	if err := root.AddChild(node); err != nil {
-		return nil, msndReport{}, fmt.Errorf("meshsundial: build scene graph: %w", err)
+		return nil, msndReport{}, fmt.Errorf("gen mesh sundial: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1455,7 +1455,7 @@ func msndBuildSundial(opts msndOptions) (*scenemodel.Built, msndReport, error) {
 
 func msndWriteGLB(outPath string, opts msndOptions) (msndReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msndReport{}, errors.New("meshsundial: output path is required")
+		return msndReport{}, errors.New("gen mesh sundial: output path is required")
 	}
 
 	built, rep, err := msndBuildSundial(opts)
@@ -1465,15 +1465,15 @@ func msndWriteGLB(outPath string, opts msndOptions) (msndReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msndReport{}, fmt.Errorf("meshsundial: export glb: %w", err)
+		return msndReport{}, fmt.Errorf("gen mesh sundial: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return msndReport{}, fmt.Errorf("meshsundial: mkdir: %w", err)
+		return msndReport{}, fmt.Errorf("gen mesh sundial: mkdir: %w", err)
 	}
 	if err := msndWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msndReport{}, fmt.Errorf("meshsundial: write %s: %w", outPath, err)
+		return msndReport{}, fmt.Errorf("gen mesh sundial: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

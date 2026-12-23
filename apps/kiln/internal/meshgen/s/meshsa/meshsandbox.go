@@ -94,11 +94,11 @@ func msdbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsandbox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sandbox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsandbox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sandbox needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -160,7 +160,7 @@ func msdbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func msdbxWriteGLB(outPath string, opts msdbxOptions) (msdbxResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msdbxResult{}, errors.New("meshsandbox: output path is required")
+		return msdbxResult{}, errors.New("gen mesh sandbox: output path is required")
 	}
 
 	built, rep, err := msdbxBuildScene(opts)
@@ -170,14 +170,14 @@ func msdbxWriteGLB(outPath string, opts msdbxOptions) (msdbxResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msdbxResult{}, fmt.Errorf("meshsandbox: export glb: %w", err)
+		return msdbxResult{}, fmt.Errorf("gen mesh sandbox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msdbxResult{}, fmt.Errorf("meshsandbox: mkdir: %w", err)
+		return msdbxResult{}, fmt.Errorf("gen mesh sandbox: mkdir: %w", err)
 	}
 	if err := msdbxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msdbxResult{}, fmt.Errorf("meshsandbox: write %s: %w", outPath, err)
+		return msdbxResult{}, fmt.Errorf("gen mesh sandbox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -305,7 +305,7 @@ func msdbxBuildScene(opts msdbxOptions) (*scenemodel.Built, msdbxResult, error) 
 	case msdbxStyleBoat:
 		msdbxBuildBoatStyle(ms, opts, rng)
 	default:
-		return nil, msdbxResult{}, fmt.Errorf("meshsandbox: unsupported style %q", opts.style)
+		return nil, msdbxResult{}, fmt.Errorf("gen mesh sandbox: unsupported style %q", opts.style)
 	}
 
 	// Ground the entire sandbox cleanly on y = 0.
@@ -446,7 +446,7 @@ func msdbxBuildScene(opts msdbxOptions) (*scenemodel.Built, msdbxResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sandbox")
 	if err := root.AddChild(node); err != nil {
-		return nil, msdbxResult{}, fmt.Errorf("meshsandbox: build scene graph: %w", err)
+		return nil, msdbxResult{}, fmt.Errorf("gen mesh sandbox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

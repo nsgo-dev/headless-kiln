@@ -76,7 +76,7 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mscyDefaultPreset, "scythe `preset`: reaper, farm, warscythe, bone, kama, or display")
 	fs.Float64Var(&scale, "scale", mscyDefaultScale, "overall uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&bladeLen, "blade-len", 0, "blade sweep `length` in meters (0 uses preset default)")
@@ -88,11 +88,11 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshscythe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh scythe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshscythe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh scythe needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -171,14 +171,14 @@ func mscyResolveConfig(opts mscyOptions) (mscyConfig, error) {
 	switch preset {
 	case "reaper", "farm", "warscythe", "bone", "kama", "display":
 	default:
-		return mscyConfig{}, fmt.Errorf("meshscythe: unsupported preset %q", opts.Preset)
+		return mscyConfig{}, fmt.Errorf("gen mesh scythe: unsupported preset %q", opts.Preset)
 	}
 
 	if !mscyIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mscyConfig{}, fmt.Errorf("meshscythe: scale must be finite and > 0, got %v", opts.Scale)
+		return mscyConfig{}, fmt.Errorf("gen mesh scythe: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mscyIsFinite(opts.BladeLen) || opts.BladeLen < 0 {
-		return mscyConfig{}, fmt.Errorf("meshscythe: blade-len must be finite and >= 0, got %v", opts.BladeLen)
+		return mscyConfig{}, fmt.Errorf("gen mesh scythe: blade-len must be finite and >= 0, got %v", opts.BladeLen)
 	}
 
 	bladeLen := opts.BladeLen
@@ -209,7 +209,7 @@ func mscyResolveConfig(opts mscyOptions) (mscyConfig, error) {
 		switch finish {
 		case "steel", "rusted", "obsidian", "bone", "arcane":
 		default:
-			return mscyConfig{}, fmt.Errorf("meshscythe: unsupported finish %q", opts.Finish)
+			return mscyConfig{}, fmt.Errorf("gen mesh scythe: unsupported finish %q", opts.Finish)
 		}
 	}
 
@@ -380,7 +380,7 @@ func mscyBuild(opts mscyOptions) (*scenemodel.Built, mscyReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("scythe")
 	if err := root.AddChild(node); err != nil {
-		return nil, mscyReport{}, fmt.Errorf("meshscythe: build scene graph: %w", err)
+		return nil, mscyReport{}, fmt.Errorf("gen mesh scythe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -448,7 +448,7 @@ func mscyBuild(opts mscyOptions) (*scenemodel.Built, mscyReport, error) {
 
 func mscyWriteGLB(outPath string, opts mscyOptions) (mscyReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mscyReport{}, fmt.Errorf("meshscythe: output path is required")
+		return mscyReport{}, fmt.Errorf("gen mesh scythe: output path is required")
 	}
 
 	built, rep, err := mscyBuild(opts)
@@ -458,14 +458,14 @@ func mscyWriteGLB(outPath string, opts mscyOptions) (mscyReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mscyReport{}, fmt.Errorf("meshscythe: export glb: %w", err)
+		return mscyReport{}, fmt.Errorf("gen mesh scythe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mscyReport{}, fmt.Errorf("meshscythe: mkdir: %w", err)
+		return mscyReport{}, fmt.Errorf("gen mesh scythe: mkdir: %w", err)
 	}
 	if err := mscyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mscyReport{}, fmt.Errorf("meshscythe: write %s: %w", outPath, err)
+		return mscyReport{}, fmt.Errorf("gen mesh scythe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

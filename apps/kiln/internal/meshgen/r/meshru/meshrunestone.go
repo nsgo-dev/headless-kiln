@@ -82,7 +82,7 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "runestone `preset`: nordic, waystone, shattered, celtic, obsidian, or shrine")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&glow, "glow", defaults.Glow, "include emissive carved rune channels, arcane core, and shrine flames")
@@ -94,11 +94,11 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrunestone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh runestone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrunestone needs -out <output.glb>")
+			return clikit.Usagef("gen mesh runestone needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -270,16 +270,16 @@ type mrnsBuilders struct {
 
 func mrnsBuild(opts mrnsOptions) (*scenemodel.Built, mrnsReport, error) {
 	if !mrnsValidPreset(opts.Preset) {
-		return nil, mrnsReport{}, fmt.Errorf("meshrunestone: invalid preset %q", opts.Preset)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mrnsReport{}, fmt.Errorf("meshrunestone: invalid scale %v", opts.Scale)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid scale %v", opts.Scale)
 	}
 	if !mrnsValidRuneColor(opts.RuneColor) {
-		return nil, mrnsReport{}, fmt.Errorf("meshrunestone: invalid rune color %q", opts.RuneColor)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid rune color %q", opts.RuneColor)
 	}
 	if !mrnsValidFinish(opts.Finish) {
-		return nil, mrnsReport{}, fmt.Errorf("meshrunestone: invalid finish %q", opts.Finish)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid finish %q", opts.Finish)
 	}
 
 	b := &mrnsBuilders{
@@ -404,7 +404,7 @@ func mrnsBuild(opts mrnsOptions) (*scenemodel.Built, mrnsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("runestone")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrnsReport{}, fmt.Errorf("meshrunestone: build scene graph: %w", err)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -473,7 +473,7 @@ func mrnsBuild(opts mrnsOptions) (*scenemodel.Built, mrnsReport, error) {
 
 func mrnsWriteGLB(outPath string, opts mrnsOptions) (mrnsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrnsReport{}, errors.New("meshrunestone: output path is required")
+		return mrnsReport{}, errors.New("gen mesh runestone: output path is required")
 	}
 
 	built, rep, err := mrnsBuild(opts)
@@ -483,14 +483,14 @@ func mrnsWriteGLB(outPath string, opts mrnsOptions) (mrnsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrnsReport{}, fmt.Errorf("meshrunestone: export glb: %w", err)
+		return mrnsReport{}, fmt.Errorf("gen mesh runestone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrnsReport{}, fmt.Errorf("meshrunestone: mkdir: %w", err)
+		return mrnsReport{}, fmt.Errorf("gen mesh runestone: mkdir: %w", err)
 	}
 	if err := mrnsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrnsReport{}, fmt.Errorf("meshrunestone: write %s: %w", outPath, err)
+		return mrnsReport{}, fmt.Errorf("gen mesh runestone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

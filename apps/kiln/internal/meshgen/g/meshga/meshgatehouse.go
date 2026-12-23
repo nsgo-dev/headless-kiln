@@ -49,11 +49,11 @@ func mgthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgatehouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gatehouse takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgatehouse needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gatehouse needs -o <output.glb>")
 		}
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
 			return clikit.Usagef("-width must be finite and > 0, got %v", width)

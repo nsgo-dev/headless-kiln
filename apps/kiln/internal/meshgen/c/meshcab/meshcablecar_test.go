@@ -256,7 +256,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcablecar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cablecar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcbcrResult
@@ -296,7 +296,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 		"-style", "street",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcablecar street exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cablecar street exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStreet) || !strings.Contains(stdout.String(), "style=street") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

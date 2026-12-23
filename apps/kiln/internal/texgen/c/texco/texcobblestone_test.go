@@ -38,7 +38,7 @@ func TestTexCobblestoneCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcobblestone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex cobblestone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcblsResult
@@ -86,7 +86,7 @@ func TestTexCobblestoneCLIOperations(t *testing.T) {
 		"-scale", "6",
 		"-o", fanHeight,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcobblestone fan height exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex cobblestone fan height exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), fanHeight) || !strings.Contains(stdout.String(), "pattern=fan") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

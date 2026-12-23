@@ -211,9 +211,9 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 		"-finish", "dark",
 		"-seed", "7",
 		"-json",
-		"-out", outSpeedgate,
+		"-o", outSpeedgate,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshturnstile speedgate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh turnstile speedgate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrnstResult
@@ -249,9 +249,9 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 		"gen", "mesh", "turnstile",
 		"-preset", "subway",
 		"-lanes", "2",
-		"-out", outSubway,
+		"-o", outSubway,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshturnstile subway exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh turnstile subway exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSubway) || !strings.Contains(stdout.String(), "preset=subway") || !strings.Contains(stdout.String(), "lanes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -264,13 +264,13 @@ func TestMeshTurnstileCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "turnstile"},
-		{"gen", "mesh", "turnstile", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-scale", "12", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-lanes", "0", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-lanes", "5", "-out", outPath},
-		{"gen", "mesh", "turnstile", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "turnstile", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-scale", "12", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-lanes", "0", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-lanes", "5", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-finish", "gold", "-o", outPath},
 	}
 
 	for _, args := range cases {

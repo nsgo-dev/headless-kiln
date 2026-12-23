@@ -95,7 +95,7 @@ func mlddkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mlddkDefaultStyle, "loading dock `style`: warehouse, factory, or starport")
 	fs.StringVar(&material, "material", mlddkDefaultMaterial, "surface `material` preset: concrete, weathered, industrial, or titanium")
 	fs.Float64Var(&width, "width", mlddkDefaultWidth, "overall bay width along X in `metres` (3.5..14.0)")
@@ -108,11 +108,11 @@ func mlddkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshloadingdock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh loadingdock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshloadingdock needs -out <output.glb>")
+			return clikit.Usagef("gen mesh loadingdock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1691,7 +1691,7 @@ func mlddkBuild(opts mlddkOptions) (*scenemodel.Built, mlddkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("loadingdock")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlddkReport{}, fmt.Errorf("meshloadingdock: build scene graph: %w", err)
+		return nil, mlddkReport{}, fmt.Errorf("gen mesh loadingdock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1773,7 +1773,7 @@ func mlddkCleanVec3(v [3]float64) [3]float64 {
 
 func mlddkWriteGLB(outPath string, opts mlddkOptions) (mlddkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlddkReport{}, errors.New("meshloadingdock: output path is required")
+		return mlddkReport{}, errors.New("gen mesh loadingdock: output path is required")
 	}
 
 	built, rep, err := mlddkBuild(opts)
@@ -1783,14 +1783,14 @@ func mlddkWriteGLB(outPath string, opts mlddkOptions) (mlddkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlddkReport{}, fmt.Errorf("meshloadingdock: export glb: %w", err)
+		return mlddkReport{}, fmt.Errorf("gen mesh loadingdock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlddkReport{}, fmt.Errorf("meshloadingdock: mkdir: %w", err)
+		return mlddkReport{}, fmt.Errorf("gen mesh loadingdock: mkdir: %w", err)
 	}
 	if err := mlddkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlddkReport{}, fmt.Errorf("meshloadingdock: write %s: %w", outPath, err)
+		return mlddkReport{}, fmt.Errorf("gen mesh loadingdock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

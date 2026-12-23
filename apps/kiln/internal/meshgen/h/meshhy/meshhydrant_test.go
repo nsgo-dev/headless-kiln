@@ -30,7 +30,7 @@ func TestMeshHydrantCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAmerican,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhydrant american exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hydrant american exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhydResult
@@ -69,7 +69,7 @@ func TestMeshHydrantCLIOperations(t *testing.T) {
 		"-bolts=false",
 		"-o", outBollard,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhydrant bollard exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hydrant bollard exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBollard) || !strings.Contains(stdout.String(), "style=bollard") || !strings.Contains(stdout.String(), "bolts=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

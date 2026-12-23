@@ -101,11 +101,11 @@ func msmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsmokehouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh smokehouse takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsmokehouse needs -o <output.glb>")
+			return clikit.Usagef("gen mesh smokehouse needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -190,7 +190,7 @@ func msmkIsFinite(v float64) bool {
 
 func msmkWriteGLB(outPath string, opts msmkOptions) (msmkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msmkReport{}, errors.New("meshsmokehouse: output path is required")
+		return msmkReport{}, errors.New("gen mesh smokehouse: output path is required")
 	}
 
 	built, rep, err := msmkBuild(opts)
@@ -200,14 +200,14 @@ func msmkWriteGLB(outPath string, opts msmkOptions) (msmkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msmkReport{}, fmt.Errorf("meshsmokehouse: export glb: %w", err)
+		return msmkReport{}, fmt.Errorf("gen mesh smokehouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msmkReport{}, fmt.Errorf("meshsmokehouse: mkdir: %w", err)
+		return msmkReport{}, fmt.Errorf("gen mesh smokehouse: mkdir: %w", err)
 	}
 	if err := msmkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msmkReport{}, fmt.Errorf("meshsmokehouse: write %s: %w", outPath, err)
+		return msmkReport{}, fmt.Errorf("gen mesh smokehouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -274,7 +274,7 @@ func msmkBuild(opts msmkOptions) (*scenemodel.Built, msmkReport, error) {
 	case "barrel":
 		msmkBuildBarrel(subs, opts, rng)
 	default:
-		return nil, msmkReport{}, fmt.Errorf("meshsmokehouse: unsupported style %q", opts.Style)
+		return nil, msmkReport{}, fmt.Errorf("gen mesh smokehouse: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on Y=0.
@@ -309,7 +309,7 @@ func msmkBuild(opts msmkOptions) (*scenemodel.Built, msmkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("smokehouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, msmkReport{}, fmt.Errorf("meshsmokehouse: build scene graph: %w", err)
+		return nil, msmkReport{}, fmt.Errorf("gen mesh smokehouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

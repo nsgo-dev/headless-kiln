@@ -860,7 +860,7 @@ kiln texheight2normal [flags]
 | `-in file` |  | input heightmap file (PNG or JPEG, required) |
 | `-invert` |  | invert height values before differentiating |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output 8-bit RGBA PNG normal map file (required) |
+| `-o file` |  | output 8-bit RGBA PNG normal map file (required) |
 | `-strength multiplier` | `2` | slope multiplier before normalization (> 0) |
 | `-wrap` | `true` | wrap border sampling seamlessly for tileable heightmaps (clamp when false) |
 
@@ -903,7 +903,7 @@ kiln texnormal2height [flags]
 | `-iterations iterations` | `64` | Gauss-Seidel relaxation iterations per pyramid level (1..1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize` | `true` | stretch reconstructed height to \[0, 1\] (false centers around 0.5 scaled by -scale) |
-| `-out file` |  | output grayscale heightmap PNG or JPEG file (required) |
+| `-o file` |  | output grayscale heightmap PNG or JPEG file (required) |
 | `-scale multiplier` | `1` | height scale multiplier (>0) before clamping to \[0, 1\] |
 | `-wrap` | `true` | use seamless toroidal boundary conditions |
 
@@ -925,7 +925,7 @@ kiln texsynth [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lut-width texels` | `256` | stochastic: inverse histogram LUT width in texels (16..4096) |
 | `-mode mode` | `quilt` | synthesis mode: quilt (image quilting into a tile that wraps on both axes) or stochastic (Gaussianized texture, inverse histogram LUT, stochastic.json and shaders for histogram-preserving stochastic tiling of a tileable texture) |
-| `-out file` |  | quilt: output PNG file; each companion is written beside it as \<name>\_\<companion>.png (required) |
+| `-o file` |  | quilt: output PNG file; each companion is written beside it as \<name>\_\<companion>.png (required) |
 | `-out-dir directory` |  | stochastic: output directory for \<map>\_gauss.png, \<map>\_lut.png, stochastic.json and shaders/ (required) |
 | `-overlap pixels` |  | quilt: overlap between patches in pixels, at most a third of -patch (0: a sixth of -patch, at least 2) |
 | `-patch pixels` |  | quilt: patch size in pixels, at most the sample's shorter side (0: a quarter of it, 8 to 64) |
@@ -1007,7 +1007,7 @@ kiln texemissive [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-sat threshold` | `0.4` | minimum HSV saturation threshold in \[0, 1\] for chroma mode |
 | `-mode mode` | `luma` | extraction mode (luma, chroma or color) |
-| `-out file` |  | output opaque RGBA PNG emissive map file (required) |
+| `-o file` |  | output opaque RGBA PNG emissive map file (required) |
 | `-softness width` | `0.1` | smooth knee feather width in \[0, 1\] |
 | `-threshold threshold` | `0.75` | Rec.709 luminance threshold in \[0, 1\] for luma and chroma modes |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex tint multiplied onto extracted emissive pixels |
@@ -1030,7 +1030,7 @@ kiln textrim [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `alpha` | trim mode: alpha or color |
-| `-out file` |  | output PNG file (required) |
+| `-o file` |  | output PNG file (required) |
 | `-padding pixels` |  | uniform transparent border in pixels (>= 0) around the trimmed sprite |
 | `-pot` |  | round output width and height up to the next power of two, centered |
 | `-square` |  | expand trimmed canvas symmetrically to max(w, h) x max(w, h), centered |
@@ -1051,7 +1051,7 @@ kiln texflip [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map` |  | transform tangent-space normal (nx, ny) vectors consistently with the spatial operation |
-| `-out file` |  | output PNG file (required) |
+| `-o file` |  | output PNG file (required) |
 | `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270; negative multiples of 90 accepted) |
 | `-swap-normal-y` |  | invert green channel (G = 255 - G) to convert OpenGL \<-> DirectX normal maps |
 | `-transpose` |  | swap X and Y axes (WxH -> HxW) |
@@ -1072,10 +1072,10 @@ kiln texshadow [flags]
 | `-expand` |  | expand output canvas automatically so shadows are never clipped |
 | `-in file` |  | input transparent PNG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
 | `-offset-x pixels` | `4` | shadow horizontal displacement in pixels (0 for centered outer glow) |
 | `-offset-y pixels` | `4` | shadow vertical displacement in pixels (0 for centered outer glow) |
 | `-opacity [0..1]` | `0.65` | shadow opacity multiplier in \[0..1\] |
-| `-out file` |  | output PNG file (required) |
 | `-shadow-only` |  | output only the shadow layer without compositing the sprite on top |
 | `-spread pixels` |  | circular alpha dilation radius in pixels applied before blurring (>= 0) |
 
@@ -1093,7 +1093,7 @@ kiln texdetail [flags]
 | `-in file` |  | input texture image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `overlay` | extraction mode: overlay, enhance, lowpass, or normal |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-radius radius` | `4` | Gaussian low-pass blur radius in pixels (>0) |
 | `-strength strength` | `1` | high-pass detail residual strength multiplier (>0) |
 | `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
@@ -1116,7 +1116,7 @@ kiln texrotate [flags]
 | `-in file` |  | input image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map` |  | rotate tangent-space normal XY vectors and renormalize |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-pivot-x pivot` | `0.5` | normalized horizontal rotation pivot in \[0..1\] |
 | `-pivot-y pivot` | `0.5` | normalized vertical rotation pivot in \[0..1\] |
 
@@ -1137,7 +1137,7 @@ kiln texcolorgrade [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` | `0,0,0` | ASC-CDL shadow lift r,g,b (-1..1 per channel) |
-| `-out file` |  | output PNG or JPEG file (required) |
+| `-o file` |  | output PNG or JPEG file (required) |
 | `-preset preset` | `none` | look preset (none, cinematic, warm, cold, noir, vintage or cyberpunk) |
 | `-saturation multiplier` | `1` | saturation multiplier (0..4) |
 | `-temperature shift` |  | white-balance temperature shift (-1 cool blue .. +1 warm amber) |
@@ -1159,7 +1159,7 @@ kiln texnormalfix [flags]
 | `-flip-y` |  | negate normal Y (green) channel for OpenGL/DirectX conversion |
 | `-in file` |  | input tangent-space normal map PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output repaired normal map PNG or JPEG file (required) |
+| `-o file` |  | output repaired normal map PNG or JPEG file (required) |
 | `-reconstruct-z` |  | reconstruct blue Z channel from RG via sqrt(max(0, 1 - x^2 - y^2)) for BC5/ATI2 maps |
 | `-renormalize` | `true` | normalize (nx, ny, nz) to unit length |
 | `-strength multiplier` | `1` | normal slope multiplier (>=0; 0 flattens to neutral 128,128,255) |
@@ -1181,7 +1181,7 @@ kiln texpremul [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear` |  | perform premultiply, unpremultiply, and flatten in linear light (sRGB \<-> linear) |
 | `-mode mode` | `premultiply` | alpha mode: premultiply, unpremultiply, bleed, or flatten |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 
 ## kiln texhald
 
@@ -1199,7 +1199,7 @@ kiln texhald [flags]
 | `-level level` | `8` | Hald CLUT level in \[2..16\] for hald layout (produces level^3 x level^3, e.g. 8 -> 512x512) |
 | `-lut file` |  | 3D LUT strip or Hald CLUT PNG file for apply mode |
 | `-mode mode` |  | workflow mode: identity (generate 3D LUT) or apply (grade image with LUT); defaults to identity when -in is empty, apply when -in and -lut are set |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-size size` | `16` | cube size in \[4..64\] for strip layout (produces size\*size x size, e.g. 16 -> 256x16) |
 | `-strength strength` | `1` | color-grading blend strength in \[0..1\] for apply mode |
 
@@ -1218,7 +1218,7 @@ kiln texpaletteswap [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map src=dst` |  | comma-separated src=dst hex color pairs (e.g. #ff0000=#0066ff,#880000=#002288) |
 | `-mode mode` | `exact` | swap mode: exact, nearest, or preserve-luma |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-softness width` |  | smooth edge feather width in \[0..1\] around tolerance |
 | `-strength weight` | `1` | blend weight in \[0..1\] between original and swapped color |
 | `-to-palette #RRGGBB` |  | comma-separated target #RRGGBB hex colors (paired with -from-palette) |
@@ -1239,7 +1239,7 @@ kiln texcubemap [flags]
 | `-in file` |  | input equirectangular or cubemap image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `hcross` | output layout: hcross, vcross, strip, faces, or equirect |
-| `-out file` |  | output PNG file (required for hcross, vcross, strip, equirect) |
+| `-o file` |  | output PNG file (required for hcross, vcross, strip, equirect) |
 | `-out-dir directory` |  | output directory for 6 face PNGs (required for faces) |
 | `-prefix prefix` | `sky` | filename prefix for faces layout (\<prefix>\_px.png, ...) |
 | `-yaw degrees` |  | horizontal skybox rotation in degrees |
@@ -1290,7 +1290,7 @@ kiln tex9slice [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-left pixels` |  | left slice inset in pixels (>=0) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-right pixels` |  | right slice inset in pixels (>=0) |
 | `-top pixels` |  | top slice inset in pixels (>=0) |
 | `-width width` |  | target output panel width in pixels (>0, required) |
@@ -1314,7 +1314,7 @@ kiln texcontactsheet [flags] [frame1.png frame2.png ...]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manifest file` |  | optional output JSON manifest file with cell coordinates and UVs |
 | `-margin pixels` |  | outer border margin in pixels (>=0) |
-| `-out file` |  | output contact-sheet PNG file (required) |
+| `-o file` |  | output contact-sheet PNG file (required) |
 | `-padding pixels` |  | gap in pixels between adjacent cells (>=0) |
 | `-pot` |  | pad output canvas up to power-of-two dimensions (top-left anchored) |
 
@@ -1356,8 +1356,8 @@ kiln texheightblend [flags]
 | `-linear` |  | blend RGB channels in linear light instead of sRGB |
 | `-mask file` |  | optional grayscale spatial blend mask file modulated by -factor |
 | `-mask-out file` |  | optional output PNG file for the computed grayscale height-blend mask |
+| `-o file` |  | output blended 8-bit RGBA PNG file (required) |
 | `-offset offset` |  | height bias offset added to material A in \[-1, 1\] |
-| `-out file` |  | output blended 8-bit RGBA PNG file (required) |
 
 ## kiln texmedian
 
@@ -1373,7 +1373,7 @@ kiln texmedian [flags]
 | `-in file` |  | input image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix factor` | `1` | blend factor in \[0, 1\] between original and filtered pixel |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-percentile percentile` | `0.5` | rank order percentile in \[0, 1\] (0=erosion, 0.5=median, 1=dilation) |
 | `-radius radius` | `1` | neighborhood half-size radius in pixels (1..16) |
 | `-threshold threshold` |  | despeckle RGB difference threshold in \[0, 1\] (>0 replaces only outlier fireflies) |
@@ -1396,7 +1396,7 @@ kiln texoutline2d [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `round` | outline mode: round (smooth Euclidean SDF), pixel4 (4-connected Manhattan), pixel8 (8-connected Chebyshev), or inner (interior rim) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-outline-only` |  | output only the stroke ring without the original sprite interior |
 | `-thickness pixels` | `2` | outline stroke width in pixels (>0) |
 
@@ -1415,7 +1415,7 @@ kiln texcrt [flags]
 | `-curvature strength` | `0.15` | CRT barrel distortion strength in \[0, 1\] (0 for flat screen) |
 | `-in file` |  | input screen or monitor texture file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output opaque 8-bit RGBA PNG file (required) |
+| `-o file` |  | output opaque 8-bit RGBA PNG file (required) |
 | `-phosphor strength` | `0.2` | RGB vertical aperture-grille phosphor strength in \[0, 1\] |
 | `-scanline-pitch period` | `2` | pixels per scanline period (>= 1.0) |
 | `-scanlines depth` | `0.35` | horizontal scanline darkening depth in \[0, 1\] |
@@ -1436,7 +1436,7 @@ kiln texborder [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-inset` | `true` | draw border inside original bounds (false expands canvas by 2\*thickness) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-radius pixels` |  | rounded corner radius in pixels (>=0) |
 | `-rarity preset` | `custom` | rarity color preset: custom, common, uncommon, rare, epic, legendary, or mythic |
 | `-style style` | `bevel` | border style: solid, bevel, double, or glow |
@@ -1479,7 +1479,7 @@ kiln texsrgb [flags]
 | `-in file` |  | input texture image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `to-linear` | conversion mode (to-linear, to-srgb, gamma, aces or reinhard) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 
 ## kiln texgradientmap
 
@@ -1497,7 +1497,7 @@ kiln texgradientmap [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear` |  | interpolate stops and mix in linear RGB instead of sRGB |
 | `-mix factor` | `1` | blend factor in \[0, 1\] between original RGB (0) and remapped ramp (1) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-preset preset` | `custom` | built-in ramp preset (custom, fire, ice, thermal, terrain, gold, toxic or sunset) |
 | `-source channel` | `luma` | input scalar channel (luma, r, g, b or a) |
 | `-stops stops` |  | custom ramp stops as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2) |
@@ -1556,7 +1556,7 @@ kiln texgrayscale [flags]
 | `-invert` |  | invert output grayscale values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `luma709` | conversion mode (luma709, luma601, average, lightness, max, min or weights) |
-| `-out file` |  | output PNG grayscale map file (required) |
+| `-o file` |  | output PNG grayscale map file (required) |
 | `-preserve-alpha` | `true` | preserve input alpha channel instead of forcing opaque alpha |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color multiplied onto grayscale values |
 | `-weights r,g,b` | `0.2126,0.7152,0.0722` | comma-separated r,g,b channel-mixer weights for weights mode |
@@ -1574,7 +1574,7 @@ kiln texpixelscale [flags]
 | `-algo algorithm` | `scale2x` | upscaling algorithm: scale2x, scale3x, eagle2x, or nearest |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output PNG file (required) |
+| `-o file` |  | output PNG file (required) |
 | `-scale factor` |  | integer scale factor (0 = algo default; 2/4/8 for scale2x/eagle2x, 3/9 for scale3x, 1..16 for nearest) |
 | `-wrap` |  | sample borders toroidally for seamlessly tiling pixel-art tilesets |
 
@@ -1593,7 +1593,7 @@ kiln texspritetint [flags]
 | `-color color` | `#ffffff` | RGB hex color (#RRGGBB); overrides preset color when passed |
 | `-in file` |  | input transparent PNG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output PNG file (required) |
+| `-o file` |  | output PNG file (required) |
 | `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
 | `-strength strength` | `0.75` | effect blend strength in \[0..1\] |
 
@@ -1616,7 +1616,7 @@ kiln texcolorize [flags]
 | `-min-sat float` | `0.15` | minimum saturation threshold \[0..1\] for selective hue shifting |
 | `-mix float` | `1` | blend factor \[0..1\] between original and recolored texture |
 | `-mode mode` | `hsv` | recolor mode (hsv, colorize, duotone, or tritone) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-sat-scale float` | `1` | saturation multiplier \[0..4\] for hsv mode |
 | `-saturation float` | `0.7` | target saturation \[0..1\] for colorize mode |
 | `-shadow #RRGGBB` | `#1a1033` | shadow #RRGGBB color for duotone/tritone |
@@ -1640,7 +1640,7 @@ kiln texwarp [flags]
 | `-in file` |  | input image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `wave` | warp mode: wave, ripple, bulge, turbulence, polar, or cartesian |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-phase offset` |  | phase offset in radians |
 | `-radius radius` | `0.5` | normalized effect radius in (0..2\] for bulge, polar, and cartesian modes |
 | `-seed seed` | `1` | deterministic RNG seed for turbulence mode |
@@ -1661,7 +1661,7 @@ kiln texnormal2ao [flags]
 | `-flip-y` |  | flip green channel for DirectX (-Y) tangent-space normal maps |
 | `-in file` |  | input tangent-space normal map file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output opaque grayscale RGBA PNG or JPEG file (required) |
+| `-o file` |  | output opaque grayscale RGBA PNG or JPEG file (required) |
 | `-power exponent` | `1` | ambient occlusion contrast gamma exponent (>0) |
 | `-radius radius` | `16` | horizon ray-march radius in pixels (1..64) |
 | `-strength strength` | `1.2` | ambient occlusion strength multiplier (>0) |
@@ -1680,7 +1680,7 @@ kiln texcolorblind [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `simulate` | processing mode: simulate (CVD preview) or daltonize (error-redistribution correction) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-severity severity` | `1` | deficiency or correction severity in \[0..1\] |
 | `-type type` | `deuteranopia` | deficiency type: protanopia, deuteranopia, tritanopia, or achromatopsia |
 
@@ -1701,8 +1701,8 @@ kiln texchannelmix [flags]
 | `-linear` |  | apply matrix multiply in IEC linear light instead of sRGB |
 | `-mix factor` | `1` | blend factor between original and matrix-mixed RGB (0..1) |
 | `-normalize-rows` |  | normalize each matrix row with non-zero sum to sum to 1.0 |
+| `-o file` |  | output PNG or JPEG file (required) |
 | `-offset r,g,b` | `0,0,0` | additive RGB bias r,g,b (-1..1 per channel; overrides preset) |
-| `-out file` |  | output PNG or JPEG file (required) |
 | `-preset preset` | `custom` | color-matrix preset (custom, sepia, nightvision, infrared, cross-process, swap-rb, cyber-teal, warm-amber, bleached) |
 | `-red r,g,b` | `1,0,0` | output red row weights r,g,b (overrides preset) |
 
@@ -1722,7 +1722,7 @@ kiln texminimap [flags]
 | `-hillshade strength` | `0.55` | directional sun relief shading strength in \[0..1\] |
 | `-in file` |  | input grayscale heightmap PNG/JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output 8-bit opaque RGBA PNG minimap file (required) |
+| `-o file` |  | output 8-bit opaque RGBA PNG minimap file (required) |
 | `-style style` | `topo` | cartography style (topo, parchment, tactical or satellite) |
 | `-sun-azimuth azimuth` | `315` | sun light azimuth in degrees (315 = NW) |
 | `-water-level threshold` | `0.25` | sea-level elevation threshold in \[0..1\] |

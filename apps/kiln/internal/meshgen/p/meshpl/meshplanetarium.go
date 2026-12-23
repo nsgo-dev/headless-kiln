@@ -100,11 +100,11 @@ func mplntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplanetarium takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh planetarium takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplanetarium needs -o <output.glb>")
+			return clikit.Usagef("gen mesh planetarium needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -169,7 +169,7 @@ func mplntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mplntWriteGLB(outPath string, opts mplntOptions) (mplntResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplntResult{}, errors.New("meshplanetarium: output path is required")
+		return mplntResult{}, errors.New("gen mesh planetarium: output path is required")
 	}
 
 	built, rep, err := mplntBuildScene(opts)
@@ -179,14 +179,14 @@ func mplntWriteGLB(outPath string, opts mplntOptions) (mplntResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplntResult{}, fmt.Errorf("meshplanetarium: export glb: %w", err)
+		return mplntResult{}, fmt.Errorf("gen mesh planetarium: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplntResult{}, fmt.Errorf("meshplanetarium: mkdir: %w", err)
+		return mplntResult{}, fmt.Errorf("gen mesh planetarium: mkdir: %w", err)
 	}
 	if err := mplntWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplntResult{}, fmt.Errorf("meshplanetarium: write %s: %w", outPath, err)
+		return mplntResult{}, fmt.Errorf("gen mesh planetarium: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -326,7 +326,7 @@ func mplntBuildScene(opts mplntOptions) (*scenemodel.Built, mplntResult, error) 
 	case mplntStyleScifi:
 		mplntBuildScifi(ms, opts, rng)
 	default:
-		return nil, mplntResult{}, fmt.Errorf("meshplanetarium: unsupported style %q", opts.style)
+		return nil, mplntResult{}, fmt.Errorf("gen mesh planetarium: unsupported style %q", opts.style)
 	}
 
 	// Ground the entire projector assembly cleanly on y = 0.
@@ -439,7 +439,7 @@ func mplntBuildScene(opts mplntOptions) (*scenemodel.Built, mplntResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("planetarium")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplntResult{}, fmt.Errorf("meshplanetarium: build scene graph: %w", err)
+		return nil, mplntResult{}, fmt.Errorf("gen mesh planetarium: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

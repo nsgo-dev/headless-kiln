@@ -91,11 +91,11 @@ func mmnrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmonorail takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh monorail takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmonorail needs -o <output.glb>")
+			return clikit.Usagef("gen mesh monorail needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -429,7 +429,7 @@ func mmnrlBuildScene(opts mmnrlOptions) (*scenemodel.Built, mmnrlReport, error) 
 	case "suspended":
 		b.buildSuspendedMonorail(cfg)
 	default:
-		return nil, mmnrlReport{}, fmt.Errorf("meshmonorail: unsupported style %q", cfg.style)
+		return nil, mmnrlReport{}, fmt.Errorf("gen mesh monorail: unsupported style %q", cfg.style)
 	}
 
 	pal := mmnrlMaterialsForStyle(cfg.style, cfg.lit)
@@ -510,7 +510,7 @@ func mmnrlBuildScene(opts mmnrlOptions) (*scenemodel.Built, mmnrlReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("monorail")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmnrlReport{}, fmt.Errorf("meshmonorail: build scene graph: %w", err)
+		return nil, mmnrlReport{}, fmt.Errorf("gen mesh monorail: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -584,13 +584,13 @@ func mmnrlWriteGLB(outPath string, opts mmnrlOptions) (mmnrlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmnrlReport{}, fmt.Errorf("meshmonorail: export glb: %w", err)
+		return mmnrlReport{}, fmt.Errorf("gen mesh monorail: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmnrlReport{}, fmt.Errorf("meshmonorail: create output directory: %w", err)
+		return mmnrlReport{}, fmt.Errorf("gen mesh monorail: create output directory: %w", err)
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mmnrlReport{}, fmt.Errorf("meshmonorail: write %s: %w", outPath, err)
+		return mmnrlReport{}, fmt.Errorf("gen mesh monorail: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

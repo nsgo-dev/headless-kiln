@@ -116,26 +116,26 @@ func mlchNormalizeOptions(opts MeshLaunchsiteOptions) (mlchNormalizedOpts, error
 	switch preset {
 	case "orbital", "silo", "seaplatform", "massdriver", "retro":
 	default:
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: unsupported preset %q (want orbital, silo, seaplatform, massdriver, or retro)", opts.Preset)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: unsupported preset %q (want orbital, silo, seaplatform, massdriver, or retro)", opts.Preset)
 	}
 
 	if !mlchIsFinite(opts.PadRadius) || opts.PadRadius <= 0 {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: pad-radius must be finite and > 0, got %v", opts.PadRadius)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: pad-radius must be finite and > 0, got %v", opts.PadRadius)
 	}
 	if !mlchIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.SwingArms < mlchMinSwingArms || opts.SwingArms > mlchMaxSwingArms {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: swing-arms must be in [%d, %d], got %d", mlchMinSwingArms, mlchMaxSwingArms, opts.SwingArms)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: swing-arms must be in [%d, %d], got %d", mlchMinSwingArms, mlchMaxSwingArms, opts.SwingArms)
 	}
 	if opts.Masts < mlchMinMasts || opts.Masts > mlchMaxMasts {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: masts must be in [%d, %d], got %d", mlchMinMasts, mlchMaxMasts, opts.Masts)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: masts must be in [%d, %d], got %d", mlchMinMasts, mlchMaxMasts, opts.Masts)
 	}
 	if !mlchIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: door-open must be in [0, 1], got %v", opts.DoorOpen)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: door-open must be in [0, 1], got %v", opts.DoorOpen)
 	}
 	if opts.Segments < mlchMinSegments || opts.Segments > mlchMaxSegments {
-		return mlchNormalizedOpts{}, fmt.Errorf("meshlaunchsite: segments must be in [%d, %d], got %d", mlchMinSegments, mlchMaxSegments, opts.Segments)
+		return mlchNormalizedOpts{}, fmt.Errorf("gen mesh launchsite: segments must be in [%d, %d], got %d", mlchMinSegments, mlchMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, name string) ([3]float64, error) {
@@ -145,7 +145,7 @@ func mlchNormalizeOptions(opts MeshLaunchsiteOptions) (mlchNormalizedOpts, error
 		}
 		c, err := mlchParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshlaunchsite: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh launchsite: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -333,7 +333,7 @@ func BuildMeshLaunchsite(opts MeshLaunchsiteOptions) (*scenemodel.Built, MeshLau
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("launchsite")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshLaunchsiteReport{}, fmt.Errorf("meshlaunchsite: build scene graph: %w", err)
+		return nil, MeshLaunchsiteReport{}, fmt.Errorf("gen mesh launchsite: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -402,7 +402,7 @@ func BuildMeshLaunchsite(opts MeshLaunchsiteOptions) (*scenemodel.Built, MeshLau
 // WriteMeshLaunchsiteGLB generates a procedural launchsite megastructure and writes it atomically to outPath.
 func WriteMeshLaunchsiteGLB(outPath string, opts MeshLaunchsiteOptions) (MeshLaunchsiteReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshLaunchsiteReport{}, errors.New("meshlaunchsite: output path is required")
+		return MeshLaunchsiteReport{}, errors.New("gen mesh launchsite: output path is required")
 	}
 
 	built, rep, err := BuildMeshLaunchsite(opts)
@@ -412,14 +412,14 @@ func WriteMeshLaunchsiteGLB(outPath string, opts MeshLaunchsiteOptions) (MeshLau
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLaunchsiteReport{}, fmt.Errorf("meshlaunchsite: export glb: %w", err)
+		return MeshLaunchsiteReport{}, fmt.Errorf("gen mesh launchsite: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshLaunchsiteReport{}, fmt.Errorf("meshlaunchsite: mkdir: %w", err)
+		return MeshLaunchsiteReport{}, fmt.Errorf("gen mesh launchsite: mkdir: %w", err)
 	}
 	if err := mlchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshLaunchsiteReport{}, fmt.Errorf("meshlaunchsite: write %s: %w", outPath, err)
+		return MeshLaunchsiteReport{}, fmt.Errorf("gen mesh launchsite: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

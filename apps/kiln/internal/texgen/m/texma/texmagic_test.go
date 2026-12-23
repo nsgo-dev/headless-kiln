@@ -29,7 +29,7 @@ func TestTexMagicCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmagic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex magic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmagResult
@@ -54,7 +54,7 @@ func TestTexMagicCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "magic", "-mode", "iridescent", "-size", "64", "-o", iriOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmagic text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex magic text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), iriOut) || !strings.Contains(stdout.String(), "mode=iridescent") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

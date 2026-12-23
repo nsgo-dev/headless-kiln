@@ -149,7 +149,7 @@ func TestMeshMiningLaserCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTurret,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmininglaser turret exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mininglaser turret exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmlsResult
@@ -184,7 +184,7 @@ func TestMeshMiningLaserCLIOperations(t *testing.T) {
 		"-beam-color", "amber",
 		"-o", outTripod,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmininglaser tripod exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mininglaser tripod exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTripod) || !strings.Contains(stdout.String(), "style=tripod") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

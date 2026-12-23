@@ -96,23 +96,23 @@ func mwndNormalizeOptions(opts MeshWindowOptions) (mwndNormalizedOpts, error) {
 	switch style {
 	case "casement", "arched", "shuttered", "industrial", "porthole":
 	default:
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: unsupported style %q (want casement, arched, shuttered, industrial, or porthole)", opts.Style)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: unsupported style %q (want casement, arched, shuttered, industrial, or porthole)", opts.Style)
 	}
 
 	if !mwndIsFinite(opts.Width) || opts.Width <= 0 {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: width must be finite and > 0, got %v", opts.Width)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mwndIsFinite(opts.Height) || opts.Height <= 0 {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: height must be finite and > 0, got %v", opts.Height)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mwndIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: depth must be finite and > 0, got %v", opts.Depth)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if opts.PanesX < mwndMinPanes || opts.PanesX > mwndMaxPanes {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: panes-x must be in [%d, %d], got %d", mwndMinPanes, mwndMaxPanes, opts.PanesX)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: panes-x must be in [%d, %d], got %d", mwndMinPanes, mwndMaxPanes, opts.PanesX)
 	}
 	if opts.PanesY < mwndMinPanes || opts.PanesY > mwndMaxPanes {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: panes-y must be in [%d, %d], got %d", mwndMinPanes, mwndMaxPanes, opts.PanesY)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: panes-y must be in [%d, %d], got %d", mwndMinPanes, mwndMaxPanes, opts.PanesY)
 	}
 
 	frameHex := strings.TrimSpace(opts.FrameColor)
@@ -121,7 +121,7 @@ func mwndNormalizeOptions(opts MeshWindowOptions) (mwndNormalizedOpts, error) {
 	}
 	frameColor, err := mwndParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: frame-color: %w", err)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: frame-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -130,7 +130,7 @@ func mwndNormalizeOptions(opts MeshWindowOptions) (mwndNormalizedOpts, error) {
 	}
 	glassColor, err := mwndParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mwndNormalizedOpts{}, fmt.Errorf("meshwindow: glass-color: %w", err)
+		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: glass-color: %w", err)
 	}
 
 	return mwndNormalizedOpts{
@@ -222,7 +222,7 @@ func BuildMeshWindow(opts MeshWindowOptions) (*scenemodel.Built, MeshWindowRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("window")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWindowReport{}, fmt.Errorf("meshwindow: build scene graph: %w", err)
+		return nil, MeshWindowReport{}, fmt.Errorf("gen mesh window: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -257,7 +257,7 @@ func BuildMeshWindow(opts MeshWindowOptions) (*scenemodel.Built, MeshWindowRepor
 // WriteMeshWindowGLB generates a modular window mesh and writes it atomically to outPath.
 func WriteMeshWindowGLB(outPath string, opts MeshWindowOptions) (MeshWindowReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWindowReport{}, errors.New("meshwindow: output path is required")
+		return MeshWindowReport{}, errors.New("gen mesh window: output path is required")
 	}
 
 	built, rep, err := BuildMeshWindow(opts)
@@ -267,14 +267,14 @@ func WriteMeshWindowGLB(outPath string, opts MeshWindowOptions) (MeshWindowRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWindowReport{}, fmt.Errorf("meshwindow: export glb: %w", err)
+		return MeshWindowReport{}, fmt.Errorf("gen mesh window: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWindowReport{}, fmt.Errorf("meshwindow: mkdir: %w", err)
+		return MeshWindowReport{}, fmt.Errorf("gen mesh window: mkdir: %w", err)
 	}
 	if err := mwndWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWindowReport{}, fmt.Errorf("meshwindow: write %s: %w", outPath, err)
+		return MeshWindowReport{}, fmt.Errorf("gen mesh window: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

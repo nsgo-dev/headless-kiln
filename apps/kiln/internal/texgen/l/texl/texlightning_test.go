@@ -30,7 +30,7 @@ func TestTexLightningCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlightning exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex lightning exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tltnResult
@@ -67,7 +67,7 @@ func TestTexLightningCLIOperations(t *testing.T) {
 		"-alpha=false",
 		"-o", addOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlightning text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex lightning text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), addOut) || !strings.Contains(stdout.String(), "mode=arc") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

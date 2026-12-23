@@ -30,7 +30,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpagoda japanese exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pagoda japanese exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpgdResult
@@ -64,7 +64,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpagoda stone exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pagoda stone exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStone) ||
 		!strings.Contains(stdout.String(), "style=stone") ||
@@ -91,7 +91,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshpagoda %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh pagoda %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		var sdoc mpgdResult
 		if err := json.Unmarshal(stdout.Bytes(), &sdoc); err != nil {

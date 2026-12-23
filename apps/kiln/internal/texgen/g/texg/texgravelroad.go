@@ -130,7 +130,7 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", tgrvrDefaultStyle, "gravel aggregate `style` ("+strings.Join(tgrvrStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tgrvrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrvrMinSize, tgrvrMaxSize))
 	fs.IntVar(&repeat, "repeat", tgrvrDefaultRepeat, fmt.Sprintf("periodic primary stone cell `repeats` per tile (%d..%d)", tgrvrMinRepeat, tgrvrMaxRepeat))
@@ -141,11 +141,11 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgravelroad takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex gravelroad takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texgravelroad requires -out <prefix>")
+			return clikit.Usagef("gen tex gravelroad requires -o <prefix>")
 		}
 
 		style, err := tgrvrParseStyle(styleStr)

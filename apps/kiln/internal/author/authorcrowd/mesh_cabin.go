@@ -139,7 +139,7 @@ func mcbxParseStyle(s MeshCabinStyle) (MeshCabinStyle, error) {
 	case MeshCabinStyleLog, MeshCabinStyleAFrame, MeshCabinStyleCottage, MeshCabinStyleAdobe, MeshCabinStyleLonghouse:
 		return raw, nil
 	default:
-		return "", fmt.Errorf("meshcabin: unsupported style %q (want log, aframe, cottage, adobe, or longhouse)", s)
+		return "", fmt.Errorf("gen mesh cabin: unsupported style %q (want log, aframe, cottage, adobe, or longhouse)", s)
 	}
 }
 
@@ -210,11 +210,11 @@ func mcbxParseColor(s, fallback, label string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshcabin: %s %q must be #RRGGBB", label, s)
+		return [3]float32{}, fmt.Errorf("gen mesh cabin: %s %q must be #RRGGBB", label, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshcabin: invalid %s %q", label, s)
+		return [3]float32{}, fmt.Errorf("gen mesh cabin: invalid %s %q", label, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -232,13 +232,13 @@ func mcbxNormalizeOptions(opts MeshCabinOptions) (mcbxNormalizedOpts, error) {
 		return mcbxNormalizedOpts{}, err
 	}
 	if !mcbxIsFinite(opts.Width) || opts.Width < mcbxMinWidth || opts.Width > mcbxMaxWidth {
-		return mcbxNormalizedOpts{}, fmt.Errorf("meshcabin: width must be in [%g, %g], got %v", mcbxMinWidth, mcbxMaxWidth, opts.Width)
+		return mcbxNormalizedOpts{}, fmt.Errorf("gen mesh cabin: width must be in [%g, %g], got %v", mcbxMinWidth, mcbxMaxWidth, opts.Width)
 	}
 	if !mcbxIsFinite(opts.Depth) || opts.Depth < mcbxMinDepth || opts.Depth > mcbxMaxDepth {
-		return mcbxNormalizedOpts{}, fmt.Errorf("meshcabin: depth must be in [%g, %g], got %v", mcbxMinDepth, mcbxMaxDepth, opts.Depth)
+		return mcbxNormalizedOpts{}, fmt.Errorf("gen mesh cabin: depth must be in [%g, %g], got %v", mcbxMinDepth, mcbxMaxDepth, opts.Depth)
 	}
 	if !mcbxIsFinite(opts.Height) || opts.Height < mcbxMinHeight || opts.Height > mcbxMaxHeight {
-		return mcbxNormalizedOpts{}, fmt.Errorf("meshcabin: height must be in [%g, %g], got %v", mcbxMinHeight, mcbxMaxHeight, opts.Height)
+		return mcbxNormalizedOpts{}, fmt.Errorf("gen mesh cabin: height must be in [%g, %g], got %v", mcbxMinHeight, mcbxMaxHeight, opts.Height)
 	}
 
 	pal := mcbxStyleDefaults(style)
@@ -1507,7 +1507,7 @@ func BuildMeshCabin(opts MeshCabinOptions) (*scenemodel.Built, MeshCabinReport, 
 func WriteMeshCabinGLB(outPath string, opts MeshCabinOptions) (MeshCabinReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshCabinReport{}, fmt.Errorf("meshcabin: output path is empty")
+		return MeshCabinReport{}, fmt.Errorf("gen mesh cabin: output path is empty")
 	}
 	built, report, err := BuildMeshCabin(opts)
 	if err != nil {
@@ -1515,7 +1515,7 @@ func WriteMeshCabinGLB(outPath string, opts MeshCabinOptions) (MeshCabinReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCabinReport{}, fmt.Errorf("meshcabin: export GLB: %w", err)
+		return MeshCabinReport{}, fmt.Errorf("gen mesh cabin: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshCabinReport{}, err

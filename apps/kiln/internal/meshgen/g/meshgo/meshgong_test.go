@@ -35,11 +35,11 @@ func TestMeshGongAllPresetsAndValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "gong",
 				"-preset", tc.name,
-				"-out", outPath,
+				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshgong %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh gong %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgngResult
@@ -127,7 +127,7 @@ func TestMeshGongFlagsFinishesAndDeterminism(t *testing.T) {
 			"gen", "mesh", "gong",
 			"-preset", "temple",
 			"-finish", finish,
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed exit %d: %s", finish, code, stderr.String())
 		}
@@ -231,11 +231,11 @@ func TestMeshGongCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "gong"},
-		{"gen", "mesh", "gong", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "gong", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "gong", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "gong", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "gong", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "gong", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gong", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gong", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "gong", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "gong", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

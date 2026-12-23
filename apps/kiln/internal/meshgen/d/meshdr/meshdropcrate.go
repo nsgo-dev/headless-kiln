@@ -96,11 +96,11 @@ func mdprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdropcrate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dropcrate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdropcrate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dropcrate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -175,31 +175,31 @@ func mdprcResolveConfig(opts mdprcOptions) (mdprcConfig, error) {
 		style = mdprcDefaultStyle
 	}
 	if !mdprcValidStyle(style) {
-		return mdprcConfig{}, fmt.Errorf("meshdropcrate: unknown style %q", style)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: unknown style %q", style)
 	}
 	width := opts.Width
 	if width == 0 {
 		width = mdprcDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return mdprcConfig{}, fmt.Errorf("meshdropcrate: invalid width %v", width)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid width %v", width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = mdprcDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return mdprcConfig{}, fmt.Errorf("meshdropcrate: invalid depth %v", depth)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid depth %v", depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = mdprcDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mdprcConfig{}, fmt.Errorf("meshdropcrate: invalid height %v", height)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid height %v", height)
 	}
 	if math.IsNaN(opts.LidOpen) || math.IsInf(opts.LidOpen, 0) || opts.LidOpen < 0 || opts.LidOpen > 1 {
-		return mdprcConfig{}, fmt.Errorf("meshdropcrate: invalid lid-open %v", opts.LidOpen)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid lid-open %v", opts.LidOpen)
 	}
 	return mdprcConfig{
 		style:   style,
@@ -1386,7 +1386,7 @@ func mdprcBuild(opts mdprcOptions) (*scenemodel.Built, mdprcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dropcrate")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdprcReport{}, fmt.Errorf("meshdropcrate: build scene graph: %w", err)
+		return nil, mdprcReport{}, fmt.Errorf("gen mesh dropcrate: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1495,7 +1495,7 @@ func mdprcWriteFileAtomic(path string, data []byte) error {
 
 func mdprcWriteGLB(outPath string, opts mdprcOptions) (mdprcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdprcReport{}, errors.New("meshdropcrate: output path is required")
+		return mdprcReport{}, errors.New("gen mesh dropcrate: output path is required")
 	}
 
 	built, rep, err := mdprcBuild(opts)
@@ -1505,14 +1505,14 @@ func mdprcWriteGLB(outPath string, opts mdprcOptions) (mdprcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdprcReport{}, fmt.Errorf("meshdropcrate: export glb: %w", err)
+		return mdprcReport{}, fmt.Errorf("gen mesh dropcrate: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdprcReport{}, fmt.Errorf("meshdropcrate: mkdir: %w", err)
+		return mdprcReport{}, fmt.Errorf("gen mesh dropcrate: mkdir: %w", err)
 	}
 	if err := mdprcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdprcReport{}, fmt.Errorf("meshdropcrate: write %s: %w", outPath, err)
+		return mdprcReport{}, fmt.Errorf("gen mesh dropcrate: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

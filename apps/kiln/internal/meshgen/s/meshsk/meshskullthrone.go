@@ -104,11 +104,11 @@ func msktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshskullthrone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh skullthrone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshskullthrone needs -o <output.glb>")
+			return clikit.Usagef("gen mesh skullthrone needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -862,7 +862,7 @@ type msktMatGroup struct {
 
 func msktBuildScene(opts msktOptions) (*scenemodel.Built, msktReport, error) {
 	if !msktValidStyle(opts.Style) {
-		return nil, msktReport{}, fmt.Errorf("meshskullthrone: unknown style %q", opts.Style)
+		return nil, msktReport{}, fmt.Errorf("gen mesh skullthrone: unknown style %q", opts.Style)
 	}
 
 	rng := msktNewRNG(opts.Seed)
@@ -972,7 +972,7 @@ func msktBuildScene(opts msktOptions) (*scenemodel.Built, msktReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("skull_throne")
 	if err := root.AddChild(node); err != nil {
-		return nil, msktReport{}, fmt.Errorf("meshskullthrone: build scene graph: %w", err)
+		return nil, msktReport{}, fmt.Errorf("gen mesh skullthrone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1679,7 +1679,7 @@ func msktCleanVec3(v [3]float64) [3]float64 {
 
 func msktWriteGLB(outPath string, opts msktOptions) (msktReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msktReport{}, errors.New("meshskullthrone: output path is required")
+		return msktReport{}, errors.New("gen mesh skullthrone: output path is required")
 	}
 	built, rep, err := msktBuildScene(opts)
 	if err != nil {
@@ -1687,13 +1687,13 @@ func msktWriteGLB(outPath string, opts msktOptions) (msktReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msktReport{}, fmt.Errorf("meshskullthrone: export glb: %w", err)
+		return msktReport{}, fmt.Errorf("gen mesh skullthrone: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msktReport{}, fmt.Errorf("meshskullthrone: mkdir: %w", err)
+		return msktReport{}, fmt.Errorf("gen mesh skullthrone: mkdir: %w", err)
 	}
 	if err := msktWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msktReport{}, fmt.Errorf("meshskullthrone: write %s: %w", outPath, err)
+		return msktReport{}, fmt.Errorf("gen mesh skullthrone: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

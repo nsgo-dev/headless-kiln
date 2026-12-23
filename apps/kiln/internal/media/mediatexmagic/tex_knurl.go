@@ -69,7 +69,7 @@ func ParseTexKnurlPattern(raw string) (TexKnurlPattern, error) {
 	case TexKnurlDiamond, TexKnurlCarbon, TexKnurlStipple, TexKnurlGrille, TexKnurlTread:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texknurl pattern %q (want %s)", raw, strings.Join(ListTexKnurlPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex knurl pattern %q (want %s)", raw, strings.Join(ListTexKnurlPatterns(), ", "))
 	}
 }
 
@@ -92,7 +92,7 @@ func ParseTexKnurlPreset(raw string) (TexKnurlPreset, error) {
 	case TexKnurlGunmetal, TexKnurlCarbonBlack, TexKnurlPolymerFDE, TexKnurlAnodizedRed, TexKnurlBrassMachined, TexKnurlRubberMatte:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texknurl preset %q (want %s)", raw, strings.Join(ListTexKnurlPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex knurl preset %q (want %s)", raw, strings.Join(ListTexKnurlPresets(), ", "))
 	}
 }
 

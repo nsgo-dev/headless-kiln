@@ -31,7 +31,7 @@ func TestTexHeight2NormalCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texheight2normal",
 		"-in", inPath,
-		"-out", outJSON,
+		"-o", outJSON,
 		"-filter", "scharr",
 		"-channel", "luma",
 		"-strength", "6.0",
@@ -67,7 +67,7 @@ func TestTexHeight2NormalCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texheight2normal",
 		"-in", inPath,
-		"-out", outText,
+		"-o", outText,
 		"-invert",
 		"-wrap=false",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -94,13 +94,13 @@ func TestTexHeight2NormalCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texheight2normal"},
 		{"texheight2normal", "-in", inPath},
-		{"texheight2normal", "-out", outPath},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "extra"},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "-filter", "laplacian"},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "-channel", "rgb"},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "-strength", "0"},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "-strength", "-2"},
-		{"texheight2normal", "-in", inPath, "-out", outPath, "-blur", "-0.5"},
+		{"texheight2normal", "-o", outPath},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "extra"},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "-filter", "laplacian"},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "-channel", "rgb"},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "-strength", "0"},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "-strength", "-2"},
+		{"texheight2normal", "-in", inPath, "-o", outPath, "-blur", "-0.5"},
 	}
 
 	for _, args := range cases {
@@ -115,7 +115,7 @@ func TestTexHeight2NormalCLIUsageErrors(t *testing.T) {
 	if code := Run([]string{
 		"texheight2normal",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)

@@ -29,7 +29,7 @@ func TestMeshSpeakerStackAllPresets(t *testing.T) {
 				"-color", "black",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -180,8 +180,8 @@ func TestMeshSpeakerStackDeterminismAndPlainCLI(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outA}
-	argsB := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outB}
+	argsA := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outA}
+	argsB := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -214,13 +214,13 @@ func TestMeshSpeakerStackUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "speakerstack"},
-		{"gen", "mesh", "speakerstack", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-cabs", "0", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-cabs", "5", "-out", outPath},
-		{"gen", "mesh", "speakerstack", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-cabs", "0", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-cabs", "5", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

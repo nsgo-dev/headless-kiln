@@ -35,7 +35,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTBM,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrill tbm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh drill tbm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdrlResult
@@ -74,7 +74,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 		"-bit-twist", "4.0",
 		"-o", outHandheld,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrill handheld exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh drill handheld exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHandheld) || !strings.Contains(stdout.String(), "preset=handheld") || !strings.Contains(stdout.String(), "flutes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

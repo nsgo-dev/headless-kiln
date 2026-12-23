@@ -170,7 +170,7 @@ func TestMeshTorchWallCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorchwall gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh torchwall gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrcwResult
@@ -208,7 +208,7 @@ func TestMeshTorchWallCLIOperations(t *testing.T) {
 		"-height", "0.85",
 		"-o", outDungeon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorchwall dungeon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh torchwall dungeon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDungeon) || !strings.Contains(stdout.String(), "style=dungeon") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

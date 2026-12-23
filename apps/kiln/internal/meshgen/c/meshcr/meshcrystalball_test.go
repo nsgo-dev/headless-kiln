@@ -37,7 +37,7 @@ func TestMeshCrystalBallPresetsAndGeometry(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -138,7 +138,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 			"-scale", "1.5",
 			"-rings",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("color=%s finish=%s failed (%d): %s", colors[i], finishes[i], code, stderr.String())
@@ -204,7 +204,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 			"-finish", "silver",
 			"-rings",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -228,12 +228,12 @@ func TestMeshCrystalBallUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "crystalball"},
-		{"gen", "mesh", "crystalball", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "crystalball", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "crystalball", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "crystalball", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "crystalball", "-color", "magenta", "-out", outPath},
-		{"gen", "mesh", "crystalball", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "crystalball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-color", "magenta", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

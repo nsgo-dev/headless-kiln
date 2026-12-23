@@ -76,7 +76,7 @@ func mjtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mjtpDefaultPreset, "jetpack `preset`: scifi, retro, bounty, winged, steampunk, or rack")
 	fs.Float64Var(&scale, "scale", mjtpDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&wings, "wings", mjtpDefaultWings, "include deployable stabilizer wings")
@@ -87,11 +87,11 @@ func mjtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshjetpack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh jetpack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshjetpack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh jetpack needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -273,7 +273,7 @@ func (ms *mjtpMeshSet) all() []*mjtpSubmesh {
 
 func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale <= 0 {
-		return nil, mjtpReport{}, fmt.Errorf("meshjetpack: scale must be finite and > 0, got %v", opts.scale)
+		return nil, mjtpReport{}, fmt.Errorf("gen mesh jetpack: scale must be finite and > 0, got %v", opts.scale)
 	}
 	ms := mjtpNewMeshSet()
 	rng := mjtpNewRNG(opts.seed)
@@ -304,7 +304,7 @@ func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 	case "rack":
 		mjtpBuildRack(ms, rng, opts.glow, opts.wings)
 	default:
-		return nil, mjtpReport{}, fmt.Errorf("meshjetpack: unsupported preset %q", opts.preset)
+		return nil, mjtpReport{}, fmt.Errorf("gen mesh jetpack: unsupported preset %q", opts.preset)
 	}
 
 	// Ground cleanly on Y = 0 and apply uniform scale.
@@ -317,7 +317,7 @@ func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mjtpReport{}, errors.New("meshjetpack: generated empty mesh")
+		return nil, mjtpReport{}, errors.New("gen mesh jetpack: generated empty mesh")
 	}
 	scale := float32(opts.scale)
 	shiftY := float32(-minY)
@@ -418,7 +418,7 @@ func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("jetpack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mjtpReport{}, fmt.Errorf("meshjetpack: build scene graph: %w", err)
+		return nil, mjtpReport{}, fmt.Errorf("gen mesh jetpack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -482,7 +482,7 @@ func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 
 func mjtpWriteGLB(outPath string, opts mjtpOptions) (mjtpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mjtpReport{}, errors.New("meshjetpack: output path is required")
+		return mjtpReport{}, errors.New("gen mesh jetpack: output path is required")
 	}
 	built, rep, err := mjtpBuild(opts)
 	if err != nil {
@@ -490,13 +490,13 @@ func mjtpWriteGLB(outPath string, opts mjtpOptions) (mjtpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mjtpReport{}, fmt.Errorf("meshjetpack: export glb: %w", err)
+		return mjtpReport{}, fmt.Errorf("gen mesh jetpack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mjtpReport{}, fmt.Errorf("meshjetpack: mkdir: %w", err)
+		return mjtpReport{}, fmt.Errorf("gen mesh jetpack: mkdir: %w", err)
 	}
 	if err := mjtpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mjtpReport{}, fmt.Errorf("meshjetpack: write %s: %w", outPath, err)
+		return mjtpReport{}, fmt.Errorf("gen mesh jetpack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

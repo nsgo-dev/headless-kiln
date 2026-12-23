@@ -199,23 +199,23 @@ func mhspNormalizeOptions(opts MeshHospitalOptions) (mhspNormalizedOpts, error) 
 	switch preset {
 	case "modern", "historic", "field", "asylum", "scifi":
 	default:
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: unsupported preset %q (want modern, historic, field, asylum, or scifi)", opts.Preset)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: unsupported preset %q (want modern, historic, field, asylum, or scifi)", opts.Preset)
 	}
 
 	if !mhspIsFinite(opts.Width) || opts.Width <= 0 {
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: width must be finite and > 0, got %v", opts.Width)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mhspIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: depth must be finite and > 0, got %v", opts.Depth)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mhspIsFinite(opts.Height) || opts.Height <= 0 {
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: height must be finite and > 0, got %v", opts.Height)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Stories < mhspMinStories || opts.Stories > mhspMaxStories {
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: stories must be in [%d, %d], got %d", mhspMinStories, mhspMaxStories, opts.Stories)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: stories must be in [%d, %d], got %d", mhspMinStories, mhspMaxStories, opts.Stories)
 	}
 	if opts.Segments < mhspMinSegments || opts.Segments > mhspMaxSegments {
-		return mhspNormalizedOpts{}, fmt.Errorf("meshhospital: segments must be in [%d, %d], got %d", mhspMinSegments, mhspMaxSegments, opts.Segments)
+		return mhspNormalizedOpts{}, fmt.Errorf("gen mesh hospital: segments must be in [%d, %d], got %d", mhspMinSegments, mhspMaxSegments, opts.Segments)
 	}
 
 	pal := mhspPresetPalette(preset)
@@ -227,7 +227,7 @@ func mhspNormalizeOptions(opts MeshHospitalOptions) (mhspNormalizedOpts, error) 
 		}
 		rgb, err := mhspParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshhospital: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh hospital: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -418,7 +418,7 @@ func BuildMeshHospital(opts MeshHospitalOptions) (*scenemodel.Built, MeshHospita
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hospital")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHospitalReport{}, fmt.Errorf("meshhospital: build scene graph: %w", err)
+		return nil, MeshHospitalReport{}, fmt.Errorf("gen mesh hospital: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -488,7 +488,7 @@ func BuildMeshHospital(opts MeshHospitalOptions) (*scenemodel.Built, MeshHospita
 // WriteMeshHospitalGLB generates a procedural hospital building and writes it atomically to outPath.
 func WriteMeshHospitalGLB(outPath string, opts MeshHospitalOptions) (MeshHospitalReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHospitalReport{}, errors.New("meshhospital: output path is required")
+		return MeshHospitalReport{}, errors.New("gen mesh hospital: output path is required")
 	}
 
 	built, rep, err := BuildMeshHospital(opts)
@@ -498,14 +498,14 @@ func WriteMeshHospitalGLB(outPath string, opts MeshHospitalOptions) (MeshHospita
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHospitalReport{}, fmt.Errorf("meshhospital: export glb: %w", err)
+		return MeshHospitalReport{}, fmt.Errorf("gen mesh hospital: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHospitalReport{}, fmt.Errorf("meshhospital: mkdir: %w", err)
+		return MeshHospitalReport{}, fmt.Errorf("gen mesh hospital: mkdir: %w", err)
 	}
 	if err := mhspWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHospitalReport{}, fmt.Errorf("meshhospital: write %s: %w", outPath, err)
+		return MeshHospitalReport{}, fmt.Errorf("gen mesh hospital: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

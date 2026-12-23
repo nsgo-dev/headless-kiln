@@ -95,11 +95,11 @@ func mmrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmortar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mortar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmortar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mortar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1659,7 +1659,7 @@ func mmrtrBuildModel(opts mmrtrOptions) (*scenemodel.Built, mmrtrReport, error) 
 		style = mmrtrDefaultStyle
 	}
 	if !mmrtrValidStyle(style) {
-		return nil, mmrtrReport{}, fmt.Errorf("meshmortar: invalid style %q", opts.Style)
+		return nil, mmrtrReport{}, fmt.Errorf("gen mesh mortar: invalid style %q", opts.Style)
 	}
 	opts.Style = style
 
@@ -1668,7 +1668,7 @@ func mmrtrBuildModel(opts mmrtrOptions) (*scenemodel.Built, mmrtrReport, error) 
 		elev = mmrtrDefaultElev
 	}
 	if elev < 40.0 || elev > 80.0 {
-		return nil, mmrtrReport{}, fmt.Errorf("meshmortar: elevation %v out of [40, 80]", elev)
+		return nil, mmrtrReport{}, fmt.Errorf("gen mesh mortar: elevation %v out of [40, 80]", elev)
 	}
 
 	w, d, h := mmrtrResolveDims(opts)
@@ -1765,13 +1765,13 @@ func mmrtrBuildModel(opts mmrtrOptions) (*scenemodel.Built, mmrtrReport, error) 
 		}
 	}
 	if totalVerts == 0 {
-		return nil, mmrtrReport{}, errors.New("meshmortar: generated empty mesh")
+		return nil, mmrtrReport{}, errors.New("gen mesh mortar: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mortar")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmrtrReport{}, fmt.Errorf("meshmortar: build scene graph: %w", err)
+		return nil, mmrtrReport{}, fmt.Errorf("gen mesh mortar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1848,7 +1848,7 @@ func mmrtrWriteFileAtomic(path string, data []byte) error {
 
 func mmrtrWriteGLB(outPath string, opts mmrtrOptions) (mmrtrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmrtrReport{}, errors.New("meshmortar: output path is required")
+		return mmrtrReport{}, errors.New("gen mesh mortar: output path is required")
 	}
 
 	built, rep, err := mmrtrBuildModel(opts)
@@ -1858,14 +1858,14 @@ func mmrtrWriteGLB(outPath string, opts mmrtrOptions) (mmrtrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmrtrReport{}, fmt.Errorf("meshmortar: export glb: %w", err)
+		return mmrtrReport{}, fmt.Errorf("gen mesh mortar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmrtrReport{}, fmt.Errorf("meshmortar: mkdir: %w", err)
+		return mmrtrReport{}, fmt.Errorf("gen mesh mortar: mkdir: %w", err)
 	}
 	if err := mmrtrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmrtrReport{}, fmt.Errorf("meshmortar: write %s: %w", outPath, err)
+		return mmrtrReport{}, fmt.Errorf("gen mesh mortar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

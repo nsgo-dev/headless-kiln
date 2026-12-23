@@ -51,11 +51,11 @@ func mcbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcabinet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cabinet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcabinet needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cabinet needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

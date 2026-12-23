@@ -100,7 +100,7 @@ func taspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "highway", "road asphalt stripe `style` ("+strings.Join(taspsStyles, ", ")+")")
 	fs.IntVar(&size, "size", taspsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", taspsMinSize, taspsMaxSize))
 	fs.IntVar(&repeat, "repeat", taspsDefaultRepeat, fmt.Sprintf("lane or stripe pattern `repeats` per tile (%d..%d)", taspsMinRepeat, taspsMaxRepeat))
@@ -111,11 +111,11 @@ func taspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texasphaltstripe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex asphaltstripe takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texasphaltstripe requires -out <directory>")
+			return clikit.Usagef("gen tex asphaltstripe requires -o <directory>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

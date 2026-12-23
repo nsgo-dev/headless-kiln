@@ -16,7 +16,7 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "perlin",
-		"-out", outPath,
+		"-o", outPath,
 		"-width", "96",
 		"-height", "64",
 		"-mode", "warped",
@@ -30,7 +30,7 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texperlin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex perlin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tprlResult
@@ -59,13 +59,13 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "perlin",
-		"-out", rgbOut,
+		"-o", rgbOut,
 		"-width", "64",
 		"-height", "64",
 		"-mode", "rgb",
 		"-seed", "3",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texperlin plain mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex perlin plain mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), rgbOut) || !strings.Contains(stdout.String(), "mode=rgb") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -92,47 +92,47 @@ func TestTexPerlinCLIErrors(t *testing.T) {
 		},
 		{
 			name:     "extra-positional",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "extra.png"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "extra.png"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-mode",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-mode", "simplex", "-json"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-mode", "simplex", "-json"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-width",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-width", "8"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-width", "8"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-height",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-height", "8192"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-height", "8192"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-scale",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-scale", "0"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-scale", "0"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-octaves",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-octaves", "9"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-octaves", "9"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-persistence",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-persistence", "0"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-persistence", "0"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-lacunarity",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-lacunarity", "5"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-lacunarity", "5"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-warp",
-			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-warp", "4.5"},
+			args:     []string{"gen", "tex", "perlin", "-o", outPath, "-warp", "4.5"},
 			wantCode: ExitUsage,
 		},
 	}

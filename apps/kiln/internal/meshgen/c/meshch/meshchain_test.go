@@ -31,7 +31,7 @@ func TestMeshChainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCat,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchain catenary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chain catenary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchnResult
@@ -75,7 +75,7 @@ func TestMeshChainCLIOperations(t *testing.T) {
 		stderr.Reset()
 		args := append([]string{"gen", "mesh", "chain", "-style", tc.style, "-o", outPath}, tc.extra...)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshchain %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh chain %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), tc.expect) {
 			t.Fatalf("unexpected stdout for %s: %q", tc.style, stdout.String())

@@ -219,22 +219,22 @@ func mrftNormalizeOptions(opts MeshRaftOptions) (mrftNormalizedOpts, error) {
 	}
 	pal, ok := mrftPresetPalette(preset)
 	if !ok {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: unsupported preset %q (want castaway, whitewater, zodiac, liferaft, or bamboo)", opts.Preset)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: unsupported preset %q (want castaway, whitewater, zodiac, liferaft, or bamboo)", opts.Preset)
 	}
 	if !mrftIsFinite(opts.Length) || opts.Length <= 0 {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: length must be finite and > 0, got %v", opts.Length)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mrftIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: width must be finite and > 0, got %v", opts.Width)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: width must be finite and > 0, got %v", opts.Width)
 	}
 	if opts.LogCount < mrftMinLogCount || opts.LogCount > mrftMaxLogCount {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: log-count must be in [%d, %d], got %d", mrftMinLogCount, mrftMaxLogCount, opts.LogCount)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: log-count must be in [%d, %d], got %d", mrftMinLogCount, mrftMaxLogCount, opts.LogCount)
 	}
 	if !mrftIsFinite(opts.TubeRadius) || opts.TubeRadius <= 0 {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: tube-radius must be finite and > 0, got %v", opts.TubeRadius)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: tube-radius must be finite and > 0, got %v", opts.TubeRadius)
 	}
 	if opts.Segments < mrftMinSegments || opts.Segments > mrftMaxSegments {
-		return mrftNormalizedOpts{}, fmt.Errorf("meshraft: segments must be in [%d, %d], got %d", mrftMinSegments, mrftMaxSegments, opts.Segments)
+		return mrftNormalizedOpts{}, fmt.Errorf("gen mesh raft: segments must be in [%d, %d], got %d", mrftMinSegments, mrftMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(flagName, raw, fallback string) ([3]float64, error) {
@@ -244,7 +244,7 @@ func mrftNormalizeOptions(opts MeshRaftOptions) (mrftNormalizedOpts, error) {
 		}
 		c, err := mrftParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshraft: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh raft: %s: %w", flagName, err)
 		}
 		return c, nil
 	}
@@ -421,7 +421,7 @@ func BuildMeshRaft(opts MeshRaftOptions) (*scenemodel.Built, MeshRaftReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("raft")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRaftReport{}, fmt.Errorf("meshraft: build scene graph: %w", err)
+		return nil, MeshRaftReport{}, fmt.Errorf("gen mesh raft: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -492,7 +492,7 @@ func BuildMeshRaft(opts MeshRaftOptions) (*scenemodel.Built, MeshRaftReport, err
 // WriteMeshRaftGLB generates a procedural raft GLB and writes it atomically to outPath.
 func WriteMeshRaftGLB(outPath string, opts MeshRaftOptions) (MeshRaftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRaftReport{}, errors.New("meshraft: output path is required")
+		return MeshRaftReport{}, errors.New("gen mesh raft: output path is required")
 	}
 
 	built, rep, err := BuildMeshRaft(opts)
@@ -502,14 +502,14 @@ func WriteMeshRaftGLB(outPath string, opts MeshRaftOptions) (MeshRaftReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRaftReport{}, fmt.Errorf("meshraft: export glb: %w", err)
+		return MeshRaftReport{}, fmt.Errorf("gen mesh raft: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRaftReport{}, fmt.Errorf("meshraft: mkdir: %w", err)
+		return MeshRaftReport{}, fmt.Errorf("gen mesh raft: mkdir: %w", err)
 	}
 	if err := mrftWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRaftReport{}, fmt.Errorf("meshraft: write %s: %w", outPath, err)
+		return MeshRaftReport{}, fmt.Errorf("gen mesh raft: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

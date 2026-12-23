@@ -68,7 +68,7 @@ func ParseTexSlimeMode(raw string) (TexSlimeMode, error) {
 	case TexSlimeModeBubbles, TexSlimeModeVeins, TexSlimeModeSwamp, TexSlimeModeEctoplasm:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texslime mode %q (want %s)", raw, strings.Join(ListTexSlimeModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex slime mode %q (want %s)", raw, strings.Join(ListTexSlimeModes(), ", "))
 	}
 }
 
@@ -90,7 +90,7 @@ func ParseTexSlimePreset(raw string) (TexSlimePreset, error) {
 	case TexSlimePresetToxicGreen, TexSlimePresetAlienPurple, TexSlimePresetSwampMurk, TexSlimePresetEctoCyan, TexSlimePresetAmberIchor:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texslime preset %q (want %s)", raw, strings.Join(ListTexSlimePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex slime preset %q (want %s)", raw, strings.Join(ListTexSlimePresets(), ", "))
 	}
 }
 

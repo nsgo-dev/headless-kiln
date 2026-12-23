@@ -36,9 +36,9 @@ func TestMeshGurneyPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshgurney %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh gurney %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgnyResult
@@ -130,7 +130,7 @@ func TestMeshGurneyFlagsAndDeterminism(t *testing.T) {
 			"-iv=true",
 			"-incline", "25",
 			"-seed", "123",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -262,13 +262,13 @@ func TestMeshGurneyCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "gurney"},
-		{"gen", "mesh", "gurney", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "gurney", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "gurney", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "gurney", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "gurney", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "gurney", "-incline", "-5", "-out", outPath},
-		{"gen", "mesh", "gurney", "-incline", "65", "-out", outPath},
+		{"gen", "mesh", "gurney", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gurney", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gurney", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "gurney", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "gurney", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "gurney", "-incline", "-5", "-o", outPath},
+		{"gen", "mesh", "gurney", "-incline", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

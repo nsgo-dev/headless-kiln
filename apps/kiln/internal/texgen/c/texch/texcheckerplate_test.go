@@ -23,7 +23,7 @@ func TestTexCheckerPlateCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "checkerplate",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -125,7 +125,7 @@ func TestTexCheckerPlateTextOutputAndPNGPath(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "checkerplate",
-		"-out", dir,
+		"-o", dir,
 		"-style", "aluminum",
 		"-size", "32",
 		"-repeat", "2",
@@ -149,7 +149,7 @@ func TestTexCheckerPlateTextOutputAndPNGPath(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "checkerplate",
-		"-out", basePNG,
+		"-o", basePNG,
 		"-style", "steel",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -226,7 +226,7 @@ func TestTexCheckerPlateWearAndTintVariations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "checkerplate",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "steel",
 			"-size", "64",
 			"-repeat", "2",
@@ -291,16 +291,16 @@ func TestTexCheckerPlateValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "checkerplate"}},
-		{"positional arg", []string{"gen", "tex", "checkerplate", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "checkerplate", "-out", "foo", "-style", "brass"}},
-		{"bad tint length", []string{"gen", "tex", "checkerplate", "-out", "foo", "-tint", "#1234"}},
-		{"bad tint hex", []string{"gen", "tex", "checkerplate", "-out", "foo", "-tint", "#zzzzzz"}},
-		{"size too small", []string{"gen", "tex", "checkerplate", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "checkerplate", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "checkerplate", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "checkerplate", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "checkerplate", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "checkerplate", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "checkerplate", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "checkerplate", "-o", "foo", "-style", "brass"}},
+		{"bad tint length", []string{"gen", "tex", "checkerplate", "-o", "foo", "-tint", "#1234"}},
+		{"bad tint hex", []string{"gen", "tex", "checkerplate", "-o", "foo", "-tint", "#zzzzzz"}},
+		{"size too small", []string{"gen", "tex", "checkerplate", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "checkerplate", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "checkerplate", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "checkerplate", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "checkerplate", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "checkerplate", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

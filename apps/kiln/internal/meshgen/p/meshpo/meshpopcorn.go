@@ -77,7 +77,7 @@ func mpcrPopDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpcrDefaultPreset, "popcorn prop `preset`: cart, cinema, tabletop, cottoncandy, fairground, or buckets")
 	fs.Float64Var(&scale, "scale", mpcrDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mpcrDefaultLit, "include warm interior heating lamp and backlit marquee glow")
@@ -88,11 +88,11 @@ func mpcrPopDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpopcorn takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh popcorn takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpopcorn needs -out <output.glb>")
+			return clikit.Usagef("gen mesh popcorn needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1040,7 +1040,7 @@ func mpcrBuildScene(opts mpcrOptions) (*scenemodel.Built, mpcrReport, error) {
 	case "buckets":
 		mpcrBuildBuckets(ms, opts, rng)
 	default:
-		return nil, mpcrReport{}, fmt.Errorf("meshpopcorn: unknown preset %q", opts.Preset)
+		return nil, mpcrReport{}, fmt.Errorf("gen mesh popcorn: unknown preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.
@@ -1176,7 +1176,7 @@ func mpcrBuildScene(opts mpcrOptions) (*scenemodel.Built, mpcrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("popcorn")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpcrReport{}, fmt.Errorf("meshpopcorn: build scene graph: %w", err)
+		return nil, mpcrReport{}, fmt.Errorf("gen mesh popcorn: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1276,7 +1276,7 @@ func mpcrWriteFileAtomic(path string, data []byte) error {
 
 func mpcrWriteGLB(outPath string, opts mpcrOptions) (mpcrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpcrReport{}, errors.New("meshpopcorn: output path is required")
+		return mpcrReport{}, errors.New("gen mesh popcorn: output path is required")
 	}
 
 	built, rep, err := mpcrBuildScene(opts)
@@ -1286,14 +1286,14 @@ func mpcrWriteGLB(outPath string, opts mpcrOptions) (mpcrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpcrReport{}, fmt.Errorf("meshpopcorn: export glb: %w", err)
+		return mpcrReport{}, fmt.Errorf("gen mesh popcorn: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpcrReport{}, fmt.Errorf("meshpopcorn: mkdir: %w", err)
+		return mpcrReport{}, fmt.Errorf("gen mesh popcorn: mkdir: %w", err)
 	}
 	if err := mpcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpcrReport{}, fmt.Errorf("meshpopcorn: write %s: %w", outPath, err)
+		return mpcrReport{}, fmt.Errorf("gen mesh popcorn: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

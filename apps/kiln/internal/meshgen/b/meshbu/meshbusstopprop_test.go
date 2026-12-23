@@ -46,7 +46,7 @@ func TestMeshBusStopPropAllStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}
 			if tc.material != "" {
 				args = append(args, "-material", tc.material)
@@ -54,7 +54,7 @@ func TestMeshBusStopPropAllStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(args, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbusstopprop %s exit %d, stderr=%s stdout=%s", name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh busstopprop %s exit %d, stderr=%s stdout=%s", name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbsspResult
@@ -177,7 +177,7 @@ func TestMeshBusStopPropDeterminismAndVariations(t *testing.T) {
 			"-depth", "1.9",
 			"-height", "2.65",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("cyber determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -204,7 +204,7 @@ func TestMeshBusStopPropDeterminismAndVariations(t *testing.T) {
 		"gen", "mesh", "busstopprop",
 		"-style", "modern",
 		"-lit=false",
-		"-out", outUnlit,
+		"-o", outUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -250,13 +250,13 @@ func TestMeshBusStopPropCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "busstopprop"},
-		{"gen", "mesh", "busstopprop", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-style", "victorian", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-material", "marble", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-width", "101", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "busstopprop", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "busstopprop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-style", "victorian", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-width", "101", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "busstopprop", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

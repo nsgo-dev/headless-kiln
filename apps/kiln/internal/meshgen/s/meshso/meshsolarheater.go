@@ -137,7 +137,7 @@ func mslhtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mslhtDefaultStyle, "solar heater `style`: tubes, flatplate, or trough")
 	fs.StringVar(&material, "material", mslhtDefaultMaterial, "surface `preset`: galvanized, white, stainless, weathered, or industrial")
 	fs.Float64Var(&width, "width", 0, "overall collector `width` along X in meters (0 = style default; 0.8..12.0)")
@@ -150,11 +150,11 @@ func mslhtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsolarheater takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh solarheater takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsolarheater needs -out <output.glb>")
+			return clikit.Usagef("gen mesh solarheater needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1464,7 +1464,7 @@ func mslhtBuildScene(opts mslhtOptions) (*scenemodel.Built, mslhtReport, error) 
 	case mslhtStyleTrough:
 		mslhtBuildTrough(b, opts, rng)
 	default:
-		return nil, mslhtReport{}, fmt.Errorf("meshsolarheater: unknown style %q", opts.Style)
+		return nil, mslhtReport{}, fmt.Errorf("gen mesh solarheater: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1535,7 +1535,7 @@ func mslhtBuildScene(opts mslhtOptions) (*scenemodel.Built, mslhtReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("solar_heater")
 	if err := root.AddChild(node); err != nil {
-		return nil, mslhtReport{}, fmt.Errorf("meshsolarheater: build scene graph: %w", err)
+		return nil, mslhtReport{}, fmt.Errorf("gen mesh solarheater: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1605,7 +1605,7 @@ func mslhtBuildScene(opts mslhtOptions) (*scenemodel.Built, mslhtReport, error) 
 
 func mslhtWriteGLB(outPath string, opts mslhtOptions) (mslhtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mslhtReport{}, errors.New("meshsolarheater: output path is required")
+		return mslhtReport{}, errors.New("gen mesh solarheater: output path is required")
 	}
 	built, rep, err := mslhtBuildScene(opts)
 	if err != nil {
@@ -1613,13 +1613,13 @@ func mslhtWriteGLB(outPath string, opts mslhtOptions) (mslhtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslhtReport{}, fmt.Errorf("meshsolarheater: export glb: %w", err)
+		return mslhtReport{}, fmt.Errorf("gen mesh solarheater: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mslhtReport{}, fmt.Errorf("meshsolarheater: mkdir: %w", err)
+		return mslhtReport{}, fmt.Errorf("gen mesh solarheater: mkdir: %w", err)
 	}
 	if err := mslhtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mslhtReport{}, fmt.Errorf("meshsolarheater: write %s: %w", outPath, err)
+		return mslhtReport{}, fmt.Errorf("gen mesh solarheater: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -35,7 +35,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&in, "in", "", "input heightmap `file` (PNG or JPEG, required)")
-	fs.StringVar(&out, "out", "", "output 8-bit RGBA PNG normal map `file` (required)")
+	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG normal map `file` (required)")
 	fs.StringVar(&filter, "filter", mediatexheight2normal.TexHeight2NormalFilterSobel, "gradient `filter`: sobel, scharr, prewitt, or central")
 	fs.StringVar(&channel, "channel", mediatexheight2normal.TexHeight2NormalChannelLuma, "height source `channel`: luma, r, g, b, or a")
 	fs.Float64Var(&strength, "strength", 2.0, "slope `multiplier` before normalization (> 0)")
@@ -53,7 +53,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texheight2normal needs -in for the input heightmap")
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texheight2normal needs -out for the output file")
+			return clikit.Usagef("texheight2normal needs -o for the output file")
 		}
 
 		filterNorm := strings.ToLower(strings.TrimSpace(filter))

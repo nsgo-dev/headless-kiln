@@ -117,29 +117,29 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	switch preset {
 	case "saucer", "scout", "abductor", "tripod", "mothership":
 	default:
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: unsupported preset %q (want saucer, scout, abductor, tripod, or mothership)", opts.Preset)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: unsupported preset %q (want saucer, scout, abductor, tripod, or mothership)", opts.Preset)
 	}
 
 	if !mufoIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: radius must be finite and > 0, got %v", opts.Radius)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mufoIsFinite(opts.Height) || opts.Height <= 0 {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: height must be finite and > 0, got %v", opts.Height)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mufoIsFinite(opts.DomeRadius) || opts.DomeRadius <= 0 {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
 	}
 	if opts.LightsCount < mufoMinLights || opts.LightsCount > mufoMaxLights {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: lights-count must be in [%d, %d], got %d", mufoMinLights, mufoMaxLights, opts.LightsCount)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: lights-count must be in [%d, %d], got %d", mufoMinLights, mufoMaxLights, opts.LightsCount)
 	}
 	if !mufoIsFinite(opts.BeamHeight) || opts.BeamHeight < 0 {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: beam-height must be finite and >= 0, got %v", opts.BeamHeight)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: beam-height must be finite and >= 0, got %v", opts.BeamHeight)
 	}
 	if opts.LegCount < mufoMinLegs || opts.LegCount > mufoMaxLegs {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: leg-count must be in [%d, %d], got %d", mufoMinLegs, mufoMaxLegs, opts.LegCount)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: leg-count must be in [%d, %d], got %d", mufoMinLegs, mufoMaxLegs, opts.LegCount)
 	}
 	if opts.Segments < mufoMinSegments || opts.Segments > mufoMaxSegments {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: segments must be in [%d, %d], got %d", mufoMinSegments, mufoMaxSegments, opts.Segments)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: segments must be in [%d, %d], got %d", mufoMinSegments, mufoMaxSegments, opts.Segments)
 	}
 
 	rawHull := strings.TrimSpace(opts.HullColor)
@@ -148,7 +148,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	hullColor, err := mufoParseHexRGBLinear(rawHull)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: hull-color: %w", err)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: hull-color: %w", err)
 	}
 
 	rawDome := strings.TrimSpace(opts.DomeColor)
@@ -157,7 +157,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	domeColor, err := mufoParseHexRGBLinear(rawDome)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: dome-color: %w", err)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: dome-color: %w", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -166,7 +166,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	glowColor, err := mufoParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: glow-color: %w", err)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: glow-color: %w", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -175,7 +175,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	accentColor, err := mufoParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("meshufo: accent-color: %w", err)
+		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: accent-color: %w", err)
 	}
 
 	return mufoNormalizedOpts{
@@ -336,7 +336,7 @@ func BuildMeshUFO(opts MeshUFOOptions) (*scenemodel.Built, MeshUFOReport, error)
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ufo")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshUFOReport{}, fmt.Errorf("meshufo: build scene graph: %w", err)
+		return nil, MeshUFOReport{}, fmt.Errorf("gen mesh ufo: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -406,7 +406,7 @@ func BuildMeshUFO(opts MeshUFOOptions) (*scenemodel.Built, MeshUFOReport, error)
 // WriteMeshUFOGLB generates a procedural UFO / alien spacecraft GLB and writes it atomically to outPath.
 func WriteMeshUFOGLB(outPath string, opts MeshUFOOptions) (MeshUFOReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshUFOReport{}, errors.New("meshufo: output path is required")
+		return MeshUFOReport{}, errors.New("gen mesh ufo: output path is required")
 	}
 
 	built, rep, err := BuildMeshUFO(opts)
@@ -416,14 +416,14 @@ func WriteMeshUFOGLB(outPath string, opts MeshUFOOptions) (MeshUFOReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshUFOReport{}, fmt.Errorf("meshufo: export glb: %w", err)
+		return MeshUFOReport{}, fmt.Errorf("gen mesh ufo: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshUFOReport{}, fmt.Errorf("meshufo: mkdir: %w", err)
+		return MeshUFOReport{}, fmt.Errorf("gen mesh ufo: mkdir: %w", err)
 	}
 	if err := mufoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshUFOReport{}, fmt.Errorf("meshufo: write %s: %w", outPath, err)
+		return MeshUFOReport{}, fmt.Errorf("gen mesh ufo: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

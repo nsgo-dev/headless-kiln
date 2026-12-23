@@ -204,32 +204,32 @@ func moblNormalizeOptions(opts MeshObeliskOptions) (moblNormalizedOpts, error) {
 	switch preset {
 	case "egyptian", "runic", "scifi", "ruined", "pylon":
 	default:
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: unsupported preset %q (want egyptian, runic, scifi, ruined, or pylon)", opts.Preset)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: unsupported preset %q (want egyptian, runic, scifi, ruined, or pylon)", opts.Preset)
 	}
 
 	if !moblIsFinite(opts.Height) || opts.Height <= 0 {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: height must be finite and > 0, got %v", opts.Height)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !moblIsFinite(opts.BaseWidth) || opts.BaseWidth <= 0 {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: base-width must be finite and > 0, got %v", opts.BaseWidth)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: base-width must be finite and > 0, got %v", opts.BaseWidth)
 	}
 	if !moblIsFinite(opts.TopWidth) || opts.TopWidth <= 0 {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: top-width must be finite and > 0, got %v", opts.TopWidth)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: top-width must be finite and > 0, got %v", opts.TopWidth)
 	}
 	if opts.TopWidth > opts.BaseWidth {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: top-width (%v) must be <= base-width (%v)", opts.TopWidth, opts.BaseWidth)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: top-width (%v) must be <= base-width (%v)", opts.TopWidth, opts.BaseWidth)
 	}
 	if !moblIsFinite(opts.PedestalHeight) || opts.PedestalHeight < 0 || opts.PedestalHeight >= opts.Height*moblMaxPedestalFrac {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: pedestal-height must be in [0, %.2f), got %v", opts.Height*moblMaxPedestalFrac, opts.PedestalHeight)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: pedestal-height must be in [0, %.2f), got %v", opts.Height*moblMaxPedestalFrac, opts.PedestalHeight)
 	}
 	if !moblIsFinite(opts.PyramidionRatio) || opts.PyramidionRatio < moblMinPyramidionRatio || opts.PyramidionRatio > moblMaxPyramidionRatio {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: pyramidion-ratio must be in [%.2f, %.2f], got %v", moblMinPyramidionRatio, moblMaxPyramidionRatio, opts.PyramidionRatio)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: pyramidion-ratio must be in [%.2f, %.2f], got %v", moblMinPyramidionRatio, moblMaxPyramidionRatio, opts.PyramidionRatio)
 	}
 	if opts.RuneBands < 0 || opts.RuneBands > moblMaxRuneBands {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: rune-bands must be in [0, %d], got %d", moblMaxRuneBands, opts.RuneBands)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: rune-bands must be in [0, %d], got %d", moblMaxRuneBands, opts.RuneBands)
 	}
 	if !moblIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return moblNormalizedOpts{}, fmt.Errorf("meshobelisk: damage must be in [0, 1], got %v", opts.Damage)
+		return moblNormalizedOpts{}, fmt.Errorf("gen mesh obelisk: damage must be in [0, 1], got %v", opts.Damage)
 	}
 
 	pal := moblPresetPalette(preset)
@@ -241,7 +241,7 @@ func moblNormalizeOptions(opts MeshObeliskOptions) (moblNormalizedOpts, error) {
 		}
 		c, err := moblParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshobelisk: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh obelisk: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -391,7 +391,7 @@ func BuildMeshObelisk(opts MeshObeliskOptions) (*scenemodel.Built, MeshObeliskRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("obelisk")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshObeliskReport{}, fmt.Errorf("meshobelisk: build scene graph: %w", err)
+		return nil, MeshObeliskReport{}, fmt.Errorf("gen mesh obelisk: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -461,7 +461,7 @@ func BuildMeshObelisk(opts MeshObeliskOptions) (*scenemodel.Built, MeshObeliskRe
 // WriteMeshObeliskGLB generates a procedural obelisk/monolith/pylon landmark and writes it atomically to outPath.
 func WriteMeshObeliskGLB(outPath string, opts MeshObeliskOptions) (MeshObeliskReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshObeliskReport{}, errors.New("meshobelisk: output path is required")
+		return MeshObeliskReport{}, errors.New("gen mesh obelisk: output path is required")
 	}
 
 	built, rep, err := BuildMeshObelisk(opts)
@@ -471,14 +471,14 @@ func WriteMeshObeliskGLB(outPath string, opts MeshObeliskOptions) (MeshObeliskRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshObeliskReport{}, fmt.Errorf("meshobelisk: export glb: %w", err)
+		return MeshObeliskReport{}, fmt.Errorf("gen mesh obelisk: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshObeliskReport{}, fmt.Errorf("meshobelisk: mkdir: %w", err)
+		return MeshObeliskReport{}, fmt.Errorf("gen mesh obelisk: mkdir: %w", err)
 	}
 	if err := moblWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshObeliskReport{}, fmt.Errorf("meshobelisk: write %s: %w", outPath, err)
+		return MeshObeliskReport{}, fmt.Errorf("gen mesh obelisk: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

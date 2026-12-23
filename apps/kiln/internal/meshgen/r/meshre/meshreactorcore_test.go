@@ -35,7 +35,7 @@ func TestMeshReactorCoreStylesAndValidity(t *testing.T) {
 				"-material", "titanium",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -144,7 +144,7 @@ func TestMeshReactorCoreDeterminismAndVariations(t *testing.T) {
 			"-pipes", "6",
 			"-material", "copper",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("tokamak run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -227,17 +227,17 @@ func TestMeshReactorCoreUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "reactorcore"},
-		{"gen", "mesh", "reactorcore", "extra.glb", "-out", out},
-		{"gen", "mesh", "reactorcore", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "reactorcore", "-material", "wood", "-out", out},
-		{"gen", "mesh", "reactorcore", "-diameter", "1.0", "-out", out},
-		{"gen", "mesh", "reactorcore", "-diameter", "30.0", "-out", out},
-		{"gen", "mesh", "reactorcore", "-height", "1.5", "-out", out},
-		{"gen", "mesh", "reactorcore", "-height", "50.0", "-out", out},
-		{"gen", "mesh", "reactorcore", "-coils", "1", "-out", out},
-		{"gen", "mesh", "reactorcore", "-coils", "20", "-out", out},
-		{"gen", "mesh", "reactorcore", "-pipes", "1", "-out", out},
-		{"gen", "mesh", "reactorcore", "-pipes", "16", "-out", out},
+		{"gen", "mesh", "reactorcore", "extra.glb", "-o", out},
+		{"gen", "mesh", "reactorcore", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "reactorcore", "-material", "wood", "-o", out},
+		{"gen", "mesh", "reactorcore", "-diameter", "1.0", "-o", out},
+		{"gen", "mesh", "reactorcore", "-diameter", "30.0", "-o", out},
+		{"gen", "mesh", "reactorcore", "-height", "1.5", "-o", out},
+		{"gen", "mesh", "reactorcore", "-height", "50.0", "-o", out},
+		{"gen", "mesh", "reactorcore", "-coils", "1", "-o", out},
+		{"gen", "mesh", "reactorcore", "-coils", "20", "-o", out},
+		{"gen", "mesh", "reactorcore", "-pipes", "1", "-o", out},
+		{"gen", "mesh", "reactorcore", "-pipes", "16", "-o", out},
 	}
 
 	for _, args := range cases {

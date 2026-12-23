@@ -36,7 +36,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradio cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh radio cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mradResult
@@ -75,7 +75,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 		"-dial-glow", "0",
 		"-o", outBoombox,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradio boombox exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh radio boombox exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBoombox) || !strings.Contains(stdout.String(), "preset=boombox") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

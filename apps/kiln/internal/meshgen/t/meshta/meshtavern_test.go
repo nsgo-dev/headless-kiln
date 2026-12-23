@@ -37,7 +37,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtavern medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tavern medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtvnResult
@@ -76,7 +76,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 			"-chimney=false",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtavern %s exit %d, stderr=%s", preset, code, stderr.String())
+			t.Fatalf("gen mesh tavern %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset="+preset) {
 			t.Fatalf("unexpected plain stdout for %s: %q", preset, stdout.String())

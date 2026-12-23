@@ -63,7 +63,7 @@ func ParseTexCloudsMode(raw string) (TexCloudsMode, error) {
 	case TexCloudsCumulus, TexCloudsCirrus, TexCloudsSmoke, TexCloudsNebula:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texclouds mode %q (want %s)", raw, strings.Join(ListTexCloudsModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex clouds mode %q (want %s)", raw, strings.Join(ListTexCloudsModes(), ", "))
 	}
 }
 

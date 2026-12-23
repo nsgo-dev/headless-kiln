@@ -107,11 +107,11 @@ func marbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh airboat needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -173,32 +173,32 @@ func marbtNormalizeOptions(opts marbtOptions) (marbtOptions, error) {
 		style = marbtDefaultStyle
 	}
 	if !marbtValidStyle(style) {
-		return marbtOptions{}, fmt.Errorf("meshairboat: unsupported style %q", opts.Style)
+		return marbtOptions{}, fmt.Errorf("gen mesh airboat: unsupported style %q", opts.Style)
 	}
 	w := opts.Width
 	if w == 0 {
 		w = marbtDefaultWidth
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < marbtMinWidth || w > marbtMaxWidth {
-		return marbtOptions{}, fmt.Errorf("meshairboat: width must be in [%.1f, %.1f], got %v", marbtMinWidth, marbtMaxWidth, w)
+		return marbtOptions{}, fmt.Errorf("gen mesh airboat: width must be in [%.1f, %.1f], got %v", marbtMinWidth, marbtMaxWidth, w)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = marbtDefaultDepth
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < marbtMinDepth || d > marbtMaxDepth {
-		return marbtOptions{}, fmt.Errorf("meshairboat: depth must be in [%.1f, %.1f], got %v", marbtMinDepth, marbtMaxDepth, d)
+		return marbtOptions{}, fmt.Errorf("gen mesh airboat: depth must be in [%.1f, %.1f], got %v", marbtMinDepth, marbtMaxDepth, d)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = marbtDefaultHeight
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < marbtMinHeight || h > marbtMaxHeight {
-		return marbtOptions{}, fmt.Errorf("meshairboat: height must be in [%.1f, %.1f], got %v", marbtMinHeight, marbtMaxHeight, h)
+		return marbtOptions{}, fmt.Errorf("gen mesh airboat: height must be in [%.1f, %.1f], got %v", marbtMinHeight, marbtMaxHeight, h)
 	}
 	r := opts.Rudders
 	if math.IsNaN(r) || math.IsInf(r, 0) || r < marbtMinRudders || r > marbtMaxRudders {
-		return marbtOptions{}, fmt.Errorf("meshairboat: rudders must be in [%.1f, %.1f], got %v", marbtMinRudders, marbtMaxRudders, r)
+		return marbtOptions{}, fmt.Errorf("gen mesh airboat: rudders must be in [%.1f, %.1f], got %v", marbtMinRudders, marbtMaxRudders, r)
 	}
 	return marbtOptions{
 		Style:   style,
@@ -502,7 +502,7 @@ func marbtBuildScene(opts marbtOptions) (*scenemodel.Built, marbtReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("airboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, marbtReport{}, fmt.Errorf("meshairboat: build scene graph: %w", err)
+		return nil, marbtReport{}, fmt.Errorf("gen mesh airboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -571,7 +571,7 @@ func marbtBuildScene(opts marbtOptions) (*scenemodel.Built, marbtReport, error) 
 
 func marbtWriteGLB(outPath string, opts marbtOptions) (marbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marbtReport{}, errors.New("meshairboat: output path is required")
+		return marbtReport{}, errors.New("gen mesh airboat: output path is required")
 	}
 
 	built, rep, err := marbtBuildScene(opts)
@@ -581,14 +581,14 @@ func marbtWriteGLB(outPath string, opts marbtOptions) (marbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marbtReport{}, fmt.Errorf("meshairboat: export glb: %w", err)
+		return marbtReport{}, fmt.Errorf("gen mesh airboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marbtReport{}, fmt.Errorf("meshairboat: mkdir: %w", err)
+		return marbtReport{}, fmt.Errorf("gen mesh airboat: mkdir: %w", err)
 	}
 	if err := marbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marbtReport{}, fmt.Errorf("meshairboat: write %s: %w", outPath, err)
+		return marbtReport{}, fmt.Errorf("gen mesh airboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

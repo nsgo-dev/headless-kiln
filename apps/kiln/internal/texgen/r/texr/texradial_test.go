@@ -29,7 +29,7 @@ func TestTexRadialCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texradial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex radial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tradResult
@@ -69,7 +69,7 @@ func TestTexRadialCLIOperations(t *testing.T) {
 		"-alpha=false",
 		"-o", addOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texradial text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex radial text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), addOut) || !strings.Contains(stdout.String(), "shape=ring") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

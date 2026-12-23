@@ -65,7 +65,7 @@ func ParseTexRuneStyle(raw string) (TexRuneStyle, error) {
 		TexRuneStyleAlchemy:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texrune style %q (want %s)", raw, strings.Join(ListTexRuneStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex rune style %q (want %s)", raw, strings.Join(ListTexRuneStyles(), ", "))
 	}
 }
 

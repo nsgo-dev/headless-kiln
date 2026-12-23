@@ -160,7 +160,7 @@ func TestMeshForkliftPropDeterminism(t *testing.T) {
 			"-lift", "0.55",
 			"-lit=true",
 			"-seed", "1337",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -203,9 +203,9 @@ func TestMeshForkliftPropCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "9",
 		"-json",
-		"-out", outWarehouse,
+		"-o", outWarehouse,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforkliftprop warehouse exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh forkliftprop warehouse exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mflkpResult
@@ -243,9 +243,9 @@ func TestMeshForkliftPropCLIOperations(t *testing.T) {
 			"-style", style,
 			"-lift", "0.75",
 			"-lit=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshforkliftprop %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh forkliftprop %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+style) ||
@@ -264,13 +264,13 @@ func TestMeshForkliftPropCLIOperations(t *testing.T) {
 	// Validation error cases.
 	badCases := [][]string{
 		{"gen", "mesh", "forkliftprop"},
-		{"gen", "mesh", "forkliftprop", "-out", filepath.Join(dir, "bad.glb"), "extra"},
-		{"gen", "mesh", "forkliftprop", "-style", "unknown", "-out", filepath.Join(dir, "bad.glb")},
-		{"gen", "mesh", "forkliftprop", "-material", "neon-pink", "-out", filepath.Join(dir, "bad.glb")},
-		{"gen", "mesh", "forkliftprop", "-lift", "1.5", "-out", filepath.Join(dir, "bad.glb")},
-		{"gen", "mesh", "forkliftprop", "-width", "0.2", "-out", filepath.Join(dir, "bad.glb")},
-		{"gen", "mesh", "forkliftprop", "-length", "99", "-out", filepath.Join(dir, "bad.glb")},
-		{"gen", "mesh", "forkliftprop", "-height", "0.5", "-out", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "forkliftprop", "-style", "unknown", "-o", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-material", "neon-pink", "-o", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-lift", "1.5", "-o", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-width", "0.2", "-o", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-length", "99", "-o", filepath.Join(dir, "bad.glb")},
+		{"gen", "mesh", "forkliftprop", "-height", "0.5", "-o", filepath.Join(dir, "bad.glb")},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

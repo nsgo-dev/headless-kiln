@@ -71,7 +71,7 @@ func ParseTexHologramStyle(raw string) (TexHologramStyle, error) {
 	case TexHologramScanline, TexHologramShield, TexHologramHUD, TexHologramMatrix, TexHologramWiregrid:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texhologram style %q (want %s)", raw, strings.Join(ListTexHologramStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex hologram style %q (want %s)", raw, strings.Join(ListTexHologramStyles(), ", "))
 	}
 }
 
@@ -91,7 +91,7 @@ func ParseTexHologramMode(raw string) (TexHologramMode, error) {
 	case TexHologramRGBA, TexHologramEmissive, TexHologramAlpha:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texhologram mode %q (want %s)", raw, strings.Join(ListTexHologramModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex hologram mode %q (want %s)", raw, strings.Join(ListTexHologramModes(), ", "))
 	}
 }
 

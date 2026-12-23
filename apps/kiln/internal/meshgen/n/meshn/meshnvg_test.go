@@ -36,9 +36,9 @@ func TestMeshNVGAllPresetsAndMeshValidity(t *testing.T) {
 			"-glow=true",
 			"-seed", "42",
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshnvg %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+			t.Fatalf("gen mesh nvg %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 		}
 
 		var doc mnvgResult
@@ -124,7 +124,7 @@ func TestMeshNVGFlagsGlowFlippedColorsScale(t *testing.T) {
 			"-preset", "quad",
 			"-color", col,
 			"-scale", "2.0",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s exit %d, stderr=%s", col, code, stderr.String())
 		}
@@ -197,7 +197,7 @@ func TestMeshNVGDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	args := func(out string) []string {
-		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-glow=true", "-flipped=false", "-seed", "99", "-out", out}
+		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-glow=true", "-flipped=false", "-seed", "99", "-o", out}
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run(args(outA), nil, &stdout, &stderr); code != ExitOK {
@@ -228,12 +228,12 @@ func TestMeshNVGUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "nvg"},
-		{"gen", "mesh", "nvg", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "nvg", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "nvg", "-color", "neonpink", "-out", outPath},
-		{"gen", "mesh", "nvg", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "nvg", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "nvg", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "nvg", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "nvg", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "nvg", "-color", "neonpink", "-o", outPath},
+		{"gen", "mesh", "nvg", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "nvg", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "nvg", "-scale", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

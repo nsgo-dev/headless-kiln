@@ -84,7 +84,7 @@ func mbnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbnqDefaultPreset, "banquet `preset`: royal, viking, tavern, gothic, outdoor, or round")
 	fs.Float64Var(&scale, "scale", mbnqDefaultScale, "uniform `scale` factor (> 0, <= 10)")
 	fs.IntVar(&seats, "seats", mbnqDefaultSeats, "number of place settings (4..12)")
@@ -97,11 +97,11 @@ func mbnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbanquet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh banquet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbanquet needs -out <output.glb>")
+			return clikit.Usagef("gen mesh banquet needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -331,16 +331,16 @@ type mbnqBuckets struct {
 
 func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 	if !mbnqValidPreset(opts.Preset) {
-		return nil, mbnqReport{}, fmt.Errorf("meshbanquet: unknown preset %q", opts.Preset)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: unknown preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 || opts.Scale > mbnqMaxScale {
-		return nil, mbnqReport{}, fmt.Errorf("meshbanquet: invalid scale %v", opts.Scale)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: invalid scale %v", opts.Scale)
 	}
 	if opts.Seats < mbnqMinSeats || opts.Seats > mbnqMaxSeats {
-		return nil, mbnqReport{}, fmt.Errorf("meshbanquet: seats must be in [%d, %d], got %d", mbnqMinSeats, mbnqMaxSeats, opts.Seats)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: seats must be in [%d, %d], got %d", mbnqMinSeats, mbnqMaxSeats, opts.Seats)
 	}
 	if opts.Finish != "" && !mbnqValidFinish(opts.Finish) {
-		return nil, mbnqReport{}, fmt.Errorf("meshbanquet: unknown finish %q", opts.Finish)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: unknown finish %q", opts.Finish)
 	}
 
 	resolvedFinish := mbnqResolveFinish(opts.Preset, opts.Finish)
@@ -503,7 +503,7 @@ func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("banquet")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbnqReport{}, fmt.Errorf("meshbanquet: build scene graph: %w", err)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -574,7 +574,7 @@ func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 
 func mbnqWriteGLB(outPath string, opts mbnqOptions) (mbnqReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbnqReport{}, errors.New("meshbanquet: output path is required")
+		return mbnqReport{}, errors.New("gen mesh banquet: output path is required")
 	}
 
 	built, rep, err := mbnqBuild(opts)
@@ -584,14 +584,14 @@ func mbnqWriteGLB(outPath string, opts mbnqOptions) (mbnqReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbnqReport{}, fmt.Errorf("meshbanquet: export glb: %w", err)
+		return mbnqReport{}, fmt.Errorf("gen mesh banquet: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbnqReport{}, fmt.Errorf("meshbanquet: mkdir: %w", err)
+		return mbnqReport{}, fmt.Errorf("gen mesh banquet: mkdir: %w", err)
 	}
 	if err := mbnqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbnqReport{}, fmt.Errorf("meshbanquet: write %s: %w", outPath, err)
+		return mbnqReport{}, fmt.Errorf("gen mesh banquet: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -152,11 +152,11 @@ func mgrdParseColor(s string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshgrid: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh grid: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshgrid: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh grid: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -170,45 +170,45 @@ func mgrdParseColor(s string) ([3]float32, error) {
 
 func mgrdNormalizeOptions(opts MeshGridOptions) (mgrdNormalizedOpts, error) {
 	if !mgrdIsFinite(opts.Width) || opts.Width <= 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: width must be finite and > 0, got %v", opts.Width)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mgrdIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: depth must be finite and > 0, got %v", opts.Depth)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if opts.SegsX < mgrdMinSegs || opts.SegsX > mgrdMaxSegs {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: segs-x must be in [%d, %d], got %d", mgrdMinSegs, mgrdMaxSegs, opts.SegsX)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: segs-x must be in [%d, %d], got %d", mgrdMinSegs, mgrdMaxSegs, opts.SegsX)
 	}
 	if opts.SegsZ < mgrdMinSegs || opts.SegsZ > mgrdMaxSegs {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: segs-z must be in [%d, %d], got %d", mgrdMinSegs, mgrdMaxSegs, opts.SegsZ)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: segs-z must be in [%d, %d], got %d", mgrdMinSegs, mgrdMaxSegs, opts.SegsZ)
 	}
 	if !mgrdIsFinite(opts.HeightScale) || opts.HeightScale < 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: height-scale must be finite and >= 0, got %v", opts.HeightScale)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: height-scale must be finite and >= 0, got %v", opts.HeightScale)
 	}
 	if !mgrdIsFinite(opts.BaseY) {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: base-y must be finite, got %v", opts.BaseY)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: base-y must be finite, got %v", opts.BaseY)
 	}
 	if !mgrdIsFinite(opts.UVTileU) || opts.UVTileU <= 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: uv-tile-u must be finite and > 0, got %v", opts.UVTileU)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: uv-tile-u must be finite and > 0, got %v", opts.UVTileU)
 	}
 	if !mgrdIsFinite(opts.UVTileV) || opts.UVTileV <= 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: uv-tile-v must be finite and > 0, got %v", opts.UVTileV)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: uv-tile-v must be finite and > 0, got %v", opts.UVTileV)
 	}
 	if !mgrdIsFinite(opts.SkirtDepth) || opts.SkirtDepth < 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: skirt must be finite and >= 0, got %v", opts.SkirtDepth)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: skirt must be finite and >= 0, got %v", opts.SkirtDepth)
 	}
 	if !mgrdIsFinite(opts.SolidBase) || opts.SolidBase < 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: solid-base must be finite and >= 0, got %v", opts.SolidBase)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: solid-base must be finite and >= 0, got %v", opts.SolidBase)
 	}
 	if opts.SkirtDepth > 0 && opts.SolidBase > 0 {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: skirt and solid-base are mutually exclusive")
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: skirt and solid-base are mutually exclusive")
 	}
 	if opts.Smooth < 0 || opts.Smooth > mgrdMaxSmooth {
-		return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: smooth must be in [0, %d], got %d", mgrdMaxSmooth, opts.Smooth)
+		return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: smooth must be in [0, %d], got %d", mgrdMaxSmooth, opts.Smooth)
 	}
 	roughness := float32(mgrdDefaultRoughness)
 	if opts.RoughnessSet {
 		if !mgrdIsFinite(opts.Roughness) || opts.Roughness < 0 || opts.Roughness > 1 {
-			return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: roughness must be in [0, 1], got %v", opts.Roughness)
+			return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: roughness must be in [0, 1], got %v", opts.Roughness)
 		}
 		roughness = float32(opts.Roughness)
 	}
@@ -219,7 +219,7 @@ func mgrdNormalizeOptions(opts MeshGridOptions) (mgrdNormalizedOpts, error) {
 			return mgrdNormalizedOpts{}, err
 		}
 		if b := img.Bounds(); b.Dx() <= 0 || b.Dy() <= 0 {
-			return mgrdNormalizedOpts{}, fmt.Errorf("meshgrid: albedo %s has empty dimensions %dx%d", albedoPath, b.Dx(), b.Dy())
+			return mgrdNormalizedOpts{}, fmt.Errorf("gen mesh grid: albedo %s has empty dimensions %dx%d", albedoPath, b.Dx(), b.Dy())
 		}
 		albedo, albedoName = img, filepath.Base(albedoPath)
 	}
@@ -269,13 +269,13 @@ func mgrdLoadHeightmap(path string) ([]float64, int, int, error) {
 func mgrdLoadImage(path, role string) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("meshgrid: open %s %s: %w", role, path, err)
+		return nil, fmt.Errorf("gen mesh grid: open %s %s: %w", role, path, err)
 	}
 	defer f.Close()
 
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return nil, fmt.Errorf("meshgrid: decode %s %s: %w", role, path, err)
+		return nil, fmt.Errorf("gen mesh grid: decode %s %s: %w", role, path, err)
 	}
 	return img, nil
 }
@@ -304,7 +304,7 @@ func mgrdHeightGrid(img image.Image, name string) ([]float64, int, int, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return nil, 0, 0, fmt.Errorf("meshgrid: heightmap %s has empty dimensions %dx%d", name, w, h)
+		return nil, 0, 0, fmt.Errorf("gen mesh grid: heightmap %s has empty dimensions %dx%d", name, w, h)
 	}
 
 	grid := make([]float64, w*h)
@@ -709,7 +709,7 @@ func BuildMeshGrid(opts MeshGridOptions) (*scenemodel.Built, MeshGridReport, err
 func WriteMeshGridGLB(outPath string, opts MeshGridOptions) (MeshGridReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshGridReport{}, fmt.Errorf("meshgrid: output path is empty")
+		return MeshGridReport{}, fmt.Errorf("gen mesh grid: output path is empty")
 	}
 	built, report, err := BuildMeshGrid(opts)
 	if err != nil {
@@ -717,7 +717,7 @@ func WriteMeshGridGLB(outPath string, opts MeshGridOptions) (MeshGridReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGridReport{}, fmt.Errorf("meshgrid: export GLB: %w", err)
+		return MeshGridReport{}, fmt.Errorf("gen mesh grid: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshGridReport{}, err

@@ -30,7 +30,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDish,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradar dish exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh radar dish exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrdrResult
@@ -66,7 +66,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 		"-yaw", "-30",
 		"-o", outMilitary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradar military exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh radar military exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMilitary) ||
 		!strings.Contains(stdout.String(), "style=military") ||
@@ -92,7 +92,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshradar %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh radar %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		var r mrdrResult
 		if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {

@@ -213,23 +213,23 @@ func mtntValidateOptions(o *MeshTentOptions) (mtntColors, error) {
 	switch o.Style {
 	case "aframe", "pavilion", "yurt", "stall", "tarp":
 	default:
-		return mtntColors{}, fmt.Errorf("meshtent: unsupported style %q (want one of: %s)",
+		return mtntColors{}, fmt.Errorf("gen mesh tent: unsupported style %q (want one of: %s)",
 			o.Style, strings.Join(MeshTentStyles(), ", "))
 	}
 	if !mtntIsFinite(o.Width) || o.Width <= 0 {
-		return mtntColors{}, fmt.Errorf("meshtent: width must be finite and > 0, got %v", o.Width)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: width must be finite and > 0, got %v", o.Width)
 	}
 	if !mtntIsFinite(o.Depth) || o.Depth <= 0 {
-		return mtntColors{}, fmt.Errorf("meshtent: depth must be finite and > 0, got %v", o.Depth)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: depth must be finite and > 0, got %v", o.Depth)
 	}
 	if !mtntIsFinite(o.Height) || o.Height <= 0 {
-		return mtntColors{}, fmt.Errorf("meshtent: height must be finite and > 0, got %v", o.Height)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: height must be finite and > 0, got %v", o.Height)
 	}
 	if !mtntIsFinite(o.Sag) || o.Sag < 0 || o.Sag > mtntMaxSag {
-		return mtntColors{}, fmt.Errorf("meshtent: sag must be finite and in [0, %.1f], got %v", mtntMaxSag, o.Sag)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: sag must be finite and in [0, %.1f], got %v", mtntMaxSag, o.Sag)
 	}
 	if o.Segments < mtntMinSegments || o.Segments > mtntMaxSegments {
-		return mtntColors{}, fmt.Errorf("meshtent: segments must be in [%d, %d], got %d",
+		return mtntColors{}, fmt.Errorf("gen mesh tent: segments must be in [%d, %d], got %d",
 			mtntMinSegments, mtntMaxSegments, o.Segments)
 	}
 
@@ -248,15 +248,15 @@ func mtntValidateOptions(o *MeshTentOptions) (mtntColors, error) {
 
 	fabricRGB, err := mtntParseHexColor(o.FabricColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("meshtent: fabric-color: %w", err)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: fabric-color: %w", err)
 	}
 	woodRGB, err := mtntParseHexColor(o.WoodColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("meshtent: wood-color: %w", err)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: wood-color: %w", err)
 	}
 	stripeRGB, err := mtntParseHexColor(o.StripeColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("meshtent: stripe-color: %w", err)
+		return mtntColors{}, fmt.Errorf("gen mesh tent: stripe-color: %w", err)
 	}
 	ropeRGB, _ := mtntParseHexColor(mtntDefaultRopeColor)
 	metalRGB, _ := mtntParseHexColor(mtntDefaultMetalColor)
@@ -320,11 +320,11 @@ func BuildMeshTentBuilt(opts MeshTentOptions) (*scenemodel.Built, MeshTentReport
 func BuildMeshTentFile(outPath string, opts MeshTentOptions) (MeshTentReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshTentReport{}, errors.New("meshtent: output path is required")
+		return MeshTentReport{}, errors.New("gen mesh tent: output path is required")
 	}
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".glb" && ext != ".json" {
-		return MeshTentReport{}, fmt.Errorf("meshtent: output path must end in .glb or .json, got %q", outPath)
+		return MeshTentReport{}, fmt.Errorf("gen mesh tent: output path must end in .glb or .json, got %q", outPath)
 	}
 
 	built, rep, err := BuildMeshTentBuilt(opts)
@@ -336,24 +336,24 @@ func BuildMeshTentFile(outPath string, opts MeshTentOptions) (MeshTentReport, er
 	if ext == ".glb" {
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return MeshTentReport{}, fmt.Errorf("meshtent: export GLB: %w", err)
+			return MeshTentReport{}, fmt.Errorf("gen mesh tent: export GLB: %w", err)
 		}
 		data = glbBytes
 		rep.Format = "glb"
 	} else {
 		jsonBytes, err := mtntMarshalSceneJSON(built, rep)
 		if err != nil {
-			return MeshTentReport{}, fmt.Errorf("meshtent: encode JSON scene: %w", err)
+			return MeshTentReport{}, fmt.Errorf("gen mesh tent: encode JSON scene: %w", err)
 		}
 		data = jsonBytes
 		rep.Format = "json"
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTentReport{}, fmt.Errorf("meshtent: create output directory: %w", err)
+		return MeshTentReport{}, fmt.Errorf("gen mesh tent: create output directory: %w", err)
 	}
 	if err := mtntWriteFileAtomic(outPath, data); err != nil {
-		return MeshTentReport{}, fmt.Errorf("meshtent: write %s: %w", outPath, err)
+		return MeshTentReport{}, fmt.Errorf("gen mesh tent: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(data)
@@ -1220,7 +1220,7 @@ func mtntAssembleBuilt(b *mtntBuilder, style string, colors mtntColors) (*scenem
 	objName := "tent_" + style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, nil, 0, 0, MeshTentBounds{}, fmt.Errorf("meshtent: build scene graph: %w", err)
+		return nil, nil, 0, 0, MeshTentBounds{}, fmt.Errorf("gen mesh tent: build scene graph: %w", err)
 	}
 
 	var (
@@ -1277,7 +1277,7 @@ func mtntAssembleBuilt(b *mtntBuilder, style string, colors mtntColors) (*scenem
 	}
 
 	if len(parts) == 0 {
-		return nil, nil, 0, 0, MeshTentBounds{}, errors.New("meshtent: generated empty mesh")
+		return nil, nil, 0, 0, MeshTentBounds{}, errors.New("gen mesh tent: generated empty mesh")
 	}
 
 	bounds := MeshTentBounds{

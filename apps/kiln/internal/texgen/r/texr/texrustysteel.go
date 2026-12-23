@@ -145,7 +145,7 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", string(trstsStyleHull), "corroded steel surface `style` ("+strings.Join(trstsStyles, ", ")+")")
 	fs.IntVar(&size, "size", trstsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trstsMinSize, trstsMaxSize))
 	fs.IntVar(&repeat, "repeat", trstsDefaultRepeat, fmt.Sprintf("integer periodic plate/pattern `repeat` count per tile (%d..%d)", trstsMinRepeat, trstsMaxRepeat))
@@ -156,11 +156,11 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texrustysteel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rustysteel takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texrustysteel requires -out <prefix>")
+			return clikit.Usagef("gen tex rustysteel requires -o <prefix>")
 		}
 
 		style, err := trstsParseStyle(styleStr)

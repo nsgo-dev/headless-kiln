@@ -36,7 +36,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarousel victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh carousel victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrsCarResult
@@ -73,7 +73,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcarousel steampunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh carousel steampunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSteampunk) || !strings.Contains(stdout.String(), "preset=steampunk") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

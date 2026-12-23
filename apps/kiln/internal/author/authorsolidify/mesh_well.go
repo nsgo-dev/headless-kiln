@@ -135,17 +135,17 @@ func mwelNormalizeOptions(opts MeshWellOptions) (mwelNormalizedOpts, error) {
 	switch style {
 	case "village", "stone", "oriental", "desert", "ruined":
 	default:
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: style must be village, stone, oriental, desert, or ruined, got %q", opts.Style)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: style must be village, stone, oriental, desert, or ruined, got %q", opts.Style)
 	}
 
 	if !mwelIsFinite(opts.Radius) || opts.Radius < mwelMinRadius || opts.Radius > mwelMaxRadius {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: radius must be finite and in [%v, %v], got %v", mwelMinRadius, mwelMaxRadius, opts.Radius)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: radius must be finite and in [%v, %v], got %v", mwelMinRadius, mwelMaxRadius, opts.Radius)
 	}
 	if !mwelIsFinite(opts.WallHeight) || opts.WallHeight < mwelMinWallHeight || opts.WallHeight > mwelMaxWallHeight {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: wall-height must be finite and in [%v, %v], got %v", mwelMinWallHeight, mwelMaxWallHeight, opts.WallHeight)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: wall-height must be finite and in [%v, %v], got %v", mwelMinWallHeight, mwelMaxWallHeight, opts.WallHeight)
 	}
 	if opts.Segments < mwelMinSegments || opts.Segments > mwelMaxSegments {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: segments must be in [%d, %d], got %d", mwelMinSegments, mwelMaxSegments, opts.Segments)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: segments must be in [%d, %d], got %d", mwelMinSegments, mwelMaxSegments, opts.Segments)
 	}
 
 	roof := MeshWellStyleDefaultRoof(style)
@@ -169,15 +169,15 @@ func mwelNormalizeOptions(opts MeshWellOptions) (mwelNormalizedOpts, error) {
 
 	stoneCol, err := mwelParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: stone-color: %w", err)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: stone-color: %w", err)
 	}
 	woodCol, err := mwelParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: wood-color: %w", err)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: wood-color: %w", err)
 	}
 	roofCol, err := mwelParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("meshwell: roof-color: %w", err)
+		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: roof-color: %w", err)
 	}
 
 	return mwelNormalizedOpts{
@@ -223,7 +223,7 @@ func BuildMeshWell(opts MeshWellOptions) (*scenemodel.Built, MeshWellReport, err
 // WriteMeshWellGLB generates a procedural well prop and writes it atomically to outPath.
 func WriteMeshWellGLB(outPath string, opts MeshWellOptions) (MeshWellReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWellReport{}, errors.New("meshwell: output path is required")
+		return MeshWellReport{}, errors.New("gen mesh well: output path is required")
 	}
 
 	built, rep, err := BuildMeshWell(opts)
@@ -233,14 +233,14 @@ func WriteMeshWellGLB(outPath string, opts MeshWellOptions) (MeshWellReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWellReport{}, fmt.Errorf("meshwell: export glb: %w", err)
+		return MeshWellReport{}, fmt.Errorf("gen mesh well: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWellReport{}, fmt.Errorf("meshwell: mkdir: %w", err)
+		return MeshWellReport{}, fmt.Errorf("gen mesh well: mkdir: %w", err)
 	}
 	if err := mwelWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWellReport{}, fmt.Errorf("meshwell: write %s: %w", outPath, err)
+		return MeshWellReport{}, fmt.Errorf("gen mesh well: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -347,7 +347,7 @@ func (b *mwelBuilder) Finalize(cfg mwelNormalizedOpts) (*scenemodel.Built, MeshW
 		}
 	}
 	if !hasVerts {
-		return nil, MeshWellReport{}, errors.New("meshwell: generated empty geometry")
+		return nil, MeshWellReport{}, errors.New("gen mesh well: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -411,7 +411,7 @@ func (b *mwelBuilder) Finalize(cfg mwelNormalizedOpts) (*scenemodel.Built, MeshW
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("well")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWellReport{}, fmt.Errorf("meshwell: build scene graph: %w", err)
+		return nil, MeshWellReport{}, fmt.Errorf("gen mesh well: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

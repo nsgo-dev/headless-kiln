@@ -38,7 +38,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCrawler,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshexcavator crawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh excavator crawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mexcResult
@@ -75,7 +75,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 		"-preset", "wheeled",
 		"-o", outWheeled,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshexcavator wheeled exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh excavator wheeled exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWheeled) || !strings.Contains(stdout.String(), "preset=wheeled") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

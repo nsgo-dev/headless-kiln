@@ -73,7 +73,7 @@ func ParseTexCheckerStyle(raw string) (TexCheckerStyle, error) {
 	case TexCheckerClassic, TexCheckerDiamond, TexCheckerOctagonal, TexCheckerNested:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texchecker style %q (want %s)", raw, strings.Join(ListTexCheckerStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex checker style %q (want %s)", raw, strings.Join(ListTexCheckerStyles(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexCheckerMode(raw string) (TexCheckerMode, error) {
 	case TexCheckerColor, TexCheckerMask, TexCheckerHeight:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texchecker mode %q (want %s)", raw, strings.Join(ListTexCheckerModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex checker mode %q (want %s)", raw, strings.Join(ListTexCheckerModes(), ", "))
 	}
 }
 

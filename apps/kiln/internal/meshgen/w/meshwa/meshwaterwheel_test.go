@@ -31,7 +31,7 @@ func TestMeshWaterwheelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOvershot,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwaterwheel overshot exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh waterwheel overshot exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwwlResult
@@ -66,7 +66,7 @@ func TestMeshWaterwheelCLIOperations(t *testing.T) {
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshwaterwheel %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh waterwheel %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) ||
 			!strings.Contains(stdout.String(), "style="+st) ||

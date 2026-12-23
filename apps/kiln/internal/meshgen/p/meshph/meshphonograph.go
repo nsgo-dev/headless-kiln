@@ -97,11 +97,11 @@ func mphgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshphonograph takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh phonograph takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshphonograph needs -o <output.glb>")
+			return clikit.Usagef("gen mesh phonograph needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1475,7 +1475,7 @@ func mphgBuildVictrola(m *mphgMaterials, opts mphgOptions, rng *mphgPRNG) {
 
 func mphgBuild(opts mphgOptions) (*scenemodel.Built, mphgReport, error) {
 	if !mphgValidStyle(opts.Style) {
-		return nil, mphgReport{}, fmt.Errorf("meshphonograph: invalid style %q", opts.Style)
+		return nil, mphgReport{}, fmt.Errorf("gen mesh phonograph: invalid style %q", opts.Style)
 	}
 
 	rng := mphgNewPRNG(opts.Seed)
@@ -1651,7 +1651,7 @@ func mphgBuild(opts mphgOptions) (*scenemodel.Built, mphgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("phonograph")
 	if err := root.AddChild(node); err != nil {
-		return nil, mphgReport{}, fmt.Errorf("meshphonograph: build scene graph: %w", err)
+		return nil, mphgReport{}, fmt.Errorf("gen mesh phonograph: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1721,7 +1721,7 @@ func mphgComputeBounds(subs []*mphgSubmesh) ([3]float64, [3]float64) {
 
 func mphgWriteGLB(outPath string, opts mphgOptions) (mphgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mphgReport{}, errors.New("meshphonograph: output path is required")
+		return mphgReport{}, errors.New("gen mesh phonograph: output path is required")
 	}
 
 	built, rep, err := mphgBuild(opts)
@@ -1731,14 +1731,14 @@ func mphgWriteGLB(outPath string, opts mphgOptions) (mphgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mphgReport{}, fmt.Errorf("meshphonograph: export glb: %w", err)
+		return mphgReport{}, fmt.Errorf("gen mesh phonograph: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mphgReport{}, fmt.Errorf("meshphonograph: mkdir: %w", err)
+		return mphgReport{}, fmt.Errorf("gen mesh phonograph: mkdir: %w", err)
 	}
 	if err := mphgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mphgReport{}, fmt.Errorf("meshphonograph: write %s: %w", outPath, err)
+		return mphgReport{}, fmt.Errorf("gen mesh phonograph: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

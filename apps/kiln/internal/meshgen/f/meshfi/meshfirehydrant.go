@@ -122,7 +122,7 @@ func mfrhdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mfrhdDefaultStyle, "fire hydrant `style`: american, european, or industrial")
 	fs.Float64Var(&height, "height", mfrhdDefaultHeight, "overall hydrant `height` in meters (0.40..2.50; auto-adjusted per style when unset)")
 	fs.Float64Var(&radius, "radius", mfrhdDefaultRadius, "main barrel `radius` in meters (0.05..0.35; auto-adjusted per style when unset)")
@@ -134,11 +134,11 @@ func mfrhdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfirehydrant takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh firehydrant takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfirehydrant needs -out <output.glb>")
+			return clikit.Usagef("gen mesh firehydrant needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -388,7 +388,7 @@ func mfrhdBuildScene(opts mfrhdOptions) (*scenemodel.Built, mfrhdReport, error) 
 	case mfrhdStyleIndustrial:
 		mfrhdBuildIndustrial(opts, rng, b)
 	default:
-		return nil, mfrhdReport{}, fmt.Errorf("meshfirehydrant: unsupported style %q", opts.Style)
+		return nil, mfrhdReport{}, fmt.Errorf("gen mesh firehydrant: unsupported style %q", opts.Style)
 	}
 
 	if opts.Bollards {
@@ -438,7 +438,7 @@ func mfrhdBuildScene(opts mfrhdOptions) (*scenemodel.Built, mfrhdReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fire_hydrant")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfrhdReport{}, fmt.Errorf("meshfirehydrant: build scene graph: %w", err)
+		return nil, mfrhdReport{}, fmt.Errorf("gen mesh firehydrant: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -512,10 +512,10 @@ func mfrhdWriteGLB(outPath string, opts mfrhdOptions) (mfrhdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfrhdReport{}, fmt.Errorf("meshfirehydrant: export glb: %w", err)
+		return mfrhdReport{}, fmt.Errorf("gen mesh firehydrant: export glb: %w", err)
 	}
 	if err := mfrhdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfrhdReport{}, fmt.Errorf("meshfirehydrant: write %s: %w", outPath, err)
+		return mfrhdReport{}, fmt.Errorf("gen mesh firehydrant: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

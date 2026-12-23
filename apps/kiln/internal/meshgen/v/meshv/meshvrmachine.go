@@ -84,11 +84,11 @@ func mvrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshvrmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh vrmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshvrmachine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh vrmachine needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -369,7 +369,7 @@ func mvrmBuildPalette(theme string) mvrmPalette {
 
 func mvrmWriteGLB(outPath string, opts mvrmOptions) (mvrmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mvrmReport{}, errors.New("meshvrmachine: output path is required")
+		return mvrmReport{}, errors.New("gen mesh vrmachine: output path is required")
 	}
 
 	built, rep, err := mvrmBuild(opts)
@@ -379,14 +379,14 @@ func mvrmWriteGLB(outPath string, opts mvrmOptions) (mvrmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvrmReport{}, fmt.Errorf("meshvrmachine: export glb: %w", err)
+		return mvrmReport{}, fmt.Errorf("gen mesh vrmachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvrmReport{}, fmt.Errorf("meshvrmachine: mkdir: %w", err)
+		return mvrmReport{}, fmt.Errorf("gen mesh vrmachine: mkdir: %w", err)
 	}
 	if err := mvrmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvrmReport{}, fmt.Errorf("meshvrmachine: write %s: %w", outPath, err)
+		return mvrmReport{}, fmt.Errorf("gen mesh vrmachine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -395,19 +395,19 @@ func mvrmWriteGLB(outPath string, opts mvrmOptions) (mvrmReport, error) {
 
 func mvrmBuild(opts mvrmOptions) (*scenemodel.Built, mvrmReport, error) {
 	if !mvrmValidStyle(opts.style) {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: unsupported style %q", opts.style)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: unsupported style %q", opts.style)
 	}
 	if !mvrmValidTheme(opts.theme) {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: unsupported theme %q", opts.theme)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: unsupported theme %q", opts.theme)
 	}
 	if !mvrmIsFinite(opts.width) || opts.width < 0 {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: width must be finite and >= 0, got %v", opts.width)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: width must be finite and >= 0, got %v", opts.width)
 	}
 	if !mvrmIsFinite(opts.depth) || opts.depth < 0 {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: depth must be finite and >= 0, got %v", opts.depth)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: depth must be finite and >= 0, got %v", opts.depth)
 	}
 	if !mvrmIsFinite(opts.height) || opts.height < 0 {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: height must be finite and >= 0, got %v", opts.height)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: height must be finite and >= 0, got %v", opts.height)
 	}
 
 	b := mvrmNewBuckets()
@@ -579,7 +579,7 @@ func mvrmBuild(opts mvrmOptions) (*scenemodel.Built, mvrmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("vrmachine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mvrmReport{}, fmt.Errorf("meshvrmachine: build scene graph: %w", err)
+		return nil, mvrmReport{}, fmt.Errorf("gen mesh vrmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

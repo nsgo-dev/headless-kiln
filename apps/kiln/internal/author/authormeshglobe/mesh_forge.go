@@ -106,11 +106,11 @@ func mfrgNormalizeOptions(opts MeshForgeOptions) (mfrgNormalizedOpts, error) {
 	switch style {
 	case "grindstone", "quench", "weaponrack", "tanning", "alchemy":
 	default:
-		return mfrgNormalizedOpts{}, fmt.Errorf("meshforge: style must be grindstone, quench, weaponrack, tanning, or alchemy, got %q", opts.Style)
+		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: style must be grindstone, quench, weaponrack, tanning, or alchemy, got %q", opts.Style)
 	}
 
 	if !mfrgIsFinite(opts.Scale) || opts.Scale < mfrgMinScale || opts.Scale > mfrgMaxScale {
-		return mfrgNormalizedOpts{}, fmt.Errorf("meshforge: scale must be finite and in [%v, %v], got %v", mfrgMinScale, mfrgMaxScale, opts.Scale)
+		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: scale must be finite and in [%v, %v], got %v", mfrgMinScale, mfrgMaxScale, opts.Scale)
 	}
 
 	defWood, defMetal, defAccent := mfrgStyleDefaultColors(style)
@@ -129,15 +129,15 @@ func mfrgNormalizeOptions(opts MeshForgeOptions) (mfrgNormalizedOpts, error) {
 
 	woodCol, err := mfrgParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("meshforge: wood-color: %w", err)
+		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: wood-color: %w", err)
 	}
 	metalCol, err := mfrgParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("meshforge: metal-color: %w", err)
+		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: metal-color: %w", err)
 	}
 	accentCol, err := mfrgParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("meshforge: accent-color: %w", err)
+		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: accent-color: %w", err)
 	}
 
 	return mfrgNormalizedOpts{
@@ -180,7 +180,7 @@ func BuildMeshForge(opts MeshForgeOptions) (*scenemodel.Built, MeshForgeReport, 
 // WriteMeshForgeGLB generates a procedural crafting station prop and writes it atomically to outPath.
 func WriteMeshForgeGLB(outPath string, opts MeshForgeOptions) (MeshForgeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshForgeReport{}, errors.New("meshforge: output path is required")
+		return MeshForgeReport{}, errors.New("gen mesh forge: output path is required")
 	}
 
 	built, rep, err := BuildMeshForge(opts)
@@ -190,14 +190,14 @@ func WriteMeshForgeGLB(outPath string, opts MeshForgeOptions) (MeshForgeReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshForgeReport{}, fmt.Errorf("meshforge: export glb: %w", err)
+		return MeshForgeReport{}, fmt.Errorf("gen mesh forge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshForgeReport{}, fmt.Errorf("meshforge: mkdir: %w", err)
+		return MeshForgeReport{}, fmt.Errorf("gen mesh forge: mkdir: %w", err)
 	}
 	if err := mfrgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshForgeReport{}, fmt.Errorf("meshforge: write %s: %w", outPath, err)
+		return MeshForgeReport{}, fmt.Errorf("gen mesh forge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -329,7 +329,7 @@ func (b *mfrgBuilder) Finalize(cfg mfrgNormalizedOpts) (*scenemodel.Built, MeshF
 		}
 	}
 	if !hasVerts {
-		return nil, MeshForgeReport{}, errors.New("meshforge: generated empty geometry")
+		return nil, MeshForgeReport{}, errors.New("gen mesh forge: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -396,7 +396,7 @@ func (b *mfrgBuilder) Finalize(cfg mfrgNormalizedOpts) (*scenemodel.Built, MeshF
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forge_station")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshForgeReport{}, fmt.Errorf("meshforge: build scene graph: %w", err)
+		return nil, MeshForgeReport{}, fmt.Errorf("gen mesh forge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

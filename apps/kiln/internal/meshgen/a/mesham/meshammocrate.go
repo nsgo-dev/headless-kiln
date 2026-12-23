@@ -101,11 +101,11 @@ func mammcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshammocrate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ammocrate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshammocrate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ammocrate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1642,7 +1642,7 @@ func mammcBuild(opts mammcOptions) (*scenemodel.Built, mammcReport, error) {
 	case "scifi":
 		mammcBuildSciFi(pal, targetW, targetD, targetH, openAngle, opts.Lit, rng)
 	default:
-		return nil, mammcReport{}, fmt.Errorf("meshammocrate: unknown style %q", opts.Style)
+		return nil, mammcReport{}, fmt.Errorf("gen mesh ammocrate: unknown style %q", opts.Style)
 	}
 
 	// Ground strictly at y = 0 and center X around 0.
@@ -1801,7 +1801,7 @@ func mammcWriteGLB(outPath string, opts mammcOptions) (mammcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mammcReport{}, fmt.Errorf("meshammocrate: export glb: %w", err)
+		return mammcReport{}, fmt.Errorf("gen mesh ammocrate: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mammcReport{}, err

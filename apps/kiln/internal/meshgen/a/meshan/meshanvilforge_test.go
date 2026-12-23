@@ -40,7 +40,7 @@ func TestMeshAnvilForgeAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshanvilforge %s exit %d, stderr=%s stdout=%s",
+				t.Fatalf("gen mesh anvilforge %s exit %d, stderr=%s stdout=%s",
 					tc.style, code, stderr.String(), stdout.String())
 			}
 

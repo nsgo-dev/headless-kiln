@@ -191,7 +191,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(tcrglStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tcrglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrglMinSize, tcrglMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))
@@ -202,11 +202,11 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcircuitgold takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex circuitgold takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texcircuitgold requires -out <directory>")
+			return clikit.Usagef("gen tex circuitgold requires -o <directory>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

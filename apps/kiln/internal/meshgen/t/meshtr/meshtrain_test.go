@@ -27,7 +27,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", steamOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrain steam exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh train steam exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrnTrainResult
@@ -68,7 +68,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 		"-json",
 		"-o", bulletOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrain bullet exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh train bullet exit %d, stderr=%s", code, stderr.String())
 	}
 	var bulletDoc mtrnTrainResult
 	if err := json.Unmarshal(stdout.Bytes(), &bulletDoc); err != nil {
@@ -88,7 +88,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtrain %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh train %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain output for %s: %q", style, stdout.String())

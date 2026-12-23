@@ -38,7 +38,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOffshore,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshoilrig offshore exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh oilrig offshore exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc moilResult
@@ -77,7 +77,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 		"-flare=false",
 		"-o", outPumpjack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshoilrig pumpjack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh oilrig pumpjack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPumpjack) ||
 		!strings.Contains(stdout.String(), "preset=pumpjack") ||

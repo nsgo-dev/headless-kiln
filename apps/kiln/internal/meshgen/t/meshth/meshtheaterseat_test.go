@@ -29,7 +29,7 @@ func TestMeshTheaterSeatAllStyles(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtheaterseat %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh theaterseat %s failed (exit %d): stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var doc mthsResult

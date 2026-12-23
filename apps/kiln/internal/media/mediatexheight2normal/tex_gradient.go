@@ -83,7 +83,7 @@ func ParseTexGradientType(raw string) (TexGradientType, error) {
 		TexGradientDiamond:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texgradient type %q (want %s)", raw, strings.Join(ListTexGradientTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex gradient type %q (want %s)", raw, strings.Join(ListTexGradientTypes(), ", "))
 	}
 }
 
@@ -105,7 +105,7 @@ func ParseTexGradientRepeat(raw string) (TexGradientRepeat, error) {
 		TexGradientRepeatPingPong:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgradient repeat mode %q (want %s)", raw, strings.Join(ListTexGradientRepeatModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex gradient repeat mode %q (want %s)", raw, strings.Join(ListTexGradientRepeatModes(), ", "))
 	}
 }
 

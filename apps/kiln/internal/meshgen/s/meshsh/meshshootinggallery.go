@@ -134,11 +134,11 @@ func msglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshootinggallery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shootinggallery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshootinggallery needs -o <output.glb>")
+			return clikit.Usagef("gen mesh shootinggallery needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1249,7 +1249,7 @@ func msglBuildScene(opts msglOptions) (*scenemodel.Built, msglReport, error) {
 	case msglStyleTactical:
 		msglBuildTactical(b, opts)
 	default:
-		return nil, msglReport{}, fmt.Errorf("meshshootinggallery: unsupported style %q", opts.Style)
+		return nil, msglReport{}, fmt.Errorf("gen mesh shootinggallery: unsupported style %q", opts.Style)
 	}
 
 	// Ground mesh cleanly on Y = 0.
@@ -1314,7 +1314,7 @@ func msglBuildScene(opts msglOptions) (*scenemodel.Built, msglReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shooting_gallery")
 	if err := root.AddChild(node); err != nil {
-		return nil, msglReport{}, fmt.Errorf("meshshootinggallery: build scene graph: %w", err)
+		return nil, msglReport{}, fmt.Errorf("gen mesh shootinggallery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1394,7 +1394,7 @@ func msglCleanVec3(v [3]float64) [3]float64 {
 
 func msglWriteGLB(outPath string, opts msglOptions) (msglReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msglReport{}, errors.New("meshshootinggallery: output path is required")
+		return msglReport{}, errors.New("gen mesh shootinggallery: output path is required")
 	}
 
 	built, rep, err := msglBuildScene(opts)
@@ -1404,14 +1404,14 @@ func msglWriteGLB(outPath string, opts msglOptions) (msglReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msglReport{}, fmt.Errorf("meshshootinggallery: export glb: %w", err)
+		return msglReport{}, fmt.Errorf("gen mesh shootinggallery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msglReport{}, fmt.Errorf("meshshootinggallery: mkdir: %w", err)
+		return msglReport{}, fmt.Errorf("gen mesh shootinggallery: mkdir: %w", err)
 	}
 	if err := msglWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msglReport{}, fmt.Errorf("meshshootinggallery: write %s: %w", outPath, err)
+		return msglReport{}, fmt.Errorf("gen mesh shootinggallery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

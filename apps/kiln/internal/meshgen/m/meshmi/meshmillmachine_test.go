@@ -36,10 +36,10 @@ func TestMeshMillMachineAllStylesAndValidity(t *testing.T) {
 				"-open", "0.45",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshmillmachine %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh millmachine %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmllmResult
@@ -141,10 +141,10 @@ func TestMeshMillMachineVariationsAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "millmachine", "-style", "cnc", "-seed", "99", "-out", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "millmachine", "-style", "cnc", "-seed", "99", "-o", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"gen", "mesh", "millmachine", "-style", "cnc", "-seed", "99", "-out", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "millmachine", "-style", "cnc", "-seed", "99", "-o", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -247,15 +247,15 @@ func TestMeshMillMachineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "millmachine"},
-		{"gen", "mesh", "millmachine", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-width", "0.2", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-width", "9.0", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-depth", "0.5", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-height", "0.5", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "millmachine", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "millmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "millmachine", "-open", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

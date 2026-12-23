@@ -84,7 +84,7 @@ func mpbgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpbgDefaultPreset, "training prop `preset`: heavy, speedbag, freestanding, doubleend, rack, or wooden")
 	fs.Float64Var(&scale, "scale", mpbgDefaultScale, "uniform scale `factor` in [0.05, 20]")
 	fs.IntVar(&bags, "bags", mpbgDefaultBags, "number of hanging heavy bags for rack preset (1..4)")
@@ -96,11 +96,11 @@ func mpbgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpunchingbag takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh punchingbag takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpunchingbag needs -out <output.glb>")
+			return clikit.Usagef("gen mesh punchingbag needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1194,7 +1194,7 @@ func mpbgBuildScene(opts mpbgOptions) (*scenemodel.Built, mpbgReport, error) {
 	case "wooden":
 		mpbgBuildWooden(ms, opts, rng)
 	default:
-		return nil, mpbgReport{}, fmt.Errorf("meshpunchingbag: unsupported preset %q", opts.Preset)
+		return nil, mpbgReport{}, fmt.Errorf("gen mesh punchingbag: unsupported preset %q", opts.Preset)
 	}
 
 	ms.scaleAndGround(opts.Scale)
@@ -1285,7 +1285,7 @@ func mpbgBuildScene(opts mpbgOptions) (*scenemodel.Built, mpbgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("punchingbag")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpbgReport{}, fmt.Errorf("meshpunchingbag: build scene graph: %w", err)
+		return nil, mpbgReport{}, fmt.Errorf("gen mesh punchingbag: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1365,7 +1365,7 @@ func mpbgCleanVec3(v [3]float64) [3]float64 {
 
 func mpbgWriteGLB(outPath string, opts mpbgOptions) (mpbgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpbgReport{}, errors.New("meshpunchingbag: output path is required")
+		return mpbgReport{}, errors.New("gen mesh punchingbag: output path is required")
 	}
 
 	built, rep, err := mpbgBuildScene(opts)
@@ -1375,15 +1375,15 @@ func mpbgWriteGLB(outPath string, opts mpbgOptions) (mpbgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpbgReport{}, fmt.Errorf("meshpunchingbag: export glb: %w", err)
+		return mpbgReport{}, fmt.Errorf("gen mesh punchingbag: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mpbgReport{}, fmt.Errorf("meshpunchingbag: mkdir: %w", err)
+		return mpbgReport{}, fmt.Errorf("gen mesh punchingbag: mkdir: %w", err)
 	}
 	if err := mpbgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpbgReport{}, fmt.Errorf("meshpunchingbag: write %s: %w", outPath, err)
+		return mpbgReport{}, fmt.Errorf("gen mesh punchingbag: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

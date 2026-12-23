@@ -29,7 +29,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgazebo victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gazebo victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgzbResult
@@ -63,7 +63,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 		"-railings=false",
 		"-o", outPavilion,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgazebo pavilion exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gazebo pavilion exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPavilion) ||
 		!strings.Contains(stdout.String(), "style=pavilion") ||
@@ -90,7 +90,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshgazebo %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh gazebo %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		var res mgzbResult
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {

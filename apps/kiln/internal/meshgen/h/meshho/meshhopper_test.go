@@ -194,9 +194,9 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 		"-color", "yellow",
 		"-seed", "9",
 		"-json",
-		"-out", outOre,
+		"-o", outOre,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhopper ore exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hopper ore exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhprResult
@@ -234,9 +234,9 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 		"-grate=true",
 		"-fill=false",
 		"-ladder=false",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhopper scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hopper scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "fill=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -249,11 +249,11 @@ func TestMeshHopperCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "hopper"},
-		{"gen", "mesh", "hopper", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "hopper", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "hopper", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "hopper", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "hopper", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "hopper", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hopper", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hopper", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "hopper", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "hopper", "-color", "magenta", "-o", outPath},
 	}
 
 	for _, args := range cases {

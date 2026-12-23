@@ -54,20 +54,20 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&fabricColor, "fabric-color", defaults.FabricColor, "canvas cloth `#RRGGBB` hex color")
 	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "wooden poles and frame `#RRGGBB` hex color")
 	fs.StringVar(&stripeColor, "stripe-color", defaults.StripeColor, "accent stripe and trim `#RRGGBB` hex color")
-	fs.StringVar(&outPath, "out", "", "output .glb or .json scene `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output .glb or .json scene `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshtent takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tent takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtent needs -out <output.glb|output.json>")
+			return clikit.Usagef("gen mesh tent needs -o <output.glb|output.json>")
 		}
 		ext := strings.ToLower(filepath.Ext(outPath))
 		if ext != ".glb" && ext != ".json" {
-			return clikit.Usagef("-out must end in .glb or .json, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb or .json, got %q", outPath)
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))

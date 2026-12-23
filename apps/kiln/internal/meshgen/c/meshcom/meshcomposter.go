@@ -91,11 +91,11 @@ func mcmpComposterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcomposter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh composter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcomposter needs -o <output.glb>")
+			return clikit.Usagef("gen mesh composter needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -136,13 +136,13 @@ func mcmpComposterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshcomposter: export glb: %w", err)
+			return fmt.Errorf("gen mesh composter: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshcomposter: mkdir: %w", err)
+			return fmt.Errorf("gen mesh composter: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshcomposter: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh composter: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1396,7 +1396,7 @@ func mcmpComposterCleanVec3(v [3]float64) [3]float64 {
 func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmpComposterReport, error) {
 	spec, ok := mcmpComposterDefaultsFor(opts.Style)
 	if !ok {
-		return nil, mcmpComposterReport{}, fmt.Errorf("meshcomposter: unknown style %q", opts.Style)
+		return nil, mcmpComposterReport{}, fmt.Errorf("gen mesh composter: unknown style %q", opts.Style)
 	}
 	w := opts.Width
 	if w == 0 {
@@ -1422,7 +1422,7 @@ func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmp
 	case "bay":
 		mcmpComposterBuildBay(&geom, w, d, h, opts.Open, opts.Props, rng)
 	default:
-		return nil, mcmpComposterReport{}, fmt.Errorf("meshcomposter: unknown style %q", opts.Style)
+		return nil, mcmpComposterReport{}, fmt.Errorf("gen mesh composter: unknown style %q", opts.Style)
 	}
 
 	geom.groundAtZero()
@@ -1587,13 +1587,13 @@ func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmp
 	}
 
 	if len(parts) == 0 {
-		return nil, mcmpComposterReport{}, errors.New("meshcomposter: generated empty mesh")
+		return nil, mcmpComposterReport{}, errors.New("gen mesh composter: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("composter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcmpComposterReport{}, fmt.Errorf("meshcomposter: build scene graph: %w", err)
+		return nil, mcmpComposterReport{}, fmt.Errorf("gen mesh composter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

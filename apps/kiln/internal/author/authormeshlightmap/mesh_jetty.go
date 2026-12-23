@@ -123,26 +123,26 @@ func mjtyNormalizeOptions(opts MeshJettyOptions) (mjtyNormalizedOpts, error) {
 	switch preset {
 	case "breakwater", "marsh", "tetrapod", "tropical", "pontoon":
 	default:
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: unsupported preset %q (want breakwater, marsh, tetrapod, tropical, or pontoon)", opts.Preset)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: unsupported preset %q (want breakwater, marsh, tetrapod, tropical, or pontoon)", opts.Preset)
 	}
 
 	if !mjtyIsFinite(opts.Length) || opts.Length < mjtyMinLength || opts.Length > mjtyMaxLength {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: length must be in [%.1f, %.1f], got %v", mjtyMinLength, mjtyMaxLength, opts.Length)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: length must be in [%.1f, %.1f], got %v", mjtyMinLength, mjtyMaxLength, opts.Length)
 	}
 	if !mjtyIsFinite(opts.Width) || opts.Width < mjtyMinWidth || opts.Width > mjtyMaxWidth {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: width must be in [%.1f, %.1f], got %v", mjtyMinWidth, mjtyMaxWidth, opts.Width)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: width must be in [%.1f, %.1f], got %v", mjtyMinWidth, mjtyMaxWidth, opts.Width)
 	}
 	if !mjtyIsFinite(opts.Height) || opts.Height < mjtyMinHeight || opts.Height > mjtyMaxHeight {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: height must be in [%.1f, %.1f], got %v", mjtyMinHeight, mjtyMaxHeight, opts.Height)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: height must be in [%.1f, %.1f], got %v", mjtyMinHeight, mjtyMaxHeight, opts.Height)
 	}
 	if opts.ArmorCount < mjtyMinArmorCount || opts.ArmorCount > mjtyMaxArmorCount {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: armor-count must be in [%d, %d], got %d", mjtyMinArmorCount, mjtyMaxArmorCount, opts.ArmorCount)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: armor-count must be in [%d, %d], got %d", mjtyMinArmorCount, mjtyMaxArmorCount, opts.ArmorCount)
 	}
 	if opts.Lanterns < mjtyMinLanterns || opts.Lanterns > mjtyMaxLanterns {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: lanterns must be in [%d, %d], got %d", mjtyMinLanterns, mjtyMaxLanterns, opts.Lanterns)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: lanterns must be in [%d, %d], got %d", mjtyMinLanterns, mjtyMaxLanterns, opts.Lanterns)
 	}
 	if opts.Segments < mjtyMinSegments || opts.Segments > mjtyMaxSegments {
-		return mjtyNormalizedOpts{}, fmt.Errorf("meshjetty: segments must be in [%d, %d], got %d", mjtyMinSegments, mjtyMaxSegments, opts.Segments)
+		return mjtyNormalizedOpts{}, fmt.Errorf("gen mesh jetty: segments must be in [%d, %d], got %d", mjtyMinSegments, mjtyMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -152,7 +152,7 @@ func mjtyNormalizeOptions(opts MeshJettyOptions) (mjtyNormalizedOpts, error) {
 		}
 		c, err := mjtyParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshjetty: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh jetty: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -355,7 +355,7 @@ func BuildMeshJetty(opts MeshJettyOptions) (*scenemodel.Built, MeshJettyReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("jetty")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshJettyReport{}, fmt.Errorf("meshjetty: build scene graph: %w", err)
+		return nil, MeshJettyReport{}, fmt.Errorf("gen mesh jetty: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -425,7 +425,7 @@ func BuildMeshJetty(opts MeshJettyOptions) (*scenemodel.Built, MeshJettyReport, 
 // WriteMeshJettyGLB generates a procedural coastal jetty and writes it atomically to outPath.
 func WriteMeshJettyGLB(outPath string, opts MeshJettyOptions) (MeshJettyReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshJettyReport{}, errors.New("meshjetty: output path is required")
+		return MeshJettyReport{}, errors.New("gen mesh jetty: output path is required")
 	}
 
 	built, rep, err := BuildMeshJetty(opts)
@@ -435,14 +435,14 @@ func WriteMeshJettyGLB(outPath string, opts MeshJettyOptions) (MeshJettyReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshJettyReport{}, fmt.Errorf("meshjetty: export glb: %w", err)
+		return MeshJettyReport{}, fmt.Errorf("gen mesh jetty: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshJettyReport{}, fmt.Errorf("meshjetty: mkdir: %w", err)
+		return MeshJettyReport{}, fmt.Errorf("gen mesh jetty: mkdir: %w", err)
 	}
 	if err := mjtyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshJettyReport{}, fmt.Errorf("meshjetty: write %s: %w", outPath, err)
+		return MeshJettyReport{}, fmt.Errorf("gen mesh jetty: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

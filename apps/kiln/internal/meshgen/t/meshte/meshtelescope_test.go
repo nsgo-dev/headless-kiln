@@ -29,7 +29,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtelescope exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh telescope exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtlsResult
@@ -68,7 +68,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 		"gen", "mesh", "telescope",
 		"-o", outBrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtelescope plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh telescope plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBrass) ||
 		!strings.Contains(stdout.String(), "style=brass") ||
@@ -87,7 +87,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSpyglass,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtelescope spyglass exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh telescope spyglass exit %d, stderr=%s", code, stderr.String())
 	}
 	var spyDoc mtlsResult
 	if err := json.Unmarshal(stdout.Bytes(), &spyDoc); err != nil {
