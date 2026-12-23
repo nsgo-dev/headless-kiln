@@ -46,7 +46,7 @@ func TestTexEmbossFlatSurfaceAllBlends(t *testing.T) {
 	if err != nil {
 		t.Fatalf("replace emboss: %v", err)
 	}
-	if rep.Angle != 135 || rep.Elevation != 45 || rep.Strength != 2.0 ||
+	if rep.Angle != 315 || rep.Elevation != 45 || rep.Strength != 2.0 ||
 		rep.Blend != TexEmbossBlendReplace || !rep.Tileable ||
 		rep.LightColor != "#ffffff" || rep.ShadowColor != "#000000" {
 		t.Fatalf("unexpected default report: %+v", rep)
@@ -106,7 +106,7 @@ func TestTexEmbossDirectionalLightOrientation(t *testing.T) {
 		color.NRGBA{R: 220, G: 220, B: 220, A: 255},
 	)
 
-	// Default 135 deg (top-left light): top edge (16,8) and left edge (8,16)
+	// Default 315 deg (top-left light): top edge (16,8) and left edge (8,16)
 	// should be brighter than bottom edge (16,24) and right edge (24,16).
 	outTL, repTL, err := EmbossTex(src, DefaultTexEmbossOptions())
 	if err != nil {
@@ -120,25 +120,25 @@ func TestTexEmbossDirectionalLightOrientation(t *testing.T) {
 	bottomEdge := outTL.NRGBAAt(16, 24).R
 	rightEdge := outTL.NRGBAAt(24, 16).R
 	if topEdge <= bottomEdge {
-		t.Fatalf("expected top edge (%d) brighter than bottom edge (%d) for 135 deg light", topEdge, bottomEdge)
+		t.Fatalf("expected top edge (%d) brighter than bottom edge (%d) for the 315 deg top-left light", topEdge, bottomEdge)
 	}
 	if leftEdge <= rightEdge {
-		t.Fatalf("expected left edge (%d) brighter than right edge (%d) for 135 deg light", leftEdge, rightEdge)
+		t.Fatalf("expected left edge (%d) brighter than right edge (%d) for the 315 deg top-left light", leftEdge, rightEdge)
 	}
 
-	// Opposite 315 deg (bottom-right light): flips lit and shadowed edges.
+	// Opposite 135 deg (bottom-right light): flips lit and shadowed edges.
 	optsBR := DefaultTexEmbossOptions()
-	optsBR.Angle = 315
+	optsBR.Angle = 135
 	outBR, _, err := EmbossTex(src, optsBR)
 	if err != nil {
 		t.Fatalf("bottom-right emboss: %v", err)
 	}
 	if outBR.NRGBAAt(16, 24).R <= outBR.NRGBAAt(16, 8).R {
-		t.Fatalf("expected bottom edge (%d) brighter than top edge (%d) for 315 deg light",
+		t.Fatalf("expected bottom edge (%d) brighter than top edge (%d) for the 135 deg bottom-right light",
 			outBR.NRGBAAt(16, 24).R, outBR.NRGBAAt(16, 8).R)
 	}
 	if outBR.NRGBAAt(24, 16).R <= outBR.NRGBAAt(8, 16).R {
-		t.Fatalf("expected right edge (%d) brighter than left edge (%d) for 315 deg light",
+		t.Fatalf("expected right edge (%d) brighter than left edge (%d) for the 135 deg bottom-right light",
 			outBR.NRGBAAt(24, 16).R, outBR.NRGBAAt(8, 16).R)
 	}
 }

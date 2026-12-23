@@ -49,9 +49,9 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&targetHue, "target-hue", defaults.TargetHue, "target hue in `degrees` [0..360) for selective hsv or colorize")
 	fs.Float64Var(&hueRange, "hue-range", defaults.HueRange, "selective hue half-width in `degrees` [0..180] (0 shifts all hues)")
 	fs.Float64Var(&minSat, "min-sat", defaults.MinSat, "minimum saturation threshold [0..1] for selective hue shifting")
-	fs.Float64Var(&satScale, "sat-scale", defaults.SatScale, "saturation multiplier [0..4] for hsv mode")
+	fs.Float64Var(&satScale, "saturation", defaults.SatScale, "saturation `multiplier` [0..4] for hsv mode")
 	fs.Float64Var(&valScale, "val-scale", defaults.ValScale, "value multiplier [0..4] for hsv mode")
-	fs.Float64Var(&saturation, "saturation", defaults.Saturation, "target saturation [0..1] for colorize mode")
+	fs.Float64Var(&saturation, "target-saturation", defaults.Saturation, "target saturation `value` [0..1] for colorize mode")
 	fs.StringVar(&shadow, "shadow", defaults.ShadowColor, "shadow `#RRGGBB` color for duotone/tritone")
 	fs.StringVar(&midtone, "midtone", defaults.MidtoneColor, "midtone `#RRGGBB` color for tritone")
 	fs.StringVar(&highlight, "highlight", defaults.HighlightColor, "highlight `#RRGGBB` color for duotone/tritone")
@@ -68,7 +68,13 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texcolorize needs -o <output.png>")
 		}
-		switch strings.ToLower(strings.TrimSpace(mode)) {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		mode = strings.ToLower(strings.TrimSpace(mode))
+		if set["saturation"] && mode != mediatexpack.TexColorizeModeHSV {
+			return clikit.Usagef("-saturation multiplies saturation in -mode hsv; -mode %s takes -target-saturation", mode)
+		}
+		switch mode {
 		case mediatexpack.TexColorizeModeHSV, mediatexpack.TexColorizeModeColorize, mediatexpack.TexColorizeModeDuotone, mediatexpack.TexColorizeModeTritone:
 		default:
 			return clikit.Usagef("-mode must be hsv, colorize, duotone, or tritone, got %q", mode)
@@ -85,13 +91,13 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tclrCheckFlagRange("min-sat", minSat, 0, 1); err != nil {
 			return err
 		}
-		if err := tclrCheckFlagRange("sat-scale", satScale, 0, 4); err != nil {
+		if err := tclrCheckFlagRange("saturation", satScale, 0, 4); err != nil {
 			return err
 		}
 		if err := tclrCheckFlagRange("val-scale", valScale, 0, 4); err != nil {
 			return err
 		}
-		if err := tclrCheckFlagRange("saturation", saturation, 0, 1); err != nil {
+		if err := tclrCheckFlagRange("target-saturation", saturation, 0, 1); err != nil {
 			return err
 		}
 		if err := tclrCheckFlagRange("mix", mix, 0, 1); err != nil {
