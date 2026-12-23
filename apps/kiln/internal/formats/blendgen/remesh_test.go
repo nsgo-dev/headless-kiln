@@ -21,7 +21,7 @@ type remeshGolden struct {
 	Polygons               [][]int32
 }
 
-// remeshApprox are the meshes kiln remeshes only approximately. In Voxel mode OpenVDB, which Blender runs, misjudges the distance of some voxels away from faces that run along the grid, which moves vertices by up to a fifth of a voxel, a few near sharp edges up to half of one. In the octree modes a sphere centred on the grid has edges in the grid's planes, where Blender takes the normal of a face other than kiln's for some Sharp vertices. On a mesh that is open or intersects itself both decide inside differently. Each holds the counts (unless loose) and each of Blender's vertices within near voxels, or cells in the octree modes, of one of kiln's, and the volume within volume relative; near 0 skips the vertices.
+// remeshApprox are the meshes kiln remeshes only approximately. In Voxel mode OpenVDB, which Blender runs, misjudges the distance of some voxels away from faces that run along the grid, which moves vertices by up to a fifth of a voxel, a few near sharp edges up to half of one. In the octree modes a sphere centred on the grid has a vertex at each pole on a line of the grid, where Blender takes the normal of a face other than kiln's for the Sharp vertices around it. On a mesh that is open or intersects itself both decide inside differently. Each holds the counts (unless loose) and each of Blender's vertices within near voxels, or cells in the octree modes, of one of kiln's, and the volume within volume relative; near 0 skips the vertices.
 var remeshApprox = map[string]struct {
 	near, volume float64
 	loose        bool
@@ -29,7 +29,7 @@ var remeshApprox = map[string]struct {
 	"Torus":        {near: 0.2, volume: 1e-3},
 	"TwoBoxes":     {near: 0.5, volume: 1e-3},
 	"Monkey":       {volume: 0.05, loose: true},
-	"SharpCentred": {near: 0.6, volume: 1e-3},
+	"SharpCentred": {near: 0.4, volume: 1e-3},
 	"SmoothMonkey": {volume: 0.05, loose: true},
 }
 

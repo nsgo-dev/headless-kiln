@@ -89,6 +89,9 @@ case("SharpSphere", sphere, 0.1, mode="SHARP", turn=(0.37, 0.21, 0.13), shift=(0
 case("SharpTorus", lambda: bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.3), 0.1, mode="SHARP", turn=(0.5, 0.2, 0.1), octree_scale=0.99, threshold=1)
 case("SharpPieces", pieces, 0.1, mode="SHARP", depth=4, threshold=0.05)
 case("SharpCentred", lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8), 0.1, mode="SHARP")
+case("SharpCylinder", lambda: bpy.ops.mesh.primitive_cylinder_add(vertices=12), 0.1, mode="SHARP", depth=5)
+case("SmoothCentred", lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12), 0.1, mode="SMOOTH")
+case("SharpCentredBox", lambda: bpy.ops.mesh.primitive_cube_add(size=2), 0.1, mode="SHARP", octree_scale=0.5)
 case("SmoothMonkey", lambda: bpy.ops.mesh.primitive_monkey_add(), 0.1, mode="SMOOTH")
 case("Adaptive", lambda: bpy.ops.mesh.primitive_cube_add(), 0.1, golden=False, adaptivity=0.5)
 
