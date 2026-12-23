@@ -1,7 +1,10 @@
 package blendgen
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"math"
 	"os"
 	"path"
@@ -12,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// genGolden is what the scripts in testdata/gen record of each mesh Blender 5.2 evaluates: its element counts, positions, faces and first UV map, and for testdata/gen/make_topology.py its edges, flat faces, material slots and edge creases, in element order.
+// genGolden is what the scripts in testdata/gen record of each mesh Blender 5.2 evaluates: its element counts, positions, faces and first UV map, for testdata/gen/make_topology.py and make_solidify.py its edges, flat faces, material slots and edge creases, in element order, and for make_solidify.py each vertex's weight in the vertex groups Groups names.
 type genGolden map[string]struct {
 	Vertices, Edges, Faces int
 	Positions              [][3]float64
@@ -22,6 +25,7 @@ type genGolden map[string]struct {
 	Flat                   []bool
 	Material               []int32
 	Crease                 []float32
+	Groups                 map[string][]float64
 }
 
 // countsOnly are the objects whose elements kiln picks or places differently from Blender by design: a randomized build keeps as many faces but other ones, and kiln's ocean has Blender's grid but its own waves.
@@ -32,13 +36,16 @@ var windingFree = map[string]bool{"ScrewCalcChain": true, "ScrewCalcLoop": true}
 
 // TestModifiersMatchBlender evaluates every object of the fixtures, reading their caches from testdata, and holds its element counts to Blender's exactly and its positions (within 1e-4), faces, edges, UVs (within 1e-5), flat faces, material slots and edge creases in element order, but for countsOnly and the winding of windingFree.
 func TestModifiersMatchBlender(t *testing.T) {
-	for _, name := range []string{"gen_b52", "topo_b52"} {
+	for _, name := range []string{"gen_b52", "topo_b52", "solid_b52"} {
 		t.Run(name, func(t *testing.T) { matchFixture(t, name) })
 	}
 }
 
 func matchFixture(t *testing.T, name string) {
 	raw, err := os.ReadFile("testdata/" + name + ".json")
+	if os.IsNotExist(err) {
+		raw, err = readGzip("testdata/" + name + ".json.gz")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +126,22 @@ func matchFixture(t *testing.T, name string) {
 					t.Fatalf("edge %d crease %v, want %v", e, got, c)
 				}
 			}
+			for name, ws := range w.Groups {
+				g := slices.Index(o.VertexGroups, name)
+				for i, want := range ws {
+					got := 0.0
+					if i < len(m.Weights) {
+						for _, x := range m.Weights[i] {
+							if x.Group == g {
+								got = float64(x.Weight)
+							}
+						}
+					}
+					if math.Abs(got-want) > 1e-5 {
+						t.Fatalf("vertex %d weighs %v in %s, want %v", i, got, name, want)
+					}
+				}
+			}
 			if w.UV != nil && !windingFree[o.Name] {
 				if len(m.UVs) == 0 {
 					t.Fatal("no UV map")
@@ -134,6 +157,19 @@ func matchFixture(t *testing.T, name string) {
 	if seen != len(want) {
 		t.Errorf("the fixture has %d of the %d objects golden records", seen, len(want))
 	}
+}
+
+// readGzip reads the gzip-compressed file name.
+func readGzip(name string) ([]byte, error) {
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(zr)
 }
 
 // sameLoop reports whether a and b are the same face, wound either way round.
