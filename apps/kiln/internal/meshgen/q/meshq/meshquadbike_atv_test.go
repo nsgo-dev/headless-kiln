@@ -1,4 +1,4 @@
-package meshat
+package meshq
 
 import (
 	"bytes"
@@ -15,13 +15,14 @@ import (
 func TestMeshATVAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	cases := []struct {
+		preset     string
 		style      string
 		wantHeight float64
 		minMats    int
 	}{
-		{style: "utility", wantHeight: 1.28, minMats: 9},
-		{style: "sport", wantHeight: 1.12, minMats: 9},
-		{style: "tactical", wantHeight: 1.72, minMats: 9},
+		{preset: "ranch", style: "utility", wantHeight: 1.28, minMats: 9},
+		{preset: "motocross", style: "sport", wantHeight: 1.12, minMats: 9},
+		{preset: "tactical", style: "tactical", wantHeight: 1.72, minMats: 9},
 	}
 
 	for _, tc := range cases {
@@ -29,22 +30,22 @@ func TestMeshATVAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "atv",
-				"-style", tc.style,
+				"gen", "mesh", "quadbike",
+				"-preset", tc.preset,
 				"-lit=true",
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh atv %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh quadbike %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc matvqResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.preset {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -214,15 +215,15 @@ func TestMeshATVSteerLitAndDimensions(t *testing.T) {
 	out := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "atv",
-		"-style", "utility",
-		"-steer", "-12.5",
+		"gen", "mesh", "quadbike",
+		"-preset", "ranch",
+		"-steer-angle", "-12.5",
 		"-lit=false",
 		"-o", out,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: exit=%d stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=utility") ||
+	if !strings.Contains(stdout.String(), "preset=ranch") ||
 		!strings.Contains(stdout.String(), "steer=-12.5deg") ||
 		!strings.Contains(stdout.String(), "lit=false") ||
 		!strings.Contains(stdout.String(), out) {
@@ -255,7 +256,7 @@ func TestMeshATVDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("gen mesh atv output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh quadbike output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
 	}
 }
 
@@ -264,14 +265,16 @@ func TestMeshATVCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "atv"},
-		{"gen", "mesh", "atv", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "atv", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "atv", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "atv", "-depth", "-0.5", "-o", outPath},
-		{"gen", "mesh", "atv", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "atv", "-steer", "-31", "-o", outPath},
-		{"gen", "mesh", "atv", "-steer", "30.5", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "ranch"},
+		{"gen", "mesh", "quadbike", "-preset", "ranch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "ranch", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "motocross", "-length", "-0.5", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "tactical", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "ranch", "-steer-angle", "-31", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "ranch", "-steer-angle", "30.5", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "ranch", "-racks", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "utility", "-lit", "-o", outPath},
 	}
 
 	for _, args := range cases {

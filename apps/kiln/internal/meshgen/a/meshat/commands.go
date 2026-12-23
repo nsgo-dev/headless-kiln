@@ -7,5 +7,4 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	MeshatmCommand,
 	MeshatmkioskCommand,
-	MeshatvCommand,
 }

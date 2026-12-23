@@ -13,7 +13,7 @@ import (
 
 var MeshquadbikeCommand = &clikit.Command{
 	Name:    "meshquadbike",
-	Summary: "Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi)",
+	Summary: "Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi, ranch, motocross, tactical)",
 	Define:  mqdbDefine,
 }
 
@@ -41,10 +41,11 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seatColor   string
 		lightColor  string
 		asJSON      bool
+		atv         matvqFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "quadbike `preset`: utility, sport, military, amphibious, or scifi")
+	fs.StringVar(&preset, "preset", defaults.Preset, "quadbike `preset`: utility, sport, military, amphibious, or scifi, or ranch, motocross, or tactical for the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler, which take -lit, steer up to 30 degrees and keep their own proportions unless -width, -length or -height is set")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -59,6 +60,7 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "saddle seat `color` in #RRGGBB hex (empty uses preset default)")
 	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive light `color` in #RRGGBB hex (empty uses preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	atv.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -70,10 +72,22 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := matvqStyles[preset]; ok {
+			return matvqRun(a, set, matvqArgs{
+				preset: preset, width: width, length: length, height: height, steer: steerAngle, seed: seed, out: outPath, asJSON: asJSON, flags: atv,
+			})
+		}
 		switch preset {
 		case "utility", "sport", "military", "amphibious", "scifi":
 		default:
-			return clikit.Usagef("-preset must be utility, sport, military, amphibious, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be utility, sport, military, amphibious, scifi, ranch, motocross, or tactical, got %q", preset)
+		}
+		for _, name := range matvqOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset ranch, motocross, or tactical only", name)
+			}
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
