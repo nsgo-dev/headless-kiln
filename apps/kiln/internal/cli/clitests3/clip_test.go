@@ -1213,3 +1213,21 @@ func TestClipJoinPlantedBraking(t *testing.T) {
 		}
 	}
 }
+
+// TestClipWalkNeedsLegs rigs the robot on treads, a model without legs, and holds clip walk to an error that names the leg chains and the landmarks to set, instead of the hundreds of steps a minute a walk on the stubs the rig put at its base would take.
+func TestClipWalkNeedsLegs(t *testing.T) {
+	dir := t.TempDir()
+	robot, rig := filepath.Join(dir, "robot.glb"), filepath.Join(dir, "robot_rig.glb")
+	for _, args := range [][]string{{"gen", "mesh", "robot", "-o", robot}, {"rig", robot, "-o", rig}} {
+		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s", strings.Join(args, " "), code, stderr)
+		}
+	}
+	code, _, stderr := clitest1.RunCapture(t, "clip", "walk", rig)
+	if code == clicore.ExitOK || !strings.Contains(stderr, "the rig found no legs on the model") || !strings.Contains(stderr, "knee.L") {
+		t.Fatalf("clip walk of the legless robot: exit %d, stderr %q; want a failure naming the leg chains and landmarks", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "robot_rig.clips.glb")); err == nil {
+		t.Errorf("clip walk of the legless robot wrote robot_rig.clips.glb")
+	}
+}
