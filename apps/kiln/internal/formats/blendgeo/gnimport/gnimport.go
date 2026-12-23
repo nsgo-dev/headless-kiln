@@ -1,6 +1,6 @@
-// Package gnimport evaluates the import nodes of Blender's geometry nodes that read a file the node's Path names, through gn.Env.Open: Import PLY with kiln's PLY reader, Import CSV with the standard library's and Import Text. A file that cannot be read gives an empty result, as Blender gives with an error on the node.
+// Package gnimport evaluates the import nodes of Blender's geometry nodes that read a file the node's Path names, through gn.Env.Open: Import PLY with kiln's PLY reader, Import OBJ and Import STL with NSGo Game's model importer, Import CSV with the standard library's and Import Text. A file that cannot be read gives an empty result, as Blender gives with an error on the node.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_import_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_import_fixtures.py and make_import_mesh_fixtures.py, without reference to Blender's source code.
 package gnimport
 
 import (
@@ -22,6 +22,8 @@ func Nodes() gn.Registry {
 		"GeometryNodeImportPLY":  {Exec: importPLY},
 		"GeometryNodeImportCSV":  {Exec: importCSV},
 		"GeometryNodeImportText": {Exec: importText},
+		"GeometryNodeImportOBJ":  {Exec: importOBJ},
+		"GeometryNodeImportSTL":  {Exec: importSTL},
 	}
 }
 

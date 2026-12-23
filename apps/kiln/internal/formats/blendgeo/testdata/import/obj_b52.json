@@ -1,0 +1,185 @@
+{
+"objects": {
+"OBJShapes": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAAEAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8=",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAAAAAAAAQAAAAFAAAABgAAAAIAAAADAAAACAAAAAcAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAEAAAAAwAAAAEAAAACAAAABQAAAAQAAAADAAAABAAAAAYAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAMAAAAAAAAAAQAAAAEAAAAEAAAAAwAAAAQAAAABAAAAAgAAAAIAAAAFAAAABAAAAAUAAAADAAAABgAAAAQAAAAGAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"UVMap": {
+"data": "AAAAAAAAAAAAAAA/AAAAAAAAAD8AAAA/AAAAAAAAAD8AAAA/AAAAAAAAgD8AAAAAAACAPwAAAD8AAAA/AAAAPwAAAAAAAAA/AAAAPwAAAD8AAAA/AACAPw==",
+"domain": "CORNER",
+"type": "FLOAT2"
+},
+"custom_normal": {
+"data": "WgYAAByV///xBQAAHDMAAJVCAAB6AQAAIjcAAISd///xBQAAHDMAABANAABI6///YzYAABnS//+VQgAAegEAACI3AACEnf//lUIAAHoBAADsEQAAAeP//w==",
+"domain": "CORNER",
+"type": "INT16_2D"
+},
+"material_index": {
+"data": "AAAAAAAAAAABAAAA",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAAADNzMw9AAAAQAAAAAAAAAAAAAAAAAAAgD/NzEw+AACAPwAAgD8AAAAAAAAAQAAAgD+amZk+AACAPwAAAEDNzMw9",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AAAAAAAAAAAA",
+"domain": "EDGE",
+"type": "BOOLEAN"
+},
+"sharp_face": {
+"data": "AAAA",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+7,
+9,
+3,
+11
+],
+"face_offsets": "AAAAAAQAAAAIAAAACwAAAA==",
+"materials": []
+},
+"name": "Strip"
+}
+},
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AQAAAAIAAAADAAAABAAAAAAAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAACAAAAAwAAAAQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAQAAAAAAAAAAQAAAAEAAAACAAAAAgAAAAMAAAADAAAABAAAAA==",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"UVMap": {
+"data": "zczMPc3MzD1mZmY/zcxMPs3MTD9mZmY/mpmZPjMzcz8AAAAAzczMPg==",
+"domain": "CORNER",
+"type": "FLOAT2"
+},
+"custom_normal": {
+"data": "EAUAAGk2AABPBQAAYvP//5UEAADXzf//jQUAAKqo//+rBAAA8IP//w==",
+"domain": "CORNER",
+"type": "INT16_2D"
+},
+"material_index": {
+"data": "AAAAAA==",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AACAQAAAAAAAAAAAAACgQAAAAD8AAAAAmpmZQAAAwD/NzEw+ZmZmQM3MzD8AAAAAzcxMQJqZGT/NzMw9",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AAAAAAA=",
+"domain": "EDGE",
+"type": "BOOLEAN"
+},
+"sharp_face": {
+"data": "AA==",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+5,
+5,
+1,
+5
+],
+"face_offsets": "AAAAAAUAAAA=",
+"materials": []
+},
+"name": "Penta"
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+}
+},
+"version": "5.2.0 LTS"
+}
