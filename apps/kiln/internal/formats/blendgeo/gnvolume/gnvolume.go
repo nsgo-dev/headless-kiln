@@ -1,6 +1,6 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform, on the sparse grids of package gn.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Import VDB is reported, since kiln reads no OpenVDB files.
 //
-// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py and make_volume_ops_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
 
 import (
@@ -23,6 +23,15 @@ func Nodes() gn.Registry {
 		"GeometryNodeSampleGridIndex":   {Exec: sampleGridIndex},
 		"GeometryNodeSetGridBackground": {Exec: setGridBackground},
 		"GeometryNodeSetGridTransform":  {Exec: setGridTransform},
+		"GeometryNodeFieldToGrid":       {Exec: fieldToGrid},
+		"GeometryNodeInputVoxelIndex":   {Exec: inputVoxelIndex},
+		"GeometryNodeGridGradient":      {Exec: gridGradient},
+		"GeometryNodeGridDivergence":    {Exec: gridDivergence},
+		"GeometryNodeGridCurl":          {Exec: gridCurl},
+		"GeometryNodeGridLaplacian":     {Exec: gridLaplacian},
+		"GeometryNodeGridVoxelize":      {Exec: gridVoxelize},
+		"GeometryNodeGridClip":          {Exec: gridClip},
+		"GeometryNodeImportVDB":         {Exec: importVDB},
 	}
 }
 
