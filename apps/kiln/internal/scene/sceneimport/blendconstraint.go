@@ -200,6 +200,6 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 			c.channels[k].step = [3]bool{}
 			continue
 		}
-		c.channels = append(c.channels, ixChannel{node: it.n, matrices: out[i]})
+		c.channels = append(c.channels, ixChannel{node: it.n, matrices: out[i], optional: it.b == nil})
 	}
 }

@@ -199,8 +199,10 @@ type ixWeights struct {
 type ixChannel struct {
 	node     *ixNode
 	matrices []polymesh.Mat4
-	// step marks the translation, rotation and scale whose values hold from one time to the next, which are written as STEP channels.
-	step [3]bool
+	// step marks the translation, rotation and scale whose values hold from one time to the next, which are written as STEP channels, and keyed those a curve of the file sets (optimizeChannels).
+	step, keyed [3]bool
+	// optional, for an object's channel, leaves out of the clip a path no curve keys while it holds, as Blender's glTF exporter does.
+	optional bool
 }
 
 type ixScene struct {
@@ -232,8 +234,8 @@ type builder struct {
 	skins map[any]*scenemodel.Skin
 	// points are the point clouds placed on nodes, which scenemodel.Built has no place for.
 	points []builtPoints
-	// steps records, for each node channel the clips write, whether it holds its values from one time to the next (setStepChannels).
-	steps []glbStep
+	// chans records each node channel the clips write, for optimizeChannels.
+	chans []glbChannel
 	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, recording it in nests for nestSkins.
 	skinsInPlace bool
 	nests        []skinNest
@@ -811,11 +813,13 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 			ro.Rotations = append(ro.Rotations, t.Rot)
 			sc.Scales = append(sc.Scales, t.Scale)
 		}
-		a.Channels = append(a.Channels, tr, ro, sc)
-		// A channel that holds one value throughout steps too, as Blender's glTF exporter writes it.
-		held := [3]bool{heldVec3(tr.Translations), heldQuat(ro.Rotations), heldVec3(sc.Scales)}
-		for k, p := range []scenemodel.GLBPath{scenemodel.GLBPathTranslation, scenemodel.GLBPathRotation, scenemodel.GLBPathScale} {
-			bd.steps = append(bd.steps, glbStep{anim: c.name, node: ch.node.node.Name, path: string(p), step: ch.step[k] || held[k]})
+		held := [3]bool{holds(vec3Floats(tr.Translations), 3), holds(quatFloats(ro.Rotations), 4), holds(vec3Floats(sc.Scales), 3)}
+		for k, out := range []scenemodel.GLBChannel{tr, ro, sc} {
+			if ch.optional && !ch.keyed[k] && held[k] {
+				continue
+			}
+			a.Channels = append(a.Channels, out)
+			bd.chans = append(bd.chans, glbChannel{anim: c.name, node: ch.node.node.Name, path: string(out.Path), step: ch.step[k], keyed: ch.keyed[k]})
 		}
 	}
 	for _, w := range c.weights {
@@ -834,6 +838,7 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 				ch.Weights = append(ch.Weights, key)
 			}
 			a.Channels = append(a.Channels, ch)
+			bd.chans = append(bd.chans, glbChannel{anim: c.name, node: dr.Node.Name, path: string(scenemodel.GLBPathWeights), keyed: true})
 		}
 	}
 	return a, len(a.Channels) > 0 && len(a.Times) > 0

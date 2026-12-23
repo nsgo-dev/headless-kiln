@@ -7,4 +7,9 @@ The staging of a .blend scene in blendstage.go follows how the Cycles renderer (
 - intern/cycles/blender/camera.cpp and intern/cycles/scene/camera.cpp, for the sensor fit, the orthographic scale, the aperture of an f-number and the distance of a focus object;
 - intern/cycles/blender/light_linking.cpp, for which objects a light's receiver and blocker collections take in.
 
+How the channels of a .blend scene's clips are thinned in blendstep.go (optimizeChannels, holds and the paths builder.clip leaves out; sameFloat32, how mathutils compares two keys, was probed in Blender 5.2) follows Blender's glTF exporter (the io_scene_gltf2 add-on bundled with Blender 5.2, https://github.com/KhronosGroup/glTF-Blender-IO), SPDX-FileCopyrightText: 2018-2022 The glTF-Blender-IO authors, licensed under the Apache License, Version 2.0, rewritten in Go over the channels of an exported GLB:
+
+- blender/exp/animation/sampled/object/keyframes.py, armature/keyframes.py and shapekeys/keyframes.py (fcurve_is_constant and which keys a constant channel keeps), for when a channel holds, which channels are left out and which keep only their first and last keys;
+- blender/exp/animation/sampled/object/sampler.py, armature/sampler.py and shapekeys/sampler.py (__gather_interpolation), for whether a sampled channel is written STEP or LINEAR.
+
 What Blender's colour management, world mist, light probes and speakers mean was taken from the Blender manual and Blender's Python API and matched to the values Blender 5.2 reports by the generator in testdata/gen, without using Blender's GPL source.

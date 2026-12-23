@@ -1,6 +1,7 @@
 package blendtests
 
 import (
+	"bytes"
 	"math"
 	"os"
 	"testing"
@@ -9,16 +10,28 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendSteppedCurvesMatchBlender converts the step fixture (testdata/gen/make_step_fixtures.py) and holds every channel Blender's glTF exporter writes for it to kiln's: the same interpolation, STEP where every curve of the path is CONSTANT (a bone's unkeyed paths among them) or holds one value and LINEAR where any is not, and the same values at every frame and half-frame.
+// TestConvertBlendSteppedCurvesMatchBlender converts the step fixture (testdata/gen/make_step_fixtures.py) and holds every channel Blender's glTF exporter writes for it to kiln's (matchBlenderChannels): STEP where every curve of the path is CONSTANT, LINEAR where any is not, and a bone's unkeyed paths and paths whose keys hold one value cut to two keys.
 func TestConvertBlendSteppedCurvesMatchBlender(t *testing.T) {
-	data, err := os.ReadFile(blendTestdata + "deform/step_b52.blend")
+	matchBlenderChannels(t, "deform/step_b52", 16)
+}
+
+// TestConvertBlendOptimizedChannelsMatchBlender converts the optimize fixture (testdata/gen/make_optimize_fixtures.py), whose objects, bones and shape keys hold, nearly hold or move, and holds kiln's channels to those Blender's glTF exporter writes with Optimize Animation Size on (matchBlenderChannels): an object's unkeyed paths that hold left out, channels that hold within 1e-4 cut to their first and last keys, STEP when unkeyed or their two values are the same and LINEAR when they differ, shape keys LINEAR, and a one-frame action one key.
+func TestConvertBlendOptimizedChannelsMatchBlender(t *testing.T) {
+	matchBlenderChannels(t, "deform/optimize_b52", 21)
+}
+
+// matchBlenderChannels converts the fixture <name>.blend and holds kiln's GLB to Blender's glTF export of it, <name>.glb, which has want channels: a GLB that validates, the same channels by animation, node and path, each with the same interpolation and key times and the same values, within 1e-4, at every frame and half-frame from 1 to 9.
+func matchBlenderChannels(t *testing.T, name string, want int) {
+	t.Helper()
+	data, err := os.ReadFile(blendTestdata + name + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := os.ReadFile(blendTestdata + "deform/step_b52.glb")
+	ref, err := os.ReadFile(blendTestdata + name + ".glb")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,11 +39,16 @@ func TestConvertBlendSteppedCurvesMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if rep := gltfvalidate.Validate(glb, name, gltfvalidate.Options{}); rep.Issues.NumErrors != 0 || rep.Issues.NumWarnings != 0 {
+		var text bytes.Buffer
+		gltfvalidate.WriteText(&text, rep)
+		t.Errorf("kiln's GLB does not validate:\n%s", text.String())
+	}
 	got, err := gltf.Load(glb, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := gltf.Load(ref, nil)
+	wantDoc, err := gltf.Load(ref, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,9 +69,14 @@ func TestConvertBlendSteppedCurvesMatchBlender(t *testing.T) {
 		}
 		return out
 	}
-	gc, wc := index(got), index(want)
-	if len(wc) != 16 {
-		t.Fatalf("Blender's export has %d channels, want 16", len(wc))
+	gc, wc := index(got), index(wantDoc)
+	if len(wc) != want {
+		t.Fatalf("Blender's export has %d channels, want %d", len(wc), want)
+	}
+	for k := range gc {
+		if wc[k] == nil {
+			t.Errorf("%v: kiln writes a channel Blender leaves out", k)
+		}
 	}
 	for k, w := range wc {
 		g := gc[k]
@@ -63,6 +86,16 @@ func TestConvertBlendSteppedCurvesMatchBlender(t *testing.T) {
 		}
 		if g.Interpolation != w.Interpolation {
 			t.Errorf("%v: interpolation %s, Blender %s", k, g.Interpolation, w.Interpolation)
+		}
+		if len(g.Times) != len(w.Times) {
+			t.Errorf("%v: %d keys, Blender %d", k, len(g.Times), len(w.Times))
+		} else {
+			for i := range g.Times {
+				if math.Abs(float64(g.Times[i]-w.Times[i])) > 1e-6 {
+					t.Errorf("%v: key %d at %g s, Blender %g s", k, i, g.Times[i], w.Times[i])
+					break
+				}
+			}
 		}
 		for f := 1.0; f <= 9; f += 0.5 {
 			at := float32(f / 24)
@@ -75,6 +108,14 @@ func TestConvertBlendSteppedCurvesMatchBlender(t *testing.T) {
 				d = vecDiff(gs.Scale, ws.Scale)
 			case gltf.PathRotation:
 				d = 1 - math.Abs(float64(gs.Rotation.Dot(ws.Rotation)))
+			case gltf.PathWeights:
+				if len(gs.Weights) != len(ws.Weights) {
+					d = math.Inf(1)
+					break
+				}
+				for i := range gs.Weights {
+					d = math.Max(d, math.Abs(float64(gs.Weights[i]-ws.Weights[i])))
+				}
 			}
 			if d > 1e-4 {
 				t.Errorf("%v at frame %g: kiln %+v, Blender %+v", k, f, gs, ws)
