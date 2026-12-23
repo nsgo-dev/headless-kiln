@@ -280,8 +280,8 @@ func (g *Grid) Prune() {
 	}
 }
 
-// treeOrder compares voxel coordinates in the order Blender's grids list them: by the block of 4096 voxels a side, then of 128, then the leaf, then the voxel in the leaf, each by x, then y, then z.
-func treeOrder(a, b [3]int32) int {
+// TreeOrder compares voxel coordinates in the order of the tree a grid is built on, which Grid to Points follows among its tiles and among its voxels and Distribute Points in Grid follows across both: by the block of 4096 voxels a side, then of 128, then the leaf, then the voxel in the leaf, each by x, then y, then z.
+func TreeOrder(a, b [3]int32) int {
 	for _, lg := range []int{levelLog2, levelLog1, leafLog, 0} {
 		for k := range 3 {
 			if c := cmp.Compare(a[k]>>lg, b[k]>>lg); c != 0 {
@@ -307,12 +307,12 @@ func (g *Grid) Active() []GridItem {
 			tiles = append(tiles, GridItem{Coord: k.origin, Extent: TileExtent(k.level), Value: t.v})
 		}
 	}
-	slices.SortFunc(tiles, func(a, b GridItem) int { return treeOrder(a.Coord, b.Coord) })
+	slices.SortFunc(tiles, func(a, b GridItem) int { return TreeOrder(a.Coord, b.Coord) })
 	keys := make([][3]int32, 0, len(g.leaves))
 	for k := range g.leaves {
 		keys = append(keys, k)
 	}
-	slices.SortFunc(keys, treeOrder)
+	slices.SortFunc(keys, TreeOrder)
 	out := tiles
 	for _, k := range keys {
 		l := g.leaves[k]

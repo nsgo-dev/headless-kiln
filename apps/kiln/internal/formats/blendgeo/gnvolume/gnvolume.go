@@ -1,6 +1,6 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Cube Grid Topology, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid; Mesh to SDF Grid, Points to SDF Grid, Points to Volume and SDF Grid Boolean. Import VDB is reported, since kiln reads no OpenVDB files.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Cube Grid Topology, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid; Mesh to SDF Grid, Points to SDF Grid, Points to Volume and SDF Grid Boolean; Distribute Points in Grid. Import VDB is reported, since kiln reads no OpenVDB files.
 //
-// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/volume/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py, make_volume_mesh_fixtures.py and make_volume_sdf_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/volume/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py, make_volume_mesh_fixtures.py, make_volume_sdf_fixtures.py and make_volume_distribute_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
 
 import (
@@ -14,37 +14,38 @@ import (
 // Nodes returns the node types the package evaluates.
 func Nodes() gn.Registry {
 	return gn.Registry{
-		"GeometryNodeVolumeCube":         {Exec: volumeCube},
-		"GeometryNodeCubeGridTopology":   {Exec: cubeGridTopology},
-		"GeometryNodeGetNamedGrid":       {Exec: getNamedGrid},
-		"GeometryNodeStoreNamedGrid":     {Exec: storeNamedGrid},
-		"GeometryNodeGridInfo":           {Exec: gridInfo},
-		"GeometryNodeGridToPoints":       {Exec: gridToPoints},
-		"GeometryNodeSampleGrid":         {Exec: sampleGrid, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
-		"GeometryNodeSampleGridIndex":    {Exec: sampleGridIndex},
-		"GeometryNodeSetGridBackground":  {Exec: setGridBackground},
-		"GeometryNodeSetGridTransform":   {Exec: setGridTransform},
-		"GeometryNodeFieldToGrid":        {Exec: fieldToGrid},
-		"GeometryNodeInputVoxelIndex":    {Exec: inputVoxelIndex},
-		"GeometryNodeGridGradient":       {Exec: gridGradient},
-		"GeometryNodeGridDivergence":     {Exec: gridDivergence},
-		"GeometryNodeGridCurl":           {Exec: gridCurl},
-		"GeometryNodeGridLaplacian":      {Exec: gridLaplacian},
-		"GeometryNodeGridVoxelize":       {Exec: gridVoxelize},
-		"GeometryNodeGridClip":           {Exec: gridClip},
-		"GeometryNodeGridPrune":          {Exec: gridPrune},
-		"GeometryNodeGridDilateAndErode": {Exec: gridDilateErode},
-		"GeometryNodeGridMean":           {Exec: gridMean},
-		"GeometryNodeGridMedian":         {Exec: gridMedian},
-		"GeometryNodeGridToMesh":         {Exec: gridToMesh},
-		"GeometryNodeVolumeToMesh":       {Exec: volumeToMesh},
-		"GeometryNodeMeshToVolume":       {Exec: meshToVolume},
-		"GeometryNodeMeshToDensityGrid":  {Exec: meshToDensityGrid},
-		"GeometryNodeMeshToSDFGrid":      {Exec: meshToSDFGrid},
-		"GeometryNodePointsToSDFGrid":    {Exec: pointsToSDFGrid},
-		"GeometryNodePointsToVolume":     {Exec: pointsToVolume},
-		"GeometryNodeSDFGridBoolean":     {Exec: sdfGridBoolean},
-		"GeometryNodeImportVDB":          {Exec: importVDB},
+		"GeometryNodeVolumeCube":             {Exec: volumeCube},
+		"GeometryNodeCubeGridTopology":       {Exec: cubeGridTopology},
+		"GeometryNodeGetNamedGrid":           {Exec: getNamedGrid},
+		"GeometryNodeStoreNamedGrid":         {Exec: storeNamedGrid},
+		"GeometryNodeGridInfo":               {Exec: gridInfo},
+		"GeometryNodeGridToPoints":           {Exec: gridToPoints},
+		"GeometryNodeSampleGrid":             {Exec: sampleGrid, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
+		"GeometryNodeSampleGridIndex":        {Exec: sampleGridIndex},
+		"GeometryNodeSetGridBackground":      {Exec: setGridBackground},
+		"GeometryNodeSetGridTransform":       {Exec: setGridTransform},
+		"GeometryNodeFieldToGrid":            {Exec: fieldToGrid},
+		"GeometryNodeInputVoxelIndex":        {Exec: inputVoxelIndex},
+		"GeometryNodeGridGradient":           {Exec: gridGradient},
+		"GeometryNodeGridDivergence":         {Exec: gridDivergence},
+		"GeometryNodeGridCurl":               {Exec: gridCurl},
+		"GeometryNodeGridLaplacian":          {Exec: gridLaplacian},
+		"GeometryNodeGridVoxelize":           {Exec: gridVoxelize},
+		"GeometryNodeGridClip":               {Exec: gridClip},
+		"GeometryNodeGridPrune":              {Exec: gridPrune},
+		"GeometryNodeGridDilateAndErode":     {Exec: gridDilateErode},
+		"GeometryNodeGridMean":               {Exec: gridMean},
+		"GeometryNodeGridMedian":             {Exec: gridMedian},
+		"GeometryNodeGridToMesh":             {Exec: gridToMesh},
+		"GeometryNodeVolumeToMesh":           {Exec: volumeToMesh},
+		"GeometryNodeMeshToVolume":           {Exec: meshToVolume},
+		"GeometryNodeMeshToDensityGrid":      {Exec: meshToDensityGrid},
+		"GeometryNodeMeshToSDFGrid":          {Exec: meshToSDFGrid},
+		"GeometryNodePointsToSDFGrid":        {Exec: pointsToSDFGrid},
+		"GeometryNodePointsToVolume":         {Exec: pointsToVolume},
+		"GeometryNodeSDFGridBoolean":         {Exec: sdfGridBoolean},
+		"GeometryNodeDistributePointsInGrid": {Exec: distributePointsInGrid},
+		"GeometryNodeImportVDB":              {Exec: importVDB},
 	}
 }
 

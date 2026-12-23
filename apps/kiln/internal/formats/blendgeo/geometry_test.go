@@ -455,6 +455,9 @@ func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b
 // TestVolumeFilters holds Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median, and the inactive values Set Grid Background leaves, to Blender's grids.
 func TestVolumeFilters(t *testing.T) { checkGeometryFixture(t, "grid/volfilter_b52") }
 
+// TestVolumeDistribute holds Distribute Points in Grid, in Grid and Random mode, to Blender.
+func TestVolumeDistribute(t *testing.T) { checkGeometryFixture(t, "grid/voldist_b52") }
+
 // geomAlign, when a test sets it, has each mesh's elements matched to Blender's by position before they are compared, for nodes whose element order is their algorithm's own.
 var geomAlign bool
 
