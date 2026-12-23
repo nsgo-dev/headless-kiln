@@ -1,5 +1,7 @@
 This package is licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root).
 
+Which objects and collections scene.go reports as hidden in renders (renderHidden) follows Blender's glTF exporter (the io_scene_gltf2 add-on bundled with Blender 5.2, https://github.com/KhronosGroup/glTF-Blender-IO), SPDX-FileCopyrightText: 2018-2022 The glTF-Blender-IO authors, licensed under the Apache License, Version 2.0: blender/exp/tree.py (node_filter_inheritable_is_kept), for which objects its Renderable Objects option leaves out, rewritten in Go over the file's objects and collections.
+
 The F-curve evaluation and NLA strip lookup in anim.go were implemented independently from the Blender manual, published references and Blender's observed behaviour through its Python API, matched to the values Blender 4.2 and 5.2 evaluate by the generator in testdata/gen, without using Blender's GPL source. The easing curves follow Robert Penner's easing equations, which are distributed under the following license, the BSD 3-Clause license.
 
 TERMS OF USE - EASING EQUATIONS
