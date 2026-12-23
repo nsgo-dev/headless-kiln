@@ -79,7 +79,7 @@ func mwclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwclDefaultPreset, "water cooler `preset`: office, fountain, bottlefiller, modern, vintage, or rack")
+	fs.StringVar(&preset, "preset", mwclDefaultPreset, "water cooler `preset`: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain")
 	fs.Float64Var(&scale, "scale", mwclDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&cups, "cups", mwclDefaultCups, "include side paper-cup dispenser tube and wastebasket")
 	fs.Float64Var(&level, "level", mwclDefaultLevel, "water fill `level` inside translucent jug (0.2..0.95)")

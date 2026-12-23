@@ -20,7 +20,7 @@ import (
 
 var MeshdivingboardCommand = &clikit.Command{
 	Name:    "meshdivingboard",
-	Summary: "Generate procedural diving board, platform tower, starting block, lifeguard chair, and waterpark jump GLBs (springboard, tower, backyard, startingblock, lifeguard, waterpark)",
+	Summary: "Generate procedural diving board, platform tower, starting block, and waterpark jump GLBs (springboard, tower, backyard, startingblock, waterpark)",
 	Define:  mdvbDefine,
 }
 
@@ -82,7 +82,7 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdvbDefaultPreset, "diving prop `preset`: springboard, tower, backyard, startingblock, lifeguard, or waterpark")
+	fs.StringVar(&preset, "preset", mdvbDefaultPreset, "diving prop `preset`: springboard, tower, backyard, startingblock, or waterpark; kiln gen mesh lifeguardchair makes lifeguard chairs")
 	fs.Float64Var(&scale, "scale", mdvbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&platformHeight, "platform-height", 0, "platform or board elevation `height` in meters (0 uses preset default)")
 	fs.IntVar(&tiers, "tiers", mdvbDefaultTiers, "number of diving platform `tiers` for tower preset (1..3)")
@@ -102,8 +102,11 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		if preset == "lifeguard" {
+			return clikit.Usagef("-preset lifeguard is now its own generator: run kiln gen mesh lifeguardchair")
+		}
 		if !mdvbValidPreset(preset) {
-			return clikit.Usagef("-preset must be springboard, tower, backyard, startingblock, lifeguard, or waterpark, got %q", preset)
+			return clikit.Usagef("-preset must be springboard, tower, backyard, startingblock, or waterpark, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -151,7 +154,7 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mdvbValidPreset(p string) bool {
 	switch p {
-	case "springboard", "tower", "backyard", "startingblock", "lifeguard", "waterpark":
+	case "springboard", "tower", "backyard", "startingblock", "waterpark":
 		return true
 	default:
 		return false
@@ -177,8 +180,6 @@ func mdvbDefaultHeightForPreset(preset string) float64 {
 		return 0.65
 	case "startingblock":
 		return 0.75
-	case "lifeguard":
-		return 1.85
 	case "waterpark":
 		return 4.5
 	default:
@@ -192,8 +193,6 @@ func mdvbDefaultMaterialForPreset(preset string) string {
 		return "concrete"
 	case "backyard", "startingblock":
 		return "fiberglass"
-	case "lifeguard":
-		return "steel"
 	case "waterpark":
 		return "wood"
 	default:
@@ -1062,152 +1061,6 @@ func mdvbBuildStartingBlock(ms *mdvbMats, cfg mdvbConfig, rng *mdvbRNG) {
 	}
 }
 
-// mdvbBuildLifeguard builds an elevated stainless-steel poolside lifeguard chair with umbrella, rescue tube, and life ring.
-func mdvbBuildLifeguard(ms *mdvbMats, cfg mdvbConfig, rng *mdvbRNG) {
-	seatY := cfg.platformHeight
-	if seatY < 0.90 {
-		seatY = 0.90
-	}
-	baseH := 0.06
-
-	// Grounded pool-deck tile base pad.
-	ms.tile.addBox(0, baseH*0.5, 0, 1.55, baseH, 1.65)
-
-	// Four splayed tubular stainless-steel legs.
-	botHalfW := 0.56
-	botHalfD := 0.62
-	topHalfW := 0.36
-	topHalfD := 0.34
-	footY := baseH + 0.02
-	legCorners := [][4]float64{
-		{-botHalfW, -botHalfD, -topHalfW, -topHalfD},
-		{botHalfW, -botHalfD, topHalfW, -topHalfD},
-		{botHalfW, botHalfD, topHalfW, topHalfD},
-		{-botHalfW, botHalfD, -topHalfW, topHalfD},
-	}
-	for _, c := range legCorners {
-		ms.stainless.addCylinder(mdvbVec3{c[0], footY, c[1]}, mdvbVec3{c[2], seatY, c[3]}, 0.024, 0.024, 10, true, true)
-		// Rubber foot cap.
-		ms.tread.addCylinder(mdvbVec3{c[0], baseH, c[1]}, mdvbVec3{c[0], footY + 0.02, c[1]}, 0.032, 0.028, 10, true, true)
-	}
-
-	// Side and rear cross-braces.
-	midY := footY + (seatY-footY)*0.48
-	midW := (botHalfW + topHalfW) * 0.5
-	midD := (botHalfD + topHalfD) * 0.5
-	ms.stainless.addCylinder(mdvbVec3{-midW, midY, -midD}, mdvbVec3{midW, midY, -midD}, 0.016, 0.016, 8, true, true)
-	ms.stainless.addCylinder(mdvbVec3{-midW, midY, -midD}, mdvbVec3{-midW, midY, midD}, 0.016, 0.016, 8, true, true)
-	ms.stainless.addCylinder(mdvbVec3{midW, midY, -midD}, mdvbVec3{midW, midY, midD}, 0.016, 0.016, 8, true, true)
-
-	// Integrated front climbing ladder rungs between the front two legs.
-	rungs := int(math.Max(3, math.Round((seatY-footY)/0.34)))
-	for i := 1; i <= rungs; i++ {
-		t := float64(i) / float64(rungs+1)
-		ry := footY + t*(seatY-footY)
-		rw := botHalfW + t*(topHalfW-botHalfW)
-		rz := botHalfD + t*(topHalfD-botHalfD)
-		ms.stainless.addCylinder(mdvbVec3{-rw, ry, rz}, mdvbVec3{rw, ry, rz}, 0.018, 0.018, 8, true, true)
-		ms.tread.addBox(0, ry+0.015, rz, rw*1.5, 0.012, 0.042)
-	}
-
-	// Footrest deck protruding in front of the seat.
-	footDeckY := seatY - 0.36
-	ms.structure.addBox(0, footDeckY, 0.44, 0.72, 0.05, 0.32)
-	ms.tread.addBox(0, footDeckY+0.032, 0.44, 0.64, 0.014, 0.26)
-
-	// Seat frame, molded contoured bucket seat and backrest.
-	ms.structure.addBox(0, seatY+0.035, 0.0, 0.66, 0.07, 0.58)
-	ms.tread.addBox(0, seatY+0.078, 0.02, 0.58, 0.018, 0.48)
-	// Slightly reclined backrest.
-	ms.structure.addBeam(
-		mdvbVec3{0, seatY + 0.06, -0.26},
-		mdvbVec3{0, seatY + 0.62, -0.34},
-		0.62, 0.065,
-	)
-
-	// Optional wrap-around stainless armrests / side safety rails.
-	if cfg.rails {
-		armY := seatY + 0.28
-		for _, side := range []float64{-1, 1} {
-			ax := side * 0.35
-			ms.stainless.addTubePath([]mdvbVec3{
-				{ax, seatY + 0.04, -0.24},
-				{ax, armY, -0.24},
-				{ax, armY, 0.24},
-				{ax, seatY + 0.04, 0.24},
-			}, 0.018, 8)
-		}
-	}
-
-	// Rear-mounted stainless-steel umbrella mast and 8-panel sun canopy.
-	mastX := 0.0
-	mastZ := -0.40
-	mastTopY := seatY + 1.52
-	ms.stainless.addCylinder(mdvbVec3{mastX, seatY - 0.30, mastZ}, mdvbVec3{mastX, mastTopY, mastZ}, 0.022, 0.020, 12, true, true)
-	if cfg.fulcrum {
-		// Umbrella tilt/height locking collar knob.
-		ms.safety.addTorus(mdvbVec3{mastX + 0.04, seatY + 0.35, mastZ}, mdvbVec3{1, 0, 0}, 0.04, 0.012, 12, 8)
-	}
-	// Octagonal sun umbrella canopy with alternating white/structure & red/safety panels.
-	canopyR := 0.92
-	canopyRimY := mastTopY - 0.24
-	rotOff := rng.rangeF(0, math.Pi*0.25)
-	panels := 8
-	apex := mdvbVec3{mastX, mastTopY + 0.02, mastZ}
-	for i := 0; i < panels; i++ {
-		a0 := rotOff + float64(i)*2.0*math.Pi/float64(panels)
-		a1 := rotOff + float64(i+1)*2.0*math.Pi/float64(panels)
-		p0 := mdvbVec3{mastX + math.Cos(a0)*canopyR, canopyRimY, mastZ + math.Sin(a0)*canopyR}
-		p1 := mdvbVec3{mastX + math.Cos(a1)*canopyR, canopyRimY, mastZ + math.Sin(a1)*canopyR}
-		// Rib strut.
-		ms.aluminum.addCylinder(apex, p0, 0.008, 0.008, 6, false, true)
-		// Canopy panel (thickened slightly as a thin quad/triangle pair top+bottom).
-		sub := ms.safety
-		if i%2 == 1 {
-			sub = ms.structure
-		}
-		nTop := mdvbUnit(mdvbCross(mdvbSub(p1, apex), mdvbSub(p0, apex)))
-		if nTop.y < 0 {
-			nTop = mdvbScaleVec(nTop, -1)
-		}
-		ia := sub.addVertex(apex.x, apex.y, apex.z, nTop.x, nTop.y, nTop.z, 0.5, 1.0)
-		ib := sub.addVertex(p0.x, p0.y, p0.z, nTop.x, nTop.y, nTop.z, 0.0, 0.0)
-		ic := sub.addVertex(p1.x, p1.y, p1.z, nTop.x, nTop.y, nTop.z, 1.0, 0.0)
-		sub.addTri(ia, ic, ib)
-		// Underside face so canopy is visible from below.
-		nBot := mdvbScaleVec(nTop, -1)
-		ja := sub.addVertex(apex.x, apex.y-0.01, apex.z, nBot.x, nBot.y, nBot.z, 0.5, 1.0)
-		jb := sub.addVertex(p0.x, p0.y-0.01, p0.z, nBot.x, nBot.y, nBot.z, 0.0, 0.0)
-		jc := sub.addVertex(p1.x, p1.y-0.01, p1.z, nBot.x, nBot.y, nBot.z, 1.0, 0.0)
-		sub.addTri(ja, jb, jc)
-	}
-
-	// Side-mounted bright red/orange life ring buoy on left side.
-	ringCenter := mdvbVec3{-0.46, seatY - 0.42, -0.04}
-	ms.stainless.addCylinder(mdvbVec3{-0.34, ringCenter.y + 0.22, ringCenter.z}, mdvbVec3{-0.48, ringCenter.y + 0.22, ringCenter.z}, 0.012, 0.012, 8, true, true)
-	ms.safety.addTorus(ringCenter, mdvbVec3{1, 0, 0}, 0.26, 0.062, 20, 12)
-	// Four reflective white bands around the life ring.
-	for k := 0; k < 4; k++ {
-		ang := float64(k) * math.Pi * 0.5
-		by := ringCenter.y + math.Cos(ang)*0.26
-		bz := ringCenter.z + math.Sin(ang)*0.26
-		ms.structure.addBox(ringCenter.x, by, bz, 0.135, 0.055, 0.055)
-	}
-
-	// Side-mounted rescue tube (torpedo buoy) on right side.
-	tubeX := 0.46
-	ms.safety.addCylinder(
-		mdvbVec3{tubeX, seatY - 0.72, 0.08},
-		mdvbVec3{tubeX, seatY + 0.06, -0.06},
-		0.072, 0.072, 12, true, true,
-	)
-	ms.tread.addCylinder(
-		mdvbVec3{tubeX, seatY - 0.36, 0.02},
-		mdvbVec3{tubeX, seatY - 0.30, 0.01},
-		0.078, 0.078, 12, true, true,
-	)
-}
-
 // mdvbBuildWaterpark builds a high timber/steel cliff-dive jump platform with safety rails and rope ladder.
 func mdvbBuildWaterpark(ms *mdvbMats, cfg mdvbConfig, rng *mdvbRNG) {
 	h := cfg.platformHeight
@@ -1380,8 +1233,6 @@ func mdvbBuild(opts mdvbOptions) (*scenemodel.Built, mdvbReport, error) {
 		mdvbBuildBackyard(ms, cfg, rng)
 	case "startingblock":
 		mdvbBuildStartingBlock(ms, cfg, rng)
-	case "lifeguard":
-		mdvbBuildLifeguard(ms, cfg, rng)
 	case "waterpark":
 		mdvbBuildWaterpark(ms, cfg, rng)
 	default:

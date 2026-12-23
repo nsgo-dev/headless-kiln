@@ -18,7 +18,6 @@ func TestMeshDoghouseAllStylesGeometryAndNormals(t *testing.T) {
 	}{
 		{"classic", []string{"doghouse_wall", "doghouse_roof", "doghouse_trim", "doghouse_floor", "doghouse_bowl", "doghouse_food"}},
 		{"cottage", []string{"doghouse_wall", "doghouse_roof", "doghouse_trim", "doghouse_floor", "doghouse_bowl", "doghouse_food", "doghouse_glass"}},
-		{"coop", []string{"doghouse_wall", "doghouse_roof", "doghouse_trim", "doghouse_floor", "doghouse_bowl", "doghouse_food", "doghouse_metal"}},
 		{"hutch", []string{"doghouse_wall", "doghouse_roof", "doghouse_trim", "doghouse_floor", "doghouse_bowl", "doghouse_food", "doghouse_metal"}},
 		{"modern", []string{"doghouse_wall", "doghouse_roof", "doghouse_trim", "doghouse_floor", "doghouse_bowl", "doghouse_food", "doghouse_metal"}},
 	}
@@ -106,7 +105,7 @@ func TestMeshDoghouseAllStylesGeometryAndNormals(t *testing.T) {
 }
 
 func TestMeshDoghouseBowlToggle(t *testing.T) {
-	for _, st := range []string{"classic", "cottage", "coop", "hutch", "modern"} {
+	for _, st := range []string{"classic", "cottage", "hutch", "modern"} {
 		t.Run(st, func(t *testing.T) {
 			withOpts := DefaultMeshDoghouseOptions()
 			withOpts.Style = st

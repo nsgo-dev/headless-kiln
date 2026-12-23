@@ -38,7 +38,7 @@ func mtwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "tower `style`: castle, watchtower, wizard, lighthouse, or scifi")
+	fs.StringVar(&style, "style", string(defaults.Style), "tower `style`: castle, watchtower, wizard, lighthouse, or scifi; kiln gen mesh watchtower is the full version of watchtower")
 	fs.Float64Var(&height, "height", defaults.Height, "total tower height in `metres` (> 0)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "base tower radius in `metres` (> 0)")
 	fs.BoolVar(&roof, "roof", defaults.Roof, "add conical/pitched/domed roof cap; false leaves open battlement or lookout deck")

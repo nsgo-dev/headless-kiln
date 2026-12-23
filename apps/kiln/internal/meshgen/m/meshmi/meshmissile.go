@@ -80,7 +80,7 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmslDefaultPreset, "ordnance `preset`: airtoair, sam, cruise, silo, pod, or scifi")
+	fs.StringVar(&preset, "preset", mmslDefaultPreset, "ordnance `preset`: airtoair, sam, cruise, silo, pod, or scifi; kiln gen mesh missilepod is the full version of pod")
 	fs.Float64Var(&scale, "scale", mmslDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&fins, "fins", mmslDefaultFins, "stabilizer `fins` count: 4 or 6")
 	fs.BoolVar(&dolly, "dolly", mmslDefaultDolly, "include wheeled munitions dolly, launcher base, or stand")

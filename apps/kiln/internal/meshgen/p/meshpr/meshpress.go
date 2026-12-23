@@ -78,7 +78,7 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhydDefaultPreset, "press `preset`: hydraulic, shop, printing, wine, stamping, or scifi")
+	fs.StringVar(&preset, "preset", mhydDefaultPreset, "press `preset`: hydraulic, shop, printing, wine, stamping, or scifi; kiln gen mesh printingpress is the full version of printing")
 	fs.Float64Var(&scale, "scale", mhydDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&stroke, "stroke", mhydDefaultStroke, "ram extension `fraction` (0..1)")
 	fs.BoolVar(&workpiece, "workpiece", mhydDefaultWorkpiece, "include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot)")

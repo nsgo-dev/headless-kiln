@@ -74,7 +74,7 @@ func mtpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtpdDefaultPreset, "torpedo `preset`: ww2, modern, rack, launcher, mini, or photon")
+	fs.StringVar(&preset, "preset", mtpdDefaultPreset, "torpedo `preset`: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack")
 	fs.Float64Var(&scale, "scale", mtpdDefaultScale, "uniform world `scale` factor (> 0)")
 	fs.BoolVar(&cradle, "cradle", mtpdDefaultCradle, "include wheeled loading dolly or magnetic cradle")
 	fs.IntVar(&fins, "fins", mtpdDefaultFins, "number of stabilizer `fins` (4 or 6)")

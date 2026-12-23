@@ -36,7 +36,7 @@ func mlntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "lantern style: medieval, paper, stone, hurricane, or wall")
+	fs.StringVar(&style, "style", string(defaults.Style), "lantern style: medieval, paper, stone, hurricane, or wall; kiln gen mesh pagodalantern is the full version of stone")
 	fs.Float64Var(&height, "height", defaults.Height, "overall lantern height in `metres` (0 uses style default: 0.42m, or 1.4m for stone)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate the emissive glass/paper core material")
 	fs.BoolVar(&handle, "handle", defaults.Handle, "include top carrying bail ring, hanging chain hook, or roof finial ring")

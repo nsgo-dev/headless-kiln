@@ -36,7 +36,7 @@ func mplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "aircraft style: biplane, fighter, jet, seaplane, or airliner")
+	fs.StringVar(&style, "style", defaults.Style, "aircraft style: biplane, fighter, jet, seaplane, or airliner; kiln gen mesh biplane and kiln gen mesh hydroplane are the full versions of biplane and seaplane")
 	fs.Float64Var(&wingspan, "wingspan", defaults.Wingspan, "wing tip-to-tip span in `metres` (0 uses style default: 9.5m biplane/fighter, 12.5m jet/seaplane, 24m airliner)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate wingtip navigation lights and jet afterburner exhaust glow")
 	fs.StringVar(&hullColor, "hull-color", "", "optional sRGB `#RRGGBB` override for fuselage and wing paint")

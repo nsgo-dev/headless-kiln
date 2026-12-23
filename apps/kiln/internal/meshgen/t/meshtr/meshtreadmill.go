@@ -79,7 +79,7 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtrdDefaultPreset, "cardio machine `preset`: commercial, curved, folding, vr, rower, or elliptical")
+	fs.StringVar(&preset, "preset", mtrdDefaultPreset, "cardio machine `preset`: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr")
 	fs.Float64Var(&scale, "scale", mtrdDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&incline, "incline", mtrdDefaultIncline, "deck incline angle in `degrees` (0..15)")
 	fs.BoolVar(&console, "console", mtrdDefaultConsole, "include display console and telemetry screen")

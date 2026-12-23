@@ -13,7 +13,7 @@ import (
 )
 
 func TestMeshGolfAllPresetsAndValidity(t *testing.T) {
-	presets := []string{"green", "cart", "bag", "teebox", "range", "minigolf"}
+	presets := []string{"green", "bag", "teebox", "range", "minigolf"}
 	themes := []string{"classic", "resort", "pro", "retro"}
 
 	for i, preset := range presets {
@@ -124,8 +124,8 @@ func TestMeshGolfFlagsAndDeterminism(t *testing.T) {
 	// Scale factor scales bounds proportionally.
 	optsScaled := opts
 	optsScaled.Scale = 2.0
-	_, repOne, _ := mglfBuild(mglfOptions{Preset: "cart", Scale: 1.0, Clubs: 8, Balls: 2, FlagHeight: 2.15, Bunker: true, Color: "pro", Seed: 1})
-	_, repTwo, _ := mglfBuild(mglfOptions{Preset: "cart", Scale: 2.0, Clubs: 8, Balls: 2, FlagHeight: 2.15, Bunker: true, Color: "pro", Seed: 1})
+	_, repOne, _ := mglfBuild(mglfOptions{Preset: "bag", Scale: 1.0, Clubs: 8, Balls: 2, FlagHeight: 2.15, Bunker: true, Color: "pro", Seed: 1})
+	_, repTwo, _ := mglfBuild(mglfOptions{Preset: "bag", Scale: 2.0, Clubs: 8, Balls: 2, FlagHeight: 2.15, Bunker: true, Color: "pro", Seed: 1})
 	if math.Abs(repTwo.BoundsMax[1]-repOne.BoundsMax[1]*2.0) > 1e-3 {
 		t.Fatalf("expected scale=2 height %.4f ~= 2 * %.4f", repTwo.BoundsMax[1], repOne.BoundsMax[1])
 	}

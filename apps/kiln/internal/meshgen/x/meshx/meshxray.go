@@ -83,7 +83,7 @@ func mxryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mxryDefaultPreset, "X-ray prop `preset`: radiology, lightbox, mobile, airport, dental, or vintage")
+	fs.StringVar(&preset, "preset", mxryDefaultPreset, "X-ray prop `preset`: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport")
 	fs.Float64Var(&scale, "scale", mxryDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mxryDefaultLit, "include emissive glowing lightbox, collimator lamp, and monitor screens")
 	fs.IntVar(&films, "films", mxryDefaultFilms, "number of radiograph `film` sheets on lightbox (1..4)")

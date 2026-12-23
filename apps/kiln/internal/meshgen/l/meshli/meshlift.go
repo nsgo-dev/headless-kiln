@@ -76,7 +76,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlftDefaultPreset, "lift `preset`: scissor, carlift, freight, palletjack, enginehoist, or scifi")
+	fs.StringVar(&preset, "preset", mlftDefaultPreset, "lift `preset`: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack")
 	fs.Float64Var(&scale, "scale", mlftDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "elevation", mlftDefaultElevation, "normalized lift `extension` height (0.0..1.0)")
 	fs.BoolVar(&rails, "rails", mlftDefaultRails, "include safety guardrails and protective barriers")

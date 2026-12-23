@@ -39,7 +39,7 @@ func mvndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "machine `style`: drink, snack, retro, kiosk, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "machine `style`: drink, snack, retro, kiosk, or scifi; kiln gen mesh vendingdrink is the full version of drink")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (> 0)")

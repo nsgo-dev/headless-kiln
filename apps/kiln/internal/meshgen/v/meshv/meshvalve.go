@@ -82,7 +82,7 @@ func mvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mvlvDefaultPreset, "valve `preset`: gate, manifold, brass, ball, christmas, or puzzle")
+	fs.StringVar(&preset, "preset", mvlvDefaultPreset, "valve `preset`: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas")
 	fs.Float64Var(&scale, "scale", mvlvDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", mvlvDefaultSpokes, "number of handwheel `spokes` (4..6)")
 	fs.BoolVar(&gauge, "gauge", mvlvDefaultGauge, "include brass dial pressure gauge")

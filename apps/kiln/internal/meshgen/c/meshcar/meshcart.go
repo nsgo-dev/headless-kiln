@@ -39,7 +39,7 @@ func mcrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "cart `style`: handcart, wagon, minecart, wheelbarrow, or flatbed")
+	fs.StringVar(&style, "style", defaults.Style, "cart `style`: handcart, wagon, minecart, wheelbarrow, or flatbed; kiln gen mesh chuckwagon is the full version of wagon")
 	fs.Float64Var(&length, "length", defaults.Length, "bed `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "bed `width` in meters (> 0)")
 	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel `radius` in meters (> 0)")

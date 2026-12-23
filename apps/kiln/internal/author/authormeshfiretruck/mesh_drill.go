@@ -109,14 +109,6 @@ func mdrlDefaultsForPreset(preset string) mdrlPresetDefaults {
 			paintColor: "#2a6e72",
 			lightColor: "#ffaa24",
 		}
-	case "press":
-		return mdrlPresetDefaults{
-			radius:     0.24,
-			length:     0.62,
-			height:     1.65,
-			paintColor: "#3d4a54",
-			lightColor: "#48e068",
-		}
 	case "handheld":
 		return mdrlPresetDefaults{
 			radius:     0.036,
@@ -166,9 +158,9 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 		preset = mdrlDefaultPreset
 	}
 	switch preset {
-	case "tbm", "mole", "press", "handheld", "steampunk":
+	case "tbm", "mole", "handheld", "steampunk":
 	default:
-		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: unsupported preset %q (want tbm, mole, press, handheld, or steampunk)", opts.Preset)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: unsupported preset %q (want tbm, mole, handheld, or steampunk)", opts.Preset)
 	}
 
 	pd := mdrlDefaultsForPreset(preset)
@@ -300,8 +292,6 @@ func BuildMeshDrill(opts MeshDrillOptions) (*scenemodel.Built, MeshDrillReport, 
 		mdrlBuildTBM(cfg, rng, b)
 	case "mole":
 		mdrlBuildMole(cfg, rng, b)
-	case "press":
-		mdrlBuildPress(cfg, rng, b)
 	case "handheld":
 		mdrlBuildHandheld(cfg, rng, b)
 	case "steampunk":
@@ -330,9 +320,6 @@ func BuildMeshDrill(opts MeshDrillOptions) (*scenemodel.Built, MeshDrillReport, 
 	paintRough := float32(0.42)
 	paintMetal := float32(0.32)
 	switch cfg.preset {
-	case "press":
-		paintRough = 0.54
-		paintMetal = 0.42
 	case "handheld":
 		paintRough = 0.36
 		paintMetal = 0.08
@@ -1224,154 +1211,6 @@ func mdrlBuildMole(cfg mdrlNormalizedOpts, rng *mdrlRNG, b mdrlBuckets) {
 	}
 	// Emissive cockpit visor strip on the dorsal brow.
 	mdrlAddBox(b.light, mdrlVec3{0, hullCenterY + R*0.78, zAugerBase - L*0.10}, mdrlVec3{R * 0.62, R * 0.10, R * 0.06})
-}
-
-// mdrlBuildPress constructs a heavy cast-iron workshop floor-standing pillar drill press with slotted base plate,
-// cylindrical column, adjustable work table, belt-drive motor head, 3-spoke feed handles, and spiral drill bit.
-func mdrlBuildPress(cfg mdrlNormalizedOpts, rng *mdrlRNG, b mdrlBuckets) {
-	R := cfg.radius
-	L := cfg.length
-	H := cfg.height
-	segs := cfg.segments
-	phase := rng.Float64() * math.Pi * 2.0
-
-	// 1. Slotted cast-iron base plate with rubber leveling feet grounded at Y = 0.
-	footH := H * 0.015
-	baseH := H * 0.048
-	baseW := R * 1.90
-	baseL := L * 0.92
-	for _, sx := range []float64{-0.40, 0.40} {
-		for _, sz := range []float64{-0.40, 0.40} {
-			mdrlAddCylinderOriented(b.rubber,
-				mdrlVec3{sx * baseW, 0, sz * baseL},
-				mdrlVec3{sx * baseW, footH, sz * baseL},
-				R*0.12, R*0.14, 10, 0, false, true, true)
-		}
-	}
-	mdrlAddBox(b.paint, mdrlVec3{0, footH + baseH*0.5, 0}, mdrlVec3{baseW, baseH, baseL})
-	// Raised T-slot guide rails on base top.
-	for _, sign := range []float64{-1, 1} {
-		mdrlAddBox(b.steel, mdrlVec3{sign * baseW * 0.24, footH + baseH + H*0.004, baseL * 0.14}, mdrlVec3{baseW * 0.08, H * 0.008, baseL * 0.56})
-	}
-
-	// 2. Cylindrical steel column rising from rear of base plate.
-	colZ := -baseL * 0.28
-	colR := R * 0.24
-	colTopY := H * 0.84
-	// Bolted cast-iron column flange.
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, footH + baseH, colZ},
-		mdrlVec3{0, footH + baseH + H*0.045, colZ},
-		colR*1.95, colR*1.55, segs, 0, false, true, true)
-	mdrlAddRivetRing(b.brass, mdrlVec3{0, footH + baseH + H*0.02, colZ}, mdrlVec3{0, 1, 0}, colR*1.72, colR*0.16, colR*0.14, 6, phase)
-	// Polished vertical steel column.
-	mdrlAddCylinderOriented(b.steel,
-		mdrlVec3{0, footH + baseH + H*0.04, colZ},
-		mdrlVec3{0, colTopY, colZ},
-		colR, colR, segs, 0, false, true, true)
-	// Vertical elevation rack strip on column front.
-	mdrlAddBox(b.brass, mdrlVec3{0, H * 0.46, colZ + colR*0.95}, mdrlVec3{colR * 0.30, H * 0.54, colR * 0.25})
-
-	// 3. Adjustable work table clamped around the column at mid-height.
-	tableY := H * 0.48
-	spindleZ := baseL * 0.16
-	// Column clamp collar.
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, tableY - H*0.06, colZ},
-		mdrlVec3{0, tableY + H*0.02, colZ},
-		colR*1.55, colR*1.55, segs, 0, false, true, true)
-	// Cantilever support arm.
-	mdrlAddBox(b.paint, mdrlVec3{0, tableY - H*0.025, 0.5 * (colZ + spindleZ)}, mdrlVec3{colR * 1.4, H * 0.04, spindleZ - colZ})
-	// Circular/square slotted work table deck.
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, tableY - H*0.015, spindleZ},
-		mdrlVec3{0, tableY + H*0.015, spindleZ},
-		R*0.76, R*0.76, segs, 0, false, true, true)
-	mdrlAddTorusOriented(b.steel, mdrlVec3{0, tableY + H*0.015, spindleZ}, mdrlVec3{0, 1, 0}, R*0.74, R*0.03, segs, 6)
-	// Brass elevation crank handle on left side of table collar.
-	mdrlAddCylinderOriented(b.brass,
-		mdrlVec3{-colR * 1.5, tableY - H*0.02, colZ},
-		mdrlVec3{-colR * 3.1, tableY - H*0.02, colZ},
-		colR*0.18, colR*0.18, 8, 0, false, true, true)
-	mdrlAddCylinderOriented(b.rubber,
-		mdrlVec3{-colR * 3.1, tableY - H*0.02, colZ},
-		mdrlVec3{-colR * 3.1, tableY - H*0.08, colZ + colR*0.9},
-		colR*0.22, colR*0.22, 8, 0, false, true, true)
-
-	// 4. Belt-drive motor head at top of column.
-	headBaseY := H * 0.80
-	headTopY := H * 1.00
-	headH := headTopY - headBaseY
-	headMidY := 0.5 * (headBaseY + headTopY)
-	headMidZ := 0.5 * (colZ + spindleZ)
-	headLen := (spindleZ - colZ) + R*0.95
-	headW := R * 1.15
-
-	// Main cast-iron head body & top pulley cover.
-	mdrlAddBox(b.paint, mdrlVec3{0, headMidY, headMidZ}, mdrlVec3{headW, headH * 0.82, headLen})
-	// Rounded front and rear pulley domes.
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, headBaseY + headH*0.10, spindleZ},
-		mdrlVec3{0, headTopY, spindleZ},
-		headW*0.50, headW*0.48, segs, 0, false, true, true)
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, headBaseY + headH*0.10, colZ - R*0.18},
-		mdrlVec3{0, headTopY, colZ - R*0.18},
-		headW*0.52, headW*0.50, segs, 0, false, true, true)
-	// Rubber belt cover trim band.
-	mdrlAddBox(b.rubber, mdrlVec3{0, headTopY - headH*0.48, headMidZ}, mdrlVec3{headW * 1.03, headH * 0.07, headLen * 0.96})
-
-	// Rear vertical electric drive motor with cooling fins.
-	motorZ := colZ - R*0.72
-	mdrlAddCylinderOriented(b.paint,
-		mdrlVec3{0, headBaseY - H*0.08, motorZ},
-		mdrlVec3{0, headBaseY + headH*0.72, motorZ},
-		R*0.42, R*0.42, segs, 0, false, true, true)
-	for i := 0; i < 4; i++ {
-		fy := headBaseY - H*0.03 + float64(i)*H*0.045
-		mdrlAddTorusOriented(b.steel, mdrlVec3{0, fy, motorZ}, mdrlVec3{0, 1, 0}, R*0.43, R*0.025, segs, 6)
-	}
-
-	// Front brass speed-chart bezel & glowing power indicator light.
-	frontFaceZ := spindleZ + headW*0.50
-	mdrlAddBox(b.brass, mdrlVec3{0, headMidY + headH*0.08, frontFaceZ + R*0.02}, mdrlVec3{headW * 0.56, headH * 0.34, R * 0.04})
-	mdrlAddLightPod(b.rubber, b.light, mdrlVec3{-headW * 0.24, headMidY - headH*0.24, frontFaceZ + R*0.03}, mdrlVec3{0, 0, 1}, R*0.065, R*0.06, 12)
-
-	// 5. 3-spoke feed handles on right side of head (+X).
-	hubCenter := mdrlVec3{headW * 0.54, headMidY - headH*0.15, spindleZ - R*0.08}
-	mdrlAddCylinderOriented(b.steel,
-		mdrlVec3{headW * 0.46, hubCenter.y, hubCenter.z},
-		mdrlVec3{headW * 0.66, hubCenter.y, hubCenter.z},
-		R*0.16, R*0.14, 12, 0, false, true, true)
-	for i := 0; i < 3; i++ {
-		ang := phase + 2.0*math.Pi*float64(i)/3.0
-		dir := mdrlVec3{0.18, math.Sin(ang), math.Cos(ang)}
-		dir = mdrlUnit(dir)
-		p0 := mdrlVec3{headW * 0.62, hubCenter.y, hubCenter.z}
-		p1 := mdrlAdd(p0, mdrlScale(dir, R*0.92))
-		mdrlAddCylinderOriented(b.steel, p0, p1, R*0.036, R*0.032, 8, 0, false, true, true)
-		// Rubber ball grip at handle tip.
-		mdrlAddCylinderOriented(b.rubber,
-			mdrlSub(p1, mdrlScale(dir, R*0.06)),
-			mdrlAdd(p1, mdrlScale(dir, R*0.14)),
-			R*0.085, R*0.055, 10, 0, false, true, true)
-	}
-
-	// 6. Quill, chuck, and spiral steel drill bit descending toward the work table.
-	quillTopY := headBaseY + headH*0.12
-	chuckTopY := headBaseY - H*0.06
-	chuckBotY := chuckTopY - H*0.075
-	bitTipY := math.Max(tableY+H*0.04, chuckBotY-H*0.18)
-
-	mdrlAddCylinderOriented(b.steel, mdrlVec3{0, chuckTopY, spindleZ}, mdrlVec3{0, quillTopY, spindleZ}, R*0.18, R*0.18, segs, 0, false, true, true)
-	mdrlAddCylinderOriented(b.steel, mdrlVec3{0, chuckBotY, spindleZ}, mdrlVec3{0, chuckTopY, spindleZ}, R*0.15, R*0.21, segs, 0, false, true, true)
-	mdrlAddTorusOriented(b.brass, mdrlVec3{0, 0.5 * (chuckTopY + chuckBotY), spindleZ}, mdrlVec3{0, 1, 0}, R*0.19, R*0.028, segs, 6)
-
-	// Helical steel twist drill bit pointing downward (-Y).
-	mdrlAddHelicalAuger(b.steel,
-		mdrlVec3{0, chuckBotY, spindleZ},
-		mdrlVec3{0, bitTipY, spindleZ},
-		R*0.072, R*0.012, cfg.flutes, cfg.bitTwist, 0.30, 26, segs, phase)
 }
 
 // mdrlBuildHandheld constructs an ergonomic modern cordless power drill tool prop with battery pack base,

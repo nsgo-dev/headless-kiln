@@ -36,7 +36,7 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "torch `style`: sconce, handheld, cage, tiki, or arcane")
+	fs.StringVar(&style, "style", defaults.Style, "torch `style`: sconce, handheld, cage, tiki, or arcane; kiln gen mesh torchwall is the full version of sconce")
 	fs.Float64Var(&length, "length", defaults.Length, "torch shaft `length` in metres (0 uses style default: 0.65m, or 1.5m for tiki)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "generate sculpted emissive flame or glowing crystal submesh")
 	fs.BoolVar(&bracket, "bracket", defaults.Bracket, "add wrought-iron wall mounting plate and ring holder (defaults true for sconce and cage, false for others unless set)")
