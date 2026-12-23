@@ -31,7 +31,15 @@ type golden struct {
 // floatTol is the tolerance float outputs are held to, relative to max(1, |value|): float32 arithmetic done in a different order than Blender's, such as a mean summed in another order, differs from it by a few ulps.
 const floatTol = 1e-5
 
-// checkFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend and compares each output attribute with the values Blender evaluated, in testdata/<name>.json. skip lists objects whose cases are known not to match, by name prefix, with why.
+// openBeside returns what reads a file the fixture .blend testdata/<name>.blend names beside itself, such as a disk bake or a file an import node reads; name may be in a subdirectory of testdata.
+func openBeside(name string) func(path string) ([]byte, error) {
+	dir := filepath.Dir(filepath.Join("testdata", filepath.FromSlash(name)))
+	return func(path string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(path, "//"))))
+	}
+}
+
+// checkFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend, name perhaps in a subdirectory, and compares each output attribute with the values Blender evaluated, in testdata/<name>.json. skip lists objects whose cases are known not to match, by name prefix, with why.
 func checkFixture(t *testing.T, name string, tol func(object, attr string) float64) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", name+".blend"))
@@ -46,11 +54,7 @@ func checkFixture(t *testing.T, name string, tol func(object, attr string) float
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	// Files the .blend names beside itself, such as a disk bake, are read from testdata.
-	open := func(path string) ([]byte, error) {
-		return os.ReadFile(filepath.Join("testdata", filepath.FromSlash(strings.TrimPrefix(path, "//"))))
-	}
-	sc, err := blend.ReadOptions(data, blend.Options{Open: open, FileName: name + ".blend"})
+	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside(name), FileName: filepath.Base(name) + ".blend"})
 	if err != nil {
 		t.Fatal(err)
 	}

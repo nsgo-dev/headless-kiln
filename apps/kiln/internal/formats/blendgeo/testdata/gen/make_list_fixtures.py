@@ -1,6 +1,6 @@
-# Builds testdata/list_b52.blend, grids whose Geometry Nodes modifiers make lists with Field to List and Closure to List, read them with List Length and Get List Item, filter and sort them, and run function nodes on them, lists of geometry among them; and list_b52.json, the attributes Blender evaluates. Each list is read back on the grid's points by Get List Item at the point's index; strings are stored as their Hash Value and their length.
+# Builds testdata/lists/list_b52.blend, grids whose Geometry Nodes modifiers make lists with Field to List and Closure to List, read them with List Length and Get List Item, filter and sort them, and run function nodes on them, lists of geometry among them; and list_b52.json, the attributes Blender evaluates. Each list is read back on the grid's points by Get List Item at the point's index; strings are stored as their Hash Value and their length.
 #
-#   timeout 300 Blender -b --factory-startup --python make_list_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_list_fixtures.py -- <testdata dir>/lists
 import os
 import sys
 
