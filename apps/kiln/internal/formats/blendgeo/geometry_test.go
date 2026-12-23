@@ -558,6 +558,13 @@ func TestConvexHull(t *testing.T) {
 	checkGeometryFixture(t, "mesh/hull_b52")
 }
 
+// TestMeshBoolean holds Mesh Boolean to Blender, its elements matched to Blender's by position, as the Boolean modifier's cut orders them its own way.
+func TestMeshBoolean(t *testing.T) {
+	geomAlign = true
+	t.Cleanup(func() { geomAlign = false })
+	checkGeometryFixture(t, "mesh/boolean_b52")
+}
+
 // TestDualMesh holds Dual Mesh to Blender with and without its boundary.
 func TestDualMesh(t *testing.T) { checkGeometryFixture(t, "mesh/dual_b52") }
 
