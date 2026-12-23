@@ -33,6 +33,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -41,7 +42,7 @@ const (
 	lodpackDefaultLODs     = 3
 	lodpackMaxLODs         = 8
 	lodpackDefaultMaxHulls = 4
-	lodpackDefaultBudget   = "indie"
+	lodpackDefaultBudget   = scenepreflight.PlatformNSGo
 )
 
 var LodpackCommand = &cliassemble2.Command{
@@ -175,7 +176,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&repair, "repair", true, "run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation")
 	fs.IntVar(&iconSize, "icon-size", clicore.IconDefaultSize, fmt.Sprintf("square icon width and height in `pixels` for icon.png (%d-%d)", clicore.IconMinSize, clicore.IconMaxSize))
 	fs.BoolVar(&skipIcon, "skip-icon", false, "omit rendering icon.png")
-	fs.StringVar(&budgetStr, "budget", lodpackDefaultBudget, "target engine budget `profile`: mobile, indie or aaa")
+	fs.StringVar(&budgetStr, "budget", string(lodpackDefaultBudget), "platform budget `preset` LOD0 is held to, the triangles, vertices and materials of kiln check -budget: "+scenepreflight.PlatformProfileNames())
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -499,17 +500,30 @@ func parseLODPackColliderMode(s string) (authormeshchest.ProxyMode, bool, error)
 	return mode, true, nil
 }
 
+// lodpackHullBudget is the most collider hulls each platform profile allows. The shared platform budget (scenepreflight.PlatformBudgetFor) has no collider limit, so lodpack keeps this one of its own.
+var lodpackHullBudget = map[scenepreflight.PlatformProfile]int{
+	scenepreflight.PlatformMobile:  4,
+	scenepreflight.PlatformVR:      4,
+	scenepreflight.PlatformWeb:     8,
+	scenepreflight.PlatformNSGo:    8,
+	scenepreflight.PlatformDesktop: 16,
+	scenepreflight.PlatformConsole: 16,
+	scenepreflight.PlatformHero:    16,
+}
+
+// lodpackRetiredBudgets maps the profiles lodpack had of its own before it read the shared platform budget to the profile closest to each.
+var lodpackRetiredBudgets = map[string]scenepreflight.PlatformProfile{"indie": scenepreflight.PlatformNSGo, "aaa": scenepreflight.PlatformDesktop}
+
+// parseLODPackBudget returns the limits of the platform profile s from the table kiln check -budget reads, with the vertex cap of twice the triangles check -budget also holds a model to.
 func parseLODPackBudget(s string) (string, lodpackBudgetLimits, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "mobile":
-		return "mobile", lodpackBudgetLimits{MaxTriangles: 5000, MaxVertices: 10000, MaxMaterials: 2, MaxHulls: 4}, nil
-	case "", "indie":
-		return "indie", lodpackBudgetLimits{MaxTriangles: 20000, MaxVertices: 40000, MaxMaterials: 8, MaxHulls: 8}, nil
-	case "aaa":
-		return "aaa", lodpackBudgetLimits{MaxTriangles: 100000, MaxVertices: 200000, MaxMaterials: 16, MaxHulls: 16}, nil
-	default:
-		return "", lodpackBudgetLimits{}, clicore.Usagef("-budget: unknown profile %q (want mobile, indie or aaa)", s)
+	if to, ok := lodpackRetiredBudgets[strings.ToLower(strings.TrimSpace(s))]; ok {
+		return "", lodpackBudgetLimits{}, clicore.Usagef("-budget %s is now -budget %s, a platform budget of kiln check -budget", s, to)
 	}
+	pb, err := scenepreflight.PlatformBudgetFor(scenepreflight.PlatformProfile(s))
+	if err != nil {
+		return "", lodpackBudgetLimits{}, clicore.Usagef("-budget: %v", err)
+	}
+	return string(pb.Profile), lodpackBudgetLimits{MaxTriangles: pb.MaxTriangles, MaxVertices: 2 * pb.MaxTriangles, MaxMaterials: pb.MaxMaterials, MaxHulls: lodpackHullBudget[pb.Profile]}, nil
 }
 
 func evaluateLODPackBudget(profile string, limits lodpackBudgetLimits, tris, verts, mats, hulls int) lodpackBudgetReport {
