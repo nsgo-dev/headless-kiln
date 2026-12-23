@@ -38,7 +38,7 @@ const (
 
 var MeshteleporterCommand = &clikit.Command{
 	Name:    "meshteleporter",
-	Summary: "Generate procedural sci-fi teleporter pad, transporter chamber, ring-gate arch, Tesla platform, alien plinth, and booth GLBs",
+	Summary: "Generate procedural sci-fi teleporter pad, transporter chamber, ring-gate arch, Tesla platform, alien plinth, booth, starship transporter pad, quantum gate, and arcane rune circle GLBs",
 	Define:  mtlpDefine,
 }
 
@@ -92,10 +92,11 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish  string
 		seed    int64
 		asJSON  bool
+		pad     mtlpzFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtlpDefaultPreset, "teleporter `preset`: pad, chamber, arch, tesla, alien, or pod")
+	fs.StringVar(&preset, "preset", mtlpDefaultPreset, "teleporter `preset`: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default")
 	fs.Float64Var(&scale, "scale", mtlpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&active, "active", true, "include bright glowing energy rings and beam or portal field")
 	fs.IntVar(&pylons, "pylons", mtlpDefaultPylons, "number of outer emitter `pylons` (3..6)")
@@ -103,6 +104,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&finish, "finish", mtlpDefaultFinish, "hull surface `finish`: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian)")
 	fs.Int64Var(&seed, "seed", mtlpDefaultSeed, "deterministic PRNG `seed` for cable routing, chevron offset, and crystal variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	pad.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -114,10 +116,15 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		if mtlpzValidStyle(preset) {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return mtlpzRun(a, set, mtlpzArgs{preset: preset, finish: finish, active: active, seed: seed, out: outPath, asJSON: asJSON, flags: pad})
+		}
 		switch preset {
 		case "pad", "chamber", "arch", "tesla", "alien", "pod":
 		default:
-			return clikit.Usagef("-preset must be pad, chamber, arch, tesla, alien, or pod, got %q", preset)
+			return clikit.Usagef("-preset must be pad, chamber, arch, tesla, alien, pod, starship, quantum, or arcane, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -138,6 +145,11 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		fs.Visit(func(f *flag.Flag) {
 			setFlags[f.Name] = true
 		})
+		for _, name := range mtlpzOnly {
+			if setFlags[name] {
+				return clikit.Usagef("-%s applies to -preset starship, quantum, or arcane only", name)
+			}
+		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
 		if !setFlags["finish"] {

@@ -43,12 +43,6 @@ const (
 	mtlpzMaxHeight   = 12.0
 )
 
-var MeshteleporterpadCommand = &clikit.Command{
-	Name:    "meshteleporterpad",
-	Summary: "Generate procedural sci-fi and arcane teleporter pad GLBs (starship, quantum, arcane)",
-	Define:  mtlpzDefine,
-}
-
 type mtlpzOptions struct {
 	Style    string
 	Material string
@@ -98,75 +92,81 @@ func mtlpzValidMaterial(m string) bool {
 	}
 }
 
-func mtlpzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		diameter float64
-		height   float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mtlpzOnly are the flags that only the -preset values of gen mesh teleporter read that build the starship, quantum and arcane teleporter pads kiln gen mesh teleporterpad made, before it was merged into teleporter, under that builder's own style names, which mtlpzValidStyle accepts.
+var mtlpzOnly = []string{"diameter", "height"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mtlpzDefaultStyle, "teleporter pad `style`: starship, quantum, or arcane")
-	fs.StringVar(&material, "material", mtlpzDefaultMaterial, "surface `material` preset: default, titanium, obsidian, brass, marble, or rust")
-	fs.Float64Var(&diameter, "diameter", mtlpzDefaultDiameter, "overall platform `diameter` in meters (2.0..14.0)")
-	fs.Float64Var(&height, "height", mtlpzDefaultHeight, "overall pylon or arch `height` in meters (1.6..12.0)")
-	fs.BoolVar(&lit, "lit", mtlpzDefaultLit, "enable glowing teleportation disc, emitter rings, conduits, and focus nodes")
-	fs.Int64Var(&seed, "seed", mtlpzDefaultSeed, "deterministic PRNG `seed` for conduit, rune, and crystal variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mtlpzFlags are those presets' own flags.
+type mtlpzFlags struct {
+	diameter float64
+	height   float64
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh teleporterpad takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh teleporterpad needs -o <output.glb>")
-		}
+func (f *mtlpzFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.diameter, "diameter", mtlpzDefaultDiameter, "with -preset starship, quantum or arcane, overall platform `diameter` in meters (2.0..14.0)")
+	fs.Float64Var(&f.height, "height", mtlpzDefaultHeight, "with -preset starship, quantum or arcane, overall pylon or arch `height` in meters (1.6..12.0)")
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mtlpzValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be starship, quantum, or arcane, got %q", style)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if !mtlpzValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be default, titanium, obsidian, brass, marble, or rust, got %q", material)
-		}
-		if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mtlpzMinDiameter || diameter > mtlpzMaxDiameter {
-			return clikit.Usagef("-diameter must be finite and in [%.1f, %.1f], got %v", mtlpzMinDiameter, mtlpzMaxDiameter, diameter)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mtlpzMinHeight || height > mtlpzMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%.1f, %.1f], got %v", mtlpzMinHeight, mtlpzMaxHeight, height)
-		}
+// mtlpzArgs are the teleporter flags those presets read besides their own.
+type mtlpzArgs struct {
+	preset string
+	finish string
+	active bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mtlpzFlags
+}
 
-		opts := mtlpzOptions{
-			Style:    styleNorm,
-			Material: matNorm,
-			Diameter: diameter,
-			Height:   height,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := mtlpzWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mtlpzResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshteleporterpad"},
-			mtlpzReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, diameter=%.2f, height=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Diameter, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mtlpzPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mtlpzRun builds -preset starship, quantum or arcane with those builds' own defaults for every flag left unset: a 4.4 m platform, 3.6 m high, -finish default, -active and seed 1.
+func mtlpzRun(a *clikit.IO, set map[string]bool, v mtlpzArgs) error {
+	for _, name := range []string{"scale", "pylons", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	material := mtlpzPick(set, "finish", v.finish, mtlpzDefaultMaterial)
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if !mtlpzValidMaterial(matNorm) {
+		return clikit.Usagef("-finish must be default, titanium, obsidian, brass, marble, or rust with -preset %s, got %q", v.preset, material)
+	}
+	diameter, height := v.flags.diameter, v.flags.height
+	if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mtlpzMinDiameter || diameter > mtlpzMaxDiameter {
+		return clikit.Usagef("-diameter must be finite and in [%.1f, %.1f], got %v", mtlpzMinDiameter, mtlpzMaxDiameter, diameter)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mtlpzMinHeight || height > mtlpzMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%.1f, %.1f], got %v", mtlpzMinHeight, mtlpzMaxHeight, height)
+	}
+
+	opts := mtlpzOptions{
+		Style:    v.preset,
+		Material: matNorm,
+		Diameter: diameter,
+		Height:   height,
+		Lit:      mtlpzPick(set, "active", v.active, mtlpzDefaultLit),
+		Seed:     mtlpzPick(set, "seed", v.seed, mtlpzDefaultSeed),
+	}
+
+	rep, err := mtlpzWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mtlpzResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshteleporter"},
+		mtlpzReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, diameter=%.2f, height=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Diameter, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
