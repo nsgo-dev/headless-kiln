@@ -1,6 +1,7 @@
 package blendtests
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"math"
 	"os"
@@ -207,5 +208,83 @@ func TestConvertBlendPointCloudSpheres(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("no Cloud mesh")
+	}
+}
+
+// TestConvertBlendPointCloudMatrixAttribute converts the merge fixture (blendgeo testdata/gen/mesh/make_merge_fixtures.py), whose point clouds carry a 4x4 matrix attribute p6, and checks that each writes it as a MAT4 _P6 on its glTF points, every value as Blender evaluates it (merge_b52.json); addPointPrimitives knew no glTF type for 16 components and panicked.
+func TestConvertBlendPointCloudMatrixAttribute(t *testing.T) {
+	const dir = "../../../formats/blendgeo/testdata/mesh/"
+	data, err := os.ReadFile(dir + "merge_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(dir + "merge_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec struct {
+		Objects map[string]struct {
+			PointCloud *struct {
+				Attributes map[string]struct{ Data []byte } `json:"attributes"`
+			} `json:"pointcloud"`
+		} `json:"objects"`
+	}
+	if err := json.Unmarshal(js, &rec); err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var head struct {
+		Accessors []struct{ Type string }
+		Meshes    []struct {
+			Primitives []struct{ Attributes map[string]int }
+		}
+	}
+	n := binary.LittleEndian.Uint32(glb[12:16])
+	if err := json.Unmarshal(glb[20:20+n], &head); err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for name, o := range rec.Objects {
+		if o.PointCloud == nil {
+			continue
+		}
+		raw := o.PointCloud.Attributes["p6"].Data
+		want := make([]float32, len(raw)/4)
+		for i := range want {
+			want[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i:]))
+		}
+		i := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == name && n.Mesh >= 0 })
+		if i < 0 {
+			t.Errorf("%s: no node with a mesh", name)
+			continue
+		}
+		var found bool
+		for k, p := range doc.Meshes[doc.Nodes[i].Mesh].Primitives {
+			a, ok := p.Custom["_P6"]
+			if p.Mode != gltf.ModePoints || !ok {
+				continue
+			}
+			found = true
+			if typ := head.Accessors[head.Meshes[doc.Nodes[i].Mesh].Primitives[k].Attributes["_P6"]].Type; typ != "MAT4" || len(a.Data) != 16*len(p.Positions) {
+				t.Errorf("%s: _P6 is a %s of %d values for %d points, want a MAT4", name, typ, len(a.Data), len(p.Positions))
+			}
+			if !nearAll(a.Data, want, 1e-6) {
+				t.Errorf("%s: _P6 = %v, want %v", name, a.Data, want)
+			}
+		}
+		if !found {
+			t.Errorf("%s: no glTF points with _P6", name)
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Fatal("the fixture records no point clouds")
 	}
 }
