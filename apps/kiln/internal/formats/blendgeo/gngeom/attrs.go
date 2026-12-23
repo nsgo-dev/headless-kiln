@@ -1,7 +1,6 @@
 package gngeom
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -76,7 +75,7 @@ var (
 	setPointRadius   = setter("Points", "Radius", "radius", gn.DFloat, domainPtr(gn.Point), isPoints)
 )
 
-// setShadeSmooth marks the selected faces or edges, as its domain setting picks, smooth or sharp, through the sharp_face or sharp_edge attribute.
+// setShadeSmooth marks the selected faces or edges, as its domain setting picks, smooth or sharp, through the sharp_face or sharp_edge attribute, which it leaves out when no element is sharp.
 func setShadeSmooth(x *gn.Exec) error {
 	sel, err := x.Field("Selection", gn.TBool)
 	if err != nil {
@@ -95,7 +94,19 @@ func setShadeSmooth(x *gn.Exec) error {
 		if !isMesh(c) {
 			return c, nil
 		}
-		return write(c, name, d, gn.DBool, sel, sharp)
+		out, err := write(c, name, d, gn.DBool, sel, sharp)
+		if err != nil {
+			return nil, err
+		}
+		// Blender 5.2 leaves the attribute out when nothing is sharp.
+		if m, ok := out.(*gn.Mesh); ok {
+			if a := m.Get(name); a != nil && !slices.Contains(a.Data.B, true) {
+				m = m.Copy()
+				m.Remove(name)
+				return m, nil
+			}
+		}
+		return out, nil
 	})
 }
 
@@ -273,7 +284,7 @@ func renameAttribute(x *gn.Exec) error {
 	})
 }
 
-// setMeshNormal stores sharpness or free custom normals on the meshes, inside instances too, as Blender 5.2 does. In Sharpness mode it writes sharp_edge and sharp_face from Edge and Face Sharpness, leaving out either one that is false everywhere, and with Remove Custom drops custom_normal; in Free mode it stores Custom Normal as it is, unnormalized, as custom_normal on the chosen domain. Tangent space normals are not evaluated.
+// setMeshNormal stores sharpness or free custom normals on the meshes, inside instances too, as Blender 5.2 does. In Sharpness mode it writes sharp_edge and sharp_face from Edge and Face Sharpness, leaving out either one that is false everywhere, and with Remove Custom drops custom_normal; in Free mode it stores Custom Normal as it is, unnormalized, as custom_normal on the chosen domain. In Tangent Space mode it stores Custom Normal, read on the corners whatever the domain, in each corner's fan as blend.Mesh.TangentSpaceNormals does, marking sharp the edges that split fans whose corners ask for different normals.
 func setMeshNormal(x *gn.Exec) error {
 	const sharpness, free = 0, 1
 	switch x.Prop("custom1") {
@@ -321,7 +332,31 @@ func setMeshNormal(x *gn.Exec) error {
 			return out, nil
 		})
 	}
-	return errors.New("tangent space custom normals are not evaluated yet")
+	n, err := x.Field("Custom Normal", gn.TVector)
+	if err != nil {
+		return err
+	}
+	return eachMesh(x, "Mesh", func(m *gn.Mesh) (*gn.Mesh, error) {
+		a, err := gn.NewContext(m, gn.Corner).EvalFull(n)
+		if err != nil {
+			return nil, err
+		}
+		normals := make([][3]float32, a.Len())
+		for i := range normals {
+			v := a.Vec(i)
+			normals[i] = [3]float32{v.X, v.Y, v.Z}
+		}
+		codes, sharp := m.ToBlend().TangentSpaceNormals(normals)
+		data := gn.NewArray(gn.TIntVector, len(codes))
+		for i, c := range codes {
+			data.I[i*3], data.I[i*3+1] = int32(c[0]), int32(c[1])
+		}
+		out := m.Copy()
+		out.Remove("custom_normal")
+		out.Set(&gn.Attribute{Name: "sharp_edge", Domain: gn.Edge, DataType: gn.DBool, Data: &gn.Array{Type: gn.TBool, B: sharp}})
+		out.Set(&gn.Attribute{Name: "custom_normal", Domain: gn.Corner, DataType: gn.DInt16x2, Data: data})
+		return out, nil
+	})
 }
 
 // eachMesh reads geometry input key and sets output key to it with every mesh, inside instances too, replaced by what fn makes of it.

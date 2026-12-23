@@ -169,10 +169,15 @@ func compare(t *testing.T, name string, a *gn.Array, b64 string, tol float64) {
 			return
 		}
 		wc := len(raw) / 4 / max(1, n)
+		// A tolerance of 1 or more lets integers differ by that many.
+		allow := int64(0)
+		if tol >= 1 {
+			allow = int64(min(tol, math.MaxInt32))
+		}
 		for i := range n {
 			for k := range wc {
 				want := int32(binary.LittleEndian.Uint32(raw[(i*wc+k)*4:]))
-				if got := a.I[i*comps+k]; got != want {
+				if got := a.I[i*comps+k]; int64(got) < int64(want)-allow || int64(got) > int64(want)+allow {
 					report(i, got, want)
 				}
 			}

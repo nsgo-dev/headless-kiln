@@ -1,4 +1,4 @@
-# Builds testdata/mesh/normal_b52.blend, objects whose Geometry Nodes modifiers set the sharpness and free custom normals of the test mesh, alone and joined with other geometry; and normal_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/normal_b52.blend, objects whose Geometry Nodes modifiers set the sharpness, free and tangent space custom normals of the test mesh, alone and joined with other geometry; and normal_b52.json, the whole geometry set Blender evaluates for each.
 #
 #   timeout 300 Blender -b --factory-startup --python make_normal_fixtures.py -- <testdata dir>/mesh
 import math
@@ -162,6 +162,49 @@ def normals():
         c.done()
 
 
+def tangents():
+    """Tangent Space custom normals: on the flat test mesh joined with other geometry, with the domain left at Point to show the corners are read whatever it is; then on the mesh shaded smooth, from positions (zero at the origin vertex), from its normals tilted by each face's index modulo 3 so some fans split and some do not, the same over sharp edges, and read back as normals."""
+    c = Case("NormalTangentFlat")
+    nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
+    nd.domain = "POINT"
+    c.link(c.vec(c.imath("MODULO", c.idx(), 3), 2.0, -1.5), nd.inputs["Custom Normal"])
+    c.link(c.mixed(), nd.inputs[0])
+    c.link(nd.outputs[0], c.t.gout.inputs[0])
+    c.done()
+    for name in ("Position", "Faces", "Sharp", "Read"):
+        c = Case("NormalTangent" + name)
+        smooth = c.n("GeometryNodeSetShadeSmooth", {"Shade Smooth": True})
+        c.link(c.geo, smooth.inputs[0])
+        geo = smooth.outputs[0]
+        if name == "Sharp":
+            sh = c.n("GeometryNodeSetMeshNormal", mode="SHARPNESS")
+            c.link(c.pick(3, 1), sh.inputs["Edge Sharpness"])
+            c.link(geo, sh.inputs[0])
+            geo = sh.outputs[0]
+        nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
+        nd.domain = "CORNER"
+        if name == "Position":
+            c.link(c.n("GeometryNodeInputPosition").outputs[0], nd.inputs["Custom Normal"])
+        else:
+            fi = c.n("GeometryNodeFieldOnDomain", data_type="INT", domain="FACE")
+            c.link(c.imath("MODULO", c.idx(), 3), fi.inputs[0])
+            tilt = c.n("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+            c.link(c.vec(fi.outputs[0], 0.0, 0.0), tilt.inputs[0])
+            tilt.inputs[1].default_value = (0.01, 0.01, 0.01)
+            c.link(c.n("GeometryNodeInputNormal").outputs[0], tilt.inputs[2])
+            c.link(tilt.outputs[0], nd.inputs["Custom Normal"])
+        c.link(geo, nd.inputs[0])
+        out = nd.outputs[0]
+        if name == "Read":
+            st = c.n("GeometryNodeStoreNamedAttribute", {"Name": "n"}, data_type="FLOAT_VECTOR", domain="CORNER")
+            c.link(out, st.inputs[0])
+            c.link(c.n("GeometryNodeInputNormal").outputs[0], st.inputs["Value"])
+            out = st.outputs[0]
+        c.link(out, c.t.gout.inputs[0])
+        c.done()
+
+
 normals()
+tangents()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "normal_b52.blend"), compress=True)
 gnlib.record_geometry(os.path.join(OUT, "normal_b52.json"))
