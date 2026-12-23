@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcan"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -33,7 +34,7 @@ const (
 
 var MeshrailgunCommand = &clikit.Command{
 	Name:    "meshrailgun",
-	Summary: "Generate procedural sci-fi electromagnetic railgun GLBs (rifle, naval turret, tripod railcannon)",
+	Summary: "Generate procedural sci-fi electromagnetic railgun GLBs (rifle, naval turret, tripod railcannon, siege artillery)",
 	Define:  mrlgDefine,
 }
 
@@ -96,10 +97,11 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		charge    float64
 		seed      int64
 		asJSON    bool
+		material  string
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrlgDefaultStyle, "railgun `style`: rifle, naval, or tripod")
+	fs.StringVar(&style, "style", mrlgDefaultStyle, "railgun `style`: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elevation -5..70 (default 15) and -material and rejects -coils and -charge")
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall `length` along the barrel axis in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses style default)")
@@ -108,6 +110,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&charge, "charge", mrlgDefaultCharge, "emissive cyan charge strip `intensity` (0..2.0)")
 	fs.Int64Var(&seed, "seed", mrlgDefaultSeed, "deterministic PRNG `seed` for greeble and panel variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&material, "material", "", "with -style siege, material `preset`: olive, desert, german_gray, winter, scifi_dark, or scifi_white (empty uses scifi_dark)")
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -119,10 +122,26 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if style == "siege" {
+			for _, name := range []string{"coils", "charge"} {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -style siege", name)
+				}
+			}
+			return meshcan.RunArtilleryGun(a, meshcan.ArtilleryGunArgs{
+				Command: "meshrailgun", Style: style, Set: set, LengthFlag: "depth", ElevFlag: "elevation",
+				Width: width, Length: depth, Height: height, Elev: elevation, Material: material, Seed: seed, Out: outPath, JSON: asJSON,
+			})
+		}
 		switch style {
 		case "rifle", "naval", "tripod":
 		default:
-			return clikit.Usagef("-style must be rifle, naval, or tripod, got %q", style)
+			return clikit.Usagef("-style must be rifle, naval, tripod, or siege, got %q", style)
+		}
+		if set["material"] {
+			return clikit.Usagef("-material applies to -style siege only")
 		}
 
 		if !mrlgIsFinite(width) || width < 0 {

@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mcnnfTestStyles are the cannon styles that build each field cannon style.
+var mcnnfTestStyles = map[string]string{"field": "napoleonic", "naval": "carronade", "fortress": "siege-gun"}
+
 func TestMeshCannonFieldAllStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
 		name     string
@@ -97,8 +100,9 @@ func TestMeshCannonFieldAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "cannonfield",
-				"-style", tc.name,
+				"gen", "mesh", "cannon",
+				"-style", mcnnfTestStyles[tc.name],
+				"-ammo",
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -111,7 +115,7 @@ func TestMeshCannonFieldAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minMats {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minMats || doc.Style != mcnnfTestStyles[tc.name] {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -136,13 +140,13 @@ func TestMeshCannonFieldElevAmmoCustomDimsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"gen", "mesh", "cannonfield",
-		"-style", "field",
+		"gen", "mesh", "cannon",
+		"-style", "napoleonic",
 		"-width", "2.15",
-		"-depth", "3.85",
+		"-length", "3.85",
 		"-height", "1.60",
-		"-elev", "14.5",
-		"-ammo=true",
+		"-elevation", "14.5",
+		"-ammo",
 		"-seed", "42",
 	}
 
@@ -151,7 +155,7 @@ func TestMeshCannonFieldElevAmmoCustomDimsAndDeterminism(t *testing.T) {
 		t.Fatalf("run A failed: %d stderr=%s", code, stderrA.String())
 	}
 	if !strings.Contains(stdoutA.String(), outA) ||
-		!strings.Contains(stdoutA.String(), "style=field") ||
+		!strings.Contains(stdoutA.String(), "style=napoleonic") ||
 		!strings.Contains(stdoutA.String(), "elev=14.5") ||
 		!strings.Contains(stdoutA.String(), "ammo=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdoutA.String())
@@ -231,15 +235,20 @@ func TestMeshCannonFieldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "cannonfield"},
-		{"gen", "mesh", "cannonfield", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-height", "-1", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-elev", "-6", "-o", outPath},
-		{"gen", "mesh", "cannonfield", "-elev", "26", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic"},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-elevation", "-6", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-elevation", "26", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "napoleonic", "-barrel-color", "#202020", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "carronade", "-material", "olive", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "wwii", "-ammo", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "naval", "-width", "2", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "siege", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -195,6 +195,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh cranetower` | `meshcraneboom` |
 | `gen mesh catapult` | `meshcatapultsiege` |
 | `gen mesh harborcrane` | `meshdockcrane` |
+| `gen mesh cannon` | `meshartillery`, `meshartillerygun` and `meshcannonfield` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
