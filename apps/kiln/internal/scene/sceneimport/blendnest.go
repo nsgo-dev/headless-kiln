@@ -12,7 +12,7 @@ type skinNest struct {
 	parents []string
 }
 
-// nestSkins puts each skinned mesh node of glb that nests names back where Blender's glTF exporter writes it, observed through its output: under its object's name, as a child of its nearest exported ancestor, with an identity transform that glTF 2.0 ignores on a skinned mesh node anyway. NSGo Game's ExportGLB writes every glTF-style skinned mesh as a scene root, and splits one that animation channels, children, a camera or a joint role keep in the hierarchy into an identity root carrying the mesh and a "_transform" node carrying the rest; nestSkins joins the two again on the "_transform" node, renamed after the object, dropping its transform when it has no children and is no joint. A name glb holds more than once is left alone.
+// nestSkins puts each skinned mesh node of glb that nests names back where Blender's glTF exporter writes it, observed through its output: under its object's name, as a child of its nearest exported ancestor, with an identity transform that glTF 2.0 ignores on a skinned mesh node anyway. NSGo Game's ExportGLB writes every glTF-style skinned mesh as a scene root, and splits one that animation channels, children, a camera or a joint role keep in the hierarchy into an identity root carrying the mesh and a "_transform" node carrying the rest, even when its only channels are morph weights (https://github.com/nsgo-dev/nsgo-game/issues/4971); nestSkins joins the two again on the "_transform" node, renamed after the object, dropping its transform when it has no children and is no joint. A name glb holds more than once is left alone.
 func nestSkins(glb []byte, nests []skinNest) ([]byte, error) {
 	if len(nests) == 0 {
 		return glb, nil
