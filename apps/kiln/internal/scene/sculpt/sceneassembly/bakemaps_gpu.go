@@ -89,7 +89,7 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let b = (hi.xyz-o)*inv;
   let mn = min(a, b);
   let mx = max(a, b);
-  // A miss skips the subtree in an if-else, not with a continue: the AMD Metal compiler ends the outer loop the first time the inner one ends when both loops continue and the inner continue sits inside an if (https://github.com/nsgo-dev/nsgo/issues/NSGO_ISSUE).
+  // A miss skips the subtree in an if-else, not with a continue: the AMD Metal compiler ends the outer loop the first time the inner one ends when both loops continue and the inner continue sits inside an if (https://github.com/nsgo-dev/nsgo/issues/5650).
   if (max(max(mn.x, mn.y), max(mn.z, tMin)) > min(min(mx.x, mx.y), min(mx.z, best + tie))) {
    i = u32(lo.w);
   } else {
