@@ -154,11 +154,16 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 	if out.NormalTexture = bi.mapTexture(r.NormalMap, name, "normal"); out.NormalTexture != nil {
 		out.NormalScale = r.NormalScale
 	}
-	// Blender blends a material whose alpha is below one, or that a map gives; one from before 4.2 set to Alpha Clip is cut out instead.
-	if c[3] < 1 || r.AlphaVaries {
+	// Blender's exporter blends a material whose alpha is below one, or that a map gives, and cuts out one that clips its alpha with Math nodes, or one from before 4.2 set to Alpha Clip, or one whose alpha is zero throughout.
+	switch {
+	case r.AlphaClip:
+		out.AlphaMode, out.AlphaCutoff = render3d.AlphaMask, r.AlphaCutoff
+	case c[3] < 1 || r.AlphaVaries:
 		out.AlphaMode = render3d.AlphaBlend
 		if m.AlphaCutoff > 0 {
 			out.AlphaMode, out.AlphaCutoff = render3d.AlphaMask, m.AlphaCutoff
+		} else if c[3] == 0 && !r.AlphaVaries {
+			out.AlphaMode, out.AlphaCutoff = render3d.AlphaMask, 0.5
 		}
 	}
 	out.Clearcoat, out.ClearcoatRoughness = r.Coat, r.CoatRoughness
