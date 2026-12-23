@@ -3,6 +3,7 @@ package blendgen
 import (
 	"compress/gzip"
 	"encoding/json"
+	"math"
 	"os"
 	"slices"
 	"testing"
@@ -17,12 +18,24 @@ type bevelGolden struct {
 	Polygons               [][]int32
 	Materials              []int32
 	Smooth                 []bool
+	// The attributes make_bevel.py gives each mesh: the UV map and byte colour of each face's corners, each vertex's float, integer, boolean and group weight (-1 outside the group), each edge's vertices, float, seam and sharp mark, and each face's float.
+	UV        [][][2]float64
+	Col       [][][4]float64
+	PF        []float64
+	PI        []int32
+	PB        []bool
+	Group     []float64
+	EdgeVerts [][2]int32
+	EF        []float64
+	Seam      []bool
+	Sharp     []bool
+	FF        []float64
 }
 
 // bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments, and edges of different widths meeting where Blender moves the offsets along them.
 var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights"}
 
-// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot and shading; and the settings kiln does not evaluate errors.
+// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading and attributes, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
 func TestBevelMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/bevel_b52.json.gz")
 	if err != nil {
@@ -84,12 +97,13 @@ func TestBevelMatchesBlender(t *testing.T) {
 				}
 			}
 			used := make([]bool, m.Faces())
+			uv, col, ff := m.UVs[0].Data, m.Colors[0].Data, bevelAttr(t, m, "ff")
 			for i, p := range w.Polygons {
-				found := -1
+				found, shift := -1, 0
 				for g := range m.Faces() {
 					lo, hi := m.Face(g)
-					if !used[g] && sameCyclePos(m.Positions, m.CornerVerts[lo:hi], w.Positions, p) {
-						found = g
+					if s := cycleShift(m.Positions, m.CornerVerts[lo:hi], w.Positions, p); !used[g] && s >= 0 {
+						found, shift = g, s
 						break
 					}
 				}
@@ -98,14 +112,39 @@ func TestBevelMatchesBlender(t *testing.T) {
 					continue
 				}
 				used[found] = true
-				// The middle face of a corner patch of an odd number of segments takes one of its vertex's faces' slots by a rule of Blender's not reproduced.
-				if mat := at(m.MaterialIndex, found); mat != w.Materials[i] && !(odd && res.Faces[found] == BevelVertexFace) {
-					t.Errorf("face %v has material %d, want %d", p, mat, w.Materials[i])
+				// The middle face of a corner patch of an odd number of segments takes one of its vertex's faces' slots, and its face attributes, by a rule of Blender's not reproduced.
+				if !odd || res.Faces[found] != BevelVertexFace {
+					if mat := at(m.MaterialIndex, found); mat != w.Materials[i] {
+						t.Errorf("face %v has material %d, want %d", p, mat, w.Materials[i])
+					}
+					if smooth := !at(m.SharpFaces, found); smooth != w.Smooth[i] {
+						t.Errorf("face %v smooth %v, want %v", p, smooth, w.Smooth[i])
+					}
+					if d := math.Abs(float64(ff.Values[found]) - w.FF[i]); d > 1e-6 {
+						t.Errorf("face %v has float %v, want %v", p, ff.Values[found], w.FF[i])
+					}
 				}
-				if smooth := !at(m.SharpFaces, found); smooth != w.Smooth[i] {
-					t.Errorf("face %v smooth %v, want %v", p, smooth, w.Smooth[i])
+				lo, hi := m.Face(found)
+				for k := range p {
+					c := lo + (shift+k)%(hi-lo)
+					if d := math.Hypot(float64(uv[c][0])-w.UV[i][k][0], float64(uv[c][1])-w.UV[i][k][1]); d > 1e-4 {
+						t.Errorf("face %v corner %d has UV %v, want %v", p, k, uv[c], w.UV[i][k])
+					}
+					// Byte colours within one step of their sRGB bytes.
+					for j := range 4 {
+						got, want := float64(col[c][j]), w.Col[i][k][j]
+						if j < 3 {
+							got, want = linearToSRGB(got), linearToSRGB(want)
+						}
+						if math.Abs(got-want) > 1.01/255 {
+							t.Errorf("face %v corner %d has colour %v, want %v", p, k, col[c], w.Col[i][k])
+							break
+						}
+					}
 				}
 			}
+			bevelVertexAttrs(t, m, w)
+			bevelEdgeAttrs(t, m, w)
 		})
 	}
 	if seen == 0 {
@@ -113,10 +152,10 @@ func TestBevelMatchesBlender(t *testing.T) {
 	}
 }
 
-// sameCyclePos reports whether the face of kiln's vertices a, at positions pa, runs through the positions of Blender's vertices b, at positions pb, in the same cyclic order, each within 1e-4.
-func sameCyclePos(pa [][3]float32, a []int32, pb [][3]float64, b []int32) bool {
+// cycleShift returns the s for which the face of kiln's vertices a, at positions pa, from its corner s on runs through the positions of Blender's vertices b, at positions pb, in order, each within 1e-4, or -1 when there is none.
+func cycleShift(pa [][3]float32, a []int32, pb [][3]float64, b []int32) int {
 	if len(a) != len(b) {
-		return false
+		return -1
 	}
 	for s := range a {
 		ok := true
@@ -127,8 +166,74 @@ func sameCyclePos(pa [][3]float32, a []int32, pb [][3]float64, b []int32) bool {
 			}
 		}
 		if ok {
-			return true
+			return s
 		}
 	}
-	return false
+	return -1
+}
+
+// bevelAttr returns m's generic attribute name.
+func bevelAttr(t *testing.T, m *blend.Mesh, name string) blend.Attribute {
+	t.Helper()
+	i := slices.IndexFunc(m.Attributes, func(a blend.Attribute) bool { return a.Name == name })
+	if i < 0 {
+		t.Fatalf("no attribute %s", name)
+	}
+	return m.Attributes[i]
+}
+
+// bevelVertexAttrs holds each of Blender's vertices to one of kiln's at its position with the same float, boolean and group weight and an integer within one, since Blender rounds a value its float32 arithmetic puts near a half either way; vertices a clamped bevel puts on top of each other are told apart by their values.
+func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden) {
+	t.Helper()
+	pf, pi, pb := bevelAttr(t, m, "pf"), bevelAttr(t, m, "pi"), bevelAttr(t, m, "pb")
+	group := func(v int) float64 {
+		for _, g := range m.Weights[v] {
+			if g.Group == 0 {
+				return float64(g.Weight)
+			}
+		}
+		return -1
+	}
+	for j, p := range w.Positions {
+		ok := false
+		var got [][4]float64
+		for v, q := range m.Positions {
+			if dist3(f64(q), p) > 1e-4 {
+				continue
+			}
+			got = append(got, [4]float64{float64(pf.Values[v]), float64(pi.Values[v]), float64(pb.Values[v]), group(v)})
+			if math.Abs(float64(pf.Values[v])-w.PF[j]) <= 1e-4 && math.Abs(float64(pi.Values[v])-float64(w.PI[j])) <= 1 && (pb.Values[v] != 0) == w.PB[j] && math.Abs(group(v)-w.Group[j]) <= 1e-4 {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			t.Errorf("no vertex at %v with float %v, integer %d, boolean %v and group weight %v; kiln's there: %v", p, w.PF[j], w.PI[j], w.PB[j], w.Group[j], got)
+		}
+	}
+}
+
+// bevelEdgeAttrs holds each of Blender's edges to one of kiln's between the same positions with the same float, seam and sharp mark.
+func bevelEdgeAttrs(t *testing.T, m *blend.Mesh, w bevelGolden) {
+	t.Helper()
+	ef := bevelAttr(t, m, "ef")
+	for j, ev := range w.EdgeVerts {
+		a, b := w.Positions[ev[0]], w.Positions[ev[1]]
+		ok := false
+		var got []float32
+		for e, ke := range m.Edges {
+			p, q := f64(m.Positions[ke[0]]), f64(m.Positions[ke[1]])
+			if !(dist3(p, a) <= 1e-4 && dist3(q, b) <= 1e-4 || dist3(p, b) <= 1e-4 && dist3(q, a) <= 1e-4) {
+				continue
+			}
+			got = append(got, ef.Values[e])
+			if math.Abs(float64(ef.Values[e])-w.EF[j]) <= 1e-6 && at(m.Seams, e) == w.Seam[j] && at(m.SharpEdges, e) == w.Sharp[j] {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			t.Errorf("no edge from %v to %v with float %v, seam %v and sharp %v; kiln's floats there: %v", a, b, w.EF[j], w.Seam[j], w.Sharp[j], got)
+		}
+	}
 }

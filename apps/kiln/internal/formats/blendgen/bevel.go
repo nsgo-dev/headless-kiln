@@ -119,6 +119,8 @@ type BevelOptions struct {
 	Clamp bool
 	// Material is the slot of the new faces, -1 to take the slot of the face each comes from.
 	Material int32
+	// CopyPoints gives each new vertex the point attributes of the vertex it is made from, as the Mesh Bevel node does, rather than interpolating them as the modifier does.
+	CopyPoints bool
 }
 
 // Kinds of the faces BevelMesh makes.
@@ -139,7 +141,7 @@ type Bevelled struct {
 
 // BevelMesh bevels edges of m as Blender 5.2's Bevel does with the Superellipse profile, written from the manual and Blender's observed output: each face along a bevelled edge gives up a strip as wide as the width, a run of Segments faces across a superellipse profile joins the two faces, and where three bevelled edges meet a corner patch closes the gap. It also returns each face's kind, an original face, a face of an edge's bevel or of a vertex's corner patch, and the edges along the sides and the middle of each bevel.
 //
-// A vertex at an end of a bevelled edge must join three faces, or more if each meets it by a bevelled edge; where only some of its edges are bevelled, the new vertices slide along the others, and two faces must slide a vertex to the same place. A corner patch is made for one or two segments, the second on a corner whose profiles share their centre, such as a box's. The profile's points divide the superellipse into chords of equal length, as Blender's do. The new vertices and faces follow the kept ones, in kiln's own order. Each face takes the flat shading and material slot of the face it comes from: a strip's faces the face along the edge each lies nearer, the middle one of an odd number the edge's right face, a two-segment patch's quads the face of their corner and a one-segment patch one of its vertex's faces, not always Blender's; the other attributes, UV maps among them, are left out.
+// A vertex at an end of a bevelled edge must join three faces, or more if each meets it by a bevelled edge; where only some of its edges are bevelled, the new vertices slide along the others, and two faces must slide a vertex to the same place. A corner patch is made for one or two segments, the second on a corner whose profiles share their centre, such as a box's. The profile's points divide the superellipse into chords of equal length, as Blender's do. The new vertices and faces follow the kept ones, in kiln's own order. Each face takes the face attributes, flat shading and material slot among them, of the face it comes from: a strip's faces the face along the edge each lies nearer, the middle one of an odd number the edge's right face, a two-segment patch's quads the face of their corner and a one-segment patch the last face along its vertex's first edge, as Blender's do while no UV map has a seam there. The other attributes carry over as carry describes.
 func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	if opts.Segments < 1 {
 		return nil, fmt.Errorf("bevel: %d segments", opts.Segments)
@@ -164,7 +166,7 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 			return nil, err
 		}
 	}
-	out := &Bevelled{Mesh: b.out, Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
+	out := &Bevelled{Mesh: b.carry(), Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
 	for i, e := range b.out.Edges {
 		k := edgeKey(e[0], e[1])
 		out.Outer[i], out.Mid[i] = b.outer[k], b.mid[k]
@@ -179,13 +181,16 @@ type bevelEdge struct {
 }
 
 type beveller struct {
-	m     *blend.Mesh
-	opts  BevelOptions
-	pos   []vec3
-	face  []int32
-	next  []int32
-	prev  []int32
-	width map[[2]int32]bevelEdge
+	m *blend.Mesh
+	// edges are m's edges, as Blender numbers them, and edgeIndex each one's index by its two vertices.
+	edges     [][2]int32
+	edgeIndex map[[2]int32]int32
+	opts      BevelOptions
+	pos       []vec3
+	face      []int32
+	next      []int32
+	prev      []int32
+	width     map[[2]int32]bevelEdge
 	// corners holds each edge's corners, each whose face runs along the edge from that corner.
 	corners map[[2]int32][]int32
 	out     *blend.Mesh
@@ -202,6 +207,15 @@ type beveller struct {
 	source []int32
 	// outer and mid are the edges Bevelled marks, by their two vertices.
 	outer, mid map[[2]int32]bool
+	// srcFace is the face of m each face of out comes from, cornerFace the face of m whose corner values each corner of out takes and cornerAt the point of that face it takes them at, and edgeSource the edge of m each edge of out along an original face comes from, by its two vertices, -1 for none.
+	srcFace    []int32
+	cornerAt   []vec3
+	cornerFace []int32
+	edgeSource map[[2]int32]int32
+	// profileEdges are the edges of out along a profile across an original face, each with the edge of m the face comes to the vertex by, -1 for none; stripEdge is the edge of m each face of out along a bevel comes from, -1 for the others; and vertFrom the face and point a new vertex takes its point values from where no original face uses it.
+	profileEdges map[[2]int32]int32
+	stripEdge    []int32
+	vertFrom     map[int32]vertSource
 	// reach is how far along each edge, from the first vertex to the second, the new vertices made at the first reach.
 	reach map[[2]int32]float64
 }
@@ -228,9 +242,14 @@ func (b *beveller) clampFactor() float64 {
 }
 
 func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
-	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, reach: map[[2]int32]float64{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}}
+	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, reach: map[[2]int32]float64{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
 	for _, p := range m.Positions {
 		b.pos = append(b.pos, f64(p))
+	}
+	b.edges = meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
+	b.edgeIndex = make(map[[2]int32]int32, len(b.edges))
+	for i, e := range b.edges {
+		b.edgeIndex[edgeKey(e[0], e[1])] = int32(i)
 	}
 	n := len(m.CornerVerts)
 	b.face, b.next, b.prev = make([]int32, n), make([]int32, n), make([]int32, n)
@@ -351,18 +370,35 @@ func (b *beveller) run() error {
 	}
 	// Faces: the original ones, their corners at bevelled vertices replaced, then each edge's strip, then each corner patch.
 	out := &blend.Mesh{Name: m.Name, Materials: m.Materials}
-	var srcFace []int32
-	emit := func(vs []int32, src int32, kind int) {
+	b.srcFace, b.cornerAt, b.cornerFace, b.edgeSource, b.profileEdges, b.stripEdge = nil, nil, nil, map[[2]int32]int32{}, map[[2]int32]int32{}, nil
+	// stripEdge is the edge of m along whose bevel emit's faces lie, -1 for none.
+	stripEdge := int32(-1)
+	// emit adds a face of vertices vs made from face src, each corner taking the values of face from[i], or src when from is nil, at the point at[i], or at its own vertex when at is nil.
+	emit := func(vs []int32, src int32, kind int, at []vec3, from []int32) {
 		out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
 		out.CornerVerts = append(out.CornerVerts, vs...)
-		srcFace = append(srcFace, src)
+		for i, id := range vs {
+			p, f := b.position(id), src
+			if at != nil {
+				p = at[i]
+			}
+			if from != nil {
+				f = from[i]
+			}
+			b.cornerAt, b.cornerFace = append(b.cornerAt, p), append(b.cornerFace, f)
+		}
+		b.srcFace = append(b.srcFace, src)
+		b.stripEdge = append(b.stripEdge, stripEdge)
 		b.kinds = append(b.kinds, kind)
 	}
 	for f := range m.Faces() {
 		lo, hi := m.Face(f)
 		var vs []int32
+		// along holds, for each corner of the new face, the edge of m the edge from it to the next corner comes from, and inProfile, for an edge along a corner's profile, the edge of m the face comes to the corner by, and -2 for the others.
+		var along, inProfile []int32
 		for c := lo; c < hi; c++ {
 			v := m.CornerVerts[c]
+			n0 := len(vs)
 			switch {
 			case !touched[v]:
 				vs = append(vs, index[v])
@@ -377,14 +413,39 @@ func (b *beveller) run() error {
 				}
 				vs = append(vs, prof...)
 			}
+			// The edges of a corner's profile, as Blender's do, come from the edge the face leaves the vertex by, as does the edge on to the next corner.
+			e, ok := b.edgeIndex[edgeKey(v, m.CornerVerts[b.next[c]])]
+			if !ok {
+				e = -1
+			}
+			in, ok := b.edgeIndex[edgeKey(m.CornerVerts[b.prev[c]], v)]
+			if !ok {
+				in = -1
+			}
+			for i := range len(vs) - n0 {
+				along = append(along, e)
+				if n0+i+1 < len(vs) {
+					inProfile = append(inProfile, in)
+				} else {
+					inProfile = append(inProfile, -2)
+				}
+			}
 		}
-		emit(vs, int32(f), BevelOriginal)
+		for i, e := range along {
+			k := edgeKey(vs[i], vs[(i+1)%len(vs)])
+			b.edgeSource[k] = e
+			if inProfile[i] != -2 {
+				b.profileEdges[k] = inProfile[i]
+			}
+		}
+		emit(vs, int32(f), BevelOriginal, nil, nil)
 	}
 	keys := make([][2]int32, 0, len(b.width))
 	for k := range b.width {
 		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(x, y [2]int32) int { return cmpKey(x, y) })
+	inline := map[int32][]inlineEnd{}
 	for _, k := range keys {
 		cs := b.corners[k]
 		c1, c2 := cs[0], cs[1]
@@ -404,6 +465,20 @@ func (b *beveller) run() error {
 		if !fromLeft {
 			left, right = right, left
 		}
+		// Each point of the profile takes its corner values from the face on its side of the profile's middle, at its own position, and a point at the middle from the face of the strip, at the nearest point of the edge.
+		at := func(id int32, i int) (vec3, int32, bool) {
+			j := i
+			if !fromLeft {
+				j = n - i
+			}
+			switch {
+			case 2*j < n:
+				return b.position(id), left, true
+			case 2*j > n:
+				return b.position(id), right, true
+			}
+			return b.onEdge(b.position(id), k), 0, false
+		}
 		for i := range n {
 			j := i
 			if !fromLeft {
@@ -413,7 +488,27 @@ func (b *beveller) run() error {
 			if 2*j+1 < n {
 				src = left
 			}
-			emit([]int32{pv[i], pu[i], pu[i+1], pv[i+1]}, src, BevelEdgeFace)
+			vs, is := []int32{pv[i], pu[i], pu[i+1], pv[i+1]}, []int{i, i, i + 1, i + 1}
+			ps, fs := make([]vec3, 4), make([]int32, 4)
+			for c := range vs {
+				var side bool
+				ps[c], fs[c], side = at(vs[c], is[c])
+				if !side {
+					fs[c] = src
+				}
+			}
+			stripEdge = b.edgeIndex[k]
+			emit(vs, src, BevelEdgeFace, ps, fs)
+		}
+		stripEdge = -1
+		for _, end := range [2]struct {
+			v    int32
+			prof []int32
+		}{{u, pu}, {v, pv}} {
+			// A profile that ends on two edges that are not bevelled and lies in no face is shared with the bevel of an edge in line with this one.
+			if _, inFace := b.edgeSource[edgeKey(end.prof[0], end.prof[1])]; !inFace && !b.meet[end.prof[0]] && !b.meet[end.prof[n]] {
+				inline[end.v] = append(inline[end.v], inlineEnd{k, end.prof})
+			}
 		}
 		b.outer[edgeKey(pu[0], pv[0])], b.outer[edgeKey(pu[n], pv[n])] = true, true
 		if n > 1 {
@@ -425,6 +520,7 @@ func (b *beveller) run() error {
 			b.mid[edgeKey(pu[mid], pv[mid])] = true
 		}
 	}
+	b.inlineEdges(inline)
 	for v, cs := range vcorners {
 		if len(cs) == 0 {
 			continue
@@ -441,24 +537,72 @@ func (b *beveller) run() error {
 		out.Positions = append(out.Positions, f32(p))
 	}
 	out.Edges = meshEdges(out.CornerVerts, out.FaceOffsets, nil)
-	if m.SharpFaces != nil {
-		out.SharpFaces = make([]bool, len(srcFace))
-		for i, f := range srcFace {
-			out.SharpFaces[i] = m.SharpFaces[f]
-		}
+	b.out = out
+	return nil
+}
+
+// inlineEnd is the profile of a bevelled edge at an end it shares with the bevel of an edge in line with it.
+type inlineEnd struct {
+	edge [2]int32
+	prof []int32
+}
+
+// inlineEdges gives the edges of each profile two bevels in line share their sources: as Blender's evidently do, the edge that leaves the vertex from the face the bevelled edge of the higher index comes to it by, with a seam or sharp mark only where the other edge the profile ends on has one too.
+func (b *beveller) inlineEdges(inline map[int32][]inlineEnd) {
+	slideEdge := make(map[int32][2]int32, len(b.slide))
+	for k, id := range b.slide {
+		slideEdge[id] = edgeKey(k[0], k[1])
 	}
-	if m.MaterialIndex != nil || b.opts.Material >= 0 {
-		out.MaterialIndex = make([]int32, len(srcFace))
-		for i, f := range srcFace {
-			if b.kinds[i] != BevelOriginal && b.opts.Material >= 0 {
-				out.MaterialIndex[i] = b.opts.Material
-			} else if m.MaterialIndex != nil {
-				out.MaterialIndex[i] = m.MaterialIndex[f]
+	for v, ends := range inline {
+		top := slices.MaxFunc(ends, func(x, y inlineEnd) int { return int(b.edgeIndex[x.edge] - b.edgeIndex[y.edge]) })
+		for _, c := range b.corners[top.edge] {
+			at := b.next[c]
+			if b.vert(at) != v {
+				continue
+			}
+			out := edgeKey(v, b.vert(b.next[at]))
+			other := slideEdge[top.prof[0]]
+			if other == out {
+				other = slideEdge[top.prof[len(top.prof)-1]]
+			}
+			for i := range len(top.prof) - 1 {
+				k := edgeKey(top.prof[i], top.prof[i+1])
+				b.edgeSource[k], b.profileEdges[k] = b.edgeIndex[out], b.edgeIndex[other]
 			}
 		}
 	}
-	b.out = out
-	return nil
+}
+
+// vertSource is the face of b.m and the point in it a new vertex takes its point values from.
+type vertSource struct {
+	face int32
+	at   vec3
+}
+
+// firstFace is the face of the highest index along the edge of vertex v with the lowest index, which Blender evidently takes for a corner patch.
+func (b *beveller) firstFace(v int32) int32 {
+	var first [2]int32
+	found := false
+	for _, e := range b.edges {
+		if e[0] == v || e[1] == v {
+			first, found = edgeKey(e[0], e[1]), true
+			break
+		}
+	}
+	f := int32(-1)
+	if found {
+		for _, c := range b.corners[first] {
+			f = max(f, b.face[c])
+		}
+	}
+	return f
+}
+
+// onEdge is the point nearest p on the line of edge k.
+func (b *beveller) onEdge(p vec3, k [2]int32) vec3 {
+	o := b.pos[k[0]]
+	d := norm3(sub3(b.pos[k[1]], o))
+	return add3(o, scale3(d, dot3(sub3(p, o), d)))
 }
 
 func cmpKey(x, y [2]int32) int {
@@ -566,7 +710,7 @@ func (b *beveller) profile(x, y, src int32, mid vec3) ([]int32, error) {
 }
 
 // patch closes the corner of vertex v, whose corners are cs, where three bevelled edges meet.
-func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int)) error {
+func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []vec3, []int32)) error {
 	for _, c := range cs {
 		if !b.meet[b.at[c]] {
 			return nil
@@ -600,10 +744,22 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int)) er
 		ends = append(ends, prof)
 		ring = append(ring, prof[:len(prof)-1]...)
 	}
-	src := b.face[order[0]]
+	// The patch's own face, as Blender's evidently is, is the last face along the vertex's first edge, which also gives a patch's middle its point values, on the edge that face leaves the vertex by.
+	first := b.firstFace(v)
+	src := first
+	// A corner at an offset point takes its corner values from the face the point lies in.
+	meetFace := map[int32]int32{}
+	for _, c := range cs {
+		meetFace[b.at[c]] = b.face[c]
+	}
 	switch b.opts.Segments {
 	case 1:
-		emit(b.outward(cs, ring), src, BevelVertexFace)
+		vs := b.outward(cs, ring)
+		from := make([]int32, len(vs))
+		for i, id := range vs {
+			from[i] = meetFace[id]
+		}
+		emit(vs, src, BevelVertexFace, nil, from)
 	case 2:
 		// A corner whose profiles share their centre, such as a box's, is a patch of a sphere about it.
 		var centre vec3
@@ -624,16 +780,34 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int)) er
 			k = math.Pow(float64(len(order)), -1/r)
 		}
 		x := b.add(add3(centre, scale3(sum, k)), v)
+		// The middle takes its point values, as Blender's evidently does, from the face that leaves the vertex by the edge of the middle index, on the edge that face comes to the vertex by.
+		edges := make([]int32, len(cs))
+		for i, c := range cs {
+			edges[i] = b.edgeIndex[edgeKey(v, b.vert(b.next[c]))]
+		}
+		slices.Sort(edges)
+		for _, c := range cs {
+			if b.edgeIndex[edgeKey(v, b.vert(b.next[c]))] == edges[1] {
+				b.vertFrom[x] = vertSource{face: b.face[c], at: b.onEdge(b.position(x), edgeKey(b.vert(b.prev[c]), v))}
+			}
+		}
+		// The middle of each profile is on its edge, and takes its values there.
+		midEdge := map[int32][2]int32{}
+		for i, prof := range ends {
+			midEdge[prof[1]] = edgeKey(v, b.vert(b.prev[order[i]]))
+		}
 		ring = b.outward(cs, ring)
 		for i, id := range ring {
 			if b.meet[id] {
-				// Each quad takes the attributes of the face its offset point lies in.
+				// Each quad takes the attributes of the face its offset point lies in, its middle taking that face's values on the edge the face comes to the vertex by.
+				var in [2]int32
 				for _, c := range cs {
 					if b.at[c] == id {
-						src = b.face[c]
+						src, in = b.face[c], edgeKey(v, b.vert(b.prev[c]))
 					}
 				}
-				emit([]int32{ring[(i+len(ring)-1)%len(ring)], id, ring[(i+1)%len(ring)], x}, src, BevelVertexFace)
+				p, q := ring[(i+len(ring)-1)%len(ring)], ring[(i+1)%len(ring)]
+				emit([]int32{p, id, q, x}, src, BevelVertexFace, []vec3{b.onEdge(b.position(p), midEdge[p]), b.position(id), b.onEdge(b.position(q), midEdge[q]), b.onEdge(b.position(x), in)}, nil)
 			} else {
 				b.mid[edgeKey(id, x)] = true
 			}
