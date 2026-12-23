@@ -35,7 +35,7 @@ func ClothGPUGap(opts ClothSimOptions) string {
 	return ""
 }
 
-// clothGPU runs SimulateCloth's frames on NSGo Game's gpuxpbd.GPUSoftSim: kiln's distance constraints, inverse masses, pins, gravity, damping and floor, with each constraint's PBD stiffness turned into the XPBD compliance that removes the same share of its error in a substep.
+// clothGPU runs SimulateCloth's frames on NSGo Game's gpuxpbd.GPUSoftSim: kiln's distance constraints, tethers, inverse masses, pins, gravity, damping and floor, with each constraint's PBD stiffness turned into the XPBD compliance that removes the same share of its error in a substep.
 type clothGPU struct {
 	hw    *gpu.HardwareRenderer
 	sim   *gpuxpbd.GPUSoftSim
@@ -45,8 +45,8 @@ type clothGPU struct {
 	floor float64
 }
 
-// newClothGPU uploads the cloth's particles at pos and its constraints to hw, for frames of dtFrame seconds split into substeps; stiff is each constraint kind's stiffness in [0, 1], indexed by clothConstraintKind.
-func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, constraints []clothConstraint, stiff [clothConstraintInternal + 1]float64, norm normalizedClothSimOptions, dtFrame float64) (*clothGPU, error) {
+// newClothGPU uploads the cloth's particles at pos and its constraints and tethers to hw, for frames of dtFrame seconds split into substeps; stiff is each constraint kind's stiffness in [0, 1], indexed by clothConstraintKind.
+func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, constraints []clothConstraint, tethers []clothTether, stiff [clothConstraintInternal + 1]float64, norm normalizedClothSimOptions, dtFrame float64) (*clothGPU, error) {
 	dev := hw.Device()
 	if !dev.SupportsCompute() {
 		return nil, errors.New("clothsim: the hardware GPU has no compute shaders")
@@ -78,6 +78,11 @@ func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, 
 		}
 		// A PBD constraint of stiffness k removes the share k of its error over the CPU's iterations; an XPBD one removes w/(w+alpha/h^2) of it.
 		sw.Distances = append(sw.Distances, physics3d.DistanceConstraint{A: c.a, B: c.b, RestLength: float32(c.restLength), Compliance: float32(w * (1 - k) / k * h * h)})
+	}
+	// Each tether pulls on its own pinned copy of its pin, appended after the cloth's particles where step never reads: GPUSoftSim's graph colouring keeps two constraints on one particle out of a batch even when that particle is pinned, so the hundreds of tethers on one pin of a fine sheet would each take a batch of their own. The copy stays put because GPUSoftSim has no moving pins (ClothGPUGap keeps a body's on the CPU).
+	for _, t := range tethers {
+		sw.Distances = append(sw.Distances, physics3d.DistanceConstraint{A: t.p, B: len(sw.Particles), RestLength: float32(t.length), MaxOnly: true})
+		sw.Particles = append(sw.Particles, physics3d.Particle{Pos: sw.Particles[t.pin].Pos, PrevPos: sw.Particles[t.pin].Pos, Pinned: true})
 	}
 	var planes []gpuxpbd.PlaneCollider
 	if norm.hasFloorY {

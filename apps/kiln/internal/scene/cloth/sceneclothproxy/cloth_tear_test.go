@@ -79,7 +79,7 @@ func TestClothTearSplitsPinnedSheet(t *testing.T) {
 	}
 }
 
-func TestClothTearUnreachedThresholdIsUnchanged(t *testing.T) {
+func TestClothTearUnreachedThresholdTearsNothing(t *testing.T) {
 	plain, err := SimulateCloth(tearTestOptions(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -87,12 +87,17 @@ func TestClothTearUnreachedThresholdIsUnchanged(t *testing.T) {
 	if plain.Stats.Tear != nil {
 		t.Fatalf("tear stats without tearing: %+v", plain.Stats.Tear)
 	}
+	// A threshold also lets the tethers give as far, so two that are never reached, and leave the tethers slack, must give the same cloth with nothing torn.
 	never, err := SimulateCloth(tearTestOptions(&ClothTear{Threshold: 1e6}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if never.Stats.Tear.BrokenSprings != 0 || !bytes.Equal(plain.GLB, never.GLB) {
-		t.Fatalf("a threshold that is never reached changed the output (broken %d)", never.Stats.Tear.BrokenSprings)
+	later, err := SimulateCloth(tearTestOptions(&ClothTear{Threshold: 1e7}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if never.Stats.Tear.BrokenSprings != 0 || never.Stats.Vertices != plain.Stats.Vertices || !bytes.Equal(later.GLB, never.GLB) {
+		t.Fatalf("a threshold that is never reached changed the output (broken %d, %d vertices, untorn %d)", never.Stats.Tear.BrokenSprings, never.Stats.Vertices, plain.Stats.Vertices)
 	}
 }
 

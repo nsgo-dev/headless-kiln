@@ -71,7 +71,7 @@ func clothGPUvsCPU(t *testing.T, hw *gpu.HardwareRenderer, opts ClothSimOptions)
 	return cpu, gpuRes, worst, mean
 }
 
-// TestClothGPUMatchesCPU runs windless cloth on both devices: a pinned curtain hanging under gravity, a drape falling onto the floor of TestClothSimFloorAndObstacleBVHCollision, and a looping, warmed-up banner of softer, more damped cloth. XPBD's compliance converges where kiln's per-iteration PBD stiffness leaves its six Gauss-Seidel sweeps short, so a stiff sheet stretches less on the GPU and a soft one more; the GPU must keep each vertex within 2% of the sheet's size of the CPU's on average and 3% at worst over every frame, keep the floor test's clearance and pins, and report floor contacts.
+// TestClothGPUMatchesCPU runs windless cloth on both devices: a pinned curtain hanging under gravity, a drape falling onto the floor of TestClothSimFloorAndObstacleBVHCollision, and a looping, warmed-up banner of softer, more damped cloth. Both hang the pinned sheets from the same tethers, which leave the solvers' different convergence (XPBD compliance on the GPU, per-iteration PBD stiffness on the CPU) little room: the GPU, about 0.05% of the sheet's size from the CPU on average and 0.17% at worst on an Apple GPU, must keep each vertex within 0.25% of it on average and 1% at worst over every frame, keep the floor test's clearance and pins, and report floor contacts.
 func TestClothGPUMatchesCPU(t *testing.T) {
 	hw := openClothGPU(t)
 	for _, tc := range []struct {
@@ -88,8 +88,8 @@ func TestClothGPUMatchesCPU(t *testing.T) {
 			cpu, g, worst, mean := clothGPUvsCPU(t, hw, tc.opts)
 			t.Logf("vertex distance GPU-CPU: worst %.2f mm (%.2f%%), mean %.2f mm (%.2f%%); max displacement %.4f/%.4f m; bounds %v-%v / %v-%v; collision hits %d/%d",
 				1e3*worst, 100*worst/tc.size, 1e3*mean, 100*mean/tc.size, cpu.Stats.MaxDisplacement, g.Stats.MaxDisplacement, cpu.Stats.BoundsMin, cpu.Stats.BoundsMax, g.Stats.BoundsMin, g.Stats.BoundsMax, cpu.Stats.CollisionHits, g.Stats.CollisionHits)
-			if worst > 0.03*tc.size || mean > 0.02*tc.size {
-				t.Fatalf("GPU cloth strays from the CPU's by %.2f%% of its size at worst and %.2f%% on average, want within 3%% and 2%%", 100*worst/tc.size, 100*mean/tc.size)
+			if worst > 0.01*tc.size || mean > 0.0025*tc.size {
+				t.Fatalf("GPU cloth strays from the CPU's by %.2f%% of its size at worst and %.2f%% on average, want within 1%% and 0.25%%", 100*worst/tc.size, 100*mean/tc.size)
 			}
 			if g.Stats.PinnedParticles != cpu.Stats.PinnedParticles || g.Stats.Constraints != cpu.Stats.Constraints {
 				t.Fatalf("GPU pinned %d particles with %d constraints, CPU %d with %d", g.Stats.PinnedParticles, g.Stats.Constraints, cpu.Stats.PinnedParticles, cpu.Stats.Constraints)
