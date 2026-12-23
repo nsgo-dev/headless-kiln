@@ -194,9 +194,9 @@ func TestMeshLifeRingCLIOperations(t *testing.T) {
 		"-color", "orange",
 		"-seed", "7",
 		"-json",
-		"-out", outCab,
+		"-o", outCab,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlifering cabinet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lifering cabinet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlfrResult
@@ -231,9 +231,9 @@ func TestMeshLifeRingCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "lifering",
 		"-preset", "pool",
-		"-out", outPool,
+		"-o", outPool,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlifering pool exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lifering pool exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPool) ||
 		!strings.Contains(stdout.String(), "preset=pool") ||
@@ -249,11 +249,11 @@ func TestMeshLifeRingCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "lifering"},
-		{"gen", "mesh", "lifering", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "lifering", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "lifering", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "lifering", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "lifering", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "lifering", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lifering", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lifering", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "lifering", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "lifering", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

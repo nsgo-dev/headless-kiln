@@ -36,7 +36,7 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLogistics,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwarehouse logistics exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh warehouse logistics exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwrhResult
@@ -75,7 +75,7 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 		"-door-open", "0.5",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwarehouse scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh warehouse scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "bays=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

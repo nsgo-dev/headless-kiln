@@ -240,9 +240,9 @@ func TestMeshCoffeeTableCLIOperations(t *testing.T) {
 		"-props=true",
 		"-seed", "12",
 		"-json",
-		"-out", outModern,
+		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcoffeetable modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh coffeetable modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcfftResult
@@ -279,9 +279,9 @@ func TestMeshCoffeeTableCLIOperations(t *testing.T) {
 		"-style", "kotatsu",
 		"-shelf=true",
 		"-props=false",
-		"-out", outKotatsu,
+		"-o", outKotatsu,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcoffeetable kotatsu exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh coffeetable kotatsu exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKotatsu) || !strings.Contains(stdout.String(), "style=kotatsu") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -294,15 +294,15 @@ func TestMeshCoffeeTableCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "coffeetable"},
-		{"gen", "mesh", "coffeetable", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-material", "bamboo", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-width", "-1.2", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-depth", "0", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-depth", "-0.6", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "coffeetable", "-height", "-0.4", "-out", outPath},
+		{"gen", "mesh", "coffeetable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-material", "bamboo", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-width", "-1.2", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-depth", "-0.6", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "coffeetable", "-height", "-0.4", "-o", outPath},
 	}
 
 	for _, args := range cases {

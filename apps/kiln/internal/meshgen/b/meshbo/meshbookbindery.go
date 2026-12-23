@@ -102,11 +102,11 @@ func mbkbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbookbindery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bookbindery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbookbindery needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bookbindery needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -280,22 +280,22 @@ type mbkbdMatSlot struct {
 
 func mbkbdBuildScene(opts mbkbdOptions) (*scenemodel.Built, mbkbdReport, error) {
 	if !mbkbdValidStyle(opts.Style) {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: unsupported style %q", opts.Style)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: unsupported style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mbkbdMinWidth || opts.Width > mbkbdMaxWidth {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: invalid width %v", opts.Width)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mbkbdMinDepth || opts.Depth > mbkbdMaxDepth {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: invalid depth %v", opts.Depth)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mbkbdMinHeight || opts.Height > mbkbdMaxHeight {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: invalid height %v", opts.Height)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: invalid height %v", opts.Height)
 	}
 	if opts.Books < mbkbdMinBooks || opts.Books > mbkbdMaxBooks {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: invalid books %d", opts.Books)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: invalid books %d", opts.Books)
 	}
 	if math.IsNaN(opts.Press) || math.IsInf(opts.Press, 0) || opts.Press < mbkbdMinPress || opts.Press > mbkbdMaxPress {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: invalid press %v", opts.Press)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: invalid press %v", opts.Press)
 	}
 
 	b := &mbkbdBuilder{
@@ -327,7 +327,7 @@ func mbkbdBuildScene(opts mbkbdOptions) (*scenemodel.Built, mbkbdReport, error) 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mbkbdReport{}, errors.New("meshbookbindery: builder produced empty geometry")
+		return nil, mbkbdReport{}, errors.New("gen mesh bookbindery: builder produced empty geometry")
 	}
 	shiftY := float32(minY)
 	for _, sm := range allMeshes {
@@ -483,7 +483,7 @@ func mbkbdBuildScene(opts mbkbdOptions) (*scenemodel.Built, mbkbdReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bookbindery")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbkbdReport{}, fmt.Errorf("meshbookbindery: build scene graph: %w", err)
+		return nil, mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -548,7 +548,7 @@ func mbkbdBuildScene(opts mbkbdOptions) (*scenemodel.Built, mbkbdReport, error) 
 
 func mbkbdWriteGLB(outPath string, opts mbkbdOptions) (mbkbdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbkbdReport{}, errors.New("meshbookbindery: output path is required")
+		return mbkbdReport{}, errors.New("gen mesh bookbindery: output path is required")
 	}
 
 	built, rep, err := mbkbdBuildScene(opts)
@@ -558,14 +558,14 @@ func mbkbdWriteGLB(outPath string, opts mbkbdOptions) (mbkbdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbkbdReport{}, fmt.Errorf("meshbookbindery: export glb: %w", err)
+		return mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbkbdReport{}, fmt.Errorf("meshbookbindery: mkdir: %w", err)
+		return mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: mkdir: %w", err)
 	}
 	if err := mbkbdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbkbdReport{}, fmt.Errorf("meshbookbindery: write %s: %w", outPath, err)
+		return mbkbdReport{}, fmt.Errorf("gen mesh bookbindery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

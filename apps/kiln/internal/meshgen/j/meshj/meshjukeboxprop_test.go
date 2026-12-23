@@ -35,10 +35,10 @@ func TestMeshJukeboxPropAllStyles(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshjukeboxprop %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh jukeboxprop %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mjkxpResult
@@ -208,7 +208,7 @@ func TestMeshJukeboxPropMaterialsLitAndDimensions(t *testing.T) {
 		"-style", "classic",
 		"-material", "chrome",
 		"-lit=false",
-		"-out", out,
+		"-o", out,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -245,7 +245,7 @@ func TestMeshJukeboxPropDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshjukeboxprop output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh jukeboxprop output is not deterministic for identical seed (lenA=%d lenB=%d)", len(bytesA), len(bytesB))
 	}
 }
 
@@ -255,12 +255,12 @@ func TestMeshJukeboxPropCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "jukeboxprop"},
-		{"gen", "mesh", "jukeboxprop", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "jukeboxprop", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "jukeboxprop", "-material", "marble", "-out", outPath},
-		{"gen", "mesh", "jukeboxprop", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "jukeboxprop", "-depth", "-0.5", "-out", outPath},
-		{"gen", "mesh", "jukeboxprop", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jukeboxprop", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "jukeboxprop", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "jukeboxprop", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "jukeboxprop", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "jukeboxprop", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

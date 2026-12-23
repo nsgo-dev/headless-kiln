@@ -27,7 +27,7 @@ func TestTexCarpetCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcarpet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex carpet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrpCarpetResult
@@ -63,7 +63,7 @@ func TestTexCarpetCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcarpet heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex carpet heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "pattern=tatami") || !strings.Contains(stdout.String(), "heightmap=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

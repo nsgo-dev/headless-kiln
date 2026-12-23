@@ -235,19 +235,19 @@ func mmngCleanVec3(v [3]float64) [3]float64 {
 func mmngParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshminingrig: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh miningrig: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshminingrig: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh miningrig: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshminingrig: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh miningrig: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshminingrig: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh miningrig: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -270,58 +270,58 @@ func mmngNormalizeOptions(opts MeshMiningrigOptions) (mmngNormalizedOpts, error)
 	switch preset {
 	case mmngPresetBucketwheel, mmngPresetHeadframe, mmngPresetDrillrig, mmngPresetScifi, mmngPresetStampmill:
 	default:
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: unsupported preset %q (want bucketwheel, headframe, drillrig, scifi, or stampmill)", opts.Preset)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: unsupported preset %q (want bucketwheel, headframe, drillrig, scifi, or stampmill)", opts.Preset)
 	}
 
 	def := mmngDefaultsForPreset(preset)
 
 	length := opts.Length
 	if !mmngIsFinite(length) {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: length must be finite, got %v", opts.Length)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: length must be finite, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = def.length
 	}
 	if length < mmngMinDim || length > mmngMaxDim {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: length must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, length)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: length must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, length)
 	}
 
 	width := opts.Width
 	if !mmngIsFinite(width) {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: width must be finite, got %v", opts.Width)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: width must be finite, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = def.width
 	}
 	if width < mmngMinDim || width > mmngMaxDim {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: width must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, width)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: width must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, width)
 	}
 
 	height := opts.Height
 	if !mmngIsFinite(height) {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: height must be finite, got %v", opts.Height)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: height must be finite, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = def.height
 	}
 	if height < mmngMinDim || height > mmngMaxDim {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: height must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, height)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: height must be in [%g, %g], got %v", mmngMinDim, mmngMaxDim, height)
 	}
 
 	wheelRadius := opts.WheelRadius
 	if !mmngIsFinite(wheelRadius) {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: wheel-radius must be finite, got %v", opts.WheelRadius)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: wheel-radius must be finite, got %v", opts.WheelRadius)
 	}
 	if wheelRadius == 0 {
 		wheelRadius = def.wheelRadius
 	}
 	if wheelRadius < mmngMinWheelRadius || wheelRadius > mmngMaxWheelRadius {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: wheel-radius must be in [%g, %g], got %v", mmngMinWheelRadius, mmngMaxWheelRadius, wheelRadius)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: wheel-radius must be in [%g, %g], got %v", mmngMinWheelRadius, mmngMaxWheelRadius, wheelRadius)
 	}
 
 	boomAngle := opts.BoomAngle
 	if !mmngIsFinite(boomAngle) || boomAngle < mmngMinBoomAngle || boomAngle > mmngMaxBoomAngle {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: boom-angle must be finite and in [%g, %g], got %v", mmngMinBoomAngle, mmngMaxBoomAngle, opts.BoomAngle)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: boom-angle must be finite and in [%g, %g], got %v", mmngMinBoomAngle, mmngMaxBoomAngle, opts.BoomAngle)
 	}
 
 	buckets := opts.Buckets
@@ -329,7 +329,7 @@ func mmngNormalizeOptions(opts MeshMiningrigOptions) (mmngNormalizedOpts, error)
 		buckets = def.buckets
 	}
 	if buckets < mmngMinBuckets || buckets > mmngMaxBuckets {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: buckets must be in [%d, %d], got %d", mmngMinBuckets, mmngMaxBuckets, buckets)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: buckets must be in [%d, %d], got %d", mmngMinBuckets, mmngMaxBuckets, buckets)
 	}
 
 	segments := opts.Segments
@@ -337,7 +337,7 @@ func mmngNormalizeOptions(opts MeshMiningrigOptions) (mmngNormalizedOpts, error)
 		segments = mmngDefaultSegments
 	}
 	if segments < mmngMinSegments || segments > mmngMaxSegments {
-		return mmngNormalizedOpts{}, fmt.Errorf("meshminingrig: segments must be in [%d, %d], got %d", mmngMinSegments, mmngMaxSegments, segments)
+		return mmngNormalizedOpts{}, fmt.Errorf("gen mesh miningrig: segments must be in [%d, %d], got %d", mmngMinSegments, mmngMaxSegments, segments)
 	}
 
 	rawSteel := strings.TrimSpace(opts.SteelColor)
@@ -1620,7 +1620,7 @@ func BuildMeshMiningrig(opts MeshMiningrigOptions) (*scenemodel.Built, MeshMinin
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("miningrig")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMiningrigReport{}, fmt.Errorf("meshminingrig: build scene graph: %w", err)
+		return nil, MeshMiningrigReport{}, fmt.Errorf("gen mesh miningrig: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1696,7 +1696,7 @@ func BuildMeshMiningrig(opts MeshMiningrigOptions) (*scenemodel.Built, MeshMinin
 // WriteMeshMiningrigGLB generates a procedural mining rig GLB and writes it atomically to outPath.
 func WriteMeshMiningrigGLB(outPath string, opts MeshMiningrigOptions) (MeshMiningrigReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMiningrigReport{}, errors.New("meshminingrig: output path is required")
+		return MeshMiningrigReport{}, errors.New("gen mesh miningrig: output path is required")
 	}
 
 	built, rep, err := BuildMeshMiningrig(opts)
@@ -1706,14 +1706,14 @@ func WriteMeshMiningrigGLB(outPath string, opts MeshMiningrigOptions) (MeshMinin
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMiningrigReport{}, fmt.Errorf("meshminingrig: export glb: %w", err)
+		return MeshMiningrigReport{}, fmt.Errorf("gen mesh miningrig: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMiningrigReport{}, fmt.Errorf("meshminingrig: mkdir: %w", err)
+		return MeshMiningrigReport{}, fmt.Errorf("gen mesh miningrig: mkdir: %w", err)
 	}
 	if err := mmngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMiningrigReport{}, fmt.Errorf("meshminingrig: write %s: %w", outPath, err)
+		return MeshMiningrigReport{}, fmt.Errorf("gen mesh miningrig: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

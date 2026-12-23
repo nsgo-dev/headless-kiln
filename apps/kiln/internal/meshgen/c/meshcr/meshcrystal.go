@@ -51,11 +51,11 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshcrystal takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crystal takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrystal needs -o <output.glb>")
+			return clikit.Usagef("gen mesh crystal needs -o <output.glb>")
 		}
 		switch strings.ToLower(strings.TrimSpace(style)) {
 		case "cluster", "spire", "geode", "ore", "floating":

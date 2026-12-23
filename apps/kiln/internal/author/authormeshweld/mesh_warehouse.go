@@ -138,29 +138,29 @@ func mwrhNormalizeOptions(opts MeshWarehouseOptions) (mwrhNormalizedOpts, error)
 	switch preset {
 	case "logistics", "brick", "quonset", "sawtooth", "scifi":
 	default:
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: unsupported preset %q (want logistics, brick, quonset, sawtooth, or scifi)", opts.Preset)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: unsupported preset %q (want logistics, brick, quonset, sawtooth, or scifi)", opts.Preset)
 	}
 
 	if !mwrhIsFinite(opts.Length) || opts.Length <= 0 {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: length must be finite and > 0, got %v", opts.Length)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mwrhIsFinite(opts.Width) || opts.Width <= 0 {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: width must be finite and > 0, got %v", opts.Width)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mwrhIsFinite(opts.Height) || opts.Height <= 0 {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: height must be finite and > 0, got %v", opts.Height)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.DockBays < mwrhMinDockBays || opts.DockBays > mwrhMaxDockBays {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: dock-bays must be in [%d, %d], got %d", mwrhMinDockBays, mwrhMaxDockBays, opts.DockBays)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: dock-bays must be in [%d, %d], got %d", mwrhMinDockBays, mwrhMaxDockBays, opts.DockBays)
 	}
 	if !mwrhIsFinite(opts.RoofPitch) || opts.RoofPitch < mwrhMinRoofPitch || opts.RoofPitch > mwrhMaxRoofPitch {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: roof-pitch must be in [%.0f, %.0f], got %v", mwrhMinRoofPitch, mwrhMaxRoofPitch, opts.RoofPitch)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: roof-pitch must be in [%.0f, %.0f], got %v", mwrhMinRoofPitch, mwrhMaxRoofPitch, opts.RoofPitch)
 	}
 	if !mwrhIsFinite(opts.DoorOpen) || opts.DoorOpen < 0 || opts.DoorOpen > 1 {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: door-open must be in [0, 1], got %v", opts.DoorOpen)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: door-open must be in [0, 1], got %v", opts.DoorOpen)
 	}
 	if opts.Segments < mwrhMinSegments || opts.Segments > mwrhMaxSegments {
-		return mwrhNormalizedOpts{}, fmt.Errorf("meshwarehouse: segments must be in [%d, %d], got %d", mwrhMinSegments, mwrhMaxSegments, opts.Segments)
+		return mwrhNormalizedOpts{}, fmt.Errorf("gen mesh warehouse: segments must be in [%d, %d], got %d", mwrhMinSegments, mwrhMaxSegments, opts.Segments)
 	}
 
 	defWall, defRoof, defDoor, defTrim, defAccent := mwrhDefaultColorsForPreset(preset)
@@ -172,7 +172,7 @@ func mwrhNormalizeOptions(opts MeshWarehouseOptions) (mwrhNormalizedOpts, error)
 		}
 		rgb, err := mwrhParseHexRGBLinear(hexStr)
 		if err != nil {
-			return "", [3]float64{}, fmt.Errorf("meshwarehouse: %s: %w", label, err)
+			return "", [3]float64{}, fmt.Errorf("gen mesh warehouse: %s: %w", label, err)
 		}
 		return strings.ToLower(hexStr), rgb, nil
 	}
@@ -294,7 +294,7 @@ func BuildMeshWarehouse(opts MeshWarehouseOptions) (*scenemodel.Built, MeshWareh
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("warehouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWarehouseReport{}, fmt.Errorf("meshwarehouse: build scene graph: %w", err)
+		return nil, MeshWarehouseReport{}, fmt.Errorf("gen mesh warehouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -370,7 +370,7 @@ func BuildMeshWarehouse(opts MeshWarehouseOptions) (*scenemodel.Built, MeshWareh
 // WriteMeshWarehouseGLB generates a procedural warehouse building and writes it atomically to outPath.
 func WriteMeshWarehouseGLB(outPath string, opts MeshWarehouseOptions) (MeshWarehouseReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWarehouseReport{}, errors.New("meshwarehouse: output path is required")
+		return MeshWarehouseReport{}, errors.New("gen mesh warehouse: output path is required")
 	}
 
 	built, rep, err := BuildMeshWarehouse(opts)
@@ -380,14 +380,14 @@ func WriteMeshWarehouseGLB(outPath string, opts MeshWarehouseOptions) (MeshWareh
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWarehouseReport{}, fmt.Errorf("meshwarehouse: export glb: %w", err)
+		return MeshWarehouseReport{}, fmt.Errorf("gen mesh warehouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWarehouseReport{}, fmt.Errorf("meshwarehouse: mkdir: %w", err)
+		return MeshWarehouseReport{}, fmt.Errorf("gen mesh warehouse: mkdir: %w", err)
 	}
 	if err := mwrhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWarehouseReport{}, fmt.Errorf("meshwarehouse: write %s: %w", outPath, err)
+		return MeshWarehouseReport{}, fmt.Errorf("gen mesh warehouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

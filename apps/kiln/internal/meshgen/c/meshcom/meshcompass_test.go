@@ -217,9 +217,9 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 		"-finish", "arcane",
 		"-seed", "19",
 		"-json",
-		"-out", outArcane,
+		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcompass arcane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh compass arcane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcmpCompassResult
@@ -254,9 +254,9 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 		"-preset", "binnacle",
 		"-open=false",
 		"-finish", "aged",
-		"-out", outBinnacle,
+		"-o", outBinnacle,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcompass binnacle exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh compass binnacle exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBinnacle) ||
 		!strings.Contains(stdout.String(), "preset=binnacle") ||
@@ -272,13 +272,13 @@ func TestMeshCompassCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "compass"},
-		{"gen", "mesh", "compass", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "compass", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "compass", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "compass", "-scale", "101", "-out", outPath},
-		{"gen", "mesh", "compass", "-heading", "-1", "-out", outPath},
-		{"gen", "mesh", "compass", "-heading", "361", "-out", outPath},
-		{"gen", "mesh", "compass", "-finish", "copper", "-out", outPath},
+		{"gen", "mesh", "compass", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "compass", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "compass", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "compass", "-scale", "101", "-o", outPath},
+		{"gen", "mesh", "compass", "-heading", "-1", "-o", outPath},
+		{"gen", "mesh", "compass", "-heading", "361", "-o", outPath},
+		{"gen", "mesh", "compass", "-finish", "copper", "-o", outPath},
 	}
 
 	for _, args := range cases {

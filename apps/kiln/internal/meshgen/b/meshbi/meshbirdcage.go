@@ -93,11 +93,11 @@ func mbdcgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbirdcage takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh birdcage takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbirdcage needs -o <output.glb>")
+			return clikit.Usagef("gen mesh birdcage needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1592,7 +1592,7 @@ func mbdcgGround(b *mbdcgBuilders) {
 
 func mbdcgBuild(opts mbdcgOptions) (*scenemodel.Built, mbdcgReport, error) {
 	if !mbdcgValidStyle(opts.Style) {
-		return nil, mbdcgReport{}, fmt.Errorf("meshbirdcage: unsupported style %q", opts.Style)
+		return nil, mbdcgReport{}, fmt.Errorf("gen mesh birdcage: unsupported style %q", opts.Style)
 	}
 	resolved := mbdcgResolveDefaults(opts)
 	rng := mbdcgNewRNG(resolved.Seed)
@@ -1712,7 +1712,7 @@ func mbdcgBuild(opts mbdcgOptions) (*scenemodel.Built, mbdcgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("birdcage")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbdcgReport{}, fmt.Errorf("meshbirdcage: build scene graph: %w", err)
+		return nil, mbdcgReport{}, fmt.Errorf("gen mesh birdcage: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1791,7 +1791,7 @@ func mbdcgCleanVec3(v [3]float64) [3]float64 {
 
 func mbdcgWriteGLB(outPath string, opts mbdcgOptions) (mbdcgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbdcgReport{}, errors.New("meshbirdcage: output path is required")
+		return mbdcgReport{}, errors.New("gen mesh birdcage: output path is required")
 	}
 	built, rep, err := mbdcgBuild(opts)
 	if err != nil {
@@ -1799,14 +1799,14 @@ func mbdcgWriteGLB(outPath string, opts mbdcgOptions) (mbdcgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbdcgReport{}, fmt.Errorf("meshbirdcage: export glb: %w", err)
+		return mbdcgReport{}, fmt.Errorf("gen mesh birdcage: export glb: %w", err)
 	}
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mbdcgReport{}, fmt.Errorf("meshbirdcage: mkdir: %w", err)
+		return mbdcgReport{}, fmt.Errorf("gen mesh birdcage: mkdir: %w", err)
 	}
 	if err := mbdcgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbdcgReport{}, fmt.Errorf("meshbirdcage: write %s: %w", outPath, err)
+		return mbdcgReport{}, fmt.Errorf("gen mesh birdcage: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

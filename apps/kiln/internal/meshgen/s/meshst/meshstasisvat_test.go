@@ -223,9 +223,9 @@ func TestMeshStasisVatCLIOperations(t *testing.T) {
 		"-lit",
 		"-seed", "19",
 		"-json",
-		"-out", outHazmat,
+		"-o", outHazmat,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasisvat hazmat exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stasisvat hazmat exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstsvResult
@@ -250,9 +250,9 @@ func TestMeshStasisVatCLIOperations(t *testing.T) {
 		"-style", "biopod",
 		"-material", "weathered",
 		"-lit=false",
-		"-out", outPod,
+		"-o", outPod,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasisvat biopod exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stasisvat biopod exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPod) || !strings.Contains(stdout.String(), "style=biopod") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -262,7 +262,7 @@ func TestMeshStasisVatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "stasisvat", "-h"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasisvat -h exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stasisvat -h exit %d, stderr=%s", code, stderr.String())
 	}
 }
 
@@ -272,12 +272,12 @@ func TestMeshStasisVatCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "stasisvat"},
-		{"gen", "mesh", "stasisvat", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "stasisvat", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "stasisvat", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "stasisvat", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "stasisvat", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "stasisvat", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "stasisvat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stasisvat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stasisvat", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "stasisvat", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "stasisvat", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "stasisvat", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

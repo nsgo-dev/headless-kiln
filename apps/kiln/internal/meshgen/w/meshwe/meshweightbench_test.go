@@ -40,7 +40,7 @@ func TestMeshWeightBenchAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshweightbench %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh weightbench %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwgbnResult

@@ -82,7 +82,7 @@ func ParseTexWaveType(raw string) (TexWaveType, error) {
 	case TexWaveBands, TexWaveRings:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texwave type %q (want %s)", raw, strings.Join(ListTexWaveTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex wave type %q (want %s)", raw, strings.Join(ListTexWaveTypes(), ", "))
 	}
 }
 
@@ -102,7 +102,7 @@ func ParseTexWaveDirection(raw string) (TexWaveDirection, error) {
 	case TexWaveDirX, TexWaveDirY, TexWaveDirDiagonal:
 		return d, nil
 	default:
-		return "", fmt.Errorf("unknown texwave direction %q (want %s)", raw, strings.Join(ListTexWaveDirections(), ", "))
+		return "", fmt.Errorf("unknown gen tex wave direction %q (want %s)", raw, strings.Join(ListTexWaveDirections(), ", "))
 	}
 }
 
@@ -122,7 +122,7 @@ func ParseTexWaveProfile(raw string) (TexWaveProfile, error) {
 	case TexWaveProfileSin, TexWaveProfileSaw, TexWaveProfileTriangle:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texwave profile %q (want %s)", raw, strings.Join(ListTexWaveProfiles(), ", "))
+		return "", fmt.Errorf("unknown gen tex wave profile %q (want %s)", raw, strings.Join(ListTexWaveProfiles(), ", "))
 	}
 }
 

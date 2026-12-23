@@ -103,11 +103,11 @@ func molprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesholivepress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh olivepress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesholivepress needs -o <output.glb>")
+			return clikit.Usagef("gen mesh olivepress needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1190,22 +1190,22 @@ func molprBuildScene(opts molprOptions) (*scenemodel.Built, molprReport, error) 
 		style = molprDefaultStyle
 	}
 	if !molprValidStyle(style) {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: unsupported style %q", opts.Style)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: unsupported style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < molprMinDim || opts.Width > molprMaxDim {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: width must be in [0.5, 20.0], got %v", opts.Width)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: width must be in [0.5, 20.0], got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < molprMinDim || opts.Depth > molprMaxDim {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: depth must be in [0.5, 20.0], got %v", opts.Depth)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: depth must be in [0.5, 20.0], got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < molprMinDim || opts.Height > molprMaxDim {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: height must be in [0.5, 20.0], got %v", opts.Height)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: height must be in [0.5, 20.0], got %v", opts.Height)
 	}
 	if math.IsNaN(opts.Press) || math.IsInf(opts.Press, 0) || opts.Press < molprMinPress || opts.Press > molprMaxPress {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: press must be in [0.0, 1.0], got %v", opts.Press)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: press must be in [0.0, 1.0], got %v", opts.Press)
 	}
 	if opts.Jars < molprMinJars || opts.Jars > molprMaxJars {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: jars must be in [0, 8], got %d", opts.Jars)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: jars must be in [0, 8], got %d", opts.Jars)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -1287,7 +1287,7 @@ func molprBuildScene(opts molprOptions) (*scenemodel.Built, molprReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("olivepress")
 	if err := root.AddChild(node); err != nil {
-		return nil, molprReport{}, fmt.Errorf("mesholivepress: build scene graph: %w", err)
+		return nil, molprReport{}, fmt.Errorf("gen mesh olivepress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1356,7 +1356,7 @@ func molprBuildScene(opts molprOptions) (*scenemodel.Built, molprReport, error) 
 
 func molprWriteGLB(outPath string, opts molprOptions) (molprReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return molprReport{}, errors.New("mesholivepress: output path is required")
+		return molprReport{}, errors.New("gen mesh olivepress: output path is required")
 	}
 
 	built, rep, err := molprBuildScene(opts)
@@ -1366,14 +1366,14 @@ func molprWriteGLB(outPath string, opts molprOptions) (molprReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return molprReport{}, fmt.Errorf("mesholivepress: export glb: %w", err)
+		return molprReport{}, fmt.Errorf("gen mesh olivepress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return molprReport{}, fmt.Errorf("mesholivepress: mkdir: %w", err)
+		return molprReport{}, fmt.Errorf("gen mesh olivepress: mkdir: %w", err)
 	}
 	if err := molprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return molprReport{}, fmt.Errorf("mesholivepress: write %s: %w", outPath, err)
+		return molprReport{}, fmt.Errorf("gen mesh olivepress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

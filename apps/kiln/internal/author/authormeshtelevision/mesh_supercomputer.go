@@ -118,26 +118,26 @@ func mspcNormalizeOptions(opts MeshSupercomputerOptions) (mspcNormalizedOpts, er
 	switch preset {
 	case "cray", "quantum", "exascale", "aicore", "nasa":
 	default:
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: unsupported preset %q (want cray, quantum, exascale, aicore, or nasa)", opts.Preset)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: unsupported preset %q (want cray, quantum, exascale, aicore, or nasa)", opts.Preset)
 	}
 
 	if !mspcIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: radius must be finite and > 0, got %v", opts.Radius)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mspcIsFinite(opts.Height) || opts.Height <= 0 {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: height must be finite and > 0, got %v", opts.Height)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Columns < mspcMinColumns || opts.Columns > mspcMaxColumns {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: columns must be in [%d, %d], got %d", mspcMinColumns, mspcMaxColumns, opts.Columns)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: columns must be in [%d, %d], got %d", mspcMinColumns, mspcMaxColumns, opts.Columns)
 	}
 	if opts.Stages < mspcMinStages || opts.Stages > mspcMaxStages {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: stages must be in [%d, %d], got %d", mspcMinStages, mspcMaxStages, opts.Stages)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: stages must be in [%d, %d], got %d", mspcMinStages, mspcMaxStages, opts.Stages)
 	}
 	if opts.Cables < mspcMinCables || opts.Cables > mspcMaxCables {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: cables must be in [%d, %d], got %d", mspcMinCables, mspcMaxCables, opts.Cables)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: cables must be in [%d, %d], got %d", mspcMinCables, mspcMaxCables, opts.Cables)
 	}
 	if opts.Segments < mspcMinSegments || opts.Segments > mspcMaxSegments {
-		return mspcNormalizedOpts{}, fmt.Errorf("meshsupercomputer: segments must be in [%d, %d], got %d", mspcMinSegments, mspcMaxSegments, opts.Segments)
+		return mspcNormalizedOpts{}, fmt.Errorf("gen mesh supercomputer: segments must be in [%d, %d], got %d", mspcMinSegments, mspcMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -147,7 +147,7 @@ func mspcNormalizeOptions(opts MeshSupercomputerOptions) (mspcNormalizedOpts, er
 		}
 		c, err := mspcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsupercomputer: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh supercomputer: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -364,7 +364,7 @@ func BuildMeshSupercomputer(opts MeshSupercomputerOptions) (*scenemodel.Built, M
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("supercomputer")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSupercomputerReport{}, fmt.Errorf("meshsupercomputer: build scene graph: %w", err)
+		return nil, MeshSupercomputerReport{}, fmt.Errorf("gen mesh supercomputer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -433,7 +433,7 @@ func BuildMeshSupercomputer(opts MeshSupercomputerOptions) (*scenemodel.Built, M
 // WriteMeshSupercomputerGLB generates a procedural supercomputer centerpiece and writes it atomically to outPath.
 func WriteMeshSupercomputerGLB(outPath string, opts MeshSupercomputerOptions) (MeshSupercomputerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSupercomputerReport{}, errors.New("meshsupercomputer: output path is required")
+		return MeshSupercomputerReport{}, errors.New("gen mesh supercomputer: output path is required")
 	}
 
 	built, rep, err := BuildMeshSupercomputer(opts)
@@ -443,14 +443,14 @@ func WriteMeshSupercomputerGLB(outPath string, opts MeshSupercomputerOptions) (M
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSupercomputerReport{}, fmt.Errorf("meshsupercomputer: export glb: %w", err)
+		return MeshSupercomputerReport{}, fmt.Errorf("gen mesh supercomputer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSupercomputerReport{}, fmt.Errorf("meshsupercomputer: mkdir: %w", err)
+		return MeshSupercomputerReport{}, fmt.Errorf("gen mesh supercomputer: mkdir: %w", err)
 	}
 	if err := mspcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSupercomputerReport{}, fmt.Errorf("meshsupercomputer: write %s: %w", outPath, err)
+		return MeshSupercomputerReport{}, fmt.Errorf("gen mesh supercomputer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

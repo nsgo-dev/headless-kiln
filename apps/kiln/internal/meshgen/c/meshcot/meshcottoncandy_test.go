@@ -36,7 +36,7 @@ func TestMeshCottonCandyAllStyles(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcottoncandy %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh cottoncandy %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mccdResult

@@ -115,23 +115,23 @@ func mgymNormalizeOptions(opts MeshGymOptions) (mgymNormalizedOpts, error) {
 	switch preset {
 	case "powerrack", "cable", "dumbbells", "calisthenics", "cardio":
 	default:
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: unsupported preset %q (want powerrack, cable, dumbbells, calisthenics, or cardio)", opts.Preset)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: unsupported preset %q (want powerrack, cable, dumbbells, calisthenics, or cardio)", opts.Preset)
 	}
 
 	if !mgymIsFinite(opts.Width) || opts.Width <= 0 {
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: width must be finite and > 0, got %v", opts.Width)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mgymIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: depth must be finite and > 0, got %v", opts.Depth)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mgymIsFinite(opts.Height) || opts.Height <= 0 {
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: height must be finite and > 0, got %v", opts.Height)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Plates < mgymMinPlates || opts.Plates > mgymMaxPlates {
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: plates must be in [%d, %d], got %d", mgymMinPlates, mgymMaxPlates, opts.Plates)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: plates must be in [%d, %d], got %d", mgymMinPlates, mgymMaxPlates, opts.Plates)
 	}
 	if opts.Segments < mgymMinSegments || opts.Segments > mgymMaxSegments {
-		return mgymNormalizedOpts{}, fmt.Errorf("meshgym: segments must be in [%d, %d], got %d", mgymMinSegments, mgymMaxSegments, opts.Segments)
+		return mgymNormalizedOpts{}, fmt.Errorf("gen mesh gym: segments must be in [%d, %d], got %d", mgymMinSegments, mgymMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -141,7 +141,7 @@ func mgymNormalizeOptions(opts MeshGymOptions) (mgymNormalizedOpts, error) {
 		}
 		c, err := mgymParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshgym: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh gym: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -355,7 +355,7 @@ func BuildMeshGym(opts MeshGymOptions) (*scenemodel.Built, MeshGymReport, error)
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gym")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGymReport{}, fmt.Errorf("meshgym: build scene graph: %w", err)
+		return nil, MeshGymReport{}, fmt.Errorf("gen mesh gym: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -425,7 +425,7 @@ func BuildMeshGym(opts MeshGymOptions) (*scenemodel.Built, MeshGymReport, error)
 // WriteMeshGymGLB generates a procedural gym/fitness equipment prop and writes it atomically to outPath.
 func WriteMeshGymGLB(outPath string, opts MeshGymOptions) (MeshGymReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGymReport{}, errors.New("meshgym: output path is required")
+		return MeshGymReport{}, errors.New("gen mesh gym: output path is required")
 	}
 
 	built, rep, err := BuildMeshGym(opts)
@@ -435,14 +435,14 @@ func WriteMeshGymGLB(outPath string, opts MeshGymOptions) (MeshGymReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGymReport{}, fmt.Errorf("meshgym: export glb: %w", err)
+		return MeshGymReport{}, fmt.Errorf("gen mesh gym: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGymReport{}, fmt.Errorf("meshgym: mkdir: %w", err)
+		return MeshGymReport{}, fmt.Errorf("gen mesh gym: mkdir: %w", err)
 	}
 	if err := mgymWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGymReport{}, fmt.Errorf("meshgym: write %s: %w", outPath, err)
+		return MeshGymReport{}, fmt.Errorf("gen mesh gym: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

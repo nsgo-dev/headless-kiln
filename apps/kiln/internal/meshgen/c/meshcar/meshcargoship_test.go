@@ -209,7 +209,7 @@ func TestMeshCargoShipCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outContainer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcargoship container exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cargoship container exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrgsResult
@@ -248,7 +248,7 @@ func TestMeshCargoShipCLIOperations(t *testing.T) {
 			"-load", "0.65",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshcargoship %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh cargoship %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())

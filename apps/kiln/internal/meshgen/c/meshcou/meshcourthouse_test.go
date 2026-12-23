@@ -36,7 +36,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcourthouse classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh courthouse classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchseResult
@@ -76,7 +76,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 		"-height", "7.5",
 		"-o", outCourtroom,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcourthouse courtroom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh courthouse courtroom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCourtroom) || !strings.Contains(stdout.String(), "preset=courtroom") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

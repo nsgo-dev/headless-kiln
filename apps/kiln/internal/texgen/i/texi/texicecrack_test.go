@@ -20,7 +20,7 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "icecrack",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "glacier",
 		"-size", "64",
 		"-repeat", "3",
@@ -28,7 +28,7 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texicecrack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex icecrack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc ticrkResult
@@ -95,13 +95,13 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "icecrack",
-		"-out", lakeDir,
+		"-o", lakeDir,
 		"-style", "lake",
 		"-size", "48",
 		"-repeat", "4",
 		"-seed", "9",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texicecrack text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex icecrack text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), lakeDir) ||
 		!strings.Contains(stdout.String(), "style=lake") ||
@@ -171,7 +171,7 @@ func TestTexIceCrackDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "icecrack",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "frosted",
 			"-size", "64",
 			"-repeat", "3",
@@ -285,16 +285,16 @@ func TestTexIceCrackCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "icecrack"},
-		{"gen", "tex", "icecrack", "extra-arg", "-out", outDir},
-		{"gen", "tex", "icecrack", "-style", "magma", "-out", outDir},
-		{"gen", "tex", "icecrack", "-size", "8", "-out", outDir},
-		{"gen", "tex", "icecrack", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "icecrack", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "icecrack", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "icecrack", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "icecrack", "-wear", "1.2", "-out", outDir},
-		{"gen", "tex", "icecrack", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "icecrack", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "icecrack", "extra-arg", "-o", outDir},
+		{"gen", "tex", "icecrack", "-style", "magma", "-o", outDir},
+		{"gen", "tex", "icecrack", "-size", "8", "-o", outDir},
+		{"gen", "tex", "icecrack", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "icecrack", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "icecrack", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "icecrack", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "icecrack", "-wear", "1.2", "-o", outDir},
+		{"gen", "tex", "icecrack", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "icecrack", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {
@@ -306,7 +306,7 @@ func TestTexIceCrackCLIValidation(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "icecrack", "-style", "invalid", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "icecrack", "-style", "invalid", "-o", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style: got exit %d, want ExitUsage", code)
 	}
 	var failDoc clikit.Result

@@ -31,7 +31,7 @@ func TestMeshChestCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchest exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chest exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchsResult
@@ -72,7 +72,7 @@ func TestMeshChestCLIOperations(t *testing.T) {
 		"-hollow=false",
 		"-o", outLocker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchest footlocker exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chest footlocker exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLocker) ||
 		!strings.Contains(stdout.String(), "style=footlocker") ||

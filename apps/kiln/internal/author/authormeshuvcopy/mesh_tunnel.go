@@ -121,20 +121,20 @@ func mtnlNormalizeOptions(opts MeshTunnelOptions) (mtnlNormalizedOpts, error) {
 	switch style {
 	case "mine", "sewer", "metro", "highway", "scifi":
 	default:
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: style must be mine, sewer, metro, highway, or scifi, got %q", opts.Style)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: style must be mine, sewer, metro, highway, or scifi, got %q", opts.Style)
 	}
 
 	if !mtnlIsFinite(opts.Length) || opts.Length < mtnlMinLength || opts.Length > mtnlMaxLength {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: length must be finite and in [%v, %v], got %v", mtnlMinLength, mtnlMaxLength, opts.Length)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: length must be finite and in [%v, %v], got %v", mtnlMinLength, mtnlMaxLength, opts.Length)
 	}
 	if !mtnlIsFinite(opts.Width) || opts.Width < mtnlMinWidth || opts.Width > mtnlMaxWidth {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: width must be finite and in [%v, %v], got %v", mtnlMinWidth, mtnlMaxWidth, opts.Width)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: width must be finite and in [%v, %v], got %v", mtnlMinWidth, mtnlMaxWidth, opts.Width)
 	}
 	if !mtnlIsFinite(opts.Height) || opts.Height < mtnlMinHeight || opts.Height > mtnlMaxHeight {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: height must be finite and in [%v, %v], got %v", mtnlMinHeight, mtnlMaxHeight, opts.Height)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: height must be finite and in [%v, %v], got %v", mtnlMinHeight, mtnlMaxHeight, opts.Height)
 	}
 	if opts.Ribs < mtnlMinRibs || opts.Ribs > mtnlMaxRibs {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: ribs must be in [%d, %d], got %d", mtnlMinRibs, mtnlMaxRibs, opts.Ribs)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: ribs must be in [%d, %d], got %d", mtnlMinRibs, mtnlMaxRibs, opts.Ribs)
 	}
 
 	defWall, defRib, defGlow := mtnlStyleDefaultColors(style)
@@ -153,15 +153,15 @@ func mtnlNormalizeOptions(opts MeshTunnelOptions) (mtnlNormalizedOpts, error) {
 
 	wallCol, err := mtnlParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: wall-color: %w", err)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: wall-color: %w", err)
 	}
 	ribCol, err := mtnlParseHexRGBLinear(ribHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: rib-color: %w", err)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: rib-color: %w", err)
 	}
 	glowCol, err := mtnlParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("meshtunnel: glow-color: %w", err)
+		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: glow-color: %w", err)
 	}
 
 	return mtnlNormalizedOpts{
@@ -205,7 +205,7 @@ func BuildMeshTunnel(opts MeshTunnelOptions) (*scenemodel.Built, MeshTunnelRepor
 // WriteMeshTunnelGLB generates a procedural tunnel module and writes it atomically to outPath.
 func WriteMeshTunnelGLB(outPath string, opts MeshTunnelOptions) (MeshTunnelReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTunnelReport{}, errors.New("meshtunnel: output path is required")
+		return MeshTunnelReport{}, errors.New("gen mesh tunnel: output path is required")
 	}
 
 	built, rep, err := BuildMeshTunnel(opts)
@@ -215,14 +215,14 @@ func WriteMeshTunnelGLB(outPath string, opts MeshTunnelOptions) (MeshTunnelRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTunnelReport{}, fmt.Errorf("meshtunnel: export glb: %w", err)
+		return MeshTunnelReport{}, fmt.Errorf("gen mesh tunnel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTunnelReport{}, fmt.Errorf("meshtunnel: mkdir: %w", err)
+		return MeshTunnelReport{}, fmt.Errorf("gen mesh tunnel: mkdir: %w", err)
 	}
 	if err := mtnlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTunnelReport{}, fmt.Errorf("meshtunnel: write %s: %w", outPath, err)
+		return MeshTunnelReport{}, fmt.Errorf("gen mesh tunnel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -364,7 +364,7 @@ func (b *mtnlBuilder) Finalize(cfg mtnlNormalizedOpts) (*scenemodel.Built, MeshT
 		}
 	}
 	if !hasVerts {
-		return nil, MeshTunnelReport{}, errors.New("meshtunnel: generated empty geometry")
+		return nil, MeshTunnelReport{}, errors.New("gen mesh tunnel: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -427,7 +427,7 @@ func (b *mtnlBuilder) Finalize(cfg mtnlNormalizedOpts) (*scenemodel.Built, MeshT
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tunnel")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTunnelReport{}, fmt.Errorf("meshtunnel: build scene graph: %w", err)
+		return nil, MeshTunnelReport{}, fmt.Errorf("gen mesh tunnel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

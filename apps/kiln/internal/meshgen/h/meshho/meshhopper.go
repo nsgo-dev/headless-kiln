@@ -78,7 +78,7 @@ func mhprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhprDefaultPreset, "hopper `preset`: ore, forklift, grain, concrete, rail, or scifi")
 	fs.Float64Var(&scale, "scale", mhprDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&grate, "grate", mhprDefaultGrate, "include top steel grizzly screening grate")
@@ -90,11 +90,11 @@ func mhprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhopper takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hopper takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhopper needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hopper needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -167,10 +167,10 @@ func mhprNormalizeOptions(opts mhprOptions) (mhprOptions, error) {
 	switch opts.Preset {
 	case "ore", "forklift", "grain", "concrete", "rail", "scifi":
 	default:
-		return mhprOptions{}, fmt.Errorf("meshhopper: unsupported preset %q", opts.Preset)
+		return mhprOptions{}, fmt.Errorf("gen mesh hopper: unsupported preset %q", opts.Preset)
 	}
 	if !mhprIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mhprOptions{}, fmt.Errorf("meshhopper: scale must be finite and > 0, got %v", opts.Scale)
+		return mhprOptions{}, fmt.Errorf("gen mesh hopper: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	opts.Color = strings.ToLower(strings.TrimSpace(opts.Color))
 	if opts.Color == "" {
@@ -179,7 +179,7 @@ func mhprNormalizeOptions(opts mhprOptions) (mhprOptions, error) {
 	switch opts.Color {
 	case "yellow", "blue", "rusted", "galvanized", "scifi":
 	default:
-		return mhprOptions{}, fmt.Errorf("meshhopper: unsupported color %q", opts.Color)
+		return mhprOptions{}, fmt.Errorf("gen mesh hopper: unsupported color %q", opts.Color)
 	}
 	return opts, nil
 }
@@ -414,14 +414,14 @@ func mhprBuild(opts mhprOptions) (*scenemodel.Built, mhprReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mhprReport{}, fmt.Errorf("meshhopper: preset %q produced no geometry", cfg.Preset)
+		return nil, mhprReport{}, fmt.Errorf("gen mesh hopper: preset %q produced no geometry", cfg.Preset)
 	}
 
 	nodeName := "hopper_" + cfg.Preset
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mhprReport{}, fmt.Errorf("meshhopper: build scene graph: %w", err)
+		return nil, mhprReport{}, fmt.Errorf("gen mesh hopper: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -456,7 +456,7 @@ func mhprBuild(opts mhprOptions) (*scenemodel.Built, mhprReport, error) {
 
 func mhprWriteGLB(outPath string, opts mhprOptions) (mhprReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhprReport{}, errors.New("meshhopper: output path is required")
+		return mhprReport{}, errors.New("gen mesh hopper: output path is required")
 	}
 
 	built, rep, err := mhprBuild(opts)
@@ -466,14 +466,14 @@ func mhprWriteGLB(outPath string, opts mhprOptions) (mhprReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhprReport{}, fmt.Errorf("meshhopper: export glb: %w", err)
+		return mhprReport{}, fmt.Errorf("gen mesh hopper: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhprReport{}, fmt.Errorf("meshhopper: mkdir: %w", err)
+		return mhprReport{}, fmt.Errorf("gen mesh hopper: mkdir: %w", err)
 	}
 	if err := mhprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhprReport{}, fmt.Errorf("meshhopper: write %s: %w", outPath, err)
+		return mhprReport{}, fmt.Errorf("gen mesh hopper: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

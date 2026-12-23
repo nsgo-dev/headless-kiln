@@ -89,11 +89,11 @@ func mktsiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkitchenisland takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kitchenisland takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkitchenisland needs -o <output.glb>")
+			return clikit.Usagef("gen mesh kitchenisland needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1421,7 +1421,7 @@ func mktsiBuildScene(opts mktsiOptions) (*scenemodel.Built, mktsiResult, error) 
 	case "chef":
 		mktsiBuildChef(mp, opts, rng)
 	default:
-		return nil, mktsiResult{}, fmt.Errorf("meshkitchenisland: unsupported style %q", opts.Style)
+		return nil, mktsiResult{}, fmt.Errorf("gen mesh kitchenisland: unsupported style %q", opts.Style)
 	}
 
 	// Enforce exact grounding at y = 0 across all submeshes.
@@ -1488,7 +1488,7 @@ func mktsiBuildScene(opts mktsiOptions) (*scenemodel.Built, mktsiResult, error) 
 	objName := "kitchen_island_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mktsiResult{}, fmt.Errorf("meshkitchenisland: build scene graph: %w", err)
+		return nil, mktsiResult{}, fmt.Errorf("gen mesh kitchenisland: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1579,7 +1579,7 @@ func mktsiWriteFileAtomic(path string, data []byte) error {
 
 func mktsiWriteGLB(outPath string, opts mktsiOptions) (mktsiResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mktsiResult{}, errors.New("meshkitchenisland: output path is required")
+		return mktsiResult{}, errors.New("gen mesh kitchenisland: output path is required")
 	}
 	built, rep, err := mktsiBuildScene(opts)
 	if err != nil {
@@ -1587,13 +1587,13 @@ func mktsiWriteGLB(outPath string, opts mktsiOptions) (mktsiResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mktsiResult{}, fmt.Errorf("meshkitchenisland: export glb: %w", err)
+		return mktsiResult{}, fmt.Errorf("gen mesh kitchenisland: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mktsiResult{}, fmt.Errorf("meshkitchenisland: mkdir: %w", err)
+		return mktsiResult{}, fmt.Errorf("gen mesh kitchenisland: mkdir: %w", err)
 	}
 	if err := mktsiWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mktsiResult{}, fmt.Errorf("meshkitchenisland: write %s: %w", outPath, err)
+		return mktsiResult{}, fmt.Errorf("gen mesh kitchenisland: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -184,9 +184,9 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 		"-suppressor=true",
 		"-seed", "99",
 		"-json",
-		"-out", outSniper,
+		"-o", outSniper,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrifle sniper exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh rifle sniper exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrflResult
@@ -220,9 +220,9 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 		"gen", "mesh", "rifle",
 		"-preset", "rack",
 		"-finish", "wood",
-		"-out", outRack,
+		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrifle rack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh rifle rack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRack) ||
 		!strings.Contains(stdout.String(), "preset=rack") ||
@@ -239,9 +239,9 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 			"gen", "mesh", "rifle",
 			"-preset", "scifi",
 			"-finish", fin,
-			"-out", outFin,
+			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshrifle finish=%s exit %d, stderr=%s", fin, code, stderr.String())
+			t.Fatalf("gen mesh rifle finish=%s exit %d, stderr=%s", fin, code, stderr.String())
 		}
 	}
 }
@@ -254,12 +254,12 @@ func TestMeshRifleCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"gen", "mesh", "rifle"}},
-		{"extra positional arg", []string{"gen", "mesh", "rifle", "-out", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "rifle", "-preset", "shotgun", "-out", out}},
-		{"bad finish", []string{"gen", "mesh", "rifle", "-finish", "neon", "-out", out}},
-		{"zero scale", []string{"gen", "mesh", "rifle", "-scale", "0", "-out", out}},
-		{"negative scale", []string{"gen", "mesh", "rifle", "-scale", "-1", "-out", out}},
+		{"missing -o", []string{"gen", "mesh", "rifle"}},
+		{"extra positional arg", []string{"gen", "mesh", "rifle", "-o", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "rifle", "-preset", "shotgun", "-o", out}},
+		{"bad finish", []string{"gen", "mesh", "rifle", "-finish", "neon", "-o", out}},
+		{"zero scale", []string{"gen", "mesh", "rifle", "-scale", "0", "-o", out}},
+		{"negative scale", []string{"gen", "mesh", "rifle", "-scale", "-1", "-o", out}},
 	}
 
 	for _, tc := range cases {

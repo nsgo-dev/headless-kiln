@@ -110,7 +110,7 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo, normal, roughness, ao, and height PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo, normal, roughness, ao, and height PNG maps (required)")
 	fs.StringVar(&styleStr, "style", string(tcrppDefaultStyle), "carpet weave and motif `style` (medallion, kilim, runner)")
 	fs.IntVar(&size, "size", tcrppDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrppMinSize, tcrppMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrppDefaultRepeat, fmt.Sprintf("pattern `repeat` count per tile (%d..%d)", tcrppMinRepeat, tcrppMaxRepeat))
@@ -121,11 +121,11 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcarpetpersian takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex carpetpersian takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcarpetpersian requires -out <directory>")
+			return clikit.Usagef("gen tex carpetpersian requires -o <directory>")
 		}
 
 		style, err := tcrppParseStyle(styleStr)

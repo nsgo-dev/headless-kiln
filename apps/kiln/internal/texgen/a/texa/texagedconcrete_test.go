@@ -26,7 +26,7 @@ func TestTexAgedConcreteAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "agedconcrete",
-				"-out", outPrefix,
+				"-o", outPrefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -152,7 +152,7 @@ func TestTexAgedConcreteDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "agedconcrete",
-			"-out", out,
+			"-o", out,
 			"-style", "formwork",
 			"-size", "64",
 			"-repeat", "4",
@@ -316,7 +316,7 @@ func TestTexAgedConcreteOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "agedconcrete",
-		"-out", dir,
+		"-o", dir,
 		"-style", "bunker",
 		"-size", "32",
 		"-repeat", "4",
@@ -345,15 +345,15 @@ func TestTexAgedConcreteCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "agedconcrete", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "agedconcrete", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "agedconcrete", "-out", out, "-style", "stucco", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "agedconcrete", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "agedconcrete", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "agedconcrete", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"gen", "tex", "agedconcrete", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"gen", "tex", "agedconcrete", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
-		{"wear-negative", []string{"gen", "tex", "agedconcrete", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"gen", "tex", "agedconcrete", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "agedconcrete", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "agedconcrete", "-o", out, "-style", "stucco", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "agedconcrete", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "agedconcrete", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "agedconcrete", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "agedconcrete", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "agedconcrete", "-o", out, "-repeat", "16", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "agedconcrete", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "agedconcrete", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

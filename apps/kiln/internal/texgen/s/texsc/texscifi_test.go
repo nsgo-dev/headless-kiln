@@ -143,7 +143,7 @@ func TestTexSciFiCLIDirectoryAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "scifi",
-		"-out", outDir,
+		"-o", outDir,
 		"-preset", "bulkhead",
 		"-size", "64",
 		"-panels", "3",
@@ -212,7 +212,7 @@ func TestTexSciFiCLIPrefixAndNoEmissive(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "scifi",
-		"-out", outFile,
+		"-o", outFile,
 		"-preset", "deck",
 		"-size", "64",
 		"-panels", "4",
@@ -252,12 +252,12 @@ func TestTexSciFiCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "scifi"}},
-		{"unknown preset", []string{"gen", "tex", "scifi", "-out", tmp, "-preset", "wood"}},
-		{"size too small", []string{"gen", "tex", "scifi", "-out", tmp, "-size", "16"}},
-		{"panels zero", []string{"gen", "tex", "scifi", "-out", tmp, "-panels", "0"}},
-		{"bevel negative", []string{"gen", "tex", "scifi", "-out", tmp, "-bevel", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "scifi", "-out", tmp, "-wear", "1.5"}},
-		{"extra positional", []string{"gen", "tex", "scifi", "-out", tmp, "extra"}},
+		{"unknown preset", []string{"gen", "tex", "scifi", "-o", tmp, "-preset", "wood"}},
+		{"size too small", []string{"gen", "tex", "scifi", "-o", tmp, "-size", "16"}},
+		{"panels zero", []string{"gen", "tex", "scifi", "-o", tmp, "-panels", "0"}},
+		{"bevel negative", []string{"gen", "tex", "scifi", "-o", tmp, "-bevel", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "scifi", "-o", tmp, "-wear", "1.5"}},
+		{"extra positional", []string{"gen", "tex", "scifi", "-o", tmp, "extra"}},
 	}
 
 	for _, tc := range cases {

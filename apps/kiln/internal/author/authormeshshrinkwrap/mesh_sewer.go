@@ -166,26 +166,26 @@ func mswrNormalizeOptions(opts MeshSewerOptions) (mswrNormalizedOpts, error) {
 	switch preset {
 	case "victorian", "culvert", "junction", "industrial", "catacomb":
 	default:
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: unsupported preset %q (want victorian, culvert, junction, industrial, or catacomb)", opts.Preset)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: unsupported preset %q (want victorian, culvert, junction, industrial, or catacomb)", opts.Preset)
 	}
 
 	if !mswrIsFinite(opts.Length) || opts.Length < 1.5 {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: length must be finite and >= 1.5, got %v", opts.Length)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: length must be finite and >= 1.5, got %v", opts.Length)
 	}
 	if !mswrIsFinite(opts.Width) || opts.Width < 1.8 {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: width must be finite and >= 1.8, got %v", opts.Width)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: width must be finite and >= 1.8, got %v", opts.Width)
 	}
 	if !mswrIsFinite(opts.Height) || opts.Height < 1.8 {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: height must be finite and >= 1.8, got %v", opts.Height)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: height must be finite and >= 1.8, got %v", opts.Height)
 	}
 	if !mswrIsFinite(opts.ChannelWidth) || opts.ChannelWidth < 0 || opts.ChannelWidth >= opts.Width*0.85 {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: channel-width must be finite, >= 0, and < 0.85*width (%.2f), got %v", opts.Width*0.85, opts.ChannelWidth)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: channel-width must be finite, >= 0, and < 0.85*width (%.2f), got %v", opts.Width*0.85, opts.ChannelWidth)
 	}
 	if !mswrIsFinite(opts.WaterLevel) || opts.WaterLevel < 0 || opts.WaterLevel > 1 {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: water-level must be finite and in [0, 1], got %v", opts.WaterLevel)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: water-level must be finite and in [0, 1], got %v", opts.WaterLevel)
 	}
 	if opts.Segments < mswrMinSegments || opts.Segments > mswrMaxSegments {
-		return mswrNormalizedOpts{}, fmt.Errorf("meshsewer: segments must be in [%d, %d], got %d", mswrMinSegments, mswrMaxSegments, opts.Segments)
+		return mswrNormalizedOpts{}, fmt.Errorf("gen mesh sewer: segments must be in [%d, %d], got %d", mswrMinSegments, mswrMaxSegments, opts.Segments)
 	}
 
 	pal := mswrPresetPalette(preset)
@@ -197,7 +197,7 @@ func mswrNormalizeOptions(opts MeshSewerOptions) (mswrNormalizedOpts, error) {
 		}
 		c, err := mswrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsewer: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh sewer: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -406,7 +406,7 @@ func BuildMeshSewer(opts MeshSewerOptions) (*scenemodel.Built, MeshSewerReport, 
 	nodeName := "sewer_" + cfg.preset
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSewerReport{}, fmt.Errorf("meshsewer: build scene graph: %w", err)
+		return nil, MeshSewerReport{}, fmt.Errorf("gen mesh sewer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -477,7 +477,7 @@ func BuildMeshSewer(opts MeshSewerOptions) (*scenemodel.Built, MeshSewerReport, 
 // WriteMeshSewerGLB generates a procedural modular sewer GLB and writes it atomically to outPath.
 func WriteMeshSewerGLB(outPath string, opts MeshSewerOptions) (MeshSewerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSewerReport{}, errors.New("meshsewer: output path is required")
+		return MeshSewerReport{}, errors.New("gen mesh sewer: output path is required")
 	}
 
 	built, rep, err := BuildMeshSewer(opts)
@@ -487,14 +487,14 @@ func WriteMeshSewerGLB(outPath string, opts MeshSewerOptions) (MeshSewerReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSewerReport{}, fmt.Errorf("meshsewer: export glb: %w", err)
+		return MeshSewerReport{}, fmt.Errorf("gen mesh sewer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSewerReport{}, fmt.Errorf("meshsewer: mkdir: %w", err)
+		return MeshSewerReport{}, fmt.Errorf("gen mesh sewer: mkdir: %w", err)
 	}
 	if err := mswrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSewerReport{}, fmt.Errorf("meshsewer: write %s: %w", outPath, err)
+		return MeshSewerReport{}, fmt.Errorf("gen mesh sewer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

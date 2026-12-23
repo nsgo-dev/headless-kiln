@@ -36,10 +36,10 @@ func TestMeshBillboardPropAllStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbillboardprop %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh billboardprop %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mblbpResult
@@ -160,7 +160,7 @@ func TestMeshBillboardPropDeterminismAndVariations(t *testing.T) {
 			"-height", "10.0",
 			"-material", "painted",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("cyber determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -187,7 +187,7 @@ func TestMeshBillboardPropDeterminismAndVariations(t *testing.T) {
 		"gen", "mesh", "billboardprop",
 		"-style", "cyber",
 		"-lit=false",
-		"-out", outUnlit,
+		"-o", outUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -232,13 +232,13 @@ func TestMeshBillboardPropCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "billboardprop"},
-		{"gen", "mesh", "billboardprop", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-style", "neonbus", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-material", "wood", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-width", "101", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "billboardprop", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-style", "neonbus", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-width", "101", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "billboardprop", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

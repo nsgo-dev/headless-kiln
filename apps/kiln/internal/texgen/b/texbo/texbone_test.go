@@ -37,7 +37,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex bone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tbonResult
@@ -78,7 +78,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbone text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex bone text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=ossuary") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

@@ -21,7 +21,7 @@ func TestTexTravertineCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "travertine",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -119,7 +119,7 @@ func TestTexTravertineTintsAndFilePrefix(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "travertine",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "ashlar",
 			"-size", "48",
 			"-repeat", "2",
@@ -150,7 +150,7 @@ func TestTexTravertineTintsAndFilePrefix(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "travertine",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "versailles",
 		"-size", "48",
 		"-repeat", "1",
@@ -186,7 +186,7 @@ func TestTexTravertineDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "travertine",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "veincut",
 			"-size", "48",
 			"-repeat", "2",
@@ -286,16 +286,16 @@ func TestTexTravertineCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "travertine", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "travertine", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "travertine", "-out", outDir, "-style", "basalt", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "travertine", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"gen", "tex", "travertine", "-out", outDir, "-tint", "#12345Z", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "travertine", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "travertine", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "travertine", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "travertine", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "travertine", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "travertine", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "travertine", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "travertine", "-o", outDir, "-style", "basalt", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "travertine", "-o", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "travertine", "-o", outDir, "-tint", "#12345Z", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "travertine", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "travertine", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "travertine", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "travertine", "-o", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "travertine", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "travertine", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

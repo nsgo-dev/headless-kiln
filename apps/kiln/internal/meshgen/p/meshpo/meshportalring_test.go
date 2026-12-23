@@ -32,7 +32,7 @@ func TestMeshPortalRingAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshportalring %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh portalring %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mprgResult

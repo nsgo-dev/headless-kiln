@@ -214,7 +214,7 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFort,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportcullis fortress exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh portcullis fortress exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprcResult
@@ -245,7 +245,7 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "portcullis", "-style", "dungeon", "-open", "0", "-o", outDungeon}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportcullis dungeon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh portcullis dungeon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=dungeon") {
 		t.Fatalf("expected plain-text summary, got %q", stdout.String())

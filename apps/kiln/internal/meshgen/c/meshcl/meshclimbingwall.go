@@ -106,7 +106,7 @@ func mclwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mclwDefaultPreset, "climbing wall `preset`: bouldering, overhang, tower, speed, cave, or playground")
 	fs.Float64Var(&width, "width", 0, "wall `width` in meters (0 uses preset default)")
 	fs.Float64Var(&wallHeight, "wall-height", 0, "wall `height` in meters (0 uses preset default)")
@@ -120,11 +120,11 @@ func mclwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclimbingwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh climbingwall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclimbingwall needs -out <output.glb>")
+			return clikit.Usagef("gen mesh climbingwall needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -296,7 +296,7 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 	switch preset {
 	case "bouldering", "overhang", "tower", "speed", "cave", "playground":
 	default:
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: unsupported preset %q", opts.preset)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: unsupported preset %q", opts.preset)
 	}
 
 	defs := mclwDefaultsForPreset(preset)
@@ -306,7 +306,7 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 		width = defs.width
 	}
 	if !mclwIsFinite(width) || width <= 0 {
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: width must be finite and > 0, got %v", opts.width)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: width must be finite and > 0, got %v", opts.width)
 	}
 
 	wallHeight := opts.wallHeight
@@ -314,7 +314,7 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 		wallHeight = defs.wallHeight
 	}
 	if !mclwIsFinite(wallHeight) || wallHeight <= 0 {
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: wall-height must be finite and > 0, got %v", opts.wallHeight)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: wall-height must be finite and > 0, got %v", opts.wallHeight)
 	}
 
 	overhang := defs.overhang
@@ -322,14 +322,14 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 		overhang = opts.overhang
 	}
 	if !mclwIsFinite(overhang) || overhang < mclwMinOverhang || overhang > mclwMaxOverhang {
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: overhang must be in [0, 45], got %v", overhang)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: overhang must be in [0, 45], got %v", overhang)
 	}
 
 	if opts.holds < mclwMinHolds || opts.holds > mclwMaxHolds {
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: holds must be in [%d, %d], got %d", mclwMinHolds, mclwMaxHolds, opts.holds)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: holds must be in [%d, %d], got %d", mclwMinHolds, mclwMaxHolds, opts.holds)
 	}
 	if opts.volumes < mclwMinVolumes || opts.volumes > mclwMaxVolumes {
-		return mclwNormalizedOpts{}, fmt.Errorf("meshclimbingwall: volumes must be in [%d, %d], got %d", mclwMinVolumes, mclwMaxVolumes, opts.volumes)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: volumes must be in [%d, %d], got %d", mclwMinVolumes, mclwMaxVolumes, opts.volumes)
 	}
 
 	rope := defs.rope
@@ -502,7 +502,7 @@ func mclwBuildModel(opts mclwOptions) (*scenemodel.Built, mclwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("climbing_wall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mclwReport{}, fmt.Errorf("meshclimbingwall: build scene graph: %w", err)
+		return nil, mclwReport{}, fmt.Errorf("gen mesh climbingwall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -572,7 +572,7 @@ func mclwBuildModel(opts mclwOptions) (*scenemodel.Built, mclwReport, error) {
 
 func mclwWriteGLB(outPath string, opts mclwOptions) (mclwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclwReport{}, errors.New("meshclimbingwall: output path is required")
+		return mclwReport{}, errors.New("gen mesh climbingwall: output path is required")
 	}
 
 	built, rep, err := mclwBuildModel(opts)
@@ -582,14 +582,14 @@ func mclwWriteGLB(outPath string, opts mclwOptions) (mclwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclwReport{}, fmt.Errorf("meshclimbingwall: export glb: %w", err)
+		return mclwReport{}, fmt.Errorf("gen mesh climbingwall: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclwReport{}, fmt.Errorf("meshclimbingwall: mkdir: %w", err)
+		return mclwReport{}, fmt.Errorf("gen mesh climbingwall: mkdir: %w", err)
 	}
 	if err := mclwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclwReport{}, fmt.Errorf("meshclimbingwall: write %s: %w", outPath, err)
+		return mclwReport{}, fmt.Errorf("gen mesh climbingwall: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

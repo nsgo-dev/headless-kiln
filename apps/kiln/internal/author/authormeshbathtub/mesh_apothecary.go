@@ -130,29 +130,29 @@ func mapoNormalizeOptions(opts MeshApothecaryOptions) (mapoNormalizedOpts, error
 	switch preset {
 	case "medieval", "victorian", "witch", "herbalist", "alchemist":
 	default:
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: unsupported preset %q (want medieval, victorian, witch, herbalist, or alchemist)", opts.Preset)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: unsupported preset %q (want medieval, victorian, witch, herbalist, or alchemist)", opts.Preset)
 	}
 
 	if !mapoIsFinite(opts.Width) || opts.Width <= 0 {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: width must be finite and > 0, got %v", opts.Width)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mapoIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: depth must be finite and > 0, got %v", opts.Depth)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mapoIsFinite(opts.Height) || opts.Height <= 0 {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: height must be finite and > 0, got %v", opts.Height)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Stories < mapoMinStories || opts.Stories > mapoMaxStories {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: stories must be in [%d, %d], got %d", mapoMinStories, mapoMaxStories, opts.Stories)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: stories must be in [%d, %d], got %d", mapoMinStories, mapoMaxStories, opts.Stories)
 	}
 	if !mapoIsFinite(opts.RoofPitch) || opts.RoofPitch < mapoMinRoofPitch || opts.RoofPitch > mapoMaxRoofPitch {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: roof-pitch must be in [%.0f, %.0f], got %v", mapoMinRoofPitch, mapoMaxRoofPitch, opts.RoofPitch)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: roof-pitch must be in [%.0f, %.0f], got %v", mapoMinRoofPitch, mapoMaxRoofPitch, opts.RoofPitch)
 	}
 	if opts.Vials < mapoMinVials || opts.Vials > mapoMaxVials {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: vials must be in [%d, %d], got %d", mapoMinVials, mapoMaxVials, opts.Vials)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: vials must be in [%d, %d], got %d", mapoMinVials, mapoMaxVials, opts.Vials)
 	}
 	if opts.Segments < mapoMinSegments || opts.Segments > mapoMaxSegments {
-		return mapoNormalizedOpts{}, fmt.Errorf("meshapothecary: segments must be in [%d, %d], got %d", mapoMinSegments, mapoMaxSegments, opts.Segments)
+		return mapoNormalizedOpts{}, fmt.Errorf("gen mesh apothecary: segments must be in [%d, %d], got %d", mapoMinSegments, mapoMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -162,7 +162,7 @@ func mapoNormalizeOptions(opts MeshApothecaryOptions) (mapoNormalizedOpts, error
 		}
 		rgb, err := mapoParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshapothecary: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh apothecary: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -352,7 +352,7 @@ func BuildMeshApothecary(opts MeshApothecaryOptions) (*scenemodel.Built, MeshApo
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("apothecary")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshApothecaryReport{}, fmt.Errorf("meshapothecary: build scene graph: %w", err)
+		return nil, MeshApothecaryReport{}, fmt.Errorf("gen mesh apothecary: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -424,7 +424,7 @@ func BuildMeshApothecary(opts MeshApothecaryOptions) (*scenemodel.Built, MeshApo
 // WriteMeshApothecaryGLB generates a procedural apothecary shop building and writes it atomically to outPath.
 func WriteMeshApothecaryGLB(outPath string, opts MeshApothecaryOptions) (MeshApothecaryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshApothecaryReport{}, errors.New("meshapothecary: output path is required")
+		return MeshApothecaryReport{}, errors.New("gen mesh apothecary: output path is required")
 	}
 
 	built, rep, err := BuildMeshApothecary(opts)
@@ -434,14 +434,14 @@ func WriteMeshApothecaryGLB(outPath string, opts MeshApothecaryOptions) (MeshApo
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshApothecaryReport{}, fmt.Errorf("meshapothecary: export glb: %w", err)
+		return MeshApothecaryReport{}, fmt.Errorf("gen mesh apothecary: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshApothecaryReport{}, fmt.Errorf("meshapothecary: mkdir: %w", err)
+		return MeshApothecaryReport{}, fmt.Errorf("gen mesh apothecary: mkdir: %w", err)
 	}
 	if err := mapoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshApothecaryReport{}, fmt.Errorf("meshapothecary: write %s: %w", outPath, err)
+		return MeshApothecaryReport{}, fmt.Errorf("gen mesh apothecary: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

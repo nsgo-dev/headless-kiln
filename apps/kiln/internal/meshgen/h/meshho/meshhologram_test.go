@@ -33,7 +33,7 @@ func TestMeshHologramAllStyles(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshhologram %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hologram %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhlmHoloResult

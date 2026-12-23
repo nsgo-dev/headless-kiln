@@ -191,7 +191,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdiningtable medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh diningtable medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdnngResult
@@ -228,7 +228,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 		"-style", "victorian",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdiningtable victorian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh diningtable victorian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVictorian) || !strings.Contains(stdout.String(), "style=victorian") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -244,7 +244,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outTavern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdiningtable tavern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh diningtable tavern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTavern) || !strings.Contains(stdout.String(), "style=tavern") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

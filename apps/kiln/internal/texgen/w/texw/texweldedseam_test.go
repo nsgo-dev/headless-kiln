@@ -22,7 +22,7 @@ func TestTexWeldedSeamCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "weldedseam",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -108,7 +108,7 @@ func TestTexWeldedSeamTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "weldedseam",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "hull",
 		"-size", "32",
 		"-repeat", "2",
@@ -180,7 +180,7 @@ func TestTexWeldedSeamTintAndWearVariations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "weldedseam",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "hull",
 			"-size", "64",
 			"-repeat", "2",
@@ -257,16 +257,16 @@ func TestTexWeldedSeamValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "weldedseam"}},
-		{"positional arg", []string{"gen", "tex", "weldedseam", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "weldedseam", "-out", "foo", "-style", "brass"}},
-		{"bad tint short", []string{"gen", "tex", "weldedseam", "-out", "foo", "-tint", "#FFF"}},
-		{"bad tint hex", []string{"gen", "tex", "weldedseam", "-out", "foo", "-tint", "#GGGGGG"}},
-		{"size too small", []string{"gen", "tex", "weldedseam", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "weldedseam", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "weldedseam", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "weldedseam", "-out", "foo", "-repeat", "32"}},
-		{"wear negative", []string{"gen", "tex", "weldedseam", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "weldedseam", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "weldedseam", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "weldedseam", "-o", "foo", "-style", "brass"}},
+		{"bad tint short", []string{"gen", "tex", "weldedseam", "-o", "foo", "-tint", "#FFF"}},
+		{"bad tint hex", []string{"gen", "tex", "weldedseam", "-o", "foo", "-tint", "#GGGGGG"}},
+		{"size too small", []string{"gen", "tex", "weldedseam", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "weldedseam", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "weldedseam", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "weldedseam", "-o", "foo", "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "weldedseam", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "weldedseam", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

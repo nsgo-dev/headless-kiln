@@ -40,7 +40,7 @@ func TestTexChainmailCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texchainmail exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex chainmail exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tchmResult
@@ -100,7 +100,7 @@ func TestTexChainmailCLIOperations(t *testing.T) {
 		"-mode", "height",
 		"-o", scaleOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texchainmail scale height exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex chainmail scale height exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), scaleOut) || !strings.Contains(stdout.String(), "pattern=scale") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

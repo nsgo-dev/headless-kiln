@@ -197,9 +197,9 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 		"-color", "green",
 		"-seed", "9",
 		"-json",
-		"-out", outFloor,
+		"-o", outFloor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrillpress floor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh drillpress floor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdlpResult
@@ -233,9 +233,9 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 		"-preset", "scifi",
 		"-vise=false",
 		"-guard=false",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdrillpress scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh drillpress scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) ||
 		!strings.Contains(stdout.String(), "preset=scifi") ||
@@ -253,12 +253,12 @@ func TestMeshDrillPressCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"gen", "mesh", "drillpress"}},
-		{"extra positional arg", []string{"gen", "mesh", "drillpress", "-out", out, "extra"}},
-		{"invalid preset", []string{"gen", "mesh", "drillpress", "-preset", "laser", "-out", out}},
-		{"scale zero", []string{"gen", "mesh", "drillpress", "-scale", "0", "-out", out}},
-		{"scale too large", []string{"gen", "mesh", "drillpress", "-scale", "15", "-out", out}},
-		{"invalid color", []string{"gen", "mesh", "drillpress", "-color", "purple", "-out", out}},
+		{"missing -o", []string{"gen", "mesh", "drillpress"}},
+		{"extra positional arg", []string{"gen", "mesh", "drillpress", "-o", out, "extra"}},
+		{"invalid preset", []string{"gen", "mesh", "drillpress", "-preset", "laser", "-o", out}},
+		{"scale zero", []string{"gen", "mesh", "drillpress", "-scale", "0", "-o", out}},
+		{"scale too large", []string{"gen", "mesh", "drillpress", "-scale", "15", "-o", out}},
+		{"invalid color", []string{"gen", "mesh", "drillpress", "-color", "purple", "-o", out}},
 	}
 
 	for _, tc := range cases {

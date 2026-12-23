@@ -122,19 +122,19 @@ func mcntCleanZero(v float64) float64 {
 func mcntParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshcontainer: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh container: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshcontainer: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh container: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshcontainer: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh container: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshcontainer: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh container: invalid %s %q: %w", label, raw, err)
 	}
 	lin := authormeshbook.SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -168,19 +168,19 @@ func mcntResolveOptions(opts MeshContainerOptions) (mcntResolvedOpts, error) {
 	switch style {
 	case "iso20", "iso40", "open", "tank", "scifi":
 	default:
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: unknown style %q (want iso20, iso40, open, tank, or scifi)", opts.Style)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: unknown style %q (want iso20, iso40, open, tank, or scifi)", opts.Style)
 	}
 
 	defL, defW, defH := mcntStyleDefaults(style)
 
 	if !mcntIsFinite(opts.Length) || opts.Length < 0 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: length must be finite and >= 0, got %v", opts.Length)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if !mcntIsFinite(opts.Width) || opts.Width < 0 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: width must be finite and >= 0, got %v", opts.Width)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mcntIsFinite(opts.Height) || opts.Height < 0 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: height must be finite and >= 0, got %v", opts.Height)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	length := opts.Length
@@ -197,17 +197,17 @@ func mcntResolveOptions(opts MeshContainerOptions) (mcntResolvedOpts, error) {
 	}
 
 	if length < 1.0 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: length must be >= 1.0m, got %v", length)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: length must be >= 1.0m, got %v", length)
 	}
 	if width < 0.8 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: width must be >= 0.8m, got %v", width)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: width must be >= 0.8m, got %v", width)
 	}
 	if height < 0.8 {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: height must be >= 0.8m, got %v", height)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: height must be >= 0.8m, got %v", height)
 	}
 
 	if !mcntIsFinite(opts.DoorAngle) || opts.DoorAngle < 0 || opts.DoorAngle > mcntMaxDoorAngle {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: door-angle must be in [0, %.0f], got %v", mcntMaxDoorAngle, opts.DoorAngle)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: door-angle must be in [0, %.0f], got %v", mcntMaxDoorAngle, opts.DoorAngle)
 	}
 	doorAngle := opts.DoorAngle
 	if !opts.DoorAngleSet && doorAngle == 0 && style == "open" {
@@ -219,7 +219,7 @@ func mcntResolveOptions(opts MeshContainerOptions) (mcntResolvedOpts, error) {
 		ribs = mcntDefaultRibs
 	}
 	if ribs < mcntMinRibs || ribs > mcntMaxRibs {
-		return mcntResolvedOpts{}, fmt.Errorf("meshcontainer: ribs must be between %d and %d, got %d", mcntMinRibs, mcntMaxRibs, ribs)
+		return mcntResolvedOpts{}, fmt.Errorf("gen mesh container: ribs must be between %d and %d, got %d", mcntMinRibs, mcntMaxRibs, ribs)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -1398,7 +1398,7 @@ func BuildMeshContainer(opts MeshContainerOptions) (*scenemodel.Built, MeshConta
 func WriteMeshContainerGLB(outPath string, opts MeshContainerOptions) (MeshContainerReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshContainerReport{}, fmt.Errorf("meshcontainer: output path is required")
+		return MeshContainerReport{}, fmt.Errorf("gen mesh container: output path is required")
 	}
 	built, report, err := BuildMeshContainer(opts)
 	if err != nil {
@@ -1406,7 +1406,7 @@ func WriteMeshContainerGLB(outPath string, opts MeshContainerOptions) (MeshConta
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshContainerReport{}, fmt.Errorf("meshcontainer: export glb: %w", err)
+		return MeshContainerReport{}, fmt.Errorf("gen mesh container: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshContainerReport{}, err

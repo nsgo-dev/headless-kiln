@@ -99,11 +99,11 @@ func mdnngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdiningtable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh diningtable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdiningtable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh diningtable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1216,7 +1216,7 @@ func mdnngBuild(opts mdnngOptions) (*scenemodel.Built, mdnngReport, error) {
 	case "tavern":
 		mdnngBuildTavern(&b, opts, rng)
 	default:
-		return nil, mdnngReport{}, fmt.Errorf("meshdiningtable: unknown style %q", opts.Style)
+		return nil, mdnngReport{}, fmt.Errorf("gen mesh diningtable: unknown style %q", opts.Style)
 	}
 
 	// Measure raw bounds, center horizontally on X/Z, and ground minY = 0.
@@ -1295,7 +1295,7 @@ func mdnngBuild(opts mdnngOptions) (*scenemodel.Built, mdnngReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdnngReport{}, fmt.Errorf("meshdiningtable: build scene graph: %w", err)
+		return nil, mdnngReport{}, fmt.Errorf("gen mesh diningtable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1371,15 +1371,15 @@ func mdnngWriteGLB(outPath string, opts mdnngOptions) (mdnngReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdnngReport{}, fmt.Errorf("meshdiningtable: export glb: %w", err)
+		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mdnngReport{}, fmt.Errorf("meshdiningtable: mkdir: %w", err)
+		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: mkdir: %w", err)
 	}
 	if err := mdnngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdnngReport{}, fmt.Errorf("meshdiningtable: write %s: %w", outPath, err)
+		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

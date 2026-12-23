@@ -28,7 +28,7 @@ func TestMeshStreetcarAllPresets(t *testing.T) {
 				"-lit",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s: exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -111,7 +111,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 		"-color", "green",
 		"-scale", "1.5",
 		"-json",
-		"-out", outBare,
+		"-o", outBare,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("bare euro exit %d, stderr=%s", code, stderr.String())
 	}
@@ -137,7 +137,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 			"gen", "mesh", "streetcar",
 			"-preset", "vintage",
 			"-color", c,
-			"-out", outColor,
+			"-o", outColor,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s exit %d, stderr=%s", c, code, stderr.String())
 		}
@@ -201,12 +201,12 @@ func TestMeshStreetcarUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "streetcar"},
-		{"gen", "mesh", "streetcar", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "streetcar", "-out", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "streetcar", "-preset", "monorail", "-out", outPath},
-		{"gen", "mesh", "streetcar", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "streetcar", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "streetcar", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "streetcar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "streetcar", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "streetcar", "-preset", "monorail", "-o", outPath},
+		{"gen", "mesh", "streetcar", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "streetcar", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "streetcar", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

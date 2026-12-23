@@ -37,7 +37,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPyramid,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmuseum pyramid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh museum pyramid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmsmResult
@@ -78,7 +78,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 		"-pedestals", "6",
 		"-o", outGallery,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmuseum gallery exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh museum gallery exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGallery) || !strings.Contains(stdout.String(), "preset=gallery") || !strings.Contains(stdout.String(), "pedestals=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

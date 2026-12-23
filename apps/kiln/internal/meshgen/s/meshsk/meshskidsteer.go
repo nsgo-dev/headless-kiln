@@ -90,11 +90,11 @@ func mskdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshskidsteer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh skidsteer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshskidsteer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh skidsteer needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1429,7 +1429,7 @@ func mskdsBuildScene(opts mskdsOptions) (*scenemodel.Built, mskdsReport, error) 
 		mount := mskdsBuildLiftArmsAndCoupler(mats, opts)
 		mskdsBuildBreakerAttachment(mats, mount)
 	default:
-		return nil, mskdsReport{}, fmt.Errorf("meshskidsteer: unsupported style %q", opts.Style)
+		return nil, mskdsReport{}, fmt.Errorf("gen mesh skidsteer: unsupported style %q", opts.Style)
 	}
 
 	mskdsScaleAndGround(mats, opts)
@@ -1558,7 +1558,7 @@ func mskdsBuildScene(opts mskdsOptions) (*scenemodel.Built, mskdsReport, error) 
 	nodeName := "skidsteer_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mskdsReport{}, fmt.Errorf("meshskidsteer: build scene graph: %w", err)
+		return nil, mskdsReport{}, fmt.Errorf("gen mesh skidsteer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1632,13 +1632,13 @@ func mskdsWriteGLB(outPath string, opts mskdsOptions) (mskdsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mskdsReport{}, fmt.Errorf("meshskidsteer: export glb: %w", err)
+		return mskdsReport{}, fmt.Errorf("gen mesh skidsteer: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mskdsReport{}, fmt.Errorf("meshskidsteer: mkdir: %w", err)
+		return mskdsReport{}, fmt.Errorf("gen mesh skidsteer: mkdir: %w", err)
 	}
 	if err := mskdsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mskdsReport{}, fmt.Errorf("meshskidsteer: write %s: %w", outPath, err)
+		return mskdsReport{}, fmt.Errorf("gen mesh skidsteer: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -85,7 +85,7 @@ func mfltkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mfltkDefaultStyle, "fuel tanker `style`: highway, airfield, or cryo")
 	fs.Float64Var(&length, "length", 0, "overall tanker `length` in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall tanker `width` in meters (0 uses style default)")
@@ -97,11 +97,11 @@ func mfltkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfueltanker takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fueltanker takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfueltanker needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fueltanker needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -587,7 +587,7 @@ func mfltkBuild(opts mfltkOptions) (*scenemodel.Built, mfltkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fueltanker")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfltkReport{}, fmt.Errorf("meshfueltanker: build scene graph: %w", err)
+		return nil, mfltkReport{}, fmt.Errorf("gen mesh fueltanker: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -661,13 +661,13 @@ func mfltkWriteGLB(outPath string, opts mfltkOptions) (mfltkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfltkReport{}, fmt.Errorf("meshfueltanker: export glb: %w", err)
+		return mfltkReport{}, fmt.Errorf("gen mesh fueltanker: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfltkReport{}, fmt.Errorf("meshfueltanker: mkdir: %w", err)
+		return mfltkReport{}, fmt.Errorf("gen mesh fueltanker: mkdir: %w", err)
 	}
 	if err := mfltkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfltkReport{}, fmt.Errorf("meshfueltanker: write %s: %w", outPath, err)
+		return mfltkReport{}, fmt.Errorf("gen mesh fueltanker: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

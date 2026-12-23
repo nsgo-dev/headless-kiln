@@ -12,7 +12,7 @@ import (
 func TestTexWaveParseAndList(t *testing.T) {
 	types := ListTexWaveTypes()
 	if len(types) != 2 {
-		t.Fatalf("expected 2 texwave types, got %d (%v)", len(types), types)
+		t.Fatalf("expected 2 gen tex wave types, got %d (%v)", len(types), types)
 	}
 	for _, name := range types {
 		got, err := ParseTexWaveType("  " + name + " ")
@@ -26,7 +26,7 @@ func TestTexWaveParseAndList(t *testing.T) {
 
 	dirs := ListTexWaveDirections()
 	if len(dirs) != 3 {
-		t.Fatalf("expected 3 texwave directions, got %d (%v)", len(dirs), dirs)
+		t.Fatalf("expected 3 gen tex wave directions, got %d (%v)", len(dirs), dirs)
 	}
 	for _, name := range dirs {
 		got, err := ParseTexWaveDirection(" " + name + " ")
@@ -40,7 +40,7 @@ func TestTexWaveParseAndList(t *testing.T) {
 
 	profiles := ListTexWaveProfiles()
 	if len(profiles) != 3 {
-		t.Fatalf("expected 3 texwave profiles, got %d (%v)", len(profiles), profiles)
+		t.Fatalf("expected 3 gen tex wave profiles, got %d (%v)", len(profiles), profiles)
 	}
 	for _, name := range profiles {
 		got, err := ParseTexWaveProfile(" " + name + " ")

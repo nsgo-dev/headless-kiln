@@ -236,7 +236,7 @@ func tfbkResolve(opts TexFlipbookOptions) (tfbkParams, error) {
 	case TexFlipbookEffectPortal, TexFlipbookEffectFlame:
 		looping = true
 	default:
-		return tfbkParams{}, fmt.Errorf("media: unknown texflipbook effect %q (want explosion, smoke, spark, shockwave, portal, flame)", opts.Effect)
+		return tfbkParams{}, fmt.Errorf("media: unknown gen tex flipbook effect %q (want explosion, smoke, spark, shockwave, portal, flame)", opts.Effect)
 	}
 
 	cols := opts.Cols

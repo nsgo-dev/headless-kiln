@@ -170,7 +170,7 @@ func mpnbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mpnbpDefaultStyle, "pinball cabinet `style`: classic, modern, or vintage")
 	fs.StringVar(&material, "material", mpnbpDefaultMaterial, "cabinet `material` preset: painted, cyber, wood, or chrome (empty uses style default)")
 	fs.Float64Var(&length, "length", 0, "cabinet `length` in meters (0 uses style default; custom 0.90..2.20)")
@@ -182,11 +182,11 @@ func mpnbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpinballprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pinballprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpinballprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pinballprop needs -o <output.glb>")
 		}
 
 		opts, err := mpnbpResolveOptions(mpnbpOptions{
@@ -1424,7 +1424,7 @@ func mpnbpBuildPalette(opts mpnbpOptions) mpnbpPalette {
 func mpnbpBuildScene(opts mpnbpOptions) (*scenemodel.Built, mpnbpReport, error) {
 	resolved, err := mpnbpResolveOptions(opts)
 	if err != nil {
-		return nil, mpnbpReport{}, fmt.Errorf("meshpinballprop: %w", err)
+		return nil, mpnbpReport{}, fmt.Errorf("gen mesh pinballprop: %w", err)
 	}
 	opts = resolved
 
@@ -1511,7 +1511,7 @@ func mpnbpBuildScene(opts mpnbpOptions) (*scenemodel.Built, mpnbpReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pinball_machine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpnbpReport{}, fmt.Errorf("meshpinballprop: build scene graph: %w", err)
+		return nil, mpnbpReport{}, fmt.Errorf("gen mesh pinballprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1580,7 +1580,7 @@ func mpnbpBuildScene(opts mpnbpOptions) (*scenemodel.Built, mpnbpReport, error) 
 
 func mpnbpWriteGLB(outPath string, opts mpnbpOptions) (mpnbpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpnbpReport{}, errors.New("meshpinballprop: output path is required")
+		return mpnbpReport{}, errors.New("gen mesh pinballprop: output path is required")
 	}
 	built, rep, err := mpnbpBuildScene(opts)
 	if err != nil {
@@ -1588,13 +1588,13 @@ func mpnbpWriteGLB(outPath string, opts mpnbpOptions) (mpnbpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpnbpReport{}, fmt.Errorf("meshpinballprop: export glb: %w", err)
+		return mpnbpReport{}, fmt.Errorf("gen mesh pinballprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpnbpReport{}, fmt.Errorf("meshpinballprop: mkdir: %w", err)
+		return mpnbpReport{}, fmt.Errorf("gen mesh pinballprop: mkdir: %w", err)
 	}
 	if err := mpnbpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpnbpReport{}, fmt.Errorf("meshpinballprop: write %s: %w", outPath, err)
+		return mpnbpReport{}, fmt.Errorf("gen mesh pinballprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

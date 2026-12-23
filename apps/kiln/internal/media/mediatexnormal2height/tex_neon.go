@@ -80,7 +80,7 @@ func ParseTexNeonMode(raw string) (TexNeonMode, error) {
 		TexNeonModeEmblem:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texneon mode %q (want %s)", raw, strings.Join(ListTexNeonModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex neon mode %q (want %s)", raw, strings.Join(ListTexNeonModes(), ", "))
 	}
 }
 
@@ -106,7 +106,7 @@ func ParseTexNeonPalette(raw string) (TexNeonPalette, error) {
 		TexNeonPaletteIceBlue:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texneon palette %q (want %s)", raw, strings.Join(ListTexNeonPalettes(), ", "))
+		return "", fmt.Errorf("unknown gen tex neon palette %q (want %s)", raw, strings.Join(ListTexNeonPalettes(), ", "))
 	}
 }
 
@@ -334,7 +334,7 @@ func tnonResolve(opts TexNeonOptions) (tnonParams, error) {
 		w = DefaultTexNeonWidth
 	}
 	if w < MinTexNeonDim || w > MaxTexNeonDim {
-		return tnonParams{}, fmt.Errorf("media: texneon width must be between %d and %d, got %d", MinTexNeonDim, MaxTexNeonDim, w)
+		return tnonParams{}, fmt.Errorf("media: gen tex neon width must be between %d and %d, got %d", MinTexNeonDim, MaxTexNeonDim, w)
 	}
 
 	h := opts.Height
@@ -342,7 +342,7 @@ func tnonResolve(opts TexNeonOptions) (tnonParams, error) {
 		h = DefaultTexNeonHeight
 	}
 	if h < MinTexNeonDim || h > MaxTexNeonDim {
-		return tnonParams{}, fmt.Errorf("media: texneon height must be between %d and %d, got %d", MinTexNeonDim, MaxTexNeonDim, h)
+		return tnonParams{}, fmt.Errorf("media: gen tex neon height must be between %d and %d, got %d", MinTexNeonDim, MaxTexNeonDim, h)
 	}
 
 	tw := opts.TubeWidth
@@ -350,7 +350,7 @@ func tnonResolve(opts TexNeonOptions) (tnonParams, error) {
 		tw = DefaultTexNeonTubeWidth
 	}
 	if math.IsNaN(tw) || math.IsInf(tw, 0) || tw < MinTexNeonTubeWidth || tw > MaxTexNeonTubeWidth {
-		return tnonParams{}, fmt.Errorf("media: texneon tube-width must be between %g and %g, got %v", MinTexNeonTubeWidth, MaxTexNeonTubeWidth, tw)
+		return tnonParams{}, fmt.Errorf("media: gen tex neon tube-width must be between %g and %g, got %v", MinTexNeonTubeWidth, MaxTexNeonTubeWidth, tw)
 	}
 
 	glow := opts.Glow
@@ -358,12 +358,12 @@ func tnonResolve(opts TexNeonOptions) (tnonParams, error) {
 		glow = DefaultTexNeonGlow
 	}
 	if math.IsNaN(glow) || math.IsInf(glow, 0) || glow < MinTexNeonGlow || glow > MaxTexNeonGlow {
-		return tnonParams{}, fmt.Errorf("media: texneon glow must be between %g and %g, got %v", MinTexNeonGlow, MaxTexNeonGlow, glow)
+		return tnonParams{}, fmt.Errorf("media: gen tex neon glow must be between %g and %g, got %v", MinTexNeonGlow, MaxTexNeonGlow, glow)
 	}
 
 	scanlines := opts.Scanlines
 	if math.IsNaN(scanlines) || math.IsInf(scanlines, 0) || scanlines < MinTexNeonScanlines || scanlines > MaxTexNeonScanlines {
-		return tnonParams{}, fmt.Errorf("media: texneon scanlines must be between %g and %g, got %v", MinTexNeonScanlines, MaxTexNeonScanlines, scanlines)
+		return tnonParams{}, fmt.Errorf("media: gen tex neon scanlines must be between %g and %g, got %v", MinTexNeonScanlines, MaxTexNeonScanlines, scanlines)
 	}
 
 	seed := opts.Seed

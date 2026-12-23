@@ -22,7 +22,7 @@ kiln gen mesh abacus [flags]
 | `-columns count` | `13` | number of bead rods or slots count (7..15) |
 | `-finish finish` |  | material finish: rosewood, bamboo, rainbow, bronze, or ebony (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `suanpan` | abacus preset: suanpan, soroban, school, russian, roman, or merchant |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle bead and prop placement variation |
@@ -64,7 +64,7 @@ kiln gen mesh aircompressor [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | overall compressor length in metres (0 uses style default) |
 | `-material preset` |  | tank finish preset: red, blue, yellow, green, or weathered (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic PRNG seed for gauge needles and detail variation |
 | `-style style` | `horizontal` | compressor style: horizontal, vertical, or trailer |
 | `-width metres` |  | overall compressor width in metres (0 uses style default) |
@@ -84,7 +84,7 @@ kiln gen mesh airconditioner [flags]
 | `-height height` |  | cabinet height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | cabinet material preset: white, beige, galvanized, weathered, or dark (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fan angle and detail variation |
 | `-style style` | `split` | air-conditioner style: split, rooftop, or window |
 | `-width width` |  | cabinet width in meters (0 = style default) |
@@ -127,7 +127,7 @@ kiln gen mesh airhockey [flags]
 | --- | --- | --- |
 | `-arch` | `true` | include overhead LED scoreboard gantry arch |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `arcade` | table preset: arcade, neon, home, fourplayer, retro, or mini |
 | `-pucks int` | `1` | number of pucks on the rink (1..4) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -149,8 +149,8 @@ kiln gen mesh airlock [flags]
 | `-hazard` | `true` | include yellow/black caution threshold stripes |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-locked` |  | set red locked status LEDs instead of green open status LEDs |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `bulkhead` | airlock preset: bulkhead, iris, chamber, vault, submarine, or breached |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bolt, and breach variation |
@@ -170,8 +170,8 @@ kiln gen mesh airlockdoor [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing status indicator, keypad display, and hazard beacon |
 | `-material material` | `steel` | surface material preset: steel, titanium, naval, weathered, or ceramic |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and detail variation |
 | `-style style` | `starship` | airlock door style: starship, submarine, or bunker |
 | `-width width` | `2.6` | overall assembly width along X in meters (> 0) |
@@ -355,8 +355,8 @@ kiln gen mesh ammobox [flags]
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: olive, tan, wood, black, or scifi (default: preset finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open lid or hatch to reveal internal ammo |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `can` | ammo box preset: can, crate, open, belted, scifi, or stack |
 | `-rounds int` | `12` | number of visible brass cartridges or energy cells (0..24) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -395,7 +395,7 @@ kiln gen mesh anchor [flags]
 | `-chain` | `true` | include heavy forged iron anchor chain draped at base |
 | `-finish finish` |  | metal finish: iron, rusted, brass, galvanized, or barnacle (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `admiralty` | anchor preset: admiralty, stockless, grapnel, shipwreck, monument, or danforth |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for chain drape and weathering detail |
@@ -553,7 +553,7 @@ kiln gen mesh arcadebox [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive CRT screen, backlit marquee, coin reject buttons, and neon accents |
 | `-material preset` |  | material preset: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for control deck and trim detail variation |
 | `-style style` | `upright` | arcade cabinet style: upright, candy, or cyber |
 | `-width width` |  | cabinet width in meters \[0.45, 1.60\] (0 uses style default) |
@@ -631,7 +631,7 @@ kiln gen mesh archery [flags]
 | `-arrows arrows` | `5` | number of embedded arrows in target (0..12) |
 | `-bows bows` | `2` | number of bows on rack or stand (0..4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | archery preset: medieval, olympic, range, kyudo, quiver, or strawbale |
 | `-quiver` | `true` | include standing leather quiver filled with arrows |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
@@ -731,7 +731,7 @@ kiln gen mesh armoryrack [flags]
 | --- | --- | --- |
 | `-finish finish` |  | rack material finish: oak, iron, tactical, lacquer, or scifi (empty selects preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | armory rack preset: medieval, armorstand, tactical, samurai, wall, or scifi |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weapon and accessory variation |
@@ -773,7 +773,7 @@ kiln gen mesh artillerygun [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | target overall length in meters (0 uses style default; 2.5..16.0) |
 | `-material preset` |  | material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (default: style preset) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
 | `-style style` | `howitzer` | artillery style: howitzer, wwii, or railgun |
 | `-width width` |  | target overall width in meters (0 uses style default; 1.2..8.0) |
@@ -791,7 +791,7 @@ kiln gen mesh astrolabe [flags]
 | `-finish finish` | `brass` | metal finish: brass, bronze, gold, silver, or arcane |
 | `-glow` |  | include emissive star and rune crystal accents (defaults true for arcane) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `planispheric` | astrolabe preset: planispheric, mariner, spherical, arcane, pedestal, or monument |
 | `-rings rings` | `3` | concentric gimbal rings for spherical and arcane presets (2..5) |
 | `-rotation angle` | `35` | alidade and rete rotation angle in degrees (0..360) |
@@ -812,7 +812,7 @@ kiln gen mesh atm [flags]
 | `-color color` |  | cabinet color scheme: navy, silver, black, green, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing screen, header marquee, and card-slot LED |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `bank` | ATM preset: bank, store, walkup, cyber, heist, or driveup |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for heist debris, wires, and subtle detail variation |
@@ -832,7 +832,7 @@ kiln gen mesh atmkiosk [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable recessed glowing touchscreen, backlit marquee header, green card-slot bezel, and status LEDs |
 | `-material preset` |  | material preset: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel trim, vent louvers, and cyber conduit variation |
 | `-style style` | `lobby` | kiosk style: lobby, wall, or cyber |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.40..4.00) |
@@ -910,7 +910,7 @@ kiln gen mesh backpack [flags]
 | `-bedroll` |  | include rolled sleeping pad/bedroll on top (default true for adventurer and hiking) |
 | `-color color` |  | pack color palette: olive, tan, leather, navy, red, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pouches pouches` | `2` | number of external pouches (1..4) |
 | `-preset preset` | `tactical` | backpack preset: tactical, adventurer, hiking, school, scifi, or courier |
 | `-scale scale` | `1` | uniform scale multiplier (0.05..20.0) |
@@ -932,7 +932,7 @@ kiln gen mesh baggagebelt [flags]
 | `-lit` | `true` | enable overhead glowing carousel/status display and warning beacon |
 | `-luggage int` | `3` | number of suitcases or cargo crates resting on the belt (0..6) |
 | `-material preset` |  | material preset: stainless, industrial, painted, or titanium (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for curtain strip and luggage variation |
 | `-style style` | `carousel` | conveyor style: carousel, factory, or scifi |
 | `-width width` | `3.2` | overall belt or carousel width along Z in meters (> 0) |
@@ -1042,7 +1042,7 @@ kiln gen mesh bamboofence [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-knots` | `true` | include decorative black palm-twine lashing knots |
 | `-length length` |  | fence panel length in meters (0 uses preset default, otherwise 0.6..12.0) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `kenninji` | bamboo fence preset: kenninji, yotsume, gate, palisade, corner, or roof |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for culm node and height variation |
@@ -1062,8 +1062,8 @@ kiln gen mesh bandsaw [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive gooseneck worklamp and green/red magnetic switch indicators |
 | `-material preset` |  | enamel/body preset: green, grey, blue, red, stainless, or weathered (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | hinged wheel-cover door open fraction in \[0, 1\] revealing spoked wheels and toothed blade |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for detail and fence/vise positioning variation |
 | `-style style` | `woodshop` | bandsaw style: woodshop, metal, or sawmill |
 | `-width width` |  | overall bandsaw width in metres (0 uses style default; range \[0.4, 3.5\]) |
@@ -1131,7 +1131,7 @@ kiln gen mesh banquet [flags]
 | `-feast` | `true` | populate table with platters, goblets, tankards, and bread |
 | `-finish finish` |  | material finish: royal, oak, viking, gothic, or rustic (empty selects preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `royal` | banquet preset: royal, viking, tavern, gothic, outdoor, or round |
 | `-scale scale` | `1` | uniform scale factor (> 0, \<= 10) |
 | `-seats int` | `8` | number of place settings (4..12) |
@@ -1152,7 +1152,7 @@ kiln gen mesh barbell [flags]
 | `-dumbbells pairs` | `5` | number of graduated hex dumbbell pairs for dumbbellrack (1..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kettlebells kettlebells` | `6` | number of graduated cast-iron kettlebells for kettlebell preset (1..16) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-plates plates` | `3` | number of bumper/iron plates per side (1..6) |
 | `-preset preset` | `olympic` | gym prop preset: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -1259,7 +1259,7 @@ kiln gen mesh barricadewall [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing energy barrier field, perimeter beacons, or field lights |
 | `-material material` |  | surface material preset: weathered, desert, urban, military, or tactical (default: style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for damage, sandbag stacking, and variations |
 | `-struts` | `true` | include deployable rear stabilizing struts / outriggers |
 | `-style style` | `concrete` | barricade wall style: concrete, sandbag, or scifi |
@@ -1283,7 +1283,7 @@ kiln gen mesh baseball [flags]
 | `-depth depth` | `3.5` | overall prop depth in meters (> 0) |
 | `-fence-height height` | `4` | backstop, cage, dugout, or netting height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `backstop` | baseball prop preset: backstop, dugout, battingcage, mound, batrack, or stadium |
 | `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
 | `-width width` | `6` | overall prop width in meters (> 0) |
@@ -1372,7 +1372,7 @@ kiln gen mesh bathyscaphe [flags]
 | `-color palette` |  | hull color palette: yellow, orange, white, navy, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lights` | `true` | include emissive front LED/halogen floodlight array |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `research` | submersible preset: research, trieste, rov, solo, steampunk, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed |
@@ -1563,7 +1563,7 @@ kiln gen mesh beertap [flags]
 | `-finish finish` |  | metallic finish: brass, chrome, copper, black, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit glowing tap medallions and neon accents |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pints int` | `2` | number of foaming pint glasses or wooden tankards on drip tray (0..4) |
 | `-preset preset` | `tbar` | beer tap preset: tbar, bridge, kegerator, cask, tavern, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -1621,7 +1621,7 @@ kiln gen mesh belltower [flags]
 | `-bells bells` | `1` | number of cast-bronze bells (1..4) |
 | `-finish finish` |  | tower structure finish: limestone, brick, stucco, cedar, mossy (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `gothic` | bell tower preset: gothic, mission, japanese, campanile, orthodox, ruined |
 | `-scale scale` | `1` | uniform model scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and weathering variation |
@@ -1711,7 +1711,7 @@ kiln gen mesh billboardprop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate display face, floodlight lenses, and neon border strips |
 | `-material material` |  | structural steel material preset: galvanized, painted, weathered, or darksteel (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and display variation |
 | `-style style` | `highway` | billboard style: highway, rooftop, or cyber |
 | `-width width` | `12` | display face width in meters (> 0, \<= 100; defaults by style if omitted) |
@@ -1851,7 +1851,7 @@ kiln gen mesh blacksmithforge [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing hot charcoal embers and incandescent heating sword billet |
 | `-material preset` |  | material preset: stone, brick, basalt, or castiron (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal bed, firewood, and stone variation |
 | `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, or field |
 | `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
@@ -1871,7 +1871,7 @@ kiln gen mesh bleachers [flags]
 | `-color color` |  | primary seating/accent color: aluminum, wood, blue, red, or green (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `8` | overall bleacher length along X in meters (2..60) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `aluminum` | bleacher preset: aluminum, grandstand, gym, bucket, wood, or pressbox |
 | `-rails` | `true` | include rear and side safety guardrails |
 | `-roof` |  | include overhead shade roof canopy |
@@ -1980,7 +1980,7 @@ kiln gen mesh boiler [flags]
 | `-gauges` | `true` | include brass pressure dial gauges |
 | `-glow` | `true` | include glowing firebox embers behind grate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pipes` | `true` | include outlet steam pipe manifold and red handwheel valves |
 | `-preset preset` | `industrial` | boiler preset: industrial, basement, steampunk, marine, tank, or dual |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -2021,7 +2021,7 @@ kiln gen mesh bollard [flags]
 | `-count int` | `1` | number of bollards in a row (1..5; chain preset defaults to 3) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive LED collar or diffuser head (default true for light and hydraulic presets) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `urban` | bollard preset: urban, chain, harbor, light, hydraulic, or victorian |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and rope variation |
@@ -2039,7 +2039,7 @@ kiln gen mesh bomb [flags]
 | --- | --- | --- |
 | `-finish finish` |  | casing material finish: iron, olive, tactical, red, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cartoon` | bomb preset: cartoon, aerial, c4, dynamite, depthcharge, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for fuse curl, spark rays, and wiring variation |
@@ -2367,7 +2367,7 @@ kiln gen mesh brazier [flags]
 | `-flame-color color` | `fire` | flame and ember color: fire, arcane, fel, or frost |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing ember bed and stylized flame mesh |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `tripod` | brazier preset: tripod, temple, hanging, gothic, roman, or wall |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal and flame variation |
@@ -2388,7 +2388,7 @@ kiln gen mesh bridgearch [flags]
 | `-length length` |  | overall bridge length along X in meters (0 uses style default) |
 | `-lit` |  | add bridge lanterns with warm emissive glow |
 | `-material preset` |  | material preset: granite, sandstone, weathered, riveted, rusted, vermilion, or cedar (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, plank, and weathering variation |
 | `-style style` | `stone` | bridge style: stone, steel, or timber |
 | `-width width` |  | roadway width along Z in meters (0 uses style default) |
@@ -2408,7 +2408,7 @@ kiln gen mesh bridgecrane [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing overhead warning beacons and underslung worklights |
 | `-material preset` | `auto` | material preset: auto, yellow, foundry, scifi, weathered, or blue |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
 | `-span span` | `16` | bridge girder span along X in meters (6.0..48.0) |
 | `-style style` | `factory` | bridge crane style: factory, foundry, or hangar |
@@ -2540,7 +2540,7 @@ kiln gen mesh buoy [flags]
 | `-color color` |  | primary hull color: red, green, yellow, orange, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive flashing navigation lantern |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `channel` | buoy preset: channel, weather, mooring, spar, racing, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and hardware variation |
@@ -2580,7 +2580,7 @@ kiln gen mesh buoymarker [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing top Fresnel navigation beacon lantern |
 | `-material preset` |  | material preset: port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rivet, weathering, and sensor orientation variation |
 | `-style style` | `channel` | buoy style: channel, weather, or mooring |
 
@@ -2641,7 +2641,7 @@ kiln gen mesh busstopprop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate backlit advertising lightbox, route-map display, canopy downlights, and signpost beacon |
 | `-material preset` |  | material preset: city, timber, neon, weathered, or stainless (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and street-furniture variation |
 | `-style style` | `modern` | bus stop shelter style: modern, rural, or cyber |
 | `-width width` | `3.8` | overall shelter bay width in meters (> 0, \<= 100) |
@@ -2749,7 +2749,7 @@ kiln gen mesh cabletray [flags]
 | `-lit` | `true` | enable glowing fiber-optic conduit strips and splice status LEDs |
 | `-material preset` |  | tray finish preset: galvanized, painted, titanium, or weathered (empty uses style default) |
 | `-mount mode` | `both` | mounting hardware mode: both, trapeze, or cantilever |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable sag, routing, and fastener variation |
 | `-style style` | `ladder` | cable tray style: ladder, basket, or scifi |
 | `-width width` | `0.6` | overall cable tray width along X in meters (> 0) |
@@ -2904,7 +2904,7 @@ kiln gen mesh candelabra [flags]
 | `-finish finish` | `brass` | metal finish: brass, silver, iron, gilded, or weathered |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive teardrop candle flames |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `table` | candelabra preset: table, floor, gothic, wall, menorah, or melted |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for candle height and wax drip variation |
@@ -2945,7 +2945,7 @@ kiln gen mesh cannonball [flags]
 | `-glow` |  | enable glowing red-hot heated shot emissive finish |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `3` | number of stack layers or ordnance count (2..4) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pyramid` | ordnance preset: pyramid, triangular, chainshot, rack, mortar, or hotshot |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cast-iron pitting and placement jitter |
@@ -3090,8 +3090,8 @@ kiln gen mesh cargoplane [flags]
 | `-length length` |  | overall fuselage length in meters (0 = style default, or 10.0..60.0) |
 | `-lit` | `true` | enable glowing cockpit avionics, cargo bay lights, and navigation strobes |
 | `-material material` | `auto` | livery material preset: auto, olive, arctic, desert, stealth, or civilian |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.35` | rear loading ramp lowering fraction in \[0.0, 1.0\] (0 = sealed, 1 = lowered) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor phase and cargo variation |
 | `-style style` | `military` | cargo aircraft style: military, bush, or dropship |
 | `-wingspan wingspan` |  | overall wingspan in meters (0 = style default, or 12.0..70.0) |
@@ -3132,9 +3132,8 @@ kiln gen mesh cargotruck [flags]
 | `-length length` |  | overall truck length along Z in meters (0 uses style default) |
 | `-lit` | `true` | enable emissive headlights, clearance markers, and taillights |
 | `-material preset` |  | material preset: olive, desert, arctic, white, express, titanium, or hazard (empty uses style default) |
-| `-o string` |  | alias for -out |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open hinged tailgate, rear cargo doors, or armored loading ramp |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for canopy, tread, and cargo variation |
 | `-style style` | `military` | truck style: military, boxvan, or scifi |
 | `-width width` |  | overall truck width along X in meters (0 uses style default) |
@@ -3261,7 +3260,7 @@ kiln gen mesh carwash [flags]
 | `-length length` |  | wash bay or lane length in meters (0 uses style default; 4.0..28.0) |
 | `-lit` | `true` | enable glowing stop/go LED traffic indicators and illuminated wash-cycle signage |
 | `-material preset` | `modern` | material preset: modern, retro, industrial, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for brush phase, boom angle, and fixture variation |
 | `-style style` | `gantry` | car wash style: gantry, selfserve, or truck |
 | `-width width` |  | wash bay or portal width in meters (0 uses style default; 3.0..12.0) |
@@ -3279,8 +3278,8 @@ kiln gen mesh cashregister [flags]
 | `-finish finish` |  | optional chassis surface finish: brass, beige, black, chrome, or scifi |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the display screen, price flags, or holographic emitter |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | slide the cash drawer open to reveal compartments, banknotes, and coins |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `antique` | cash register preset: antique, retro, pos, cafe, open, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-scanner` |  | include a countertop handheld barcode scanner and card terminal |
@@ -3330,7 +3329,7 @@ kiln gen mesh catacombs [flags]
 | `-gate` |  | include wrought-iron portcullis bar gate (enabled by default for sarcophagus) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit wall torches and vigil candles with emissive flames |
-| `-out .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required) |
 | `-preset preset` | `corridor` | catacombs preset: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, bone, and rubble variation |
@@ -3528,8 +3527,8 @@ kiln gen mesh centrifuge [flags]
 | `-finish finish` |  | material finish: clinical, steel, industrial, vintage, or scifi (empty uses preset default) |
 | `-glow` | `true` | enable backlit LED display, indicator lights, and glowing sample vials |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open lid, door, hatch, or canopy revealing rotor and sample tubes |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `bench` | centrifuge preset: bench, floor, industrial, aerospace, vintage, or scifi |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
@@ -3698,7 +3697,7 @@ kiln gen mesh checkout [flags]
 | `-items` | `true` | populate conveyor belt and shelves with groceries, candy, snacks, or trays |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit lane-number lantern, status beacon, and glowing POS screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `supermarket` | checkout preset: supermarket, selfcheckout, convenience, express, fastfood, or cyber |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grocery item layout and variation |
@@ -3717,8 +3716,8 @@ kiln gen mesh checkpoint [flags]
 | `-height height` | `4.6` | checkpoint overhead gantry height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate overhead floodlight pods, warning beacons, and scanner emitters |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | counterweighted barrier arm lift fraction in \[0, 1\] |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `auto` | material preset: auto, olive, desert, hazmat, titanium, or weathered |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-spikes` | `true` | deploy retractable road tire-spike strip upward |
@@ -4005,7 +4004,7 @@ kiln gen mesh clawmachine [flags]
 | `-color theme` |  | cabinet color theme: red, pink, blue, yellow, or cyber (empty = preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit marquee and interior LED corner strips |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `arcade` | claw machine preset: arcade, ufo, pastel, retro, mini, or cyber |
 | `-prizes int` | `10` | number of plush toys and prize capsules piled inside (4..18) |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
@@ -4042,7 +4041,7 @@ kiln gen mesh climbingwall [flags]
 | --- | --- | --- |
 | `-holds holds` | `48` | number of climbing holds (0..400) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-overhang degrees` | `15` | overhang tilt angle in degrees (0..45; defaults to preset angle when omitted) |
 | `-pads` | `true` | include floor crash pads |
 | `-preset preset` | `bouldering` | climbing wall preset: bouldering, overhang, tower, speed, cave, or playground |
@@ -4089,7 +4088,7 @@ kiln gen mesh clocktower [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit warm illumination on the clock faces |
 | `-minute position` | `10` | minute hand position (0..59) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `victorian` | clock tower preset: victorian, medieval, campanile, steampunk, modern, ruined |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
@@ -4148,8 +4147,8 @@ kiln gen mesh cnclathe [flags]
 | `-length length` |  | overall bed length along X in meters (0 uses style default) |
 | `-lit` | `true` | illuminate CNC DRO screen, overhead worklamp, and status beacon |
 | `-material preset` | `default` | finish preset: default, machine-gray, machinery-green, haas-white, oilfield-yellow, cobalt-blue, or weathered |
+| `-o file` |  | output GLB file (required) |
 | `-open opening` |  | sliding safety door or chuck guard opening fraction in \[0, 1\] |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
 | `-style style` | `cnc` | lathe style: manual, cnc, or turret |
 | `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default) |
@@ -4210,7 +4209,7 @@ kiln gen mesh coffeetable [flags]
 | `-height height` |  | tabletop height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | hardwood material preset: walnut, oak, cherry, cedar, or ebony (default depends on style) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-props` | `true` | include tabletop props (stacked art books, ceramic tray, and mug) |
 | `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement and subtle variation |
 | `-shelf` | `true` | include lower slatted shelf (modern), base rail plinth (rustic), or quilted futon skirt (kotatsu) |
@@ -4381,8 +4380,8 @@ kiln gen mesh compass [flags]
 | `-finish finish` |  | surface finish: brass, aged, olive, silver, or arcane (default: preset finish) |
 | `-heading degrees` |  | magnetic needle bearing degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` | `true` | open hinged lid, hood shutter, gnomon, or astrolabe rings |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `pocket` | compass preset: pocket, binnacle, lensatic, arcane, sundial, or chart |
 | `-scale scale` | `1` | uniform scale multiplier (0.01..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
@@ -4421,7 +4420,7 @@ kiln gen mesh compressor [flags]
 | `-gauges` | `true` | include twin pressure dial gauges and regulator manifold |
 | `-hose` | `true` | include coiled pneumatic air hose and handheld blowgun |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `garage` | compressor preset: garage, vertical, pancake, towable, screw, or twinstack |
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.25, 4.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hose and detail variation |
@@ -4549,8 +4548,8 @@ kiln gen mesh controlpanel [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive display screen, status LEDs, and indicator lamps |
 | `-material material` | `steel` | enclosure material preset: steel, enamel, titanium, weathered, or hazard |
+| `-o file` |  | output GLB file (required) |
 | `-open angle` |  | hinged service cover door opening angle in degrees (0..135) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for dial readings, switch angles, and indicator variation |
 | `-style style` | `industrial` | panel style: industrial, scifi, or nuclear |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.20..2.50) |
@@ -4569,7 +4568,7 @@ kiln gen mesh conveyor [flags]
 | `-crates crates` | `2` | number of cargo crates riding on the belt (0..5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `4` | conveyor length in meters (> 0) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `straight` | conveyor preset: straight, curve, incline, mining, scanner, or scifi |
 | `-rails` | `true` | include side guide rails |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
@@ -4591,7 +4590,7 @@ kiln gen mesh conveyorsort [flags]
 | `-length length` |  | conveyor bed run length or curve span in metres (0 uses style default; 1.6..10.0) |
 | `-lit` | `true` | enable glowing laser barcode scanner beam and Andon stack-light tower |
 | `-material material` | `industrial` | frame material preset: industrial, galvanized, safety-yellow, stainless, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-parcels parcels` | `3` | number of cardboard shipping parcels on the belt (0..5) |
 | `-seed seed` | `1` | deterministic PRNG seed for parcel placement and detail variation |
 | `-style style` | `diverter` | conveyor junction style: diverter, incline, or curve |
@@ -4610,8 +4609,8 @@ kiln gen mesh cooler [flags]
 | `-color color` |  | shell color override: red, blue, tan, orange, mint, or white (empty uses preset default) |
 | `-drinks int` | `4` | number of beverage cans or bottles nestled in ice (0..10) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open lid to reveal interior ice bed and drinks |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | cooler preset: classic, rotomolded, vintage, jug, wheeled, or cryo |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ice and drink placement |
@@ -4759,7 +4758,7 @@ kiln gen mesh cranetower [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing red aviation obstruction lights and cab floodlights |
 | `-material preset` | `yellow` | paint preset: yellow, red, blue, orange, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural micro-detail |
 | `-style style` | `hammerhead` | tower crane style: hammerhead, luffing, or gantry |
 | `-trolley fraction` | `0.55` | trolley position fraction along jib in \[0.0, 1.0\] |
@@ -4867,7 +4866,7 @@ kiln gen mesh crossbow [flags]
 | `-drawn` |  | draw the bowstring back to the latch (false = braced rest pose) |
 | `-finish finish` |  | material finish: medieval, tactical, gothic, or hunter (default: preset-matched) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `arbalest` | crossbow preset: arbalest, repeating, tactical, pistol, gothic, or mounted |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-scope` |  | mount an optical scope or aperture sight on the upper rail |
@@ -4886,8 +4885,8 @@ kiln gen mesh crusher [flags]
 | `-catwalk` | `true` | include steel operator service platform and guardrail |
 | `-color palette` |  | finish palette: yellow, blue, rusted, industrial, or scifi (default: preset palette) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-ore` | `true` | include crushed rock and ore chunks in hopper and chute |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `jaw` | crusher preset: jaw, shredder, trommel, stamp, mobile, or scifi |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock and detail variation |
@@ -4953,8 +4952,8 @@ kiln gen mesh cryopodrack [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing biometric status strips and cryo-chamber frost lights |
 | `-material preset` | `starship` | material preset: starship, industrial, colony, or derelict |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.35` | cryo-drawer pod extension or canopy opening fraction in \[0.0, 1.0\] |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for active bay selection, gauge needles, and conduit variation |
 | `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, or colony |
 | `-width width` | `3.6` | overall rack width in meters (1.4..12.0) |
@@ -5062,7 +5061,7 @@ kiln gen mesh crystalball [flags]
 | `-finish finish` |  | stand material finish: brass, silver, iron, gold, or stone (default: preset finish) |
 | `-glow` | `true` | include emissive inner swirling arcane core and rune accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `oracle` | crystal ball preset: oracle, pedestal, fortune, gothic, conduit, or tripod |
 | `-rings` |  | include floating concentric brass astrolabe rings (enabled by default for pedestal) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -5102,7 +5101,7 @@ kiln gen mesh cubicle [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive computer screens, task lights, and badge readers |
 | `-monitors monitors` | `2` | number of computer monitors per workstation (1..3) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `standard` | cubicle preset: standard, quad, retro, modern, callcenter, or security |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop, binder, and sticky note variation |
@@ -5187,7 +5186,7 @@ kiln gen mesh dagger [flags]
 | `-count int` | `1` | number of daggers in a fanned set (1..3, suited for kunai) |
 | `-finish finish` | `steel` | material finish: steel, obsidian, silver, gilded, or arcane |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `rondel` | dagger preset: rondel, stiletto, kris, kukri, kunai, or ritual |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle silhouette and rune variation |
@@ -5253,7 +5252,7 @@ kiln gen mesh dartboard [flags]
 | `-darts darts` | `3` | number of darts embedded in the board (0..9) |
 | `-doors angle` | `125` | cabinet door open angle in degrees (0..170) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cabinet` | dartboard preset: cabinet, tournament, electronic, pubwall, target, or stand |
 | `-scale scale` | `1` | uniform model scale factor (0.1..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for dart placement and surface variation |
@@ -5361,7 +5360,7 @@ kiln gen mesh deskoffice [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include banker or desk lamp (defaults to false for standing) |
 | `-material preset` |  | material preset: mahogany, walnut, oak, modern-white, or noir-steel (default depends on style) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
 | `-style style` | `executive` | desk style: executive, standing, or detective |
 | `-width width` |  | desk width in meters (0 uses style default) |
@@ -5440,7 +5439,7 @@ kiln gen mesh dinerbooth [flags]
 | `-color color` |  | upholstery color override: red, teal, burgundy, tan, black, or cyber (empty = preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include warm tabletop, wall, or neon booth lamp |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `retro` | booth preset: retro, curved, cafe, fastfood, noir, or cyber |
 | `-props` | `true` | populate tabletop with napkin dispenser, condiments, mugs, or wallbox |
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
@@ -5499,7 +5498,7 @@ kiln gen mesh displaycase [flags]
 | `-finish finish` |  | optional pedestal/frame finish override: marble, walnut, brass, steel, or scifi |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include interior spotlight, LED strip, alarm laser, or holographic emitter |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `museum` | display case preset: museum, jewelry, trophy, bakery, broken, or scifi |
 | `-scale factor` | `1` | uniform scale factor (0.05..25) |
 | `-seed seed` | `1` | deterministic PRNG seed for shard, trophy, and pastry placement |
@@ -5539,7 +5538,7 @@ kiln gen mesh distillery [flags]
 | `-finish finish` |  | metal and patina finish: copper, aged, steel, brass, or alchemy (empty uses preset default) |
 | `-glow` | `true` | include glowing firebox embers or glowing alchemy distillate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `copper` | distillery preset: copper, moonshine, brewery, alchemist, column, or cellar |
 | `-scale float` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and stone variation |
@@ -5558,7 +5557,7 @@ kiln gen mesh divingbell [flags]
 | `-finish finish` |  | hull material finish: yellow, iron, copper, artdeco, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive interior cabin glow and exterior dive floodlights |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `bathysphere` | diving bell preset: bathysphere, saturation, victorian, artdeco, wrecked, or gantry |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -5577,7 +5576,7 @@ kiln gen mesh divingboard [flags]
 | `-fulcrum` | `true` | include adjustable fulcrum wheel or track-start wedge adjuster |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | primary structural material: concrete, steel, fiberglass, or wood (empty uses preset default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-platform-height height` |  | platform or board elevation height in meters (0 uses preset default) |
 | `-preset preset` | `springboard` | diving prop preset: springboard, tower, backyard, startingblock, lifeguard, or waterpark |
 | `-rails` | `true` | include safety handrails and guardrails |
@@ -5600,7 +5599,7 @@ kiln gen mesh djbooth [flags]
 | `-laptop` | `true` | include angled DJ laptop stand and headphones |
 | `-lit` | `true` | include emissive LED facade, jog rings, and mixer meters |
 | `-monitors` | `true` | include flanking booth monitor speakers |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `club` | DJ booth preset: club, vinyl, festival, lounge, portable, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for meter bars, sleeves, and detail variation |
@@ -5814,7 +5813,7 @@ kiln gen mesh drillpress [flags]
 | `-color color` |  | body paint color: gray, green, blue, red, rusted, or scifi (empty uses preset default) |
 | `-guard` | `true` | include flip-down transparent acrylic chuck safety shield |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `floor` | drill press preset: floor, bench, radial, mill, vintage, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for handle angle and workshop detail variation |
@@ -5835,7 +5834,7 @@ kiln gen mesh drillrig [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing warning beacon, work lamps, and plasma/console emissives |
 | `-material preset` |  | material preset: industrial, weathered, military, or scifi (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and auger rotation variation |
 | `-style style` | `core` | drill rig style: core, quarry, or asteroid |
 | `-width width` | `3.2` | overall rig footprint width in meters (1.2..16.0) |
@@ -6043,8 +6042,8 @@ kiln gen mesh dumpsterbin [flags]
 | `-height height` |  | overall container height along Y in meters (0 = style default, or 0.5..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `auto` | body finish preset: auto, green, blue, rusty, yellow, galvanized, or charcoal |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | hinged lid or tailgate opening fraction (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for waste fill and lid detail variation |
 | `-style style` | `alley` | container style: alley, rolloff, or recycling |
 | `-width width` |  | overall container width along X in meters (0 = style default, or 0.5..10.0) |
@@ -6150,7 +6149,7 @@ kiln gen mesh espresso [flags]
 | `-grinder` |  | include adjacent bean-hopper burr grinder |
 | `-groups groups` | `2` | number of brew groups or warming stations (1..3) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `commercial` | espresso prop preset: commercial, vintage, barista, home, diner, or scifi |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cup placement and bean pile variation |
@@ -6201,7 +6200,7 @@ kiln gen mesh exitsign [flags]
 | `-lit` | `true` | enable glowing backlit sign face, chevron arrow, charge LED, and floodlight lenses |
 | `-material material` | `auto` | housing material preset: auto, white, aluminum, black, or industrial |
 | `-mount type` | `ceiling` | mounting hardware type: ceiling, wall, or chain |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lamp aim and hardware variation |
 | `-style style` | `american` | exit sign style: american, runningman, or scifi |
 | `-width width` | `0.36` | overall sign width in meters (> 0) |
@@ -6332,8 +6331,8 @@ kiln gen mesh fieldtent [flags]
 | `-height height` |  | overall height in meters including chimney/finial (0 uses style default; 1.6..14.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `auto` | canopy material preset: auto, olive, tan, white, crimson, royal, or weathered |
+| `-o file` |  | output GLB file (required) |
 | `-open` | `true` | roll back entrance flaps to open the tent doorway |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cloth sag, stake tilt, and banner wave |
 | `-style style` | `military` | field tent style: military, medical, or pavilion |
 | `-width width` |  | overall footprint width in meters including guy-lines (0 uses style default; 1.8..24.0) |
@@ -6353,8 +6352,8 @@ kiln gen mesh filecabinet [flags]
 | `-height height` | `1.32` | overall cabinet height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: enamel, charcoal, oak, walnut, or armored (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open drawer` | `0.45` | pull-out fraction for the open drawer (0.0..0.85) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for folder and card tab variation |
 | `-style style` | `steel` | cabinet style: steel, library, or vault |
 | `-width width` | `0.48` | overall cabinet width in meters (> 0) |
@@ -6374,7 +6373,7 @@ kiln gen mesh firealarm [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing xenon fire-strobe beacon and alarm indicator LED |
 | `-material material` | `red` | surface material preset: red, weathered, brass, or industrial |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pulled state` |  | pulled handle, activated striker, or lifted protective cover state (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for fastener orientation and detail variation |
 | `-style style` | `pullstation` | fire alarm style: pullstation, bell, or modern |
@@ -6415,7 +6414,7 @@ kiln gen mesh firehydrant [flags]
 | `-height height` | `0.88` | overall hydrant height in meters (0.40..2.50; auto-adjusted per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | paint/material preset: red, yellow, green, blue, castiron, or weathered (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.11` | main barrel radius in meters (0.05..0.35; auto-adjusted per style when unset) |
 | `-seed seed` | `1` | deterministic PRNG seed for chain sag, bolt rotation, and rib variation |
 | `-style style` | `american` | fire hydrant style: american, european, or industrial |
@@ -6612,7 +6611,7 @@ kiln gen mesh flail [flags]
 | `-heads heads` | `1` | number of chained heads (1..3; defaults per preset when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-links links` | `8` | chain links per head (4..14; defaults per preset when unset) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `knight` | flail preset: knight, triple, twohand, gothic, meteor, or display |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for forged detail variation |
@@ -6633,7 +6632,7 @@ kiln gen mesh flakcannon [flags]
 | `-height height` |  | target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` | `auto` | surface material preset: auto, feldgrau, olive, navalgray, desert, arctic, stealth, or orbital |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and ammo-detail variation |
 | `-style style` | `wwii` | flak cannon style: wwii, naval, or scifi |
 | `-width width` |  | target overall width in meters (0 uses style default) |
@@ -6672,7 +6671,7 @@ kiln gen mesh flintlock [flags]
 | `-bayonet` |  | attach triangular socket bayonet |
 | `-finish finish` | `brass` | metal fittings finish: brass, silver, iron, weathered, or gilded |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pistol` | flintlock preset: pistol, blunderbuss, musket, dueling, double, or steampunk |
 | `-ramrod` | `true` | include under-barrel wooden ramrod |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -6733,8 +6732,8 @@ kiln gen mesh foodtruck [flags]
 | `-color color` |  | optional body paint color: yellow, red, mint, pink, white, or cyber |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm lit serving window, headlights, lanterns, and menu sign |
+| `-o file` |  | output GLB file (required) |
 | `-open` | `true` | open side serving hatch and fold-down counter |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `taco` | food truck preset: taco, coffee, ramen, icecream, burger, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and signage variation |
@@ -6753,7 +6752,7 @@ kiln gen mesh foosball [flags]
 | `-finish finish` |  | cabinet finish: wood, black, chrome, or arcade (empty uses preset default) |
 | `-glass` |  | include tempered glass top cover (enabled by default for pub unless -glass=false) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `tournament` | foosball table preset: tournament, pub, modern, retro, outdoor, or mini |
 | `-rods rods` |  | number of steel player rods: 4, 6, or 8 (0 uses preset default: 4 for mini, 8 otherwise) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -6774,7 +6773,7 @@ kiln gen mesh football [flags]
 | `-balls int` |  | number of footballs to include (0..24; endzone preset defaults to 3) |
 | `-crossbar height` |  | crossbar height above ground in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pads pads` | `5` | number of blocking sled pads for sled preset (1..8) |
 | `-preset preset` | `goalpost` | football prop preset: goalpost, college, downmarker, sled, endzone, or rugby |
 | `-pylons` |  | include weighted orange endzone corner pylons (enabled by default for college and endzone) |
@@ -6907,7 +6906,7 @@ kiln gen mesh forkliftprop [flags]
 | `-lift elevation` | `0.15` | normalized fork carriage elevation (0.0..1.0) |
 | `-lit` | `true` | enable emissive amber strobe beacon and work headlights |
 | `-material preset` |  | body finish preset: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire tread and hardware variation |
 | `-style style` | `warehouse` | forklift style: warehouse, yard, or scifi |
 | `-width width` |  | overall chassis width in meters (0 uses style default, else 0.7..4.0) |
@@ -6991,7 +6990,7 @@ kiln gen mesh foundry [flags]
 | `-ingots ingots` | `4` | number of stacked cast metal ingots (0..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-molten` | `true` | include glowing molten metal pool and pour stream |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `ladle` | foundry preset: ladle, smelter, ingot, arc, dwarven, or crucible |
 | `-scale scale` | `1` | uniform world scale multiplier (0.05..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for brick, charcoal, and ingot variation |
@@ -7033,7 +7032,7 @@ kiln gen mesh fountainplaza [flags]
 | `-finish finish` |  | stone finish override: limestone, marble, terracotta, granite, or mossy (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamps lamps` | `4` | number of perimeter lamps (0..6) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `european` | plaza preset: european, courtyard, modern, fantasy, garden, or ruined |
 | `-scale scale` | `1` | uniform plaza scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for paving, foliage, and weathering variation |
@@ -7052,8 +7051,8 @@ kiln gen mesh fridge [flags]
 | `-color color` |  | exterior finish color: steel, mint, red, cream, black, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include interior lighting, backlit marquee, or digital display glow |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | swing door open to reveal interior shelves and stocked drinks/food |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `retro` | refrigerator preset: retro, modern, store, commercial, mini, or abandoned |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for stocked items and weathering variation |
@@ -7096,7 +7095,7 @@ kiln gen mesh fuelpump [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing backlit price/charge readout display, grade buttons, and marquee crown globe |
 | `-material preset` |  | material finish preset: enamel, industrial, cyber, weathered, or clean (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hose drape variation and readout accents |
 | `-style style` | `retro` | fuel pump style: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
@@ -7116,7 +7115,7 @@ kiln gen mesh fueltanker [flags]
 | `-length length` |  | overall tanker length in meters (0 uses style default) |
 | `-lit` |  | enable emissive marker, clearance, tail, and hazard warning lights |
 | `-material preset` | `auto` | tank shell material preset: auto, stainless, painted, olive, cryo, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve, gauge, and hardware variation |
 | `-style style` | `highway` | fuel tanker style: highway, airfield, or cryo |
 | `-width width` |  | overall tanker width in meters (0 uses style default) |
@@ -7135,7 +7134,7 @@ kiln gen mesh fume [flags]
 | `-glassware` | `true` | populate interior workdeck with flasks, beakers, and reagent bottles |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit interior fluorescent, UV, or containment task light |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hood` | containment preset: hood, glovebox, biosafety, industrial, scifi, or abandoned |
 | `-sash height` | `0.35` | vertical glass sash open height in 0.0..1.0 |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -7177,8 +7176,8 @@ kiln gen mesh fuseboxwall [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing live-power pilot lamp and internal bus indicator |
 | `-material preset` | `auto` | enclosure finish preset: auto, enamel, steel, olive, or rust |
+| `-o file` |  | output GLB file (required) |
 | `-open opening` |  | hinged front access door opening fraction (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for breaker toggles, fuse slots, and conduit layout |
 | `-style style` | `industrial` | fuse box style: industrial, residential, or rusty |
 | `-width width` | `0.48` | enclosure width in meters (> 0) |
@@ -7197,7 +7196,7 @@ kiln gen mesh gachapon [flags]
 | `-color color` |  | cabinet color theme: white, red, yellow, pink, blue, or cyber (empty uses preset default) |
 | `-cols columns` | `3` | side-by-side gacha columns (1..4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `bank` | dispenser preset: bank, single, gumball, triple, mini, or cyber |
 | `-scale multiplier` | `1` | uniform scale multiplier (0.05..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for capsule packing and dial variation |
@@ -7236,7 +7235,7 @@ kiln gen mesh gantrybridge [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable overhead floodlight pods, sign illuminators, and warning beacons |
 | `-material preset` | `galvanized` | steel surface preset: galvanized, weathered, painted, or titanium |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for sign layouts, conduit runs, and fixture details |
 | `-span span` |  | bridge clear span along X in meters (0 uses style default) |
 | `-style style` | `catwalk` | gantry bridge style: catwalk, highway, or hangar |
@@ -7279,8 +7278,8 @@ kiln gen mesh garagedoor [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable backlit exterior keypad, photo-eye LEDs, and glowing bay status indicator |
 | `-material material` | `default` | surface material preset: default, white, galvanized, charcoal, cedar, firehouse, or weathered |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | raised or rolled door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel, slat, and hardware variation |
 | `-style style` | `sectional` | garage door style: sectional, rollup, or glazed |
 | `-width width` | `3.6` | clear bay width in meters (2.0..8.0) |
@@ -7347,7 +7346,7 @@ kiln gen mesh gargoyle [flags]
 | `-glow` |  | include glowing sentinel eyes and rune accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss` |  | include weathered moss caps on plinth and shoulders |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `perched` | gargoyle preset: perched, waterspout, winged, guardian, awakened, or bust |
 | `-scale float` | `1` | uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
@@ -7386,7 +7385,7 @@ kiln gen mesh gasmask [flags]
 | `-filters canisters` | `2` | number of filter canisters: 1 or 2 (default 1 for vintage, 2 for others) |
 | `-hose` |  | include corrugated breathing hose (default true for vintage, false for others) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `tactical` | gas mask preset: tactical, vintage, industrial, plague, scifi, or stand |
 | `-scale factor` | `1` | uniform scale factor (> 0, \<= 100) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
@@ -7408,7 +7407,7 @@ kiln gen mesh gasstation [flags]
 | `-length meters` | `18` | overall canopy span length along X in meters (8.0..48.0) |
 | `-lit` | `true` | enable recessed under-canopy LED fixtures, fascia strip lighting, and pump display glow |
 | `-material preset` |  | colorway preset: standard, corporate, desert, or weathered (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fixture and accessory variation |
 | `-style style` | `modern` | gas station canopy style: modern, retro, or outpost |
 | `-width meters` | `10` | overall canopy drive-through width along Z in meters (5.0..28.0) |
@@ -7531,7 +7530,7 @@ kiln gen mesh generatorpod [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate status LEDs, backlit gauges, and fusion containment coils |
 | `-material preset` |  | material preset: olive, desert, safety, scifi, or weathered (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for control switch, gauge, and hardware variation |
 | `-style style` | `diesel` | generator pod style: diesel, fusion, or portable |
 | `-width width` | `1.6` | overall generator pod width in meters (> 0) |
@@ -7696,7 +7695,7 @@ kiln gen mesh golf [flags]
 | `-color theme` | `classic` | color theme: classic, resort, pro, or retro |
 | `-flag-height height` | `2.15` | flagstick height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `green` | golf prop preset: green, cart, bag, teebox, range, or minigolf |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for contour, ball, and prop variation |
@@ -7801,7 +7800,7 @@ kiln gen mesh gong [flags]
 | `-finish finish` | `bronze` | gong metal finish: bronze, gold, aged, lacquer, or iron |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mallet` | `true` | include padded felt and wood striking mallet |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `temple` | gong preset: temple, dojo, symphonic, gamelan, tabletop, or war |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hammered surface and cord variation |
@@ -7970,7 +7969,7 @@ kiln gen mesh grapple [flags]
 | `-deployed` | `true` | open/spread grapple prongs (false folds prongs compactly) |
 | `-finish finish` |  | material finish: iron, tactical, brass, scifi, or weathered (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | grapple preset: medieval, launcher, ninja, steampunk, scifi, or boarding |
 | `-prongs int` |  | number of grapple flukes/prongs (3..5; 0 uses preset default) |
 | `-rope` | `true` | include coiled climbing rope or tether cable |
@@ -8063,7 +8062,7 @@ kiln gen mesh greatsword [flags]
 | `-fuller` | `true` | include recessed central fuller or rune channel |
 | `-glow` |  | include emissive rune and edge accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `claymore` | greatsword preset: claymore, zweihander, colossal, flamberge, runeblade, or pedestal |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for forged wear, runes, and stone pedestal detail |
@@ -8123,7 +8122,7 @@ kiln gen mesh grenade [flags]
 | `-crate` |  | include an open wooden/metal ordnance box holding the grenades |
 | `-finish finish` |  | surface finish: olive, tan, black, smoke, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pin` | `true` | include safety pull ring and cotter pin assembly |
 | `-preset preset` | `pineapple` | grenade preset: pineapple, frag, smoke, flashbang, stick, or scifi |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
@@ -8173,8 +8172,8 @@ kiln gen mesh grill [flags]
 | `-color color` |  | body finish color: black, red, steel, green, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing charcoal embers |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open the grill lid or swing the grate to reveal coals |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `kettle` | grill preset: kettle, gas, smoker, park, hibachi, or brick |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal, food, and brick variation |
@@ -8192,7 +8191,7 @@ kiln gen mesh grindstone [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: oak, weathered, iron, dwarven, or industrial (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | grindstone preset: medieval, handcrank, seated, electric, dwarven, or millstone |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for surface wear and prop variation |
@@ -8215,7 +8214,7 @@ kiln gen mesh guardbooth [flags]
 | `-gate-open` |  | raise barrier gate arm into open position |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive interior desk light, warning beacon, and status strips |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `military` | guard booth preset: military, parking, sentry, toll, industrial, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
@@ -8235,8 +8234,8 @@ kiln gen mesh guardshack [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing interior lamp, exterior security lights, and rooftop beacon/searchlight |
 | `-material preset` |  | cladding preset: aluminum, concrete, timber, steel, or weathered (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.35` | sliding pass window and hinged entrance door opening fraction in \[0.0, 1.0\] |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for sandbag, rooftop fixture, and interior prop variation |
 | `-style style` | `modern` | guard shack style: modern, military, or vintage |
 | `-width width` | `2.4` | booth width along X in meters (1.4..8.0) |
@@ -8293,7 +8292,7 @@ kiln gen mesh guillotine [flags]
 | `-blade-pos position` | `0.85` | blade drop position along guide rails (0.0=rested at lunette, 1.0=raised to crossbeam) |
 | `-finish finish` |  | material finish: oak, darkwood, iron, or weathered (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | guillotine preset: classic, scaffold, dungeon, compact, halifax, or weathered |
 | `-scaffold` | `true` | include raised wooden platform and stairs (default follows preset when unset) |
 | `-scale scale` | `1` | uniform prop scale multiplier (0.1..10.0) |
@@ -8340,7 +8339,7 @@ kiln gen mesh gunpowder [flags]
 | `-hoops hoops` | `4` | number of metal barrel hoops (4 or 6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit glowing spark at the fuse tip |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `keg` | gunpowder prop preset: keg, stack, open, horn, magazine, or blasting |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -8359,7 +8358,7 @@ kiln gen mesh gurney [flags]
 | `-incline angle` | `15` | backrest tilt angle in degrees (0..60) |
 | `-iv` | `true` | include attached corner IV drip pole and hanging saline bag |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `er` | gurney preset: er, ambulance, icu, morgue, abandoned, or scifi |
 | `-rails` | `true` | raise chrome or molded side safety guardrails |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
@@ -8424,7 +8423,7 @@ kiln gen mesh halberd [flags]
 | `-finish finish` | `steel` | metal finish: steel, darkiron, gilded, or weathered |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.2` | total polearm length in meters (> 0) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `swiss` | polearm preset: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial |
 | `-rack` |  | include vertical armory display stand |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -8505,7 +8504,7 @@ kiln gen mesh handtruck [flags]
 | `-height meters` | `1.28` | overall frame height along Y in meters in \[0.85, 2.00\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | frame material preset: steel-red, industrial-blue, safety-yellow, brushed-aluminum, or galvanized (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo box sizing and placement variation |
 | `-style style` | `classic` | hand truck style: classic, appliance, or convertible |
 | `-tilt degrees` | `12` | backward rolling tilt angle in degrees in \[0, 45\] |
@@ -8571,7 +8570,7 @@ kiln gen mesh harborcrane [flags]
 | `-color color` |  | structural color theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default) |
 | `-container` | `true` | include suspended cargo container or crate on spreader |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `gantry` | harbor crane preset: gantry, rtg, jib, wooden, derrick, or scifi |
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
@@ -8665,7 +8664,7 @@ kiln gen mesh haybale [flags]
 | `-finish finish` |  | straw/wrap finish: golden, dry, weathered, silage, or autumn (empty uses preset default) |
 | `-fork` |  | include leaning wooden pitchfork with forged iron tines (default true for stack) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `round` | hay bale preset: round, rectangular, stack, haystack, silage, or wagon |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic straw, lump, and placement variation |
@@ -8750,7 +8749,7 @@ kiln gen mesh helipadprop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing perimeter touchdown beacons and mast obstruction lights |
 | `-material preset` | `auto` | deck material preset: auto, concrete, steel, marston, or composite |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for equipment layout and windsock heading |
 | `-shape shape` | `octagon` | landing deck planform shape: octagon or circle |
 | `-style style` | `rooftop` | helipad style: rooftop, military, or scifi |
@@ -8789,7 +8788,7 @@ kiln gen mesh henhouse [flags]
 | `-eggs` | `true` | include straw nesting box with eggs and feed trough |
 | `-finish finish` |  | material finish: wood, redbarn, cedar, weathered, or white (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `coop` | henhouse preset: coop, run, redbarn, tractor, medieval, or modern |
 | `-ramp` | `true` | include a cleated wooden chicken ramp |
 | `-run` |  | attach an enclosed wire-mesh poultry run |
@@ -8832,7 +8831,7 @@ kiln gen mesh hockey [flags]
 | `-goal-height height` | `1.22` | goal cage or dasher board height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net` | `true` | include woven nylon goal net mesh |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `goal` | hockey preset: goal, boards, penaltybox, pond, street, or crease |
 | `-pucks pucks` | `3` | number of vulcanized rubber pucks to scatter (0..24) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and snow variation |
@@ -8876,7 +8875,7 @@ kiln gen mesh hologramtable [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | project floating translucent holographic display and illuminate emitter accents |
 | `-material material` |  | chassis material preset: titanium, obsidian, military, cyber, or brass (empty = style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for holographic projection and panel layout |
 | `-style style` | `starmap` | hologram table style: starmap, terrain, or citygrid |
 | `-width width` |  | overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
@@ -8895,7 +8894,7 @@ kiln gen mesh holotable [flags]
 | `-holo-color color` | `cyan` | hologram emission color: cyan, amber, emerald, crimson, or violet |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing holographic projection and illuminated perimeter UI pads |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `planet` | holo-table preset: planet, tactical, fleet, city, relic, or off |
 | `-rings` | `true` | include floating orbital or grid calibration rings |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
@@ -8936,7 +8935,7 @@ kiln gen mesh hopper [flags]
 | `-grate` | `true` | include top steel grizzly screening grate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include maintenance access ladder and handrails |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `ore` | hopper preset: ore, forklift, grain, concrete, rail, or scifi |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ore chunks, fill mound, and surface variation |
@@ -9005,8 +9004,8 @@ kiln gen mesh hospitalcart [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate defibrillator ECG readout, status LEDs, and sci-fi accent strips |
 | `-material preset` |  | material preset: er-red, stainless, scifi-white, icu-blue, or worn (default: style preset) |
+| `-o file` |  | output GLB file (required) |
 | `-open float` | `0.35` | pull-out fraction of the active supply drawer (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for instrument, vial, and caster variation |
 | `-style style` | `crash` | hospital cart style: crash, surgical, or scifi |
 | `-width width` | `0.78` | overall cart width in meters (> 0) |
@@ -9044,7 +9043,7 @@ kiln gen mesh hotdogcart [flags]
 | `-color color` |  | umbrella and accent color theme: nyc, red, yellow, pink, or green (empty uses preset default) |
 | `-condiments` | `true` | include ketchup/mustard bottles, napkin box, and beverage cooler |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `nyc` | vendor cart preset: nyc, pretzel, icecream, coffee, boardwalk, or taco |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
@@ -9105,7 +9104,7 @@ kiln gen mesh hoverbike [flags]
 | `-length length` |  | overall speeder length in meters (0 uses style default; else in \[1.8, 6.0\]) |
 | `-lit` | `true` | enable glowing plasma vents, anti-grav repulsor rings, headlights, and HUD |
 | `-material preset` |  | material preset: carbon, desert, rust, chrome, matte, or neon (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel, vent, and greeble variation |
 | `-skids` | `true` | deploy retractable landing skids (false retracts skids into underbelly) |
 | `-style style` | `cyberpunk` | hoverbike style: cyberpunk, recon, or wasteland |
@@ -9125,7 +9124,7 @@ kiln gen mesh hoverboard [flags]
 | `-fins` |  | include rear aerodynamic stabilizer fins |
 | `-glow` | `true` | include emissive repulsor rings and neon trim |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cyber` | hoverboard preset: retro, cyber, racer, industrial, minimal, or dock |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail placement |
@@ -9392,7 +9391,7 @@ kiln gen mesh incubator [flags]
 | `-eggs eggs` | `4` | number of eggs for hatchery and farm presets (1..6) |
 | `-glow` | `true` | include emissive nutrient fluid, heat lamp, or LED telemetry readout |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `specimen` | incubator preset: specimen, lab, hatchery, neonatal, farm, or broken |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles, egg tilt, and shard variation |
@@ -9481,7 +9480,7 @@ kiln gen mesh ivstand [flags]
 | `-finish finish` |  | surface finish: chrome, clinical, olive, rusted, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive pump LCD screens and glowing scifi vials |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hospital` | IV stand preset: hospital, icu, blood, field, vintage, or scifi |
 | `-pumps count` | `1` | pole-mounted digital infusion pumps count (0..3; defaults to preset count if omitted) |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -9520,7 +9519,7 @@ kiln gen mesh jetpack [flags]
 | `-finish finish` |  | surface finish: chrome, tactical, bounty, brass, or arctic (empty uses preset default) |
 | `-glow` | `true` | include emissive thruster core and status strips |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `scifi` | jetpack preset: scifi, retro, bounty, winged, steampunk, or rack |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for surface detail variation |
@@ -9639,7 +9638,7 @@ kiln gen mesh jukeboxprop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip |
 | `-material material` |  | cabinet material preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubble-tube beads, vinyl rack variation, and equalizer bars |
 | `-style style` | `classic` | jukebox style: classic, diner, or cyber |
 | `-width width` |  | overall width in metres (0 preserves style proportion) |
@@ -9676,7 +9675,7 @@ kiln gen mesh katana [flags]
 | --- | --- | --- |
 | `-curve factor` | `1` | blade sori curvature factor (0..2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `katana` | weapon preset: katana, daisho, nodachi, tanto, cyber, or naginata |
 | `-saya` | `true` | include lacquered saya scabbard or blade sheath |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -9804,7 +9803,7 @@ kiln gen mesh kiln [flags]
 | `-finish finish` | `brick` | surface finish: brick, clay, stone, steel, or weathered |
 | `-glow` | `true` | include glowing firemouth coals, embers, or burner glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pots int` | `4` | number of terracotta ceramic vessels or amphorae beside kiln (0..8) |
 | `-preset preset` | `beehive` | kiln preset: beehive, bottle, studio, anagama, brickoven, or rotary |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -9885,7 +9884,7 @@ kiln gen mesh kotatsu [flags]
 | `-color color` |  | fabric color theme: indigo, crimson, plaid, cream, or matcha (empty uses preset default) |
 | `-cushions cushions` | `4` | number of zabuton floor cushions or zaisu chairs (0..4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | kotatsu preset: classic, ryokan, modern, round, summer, or hearth |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and fabric variation |
@@ -9907,8 +9906,8 @@ kiln gen mesh labcentrifuge [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing digital RPM/timer readout and status LEDs |
 | `-material material` |  | chassis material preset: clinical, steel, biohazard, or scifi (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open factor` | `0.45` | hinged lid opening factor (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for sample liquid variation |
 | `-style style` | `benchtop` | centrifuge style: benchtop, floor, or scifi |
 | `-tubes tubes` | `8` | number of seated sample test tubes in the rotor (4..12) |
@@ -10051,7 +10050,7 @@ kiln gen mesh laserturret [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing energy capacitor cells, focusing crystal aperture, and targeting optic |
 | `-material preset` | `military` | armor material preset: military, stealth, ceramic, industrial, or orbital |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel greebles, bolts, and conduit variation |
 | `-style style` | `sentry` | laser turret style: sentry, ceiling, or orbital |
 | `-width width` |  | overall footprint width in meters (0.30..25; 0 uses style default) |
@@ -10070,7 +10069,7 @@ kiln gen mesh lathe [flags]
 | `-color color` | `industrial` | finish color scheme: industrial, green, blue, rusted, or scifi |
 | `-guard` | `true` | include chuck or splash safety guard |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `engine` | lathe preset: engine, cnc, vintage, wood, bench, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
@@ -10093,7 +10092,7 @@ kiln gen mesh launchramp [flags]
 | `-length length` |  | overall ramp length in meters (0 uses style default; 4.0..40.0) |
 | `-lit` | `true` | enable glowing directional boost chevrons and edge runway lights |
 | `-material preset` |  | material preset: steel, timber, alloy, weathered, or neon (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and surface detail variation |
 | `-style style` | `stunt` | launch ramp style: stunt, motocross, or scifi |
 | `-width width` |  | overall ramp deck width in meters (0 uses style default; 2.0..20.0) |
@@ -10137,7 +10136,7 @@ kiln gen mesh lawnmower [flags]
 | `-bag` | `true` | include rear grass-catcher bag attachment |
 | `-color color` |  | body paint color: red, green, yellow, orange, or blue (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `push` | lawnmower preset: push, riding, zeroturn, reel, robot, or electric |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire tread and fabric variation |
@@ -10241,7 +10240,7 @@ kiln gen mesh lifering [flags]
 | --- | --- | --- |
 | `-color scheme` |  | lifebuoy color scheme: orange, red, white, yellow, or vintage (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-post` |  | include pier mounting post or stand (defaults true for cabinet, post, and pool) |
 | `-preset preset` | `ring` | lifebuoy preset: ring, cabinet, post, vintage, pool, or shiprail |
 | `-rope` | `true` | include looped grab rope and coiled throw line |
@@ -10261,7 +10260,7 @@ kiln gen mesh lift [flags]
 | `-color color` | `yellow` | painted steel color scheme: yellow, blue, red, orange, or scifi |
 | `-elevation extension` | `0.35` | normalized lift extension height (0.0..1.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `scissor` | lift preset: scissor, carlift, freight, palletjack, enginehoist, or scifi |
 | `-rails` | `true` | include safety guardrails and protective barriers |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -10328,7 +10327,7 @@ kiln gen mesh lighthouseprop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the rotating Fresnel lens or laser beacon core |
 | `-material preset` |  | material preset: classic, weathered, iron, titanium, or granite (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lens angle and detail variation |
 | `-style style` | `coastal` | lighthouse style: coastal, skeletal, or scifi |
 
@@ -10366,8 +10365,8 @@ kiln gen mesh loadingdock [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate red/green dock-lock traffic signal and overhead bay floodlight |
 | `-material material` | `concrete` | surface material preset: concrete, weathered, industrial, or titanium |
+| `-o file` |  | output GLB file (required) |
 | `-open ratio` | `0.35` | bay roll-up or blast door opening ratio (0.0..1.0) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural detail variation |
 | `-style style` | `warehouse` | loading dock style: warehouse, factory, or starport |
 | `-width metres` | `6` | overall bay width along X in metres (3.5..14.0) |
@@ -10386,8 +10385,8 @@ kiln gen mesh locker [flags]
 | `-bench` |  | include wooden locker-room bench in front |
 | `-color color` |  | locker finish color: blue, gray, red, green, olive, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open-bay 0..6` |  | 1-based index of locker door swung open (0..6, 0 = all closed) |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `school` | locker preset: school, gym, station, military, parcel, or horror |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware, prop, and wear variation |
@@ -10446,7 +10445,7 @@ kiln gen mesh loom [flags]
 | `-cloth-color color` | `crimson` | woven cloth color: crimson, indigo, emerald, ochre, or linen |
 | `-finish finish` | `oak` | loom frame material finish: oak, walnut, weathered, or iron |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `floor` | loom preset: floor, tapestry, viking, industrial, tabletop, or workshop |
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handcrafted variation |
@@ -10463,8 +10462,8 @@ kiln gen mesh lootbox [flags]
 | --- | --- | --- |
 | `-beacon` |  | attach a vertical signal antenna and strobe beacon |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | hinge lid open at an angle revealing interior tray and loot |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `scifi` | lootbox preset: scifi, airdrop, weaponcase, legendary, cyber, or open |
 | `-rarity tier` | `rare` | rarity emissive tier: common, rare, epic, legendary, or mythic |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -10485,7 +10484,7 @@ kiln gen mesh luggagecart [flags]
 | `-length length` | `1.22` | overall cart length along Z in meters (> 0) |
 | `-luggage int` | `2` | number of stacked suitcases/trunks on the deck (0..4) |
 | `-material preset` | `auto` | frame material preset: auto, brass, chrome, aluminum, bronze, or aged |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for luggage layout and caster angle variation |
 | `-style style` | `bellhop` | cart style: bellhop, airport, or vintage |
 | `-width width` | `0.66` | overall cart width along X in meters (> 0) |
@@ -10503,7 +10502,7 @@ kiln gen mesh mace [flags]
 | `-finish finish` | `steel` | metal finish: steel, darkiron, gold, bronze, or weathered |
 | `-flanges N` | `6` | number of flanges, spike columns, or stud rows N (4..10) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `flanged` | mace preset: flanged, morningstar, paladin, maul, scepter, or club |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle craft variation |
@@ -10669,8 +10668,8 @@ kiln gen mesh manholecover [flags]
 | `-diameter diameter` |  | cover diameter in meters for circular styles (0 = style default; 0.30..2.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `castiron` | cover metal preset: castiron, rusted, galvanized, bronze, or titanium |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | lid opening fraction in \[0.0, 1.0\] (0 = seated flush, 1 = ajar/open revealing shaft rim and ladder rung) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lug wear, bolt angle, and lid offset variation |
 | `-style style` | `sewer` | manhole cover style: sewer, grate, or scifi |
 | `-thickness thickness` |  | cover and collar thickness in meters (0 = style default; 0.02..0.30) |
@@ -10688,7 +10687,7 @@ kiln gen mesh mannequin [flags]
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: white, linen, wood, yellow, chrome, or weathered (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pose pose` |  | mannequin pose: neutral, contrapposto, action, or seated (empty uses preset default) |
 | `-preset preset` | `fashion` | mannequin preset: fashion, tailor, artist, crashtest, horror, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -10824,7 +10823,7 @@ kiln gen mesh mechlegs [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing servo status rings and chassis warning indicators |
 | `-material preset` |  | armor material preset: military, industrial, desert, arctic, stealth, or crimson (default depends on style) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for armor panel and conduit variation |
 | `-stride stride` |  | walking stride pose offset in \[0.0, 1.0\] (0 = neutral stance, 1 = full stride) |
 | `-style style` | `reverse` | mech legs style: reverse, biped, or quad |
@@ -10847,7 +10846,7 @@ kiln gen mesh medbaybed [flags]
 | `-length length` | `2.15` | bed overall length in meters (1.5..3.2) |
 | `-lit` | `true` | enable glowing vitals monitor display, diagnostic scanner emitters, and status LEDs |
 | `-material material` |  | frame material preset: clinical, titanium, olive, or chrome (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-rails` | `true` | include articulated side safety rails or overhead diagnostic scanner arch |
 | `-seed seed` | `1` | deterministic PRNG seed for bedding creases and detail variation |
 | `-style style` | `biobed` | medbay bed style: biobed, icu, or field |
@@ -10886,8 +10885,8 @@ kiln gen mesh medkit [flags]
 | `-color color` |  | case color theme: white, red, olive, yellow, or scifi (empty uses preset default) |
 | `-emblem emblem` | `cross` | medical emblem relief: cross, caduceus, heart, or plus |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open lid or cabinet door with interior medical supplies (defaults true for -preset open) |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | medkit preset: classic, military, scifi, open, aed, or wallstation |
 | `-scale scale` | `1` | uniform scale factor (0.1..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior supply and detail variation |
@@ -10964,7 +10963,7 @@ kiln gen mesh metaldetector [flags]
 | `-finish finish` |  | housing finish palette: gray, black, white, olive, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive status bars, scan curtains, and LCD screen |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `arch` | detector preset: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and sensor angle variation |
@@ -11009,7 +11008,7 @@ kiln gen mesh micstand [flags]
 | `-cable` | `true` | include coiled XLR microphone cable at base |
 | `-finish finish` | `chrome` | hardware finish: chrome, black, gold, brass, or retro |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-popfilter` |  | include gooseneck circular mesh pop filter |
 | `-preset preset` | `vintage` | microphone stand preset: vintage, boom, studio, broadcast, overhead, or boxing |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
@@ -11030,8 +11029,8 @@ kiln gen mesh millmachine [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing DRO/CNC readout screen, status beacon, and LED worklamp |
 | `-material material` |  | body paint material preset: enamel, industrial, machinist, weathered, or cleanroom (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open ratio` | `0.35` | sliding enclosure door or safety chip shield opening ratio (0.0..1.0) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for handwheel angles, tool carousel, and shop detail variation |
 | `-style style` | `knee` | milling machine style: knee, cnc, or boring |
 | `-width metres` | `1.5` | overall machine width along X in metres (0.9..4.5) |
@@ -11070,7 +11069,7 @@ kiln gen mesh mine [flags]
 | `-finish finish` |  | surface finish: olive, rusted, naval, tactical, or scifi (empty uses preset default) |
 | `-horns horns` | `10` | number of contact horns for naval and space mines (6..18) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `naval` | mine preset: naval, antitank, claymore, bouncing, proximity, or space |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
@@ -11140,7 +11139,7 @@ kiln gen mesh missile [flags]
 | `-finish finish` |  | fuselage finish: white, olive, stealth, arctic, or scifi (empty uses preset default) |
 | `-fins fins` | `4` | stabilizer fins count: 4 or 6 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `airtoair` | ordnance preset: airtoair, sam, cruise, silo, pod, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle layout variation |
@@ -11162,7 +11161,7 @@ kiln gen mesh missilepod [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing targeting optic and launch-ready status LEDs |
 | `-material preset` | `olive` | armor finish preset: olive, desert, gunmetal, arctic, or scifi |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-rows rows` | `2` | missile tube grid rows (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for warhead stagger and rivet detail |
 | `-style style` | `sam` | launcher style: sam, rocket, or vls |
@@ -11203,7 +11202,7 @@ kiln gen mesh mixingboard [flags]
 | `-finish finish` |  | surface finish: studio, black, vintage, broadcast, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit VU meter bridge, glowing LED level ladders, and touchscreens |
-| `-out .glb` |  | output .glb file path (required) |
+| `-o .glb` |  | output .glb file path (required) |
 | `-preset preset` | `studio` | console preset: studio, live, broadcast, compact, lighting, or vintage |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for fader, knob, and LED meter variation |
@@ -11251,7 +11250,7 @@ kiln gen mesh monolith [flags]
 | `-glow` | `true` | include glowing alien or arcane energy fissures and conduits |
 | `-height height` | `6` | monolith height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `alien` | monolith preset: alien, precursor, stonehenge, brutalist, eldritch, or portal |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for crater, shard, and fracture variation |
@@ -11338,7 +11337,7 @@ kiln gen mesh mri [flags]
 | `-finish finish` |  | surface finish: clinical, blue, gray, weathered, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive bore LED ring and console screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `mri` | scanner preset: mri, ct, open, carm, scifi, or abandoned |
 | `-scale scale` | `1` | uniform model scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
@@ -11464,7 +11463,7 @@ kiln gen mesh nvg [flags]
 | `-flipped` |  | stow NVGs in flipped-up position instead of deployed |
 | `-glow` | `true` | enable emissive phosphor-green or white-phosphor objective lens glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `quad` | NVG preset: quad, dual, mono, stealth, helmet, or cased |
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, fastener, and detail variation |
@@ -11597,7 +11596,7 @@ kiln gen mesh oilpumpjack [flags]
 | `-length length` |  | overall unit length in meters (0 uses style default; 3.0..24.0) |
 | `-lit` | `true` | enable emissive warning beacon and control panel status LEDs |
 | `-material preset` |  | material preset: painted, rusted, industrial, desert, or offshore (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-phase phase` | `0.15` | walking-beam cycle phase in \[0.0, 1.0\] articulating horsehead, pitman arms, and counterweight cranks |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, scrap, and hardware variation |
 | `-style style` | `classic` | pumpjack style: classic, wasteland, or modern |
@@ -11665,7 +11664,7 @@ kiln gen mesh operatingtable [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include articulated overhead surgical shadowless lamp |
 | `-lit` | `true` | enable emissive overhead surgical lamp pods and displays |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `modern` | table preset: modern, vintage, dental, cyber, field, or abandoned |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for instrument and wear variation |
@@ -11731,7 +11730,7 @@ kiln gen mesh orrery [flags]
 | `-finish finish` |  | surface material finish: brass, bronze, gold, holo, or arcane (default: preset-matched) |
 | `-glow` | `true` | enable emissive sun, astral crystal, or hologram core glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-planets planets` | `6` | number of orbiting planets (3..8) |
 | `-preset preset` | `clockwork` | orrery preset: clockwork, armillary, holo, arcane, desk, or grand |
 | `-rings rings` | `3` | number of concentric celestial rings (2..5) |
@@ -11770,8 +11769,8 @@ kiln gen mesh oven [flags]
 | `-cookware` | `true` | include cookware (pot, skillet, kettle, loaves, or pizza peel) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm interior oven glow or pizza hearth flames |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | hinge oven door ajar revealing interior wire racks |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `range` | oven preset: range, pizza, commercial, vintage, bakery, or retro |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
@@ -11831,7 +11830,7 @@ kiln gen mesh pagodalantern [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm glowing fire-chamber lantern core |
 | `-moss` |  | include weathered moss caps on eaves and plinth |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `kasuga` | lantern preset: kasuga, yukimi, oribe, bronze, pagoda, or mossy |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed for weathering and moss placement |
@@ -11853,7 +11852,7 @@ kiln gen mesh palletjack [flags]
 | `-lift factor` | `0.15` | fork lift height factor in \[0, 1\] |
 | `-lit` | `true` | enable emissive glow on battery charge gauge and status LED for electric style |
 | `-material preset` | `default` | paint material preset: default, yellow, orange, blue, red, or galvanized |
-| `-out .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tiller tilt, steering angle, and hardware variation |
 | `-style style` | `manual` | pallet jack style: manual, electric, or scissor |
 | `-width metres` |  | overall width in metres (0 uses style default) |
@@ -11871,7 +11870,7 @@ kiln gen mesh parkingmeter [flags]
 | `-color color` | `silver` | housing finish color: silver, gray, yellow, blue, or rusted |
 | `-expired` | `true` | show red expired flag/warning instead of green active indicator |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | parking meter preset: classic, double, kiosk, ev, barrier, or retro |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and finish variation |
@@ -11893,7 +11892,7 @@ kiln gen mesh patrolboat [flags]
 | `-length length` |  | overall hull length in meters (0 = style default, or 5.0..28.0) |
 | `-lit` | `true` | enable glowing searchlight, port/starboard navigation lights, masthead beacon, and console glow |
 | `-material material` |  | hull finish material preset: naval, coastguard, stealth, olive, or arctic (empty = style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for deck hardware, antennas, and equipment variation |
 | `-style style` | `gunboat` | patrol boat style: gunboat, coastguard, or stealth |
 
@@ -11912,8 +11911,8 @@ kiln gen mesh payphonebooth [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable illuminated interior ceiling lamp and backlit transom sign |
 | `-material preset` | `default` | material preset: default, weathered, chrome, or night |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.25` | door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle interior and hardware variation |
 | `-style style` | `british` | booth style: british, nyc, or japanese |
 | `-width width` | `1.05` | overall booth width in meters (0.75..2.20) |
@@ -11971,7 +11970,7 @@ kiln gen mesh periscope [flags]
 | `-handles` | `true` | include fold-out grips, handlebars, or elevation wheels |
 | `-height height` |  | override mast or column height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `submarine` | periscope preset: submarine, mast, trench, tank, steampunk, or scifi |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle fixture and angle variation |
@@ -12032,7 +12031,7 @@ kiln gen mesh photobooth [flags]
 | `-curtain fraction` | `0.25` | curtain pulled-open fraction (0.0 closed .. 1.0 open) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit marquee, interior flash diffuser, and illuminated screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | photo booth preset: classic, purikura, passport, vintage, selfie, or cyber |
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for curtain ripple and photo strip variation |
@@ -12078,7 +12077,7 @@ kiln gen mesh picnic [flags]
 | `-cloth` |  | include draped red-and-white checkered picnic cloth |
 | `-finish finish` |  | surface finish: cedar, weathered, concrete, green, or painted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `wood` | picnic preset: wood, umbrella, concrete, octagon, blanket, or steel |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, umbrella, and prop variation |
@@ -12164,8 +12163,8 @@ kiln gen mesh pillory [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: oak, darkwood, weathered, or iron (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | raise hinged top yoke open (defaults to true for weathered preset) |
-| `-out file` |  | output GLB file (required) |
 | `-padlock` | `true` | include forged iron padlock and chain |
 | `-preset preset` | `standing` | pillory preset: standing, stocks, double, platform, dungeon, or weathered |
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
@@ -12213,7 +12212,7 @@ kiln gen mesh pinballprop [flags]
 | `-length length` |  | cabinet length in meters (0 uses style default; custom 0.90..2.20) |
 | `-lit` | `true` | illuminate vertical backbox scoreboard, pop-bumper caps, and playfield inserts |
 | `-material material` |  | cabinet material preset: painted, cyber, wood, or chrome (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for playfield fixture and ball variation |
 | `-style style` | `classic` | pinball cabinet style: classic, modern, or vintage |
 | `-width width` |  | cabinet width in meters (0 uses style default; custom 0.42..1.10) |
@@ -12231,7 +12230,7 @@ kiln gen mesh pingpong [flags]
 | `-balls int` | `3` | number of ping-pong balls placed on the table (0..12) |
 | `-color color` |  | tabletop surface color: blue, green, charcoal, or concrete (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-paddles int` | `2` | number of paddles placed on the table (0..4) |
 | `-preset preset` | `tournament` | table preset: tournament, recroom, outdoor, folded, arena, or mini |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -12291,7 +12290,7 @@ kiln gen mesh pitstop [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive pit-release LED lights and telemetry screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `gantry` | pit-stop preset: gantry, pitwall, garage, fuelrig, startarch, or tires |
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
@@ -12432,7 +12431,7 @@ kiln gen mesh podium [flags]
 | `-finish finish` |  | material finish: classic, racing, wood, esports, or marble (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mics int` |  | number of gooseneck microphones (0..3; lectern defaults to 2 if omitted) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `olympic` | podium preset: olympic, motorsport, lectern, esports, award, or marble |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for procedural detail variation |
@@ -12574,7 +12573,7 @@ kiln gen mesh popcorn [flags]
 | `-color color` | `red` | enamel paint color theme: red, black, gold, pink, or blue |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm interior heating lamp and backlit marquee glow |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cart` | popcorn prop preset: cart, cinema, tabletop, cottoncandy, fairground, or buckets |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for popcorn mound and prop variation |
@@ -12694,8 +12693,8 @@ kiln gen mesh postboxprop [flags]
 | `-height height` |  | overall height along Y in meters (0 = style default; 0.60..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `default` | material preset: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | articulated pull-down mail drop chute opening fraction in \[0.0, 1.0\] |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt rotation and hardware detail variation |
 | `-style style` | `american` | postbox style: american, british, or japanese |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.25..2.0) |
@@ -12824,7 +12823,7 @@ kiln gen mesh potterywheel [flags]
 | --- | --- | --- |
 | `-finish finish` | `studio` | wheel frame material finish: studio, oak, cedar, stone, or weathered |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `studio` | pottery wheel preset: studio, kickwheel, japanese, workshop, tabletop, or ancient |
 | `-scale scale` | `1` | uniform model scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ceramic and prop variation |
@@ -12863,7 +12862,7 @@ kiln gen mesh powerline [flags]
 | --- | --- | --- |
 | `-finish finish` |  | structure material finish: galvanized, wood, concrete, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pylon` | powerline preset: pylon, woodpole, urban, hframe, span, or damaged |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and cable variation |
@@ -12909,7 +12908,7 @@ kiln gen mesh press [flags]
 | --- | --- | --- |
 | `-color color` |  | frame finish color: red, gray, yellow, wood, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hydraulic` | press preset: hydraulic, shop, printing, wine, stamping, or scifi |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and material detail variation |
@@ -12931,7 +12930,7 @@ kiln gen mesh pressbrake [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing CNC HMI screen, status indicator lamps, and work-zone LED |
 | `-material preset` |  | material preset: industrial, vintage, workshop, safety, or weathered (empty selects style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle tooling, hose, and workpiece variation |
 | `-stroke ratio` | `0.25` | ram stroke closure ratio from 0.0 (open) to 1.0 (closed) |
 | `-style style` | `hydraulic` | press style: hydraulic, stamping, or hframe |
@@ -12952,8 +12951,8 @@ kiln gen mesh printeroffice [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing LCD control panel and status indicator LEDs |
 | `-material preset` |  | material preset: office, charcoal, beige, industrial, or cleanroom (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin |
-| `-out file` |  | output GLB file (required) |
 | `-paper` | `true` | include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste |
 | `-seed seed` | `1` | deterministic PRNG seed for printhead position and paper sheet variation |
 | `-style style` | `copier` | printer style: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder |
@@ -13066,7 +13065,7 @@ kiln gen mesh pump [flags]
 | `-gauges` | `true` | include pressure or flow dials and readouts |
 | `-hose` | `true` | include fuel, suction, or transfer hose and nozzle |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `gas` | pump preset: gas, pumpjack, centrifugal, handpump, dewatering, or scifi |
 | `-scale scale` | `1` | uniform mesh scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and weathering variation |
@@ -13086,7 +13085,7 @@ kiln gen mesh punchingbag [flags]
 | `-color color` | `black` | leather and finish color: black, red, leather, or vintage |
 | `-gloves` | `true` | include a pair of hanging or resting boxing gloves |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `heavy` | training prop preset: heavy, speedbag, freestanding, doubleend, rack, or wooden |
 | `-scale factor` | `1` | uniform scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for creasing, chain twist, and stance variation |
@@ -13237,7 +13236,7 @@ kiln gen mesh radarconsole [flags]
 | `-hood` | `true` | include anti-glare radar scope hood |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: navy, charcoal, olive, titanium, or ivory (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-rack` | `true` | include side equipment rack and cooling vents |
 | `-seed seed` | `1` | deterministic PRNG seed for blip placement, LED states, and toggle positions |
 | `-style style` | `naval` | console style: naval, atc, or scifi |
@@ -13308,7 +13307,7 @@ kiln gen mesh radiodish [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing aviation warning strobe and transceiver status LEDs |
 | `-material preset` |  | material preset: white, olive, arctic, weathered, or industrial (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-ribs ribs` | `12` | number of rear radial truss ribs (6..24) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
 | `-style style` | `observatory` | radio dish style: observatory, tactical, or rooftop |
@@ -13328,7 +13327,7 @@ kiln gen mesh radiotower [flags]
 | `-dishes int` | `2` | number of microwave dish drums or transceivers (0..6) |
 | `-finish finish` |  | surface finish: aviation, galvanized, rusted, olive, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `lattice` | tower preset: lattice, cell, guyed, military, rooftop, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna azimuths and detail variation |
@@ -13502,7 +13501,7 @@ kiln gen mesh reactorcore [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing plasma/Cherenkov energy core and radiation status beacons |
 | `-material preset` | `titanium` | material preset: titanium, industrial, copper, ceramic, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pipes count` |  | heavy coolant manifold pipe count (0 = style default; otherwise in \[2, 12\]) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
 | `-style style` | `warp` | reactor core style: warp, tokamak, or fission |
@@ -13541,7 +13540,7 @@ kiln gen mesh recordplayer [flags]
 | `-cover-open` |  | prop the hinged dust cover open at 45 degrees |
 | `-finish finish` |  | body and cabinet finish: walnut, black, silver, teal, or red (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hifi` | record player preset: hifi, console, suitcase, dj, audiophile, or crate |
 | `-records int` | `8` | number of upright vinyl LP sleeves in console or crate (0..12) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -13589,7 +13588,7 @@ kiln gen mesh revolver [flags]
 | `-chambers chambers` | `6` | cylinder chambers count: 5, 6, or 8 |
 | `-finish finish` | `blued` | metal finish: blued, chrome, brass, tactical, or weathered |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `western` | revolver preset: western, snubnose, magnum, topbreak, tactical, or holster |
 | `-scale scale` | `1` | uniform mesh scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cartridge layout and variation |
@@ -13607,7 +13606,7 @@ kiln gen mesh rifle [flags]
 | `-bipod` |  | include folding front bipod (default true for sniper, false otherwise) |
 | `-finish finish` |  | surface finish: tactical, tan, wood, arctic, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `carbine` | weapon preset: carbine, sniper, lever, bullpup, scifi, or rack |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-scope` |  | include telescopic or red-dot optic (default depends on preset) |
@@ -13654,8 +13653,8 @@ kiln gen mesh roadbarrier [flags]
 | `-length length` | `2` | overall barrier length along X in meters (0.8..6.0) |
 | `-lit` |  | enable emissive top amber warning beacon lights and checkpoint status LEDs |
 | `-material preset` | `standard` | material preset: standard, weathered, highvis, or tactical |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | boom-arm lift fraction for boomgate (0..1; 0=closed, 1=raised) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cap orientation, beacon phase, and hardware variation |
 | `-style style` | `plastic` | barrier style: plastic, sawhorse, or boomgate |
 
@@ -13732,7 +13731,7 @@ kiln gen mesh robotarm [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive status beacon LEDs and end-effector indicator lights |
 | `-material material` | `auto` | arm housing material: auto, orange, white, gunmetal, yellow, or titanium |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pose pose` | `0.5` | shoulder/elbow articulation pose from 0 (retracted) to 1 (extended) |
 | `-reach reach` |  | target nominal arm reach in meters (0 = style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for dress-pack and detail variation |
@@ -13995,7 +13994,7 @@ kiln gen mesh royalbed [flags]
 | `-curtains` | `true` | include tied-back corner canopy drapes (defaults false for noble unless set) |
 | `-dais` |  | elevate bed on a 2-step carpeted chamber dais (defaults true for preset dais) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pillows pillows` | `4` | number of plump pillows and bolsters (2..6) |
 | `-preset preset` | `fourposter` | royal bed preset: fourposter, baroque, gothic, oriental, noble, or dais |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -14074,7 +14073,7 @@ kiln gen mesh runestone [flags]
 | `-glow` | `true` | include emissive carved rune channels, arcane core, and shrine flames |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss` | `true` | include mossy caps and base accents |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `nordic` | runestone preset: nordic, waystone, shattered, celtic, obsidian, or shrine |
 | `-rune-color color` | `cyan` | emissive rune color: cyan, gold, crimson, emerald, or violet |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -14200,7 +14199,7 @@ kiln gen mesh satellitedish [flags]
 | `-elevation degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
 | `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
@@ -14218,7 +14217,7 @@ kiln gen mesh sawmill [flags]
 | `-finish finish` | `frontier` | material finish: frontier, industrial, weathered, or modern |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-logs logs` | `3` | number of bark-covered timber logs (1..6) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-planks` | `true` | include neatly stacked sawn lumber planks |
 | `-preset preset` | `frontier` | sawmill preset: frontier, bandsaw, tablesaw, shed, logdeck, or vintage |
 | `-roof` |  | include open-sided timber shed canopy roof |
@@ -14356,7 +14355,7 @@ kiln gen mesh scoreboard [flags]
 | `-board-height height` |  | scoreboard cabinet height in meters (0 uses preset default) |
 | `-home score` | `24` | home team score displayed on LED/flip panels (0..99) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `stadium` | scoreboard preset: stadium, jumbotron, baseball, gym, esports, or tabletop |
 | `-seed seed` | `1` | deterministic PRNG seed for clock time, innings, and indicator variation |
 | `-theme theme` | `classic` | color theme: classic, modern, retro, or esports |
@@ -14377,7 +14376,7 @@ kiln gen mesh scythe [flags]
 | `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses preset default) |
 | `-glow` |  | include emissive blade edge and rune highlight |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `reaper` | scythe preset: reaper, farm, warscythe, bone, kama, or display |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cloth variation |
@@ -14419,7 +14418,7 @@ kiln gen mesh securitycam [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing red recording tally LED, infrared LED ring, and status indicators |
 | `-material material` | `auto` | surface material preset: auto, white, charcoal, industrial, tactical, or cyber |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pitch pitch` | `-18` | camera head tilt pitch angle in degrees (-90..90) |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit drape, fastener orientation, and detail variation |
@@ -14523,8 +14522,8 @@ kiln gen mesh serverblade [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive status and activity LED arrays |
 | `-material material` | `obsidian` | surface material preset: obsidian, titanium, cleanroom, or retro |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | swing the front perforated mesh/glass door open to expose interior bays |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for LED activity patterns, cable routing, and tape reel angles |
 | `-style style` | `enterprise` | cabinet style: enterprise, liquid, or mainframe |
 | `-width width` | `0.8` | overall cabinet width along X in meters (> 0) |
@@ -14617,7 +14616,7 @@ kiln gen mesh sewingmachine [flags]
 | `-cloth` | `true` | include draped fabric swatch feeding under the presser foot |
 | `-finish finish` |  | surface finish: blackgold, white, mint, industrial, or weathered (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `treadle` | sewing machine preset: treadle, vintage, modern, industrial, tailor, or serger |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cloth drape and prop variation |
@@ -14636,7 +14635,7 @@ kiln gen mesh sextant [flags]
 | `-angle angle` | `25` | index arm reading angle in degrees (0..60) |
 | `-finish finish` |  | material finish: brass, aged, ebony, black, or gold (default: preset finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `brass` | sextant preset: brass, octant, cased, stand, steampunk, or modern |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
@@ -14723,7 +14722,7 @@ kiln gen mesh shipanchor [flags]
 | `-height meters` |  | target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | metal material preset: iron, naval\_steel, bronze, rusted, or galvanized (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for chain lay and barnacle clustering |
 | `-style style` | `admiralty` | anchor style: admiralty, stockless, or grapnel |
 | `-wear wear` | `0.25` | corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
@@ -14743,7 +14742,7 @@ kiln gen mesh shipwheel [flags]
 | `-binnacle` |  | include a brass compass binnacle pedestal ahead of the wheel |
 | `-finish finish` |  | material finish: mahogany, oak, weathered, brass, or steampunk (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `galleon` | ship wheel preset: galleon, double, brass, telegraph, wall, or airship |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
@@ -14781,8 +14780,8 @@ kiln gen mesh shoji [flags]
 | `-finish finish` | `cedar` | wood and trim finish: cedar, darkwood, lacquer, bamboo, or aged |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable warm backlit translucent paper glow |
+| `-o file` |  | output GLB file (required) |
 | `-open open` | `0.25` | sliding door open fraction or folding zigzag angle factor (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-panels panels` | `4` | number of screen panels (2..6) |
 | `-preset preset` | `sliding` | shoji preset: sliding, folding, yukimi, moon, fusuma, or torn |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
@@ -14823,7 +14822,7 @@ kiln gen mesh shopcart [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `1.05` | overall cart length in metres (> 0) |
 | `-material preset` | `chrome` | material preset: chrome, galvanized, painted, or weathered |
-| `-out .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required) |
 | `-seat` | `true` | include fold-down child seat flap (grocery) or rear utility/purse tray (flatbed, double) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster swivel angles and subtle prop variation |
 | `-style style` | `grocery` | cart style: grocery, flatbed, or double |
@@ -14843,7 +14842,7 @@ kiln gen mesh shoppingcart [flags]
 | `-count int` | `4` | number of interlocked carts for nested preset or stacked baskets (2..5) |
 | `-items` |  | populate cart or basket with grocery or scavenged items |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | shopping cart preset: classic, nested, flatbed, survivor, basket, or full |
 | `-scale scale` | `1` | uniform world scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
@@ -14861,7 +14860,7 @@ kiln gen mesh shotgun [flags]
 | `-finish finish` |  | surface finish: wood, tactical, weathered, chrome, or scifi (empty uses preset default) |
 | `-heatshield` |  | include perforated barrel heat-shield (auto-enabled on tactical unless explicitly false) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pump` | shotgun preset: pump, double, sawedoff, tactical, drum, or scifi |
 | `-saddle` |  | include side receiver shell holder (auto-enabled on tactical unless explicitly false) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -14987,7 +14986,7 @@ kiln gen mesh silo [flags]
 | `-finish finish` |  | wall surface finish: galvanized, concrete, rusted, white, or industrial (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include caged side access ladder, stairs, and roof rails |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `grain` | silo preset: grain, concrete, hopper, chemical, missile, or weathered |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and structural detail variation |
@@ -15008,8 +15007,8 @@ kiln gen mesh silobunker [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive perimeter warning strobe lights and interior shaft illumination |
 | `-material preset` | `concrete` | material preset: concrete, weathered, olive, arctic, or titanium |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.35` | blast door opening fraction in \[0.0, 1.0\] (0 = sealed, 1 = fully open) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bollard, and hardware variation |
 | `-style style` | `icbm` | silo bunker style: icbm, pillbox, or orbital |
 | `-width width` |  | overall apron width in meters (0 uses style default; 6.0..60.0) |
@@ -15094,7 +15093,7 @@ kiln gen mesh skee [flags]
 | `-cage` | `true` | include protective target wire or acrylic cage |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | lane length in meters (0 uses preset default, or in \[1.5, 6.0\]) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `classic` | skee-ball preset: classic, neon, vintage, double, compact, or carnival |
 | `-scale scale` | `1` | uniform mesh scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for ball placement and score display |
@@ -15112,7 +15111,7 @@ kiln gen mesh ski [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pairs pairs` | `3` | number of ski pairs in rack preset (1..5) |
 | `-poles` | `true` | include ski poles, twin slalom gate poles, or jump guide flags |
 | `-preset preset` | `alpine` | ski prop preset: alpine, vintage, chairlift, rack, slalom, or jumpramp |
@@ -15219,8 +15218,8 @@ kiln gen mesh sleepingbag [flags]
 | --- | --- | --- |
 | `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` | `true` | fold back top flap revealing inner lining |
-| `-out file` |  | output GLB file (required) |
 | `-pad` | `true` | include foam sleeping pad or tarp beneath |
 | `-pillow` | `true` | include camp pillow or frontier pillow log |
 | `-preset preset` | `mummy` | sleeping bag preset: mummy, rectangular, rolled, cot, frontier, or shelter |
@@ -15382,7 +15381,7 @@ kiln gen mesh snipernest [flags]
 | `-height height` |  | overall nest height in meters (0 uses style default; 0.8..10.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: urban, woodland, arid, winter, or night (default: style preset) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-props` | `true` | include shooting mat, tripod spotting scope, ammo box, and radio pack props |
 | `-seed seed` | `1` | deterministic PRNG seed for cover and prop variation |
 | `-style style` | `urban` | sniper nest style: urban, forest, or desert |
@@ -15401,7 +15400,7 @@ kiln gen mesh snowboard [flags]
 | `-bindings` | `true` | include highback strap bindings (or plate bindings for alpine) |
 | `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `freestyle` | snowboard preset: freestyle, powder, alpine, rack, rail, or boots |
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for rack colorway and prop placement variation |
@@ -15501,7 +15500,7 @@ kiln gen mesh soccer [flags]
 | `-goal-height height` |  | goal crossbar height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net` | `true` | include braided net or cage mesh geometry |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `regulation` | soccer prop preset: regulation, futsal, street, training, dugout, or beach |
 | `-seed seed` | `1` | deterministic PRNG seed for ball, cone, and net variation |
 | `-width width` |  | goal mouth width in meters (0 uses preset default) |
@@ -15564,7 +15563,7 @@ kiln gen mesh solararray [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate inverter charge-status and telemetry LEDs |
 | `-material preset` |  | material preset: monocrystalline, polycrystalline, orbital-gold, or tactical-matte (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cell variation and cable routing |
 | `-style style` | `ground` | solar array style: ground, orbital, or camp |
 | `-tilt tilt` | `32` | panel elevation tilt angle in degrees (-85..85) |
@@ -15584,7 +15583,7 @@ kiln gen mesh solarheater [flags]
 | `-height height` |  | overall peak height along Y in meters (0 = style default; 0.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `galvanized` | surface preset: galvanized, white, stainless, weathered, or industrial |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve, bolt, and plumbing variation |
 | `-style style` | `tubes` | solar heater style: tubes, flatplate, or trough |
 | `-tilt tilt` | `35` | collector tilt angle in degrees (10.0..65.0) |
@@ -15626,7 +15625,7 @@ kiln gen mesh solartower [flags]
 | `-glow` | `true` | include emissive superheated thermal receiver crown |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mirrors panels` | `12` | number of heliostat mirror panels (4..16) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `csp` | solar tower preset: csp, heliostat, colony, parabolic, beacon, or ruined |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and damage variation |
@@ -15647,7 +15646,7 @@ kiln gen mesh sonarstation [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive waterfall spectrogram, bearing dial, and frequency indicators |
 | `-material preset` | `naval` | material preset: naval, vintage, titanium, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-recorder mode` | `auto` | secondary display mode: auto, stripchart, or monitors |
 | `-seed seed` | `1` | deterministic PRNG seed for spectrogram traces, bearing angle, and switch positions |
 | `-style style` | `submarine` | station style: submarine, bathymetry, or abyssal |
@@ -15714,7 +15713,7 @@ kiln gen mesh spaceprobe [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing telemetry beacons, optical sensor rings, and propulsion accents |
 | `-material material` | `nasa` | surface material preset: nasa, stealth, scientific, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for MLI foil facets and micro-details |
 | `-span span` |  | overall wing or boom span in meters (0 uses style default) |
 | `-style style` | `voyager` | space probe style: voyager, orbiter, or recon |
@@ -15755,7 +15754,7 @@ kiln gen mesh speakerstack [flags]
 | `-grille` | `true` | include protective mesh grilles (false exposes woofer cones) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing power, status, and clip LEDs |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `guitar` | speaker stack preset: guitar, festival, reggae, studio, wedge, or boombox |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
@@ -15812,8 +15811,8 @@ kiln gen mesh spellbook [flags]
 | `-color color` | `crimson` | dyed leather cover color: crimson, indigo, emerald, obsidian, or leather |
 | `-glow` | `true` | include glowing arcane sigil and gem accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
 | `-open` | `true` | open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `lectern` | spellbook preset: lectern, closed, floating, chained, stack, or altar |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for page flutter, stack rotation, and rune variation |
@@ -15892,7 +15891,7 @@ kiln gen mesh spinningwheel [flags]
 | `-distaff` | `true` | include tall flax and raw wool distaff pole |
 | `-finish finish` |  | wood and hardware finish: oak, walnut, cherry, weathered, or gilded (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `saxony` | spinning wheel preset: saxony, castle, greatwheel, fairytale, cottage, or weathered |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
@@ -15912,7 +15911,7 @@ kiln gen mesh spotlight [flags]
 | `-color color` |  | housing finish color: black, silver, yellow, olive, or chrome (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include bright emissive lens and subtle volumetric light cone stub |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `studio` | spotlight preset: studio, movinghead, searchlight, worklight, followspot, or parcan |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, shutter, and accent variation |
@@ -15933,7 +15932,7 @@ kiln gen mesh sprinklerhead [flags]
 | `-height height` |  | overall assembly height in meters (0.04..4.0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: brass, chrome, bronze, painted, or turf (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pipe` | `true` | include red-painted overhead steel fire-pipe tee fitting (default false for lawn) |
 | `-seed seed` | `1` | deterministic PRNG seed for detail and orientation variation |
 | `-style style` | `pendent` | sprinkler style: pendent, industrial, or lawn |
@@ -15953,7 +15952,7 @@ kiln gen mesh spyglass [flags]
 | `-extend factor` | `0.75` | telescoping draw extension factor (0..1) |
 | `-finish finish` | `brass` | metal finish: brass, aged, chrome, black, or steampunk |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pirate` | spyglass preset: pirate, stand, binoculars, lookout, steampunk, or cased |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle ornament variation |
@@ -16180,7 +16179,7 @@ kiln gen mesh stasisvat [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing bio-status monitor, fluid backlight, and status LEDs |
 | `-material material` | `clinical` | surface material preset: clinical, biohazard, xenotech, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for internal bubbles and specimen silhouette variation |
 | `-style style` | `cloning` | stasis vat style: biopod, cloning, or hazmat |
 | `-width width` | `1.4` | overall footprint width in meters (> 0) |
@@ -16321,7 +16320,7 @@ kiln gen mesh streetbench [flags]
 | `-height height` | `0.86` | overall bench height along Y in meters (0.42..1.30; auto-adjusted per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.85` | overall bench length along X in meters (1.0..4.0; auto-adjusted per style when unset) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle slat and hardware variation |
 | `-slats slats` | `5` | number of contoured seat and backrest slats per zone (3..9) |
 | `-style style` | `park` | street bench style: park, plaza, or transit |
@@ -16339,7 +16338,7 @@ kiln gen mesh streetcar [flags]
 | `-color color` |  | body color scheme override: crimson, yellow, blue, green, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include glowing headlights and warm interior window glow |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pantograph` | `true` | include roof overhead pantograph or trolley pole |
 | `-preset preset` | `vintage` | streetcar preset: vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -16361,7 +16360,7 @@ kiln gen mesh streetlamp [flags]
 | `-finish finish` |  | metal finish: black, galvanized, bronze, rusted, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing bulb or diffuser lens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `victorian` | streetlamp preset: victorian, highway, boulevard, modern, stadium, or cyber |
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
@@ -16482,7 +16481,7 @@ kiln gen mesh submarinehull [flags]
 | `-length length` |  | overall Z-axis hull length in meters (0 uses style default) |
 | `-lit` | `true` | enable emissive port/starboard navigation lights, masthead beacon, and floodlights |
 | `-material preset` |  | material preset: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for mast, hatch, and vent layout variation |
 | `-style style` | `nuclear` | submarine style: nuclear, wwii, or research |
 
@@ -16520,7 +16519,7 @@ kiln gen mesh substation [flags]
 | `-finish finish` | `industrial` | surface finish: industrial, green, galvanized, rusted, scifi |
 | `-glow` | `true` | include glowing status and arc indicators |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `yard` | substation preset: yard, transformer, switchgear, padmount, tesla, fenced |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and wire variation |
@@ -16620,7 +16619,7 @@ kiln gen mesh sundial [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-latitude angle` | `45` | gnomon inclination angle in degrees (15..65) |
 | `-moss` |  | include weathered moss trim on plinth and pedestal |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `garden` | sundial preset: garden, armillary, roman, ancient, plaza, or puzzle |
 | `-scale scale` | `1` | overall uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
@@ -16667,8 +16666,8 @@ kiln gen mesh supplydrop [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing locator beacon and smoke flare canister emissive lights |
 | `-material preset` | `default` | material preset: default, olive, desert, arctic, crimson, cobalt, or titanium |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | hinged access doors/petals opening fraction (0.0=closed .. 1.0=open) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for loot and smoke variation |
 | `-style style` | `military` | supply drop style: military, carepackage, or orbital |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.6..4.0) |
@@ -16686,7 +16685,7 @@ kiln gen mesh surfboard [flags]
 | `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
 | `-fins fins` | `3` | number of skeg fins (1, 2, 3, or 4; preset default used when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `shortboard` | surfboard preset: shortboard, longboard, fish, sup, windsurf, or rack |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for board and prop variation |
@@ -16785,8 +16784,8 @@ kiln gen mesh synth [flags]
 | `-finish finish` | `walnut` | chassis and cheek finish: walnut, black, silver, retro, or cyber |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive LEDs, step pads, and oscilloscope display |
+| `-o file` |  | output GLB file (required) |
 | `-octaves octaves` | `3` | keyboard octaves (2..5) |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `analog` | synthesizer preset: analog, modular, stage, keytar, groovebox, or cyber |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for knob angles, LEDs, and cable routing |
@@ -16829,7 +16828,7 @@ kiln gen mesh taiko [flags]
 | --- | --- | --- |
 | `-finish finish` | `keyaki` | barrel wood finish: keyaki, crimson, black, aged, or festival |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `odaiko` | taiko drum preset: odaiko, nagado, shime, war, ensemble, or festival |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
@@ -16899,8 +16898,8 @@ kiln gen mesh tankturret [flags]
 | `-length length` |  | turret hull length in meters (0 = style default, or 2.0..10.0) |
 | `-lit` | `true` | enable glowing targeting laser, optic reticles, and sci-fi gauss coils |
 | `-material preset` | `auto` | armor paint preset: auto, olive, desert, winter, urban, steel, or stealth |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | commander cupola hatch opening fraction (0.0..1.0) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
 | `-style style` | `mbt` | turret style: mbt, wwii, or scifi |
 | `-width width` |  | turret hull width in meters (0 = style default, or 1.5..8.0) |
@@ -16917,7 +16916,7 @@ kiln gen mesh tapereel [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing amber VU meters and transport status lamps |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `studio` | tape reel preset: studio, computer, wiretap, mastering, desktop, or scifi |
 | `-reels finish` | `silver` | metallic reel finish: silver, gold, black, or red |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
@@ -17015,7 +17014,7 @@ kiln gen mesh teleporter [flags]
 | `-color color` | `cyan` | energy glow color: cyan, amber, violet, emerald, or crimson |
 | `-finish finish` | `titanium` | hull surface finish: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pad` | teleporter preset: pad, chamber, arch, tesla, alien, or pod |
 | `-pylons pylons` | `3` | number of outer emitter pylons (3..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -17036,7 +17035,7 @@ kiln gen mesh teleporterpad [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing teleportation disc, emitter rings, conduits, and focus nodes |
 | `-material material` | `default` | surface material preset: default, titanium, obsidian, brass, marble, or rust |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, rune, and crystal variation |
 | `-style style` | `starship` | teleporter pad style: starship, quantum, or arcane |
 
@@ -17128,7 +17127,7 @@ kiln gen mesh tennis [flags]
 | `-benches` |  | include court-side player benches (enabled by default on clay and grass presets) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net-height height` | `1.07` | net post height in meters (0.4..3.0) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `court` | tennis asset preset: court, umpire, ballmachine, racketset, clay, or grass |
 | `-seed seed` | `1` | deterministic PRNG seed for scattered balls and prop placement |
 | `-surface surface` | `hard` | court surface palette: hard, clay, grass, or indoor |
@@ -17168,8 +17167,8 @@ kiln gen mesh tent [flags]
 | `-fabric-color #RRGGBB` | `#d8ccb8` | canvas cloth #RRGGBB hex color |
 | `-height metres` | `2.1` | peak height along +Y in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb or .json scene file (required) |
 | `-open-front` | `true` | leave front entry opening or folded-back flaps |
-| `-out file` |  | output .glb or .json scene file (required) |
 | `-ropes` | `true` | generate angled guy-ropes and ground stakes |
 | `-sag 0..0.4` | `0.12` | catenary fabric sag between poles and ridges in 0..0.4 |
 | `-seed seed` | `1` | deterministic RNG seed for organic cloth ripple and stake variation |
@@ -17265,7 +17264,7 @@ kiln gen mesh throne [flags]
 | `-color color` |  | theme color: crimson, royal, obsidian, gold, or ice (empty uses preset default) |
 | `-dais` | `true` | include stepped carpeted dais platform |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `royal` | throne preset: royal, darklord, stone, baroque, ice, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for sculptural detail variation |
@@ -17324,8 +17323,8 @@ kiln gen mesh ticketgate [flags]
 | `-lanes lanes` | `2` | number of passage lanes (1..4) |
 | `-lit` | `true` | enable glowing IC card tap reader pads, ticket slot guides, and green/red lane arrow indicators |
 | `-material preset` | `steel` | material finish preset: steel, dark, brass, or transit |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | flap retraction or rotor opening fraction (0..1) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lane indicator direction and rotor variation |
 | `-style style` | `subway` | ticket gate style: subway, tripod, or fullheight |
 | `-width width` |  | overall bank width along X in meters (0 = style default; 0.5..20.0) |
@@ -17384,8 +17383,8 @@ kiln gen mesh tollbooth [flags]
 | `-length length` |  | overall longitudinal island/lane length along Z in meters (0 uses style default; range 4.0..24.0) |
 | `-lit` | `true` | enable glowing green arrow / red X lane signal, fare LED readout, and canopy lights |
 | `-material material` | `standard` | surface material preset: standard, weathered, stainless, or industrial |
+| `-o file` |  | output GLB file (required) |
 | `-open fraction` | `0.25` | lane barrier boom-arm opening fraction in \[0.0, 1.0\] (0 = closed, 1 = raised) |
-| `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fare readout and fixture variation |
 | `-style style` | `highway` | toll booth style: highway, automated, or customs |
 | `-width width` |  | overall canopy and lane width along X in meters (0 uses style default; range 3.0..14.0) |
@@ -17444,7 +17443,7 @@ kiln gen mesh torii [flags]
 | `-finish finish` |  | material finish: vermilion, cedar, stone, mossy, or dark (default: preset finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` |  | include flanking stone toro lanterns (stone defaults to true unless set) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `myojin` | torii preset: myojin, shinmei, ryobu, stone, corridor, or ruined |
 | `-rope` | `true` | include braided shimenawa rope and white paper shide (shinmei defaults to false unless set) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -17464,7 +17463,7 @@ kiln gen mesh torpedo [flags]
 | `-finish finish` |  | surface finish: naval, olive, black, brass, or scifi (empty uses preset default) |
 | `-fins fins` | `4` | number of stabilizer fins (4 or 6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `ww2` | torpedo preset: ww2, modern, rack, launcher, mini, or photon |
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and banding variation |
@@ -17486,7 +17485,7 @@ kiln gen mesh torpedorack [flags]
 | `-length length` |  | overall rack length in meters (0 uses style default) |
 | `-loading state` | `stowed` | loading state: stowed, loading, or ready |
 | `-material preset` | `auto` | material preset: auto, naval-steel, olive-drab, weathered-iron, stealth-grey, or titanium-holo |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
 | `-slots slots` | `2` | number of horizontal torpedo slots per tier (1..4) |
 | `-style style` | `wwii` | torpedo rack style: wwii, modern, or scifi |
@@ -17642,7 +17641,7 @@ kiln gen mesh trafficcone [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive flashing amber LED topper or runway strobe beacon |
 | `-material preset` |  | material preset: orange, lime, blue, weathered, or aviation (default: style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-alignment variation |
 | `-stack int` | `1` | number of nested cones for cone style (1..5) |
 | `-style style` | `cone` | traffic cone style: cone, drum, or runway |
@@ -17660,7 +17659,7 @@ kiln gen mesh trafficlight [flags]
 | `-arm-len length` | `5.5` | cantilever mast-arm, gate, or gantry span length in meters (1.0..15.0) |
 | `-color color` |  | housing/finish color scheme: yellow, black, galvanized, green, or cyber (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-ped` | `true` | include lower pedestrian crosswalk signal box and push-button where applicable |
 | `-preset preset` | `mastarm` | signal preset: mastarm, pedestrian, european, railroad, racing, or cyber |
 | `-scale scale` | `1` | uniform output scale multiplier (0.05..20.0) |
@@ -17739,7 +17738,7 @@ kiln gen mesh trampoline [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include access ladder or boarding step |
 | `-net` | `true` | include safety enclosure net and poles |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pad-color color` | `blue` | vinyl spring pad color: blue, green, red, black, or yellow |
 | `-preset preset` | `backyard` | trampoline preset: backyard, olympic, park, rebounder, water, or octagon |
 | `-radius radius` |  | mat/frame radius in meters (0 uses preset default, valid range 0.35..8.0) |
@@ -17820,7 +17819,7 @@ kiln gen mesh treadmill [flags]
 | `-finish finish` | `charcoal` | frame finish: charcoal, silver, red, or cyber |
 | `-incline degrees` |  | deck incline angle in degrees (0..15) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `commercial` | cardio machine preset: commercial, curved, folding, vr, rower, or elliptical |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variations |
@@ -17859,7 +17858,7 @@ kiln gen mesh treasurepile [flags]
 | `-chest` |  | include a half-buried open treasure chest |
 | `-gems gemstones` | `12` | number of faceted gemstones (4..24) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hoard` | treasure pile preset: hoard, pirate, bullion, relics, small, or cursed |
 | `-radius radius` |  | mound spread radius in meters (0 selects preset default) |
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
@@ -18035,7 +18034,7 @@ kiln gen mesh turbinejet [flags]
 | `-lit` |  | enable glowing afterburner or plasma exhaust core |
 | `-material preset` | `default` | material preset: default, airline, stealth, titanium, weathered, or scifi |
 | `-mount structure` | `pylon` | mounting structure: pylon or stand |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for plumbing, fasteners, and trim variation |
 | `-style style` | `turbofan` | engine style: turbofan, fighter, or plasma |
 
@@ -18053,8 +18052,8 @@ kiln gen mesh turnstile [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanes lanes` | `1` | number of side-by-side passage lanes (1..4) |
 | `-lit` | `true` | include emissive green/red lane status arrows and contactless card pad glow |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | retract speedgate wings / cyber barriers and show green go status |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `subway` | turnstile preset: subway, speedgate, fullheight, vintage, stadium, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
@@ -18114,7 +18113,7 @@ kiln gen mesh typewriter [flags]
 | `-carriage offset` |  | horizontal carriage slide offset (-1.0..1.0) |
 | `-color color` |  | body finish color: black, mint, red, cream, brass, or weathered (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-paper` | `true` | include fed paper sheet curling out of the platen roller |
 | `-preset preset` | `classic` | typewriter preset: classic, portable, noir, electric, brass, or weathered |
 | `-ribbon` |  | include adjacent spare ink-ribbon tin |
@@ -18161,7 +18160,7 @@ kiln gen mesh valve [flags]
 | `-flanges` | `true` | include bolted pipe mating flanges |
 | `-gauge` | `true` | include brass dial pressure gauge |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `gate` | valve preset: gate, manifold, brass, ball, christmas, or puzzle |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt rotation, gauge needles, and detail variation |
@@ -18225,7 +18224,7 @@ kiln gen mesh vendingdrink [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate showcase interior, header marquee, and selection push-buttons |
 | `-material preset` | `auto` | cabinet material preset: auto, enamel, retro, stainless, weathered, or neon |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for drink stock, colors, and trim variation |
 | `-style style` | `japanese` | vending machine style: japanese, american, or cyber |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
@@ -18268,8 +18267,8 @@ kiln gen mesh ventduct [flags]
 | `-length length` | `3.6` | overall duct run length in meters (> 0) |
 | `-lit` | `true` | enable warning beacon and status indicator lights |
 | `-material material` | `galvanized` | surface material preset: galvanized, brushed, painted, weathered, or gunmetal (spiral defaults to brushed, scifi defaults to gunmetal) |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | swing hinged access vent cover open for crawlspace entry |
-| `-out file` |  | output GLB file (required) |
 | `-sections sections` | `3` | number of modular flanged duct sections (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for blade angle and mechanical detail variation |
 | `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
@@ -18334,7 +18333,7 @@ kiln gen mesh violin [flags]
 | --- | --- | --- |
 | `-bow` | `true` | include horsehair bow resting beside the instrument |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `violin` | instrument preset: violin, viola, cello, doublebass, baroque, or electric |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wood/peg/bow variation |
@@ -18430,7 +18429,7 @@ kiln gen mesh walkietalkie [flags]
 | `-clip` | `true` | include belt clip, backpack bracket, or shoulder speaker-mic |
 | `-color color` |  | housing color scheme: black, olive, yellow, retro, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `tactical` | walkie-talkie preset: tactical, retro, manpack, firefighter, scifi, or charger |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-screen` | `true` | enable backlit LCD display and glowing status LEDs |
@@ -18518,7 +18517,7 @@ kiln gen mesh warehousebay [flags]
 | `-levels levels` | `3` | number of shelf or arm levels (2..5) |
 | `-lit` | `true` | enable overhead LED high-bay strip lighting and illuminated aisle signage |
 | `-material preset` | `industrial` | material preset: industrial, galvanized, weathered, or logistics |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for pallet, carton, and pipe bundle variation |
 | `-style style` | `pallet` | warehouse bay style: pallet, cantilever, or mezzanine |
 | `-width width` |  | overall bay width in meters (0 uses style default; range 1.2..16.0) |
@@ -18536,7 +18535,7 @@ kiln gen mesh warhammer [flags]
 | `-finish finish` | `steel` | metal finish: steel, darkiron, dwarven, gilded, or obsidian |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | haft length in meters (0 = preset default; otherwise in \[0.3, 3.0\]) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | warhammer preset: medieval, dwarven, nordic, colossal, paladin, or stand |
 | `-runes` | `true` | include metallic and emissive rune inlays |
 | `-scale multiplier` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
@@ -18576,7 +18575,7 @@ kiln gen mesh warpcore [flags]
 | `-finish finish` |  | armor hull finish: titanium, dark, white, copper, or industrial (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable bright emissive plasma column, reaction chamber, and console screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `column` | warp core preset: column, singularity, tokamak, quantum, industrial, or critical |
 | `-rings rings` | `6` | number of magnetic constrictor coil rings (4..10) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -18596,8 +18595,8 @@ kiln gen mesh washingmachine [flags]
 | `-color color` |  | cabinet finish color: white, silver, black, mint, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing LED cycle timer display |
+| `-o file` |  | output GLB file (required) |
 | `-open` |  | open porthole door or top lid to reveal stainless inner drum |
-| `-out file` |  | output GLB file (required) |
 | `-preset preset` | `frontload` | washing machine preset: frontload, laundromat, stacked, topload, vintage, or abandoned |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
@@ -18633,7 +18632,7 @@ kiln gen mesh watchtower [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: wood, stone, olive, concrete, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `wooden` | watchtower preset: wooden, firelookout, military, medieval, prison, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
@@ -18655,7 +18654,7 @@ kiln gen mesh watercooler [flags]
 | `-cups` | `true` | include side paper-cup dispenser tube and wastebasket |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-level level` | `0.72` | water fill level inside translucent jug (0.2..0.95) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `office` | water cooler preset: office, fountain, bottlefiller, modern, vintage, or rack |
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles and prop micro-variation |
@@ -18742,7 +18741,7 @@ kiln gen mesh waterheater [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing pilot flame, firebox glow, or digital temperature readout |
 | `-material preset` |  | tank body material preset: enamel, galvanized, castiron, copper, or rusted (empty uses style default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve wheel angles, dial needles, and rivet variation |
 | `-style style` | `standing` | water heater style: standing, boiler, or tankless |
 | `-width meters` |  | target overall width in meters (0 = style default, otherwise 0.20..6.00) |
@@ -18760,7 +18759,7 @@ kiln gen mesh watermill [flags]
 | `-finish finish` |  | material finish palette override: medieval, stone, frontier, japanese, or mossy (empty uses preset default) |
 | `-flume` | `true` | include elevated wooden water flume chute |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `medieval` | watermill preset: medieval, stone, frontier, japanese, ruined, or dual |
 | `-sacks` | `true` | include stacked grain/flour sacks and millstone by entrance |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -18889,7 +18888,7 @@ kiln gen mesh weathervane [flags]
 | `-finish finish` |  | metal finish: copper, verdigris, iron, brass, or steel (preset default if omitted) |
 | `-heading degrees` |  | wind pointer azimuth in degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `rooster` | weathervane preset: rooster, dragon, ship, anemometer, cupola, or witch |
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic variation seed |
@@ -18928,7 +18927,7 @@ kiln gen mesh welder [flags]
 | `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per preset) |
 | `-helmet` | `true` | include a welding hood/helmet resting on the unit |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `mig` | welder preset: mig, oxy, robot, spot, portable, or plasma |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
@@ -18949,7 +18948,7 @@ kiln gen mesh weldingcart [flags]
 | `-length length` |  | overall cart length in metres (0 uses style default; range \[0.45, 2.4\]) |
 | `-lit` | `true` | illuminate digital amp readout, power status LEDs, and plasma indicators |
 | `-material preset` | `auto` | finish preset: auto, blue, red, steel, weathered, or scifi |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, coil, and detail variation |
 | `-style style` | `mig` | welding cart style: mig, oxy, or plasma |
 | `-width width` |  | overall cart width in metres (0 uses style default; range \[0.3, 1.4\]) |
@@ -19009,7 +19008,7 @@ kiln gen mesh wheelbarrow [flags]
 | `-color color` |  | tray finish color: blue, red, yellow, wood, or rusted (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-load load` |  | tray load fill: none, dirt, bricks, ore, logs, or concrete (empty uses preset default) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `steel` | wheelbarrow preset: steel, medieval, garden, mining, concrete, or tipped |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -19028,7 +19027,7 @@ kiln gen mesh wheelchair [flags]
 | `-finish finish` |  | frame material finish: chrome, black, wood, rusted, or scifi (empty uses preset default) |
 | `-footrests` | `true` | include hinged front footrest plates |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `hospital` | wheelchair preset: hospital, vintage, electric, sports, abandoned, or scifi |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -19048,7 +19047,7 @@ kiln gen mesh whiteboard [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers` | `true` | include tray markers, chalk, styluses, and eraser |
 | `-notes notes` | `6` | number of sticky notes or pinned clue cards (0..16) |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `rolling` | board preset: rolling, detective, chalkboard, heist, flipchart, or smartboard |
 | `-scale multiplier` | `1` | overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for note layout and prop variation |
@@ -19113,7 +19112,7 @@ kiln gen mesh windturbine [flags]
 | `-blades blades` | `3` | number of rotor blades (2..6) |
 | `-finish finish` |  | surface finish: white, offshore, weathered, galvanized, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `modern` | wind turbine preset: modern, offshore, vertical, prairie, micro, or scifi |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
@@ -19153,7 +19152,7 @@ kiln gen mesh winerack [flags]
 | `-finish finish` |  | frame finish: oak, walnut, iron, steel, or weathered (empty uses preset default) |
 | `-glasses` | `true` | include stemmed wine glasses where supported |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cellar` | wine rack preset: cellar, diamond, iron, barrel, cooler, or counter |
 | `-rows tiers` | `4` | number of bottle tiers (2..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -19210,7 +19209,7 @@ kiln gen mesh workbench [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: garage, oak, industrial, weathered, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-pegboard` | `true` | include vertical tool pegboard, hutch, or gantry with overhead light |
 | `-preset preset` | `garage` | workbench preset: garage, carpenter, weapon, electronics, alchemist, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -19231,7 +19230,7 @@ kiln gen mesh wrestling [flags]
 | `-chairs chairs` |  | number of ringside folding chairs (0..16; indie defaults to 6 if unset) |
 | `-deck-height height` | `1` | elevated ring deck height above Y=0 in meters (0.2..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pro` | wrestling arena preset: pro, cage, hex, indie, ramp, or mat |
 | `-ropes tiers` | `3` | number of tensioned rope tiers (3 or 4) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
@@ -19272,7 +19271,7 @@ kiln gen mesh xray [flags]
 | `-finish finish` | `clinical` | surface finish palette: clinical, gray, chrome, airport, or weathered |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing lightbox, collimator lamp, and monitor screens |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-preset preset` | `radiology` | X-ray prop preset: radiology, lightbox, mobile, airport, dental, or vintage |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
@@ -19292,7 +19291,7 @@ kiln gen mesh xrayscanner [flags]
 | `-length length` |  | overall scanner length in meters along X (0 uses style default) |
 | `-lit` | `true` | illuminate false-color X-ray displays, scan strips, and red radiation warning beacons |
 | `-material preset` | `auto` | material preset: auto, tsa, customs, industrial, scifi, or weathered |
-| `-out file` |  | output GLB file (required) |
+| `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `airport` | scanner style: airport, cargo, or fullbody |
 | `-trays trays` | `3` | number of plastic security trays or cargo pallets (0..6) |

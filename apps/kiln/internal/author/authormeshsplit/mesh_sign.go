@@ -99,11 +99,11 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 	switch style {
 	case "waypost", "tavern", "noticeboard", "roadsign", "billboard":
 	default:
-		return msgnNormalizedOpts{}, fmt.Errorf("meshsign: unsupported style %q (want waypost, tavern, noticeboard, roadsign, or billboard)", opts.Style)
+		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: unsupported style %q (want waypost, tavern, noticeboard, roadsign, or billboard)", opts.Style)
 	}
 
 	if !msgnIsFinite(opts.Height) || opts.Height < 0 {
-		return msgnNormalizedOpts{}, fmt.Errorf("meshsign: height must be finite and >= 0, got %v", opts.Height)
+		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: height must be finite and >= 0, got %v", opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -115,7 +115,7 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 		boards = msgnDefaultBoards
 	}
 	if boards < msgnMinBoards || boards > msgnMaxBoards {
-		return msgnNormalizedOpts{}, fmt.Errorf("meshsign: boards must be in [%d, %d], got %d", msgnMinBoards, msgnMaxBoards, opts.Boards)
+		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: boards must be in [%d, %d], got %d", msgnMinBoards, msgnMaxBoards, opts.Boards)
 	}
 
 	postHex := strings.TrimSpace(opts.PostColor)
@@ -124,7 +124,7 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 	}
 	postColor, err := msgnParseHexRGBLinear(postHex)
 	if err != nil {
-		return msgnNormalizedOpts{}, fmt.Errorf("meshsign: post-color: %w", err)
+		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: post-color: %w", err)
 	}
 
 	panelHex := strings.TrimSpace(opts.PanelColor)
@@ -133,7 +133,7 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 	}
 	panelColor, err := msgnParseHexRGBLinear(panelHex)
 	if err != nil {
-		return msgnNormalizedOpts{}, fmt.Errorf("meshsign: panel-color: %w", err)
+		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: panel-color: %w", err)
 	}
 
 	return msgnNormalizedOpts{
@@ -199,7 +199,7 @@ func BuildMeshSign(opts MeshSignOptions) (*scenemodel.Built, MeshSignReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sign")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSignReport{}, fmt.Errorf("meshsign: build scene graph: %w", err)
+		return nil, MeshSignReport{}, fmt.Errorf("gen mesh sign: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -233,7 +233,7 @@ func BuildMeshSign(opts MeshSignOptions) (*scenemodel.Built, MeshSignReport, err
 // WriteMeshSignGLB generates a procedural game sign GLB and writes it atomically to outPath.
 func WriteMeshSignGLB(outPath string, opts MeshSignOptions) (MeshSignReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSignReport{}, errors.New("meshsign: output path is required")
+		return MeshSignReport{}, errors.New("gen mesh sign: output path is required")
 	}
 
 	built, rep, err := BuildMeshSign(opts)
@@ -243,14 +243,14 @@ func WriteMeshSignGLB(outPath string, opts MeshSignOptions) (MeshSignReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSignReport{}, fmt.Errorf("meshsign: export glb: %w", err)
+		return MeshSignReport{}, fmt.Errorf("gen mesh sign: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSignReport{}, fmt.Errorf("meshsign: mkdir: %w", err)
+		return MeshSignReport{}, fmt.Errorf("gen mesh sign: mkdir: %w", err)
 	}
 	if err := msgnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSignReport{}, fmt.Errorf("meshsign: write %s: %w", outPath, err)
+		return MeshSignReport{}, fmt.Errorf("gen mesh sign: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

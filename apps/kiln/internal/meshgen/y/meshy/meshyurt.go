@@ -104,11 +104,11 @@ func myrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshyurt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh yurt takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshyurt needs -o <output.glb>")
+			return clikit.Usagef("gen mesh yurt needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1283,7 +1283,7 @@ func myrtBuild(opts myrtOptions) (*scenemodel.Built, myrtReport, error) {
 	case "nordic":
 		myrtBuildNordic(b, opts, rng)
 	default:
-		return nil, myrtReport{}, fmt.Errorf("meshyurt: unsupported style %q", opts.Style)
+		return nil, myrtReport{}, fmt.Errorf("gen mesh yurt: unsupported style %q", opts.Style)
 	}
 
 	pal := myrtResolvePalette(opts.Style)
@@ -1390,7 +1390,7 @@ func myrtBuild(opts myrtOptions) (*scenemodel.Built, myrtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("yurt")
 	if err := root.AddChild(node); err != nil {
-		return nil, myrtReport{}, fmt.Errorf("meshyurt: build scene graph: %w", err)
+		return nil, myrtReport{}, fmt.Errorf("gen mesh yurt: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1470,7 +1470,7 @@ func myrtCleanVec3(v [3]float64) [3]float64 {
 
 func myrtWriteGLB(outPath string, opts myrtOptions) (myrtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return myrtReport{}, errors.New("meshyurt: output path is required")
+		return myrtReport{}, errors.New("gen mesh yurt: output path is required")
 	}
 
 	built, rep, err := myrtBuild(opts)
@@ -1480,14 +1480,14 @@ func myrtWriteGLB(outPath string, opts myrtOptions) (myrtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return myrtReport{}, fmt.Errorf("meshyurt: export glb: %w", err)
+		return myrtReport{}, fmt.Errorf("gen mesh yurt: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return myrtReport{}, fmt.Errorf("meshyurt: mkdir: %w", err)
+		return myrtReport{}, fmt.Errorf("gen mesh yurt: mkdir: %w", err)
 	}
 	if err := myrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return myrtReport{}, fmt.Errorf("meshyurt: write %s: %w", outPath, err)
+		return myrtReport{}, fmt.Errorf("gen mesh yurt: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

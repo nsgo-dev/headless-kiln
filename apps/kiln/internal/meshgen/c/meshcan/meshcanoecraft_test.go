@@ -173,7 +173,7 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCedar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanoecraft cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh canoecraft cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcncrResult
@@ -207,7 +207,7 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 		"-paddles=false",
 		"-o", outAluminum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanoecraft aluminum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh canoecraft aluminum exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAluminum) ||
 		!strings.Contains(stdout.String(), "style=aluminum") ||

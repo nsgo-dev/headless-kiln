@@ -89,11 +89,11 @@ func mprtcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshportico takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh portico takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshportico needs -o <output.glb>")
+			return clikit.Usagef("gen mesh portico needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -598,15 +598,15 @@ type mprtcLayout struct {
 
 func mprtcBuild(opts mprtcOptions) (*scenemodel.Built, mprtcReport, error) {
 	if !mprtcValidStyle(opts.Style) {
-		return nil, mprtcReport{}, fmt.Errorf("meshportico: unsupported style %q", opts.Style)
+		return nil, mprtcReport{}, fmt.Errorf("gen mesh portico: unsupported style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 ||
 		math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 ||
 		math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, mprtcReport{}, errors.New("meshportico: dimensions must be finite and > 0")
+		return nil, mprtcReport{}, errors.New("gen mesh portico: dimensions must be finite and > 0")
 	}
 	if opts.Columns < mprtcMinColumns || opts.Columns > mprtcMaxColumns {
-		return nil, mprtcReport{}, fmt.Errorf("meshportico: columns must be in [%d, %d]", mprtcMinColumns, mprtcMaxColumns)
+		return nil, mprtcReport{}, fmt.Errorf("gen mesh portico: columns must be in [%d, %d]", mprtcMinColumns, mprtcMaxColumns)
 	}
 
 	rng := mprtcNewRNG(opts.Seed)
@@ -688,7 +688,7 @@ func mprtcBuild(opts mprtcOptions) (*scenemodel.Built, mprtcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("portico")
 	if err := root.AddChild(node); err != nil {
-		return nil, mprtcReport{}, fmt.Errorf("meshportico: build scene graph: %w", err)
+		return nil, mprtcReport{}, fmt.Errorf("gen mesh portico: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1691,7 +1691,7 @@ func mprtcCleanVec3(v [3]float64) [3]float64 {
 
 func mprtcWriteGLB(outPath string, opts mprtcOptions) (mprtcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprtcReport{}, errors.New("meshportico: output path is required")
+		return mprtcReport{}, errors.New("gen mesh portico: output path is required")
 	}
 
 	built, rep, err := mprtcBuild(opts)
@@ -1701,14 +1701,14 @@ func mprtcWriteGLB(outPath string, opts mprtcOptions) (mprtcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprtcReport{}, fmt.Errorf("meshportico: export glb: %w", err)
+		return mprtcReport{}, fmt.Errorf("gen mesh portico: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprtcReport{}, fmt.Errorf("meshportico: mkdir: %w", err)
+		return mprtcReport{}, fmt.Errorf("gen mesh portico: mkdir: %w", err)
 	}
 	if err := mprtcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprtcReport{}, fmt.Errorf("meshportico: write %s: %w", outPath, err)
+		return mprtcReport{}, fmt.Errorf("gen mesh portico: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

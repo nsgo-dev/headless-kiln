@@ -54,11 +54,11 @@ func mcbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcabin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cabin takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcabin needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cabin needs -o <output.glb>")
 		}
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 2.4 || width > 30.0 {
 			return clikit.Usagef("-width must be finite and in [2.4, 30.0], got %v", width)

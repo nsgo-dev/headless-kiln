@@ -51,7 +51,7 @@ func TestTexCarpetPersianAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "carpetpersian",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", tc.name,
 				"-size", "64",
 				"-repeat", tc.repeat,
@@ -60,7 +60,7 @@ func TestTexCarpetPersianAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("texcarpetpersian %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex carpetpersian %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc tcrppResult
@@ -172,9 +172,9 @@ func TestTexCarpetPersianDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "carpetpersian", "-out", run.out, "-style", "medallion", "-size", "48", "-seed", run.seed,
+			"gen", "tex", "carpetpersian", "-o", run.out, "-style", "medallion", "-size", "48", "-seed", run.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texcarpetpersian failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex carpetpersian failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), run.out) || !strings.Contains(stdout.String(), "style=medallion") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -210,10 +210,10 @@ func TestTexCarpetPersianWearAndTintVariations(t *testing.T) {
 	freshDir := filepath.Join(dir, "fresh")
 	wornDir := filepath.Join(dir, "worn")
 	freshDoc := tcrppRunJSON(t, []string{
-		"gen", "tex", "carpetpersian", "-out", freshDir, "-style", "runner", "-size", "64", "-wear", "0.0", "-seed", "55", "-json",
+		"gen", "tex", "carpetpersian", "-o", freshDir, "-style", "runner", "-size", "64", "-wear", "0.0", "-seed", "55", "-json",
 	})
 	wornDoc := tcrppRunJSON(t, []string{
-		"gen", "tex", "carpetpersian", "-out", wornDir, "-style", "runner", "-size", "64", "-wear", "0.85", "-seed", "55", "-json",
+		"gen", "tex", "carpetpersian", "-o", wornDir, "-style", "runner", "-size", "64", "-wear", "0.85", "-seed", "55", "-json",
 	})
 	if wornDoc.MeanRoughness <= freshDoc.MeanRoughness {
 		t.Fatalf("expected higher wear to increase roughness: fresh=%.4f worn=%.4f", freshDoc.MeanRoughness, wornDoc.MeanRoughness)
@@ -226,10 +226,10 @@ func TestTexCarpetPersianWearAndTintVariations(t *testing.T) {
 	defDir := filepath.Join(dir, "default")
 	tintDir := filepath.Join(dir, "tinted")
 	tcrppRunJSON(t, []string{
-		"gen", "tex", "carpetpersian", "-out", defDir, "-style", "medallion", "-size", "64", "-seed", "42", "-json",
+		"gen", "tex", "carpetpersian", "-o", defDir, "-style", "medallion", "-size", "64", "-seed", "42", "-json",
 	})
 	tintDoc := tcrppRunJSON(t, []string{
-		"gen", "tex", "carpetpersian", "-out", tintDir, "-style", "medallion", "-size", "64", "-tint", "#1E6B42", "-seed", "42", "-json",
+		"gen", "tex", "carpetpersian", "-o", tintDir, "-style", "medallion", "-size", "64", "-tint", "#1E6B42", "-seed", "42", "-json",
 	})
 	if tintDoc.Tint != "#1E6B42" {
 		t.Fatalf("expected normalized tint #1E6B42, got %q", tintDoc.Tint)
@@ -249,16 +249,16 @@ func TestTexCarpetPersianUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "carpetpersian"},
-		{"gen", "tex", "carpetpersian", "extra-arg", "-out", out},
-		{"gen", "tex", "carpetpersian", "-out", out, "-style", "unknown"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-size", "8"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-size", "8192"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-repeat", "0"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-repeat", "32"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-wear", "-0.1"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-wear", "1.5"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-tint", "not-a-color"},
-		{"gen", "tex", "carpetpersian", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "carpetpersian", "extra-arg", "-o", out},
+		{"gen", "tex", "carpetpersian", "-o", out, "-style", "unknown"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-size", "8"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-size", "8192"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-repeat", "32"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "carpetpersian", "-o", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhourglass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hourglass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhrgResult
@@ -66,7 +66,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 		"gen", "mesh", "hourglass",
 		"-o", outBrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhourglass plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hourglass plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBrass) ||
 		!strings.Contains(stdout.String(), "style=brass") ||
@@ -85,7 +85,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothicNoGlow,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhourglass gothic -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hourglass gothic -glow=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var noGlowDoc mhrgResult
 	if err := json.Unmarshal(stdout.Bytes(), &noGlowDoc); err != nil {

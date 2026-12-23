@@ -118,7 +118,7 @@ func tcrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "bulletin", "cork surface `style` ("+strings.Join(tcrkbStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrkbDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrkbMinSize, tcrkbMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrkbDefaultRepeat, fmt.Sprintf("tile or granule pattern `repeats` per tile (%d..%d)", tcrkbMinRepeat, tcrkbMaxRepeat))
@@ -129,11 +129,11 @@ func tcrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcorkboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex corkboard takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcorkboard requires -out <prefix>")
+			return clikit.Usagef("gen tex corkboard requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

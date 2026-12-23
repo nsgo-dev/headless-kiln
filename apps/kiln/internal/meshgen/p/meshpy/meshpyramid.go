@@ -79,10 +79,10 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshpyramid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pyramid takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("meshpyramid needs -o <out.glb>")
+			return clikit.Usagef("gen mesh pyramid needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)

@@ -24,10 +24,10 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		"-nebula-strength", "1.2",
 		"-equirect=true",
 		"-seed", "42",
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texnebula exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex nebula exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tnblNebResult
@@ -56,9 +56,9 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		"-preset", "inferno",
 		"-star-density", "0",
 		"-equirect=false",
-		"-out", tilePath,
+		"-o", tilePath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texnebula text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex nebula text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, tilePath) || !strings.Contains(outText, "preset=inferno") || !strings.Contains(outText, "equirect=false") || !strings.Contains(outText, "stars=0") {
@@ -72,16 +72,16 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "nebula"},
-		{"gen", "tex", "nebula", "extra-arg", "-out", outPath},
-		{"gen", "tex", "nebula", "-width", "16", "-out", outPath},
-		{"gen", "tex", "nebula", "-width", "5000", "-out", outPath},
-		{"gen", "tex", "nebula", "-height", "8", "-out", outPath},
-		{"gen", "tex", "nebula", "-height", "4097", "-out", outPath},
-		{"gen", "tex", "nebula", "-preset", "unknown", "-out", outPath},
-		{"gen", "tex", "nebula", "-star-density", "-0.5", "-out", outPath},
-		{"gen", "tex", "nebula", "-star-density", "6", "-out", outPath},
-		{"gen", "tex", "nebula", "-nebula-strength", "-1", "-out", outPath},
-		{"gen", "tex", "nebula", "-nebula-strength", "4", "-out", outPath},
+		{"gen", "tex", "nebula", "extra-arg", "-o", outPath},
+		{"gen", "tex", "nebula", "-width", "16", "-o", outPath},
+		{"gen", "tex", "nebula", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "nebula", "-height", "8", "-o", outPath},
+		{"gen", "tex", "nebula", "-height", "4097", "-o", outPath},
+		{"gen", "tex", "nebula", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "nebula", "-star-density", "-0.5", "-o", outPath},
+		{"gen", "tex", "nebula", "-star-density", "6", "-o", outPath},
+		{"gen", "tex", "nebula", "-nebula-strength", "-1", "-o", outPath},
+		{"gen", "tex", "nebula", "-nebula-strength", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -93,7 +93,7 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 
 	// Verify -json returns a failure JSON envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "nebula", "-preset", "bad", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "nebula", "-preset", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage with -json, got %d", code)
 	}
 	var failDoc clikit.Result

@@ -33,7 +33,7 @@ func TestMeshBackhoeAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbackhoe %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh backhoe %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbkhoResult

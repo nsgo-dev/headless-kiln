@@ -36,7 +36,7 @@ func TestMeshGeneratorPodAllStyles(t *testing.T) {
 				"-height", "1.35",
 				"-seed", "19",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -155,7 +155,7 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 			"-style", "diesel",
 			"-material", "desert",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%s): %d stderr=%s", out, code, stderr.String())
 		}
@@ -185,7 +185,7 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 		"-style", "diesel",
 		"-material", "desert",
 		"-seed", "105",
-		"-out", outSeed,
+		"-o", outSeed,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("seed run failed: %d stderr=%s", code, stderr.String())
 	}
@@ -240,14 +240,14 @@ func TestMeshGeneratorPodCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "generatorpod"},
-		{"gen", "mesh", "generatorpod", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-width", "NaN", "-out", outPath},
-		{"gen", "mesh", "generatorpod", "-height", "Inf", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-width", "NaN", "-o", outPath},
+		{"gen", "mesh", "generatorpod", "-height", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {

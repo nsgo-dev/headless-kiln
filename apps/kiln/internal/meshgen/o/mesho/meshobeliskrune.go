@@ -92,11 +92,11 @@ func mobkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshobeliskrune takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh obeliskrune takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshobeliskrune needs -o <output.glb>")
+			return clikit.Usagef("gen mesh obeliskrune needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1313,7 +1313,7 @@ func mobkrBuildCursed(p *mobkrParts, lit bool, rng *mobkrRNG) {
 
 func mobkrBuild(opts mobkrOptions) (*scenemodel.Built, mobkrReport, error) {
 	if !mobkrValidStyle(opts.Style) {
-		return nil, mobkrReport{}, fmt.Errorf("meshobeliskrune: unsupported style %q", opts.Style)
+		return nil, mobkrReport{}, fmt.Errorf("gen mesh obeliskrune: unsupported style %q", opts.Style)
 	}
 
 	baseW, baseD, baseH := mobkrDefaultDims(opts.Style)
@@ -1492,7 +1492,7 @@ func mobkrWriteGLB(outPath string, opts mobkrOptions) (mobkrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mobkrReport{}, fmt.Errorf("meshobeliskrune: export glb: %w", err)
+		return mobkrReport{}, fmt.Errorf("gen mesh obeliskrune: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mobkrReport{}, err

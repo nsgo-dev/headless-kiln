@@ -74,7 +74,7 @@ func mchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mchkDefaultPreset, "checkout `preset`: supermarket, selfcheckout, convenience, express, fastfood, or cyber")
 	fs.Float64Var(&scale, "scale", mchkDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&items, "items", true, "populate conveyor belt and shelves with groceries, candy, snacks, or trays")
@@ -85,11 +85,11 @@ func mchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcheckout takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh checkout takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcheckout needs -out <output.glb>")
+			return clikit.Usagef("gen mesh checkout needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1212,13 +1212,13 @@ func mchkBuild(opts mchkOptions) (*scenemodel.Built, mchkReport, error) {
 	case "cyber":
 		mchkBuildCyber(opts, rng, b)
 	default:
-		return nil, mchkReport{}, fmt.Errorf("meshcheckout: unsupported preset %q", opts.Preset)
+		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: unsupported preset %q", opts.Preset)
 	}
 
 	all := b.all()
 	bMin, bMax := mchkCombinedBounds(all)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mchkReport{}, fmt.Errorf("meshcheckout: preset %q produced degenerate geometry", opts.Preset)
+		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: preset %q produced degenerate geometry", opts.Preset)
 	}
 
 	shiftY := -bMin[1]
@@ -1389,7 +1389,7 @@ func mchkBuild(opts mchkOptions) (*scenemodel.Built, mchkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mchkReport{}, fmt.Errorf("meshcheckout: build scene graph: %w", err)
+		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

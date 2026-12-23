@@ -35,7 +35,7 @@ func TestTexPixelScaleCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpixelscale",
 		"-in", inPath,
-		"-out", outScale2x,
+		"-o", outScale2x,
 		"-algo", "scale2x",
 		"-scale", "4",
 		"-wrap",
@@ -68,7 +68,7 @@ func TestTexPixelScaleCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpixelscale",
 		"-in", inPath,
-		"-out", outScale3x,
+		"-o", outScale3x,
 		"-algo", "scale3x",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texpixelscale plain exit %d, stderr=%s", code, stderr.String())
@@ -93,12 +93,12 @@ func TestTexPixelScaleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texpixelscale"},
 		{"texpixelscale", "-in", inPath},
-		{"texpixelscale", "-out", outPath},
-		{"texpixelscale", "-in", inPath, "-out", outPath, "-algo", "bilinear"},
-		{"texpixelscale", "-in", inPath, "-out", outPath, "-algo", "scale2x", "-scale", "3"},
-		{"texpixelscale", "-in", inPath, "-out", outPath, "-algo", "scale3x", "-scale", "2"},
-		{"texpixelscale", "-in", inPath, "-out", outPath, "-algo", "nearest", "-scale", "17"},
-		{"texpixelscale", "-in", inPath, "-out", outPath, "extra.png"},
+		{"texpixelscale", "-o", outPath},
+		{"texpixelscale", "-in", inPath, "-o", outPath, "-algo", "bilinear"},
+		{"texpixelscale", "-in", inPath, "-o", outPath, "-algo", "scale2x", "-scale", "3"},
+		{"texpixelscale", "-in", inPath, "-o", outPath, "-algo", "scale3x", "-scale", "2"},
+		{"texpixelscale", "-in", inPath, "-o", outPath, "-algo", "nearest", "-scale", "17"},
+		{"texpixelscale", "-in", inPath, "-o", outPath, "extra.png"},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestTexPixelScaleCLIUsageErrors(t *testing.T) {
 
 	// Missing input file with -json should return ExitFailed and a JSON error document.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texpixelscale", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texpixelscale", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

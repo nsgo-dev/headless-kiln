@@ -31,7 +31,7 @@ func TestMeshScoreboardAllPresetsAndThemes(t *testing.T) {
 			"-truss",
 			"-seed", "7",
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("preset=%s exit=%d stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -131,11 +131,11 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 
 	argsA := []string{
 		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
-		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-out", outA,
+		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-o", outA,
 	}
 	argsB := []string{
 		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
-		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-out", outB,
+		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-o", outB,
 	}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
@@ -165,7 +165,7 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 	var stdoutNT, stderrNT bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
-		"-home", "35", "-away", "28", "-truss=false", "-theme", "modern", "-seed", "99", "-json", "-out", outNoTruss,
+		"-home", "35", "-away", "28", "-truss=false", "-theme", "modern", "-seed", "99", "-json", "-o", outNoTruss,
 	}, nil, &stdoutNT, &stderrNT); code != ExitOK {
 		t.Fatalf("run no-truss failed: code=%d stderr=%s", code, stderrNT.String())
 	}
@@ -193,15 +193,15 @@ func TestMeshScoreboardCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "scoreboard"},
-		{"gen", "mesh", "scoreboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-theme", "neon", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-width", "-2", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-board-height", "-1", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-home", "-1", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-home", "100", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-away", "-5", "-out", outPath},
-		{"gen", "mesh", "scoreboard", "-away", "120", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-theme", "neon", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-board-height", "-1", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-home", "-1", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-home", "100", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-away", "-5", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-away", "120", "-o", outPath},
 	}
 
 	for _, args := range cases {

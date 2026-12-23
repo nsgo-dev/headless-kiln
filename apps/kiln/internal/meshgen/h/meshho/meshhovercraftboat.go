@@ -94,11 +94,11 @@ func mhvcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhovercraftboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hovercraftboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhovercraftboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hovercraftboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -172,7 +172,7 @@ func mhvcrNormalizeOptions(opts mhvcrOptions) (mhvcrOptions, error) {
 		opts.Style = mhvcrDefaultStyle
 	}
 	if !mhvcrValidStyle(opts.Style) {
-		return mhvcrOptions{}, fmt.Errorf("meshhovercraftboat: unsupported style %q", opts.Style)
+		return mhvcrOptions{}, fmt.Errorf("gen mesh hovercraftboat: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mhvcrDefaultDims(opts.Style)
@@ -186,16 +186,16 @@ func mhvcrNormalizeOptions(opts mhvcrOptions) (mhvcrOptions, error) {
 		opts.Height = defH
 	}
 	if !mhvcrIsFinite(opts.Width) || opts.Width < mhvcrMinWidth || opts.Width > mhvcrMaxWidth {
-		return mhvcrOptions{}, fmt.Errorf("meshhovercraftboat: width must be in [%v, %v], got %v", mhvcrMinWidth, mhvcrMaxWidth, opts.Width)
+		return mhvcrOptions{}, fmt.Errorf("gen mesh hovercraftboat: width must be in [%v, %v], got %v", mhvcrMinWidth, mhvcrMaxWidth, opts.Width)
 	}
 	if !mhvcrIsFinite(opts.Depth) || opts.Depth < mhvcrMinDepth || opts.Depth > mhvcrMaxDepth {
-		return mhvcrOptions{}, fmt.Errorf("meshhovercraftboat: depth must be in [%v, %v], got %v", mhvcrMinDepth, mhvcrMaxDepth, opts.Depth)
+		return mhvcrOptions{}, fmt.Errorf("gen mesh hovercraftboat: depth must be in [%v, %v], got %v", mhvcrMinDepth, mhvcrMaxDepth, opts.Depth)
 	}
 	if !mhvcrIsFinite(opts.Height) || opts.Height < mhvcrMinHeight || opts.Height > mhvcrMaxHeight {
-		return mhvcrOptions{}, fmt.Errorf("meshhovercraftboat: height must be in [%v, %v], got %v", mhvcrMinHeight, mhvcrMaxHeight, opts.Height)
+		return mhvcrOptions{}, fmt.Errorf("gen mesh hovercraftboat: height must be in [%v, %v], got %v", mhvcrMinHeight, mhvcrMaxHeight, opts.Height)
 	}
 	if !mhvcrIsFinite(opts.Rudder) || opts.Rudder < mhvcrMinRudder || opts.Rudder > mhvcrMaxRudder {
-		return mhvcrOptions{}, fmt.Errorf("meshhovercraftboat: rudder must be in [%v, %v], got %v", mhvcrMinRudder, mhvcrMaxRudder, opts.Rudder)
+		return mhvcrOptions{}, fmt.Errorf("gen mesh hovercraftboat: rudder must be in [%v, %v], got %v", mhvcrMinRudder, mhvcrMaxRudder, opts.Rudder)
 	}
 	return opts, nil
 }
@@ -427,7 +427,7 @@ func mhvcrBuild(opts mhvcrOptions) (*scenemodel.Built, mhvcrReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[0], 1) {
-		return nil, mhvcrReport{}, fmt.Errorf("meshhovercraftboat: style %q produced no geometry", cfg.Style)
+		return nil, mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: style %q produced no geometry", cfg.Style)
 	}
 
 	rawW := math.Max(rawMax[0]-rawMin[0], 1e-4)
@@ -508,14 +508,14 @@ func mhvcrBuild(opts mhvcrOptions) (*scenemodel.Built, mhvcrReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mhvcrReport{}, fmt.Errorf("meshhovercraftboat: style %q produced no renderable submeshes", cfg.Style)
+		return nil, mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: style %q produced no renderable submeshes", cfg.Style)
 	}
 
 	nodeName := "hovercraftboat_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mhvcrReport{}, fmt.Errorf("meshhovercraftboat: build scene graph: %w", err)
+		return nil, mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -550,7 +550,7 @@ func mhvcrBuild(opts mhvcrOptions) (*scenemodel.Built, mhvcrReport, error) {
 
 func mhvcrWriteGLB(outPath string, opts mhvcrOptions) (mhvcrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhvcrReport{}, errors.New("meshhovercraftboat: output path is required")
+		return mhvcrReport{}, errors.New("gen mesh hovercraftboat: output path is required")
 	}
 
 	built, rep, err := mhvcrBuild(opts)
@@ -560,14 +560,14 @@ func mhvcrWriteGLB(outPath string, opts mhvcrOptions) (mhvcrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhvcrReport{}, fmt.Errorf("meshhovercraftboat: export glb: %w", err)
+		return mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhvcrReport{}, fmt.Errorf("meshhovercraftboat: mkdir: %w", err)
+		return mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: mkdir: %w", err)
 	}
 	if err := mhvcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhvcrReport{}, fmt.Errorf("meshhovercraftboat: write %s: %w", outPath, err)
+		return mhvcrReport{}, fmt.Errorf("gen mesh hovercraftboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

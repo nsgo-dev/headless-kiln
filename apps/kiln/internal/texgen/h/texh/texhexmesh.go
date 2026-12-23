@@ -109,7 +109,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", thxmsDefaultStyle, "hexagonal mesh `style` ("+strings.Join(thxmsStyles, ", ")+")")
 	fs.IntVar(&size, "size", thxmsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", thxmsMinSize, thxmsMaxSize))
 	fs.IntVar(&repeat, "repeat", thxmsDefaultRepeat, fmt.Sprintf("hexagonal cell `repeats` across tile (%d..%d)", thxmsMinRepeat, thxmsMaxRepeat))
@@ -120,11 +120,11 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhexmesh takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex hexmesh takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texhexmesh requires -out <directory>")
+			return clikit.Usagef("gen tex hexmesh requires -o <directory>")
 		}
 
 		parsedStyle, err := thxmsParseStyle(style)

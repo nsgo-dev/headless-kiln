@@ -82,7 +82,7 @@ func mminDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mminDefaultPreset, "mine `preset`: naval, antitank, claymore, bouncing, proximity, or space")
 	fs.Float64Var(&scale, "scale", mminDefaultScale, "uniform `scale` factor (> 0)")
 	fs.IntVar(&horns, "horns", mminDefaultHorns, "number of contact `horns` for naval and space mines (6..18)")
@@ -94,11 +94,11 @@ func mminDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -306,20 +306,20 @@ func mminNormalizeOptions(opts mminOptions) (mminNormalizedOpts, error) {
 		preset = mminDefaultPreset
 	}
 	if !mminValidPreset(preset) {
-		return mminNormalizedOpts{}, fmt.Errorf("meshmine: unsupported preset %q", opts.Preset)
+		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: unsupported preset %q", opts.Preset)
 	}
 	if !mminIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mminNormalizedOpts{}, fmt.Errorf("meshmine: scale must be finite and > 0, got %v", opts.Scale)
+		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Horns < mminMinHorns || opts.Horns > mminMaxHorns {
-		return mminNormalizedOpts{}, fmt.Errorf("meshmine: horns must be in [%d, %d], got %d", mminMinHorns, mminMaxHorns, opts.Horns)
+		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: horns must be in [%d, %d], got %d", mminMinHorns, mminMaxHorns, opts.Horns)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mminDefaultFinishForPreset(preset)
 	}
 	if !mminValidFinish(finish) {
-		return mminNormalizedOpts{}, fmt.Errorf("meshmine: unsupported finish %q", opts.Finish)
+		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: unsupported finish %q", opts.Finish)
 	}
 
 	return mminNormalizedOpts{
@@ -520,7 +520,7 @@ func mminBuild(opts mminOptions) (*scenemodel.Built, mminReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mminReport{}, fmt.Errorf("meshmine: build scene graph: %w", err)
+		return nil, mminReport{}, fmt.Errorf("gen mesh mine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -589,7 +589,7 @@ func mminBuild(opts mminOptions) (*scenemodel.Built, mminReport, error) {
 
 func mminWriteGLB(outPath string, opts mminOptions) (mminReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mminReport{}, errors.New("meshmine: output path is required")
+		return mminReport{}, errors.New("gen mesh mine: output path is required")
 	}
 	built, rep, err := mminBuild(opts)
 	if err != nil {
@@ -597,13 +597,13 @@ func mminWriteGLB(outPath string, opts mminOptions) (mminReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mminReport{}, fmt.Errorf("meshmine: export glb: %w", err)
+		return mminReport{}, fmt.Errorf("gen mesh mine: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mminReport{}, fmt.Errorf("meshmine: mkdir: %w", err)
+		return mminReport{}, fmt.Errorf("gen mesh mine: mkdir: %w", err)
 	}
 	if err := mminWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mminReport{}, fmt.Errorf("meshmine: write %s: %w", outPath, err)
+		return mminReport{}, fmt.Errorf("gen mesh mine: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

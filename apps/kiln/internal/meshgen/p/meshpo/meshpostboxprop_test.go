@@ -34,7 +34,7 @@ func TestMeshPostboxPropStylesAndValidity(t *testing.T) {
 				"-open", "0.35",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -141,7 +141,7 @@ func TestMeshPostboxPropDeterminismAndVariations(t *testing.T) {
 			"-open", "0.4",
 			"-material", "vintage-green",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("british run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -235,14 +235,14 @@ func TestMeshPostboxPropValidationErrorsAndHelp(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "postboxprop", "-style", "american"}},
-		{"bad style", []string{"gen", "mesh", "postboxprop", "-style", "futuristic", "-out", out}},
-		{"bad material", []string{"gen", "mesh", "postboxprop", "-material", "neon-pink", "-out", out}},
-		{"width too small", []string{"gen", "mesh", "postboxprop", "-width", "0.1", "-out", out}},
-		{"depth too large", []string{"gen", "mesh", "postboxprop", "-depth", "5.0", "-out", out}},
-		{"height too small", []string{"gen", "mesh", "postboxprop", "-height", "0.2", "-out", out}},
-		{"open negative", []string{"gen", "mesh", "postboxprop", "-open", "-0.1", "-out", out}},
-		{"open above one", []string{"gen", "mesh", "postboxprop", "-open", "1.2", "-out", out}},
-		{"positional arg", []string{"gen", "mesh", "postboxprop", "-out", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "postboxprop", "-style", "futuristic", "-o", out}},
+		{"bad material", []string{"gen", "mesh", "postboxprop", "-material", "neon-pink", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "postboxprop", "-width", "0.1", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "postboxprop", "-depth", "5.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "postboxprop", "-height", "0.2", "-o", out}},
+		{"open negative", []string{"gen", "mesh", "postboxprop", "-open", "-0.1", "-o", out}},
+		{"open above one", []string{"gen", "mesh", "postboxprop", "-open", "1.2", "-o", out}},
+		{"positional arg", []string{"gen", "mesh", "postboxprop", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

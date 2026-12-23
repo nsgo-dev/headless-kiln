@@ -113,26 +113,26 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	switch preset {
 	case "shinto", "wayside", "waypoint", "forest", "oasis":
 	default:
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: unsupported preset %q (want shinto, wayside, waypoint, forest, or oasis)", opts.Preset)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: unsupported preset %q (want shinto, wayside, waypoint, forest, or oasis)", opts.Preset)
 	}
 
 	if !mshrnIsFinite(opts.Width) || opts.Width <= 0 {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: width must be finite and > 0, got %v", opts.Width)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mshrnIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: depth must be finite and > 0, got %v", opts.Depth)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mshrnIsFinite(opts.Height) || opts.Height <= 0 {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: height must be finite and > 0, got %v", opts.Height)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Steps < mshrnMinSteps || opts.Steps > mshrnMaxSteps {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: steps must be in [%d, %d], got %d", mshrnMinSteps, mshrnMaxSteps, opts.Steps)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: steps must be in [%d, %d], got %d", mshrnMinSteps, mshrnMaxSteps, opts.Steps)
 	}
 	if opts.LanternCount < mshrnMinLanternCount || opts.LanternCount > mshrnMaxLanternCount {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: lantern-count must be in [%d, %d], got %d", mshrnMinLanternCount, mshrnMaxLanternCount, opts.LanternCount)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: lantern-count must be in [%d, %d], got %d", mshrnMinLanternCount, mshrnMaxLanternCount, opts.LanternCount)
 	}
 	if opts.Segments < mshrnMinSegments || opts.Segments > mshrnMaxSegments {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: segments must be in [%d, %d], got %d", mshrnMinSegments, mshrnMaxSegments, opts.Segments)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: segments must be in [%d, %d], got %d", mshrnMinSegments, mshrnMaxSegments, opts.Segments)
 	}
 
 	rawStone := strings.TrimSpace(opts.StoneColor)
@@ -141,7 +141,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	stoneColor, err := mshrnParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: stone-color: %w", err)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: stone-color: %w", err)
 	}
 
 	rawWood := strings.TrimSpace(opts.WoodColor)
@@ -150,7 +150,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	woodColor, err := mshrnParseHexRGBLinear(rawWood)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: wood-color: %w", err)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: wood-color: %w", err)
 	}
 
 	rawRoof := strings.TrimSpace(opts.RoofColor)
@@ -159,7 +159,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	roofColor, err := mshrnParseHexRGBLinear(rawRoof)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: roof-color: %w", err)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: roof-color: %w", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -168,7 +168,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	glowColor, err := mshrnParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("meshshrine: glow-color: %w", err)
+		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: glow-color: %w", err)
 	}
 
 	return mshrnNormalizedOpts{
@@ -248,7 +248,7 @@ func BuildMeshShrine(opts MeshShrineOptions) (*scenemodel.Built, MeshShrineRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shrine")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshShrineReport{}, fmt.Errorf("meshshrine: build scene graph: %w", err)
+		return nil, MeshShrineReport{}, fmt.Errorf("gen mesh shrine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -317,7 +317,7 @@ func BuildMeshShrine(opts MeshShrineOptions) (*scenemodel.Built, MeshShrineRepor
 // WriteMeshShrineGLB generates a procedural shrine prop and writes it atomically to outPath.
 func WriteMeshShrineGLB(outPath string, opts MeshShrineOptions) (MeshShrineReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshShrineReport{}, errors.New("meshshrine: output path is required")
+		return MeshShrineReport{}, errors.New("gen mesh shrine: output path is required")
 	}
 
 	built, rep, err := BuildMeshShrine(opts)
@@ -327,14 +327,14 @@ func WriteMeshShrineGLB(outPath string, opts MeshShrineOptions) (MeshShrineRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshShrineReport{}, fmt.Errorf("meshshrine: export glb: %w", err)
+		return MeshShrineReport{}, fmt.Errorf("gen mesh shrine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshShrineReport{}, fmt.Errorf("meshshrine: mkdir: %w", err)
+		return MeshShrineReport{}, fmt.Errorf("gen mesh shrine: mkdir: %w", err)
 	}
 	if err := mshrnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshShrineReport{}, fmt.Errorf("meshshrine: write %s: %w", outPath, err)
+		return MeshShrineReport{}, fmt.Errorf("gen mesh shrine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

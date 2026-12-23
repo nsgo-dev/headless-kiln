@@ -37,7 +37,7 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "out", "", "output MatCap texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output MatCap texture PNG `file` (required)")
 	fs.IntVar(&size, "size", mediatexnormal2height.DefaultTexMatcapSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize))
 	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexMatcapPreset, "MatCap shading `preset` ("+strings.Join(mediatexnormal2height.ListTexMatcapPresets(), ", ")+")")
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` base color override")
@@ -52,10 +52,10 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmatcap takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex matcap takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texmatcap requires -out <output.png>")
+			return clikit.Usagef("gen tex matcap requires -o <output.png>")
 		}
 		if size < mediatexnormal2height.MinTexMatcapSize || size > mediatexnormal2height.MaxTexMatcapSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize, size)

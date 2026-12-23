@@ -38,7 +38,7 @@ func TestMeshCyberBikeAllStyles(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcyberbike %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh cyberbike %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcybkResult

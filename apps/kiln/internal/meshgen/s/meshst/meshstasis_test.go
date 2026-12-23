@@ -172,7 +172,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outUpright,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasis upright exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stasis upright exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstsResult
@@ -209,7 +209,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 		"-hoses", "6",
 		"-o", outContain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasis containment exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stasis containment exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outContain) || !strings.Contains(stdout.String(), "style=containment") || !strings.Contains(stdout.String(), "hoses=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -225,7 +225,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 		"-open", "0.8",
 		"-o", outHoriz,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstasis horizontal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stasis horizontal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHoriz) || !strings.Contains(stdout.String(), "style=horizontal") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

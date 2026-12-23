@@ -38,7 +38,7 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&out, "out", "", "output hex-grid texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output hex-grid texture PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
 	fs.StringVar(&styleStr, "style", mediatexmagic.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(mediatexmagic.ListTexHexGridStyles(), ", ")+")")
@@ -54,10 +54,10 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhexgrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex hexgrid takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texhexgrid requires -out <output.png>")
+			return clikit.Usagef("gen tex hexgrid requires -o <output.png>")
 		}
 		if width < mediatexmagic.MinTexHexGridDim || width > mediatexmagic.MaxTexHexGridDim {
 			return clikit.Usagef("-width must be between %d and %d, got %d", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim, width)

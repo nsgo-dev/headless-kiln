@@ -226,7 +226,11 @@ func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err er
 		return
 	}
 	fmt.Fprintf(w, "usage: %s\n", UsageLine(c, fs))
-	if f := fs.Lookup(flagNamed(err.Error())); f != nil {
+	named := flagNamed(err.Error())
+	if _, ok := errors.AsType[*OldOutputFlagError](err); ok {
+		named = "o"
+	}
+	if f := fs.Lookup(named); f != nil {
 		name, usage := flag.UnquoteUsage(f)
 		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
 	}
@@ -299,7 +303,7 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			return nil, err
+			return nil, renamedFlag(fs, err)
 		}
 		consumed := len(args) - fs.NArg()
 		rest := fs.Args()
@@ -313,6 +317,24 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 		positional = append(positional, rest[0])
 		args = rest[1:]
 	}
+}
+
+// OldOutputFlagError is the unknown flag -out on a command whose output flag is -o, the name every kiln command gives its output: some took -out before kiln's first release, so the error points at -o rather than only saying -out is not a flag.
+type OldOutputFlagError struct{}
+
+const oldOutputHint = "use -o, the output flag of every kiln command"
+
+func (*OldOutputFlagError) Error() string {
+	return "flag provided but not defined: -out; " + oldOutputHint
+}
+
+// renamedFlag returns err, the flag package's parse error, as an OldOutputFlagError when it is about an unknown -out and fs has -o, after adding the hint to the error the flag package wrote to fs's output.
+func renamedFlag(fs *flag.FlagSet, err error) error {
+	if err.Error() != "flag provided but not defined: -out" || fs.Lookup("o") == nil {
+		return err
+	}
+	fmt.Fprintln(fs.Output(), oldOutputHint)
+	return &OldOutputFlagError{}
 }
 
 // NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.

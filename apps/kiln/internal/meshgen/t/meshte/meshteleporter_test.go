@@ -36,7 +36,7 @@ func TestMeshTeleporterAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -150,7 +150,7 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 			"-color", "violet",
 			"-finish", "white",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%s): %d stderr=%s", out, code, stderr.String())
 		}
@@ -172,10 +172,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -active=false removes field submesh and emissive glow.
 	var activeOut, idleOut, errBuf bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=true", "-json", "-out", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=true", "-json", "-o", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad active exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=false", "-json", "-out", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=false", "-json", "-o", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad idle exit %d: %s", code, errBuf.String())
 	}
 	var docActive, docIdle mtlpResult
@@ -194,10 +194,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -pylons and -scale affect geometry size and vertex count.
 	var p3Out, p6Out bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-out", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-o", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 3 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-out", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-o", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 6 exit %d: %s", code, errBuf.String())
 	}
 	var doc3, doc6 mtlpResult
@@ -221,14 +221,14 @@ func TestMeshTeleporterUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "teleporter"},
-		{"gen", "mesh", "teleporter", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-pylons", "2", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-pylons", "7", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-color", "neonpink", "-out", outPath},
-		{"gen", "mesh", "teleporter", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "teleporter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-pylons", "2", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-pylons", "7", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-color", "neonpink", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

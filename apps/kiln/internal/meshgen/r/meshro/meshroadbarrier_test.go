@@ -36,10 +36,10 @@ func TestMeshRoadBarrierAllStylesAndValidity(t *testing.T) {
 				"-height", "1.05",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshroadbarrier %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh roadbarrier %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrdbbResult
@@ -294,14 +294,14 @@ func TestMeshRoadBarrierFlagValidation(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "missing_out", args: []string{"gen", "mesh", "roadbarrier"}, want: "-out"},
-		{name: "bad_style", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-style", "concrete"}, want: "-style"},
-		{name: "bad_material", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-material", "marble"}, want: "-material"},
-		{name: "bad_length", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-length", "0.2"}, want: "-length"},
-		{name: "bad_depth", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-depth", "5.0"}, want: "-depth"},
-		{name: "bad_height", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-height", "0.1"}, want: "-height"},
-		{name: "bad_open", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "-open", "1.5"}, want: "-open"},
-		{name: "extra_arg", args: []string{"gen", "mesh", "roadbarrier", "-out", out, "extra"}, want: "positional"},
+		{name: "missing_out", args: []string{"gen", "mesh", "roadbarrier"}, want: "-o"},
+		{name: "bad_style", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-style", "concrete"}, want: "-style"},
+		{name: "bad_material", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-material", "marble"}, want: "-material"},
+		{name: "bad_length", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-length", "0.2"}, want: "-length"},
+		{name: "bad_depth", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-depth", "5.0"}, want: "-depth"},
+		{name: "bad_height", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-height", "0.1"}, want: "-height"},
+		{name: "bad_open", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "-open", "1.5"}, want: "-open"},
+		{name: "extra_arg", args: []string{"gen", "mesh", "roadbarrier", "-o", out, "extra"}, want: "positional"},
 	}
 
 	for _, tc := range cases {

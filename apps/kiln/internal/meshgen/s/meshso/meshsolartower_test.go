@@ -175,9 +175,9 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 		"-finish", "concrete",
 		"-seed", "7",
 		"-json",
-		"-out", outCSP,
+		"-o", outCSP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolartower csp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh solartower csp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msltwResult
@@ -216,9 +216,9 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 		"-finish", "steel",
 		"-mirrors", "9",
 		"-glow=false",
-		"-out", outParabolic,
+		"-o", outParabolic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolartower parabolic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh solartower parabolic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outParabolic) ||
 		!strings.Contains(stdout.String(), "preset=parabolic") ||
@@ -233,13 +233,13 @@ func TestMeshSolarTowerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "solartower"},
-		{"gen", "mesh", "solartower", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "solartower", "-preset", "nuclear", "-out", outPath},
-		{"gen", "mesh", "solartower", "-finish", "wood", "-out", outPath},
-		{"gen", "mesh", "solartower", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "solartower", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "solartower", "-mirrors", "3", "-out", outPath},
-		{"gen", "mesh", "solartower", "-mirrors", "17", "-out", outPath},
+		{"gen", "mesh", "solartower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "solartower", "-preset", "nuclear", "-o", outPath},
+		{"gen", "mesh", "solartower", "-finish", "wood", "-o", outPath},
+		{"gen", "mesh", "solartower", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "solartower", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "solartower", "-mirrors", "3", "-o", outPath},
+		{"gen", "mesh", "solartower", "-mirrors", "17", "-o", outPath},
 	}
 
 	for _, args := range cases {

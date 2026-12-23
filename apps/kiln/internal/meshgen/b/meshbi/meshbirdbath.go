@@ -89,11 +89,11 @@ func mbdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbirdbath takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh birdbath takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbirdbath needs -o <output.glb>")
+			return clikit.Usagef("gen mesh birdbath needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -200,7 +200,7 @@ func mbdbBuild(opts mbdbOptions) (*scenemodel.Built, mbdbReport, error) {
 	case "tiered":
 		slots = mbdbBuildTiered(opts, rng)
 	default:
-		return nil, mbdbReport{}, fmt.Errorf("meshbirdbath: unsupported style %q", opts.Style)
+		return nil, mbdbReport{}, fmt.Errorf("gen mesh birdbath: unsupported style %q", opts.Style)
 	}
 
 	// Apply elliptical X/Z scaling when width != depth, preserving unit normals via inverse-transpose.
@@ -1529,7 +1529,7 @@ func mbdbWriteGLB(outPath string, opts mbdbOptions) (mbdbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbdbReport{}, fmt.Errorf("meshbirdbath: export glb: %w", err)
+		return mbdbReport{}, fmt.Errorf("gen mesh birdbath: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mbdbReport{}, err

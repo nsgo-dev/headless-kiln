@@ -108,11 +108,11 @@ func mptnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpotionrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh potionrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpotionrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh potionrack needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -210,16 +210,16 @@ func (s *mptnrSlots) liquidBucket(colorIdx int) *mptnrBuilder {
 
 func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 	if opts.Width < mptnrMinWidth || opts.Width > mptnrMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mptnrReport{}, fmt.Errorf("meshpotionrack: width must be in [%.2f, %.2f]", mptnrMinWidth, mptnrMaxWidth)
+		return nil, mptnrReport{}, fmt.Errorf("gen mesh potionrack: width must be in [%.2f, %.2f]", mptnrMinWidth, mptnrMaxWidth)
 	}
 	if opts.Depth < mptnrMinDepth || opts.Depth > mptnrMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mptnrReport{}, fmt.Errorf("meshpotionrack: depth must be in [%.2f, %.2f]", mptnrMinDepth, mptnrMaxDepth)
+		return nil, mptnrReport{}, fmt.Errorf("gen mesh potionrack: depth must be in [%.2f, %.2f]", mptnrMinDepth, mptnrMaxDepth)
 	}
 	if opts.Height < mptnrMinHeight || opts.Height > mptnrMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mptnrReport{}, fmt.Errorf("meshpotionrack: height must be in [%.2f, %.2f]", mptnrMinHeight, mptnrMaxHeight)
+		return nil, mptnrReport{}, fmt.Errorf("gen mesh potionrack: height must be in [%.2f, %.2f]", mptnrMinHeight, mptnrMaxHeight)
 	}
 	if opts.Fill < 0 || opts.Fill > 1 || math.IsNaN(opts.Fill) || math.IsInf(opts.Fill, 0) {
-		return nil, mptnrReport{}, errors.New("meshpotionrack: fill must be in [0.0, 1.0]")
+		return nil, mptnrReport{}, errors.New("gen mesh potionrack: fill must be in [0.0, 1.0]")
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -234,7 +234,7 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 	case "witch":
 		bottles = mptnrBuildWitch(&s, opts, rng)
 	default:
-		return nil, mptnrReport{}, fmt.Errorf("meshpotionrack: unknown style %q", opts.Style)
+		return nil, mptnrReport{}, fmt.Errorf("gen mesh potionrack: unknown style %q", opts.Style)
 	}
 
 	builders := []*mptnrBuilder{
@@ -250,7 +250,7 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mptnrReport{}, errors.New("meshpotionrack: generated empty geometry")
+		return nil, mptnrReport{}, errors.New("gen mesh potionrack: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -309,7 +309,7 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mptnrReport{}, fmt.Errorf("meshpotionrack: attach node: %w", err)
+		return nil, mptnrReport{}, fmt.Errorf("gen mesh potionrack: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -345,7 +345,7 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 
 func mptnrWriteGLB(outPath string, opts mptnrOptions) (mptnrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mptnrReport{}, errors.New("meshpotionrack: output path is required")
+		return mptnrReport{}, errors.New("gen mesh potionrack: output path is required")
 	}
 
 	built, rep, err := mptnrBuild(opts)
@@ -355,14 +355,14 @@ func mptnrWriteGLB(outPath string, opts mptnrOptions) (mptnrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mptnrReport{}, fmt.Errorf("meshpotionrack: export glb: %w", err)
+		return mptnrReport{}, fmt.Errorf("gen mesh potionrack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mptnrReport{}, fmt.Errorf("meshpotionrack: mkdir: %w", err)
+		return mptnrReport{}, fmt.Errorf("gen mesh potionrack: mkdir: %w", err)
 	}
 	if err := mptnrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mptnrReport{}, fmt.Errorf("meshpotionrack: write %s: %w", outPath, err)
+		return mptnrReport{}, fmt.Errorf("gen mesh potionrack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -98,11 +98,11 @@ func mntbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshnoticeboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh noticeboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshnoticeboard needs -o <output.glb>")
+			return clikit.Usagef("gen mesh noticeboard needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -167,7 +167,7 @@ func mntbResolveOptions(in mntbOptions) (mntbOptions, error) {
 		opts.Style = mntbDefaultStyle
 	}
 	if !mntbValidStyle(opts.Style) {
-		return opts, fmt.Errorf("meshnoticeboard: invalid style %q", opts.Style)
+		return opts, fmt.Errorf("gen mesh noticeboard: invalid style %q", opts.Style)
 	}
 
 	var defW, defD, defH float64
@@ -196,16 +196,16 @@ func mntbResolveOptions(in mntbOptions) (mntbOptions, error) {
 	}
 
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mntbMinWidth || opts.Width > mntbMaxWidth {
-		return opts, fmt.Errorf("meshnoticeboard: width %v out of range [%v, %v]", opts.Width, mntbMinWidth, mntbMaxWidth)
+		return opts, fmt.Errorf("gen mesh noticeboard: width %v out of range [%v, %v]", opts.Width, mntbMinWidth, mntbMaxWidth)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mntbMinDepth || opts.Depth > mntbMaxDepth {
-		return opts, fmt.Errorf("meshnoticeboard: depth %v out of range [%v, %v]", opts.Depth, mntbMinDepth, mntbMaxDepth)
+		return opts, fmt.Errorf("gen mesh noticeboard: depth %v out of range [%v, %v]", opts.Depth, mntbMinDepth, mntbMaxDepth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mntbMinHeight || opts.Height > mntbMaxHeight {
-		return opts, fmt.Errorf("meshnoticeboard: height %v out of range [%v, %v]", opts.Height, mntbMinHeight, mntbMaxHeight)
+		return opts, fmt.Errorf("gen mesh noticeboard: height %v out of range [%v, %v]", opts.Height, mntbMinHeight, mntbMaxHeight)
 	}
 	if opts.Notices < 0 || opts.Notices > mntbMaxNotices {
-		return opts, fmt.Errorf("meshnoticeboard: notices %d out of range [0, %d]", opts.Notices, mntbMaxNotices)
+		return opts, fmt.Errorf("gen mesh noticeboard: notices %d out of range [0, %d]", opts.Notices, mntbMaxNotices)
 	}
 	return opts, nil
 }
@@ -1588,7 +1588,7 @@ func mntbBuild(in mntbOptions) (*scenemodel.Built, mntbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("noticeboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mntbReport{}, fmt.Errorf("meshnoticeboard: build scene graph: %w", err)
+		return nil, mntbReport{}, fmt.Errorf("gen mesh noticeboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1667,7 +1667,7 @@ func mntbCleanVec3(v [3]float64) [3]float64 {
 
 func mntbWriteGLB(outPath string, opts mntbOptions) (mntbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mntbReport{}, errors.New("meshnoticeboard: output path is required")
+		return mntbReport{}, errors.New("gen mesh noticeboard: output path is required")
 	}
 
 	built, rep, err := mntbBuild(opts)
@@ -1677,14 +1677,14 @@ func mntbWriteGLB(outPath string, opts mntbOptions) (mntbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mntbReport{}, fmt.Errorf("meshnoticeboard: export glb: %w", err)
+		return mntbReport{}, fmt.Errorf("gen mesh noticeboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mntbReport{}, fmt.Errorf("meshnoticeboard: mkdir: %w", err)
+		return mntbReport{}, fmt.Errorf("gen mesh noticeboard: mkdir: %w", err)
 	}
 	if err := mntbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mntbReport{}, fmt.Errorf("meshnoticeboard: write %s: %w", outPath, err)
+		return mntbReport{}, fmt.Errorf("gen mesh noticeboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

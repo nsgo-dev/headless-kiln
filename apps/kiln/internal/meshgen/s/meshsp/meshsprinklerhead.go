@@ -138,7 +138,7 @@ func msprhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msprhDefaultStyle, "sprinkler `style`: pendent, industrial, or lawn")
 	fs.Float64Var(&width, "width", 0, "overall assembly `width` in meters (0.04..4.0; 0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall assembly `depth` in meters (0.04..4.0; 0 uses style default)")
@@ -151,11 +151,11 @@ func msprhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsprinklerhead takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sprinklerhead takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsprinklerhead needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sprinklerhead needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1500,7 +1500,7 @@ func msprhBuildScene(opts msprhOptions) (*scenemodel.Built, msprhReport, error) 
 	case msprhStyleLawn:
 		msprhBuildLawn(b, opts, rng)
 	default:
-		return nil, msprhReport{}, fmt.Errorf("meshsprinklerhead: unsupported style %q", opts.Style)
+		return nil, msprhReport{}, fmt.Errorf("gen mesh sprinklerhead: unsupported style %q", opts.Style)
 	}
 
 	msprhGroundAndCenter(b)
@@ -1545,7 +1545,7 @@ func msprhBuildScene(opts msprhOptions) (*scenemodel.Built, msprhReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sprinkler_head")
 	if err := root.AddChild(node); err != nil {
-		return nil, msprhReport{}, fmt.Errorf("meshsprinklerhead: build scene graph: %w", err)
+		return nil, msprhReport{}, fmt.Errorf("gen mesh sprinklerhead: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1615,7 +1615,7 @@ func msprhBuildScene(opts msprhOptions) (*scenemodel.Built, msprhReport, error) 
 
 func msprhWriteGLB(outPath string, opts msprhOptions) (msprhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msprhReport{}, errors.New("meshsprinklerhead: output path is required")
+		return msprhReport{}, errors.New("gen mesh sprinklerhead: output path is required")
 	}
 	built, rep, err := msprhBuildScene(opts)
 	if err != nil {
@@ -1623,13 +1623,13 @@ func msprhWriteGLB(outPath string, opts msprhOptions) (msprhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msprhReport{}, fmt.Errorf("meshsprinklerhead: export glb: %w", err)
+		return msprhReport{}, fmt.Errorf("gen mesh sprinklerhead: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msprhReport{}, fmt.Errorf("meshsprinklerhead: mkdir: %w", err)
+		return msprhReport{}, fmt.Errorf("gen mesh sprinklerhead: mkdir: %w", err)
 	}
 	if err := msprhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msprhReport{}, fmt.Errorf("meshsprinklerhead: write %s: %w", outPath, err)
+		return msprhReport{}, fmt.Errorf("gen mesh sprinklerhead: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

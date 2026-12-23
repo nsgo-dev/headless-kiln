@@ -196,9 +196,9 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 		"-finish", "weathered",
 		"-seed", "12",
 		"-json",
-		"-out", outMedieval,
+		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrindstone medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh grindstone medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrsResult
@@ -234,9 +234,9 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 		"gen", "mesh", "grindstone",
 		"-preset", "electric",
 		"-trough=false",
-		"-out", outElectric,
+		"-o", outElectric,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrindstone electric exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh grindstone electric exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outElectric) || !strings.Contains(stdout.String(), "preset=electric") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -249,11 +249,11 @@ func TestMeshGrindstoneCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "grindstone"},
-		{"gen", "mesh", "grindstone", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "grindstone", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "grindstone", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "grindstone", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "grindstone", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "grindstone", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grindstone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grindstone", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "grindstone", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "grindstone", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

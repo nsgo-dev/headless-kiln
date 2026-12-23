@@ -124,11 +124,11 @@ func mdkcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdockcrane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dockcrane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdockcrane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dockcrane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1518,7 +1518,7 @@ type mdkcMatSlot struct {
 
 func mdkcBuild(opts mdkcOptions) (*scenemodel.Built, mdkcReport, error) {
 	if !mdkcValidStyle(opts.Style) {
-		return nil, mdkcReport{}, fmt.Errorf("meshdockcrane: invalid style %q", opts.Style)
+		return nil, mdkcReport{}, fmt.Errorf("gen mesh dockcrane: invalid style %q", opts.Style)
 	}
 	if opts.Trolley == 0 {
 		opts.Trolley = mdkcDefaultTrolley
@@ -1709,7 +1709,7 @@ func mdkcBuild(opts mdkcOptions) (*scenemodel.Built, mdkcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dockcrane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdkcReport{}, fmt.Errorf("meshdockcrane: build scene graph: %w", err)
+		return nil, mdkcReport{}, fmt.Errorf("gen mesh dockcrane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1766,7 +1766,7 @@ func mdkcCleanVec3(v [3]float64) [3]float64 {
 
 func mdkcWriteGLB(outPath string, opts mdkcOptions) (mdkcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdkcReport{}, errors.New("meshdockcrane: output path is required")
+		return mdkcReport{}, errors.New("gen mesh dockcrane: output path is required")
 	}
 
 	built, rep, err := mdkcBuild(opts)
@@ -1776,15 +1776,15 @@ func mdkcWriteGLB(outPath string, opts mdkcOptions) (mdkcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdkcReport{}, fmt.Errorf("meshdockcrane: export glb: %w", err)
+		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mdkcReport{}, fmt.Errorf("meshdockcrane: mkdir: %w", err)
+		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: mkdir: %w", err)
 	}
 	if err := mdkcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdkcReport{}, fmt.Errorf("meshdockcrane: write %s: %w", outPath, err)
+		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

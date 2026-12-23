@@ -141,19 +141,19 @@ func mcrnStyleDefaults(style string) (height, reach float64, frameHex, accentHex
 func mcrnParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshcrane: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh crane: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshcrane: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh crane: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshcrane: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh crane: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshcrane: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh crane: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -176,36 +176,36 @@ func mcrnNormalizeOptions(o *MeshCraneOptions) (frameCol, accentCol math3d.Vec4,
 	switch o.Style {
 	case mcrnStyleTower, mcrnStyleHarbor, mcrnStyleGantry, mcrnStyleJib, mcrnStyleDerrick:
 	default:
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: unknown style %q (want tower, harbor, gantry, jib, or derrick)", o.Style)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: unknown style %q (want tower, harbor, gantry, jib, or derrick)", o.Style)
 	}
 
 	defH, defR, defFrame, defAccent := mcrnStyleDefaults(o.Style)
 	if !mcrnIsFinite(o.Height) {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: height must be finite, got %v", o.Height)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: height must be finite, got %v", o.Height)
 	}
 	if o.Height == 0 {
 		o.Height = defH
 	}
 	if o.Height < mcrnMinHeight || o.Height > mcrnMaxHeight {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: height must be in [%g, %g], got %v", mcrnMinHeight, mcrnMaxHeight, o.Height)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: height must be in [%g, %g], got %v", mcrnMinHeight, mcrnMaxHeight, o.Height)
 	}
 
 	if !mcrnIsFinite(o.Reach) {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: reach must be finite, got %v", o.Reach)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: reach must be finite, got %v", o.Reach)
 	}
 	if o.Reach == 0 {
 		o.Reach = defR
 	}
 	if o.Reach < mcrnMinReach || o.Reach > mcrnMaxReach {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: reach must be in [%g, %g], got %v", mcrnMinReach, mcrnMaxReach, o.Reach)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: reach must be in [%g, %g], got %v", mcrnMinReach, mcrnMaxReach, o.Reach)
 	}
 
 	if !mcrnIsFinite(o.Yaw) {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: yaw must be finite, got %v", o.Yaw)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: yaw must be finite, got %v", o.Yaw)
 	}
 
 	if !mcrnIsFinite(o.HookDrop) || o.HookDrop < 0 || o.HookDrop > mcrnMaxDrop {
-		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshcrane: hook-drop must be finite and in [0, %g], got %v", mcrnMaxDrop, o.HookDrop)
+		return math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crane: hook-drop must be finite and in [0, %g], got %v", mcrnMaxDrop, o.HookDrop)
 	}
 
 	if strings.TrimSpace(o.FrameColor) == "" {
@@ -1432,7 +1432,7 @@ func BuildMeshCrane(opts MeshCraneOptions) (*scenemodel.Built, MeshCraneReport, 
 // WriteMeshCraneGLB generates a procedural crane and writes it atomically to outPath as a GLB file.
 func WriteMeshCraneGLB(outPath string, opts MeshCraneOptions) (MeshCraneReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCraneReport{}, errors.New("meshcrane: output path is required")
+		return MeshCraneReport{}, errors.New("gen mesh crane: output path is required")
 	}
 	built, rep, err := BuildMeshCrane(opts)
 	if err != nil {
@@ -1440,13 +1440,13 @@ func WriteMeshCraneGLB(outPath string, opts MeshCraneOptions) (MeshCraneReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCraneReport{}, fmt.Errorf("meshcrane: export glb: %w", err)
+		return MeshCraneReport{}, fmt.Errorf("gen mesh crane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCraneReport{}, fmt.Errorf("meshcrane: mkdir: %w", err)
+		return MeshCraneReport{}, fmt.Errorf("gen mesh crane: mkdir: %w", err)
 	}
 	if err := mcrnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCraneReport{}, fmt.Errorf("meshcrane: write %s: %w", outPath, err)
+		return MeshCraneReport{}, fmt.Errorf("gen mesh crane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

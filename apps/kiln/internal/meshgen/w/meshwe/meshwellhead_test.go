@@ -30,7 +30,7 @@ func TestMeshWellheadAllStyles(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshwellhead %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh wellhead %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwlhResult

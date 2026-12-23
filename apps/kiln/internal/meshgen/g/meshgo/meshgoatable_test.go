@@ -191,7 +191,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGoban,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgoatable goban exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh goatable goban exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgotbResult
@@ -232,7 +232,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 		"-stones=false",
 		"-o", outTourney,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgoatable tournament exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh goatable tournament exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTourney) ||
 		!strings.Contains(stdout.String(), "style=tournament") ||

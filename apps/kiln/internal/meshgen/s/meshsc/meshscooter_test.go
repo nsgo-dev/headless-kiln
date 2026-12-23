@@ -37,7 +37,7 @@ func TestMeshScooterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVespa,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscooter vespa exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh scooter vespa exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msctScooterResult
@@ -75,7 +75,7 @@ func TestMeshScooterCLIOperations(t *testing.T) {
 		"-steer-angle", "-20",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshscooter cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh scooter cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "preset=cyberpunk") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -37,7 +37,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTrans,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshzeppelin transatlantic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh zeppelin transatlantic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mzplResult
@@ -75,7 +75,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 		"-engines", "2",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshzeppelin cyberpunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh zeppelin cyberpunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) || !strings.Contains(stdout.String(), "preset=cyberpunk") || !strings.Contains(stdout.String(), "engines=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

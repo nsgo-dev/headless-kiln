@@ -72,7 +72,7 @@ func ParseTexAsphaltStyle(raw string) (TexAsphaltStyle, error) {
 	case TexAsphaltFresh, TexAsphaltWeathered, TexAsphaltHighway, TexAsphaltDashed, TexAsphaltCrosswalk:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texasphalt style %q (want %s)", raw, strings.Join(ListTexAsphaltStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex asphalt style %q (want %s)", raw, strings.Join(ListTexAsphaltStyles(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexAsphaltMode(raw string) (TexAsphaltMode, error) {
 	case TexAsphaltModeAlbedo, TexAsphaltModeHeight, TexAsphaltModeRoughness, TexAsphaltModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texasphalt mode %q (want %s)", raw, strings.Join(ListTexAsphaltModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex asphalt mode %q (want %s)", raw, strings.Join(ListTexAsphaltModes(), ", "))
 	}
 }
 

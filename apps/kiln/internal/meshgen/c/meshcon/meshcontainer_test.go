@@ -27,7 +27,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcontainer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh container exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcntResult
@@ -66,7 +66,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 			"-style", style,
 			"-o", styleOut,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshcontainer %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh container %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain output for %s: %q", style, stdout.String())
@@ -84,7 +84,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", closedOpenOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcontainer open closed exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh container open closed exit %d, stderr=%s", code, stderr.String())
 	}
 	var closedDoc mcntResult
 	if err := json.Unmarshal(stdout.Bytes(), &closedDoc); err != nil {

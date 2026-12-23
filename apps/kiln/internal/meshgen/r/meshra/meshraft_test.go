@@ -36,7 +36,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCastaway,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshraft castaway exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh raft castaway exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrftResult
@@ -74,7 +74,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 		"-sail=false",
 		"-o", outZodiac,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshraft zodiac exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh raft zodiac exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outZodiac) || !strings.Contains(stdout.String(), "preset=zodiac") || !strings.Contains(stdout.String(), "sail=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

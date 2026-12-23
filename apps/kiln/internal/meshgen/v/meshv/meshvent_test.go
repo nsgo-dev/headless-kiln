@@ -29,7 +29,7 @@ func TestMeshVentCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTurbine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvent exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh vent exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mvntResult
@@ -63,7 +63,7 @@ func TestMeshVentCLIOperations(t *testing.T) {
 		"-grille=false",
 		"-o", outOpenDuct,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvent open duct exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh vent open duct exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOpenDuct) ||
 		!strings.Contains(stdout.String(), "style=duct") ||

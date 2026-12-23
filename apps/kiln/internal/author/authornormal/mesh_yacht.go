@@ -185,7 +185,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	def, ok := mychPresetTable[preset]
 	if !ok {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: unsupported preset %q (want superyacht, sport, sailing, runabout, or catamaran)", opts.Preset)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: unsupported preset %q (want superyacht, sport, sailing, runabout, or catamaran)", opts.Preset)
 	}
 
 	length := opts.Length
@@ -193,7 +193,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		length = def.length
 	}
 	if !mychIsFinite(length) || length <= 0 {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: length must be finite and > 0, got %v", opts.Length)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: length must be finite and > 0, got %v", opts.Length)
 	}
 
 	beam := opts.Beam
@@ -201,7 +201,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		beam = def.beam * (length / def.length)
 	}
 	if !mychIsFinite(beam) || beam <= 0 {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: beam must be finite and > 0, got %v", opts.Beam)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: beam must be finite and > 0, got %v", opts.Beam)
 	}
 
 	height := opts.Height
@@ -209,7 +209,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		height = def.height * (length / def.length)
 	}
 	if !mychIsFinite(height) || height <= 0 {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: height must be finite and > 0, got %v", opts.Height)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	decks := opts.Decks
@@ -217,7 +217,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		decks = def.decks
 	}
 	if decks < mychMinDecks || decks > mychMaxDecks {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: decks must be in [%d, %d], got %d", mychMinDecks, mychMaxDecks, decks)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: decks must be in [%d, %d], got %d", mychMinDecks, mychMaxDecks, decks)
 	}
 
 	mastHeight := opts.MastHeight
@@ -225,7 +225,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		mastHeight = def.mastHeight * (length / def.length)
 	}
 	if !mychIsFinite(mastHeight) || mastHeight < 0 {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: mast-height must be finite and >= 0, got %v", opts.MastHeight)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: mast-height must be finite and >= 0, got %v", opts.MastHeight)
 	}
 
 	sails := def.sails
@@ -238,7 +238,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 		segments = mychDefaultSegments
 	}
 	if segments < mychMinSegments || segments > mychMaxSegments {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: segments must be in [%d, %d], got %d", mychMinSegments, mychMaxSegments, segments)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: segments must be in [%d, %d], got %d", mychMinSegments, mychMaxSegments, segments)
 	}
 
 	hullHex := strings.TrimSpace(opts.HullColor)
@@ -247,7 +247,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	hullColor, err := mychParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: hull-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: hull-color: %w", err)
 	}
 
 	deckHex := strings.TrimSpace(opts.DeckColor)
@@ -256,7 +256,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	deckColor, err := mychParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: deck-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: deck-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -265,7 +265,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	glassColor, err := mychParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: glass-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: glass-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -274,7 +274,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	trimColor, err := mychParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: trim-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: trim-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -283,12 +283,12 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	accentColor, err := mychParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: accent-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: accent-color: %w", err)
 	}
 
 	sailColor, err := mychParseHexRGBLinear(def.sailColor)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("meshyacht: sail-color: %w", err)
+		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: sail-color: %w", err)
 	}
 
 	return mychNormalizedOpts{
@@ -473,7 +473,7 @@ func BuildMeshYacht(opts MeshYachtOptions) (*scenemodel.Built, MeshYachtReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("yacht")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshYachtReport{}, fmt.Errorf("meshyacht: build scene graph: %w", err)
+		return nil, MeshYachtReport{}, fmt.Errorf("gen mesh yacht: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -543,7 +543,7 @@ func BuildMeshYacht(opts MeshYachtOptions) (*scenemodel.Built, MeshYachtReport, 
 // WriteMeshYachtGLB generates a procedural luxury yacht model and writes it atomically to outPath.
 func WriteMeshYachtGLB(outPath string, opts MeshYachtOptions) (MeshYachtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshYachtReport{}, errors.New("meshyacht: output path is required")
+		return MeshYachtReport{}, errors.New("gen mesh yacht: output path is required")
 	}
 
 	built, rep, err := BuildMeshYacht(opts)
@@ -553,14 +553,14 @@ func WriteMeshYachtGLB(outPath string, opts MeshYachtOptions) (MeshYachtReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshYachtReport{}, fmt.Errorf("meshyacht: export glb: %w", err)
+		return MeshYachtReport{}, fmt.Errorf("gen mesh yacht: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshYachtReport{}, fmt.Errorf("meshyacht: mkdir: %w", err)
+		return MeshYachtReport{}, fmt.Errorf("gen mesh yacht: mkdir: %w", err)
 	}
 	if err := mychWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshYachtReport{}, fmt.Errorf("meshyacht: write %s: %w", outPath, err)
+		return MeshYachtReport{}, fmt.Errorf("gen mesh yacht: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

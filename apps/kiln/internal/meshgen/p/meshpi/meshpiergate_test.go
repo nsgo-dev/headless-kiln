@@ -173,7 +173,7 @@ func TestMeshPierGateOpenStateAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(rawA, rawB) {
-		t.Fatalf("meshpiergate output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
+		t.Fatalf("gen mesh piergate output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
 	}
 }
 

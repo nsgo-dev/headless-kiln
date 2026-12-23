@@ -98,11 +98,11 @@ func mcnfsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshconfessional takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh confessional takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshconfessional needs -o <output.glb>")
+			return clikit.Usagef("gen mesh confessional needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -334,7 +334,7 @@ func mcnfsBuildScene(opts mcnfsOptions) (*scenemodel.Built, mcnfsResult, error) 
 	case "gothic", "baroque", "abbey":
 		mcnfsBuildConfessional(mats, opts, rng)
 	default:
-		return nil, mcnfsResult{}, fmt.Errorf("meshconfessional: unsupported style %q", opts.Style)
+		return nil, mcnfsResult{}, fmt.Errorf("gen mesh confessional: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly at y = 0 and optionally scale to match requested dimensions.
@@ -487,7 +487,7 @@ func mcnfsBuildScene(opts mcnfsOptions) (*scenemodel.Built, mcnfsResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("confessional_booth")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnfsResult{}, fmt.Errorf("meshconfessional: build scene graph: %w", err)
+		return nil, mcnfsResult{}, fmt.Errorf("gen mesh confessional: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -533,7 +533,7 @@ func mcnfsBuildScene(opts mcnfsOptions) (*scenemodel.Built, mcnfsResult, error) 
 
 func mcnfsWriteGLB(outPath string, opts mcnfsOptions) (mcnfsResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnfsResult{}, errors.New("meshconfessional: output path is required")
+		return mcnfsResult{}, errors.New("gen mesh confessional: output path is required")
 	}
 
 	built, res, err := mcnfsBuildScene(opts)
@@ -543,14 +543,14 @@ func mcnfsWriteGLB(outPath string, opts mcnfsOptions) (mcnfsResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnfsResult{}, fmt.Errorf("meshconfessional: export glb: %w", err)
+		return mcnfsResult{}, fmt.Errorf("gen mesh confessional: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnfsResult{}, fmt.Errorf("meshconfessional: mkdir: %w", err)
+		return mcnfsResult{}, fmt.Errorf("gen mesh confessional: mkdir: %w", err)
 	}
 	if err := mcnfsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnfsResult{}, fmt.Errorf("meshconfessional: write %s: %w", outPath, err)
+		return mcnfsResult{}, fmt.Errorf("gen mesh confessional: write %s: %w", outPath, err)
 	}
 
 	res.Output = outPath

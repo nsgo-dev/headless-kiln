@@ -79,7 +79,7 @@ func mbthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbthDefaultPreset, "submersible `preset`: research, trieste, rov, solo, steampunk, or scifi")
 	fs.Float64Var(&scale, "scale", mbthDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&arms, "arms", true, "include articulated robotic manipulator claws")
@@ -91,11 +91,11 @@ func mbthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbathyscaphe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bathyscaphe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbathyscaphe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bathyscaphe needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1273,7 +1273,7 @@ func mbthBuildScene(opts mbthOptions) (*scenemodel.Built, mbthReport, error) {
 	case "scifi":
 		mbthBuildSciFi(opts, rng, hull, acrylic, arms, steel, lights, prop)
 	default:
-		return nil, mbthReport{}, fmt.Errorf("meshbathyscaphe: unknown preset %q", opts.Preset)
+		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: unknown preset %q", opts.Preset)
 	}
 
 	builders := []*mbthBuilder{hull, acrylic, arms, steel, lights, prop}
@@ -1303,7 +1303,7 @@ func mbthBuildScene(opts mbthOptions) (*scenemodel.Built, mbthReport, error) {
 		}
 	}
 	if math.IsInf(minX, 0) {
-		return nil, mbthReport{}, fmt.Errorf("meshbathyscaphe: preset %q produced no geometry", opts.Preset)
+		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: preset %q produced no geometry", opts.Preset)
 	}
 
 	// Center X/Z, ground cleanly on Y=0, and apply uniform scale.
@@ -1445,7 +1445,7 @@ func mbthBuildScene(opts mbthOptions) (*scenemodel.Built, mbthReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbthReport{}, fmt.Errorf("meshbathyscaphe: build scene graph: %w", err)
+		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1494,15 +1494,15 @@ func mbthWriteGLB(outPath string, opts mbthOptions) (mbthReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: export glb: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: export glb: %w", err)
 	}
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: mkdir: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshbathyscaphe-*.tmp")
 	if err != nil {
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: create temp: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: create temp: %w", err)
 	}
 	tmpPath := tmp.Name()
 	cleanup := true
@@ -1513,13 +1513,13 @@ func mbthWriteGLB(outPath string, opts mbthOptions) (mbthReport, error) {
 	}()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: write temp: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: write temp: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: close temp: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: close temp: %w", err)
 	}
 	if err := os.Rename(tmpPath, outPath); err != nil {
-		return mbthReport{}, fmt.Errorf("meshbathyscaphe: rename: %w", err)
+		return mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: rename: %w", err)
 	}
 	cleanup = false
 	rep.Output = outPath

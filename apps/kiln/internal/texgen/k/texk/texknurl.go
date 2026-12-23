@@ -48,10 +48,10 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texknurl takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex knurl takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texknurl requires -o <output.png>")
+			return clikit.Usagef("gen tex knurl requires -o <output.png>")
 		}
 
 		pattern, err := mediatexmagic.ParseTexKnurlPattern(patternStr)

@@ -85,12 +85,12 @@ func TestMeshSkiDeterminismAndFlags(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "ski", "-preset", "rack", "-pairs", "4", "-theme", "racing", "-seed", "99", "-scale", "1.25"}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run(append(append([]string{}, argsBase...), "-out", outA), nil, &stdout, &stderr); code != ExitOK {
+	if code := Run(append(append([]string{}, argsBase...), "-o", outA), nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run A exit %d: %s", code, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run(append(append([]string{}, argsBase...), "-out", outB), nil, &stdout, &stderr); code != ExitOK {
+	if code := Run(append(append([]string{}, argsBase...), "-o", outB), nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run B exit %d: %s", code, stderr.String())
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -174,9 +174,9 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 		"-poles=true",
 		"-seed", "7",
 		"-json",
-		"-out", outAlpine,
+		"-o", outAlpine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshski alpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ski alpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mskiResult
@@ -213,9 +213,9 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 		"-preset", "chairlift",
 		"-seats", "3",
 		"-theme", "vintage",
-		"-out", outLift,
+		"-o", outLift,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshski chairlift exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ski chairlift exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLift) ||
 		!strings.Contains(stdout.String(), "preset=chairlift") ||
@@ -233,16 +233,16 @@ func TestMeshSkiCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"gen", "mesh", "ski"}},
-		{"extra positional arg", []string{"gen", "mesh", "ski", "-out", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "ski", "-preset", "snowboard", "-out", out}},
-		{"bad theme", []string{"gen", "mesh", "ski", "-theme", "pastel", "-out", out}},
-		{"scale zero", []string{"gen", "mesh", "ski", "-scale", "0", "-out", out}},
-		{"scale too high", []string{"gen", "mesh", "ski", "-scale", "12", "-out", out}},
-		{"pairs too low", []string{"gen", "mesh", "ski", "-pairs", "0", "-out", out}},
-		{"pairs too high", []string{"gen", "mesh", "ski", "-pairs", "6", "-out", out}},
-		{"seats too low", []string{"gen", "mesh", "ski", "-seats", "1", "-out", out}},
-		{"seats too high", []string{"gen", "mesh", "ski", "-seats", "5", "-out", out}},
+		{"missing -o", []string{"gen", "mesh", "ski"}},
+		{"extra positional arg", []string{"gen", "mesh", "ski", "-o", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "ski", "-preset", "snowboard", "-o", out}},
+		{"bad theme", []string{"gen", "mesh", "ski", "-theme", "pastel", "-o", out}},
+		{"scale zero", []string{"gen", "mesh", "ski", "-scale", "0", "-o", out}},
+		{"scale too high", []string{"gen", "mesh", "ski", "-scale", "12", "-o", out}},
+		{"pairs too low", []string{"gen", "mesh", "ski", "-pairs", "0", "-o", out}},
+		{"pairs too high", []string{"gen", "mesh", "ski", "-pairs", "6", "-o", out}},
+		{"seats too low", []string{"gen", "mesh", "ski", "-seats", "1", "-o", out}},
+		{"seats too high", []string{"gen", "mesh", "ski", "-seats", "5", "-o", out}},
 	}
 
 	for _, tc := range cases {

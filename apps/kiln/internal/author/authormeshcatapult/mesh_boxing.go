@@ -124,23 +124,23 @@ func mbxgNormalizeOptions(opts MeshBoxingOptions) (mbxgNormalizedOpts, error) {
 	switch preset {
 	case "ring", "octagon", "gymbag", "vintage", "cyber":
 	default:
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: unsupported preset %q (want ring, octagon, gymbag, vintage, or cyber)", opts.Preset)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: unsupported preset %q (want ring, octagon, gymbag, vintage, or cyber)", opts.Preset)
 	}
 
 	if !mbxgIsFinite(opts.Size) || opts.Size <= 0 {
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: size must be finite and > 0, got %v", opts.Size)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: size must be finite and > 0, got %v", opts.Size)
 	}
 	if !mbxgIsFinite(opts.DeckHeight) || opts.DeckHeight <= 0 {
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: deck-height must be finite and > 0, got %v", opts.DeckHeight)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: deck-height must be finite and > 0, got %v", opts.DeckHeight)
 	}
 	if !mbxgIsFinite(opts.PostHeight) || opts.PostHeight <= 0 {
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: post-height must be finite and > 0, got %v", opts.PostHeight)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: post-height must be finite and > 0, got %v", opts.PostHeight)
 	}
 	if opts.Ropes < mbxgMinRopes || opts.Ropes > mbxgMaxRopes {
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: ropes must be in [%d, %d], got %d", mbxgMinRopes, mbxgMaxRopes, opts.Ropes)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: ropes must be in [%d, %d], got %d", mbxgMinRopes, mbxgMaxRopes, opts.Ropes)
 	}
 	if opts.Segments < mbxgMinSegments || opts.Segments > mbxgMaxSegments {
-		return mbxgNormalizedOpts{}, fmt.Errorf("meshboxing: segments must be in [%d, %d], got %d", mbxgMinSegments, mbxgMaxSegments, opts.Segments)
+		return mbxgNormalizedOpts{}, fmt.Errorf("gen mesh boxing: segments must be in [%d, %d], got %d", mbxgMinSegments, mbxgMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -150,7 +150,7 @@ func mbxgNormalizeOptions(opts MeshBoxingOptions) (mbxgNormalizedOpts, error) {
 		}
 		c, err := mbxgParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshboxing: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh boxing: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -353,7 +353,7 @@ func BuildMeshBoxing(opts MeshBoxingOptions) (*scenemodel.Built, MeshBoxingRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boxing_arena")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBoxingReport{}, fmt.Errorf("meshboxing: build scene graph: %w", err)
+		return nil, MeshBoxingReport{}, fmt.Errorf("gen mesh boxing: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -424,7 +424,7 @@ func BuildMeshBoxing(opts MeshBoxingOptions) (*scenemodel.Built, MeshBoxingRepor
 // WriteMeshBoxingGLB generates a procedural boxing/fighting arena GLB and writes it atomically to outPath.
 func WriteMeshBoxingGLB(outPath string, opts MeshBoxingOptions) (MeshBoxingReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBoxingReport{}, errors.New("meshboxing: output path is required")
+		return MeshBoxingReport{}, errors.New("gen mesh boxing: output path is required")
 	}
 
 	built, rep, err := BuildMeshBoxing(opts)
@@ -434,14 +434,14 @@ func WriteMeshBoxingGLB(outPath string, opts MeshBoxingOptions) (MeshBoxingRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBoxingReport{}, fmt.Errorf("meshboxing: export glb: %w", err)
+		return MeshBoxingReport{}, fmt.Errorf("gen mesh boxing: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBoxingReport{}, fmt.Errorf("meshboxing: mkdir: %w", err)
+		return MeshBoxingReport{}, fmt.Errorf("gen mesh boxing: mkdir: %w", err)
 	}
 	if err := mbxgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBoxingReport{}, fmt.Errorf("meshboxing: write %s: %w", outPath, err)
+		return MeshBoxingReport{}, fmt.Errorf("gen mesh boxing: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

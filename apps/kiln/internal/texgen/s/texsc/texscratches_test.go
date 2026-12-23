@@ -30,7 +30,7 @@ func TestTexScratchesCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscratches exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex scratches exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tscrResult
@@ -74,7 +74,7 @@ func TestTexScratchesCLIOperations(t *testing.T) {
 		"-invert",
 		"-o", dirOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscratches text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scratches text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), dirOut) || !strings.Contains(stdout.String(), "mode=directional") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

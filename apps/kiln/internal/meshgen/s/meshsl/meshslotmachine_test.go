@@ -36,7 +36,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVegas,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshslotmachine vegas exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh slotmachine vegas exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msltResult
@@ -74,7 +74,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 		"-stool=false",
 		"-o", outPachinko,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshslotmachine pachinko exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh slotmachine pachinko exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPachinko) || !strings.Contains(stdout.String(), "preset=pachinko") || !strings.Contains(stdout.String(), "stool=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

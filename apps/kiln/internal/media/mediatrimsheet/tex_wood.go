@@ -76,7 +76,7 @@ func ParseTexWoodPattern(raw string) (TexWoodPattern, error) {
 	case TexWoodPlanks, TexWoodGrain, TexWoodHerringbone, TexWoodEndgrain:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texwood pattern %q (want %s)", raw, strings.Join(ListTexWoodPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex wood pattern %q (want %s)", raw, strings.Join(ListTexWoodPatterns(), ", "))
 	}
 }
 
@@ -99,7 +99,7 @@ func ParseTexWoodPreset(raw string) (TexWoodPreset, error) {
 	case TexWoodOak, TexWoodWalnut, TexWoodPine, TexWoodCherry, TexWoodEbony, TexWoodWeathered:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texwood preset %q (want %s)", raw, strings.Join(ListTexWoodPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex wood preset %q (want %s)", raw, strings.Join(ListTexWoodPresets(), ", "))
 	}
 }
 

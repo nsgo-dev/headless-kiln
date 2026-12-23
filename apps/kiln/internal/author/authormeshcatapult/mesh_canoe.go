@@ -183,29 +183,29 @@ func mcnoNormalizeOptions(opts MeshCanoeOptions) (mcnoNormalizedOpts, error) {
 	switch preset {
 	case "birchbark", "cedar", "outrigger", "dugout", "aluminum":
 	default:
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: unsupported preset %q (want birchbark, cedar, outrigger, dugout, or aluminum)", opts.Preset)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: unsupported preset %q (want birchbark, cedar, outrigger, dugout, or aluminum)", opts.Preset)
 	}
 
 	if !mcnoIsFinite(opts.Length) || opts.Length <= 0 {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: length must be finite and > 0, got %v", opts.Length)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcnoIsFinite(opts.Beam) || opts.Beam <= 0 {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: beam must be finite and > 0, got %v", opts.Beam)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: beam must be finite and > 0, got %v", opts.Beam)
 	}
 	if !mcnoIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: depth must be finite and > 0, got %v", opts.Depth)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcnoIsFinite(opts.Rocker) || opts.Rocker < 0 {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: rocker must be finite and >= 0, got %v", opts.Rocker)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: rocker must be finite and >= 0, got %v", opts.Rocker)
 	}
 	if opts.Seats < 0 || opts.Seats > mcnoMaxSeats {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: seats must be in [0, %d], got %d", mcnoMaxSeats, opts.Seats)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: seats must be in [0, %d], got %d", mcnoMaxSeats, opts.Seats)
 	}
 	if opts.Paddles < 0 || opts.Paddles > mcnoMaxPaddles {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: paddles must be in [0, %d], got %d", mcnoMaxPaddles, opts.Paddles)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: paddles must be in [0, %d], got %d", mcnoMaxPaddles, opts.Paddles)
 	}
 	if opts.Segments < mcnoMinSegments || opts.Segments > mcnoMaxSegments {
-		return mcnoNormalizedOpts{}, fmt.Errorf("meshcanoe: segments must be in [%d, %d], got %d", mcnoMinSegments, mcnoMaxSegments, opts.Segments)
+		return mcnoNormalizedOpts{}, fmt.Errorf("gen mesh canoe: segments must be in [%d, %d], got %d", mcnoMinSegments, mcnoMaxSegments, opts.Segments)
 	}
 
 	pal := mcnoPresetPalette(preset)
@@ -216,7 +216,7 @@ func mcnoNormalizeOptions(opts MeshCanoeOptions) (mcnoNormalizedOpts, error) {
 		}
 		c, err := mcnoParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcanoe: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh canoe: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -370,7 +370,7 @@ func BuildMeshCanoe(opts MeshCanoeOptions) (*scenemodel.Built, MeshCanoeReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("canoe")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCanoeReport{}, fmt.Errorf("meshcanoe: build scene graph: %w", err)
+		return nil, MeshCanoeReport{}, fmt.Errorf("gen mesh canoe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -441,7 +441,7 @@ func BuildMeshCanoe(opts MeshCanoeOptions) (*scenemodel.Built, MeshCanoeReport, 
 // WriteMeshCanoeGLB generates a procedural canoe model and writes it atomically to outPath.
 func WriteMeshCanoeGLB(outPath string, opts MeshCanoeOptions) (MeshCanoeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCanoeReport{}, errors.New("meshcanoe: output path is required")
+		return MeshCanoeReport{}, errors.New("gen mesh canoe: output path is required")
 	}
 
 	built, rep, err := BuildMeshCanoe(opts)
@@ -451,14 +451,14 @@ func WriteMeshCanoeGLB(outPath string, opts MeshCanoeOptions) (MeshCanoeReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCanoeReport{}, fmt.Errorf("meshcanoe: export glb: %w", err)
+		return MeshCanoeReport{}, fmt.Errorf("gen mesh canoe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCanoeReport{}, fmt.Errorf("meshcanoe: mkdir: %w", err)
+		return MeshCanoeReport{}, fmt.Errorf("gen mesh canoe: mkdir: %w", err)
 	}
 	if err := mcnoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCanoeReport{}, fmt.Errorf("meshcanoe: write %s: %w", outPath, err)
+		return MeshCanoeReport{}, fmt.Errorf("gen mesh canoe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

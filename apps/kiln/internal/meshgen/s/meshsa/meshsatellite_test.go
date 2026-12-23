@@ -36,7 +36,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outComms,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsatellite comms exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh satellite comms exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msatResult
@@ -71,7 +71,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 		"-deploy-angle", "15",
 		"-o", outScope,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsatellite telescope exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh satellite telescope exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScope) || !strings.Contains(stdout.String(), "preset=telescope") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

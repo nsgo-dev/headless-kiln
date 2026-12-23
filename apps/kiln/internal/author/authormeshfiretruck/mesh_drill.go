@@ -168,14 +168,14 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 	switch preset {
 	case "tbm", "mole", "press", "handheld", "steampunk":
 	default:
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: unsupported preset %q (want tbm, mole, press, handheld, or steampunk)", opts.Preset)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: unsupported preset %q (want tbm, mole, press, handheld, or steampunk)", opts.Preset)
 	}
 
 	pd := mdrlDefaultsForPreset(preset)
 
 	radius := opts.Radius
 	if !mdrlIsFinite(radius) || radius < 0 {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: radius must be finite and >= 0, got %v", opts.Radius)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = pd.radius
@@ -183,7 +183,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 
 	length := opts.Length
 	if !mdrlIsFinite(length) || length < 0 {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: length must be finite and >= 0, got %v", opts.Length)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = pd.length
@@ -191,7 +191,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 
 	height := opts.Height
 	if !mdrlIsFinite(height) || height < 0 {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: height must be finite and >= 0, got %v", opts.Height)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = pd.height
@@ -202,7 +202,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 		flutes = mdrlDefaultFlutes
 	}
 	if flutes < mdrlMinFlutes || flutes > mdrlMaxFlutes {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: flutes must be in [%d, %d], got %d", mdrlMinFlutes, mdrlMaxFlutes, opts.Flutes)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: flutes must be in [%d, %d], got %d", mdrlMinFlutes, mdrlMaxFlutes, opts.Flutes)
 	}
 
 	bitTwist := opts.BitTwist
@@ -210,7 +210,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 		bitTwist = mdrlDefaultBitTwist
 	}
 	if !mdrlIsFinite(bitTwist) || bitTwist < mdrlMinBitTwist || bitTwist > mdrlMaxBitTwist {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: bit-twist must be in [%.1f, %.1f], got %v", mdrlMinBitTwist, mdrlMaxBitTwist, opts.BitTwist)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: bit-twist must be in [%.1f, %.1f], got %v", mdrlMinBitTwist, mdrlMaxBitTwist, opts.BitTwist)
 	}
 
 	segments := opts.Segments
@@ -218,7 +218,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 		segments = mdrlDefaultSegments
 	}
 	if segments < mdrlMinSegments || segments > mdrlMaxSegments {
-		return mdrlNormalizedOpts{}, fmt.Errorf("meshdrill: segments must be in [%d, %d], got %d", mdrlMinSegments, mdrlMaxSegments, opts.Segments)
+		return mdrlNormalizedOpts{}, fmt.Errorf("gen mesh drill: segments must be in [%d, %d], got %d", mdrlMinSegments, mdrlMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, def, label string) ([3]float64, error) {
@@ -228,7 +228,7 @@ func mdrlNormalizeOptions(opts MeshDrillOptions) (mdrlNormalizedOpts, error) {
 		}
 		c, err := mdrlParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshdrill: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh drill: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -441,7 +441,7 @@ func BuildMeshDrill(opts MeshDrillOptions) (*scenemodel.Built, MeshDrillReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("drill")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDrillReport{}, fmt.Errorf("meshdrill: build scene graph: %w", err)
+		return nil, MeshDrillReport{}, fmt.Errorf("gen mesh drill: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -512,7 +512,7 @@ func BuildMeshDrill(opts MeshDrillOptions) (*scenemodel.Built, MeshDrillReport, 
 // WriteMeshDrillGLB generates a procedural drill GLB and writes it atomically to outPath.
 func WriteMeshDrillGLB(outPath string, opts MeshDrillOptions) (MeshDrillReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDrillReport{}, errors.New("meshdrill: output path is required")
+		return MeshDrillReport{}, errors.New("gen mesh drill: output path is required")
 	}
 
 	built, rep, err := BuildMeshDrill(opts)
@@ -522,14 +522,14 @@ func WriteMeshDrillGLB(outPath string, opts MeshDrillOptions) (MeshDrillReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDrillReport{}, fmt.Errorf("meshdrill: export glb: %w", err)
+		return MeshDrillReport{}, fmt.Errorf("gen mesh drill: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDrillReport{}, fmt.Errorf("meshdrill: mkdir: %w", err)
+		return MeshDrillReport{}, fmt.Errorf("gen mesh drill: mkdir: %w", err)
 	}
 	if err := mdrlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDrillReport{}, fmt.Errorf("meshdrill: write %s: %w", outPath, err)
+		return MeshDrillReport{}, fmt.Errorf("gen mesh drill: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -176,9 +176,9 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 		"-gauges=true",
 		"-seed", "99",
 		"-json",
-		"-out", outInd,
+		"-o", outInd,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboiler industrial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boiler industrial exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblrResult
@@ -213,9 +213,9 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "boiler",
 		"-preset", "dual",
-		"-out", outDual,
+		"-o", outDual,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboiler dual exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh boiler dual exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDual) || !strings.Contains(stdout.String(), "preset=dual") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -228,11 +228,11 @@ func TestMeshBoilerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "boiler"},
-		{"gen", "mesh", "boiler", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "boiler", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "boiler", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "boiler", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "boiler", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "boiler", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "boiler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "boiler", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "boiler", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "boiler", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

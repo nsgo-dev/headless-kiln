@@ -22,7 +22,7 @@ func TestMeshTreadmillAllPresetsJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "treadmill",
-				"-out", outPath,
+				"-o", outPath,
 				"-preset", preset,
 				"-scale", "1.0",
 				"-incline", "5.0",
@@ -33,7 +33,7 @@ func TestMeshTreadmillAllPresetsJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtreadmill %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh treadmill %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtrdResult
@@ -133,7 +133,7 @@ func TestMeshTreadmillFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "treadmill",
-			"-out", out,
+			"-o", out,
 			"-preset", "commercial",
 			"-incline", "6",
 			"-bottle=true",
@@ -221,13 +221,13 @@ func TestMeshTreadmillUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "treadmill"},
-		{"gen", "mesh", "treadmill", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-preset", "unknown"},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-finish", "gold"},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-scale", "0"},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-scale", "-1"},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-incline", "-0.5"},
-		{"gen", "mesh", "treadmill", "-out", outPath, "-incline", "16"},
+		{"gen", "mesh", "treadmill", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-finish", "gold"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-scale", "0"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-scale", "-1"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-incline", "-0.5"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-incline", "16"},
 	}
 
 	for _, args := range cases {

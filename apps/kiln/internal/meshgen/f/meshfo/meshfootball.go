@@ -90,7 +90,7 @@ func mfblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfblDefaultPreset, "football prop `preset`: goalpost, college, downmarker, sled, endzone, or rugby")
 	fs.Float64Var(&width, "width", 0, "crossbar, chain span, or sled `width` in meters (0 uses preset default)")
 	fs.Float64Var(&crossbar, "crossbar", 0, "crossbar `height` above ground in meters (0 uses preset default)")
@@ -103,11 +103,11 @@ func mfblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfootball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh football takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfootball needs -out <output.glb>")
+			return clikit.Usagef("gen mesh football needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -389,7 +389,7 @@ func mfblBuildScene(opts mfblOptions) (*scenemodel.Built, mfblReport, error) {
 			mfblBuildFootballCluster(ms, opts.balls, 0, 2.2, false, rng)
 		}
 	default:
-		return nil, mfblReport{}, fmt.Errorf("meshfootball: unsupported preset %q", opts.preset)
+		return nil, mfblReport{}, fmt.Errorf("gen mesh football: unsupported preset %q", opts.preset)
 	}
 
 	// Ground all submeshes cleanly on y = 0.
@@ -489,13 +489,13 @@ func mfblBuildScene(opts mfblOptions) (*scenemodel.Built, mfblReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mfblReport{}, errors.New("meshfootball: generated empty scene")
+		return nil, mfblReport{}, errors.New("gen mesh football: generated empty scene")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("football_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mfblReport{}, fmt.Errorf("meshfootball: build scene graph: %w", err)
+		return nil, mfblReport{}, fmt.Errorf("gen mesh football: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -559,14 +559,14 @@ func mfblWriteGLB(outPath string, opts mfblOptions) (mfblReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfblReport{}, fmt.Errorf("meshfootball: export glb: %w", err)
+		return mfblReport{}, fmt.Errorf("gen mesh football: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfblReport{}, fmt.Errorf("meshfootball: mkdir: %w", err)
+		return mfblReport{}, fmt.Errorf("gen mesh football: mkdir: %w", err)
 	}
 	if err := mfblWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfblReport{}, fmt.Errorf("meshfootball: write %s: %w", outPath, err)
+		return mfblReport{}, fmt.Errorf("gen mesh football: write %s: %w", outPath, err)
 	}
 	return rep, nil
 }

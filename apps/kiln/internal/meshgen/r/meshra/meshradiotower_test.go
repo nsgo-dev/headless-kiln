@@ -176,9 +176,9 @@ func TestMeshRadioTowerCLIOperations(t *testing.T) {
 		"-finish", "aviation",
 		"-seed", "11",
 		"-json",
-		"-out", outLattice,
+		"-o", outLattice,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradiotower lattice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh radiotower lattice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrtwResult
@@ -215,9 +215,9 @@ func TestMeshRadioTowerCLIOperations(t *testing.T) {
 		"-preset", "military",
 		"-tower-height", "18",
 		"-dishes", "2",
-		"-out", outMilitary,
+		"-o", outMilitary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshradiotower military exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh radiotower military exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMilitary) || !strings.Contains(stdout.String(), "preset=military") || !strings.Contains(stdout.String(), "finish=olive") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -230,15 +230,15 @@ func TestMeshRadioTowerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "radiotower"},
-		{"gen", "mesh", "radiotower", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-scale", "12", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-tower-height", "1.5", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-tower-height", "150", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-dishes", "-1", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-dishes", "7", "-out", outPath},
-		{"gen", "mesh", "radiotower", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "radiotower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-scale", "12", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-tower-height", "1.5", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-tower-height", "150", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-dishes", "-1", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-dishes", "7", "-o", outPath},
+		{"gen", "mesh", "radiotower", "-finish", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

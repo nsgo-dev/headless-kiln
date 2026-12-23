@@ -94,11 +94,11 @@ func mgrnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgranary takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh granary takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgranary needs -o <output.glb>")
+			return clikit.Usagef("gen mesh granary needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1589,7 +1589,7 @@ func mgrnyBuildModel(opts mgrnyOptions) (*scenemodel.Built, mgrnyReport, error) 
 		style = mgrnyDefaultStyle
 	}
 	if !mgrnyValidStyle(style) {
-		return nil, mgrnyReport{}, fmt.Errorf("meshgranary: unknown style %q", opts.Style)
+		return nil, mgrnyReport{}, fmt.Errorf("gen mesh granary: unknown style %q", opts.Style)
 	}
 
 	defW, defD, defH, defRoof := mgrnyDefaultDims(style)
@@ -1614,7 +1614,7 @@ func mgrnyBuildModel(opts mgrnyOptions) (*scenemodel.Built, mgrnyReport, error) 
 		roof = defRoof
 	}
 	if !mgrnyValidRoof(roof) {
-		return nil, mgrnyReport{}, fmt.Errorf("meshgranary: unknown roof %q", opts.Roof)
+		return nil, mgrnyReport{}, fmt.Errorf("gen mesh granary: unknown roof %q", opts.Roof)
 	}
 
 	rng := mgrnyNewRNG(opts.Seed)
@@ -1656,7 +1656,7 @@ func mgrnyBuildModel(opts mgrnyOptions) (*scenemodel.Built, mgrnyReport, error) 
 		}
 	}
 	if math.IsInf(rawMinY, 1) {
-		return nil, mgrnyReport{}, errors.New("meshgranary: generated empty mesh")
+		return nil, mgrnyReport{}, errors.New("gen mesh granary: generated empty mesh")
 	}
 
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -1716,13 +1716,13 @@ func mgrnyBuildModel(opts mgrnyOptions) (*scenemodel.Built, mgrnyReport, error) 
 	}
 
 	if totalVerts == 0 {
-		return nil, mgrnyReport{}, errors.New("meshgranary: generated empty mesh")
+		return nil, mgrnyReport{}, errors.New("gen mesh granary: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("granary")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrnyReport{}, fmt.Errorf("meshgranary: build scene graph: %w", err)
+		return nil, mgrnyReport{}, fmt.Errorf("gen mesh granary: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1799,7 +1799,7 @@ func mgrnyWriteFileAtomic(path string, data []byte) error {
 
 func mgrnyWriteGLB(outPath string, opts mgrnyOptions) (mgrnyReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrnyReport{}, errors.New("meshgranary: output path is required")
+		return mgrnyReport{}, errors.New("gen mesh granary: output path is required")
 	}
 
 	built, rep, err := mgrnyBuildModel(opts)
@@ -1809,14 +1809,14 @@ func mgrnyWriteGLB(outPath string, opts mgrnyOptions) (mgrnyReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrnyReport{}, fmt.Errorf("meshgranary: export glb: %w", err)
+		return mgrnyReport{}, fmt.Errorf("gen mesh granary: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrnyReport{}, fmt.Errorf("meshgranary: mkdir: %w", err)
+		return mgrnyReport{}, fmt.Errorf("gen mesh granary: mkdir: %w", err)
 	}
 	if err := mgrnyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrnyReport{}, fmt.Errorf("meshgranary: write %s: %w", outPath, err)
+		return mgrnyReport{}, fmt.Errorf("gen mesh granary: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

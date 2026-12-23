@@ -38,7 +38,7 @@ func TestMeshFuseboxWallAllStyles(t *testing.T) {
 				"-lit",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("style %s failed (exit %d): stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -146,7 +146,7 @@ func TestMeshFuseboxWallOpenLitMaterialAndDeterminism(t *testing.T) {
 			"-material", "olive",
 			"-open", "0.5",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -278,15 +278,15 @@ func TestMeshFuseboxWallUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "fuseboxwall"},
-		{"gen", "mesh", "fuseboxwall", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-style", "nuclear", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-material", "gold", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-depth", "0", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-height", "-1", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "fuseboxwall", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-style", "nuclear", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-material", "gold", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "fuseboxwall", "-open", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

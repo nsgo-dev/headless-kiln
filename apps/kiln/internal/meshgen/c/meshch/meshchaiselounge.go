@@ -73,11 +73,11 @@ func mchslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchaiselounge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chaiselounge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchaiselounge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chaiselounge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1754,7 +1754,7 @@ func mchslBuildScene(opts mchslOptions) (*scenemodel.Built, mchslResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chaiselounge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mchslResult{}, fmt.Errorf("meshchaiselounge: build scene graph: %w", err)
+		return nil, mchslResult{}, fmt.Errorf("gen mesh chaiselounge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1831,7 +1831,7 @@ func mchslCleanVec3(v [3]float64) [3]float64 {
 
 func mchslWriteGLB(outPath string, opts mchslOptions) (mchslResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mchslResult{}, errors.New("meshchaiselounge: output path is required")
+		return mchslResult{}, errors.New("gen mesh chaiselounge: output path is required")
 	}
 	built, rep, err := mchslBuildScene(opts)
 	if err != nil {
@@ -1839,13 +1839,13 @@ func mchslWriteGLB(outPath string, opts mchslOptions) (mchslResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mchslResult{}, fmt.Errorf("meshchaiselounge: export glb: %w", err)
+		return mchslResult{}, fmt.Errorf("gen mesh chaiselounge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mchslResult{}, fmt.Errorf("meshchaiselounge: mkdir: %w", err)
+		return mchslResult{}, fmt.Errorf("gen mesh chaiselounge: mkdir: %w", err)
 	}
 	if err := mchslWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mchslResult{}, fmt.Errorf("meshchaiselounge: write %s: %w", outPath, err)
+		return mchslResult{}, fmt.Errorf("gen mesh chaiselounge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

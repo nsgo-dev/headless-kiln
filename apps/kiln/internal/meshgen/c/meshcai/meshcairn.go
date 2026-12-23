@@ -105,11 +105,11 @@ func mcrnCairnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcairn takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cairn takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcairn needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cairn needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -160,13 +160,13 @@ func mcrnCairnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshcairn: export glb: %w", err)
+			return fmt.Errorf("gen mesh cairn: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshcairn: mkdir: %w", err)
+			return fmt.Errorf("gen mesh cairn: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshcairn: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh cairn: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1128,7 +1128,7 @@ func mcrnCairnBuild(opts mcrnCairnOptions) (*scenemodel.Built, mcrnCairnReport, 
 	case "burial":
 		mcrnCairnBuildBurial(b, opts, rng)
 	default:
-		return nil, mcrnCairnReport{}, fmt.Errorf("meshcairn: unknown style %q", opts.Style)
+		return nil, mcrnCairnReport{}, fmt.Errorf("gen mesh cairn: unknown style %q", opts.Style)
 	}
 
 	allBufs := []*mcrnCairnMeshBuf{&b.granite, &b.slate, &b.moss, &b.wood, &b.bronze, &b.runeMat}
@@ -1285,7 +1285,7 @@ func mcrnCairnBuild(opts mcrnCairnOptions) (*scenemodel.Built, mcrnCairnReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cairn")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrnCairnReport{}, fmt.Errorf("meshcairn: build scene graph: %w", err)
+		return nil, mcrnCairnReport{}, fmt.Errorf("gen mesh cairn: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

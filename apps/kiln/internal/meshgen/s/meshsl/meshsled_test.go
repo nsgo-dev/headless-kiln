@@ -36,7 +36,7 @@ func TestMeshSledCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFlyer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsled flyer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sled flyer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msledResult
@@ -74,7 +74,7 @@ func TestMeshSledCLIOperations(t *testing.T) {
 		"-cargo=false",
 		"-o", outPulk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsled pulk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sled pulk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPulk) || !strings.Contains(stdout.String(), "preset=pulk") || !strings.Contains(stdout.String(), "cargo=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

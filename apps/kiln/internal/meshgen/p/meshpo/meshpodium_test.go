@@ -39,10 +39,10 @@ func TestMeshPodiumAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshpodium %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh podium %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpdmResult
@@ -189,7 +189,7 @@ func TestMeshPodiumFlagsAndMeshValidity(t *testing.T) {
 			"-trophy=true",
 			"-backdrop=true",
 			"-mics", "1",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s failed: exit %d stderr=%s", fin, code, stderr.String())
@@ -215,7 +215,7 @@ func TestMeshPodiumDeterminism(t *testing.T) {
 			"-backdrop=true",
 			"-mics", "2",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -248,13 +248,13 @@ func TestMeshPodiumUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "podium"},
-		{"gen", "mesh", "podium", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "podium", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "podium", "-finish", "invalid", "-out", outPath},
-		{"gen", "mesh", "podium", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "podium", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "podium", "-mics", "-1", "-out", outPath},
-		{"gen", "mesh", "podium", "-mics", "4", "-out", outPath},
+		{"gen", "mesh", "podium", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "podium", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "podium", "-finish", "invalid", "-o", outPath},
+		{"gen", "mesh", "podium", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "podium", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "podium", "-mics", "-1", "-o", outPath},
+		{"gen", "mesh", "podium", "-mics", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {

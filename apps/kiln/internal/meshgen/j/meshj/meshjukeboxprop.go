@@ -118,7 +118,7 @@ func mjkxpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mjkxpDefaultStyle, "jukebox `style`: classic, diner, or cyber")
 	fs.StringVar(&material, "material", "", "cabinet `material` preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default)")
 	fs.Float64Var(&width, "width", mjkxpDefaultWidth, "overall `width` in metres (0 preserves style proportion)")
@@ -130,11 +130,11 @@ func mjkxpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshjukeboxprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh jukeboxprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshjukeboxprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh jukeboxprop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1508,13 +1508,13 @@ func mjkxpMaterials(opts mjkxpOptions) (
 
 func mjkxpBuild(opts mjkxpOptions) (*scenemodel.Built, mjkxpReport, error) {
 	if !mjkxpValidStyle(opts.Style) {
-		return nil, mjkxpReport{}, fmt.Errorf("meshjukeboxprop: unknown style %q", opts.Style)
+		return nil, mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: unknown style %q", opts.Style)
 	}
 	if opts.Material == "" {
 		opts.Material = mjkxpDefaultMaterialForStyle(opts.Style)
 	}
 	if !mjkxpValidMaterial(opts.Material) {
-		return nil, mjkxpReport{}, fmt.Errorf("meshjukeboxprop: unknown material %q", opts.Material)
+		return nil, mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: unknown material %q", opts.Material)
 	}
 
 	ms := mjkxpNewMeshSet()
@@ -1649,7 +1649,7 @@ func mjkxpBuild(opts mjkxpOptions) (*scenemodel.Built, mjkxpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("jukebox")
 	if err := root.AddChild(node); err != nil {
-		return nil, mjkxpReport{}, fmt.Errorf("meshjukeboxprop: build scene graph: %w", err)
+		return nil, mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1719,7 +1719,7 @@ func mjkxpBuild(opts mjkxpOptions) (*scenemodel.Built, mjkxpReport, error) {
 
 func mjkxpWriteGLB(outPath string, opts mjkxpOptions) (mjkxpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mjkxpReport{}, errors.New("meshjukeboxprop: output path is required")
+		return mjkxpReport{}, errors.New("gen mesh jukeboxprop: output path is required")
 	}
 	built, rep, err := mjkxpBuild(opts)
 	if err != nil {
@@ -1727,13 +1727,13 @@ func mjkxpWriteGLB(outPath string, opts mjkxpOptions) (mjkxpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mjkxpReport{}, fmt.Errorf("meshjukeboxprop: export glb: %w", err)
+		return mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mjkxpReport{}, fmt.Errorf("meshjukeboxprop: mkdir: %w", err)
+		return mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: mkdir: %w", err)
 	}
 	if err := mjkxpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mjkxpReport{}, fmt.Errorf("meshjukeboxprop: write %s: %w", outPath, err)
+		return mjkxpReport{}, fmt.Errorf("gen mesh jukeboxprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

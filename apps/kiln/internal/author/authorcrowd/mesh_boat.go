@@ -123,11 +123,11 @@ func mbatParseColor(s, fallback, field string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshboat: %s %q must be #RRGGBB", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh boat: %s %q must be #RRGGBB", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshboat: invalid hex %s %q", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh boat: invalid hex %s %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -152,13 +152,13 @@ func mbatNormalizeOptions(opts MeshBoatOptions) (mbatNormalizedOpts, error) {
 		}
 	}
 	if !validStyle {
-		return mbatNormalizedOpts{}, fmt.Errorf("meshboat: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshBoatStyles, ", "))
+		return mbatNormalizedOpts{}, fmt.Errorf("gen mesh boat: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshBoatStyles, ", "))
 	}
 	if !mbatIsFinite(opts.Length) || opts.Length <= 0 {
-		return mbatNormalizedOpts{}, fmt.Errorf("meshboat: length must be finite and > 0, got %v", opts.Length)
+		return mbatNormalizedOpts{}, fmt.Errorf("gen mesh boat: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mbatIsFinite(opts.Beam) || opts.Beam <= 0 {
-		return mbatNormalizedOpts{}, fmt.Errorf("meshboat: beam must be finite and > 0, got %v", opts.Beam)
+		return mbatNormalizedOpts{}, fmt.Errorf("gen mesh boat: beam must be finite and > 0, got %v", opts.Beam)
 	}
 
 	hullCol, err := mbatParseColor(opts.HullColor, mbatDefaultHullColor, "hull-color")
@@ -1250,7 +1250,7 @@ func BuildMeshBoat(opts MeshBoatOptions) (*scenemodel.Built, MeshBoatReport, err
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshBoatReport{}, fmt.Errorf("meshboat: style %q produced no geometry", cfg.style)
+		return nil, MeshBoatReport{}, fmt.Errorf("gen mesh boat: style %q produced no geometry", cfg.style)
 	}
 
 	shiftY := float32(-minY)
@@ -1351,7 +1351,7 @@ func BuildMeshBoat(opts MeshBoatOptions) (*scenemodel.Built, MeshBoatReport, err
 func WriteMeshBoatGLB(outPath string, opts MeshBoatOptions) (MeshBoatReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBoatReport{}, fmt.Errorf("meshboat: output path is empty")
+		return MeshBoatReport{}, fmt.Errorf("gen mesh boat: output path is empty")
 	}
 	built, report, err := BuildMeshBoat(opts)
 	if err != nil {
@@ -1359,7 +1359,7 @@ func WriteMeshBoatGLB(outPath string, opts MeshBoatOptions) (MeshBoatReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBoatReport{}, fmt.Errorf("meshboat: export GLB: %w", err)
+		return MeshBoatReport{}, fmt.Errorf("gen mesh boat: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBoatReport{}, err

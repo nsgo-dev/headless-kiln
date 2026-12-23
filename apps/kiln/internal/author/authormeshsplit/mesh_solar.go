@@ -110,17 +110,17 @@ func mslrNormalizeOptions(opts MeshSolarOptions) (mslrNormalizedOpts, error) {
 	switch style {
 	case "array", "tracker", "rooftop", "portable", "wing":
 	default:
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: style must be array, tracker, rooftop, portable, or wing, got %q", opts.Style)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: style must be array, tracker, rooftop, portable, or wing, got %q", opts.Style)
 	}
 
 	if opts.Panels < mslrMinPanels || opts.Panels > mslrMaxPanels {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: panels must be in [%d, %d], got %d", mslrMinPanels, mslrMaxPanels, opts.Panels)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: panels must be in [%d, %d], got %d", mslrMinPanels, mslrMaxPanels, opts.Panels)
 	}
 	if !mslrIsFinite(opts.Tilt) || opts.Tilt < mslrMinTilt || opts.Tilt > mslrMaxTilt {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: tilt must be finite and in [%v, %v], got %v", mslrMinTilt, mslrMaxTilt, opts.Tilt)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: tilt must be finite and in [%v, %v], got %v", mslrMinTilt, mslrMaxTilt, opts.Tilt)
 	}
 	if !mslrIsFinite(opts.Yaw) || opts.Yaw < mslrMinYaw || opts.Yaw > mslrMaxYaw {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: yaw must be finite and in [%v, %v], got %v", mslrMinYaw, mslrMaxYaw, opts.Yaw)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: yaw must be finite and in [%v, %v], got %v", mslrMinYaw, mslrMaxYaw, opts.Yaw)
 	}
 
 	defCell, defFrame, defBase := mslrStyleDefaultColors(style)
@@ -139,15 +139,15 @@ func mslrNormalizeOptions(opts MeshSolarOptions) (mslrNormalizedOpts, error) {
 
 	cellCol, err := mslrParseHexRGBLinear(cellHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: cell-color: %w", err)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: cell-color: %w", err)
 	}
 	frameCol, err := mslrParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: frame-color: %w", err)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: frame-color: %w", err)
 	}
 	baseCol, err := mslrParseHexRGBLinear(baseHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("meshsolar: base-color: %w", err)
+		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: base-color: %w", err)
 	}
 
 	return mslrNormalizedOpts{
@@ -191,7 +191,7 @@ func BuildMeshSolar(opts MeshSolarOptions) (*scenemodel.Built, MeshSolarReport, 
 // WriteMeshSolarGLB generates a procedural solar power prop and writes it atomically to outPath.
 func WriteMeshSolarGLB(outPath string, opts MeshSolarOptions) (MeshSolarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSolarReport{}, errors.New("meshsolar: output path is required")
+		return MeshSolarReport{}, errors.New("gen mesh solar: output path is required")
 	}
 
 	built, rep, err := BuildMeshSolar(opts)
@@ -201,14 +201,14 @@ func WriteMeshSolarGLB(outPath string, opts MeshSolarOptions) (MeshSolarReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSolarReport{}, fmt.Errorf("meshsolar: export glb: %w", err)
+		return MeshSolarReport{}, fmt.Errorf("gen mesh solar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSolarReport{}, fmt.Errorf("meshsolar: mkdir: %w", err)
+		return MeshSolarReport{}, fmt.Errorf("gen mesh solar: mkdir: %w", err)
 	}
 	if err := mslrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSolarReport{}, fmt.Errorf("meshsolar: write %s: %w", outPath, err)
+		return MeshSolarReport{}, fmt.Errorf("gen mesh solar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -332,7 +332,7 @@ func (b *mslrBuilder) Finalize(cfg mslrNormalizedOpts) (*scenemodel.Built, MeshS
 		}
 	}
 	if !hasVerts {
-		return nil, MeshSolarReport{}, errors.New("meshsolar: generated empty geometry")
+		return nil, MeshSolarReport{}, errors.New("gen mesh solar: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -395,7 +395,7 @@ func (b *mslrBuilder) Finalize(cfg mslrNormalizedOpts) (*scenemodel.Built, MeshS
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("solar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSolarReport{}, fmt.Errorf("meshsolar: build scene graph: %w", err)
+		return nil, MeshSolarReport{}, fmt.Errorf("gen mesh solar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

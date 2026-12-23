@@ -61,11 +61,11 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbillboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh billboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbillboard needs -o <output.glb>")
+			return clikit.Usagef("gen mesh billboard needs -o <output.glb>")
 		}
 
 		layout = strings.ToLower(strings.TrimSpace(layout))

@@ -192,32 +192,32 @@ func maqdNormalizeOptions(opts MeshAqueductOptions) (maqdNormalizedOpts, error) 
 	switch preset {
 	case "roman", "ruined", "flume", "industrial", "arcane":
 	default:
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: unsupported preset %q (want roman, ruined, flume, industrial, or arcane)", opts.Preset)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: unsupported preset %q (want roman, ruined, flume, industrial, or arcane)", opts.Preset)
 	}
 
 	if opts.Bays < maqdMinBays || opts.Bays > maqdMaxBays {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: bays must be in [%d, %d], got %d", maqdMinBays, maqdMaxBays, opts.Bays)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: bays must be in [%d, %d], got %d", maqdMinBays, maqdMaxBays, opts.Bays)
 	}
 	if opts.Tiers < maqdMinTiers || opts.Tiers > maqdMaxTiers {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: tiers must be in [%d, %d], got %d", maqdMinTiers, maqdMaxTiers, opts.Tiers)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: tiers must be in [%d, %d], got %d", maqdMinTiers, maqdMaxTiers, opts.Tiers)
 	}
 	if !maqdIsFinite(opts.BaySpan) || opts.BaySpan <= 0 {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: bay-span must be finite and > 0, got %v", opts.BaySpan)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: bay-span must be finite and > 0, got %v", opts.BaySpan)
 	}
 	if !maqdIsFinite(opts.Height) || opts.Height <= 0 {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: height must be finite and > 0, got %v", opts.Height)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !maqdIsFinite(opts.Width) || opts.Width <= 0 {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: width must be finite and > 0, got %v", opts.Width)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !maqdIsFinite(opts.WaterLevel) || opts.WaterLevel < 0 || opts.WaterLevel > 1 {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: water-level must be in [0, 1], got %v", opts.WaterLevel)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: water-level must be in [0, 1], got %v", opts.WaterLevel)
 	}
 	if !maqdIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: damage must be in [0, 1], got %v", opts.Damage)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: damage must be in [0, 1], got %v", opts.Damage)
 	}
 	if opts.Segments < maqdMinSegments || opts.Segments > maqdMaxSegments {
-		return maqdNormalizedOpts{}, fmt.Errorf("meshaqueduct: segments must be in [%d, %d], got %d", maqdMinSegments, maqdMaxSegments, opts.Segments)
+		return maqdNormalizedOpts{}, fmt.Errorf("gen mesh aqueduct: segments must be in [%d, %d], got %d", maqdMinSegments, maqdMaxSegments, opts.Segments)
 	}
 
 	pal := maqdPresetPalette(preset)
@@ -229,7 +229,7 @@ func maqdNormalizeOptions(opts MeshAqueductOptions) (maqdNormalizedOpts, error) 
 		}
 		c, err := maqdParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshaqueduct: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh aqueduct: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -389,7 +389,7 @@ func BuildMeshAqueduct(opts MeshAqueductOptions) (*scenemodel.Built, MeshAqueduc
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("aqueduct")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshAqueductReport{}, fmt.Errorf("meshaqueduct: build scene graph: %w", err)
+		return nil, MeshAqueductReport{}, fmt.Errorf("gen mesh aqueduct: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -460,7 +460,7 @@ func BuildMeshAqueduct(opts MeshAqueductOptions) (*scenemodel.Built, MeshAqueduc
 // WriteMeshAqueductGLB generates a procedural aqueduct GLB and writes it atomically to outPath.
 func WriteMeshAqueductGLB(outPath string, opts MeshAqueductOptions) (MeshAqueductReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshAqueductReport{}, errors.New("meshaqueduct: output path is required")
+		return MeshAqueductReport{}, errors.New("gen mesh aqueduct: output path is required")
 	}
 
 	built, rep, err := BuildMeshAqueduct(opts)
@@ -470,14 +470,14 @@ func WriteMeshAqueductGLB(outPath string, opts MeshAqueductOptions) (MeshAqueduc
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshAqueductReport{}, fmt.Errorf("meshaqueduct: export glb: %w", err)
+		return MeshAqueductReport{}, fmt.Errorf("gen mesh aqueduct: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshAqueductReport{}, fmt.Errorf("meshaqueduct: mkdir: %w", err)
+		return MeshAqueductReport{}, fmt.Errorf("gen mesh aqueduct: mkdir: %w", err)
 	}
 	if err := maqdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshAqueductReport{}, fmt.Errorf("meshaqueduct: write %s: %w", outPath, err)
+		return MeshAqueductReport{}, fmt.Errorf("gen mesh aqueduct: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -176,9 +176,9 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 		"-color", "red",
 		"-seed", "9",
 		"-json",
-		"-out", outGantry,
+		"-o", outGantry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharborcrane gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh harborcrane gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhbcResult
@@ -214,9 +214,9 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 		"gen", "mesh", "harborcrane",
 		"-preset", "scifi",
 		"-container=false",
-		"-out", outScifi,
+		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshharborcrane scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh harborcrane scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScifi) ||
 		!strings.Contains(stdout.String(), "preset=scifi") ||
@@ -231,13 +231,13 @@ func TestMeshHarborCraneCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "harborcrane"},
-		{"gen", "mesh", "harborcrane", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-boom-angle", "-0.1", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-boom-angle", "1.2", "-out", outPath},
-		{"gen", "mesh", "harborcrane", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-boom-angle", "-0.1", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-boom-angle", "1.2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-color", "magenta", "-o", outPath},
 	}
 
 	for _, args := range cases {

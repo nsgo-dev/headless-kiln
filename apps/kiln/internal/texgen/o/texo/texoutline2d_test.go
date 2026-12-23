@@ -31,7 +31,7 @@ func TestTexOutline2DCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texoutline2d",
 		"-in", inPath,
-		"-out", roundOut,
+		"-o", roundOut,
 		"-mode", "round",
 		"-thickness", "2",
 		"-feather", "0.5",
@@ -64,7 +64,7 @@ func TestTexOutline2DCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texoutline2d",
 		"-in", inPath,
-		"-out", px4Out,
+		"-o", px4Out,
 		"-mode", "pixel4",
 		"-thickness", "1",
 		"-color", "#00ff00",
@@ -95,7 +95,7 @@ func TestTexOutline2DCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texoutline2d",
 		"-in", inPath,
-		"-out", innerOut,
+		"-o", innerOut,
 		"-mode", "inner",
 		"-thickness", "1",
 		"-feather", "0",
@@ -122,16 +122,16 @@ func TestTexOutline2DCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texoutline2d"},
 		{"texoutline2d", "-in", inPath},
-		{"texoutline2d", "-out", outPath},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "extra"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-thickness", "0"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-thickness", "-2"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-color", "red"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-alpha-threshold", "0"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-alpha-threshold", "256"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-feather", "-0.5"},
-		{"texoutline2d", "-in", inPath, "-out", outPath, "-feather", "9"},
+		{"texoutline2d", "-o", outPath},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "extra"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-thickness", "0"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-thickness", "-2"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-color", "red"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-alpha-threshold", "0"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-alpha-threshold", "256"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-feather", "-0.5"},
+		{"texoutline2d", "-in", inPath, "-o", outPath, "-feather", "9"},
 	}
 
 	for _, args := range cases {
@@ -146,7 +146,7 @@ func TestTexOutline2DCLIUsageErrors(t *testing.T) {
 	code := Run([]string{
 		"texoutline2d",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitFailed {

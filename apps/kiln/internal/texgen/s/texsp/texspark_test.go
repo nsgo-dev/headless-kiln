@@ -26,7 +26,7 @@ func TestTexSparkCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texspark exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex spark exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tspkResult
@@ -65,7 +65,7 @@ func TestTexSparkCLIOperations(t *testing.T) {
 		"-opaque-bg",
 		"-o", runeOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texspark text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex spark text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), runeOut) || !strings.Contains(stdout.String(), "rune-ring 64x64") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

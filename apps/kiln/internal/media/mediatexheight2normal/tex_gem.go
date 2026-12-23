@@ -71,7 +71,7 @@ func ParseTexGemMode(raw string) (TexGemMode, error) {
 	case TexGemFaceted, TexGemGeode, TexGemOpal, TexGemMana:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgem mode %q (want %s)", raw, strings.Join(ListTexGemModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex gem mode %q (want %s)", raw, strings.Join(ListTexGemModes(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexGemPreset(raw string) (TexGemPreset, error) {
 	case TexGemAmethyst, TexGemRuby, TexGemEmerald, TexGemSapphire, TexGemCitrine, TexGemObsidianPrism:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texgem preset %q (want %s)", raw, strings.Join(ListTexGemPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex gem preset %q (want %s)", raw, strings.Join(ListTexGemPresets(), ", "))
 	}
 }
 

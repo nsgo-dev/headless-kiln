@@ -128,7 +128,7 @@ func mbuymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbuymDefaultStyle, "buoy `style`: channel, weather, or mooring")
 	fs.Float64Var(&diameter, "diameter", 0, "float hull `diameter` in meters (0 uses style default; 0.8..8.0)")
 	fs.Float64Var(&height, "height", 0, "overall buoy `height` in meters (0 uses style default; 1.5..14.0)")
@@ -139,11 +139,11 @@ func mbuymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbuoymarker takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh buoymarker takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbuoymarker needs -out <output.glb>")
+			return clikit.Usagef("gen mesh buoymarker needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -359,20 +359,20 @@ func mbuymBuildBuoyMarker(opts mbuymOptions) (*scenemodel.Built, mbuymReport, er
 		style = mbuymDefaultStyle
 	}
 	if !mbuymValidStyle(style) {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: invalid style %q", style)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: invalid style %q", style)
 	}
 	if !mbuymIsFinite(opts.Diameter) || opts.Diameter < 0 || (opts.Diameter > 0 && (opts.Diameter < mbuymMinDiameter || opts.Diameter > mbuymMaxDiameter)) {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: diameter must be 0 or in [%.1f, %.1f], got %v", mbuymMinDiameter, mbuymMaxDiameter, opts.Diameter)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: diameter must be 0 or in [%.1f, %.1f], got %v", mbuymMinDiameter, mbuymMaxDiameter, opts.Diameter)
 	}
 	if !mbuymIsFinite(opts.Height) || opts.Height < 0 || (opts.Height > 0 && (opts.Height < mbuymMinHeight || opts.Height > mbuymMaxHeight)) {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: height must be 0 or in [%.1f, %.1f], got %v", mbuymMinHeight, mbuymMaxHeight, opts.Height)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: height must be 0 or in [%.1f, %.1f], got %v", mbuymMinHeight, mbuymMaxHeight, opts.Height)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
 	if matPreset == "" {
 		matPreset = mbuymDefaultMaterialForStyle(style)
 	} else if !mbuymValidMaterial(matPreset) {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: invalid material preset %q", opts.Material)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: invalid material preset %q", opts.Material)
 	}
 
 	defD, defH := mbuymDefaultDims(style)
@@ -427,13 +427,13 @@ func mbuymBuildBuoyMarker(opts mbuymOptions) (*scenemodel.Built, mbuymReport, er
 		matNames = append(matNames, mat.Name)
 	}
 	if len(parts) == 0 {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: style %q produced no geometry", style)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("buoymarker")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbuymReport{}, fmt.Errorf("meshbuoymarker: build scene graph: %w", err)
+		return nil, mbuymReport{}, fmt.Errorf("gen mesh buoymarker: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -498,7 +498,7 @@ func mbuymBuildBuoyMarker(opts mbuymOptions) (*scenemodel.Built, mbuymReport, er
 
 func mbuymWriteGLB(outPath string, opts mbuymOptions) (mbuymReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbuymReport{}, errors.New("meshbuoymarker: output path is required")
+		return mbuymReport{}, errors.New("gen mesh buoymarker: output path is required")
 	}
 	built, rep, err := mbuymBuildBuoyMarker(opts)
 	if err != nil {
@@ -506,13 +506,13 @@ func mbuymWriteGLB(outPath string, opts mbuymOptions) (mbuymReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbuymReport{}, fmt.Errorf("meshbuoymarker: export glb: %w", err)
+		return mbuymReport{}, fmt.Errorf("gen mesh buoymarker: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbuymReport{}, fmt.Errorf("meshbuoymarker: mkdir: %w", err)
+		return mbuymReport{}, fmt.Errorf("gen mesh buoymarker: mkdir: %w", err)
 	}
 	if err := mbuymWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbuymReport{}, fmt.Errorf("meshbuoymarker: write %s: %w", outPath, err)
+		return mbuymReport{}, fmt.Errorf("gen mesh buoymarker: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -80,7 +80,7 @@ func mfndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfndDefaultPreset, "foundry `preset`: ladle, smelter, ingot, arc, dwarven, or crucible")
 	fs.Float64Var(&scale, "scale", mfndDefaultScale, "uniform world `scale` multiplier (0.05..100)")
 	fs.BoolVar(&molten, "molten", mfndDefaultMolten, "include glowing molten metal pool and pour stream")
@@ -91,11 +91,11 @@ func mfndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfoundry takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh foundry takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfoundry needs -out <output.glb>")
+			return clikit.Usagef("gen mesh foundry needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1098,13 +1098,13 @@ func mfndBuild(opts mfndOptions) (*scenemodel.Built, mfndReport, error) {
 	case "crucible":
 		mfndBuildCrucible(opts, rng, b)
 	default:
-		return nil, mfndReport{}, fmt.Errorf("meshfoundry: unsupported preset %q", opts.Preset)
+		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: unsupported preset %q", opts.Preset)
 	}
 
 	all := b.all()
 	bMin, bMax, ok := mfndCombinedBounds(all...)
 	if !ok || (bMax[1]-bMin[1]) <= 1e-9 {
-		return nil, mfndReport{}, fmt.Errorf("meshfoundry: preset %q produced degenerate geometry", opts.Preset)
+		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: preset %q produced degenerate geometry", opts.Preset)
 	}
 
 	// Ground strictly on y=0 and apply uniform scale.
@@ -1138,7 +1138,7 @@ func mfndBuild(opts mfndOptions) (*scenemodel.Built, mfndReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("foundry")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfndReport{}, fmt.Errorf("meshfoundry: build scene graph: %w", err)
+		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1208,7 +1208,7 @@ func mfndWriteFileAtomic(path string, data []byte) error {
 
 func mfndWriteGLB(outPath string, opts mfndOptions) (mfndReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfndReport{}, errors.New("meshfoundry: output path is required")
+		return mfndReport{}, errors.New("gen mesh foundry: output path is required")
 	}
 
 	built, rep, err := mfndBuild(opts)
@@ -1218,14 +1218,14 @@ func mfndWriteGLB(outPath string, opts mfndOptions) (mfndReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfndReport{}, fmt.Errorf("meshfoundry: export glb: %w", err)
+		return mfndReport{}, fmt.Errorf("gen mesh foundry: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfndReport{}, fmt.Errorf("meshfoundry: mkdir: %w", err)
+		return mfndReport{}, fmt.Errorf("gen mesh foundry: mkdir: %w", err)
 	}
 	if err := mfndWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfndReport{}, fmt.Errorf("meshfoundry: write %s: %w", outPath, err)
+		return mfndReport{}, fmt.Errorf("gen mesh foundry: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

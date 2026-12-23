@@ -97,11 +97,11 @@ func mcrnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcraneboom takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh craneboom takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcraneboom needs -o <output.glb>")
+			return clikit.Usagef("gen mesh craneboom needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -228,19 +228,19 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 		style = mcrnbDefaultStyle
 	}
 	if !mcrnbValidStyle(style) {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: unsupported style %q", opts.Style)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: unsupported style %q", opts.Style)
 	}
 	if err := mcrnbValidateDim("width", opts.Width); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
 	}
 	if err := mcrnbValidateDim("depth", opts.Depth); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
 	}
 	if err := mcrnbValidateDim("height", opts.Height); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
 	}
 	if err := mcrnbValidateYaw(opts.Yaw); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
 	}
 
 	bufs := mcrnbNewBuffers()
@@ -416,7 +416,7 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("craneboom")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("meshcraneboom: build scene graph: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +486,7 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 
 func mcrnbWriteGLB(outPath string, opts mcrnbOptions) (mcrnbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrnbReport{}, errors.New("meshcraneboom: output path is required")
+		return mcrnbReport{}, errors.New("gen mesh craneboom: output path is required")
 	}
 
 	built, rep, err := mcrnbBuildModel(opts)
@@ -496,14 +496,14 @@ func mcrnbWriteGLB(outPath string, opts mcrnbOptions) (mcrnbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrnbReport{}, fmt.Errorf("meshcraneboom: export glb: %w", err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrnbReport{}, fmt.Errorf("meshcraneboom: mkdir %s: %w", filepath.Dir(outPath), err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
 	if err := mcrnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrnbReport{}, fmt.Errorf("meshcraneboom: write %s: %w", outPath, err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

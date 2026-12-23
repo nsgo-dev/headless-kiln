@@ -30,7 +30,7 @@ func TestMeshCentrifugeAllPresetsAndMeshValidity(t *testing.T) {
 					"-tubes", "8",
 					"-seed", "42",
 					"-json",
-					"-out", outPath,
+					"-o", outPath,
 				}
 				if open {
 					args = append(args, "-open")
@@ -127,7 +127,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 			"-glow",
 			"-scale", "1.25",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: %d %s", code, stderr.String())
 		}
@@ -197,7 +197,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"clinical", "steel", "industrial", "vintage", "scifi"} {
 		outFin := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "centrifuge", "-preset", "floor", "-finish", fin, "-glow=false", "-out", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "centrifuge", "-preset", "floor", "-finish", fin, "-glow=false", "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: %d %s", fin, code, stderr.String())
 		}
 	}
@@ -209,14 +209,14 @@ func TestMeshCentrifugeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "centrifuge"},
-		{"gen", "mesh", "centrifuge", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-scale", "NaN", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-tubes", "3", "-out", outPath},
-		{"gen", "mesh", "centrifuge", "-tubes", "13", "-out", outPath},
+		{"gen", "mesh", "centrifuge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-scale", "NaN", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-tubes", "3", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-tubes", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

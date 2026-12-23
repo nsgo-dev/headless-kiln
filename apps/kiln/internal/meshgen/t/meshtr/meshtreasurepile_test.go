@@ -27,7 +27,7 @@ func TestMeshTreasurePileAllPresets(t *testing.T) {
 				"-chalices", "3",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -103,7 +103,7 @@ func TestMeshTreasurePileDeterminismAndFlags(t *testing.T) {
 			"-chalices", "4",
 			"-chest",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -163,15 +163,15 @@ func TestMeshTreasurePileCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "treasurepile"},
-		{"gen", "mesh", "treasurepile", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-radius", "-0.5", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-gems", "3", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-gems", "25", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-chalices", "-1", "-out", outPath},
-		{"gen", "mesh", "treasurepile", "-chalices", "7", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-gems", "3", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-gems", "25", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-chalices", "-1", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-chalices", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

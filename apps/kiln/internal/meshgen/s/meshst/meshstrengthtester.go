@@ -99,11 +99,11 @@ func msttrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstrengthtester takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh strengthtester takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstrengthtester needs -o <output.glb>")
+			return clikit.Usagef("gen mesh strengthtester needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1342,7 +1342,7 @@ func msttrBuild(opts msttrOptions) (*scenemodel.Built, msttrReport, error) {
 	case "grip":
 		msttrBuildGrip(&b, opts, rng)
 	default:
-		return nil, msttrReport{}, fmt.Errorf("meshstrengthtester: unknown style %q", opts.Style)
+		return nil, msttrReport{}, fmt.Errorf("gen mesh strengthtester: unknown style %q", opts.Style)
 	}
 
 	// Measure raw bounds, then scale to requested (Width, Depth, Height) and ground minY = 0.
@@ -1524,7 +1524,7 @@ func msttrBuild(opts msttrOptions) (*scenemodel.Built, msttrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msttrReport{}, fmt.Errorf("meshstrengthtester: build scene graph: %w", err)
+		return nil, msttrReport{}, fmt.Errorf("gen mesh strengthtester: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1600,15 +1600,15 @@ func msttrWriteGLB(outPath string, opts msttrOptions) (msttrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msttrReport{}, fmt.Errorf("meshstrengthtester: export glb: %w", err)
+		return msttrReport{}, fmt.Errorf("gen mesh strengthtester: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return msttrReport{}, fmt.Errorf("meshstrengthtester: mkdir: %w", err)
+		return msttrReport{}, fmt.Errorf("gen mesh strengthtester: mkdir: %w", err)
 	}
 	if err := msttrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msttrReport{}, fmt.Errorf("meshstrengthtester: write %s: %w", outPath, err)
+		return msttrReport{}, fmt.Errorf("gen mesh strengthtester: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

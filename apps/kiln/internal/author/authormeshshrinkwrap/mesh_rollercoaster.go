@@ -175,29 +175,29 @@ func mrrcNormalizeOptions(opts MeshRollercoasterOptions) (mrrcNormalizedOpts, er
 	switch preset {
 	case "loop", "wooden", "corkscrew", "minetrain", "cyberpunk":
 	default:
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: unsupported preset %q (want loop, wooden, corkscrew, minetrain, or cyberpunk)", opts.Preset)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: unsupported preset %q (want loop, wooden, corkscrew, minetrain, or cyberpunk)", opts.Preset)
 	}
 
 	if !mrrcIsFinite(opts.Length) || opts.Length <= 0 {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: length must be finite and > 0, got %v", opts.Length)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mrrcIsFinite(opts.Height) || opts.Height <= 0 {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: height must be finite and > 0, got %v", opts.Height)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mrrcIsFinite(opts.LoopRadius) || opts.LoopRadius <= 0 {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: loop-radius must be finite and > 0, got %v", opts.LoopRadius)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: loop-radius must be finite and > 0, got %v", opts.LoopRadius)
 	}
 	if !mrrcIsFinite(opts.TrackWidth) || opts.TrackWidth <= 0 {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: track-width must be finite and > 0, got %v", opts.TrackWidth)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: track-width must be finite and > 0, got %v", opts.TrackWidth)
 	}
 	if opts.Cars < mrrcMinCars || opts.Cars > mrrcMaxCars {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: cars must be in [%d, %d], got %d", mrrcMinCars, mrrcMaxCars, opts.Cars)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: cars must be in [%d, %d], got %d", mrrcMinCars, mrrcMaxCars, opts.Cars)
 	}
 	if opts.Supports < mrrcMinSupports || opts.Supports > mrrcMaxSupports {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: supports must be in [%d, %d], got %d", mrrcMinSupports, mrrcMaxSupports, opts.Supports)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: supports must be in [%d, %d], got %d", mrrcMinSupports, mrrcMaxSupports, opts.Supports)
 	}
 	if opts.Segments < mrrcMinSegments || opts.Segments > mrrcMaxSegments {
-		return mrrcNormalizedOpts{}, fmt.Errorf("meshrollercoaster: segments must be in [%d, %d], got %d", mrrcMinSegments, mrrcMaxSegments, opts.Segments)
+		return mrrcNormalizedOpts{}, fmt.Errorf("gen mesh rollercoaster: segments must be in [%d, %d], got %d", mrrcMinSegments, mrrcMaxSegments, opts.Segments)
 	}
 
 	pal := mrrcPresetPalette(preset)
@@ -208,7 +208,7 @@ func mrrcNormalizeOptions(opts MeshRollercoasterOptions) (mrrcNormalizedOpts, er
 		}
 		c, err := mrrcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshrollercoaster: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh rollercoaster: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -397,7 +397,7 @@ func BuildMeshRollercoaster(opts MeshRollercoasterOptions) (*scenemodel.Built, M
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("rollercoaster")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRollercoasterReport{}, fmt.Errorf("meshrollercoaster: build scene graph: %w", err)
+		return nil, MeshRollercoasterReport{}, fmt.Errorf("gen mesh rollercoaster: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -468,7 +468,7 @@ func BuildMeshRollercoaster(opts MeshRollercoasterOptions) (*scenemodel.Built, M
 // WriteMeshRollercoasterGLB generates a procedural roller-coaster landmark and writes it atomically to outPath.
 func WriteMeshRollercoasterGLB(outPath string, opts MeshRollercoasterOptions) (MeshRollercoasterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRollercoasterReport{}, errors.New("meshrollercoaster: output path is required")
+		return MeshRollercoasterReport{}, errors.New("gen mesh rollercoaster: output path is required")
 	}
 
 	built, rep, err := BuildMeshRollercoaster(opts)
@@ -478,14 +478,14 @@ func WriteMeshRollercoasterGLB(outPath string, opts MeshRollercoasterOptions) (M
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRollercoasterReport{}, fmt.Errorf("meshrollercoaster: export glb: %w", err)
+		return MeshRollercoasterReport{}, fmt.Errorf("gen mesh rollercoaster: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRollercoasterReport{}, fmt.Errorf("meshrollercoaster: mkdir: %w", err)
+		return MeshRollercoasterReport{}, fmt.Errorf("gen mesh rollercoaster: mkdir: %w", err)
 	}
 	if err := mrrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRollercoasterReport{}, fmt.Errorf("meshrollercoaster: write %s: %w", outPath, err)
+		return MeshRollercoasterReport{}, fmt.Errorf("gen mesh rollercoaster: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

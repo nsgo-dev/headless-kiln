@@ -74,7 +74,7 @@ func mlfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlfrDefaultPreset, "lifebuoy `preset`: ring, cabinet, post, vintage, pool, or shiprail")
 	fs.Float64Var(&scale, "scale", mlfrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&rope, "rope", mlfrDefaultRope, "include looped grab rope and coiled throw line")
@@ -85,11 +85,11 @@ func mlfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlifering takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lifering takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlifering needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lifering needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -171,14 +171,14 @@ func mlfrResolveConfig(opts mlfrOptions) (mlfrResolvedConfig, error) {
 		preset = mlfrDefaultPreset
 	}
 	if !mlfrValidPreset(preset) {
-		return mlfrResolvedConfig{}, fmt.Errorf("meshlifering: unsupported preset %q", preset)
+		return mlfrResolvedConfig{}, fmt.Errorf("gen mesh lifering: unsupported preset %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mlfrDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mlfrResolvedConfig{}, fmt.Errorf("meshlifering: scale must be finite and > 0, got %v", scale)
+		return mlfrResolvedConfig{}, fmt.Errorf("gen mesh lifering: scale must be finite and > 0, got %v", scale)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -193,7 +193,7 @@ func mlfrResolveConfig(opts mlfrOptions) (mlfrResolvedConfig, error) {
 		}
 	}
 	if !mlfrValidColor(color) {
-		return mlfrResolvedConfig{}, fmt.Errorf("meshlifering: unsupported color %q", color)
+		return mlfrResolvedConfig{}, fmt.Errorf("gen mesh lifering: unsupported color %q", color)
 	}
 
 	post := opts.Post
@@ -451,7 +451,7 @@ func mlfrBuild(opts mlfrOptions) (*scenemodel.Built, mlfrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lifering")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlfrReport{}, fmt.Errorf("meshlifering: build scene graph: %w", err)
+		return nil, mlfrReport{}, fmt.Errorf("gen mesh lifering: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -519,7 +519,7 @@ func mlfrBuild(opts mlfrOptions) (*scenemodel.Built, mlfrReport, error) {
 
 func mlfrWriteGLB(outPath string, opts mlfrOptions) (mlfrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlfrReport{}, errors.New("meshlifering: output path is required")
+		return mlfrReport{}, errors.New("gen mesh lifering: output path is required")
 	}
 
 	built, rep, err := mlfrBuild(opts)
@@ -529,14 +529,14 @@ func mlfrWriteGLB(outPath string, opts mlfrOptions) (mlfrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlfrReport{}, fmt.Errorf("meshlifering: export glb: %w", err)
+		return mlfrReport{}, fmt.Errorf("gen mesh lifering: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlfrReport{}, fmt.Errorf("meshlifering: mkdir: %w", err)
+		return mlfrReport{}, fmt.Errorf("gen mesh lifering: mkdir: %w", err)
 	}
 	if err := mlfrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlfrReport{}, fmt.Errorf("meshlifering: write %s: %w", outPath, err)
+		return mlfrReport{}, fmt.Errorf("gen mesh lifering: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

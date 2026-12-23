@@ -236,7 +236,7 @@ func TestMeshBellStandCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBonsho,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbellstand bonsho exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bellstand bonsho exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblstResult
@@ -273,7 +273,7 @@ func TestMeshBellStandCLIOperations(t *testing.T) {
 		"-swing", "-12.5",
 		"-o", outNautical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbellstand nautical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bellstand nautical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outNautical) ||
 		!strings.Contains(stdout.String(), "style=nautical") ||

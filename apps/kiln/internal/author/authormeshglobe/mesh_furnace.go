@@ -131,17 +131,17 @@ func mfrnResolveOptions(opts MeshFurnaceOptions) (mfrnResolved, error) {
 		}
 	}
 	if !validStyle {
-		return mfrnResolved{}, fmt.Errorf("meshfurnace: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshFurnaceStyles(), ", "))
+		return mfrnResolved{}, fmt.Errorf("gen mesh furnace: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshFurnaceStyles(), ", "))
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < MinMeshFurnaceHeight || height > MaxMeshFurnaceHeight {
-		return mfrnResolved{}, fmt.Errorf("meshfurnace: height must be in [%g, %g], got %v", MinMeshFurnaceHeight, MaxMeshFurnaceHeight, opts.Height)
+		return mfrnResolved{}, fmt.Errorf("gen mesh furnace: height must be in [%g, %g], got %v", MinMeshFurnaceHeight, MaxMeshFurnaceHeight, opts.Height)
 	}
 
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < MinMeshFurnaceRadius || radius > MaxMeshFurnaceRadius {
-		return mfrnResolved{}, fmt.Errorf("meshfurnace: radius must be in [%g, %g], got %v", MinMeshFurnaceRadius, MaxMeshFurnaceRadius, opts.Radius)
+		return mfrnResolved{}, fmt.Errorf("gen mesh furnace: radius must be in [%g, %g], got %v", MinMeshFurnaceRadius, MaxMeshFurnaceRadius, opts.Radius)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -193,11 +193,11 @@ func mfrnSRGBToLinear(c float64) float64 {
 func mfrnParseHexColor(raw, label string) (math3d.Vec4, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("meshfurnace: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh furnace: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshfurnace: invalid %s %q", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh furnace: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -1551,7 +1551,7 @@ func BuildMeshFurnaceBuilt(opts MeshFurnaceOptions) (*scenemodel.Built, MeshFurn
 // BuildMeshFurnaceGLB generates a procedural furnace crafting station and writes it atomically to outPath as a GLB file.
 func BuildMeshFurnaceGLB(outPath string, opts MeshFurnaceOptions) (MeshFurnaceReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFurnaceReport{}, errors.New("meshfurnace: output path is required")
+		return MeshFurnaceReport{}, errors.New("gen mesh furnace: output path is required")
 	}
 	built, rep, err := BuildMeshFurnaceBuilt(opts)
 	if err != nil {
@@ -1559,13 +1559,13 @@ func BuildMeshFurnaceGLB(outPath string, opts MeshFurnaceOptions) (MeshFurnaceRe
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFurnaceReport{}, fmt.Errorf("meshfurnace: export glb: %w", err)
+		return MeshFurnaceReport{}, fmt.Errorf("gen mesh furnace: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFurnaceReport{}, fmt.Errorf("meshfurnace: mkdir: %w", err)
+		return MeshFurnaceReport{}, fmt.Errorf("gen mesh furnace: mkdir: %w", err)
 	}
 	if err := mfrnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFurnaceReport{}, fmt.Errorf("meshfurnace: write %s: %w", outPath, err)
+		return MeshFurnaceReport{}, fmt.Errorf("gen mesh furnace: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

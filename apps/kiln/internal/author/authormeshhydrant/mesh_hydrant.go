@@ -85,14 +85,14 @@ func mhydNormalizeOptions(opts MeshHydrantOptions) (mhydNormalizedOpts, error) {
 	switch style {
 	case "american", "european", "industrial", "bollard", "vintage":
 	default:
-		return mhydNormalizedOpts{}, fmt.Errorf("meshhydrant: unsupported style %q (want american, european, industrial, bollard, or vintage)", opts.Style)
+		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: unsupported style %q (want american, european, industrial, bollard, or vintage)", opts.Style)
 	}
 
 	if !mhydIsFinite(opts.Height) || opts.Height <= 0 {
-		return mhydNormalizedOpts{}, fmt.Errorf("meshhydrant: height must be finite and > 0, got %v", opts.Height)
+		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Segments < mhydMinSegments || opts.Segments > mhydMaxSegments {
-		return mhydNormalizedOpts{}, fmt.Errorf("meshhydrant: segments must be in [%d, %d], got %d", mhydMinSegments, mhydMaxSegments, opts.Segments)
+		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: segments must be in [%d, %d], got %d", mhydMinSegments, mhydMaxSegments, opts.Segments)
 	}
 
 	rawBody := strings.TrimSpace(opts.BodyColor)
@@ -101,7 +101,7 @@ func mhydNormalizeOptions(opts MeshHydrantOptions) (mhydNormalizedOpts, error) {
 	}
 	bodyColor, err := mhydParseHexRGBLinear(rawBody)
 	if err != nil {
-		return mhydNormalizedOpts{}, fmt.Errorf("meshhydrant: body-color: %w", err)
+		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: body-color: %w", err)
 	}
 
 	rawCap := strings.TrimSpace(opts.CapColor)
@@ -110,7 +110,7 @@ func mhydNormalizeOptions(opts MeshHydrantOptions) (mhydNormalizedOpts, error) {
 	}
 	capColor, err := mhydParseHexRGBLinear(rawCap)
 	if err != nil {
-		return mhydNormalizedOpts{}, fmt.Errorf("meshhydrant: cap-color: %w", err)
+		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: cap-color: %w", err)
 	}
 
 	return mhydNormalizedOpts{
@@ -225,7 +225,7 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hydrant")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHydrantReport{}, fmt.Errorf("meshhydrant: build scene graph: %w", err)
+		return nil, MeshHydrantReport{}, fmt.Errorf("gen mesh hydrant: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -291,7 +291,7 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 // WriteMeshHydrantGLB generates a procedural hydrant/street-furniture prop and writes it atomically to outPath.
 func WriteMeshHydrantGLB(outPath string, opts MeshHydrantOptions) (MeshHydrantReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHydrantReport{}, errors.New("meshhydrant: output path is required")
+		return MeshHydrantReport{}, errors.New("gen mesh hydrant: output path is required")
 	}
 
 	built, rep, err := BuildMeshHydrant(opts)
@@ -301,14 +301,14 @@ func WriteMeshHydrantGLB(outPath string, opts MeshHydrantOptions) (MeshHydrantRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHydrantReport{}, fmt.Errorf("meshhydrant: export glb: %w", err)
+		return MeshHydrantReport{}, fmt.Errorf("gen mesh hydrant: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHydrantReport{}, fmt.Errorf("meshhydrant: mkdir: %w", err)
+		return MeshHydrantReport{}, fmt.Errorf("gen mesh hydrant: mkdir: %w", err)
 	}
 	if err := mhydWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHydrantReport{}, fmt.Errorf("meshhydrant: write %s: %w", outPath, err)
+		return MeshHydrantReport{}, fmt.Errorf("gen mesh hydrant: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -86,7 +86,7 @@ func mhvrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mhvrbDefaultStyle, "hoverbike `style`: cyberpunk, recon, or wasteland")
 	fs.Float64Var(&length, "length", 0, "overall speeder `length` in meters (0 uses style default; else in [1.8, 6.0])")
 	fs.Float64Var(&width, "width", 0, "overall speeder `width` in meters (0 uses style default; else in [0.6, 2.5])")
@@ -99,11 +99,11 @@ func mhvrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhoverbike takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hoverbike takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhoverbike needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hoverbike needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -178,7 +178,7 @@ func mhvrbResolveOptions(opts mhvrbOptions) (mhvrbOptions, error) {
 		style = mhvrbDefaultStyle
 	}
 	if !mhvrbValidStyle(style) {
-		return mhvrbOptions{}, fmt.Errorf("meshhoverbike: unsupported style %q", opts.Style)
+		return mhvrbOptions{}, fmt.Errorf("gen mesh hoverbike: unsupported style %q", opts.Style)
 	}
 	opts.Style = style
 
@@ -194,7 +194,7 @@ func mhvrbResolveOptions(opts mhvrbOptions) (mhvrbOptions, error) {
 		}
 	}
 	if !mhvrbValidMaterial(mat) {
-		return mhvrbOptions{}, fmt.Errorf("meshhoverbike: unsupported material %q", opts.Material)
+		return mhvrbOptions{}, fmt.Errorf("gen mesh hoverbike: unsupported material %q", opts.Material)
 	}
 	opts.Material = mat
 
@@ -217,13 +217,13 @@ func mhvrbResolveOptions(opts mhvrbOptions) (mhvrbOptions, error) {
 	}
 
 	if !mhvrbIsFinite(opts.Length) || opts.Length < mhvrbMinLength || opts.Length > mhvrbMaxLength {
-		return mhvrbOptions{}, fmt.Errorf("meshhoverbike: length out of range: %v", opts.Length)
+		return mhvrbOptions{}, fmt.Errorf("gen mesh hoverbike: length out of range: %v", opts.Length)
 	}
 	if !mhvrbIsFinite(opts.Width) || opts.Width < mhvrbMinWidth || opts.Width > mhvrbMaxWidth {
-		return mhvrbOptions{}, fmt.Errorf("meshhoverbike: width out of range: %v", opts.Width)
+		return mhvrbOptions{}, fmt.Errorf("gen mesh hoverbike: width out of range: %v", opts.Width)
 	}
 	if !mhvrbIsFinite(opts.Height) || opts.Height < mhvrbMinHeight || opts.Height > mhvrbMaxHeight {
-		return mhvrbOptions{}, fmt.Errorf("meshhoverbike: height out of range: %v", opts.Height)
+		return mhvrbOptions{}, fmt.Errorf("gen mesh hoverbike: height out of range: %v", opts.Height)
 	}
 	return opts, nil
 }
@@ -293,7 +293,7 @@ func mhvrbBuild(rawOpts mhvrbOptions) (*scenemodel.Built, mhvrbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hoverbike")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhvrbReport{}, fmt.Errorf("meshhoverbike: build scene graph: %w", err)
+		return nil, mhvrbReport{}, fmt.Errorf("gen mesh hoverbike: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -363,7 +363,7 @@ func mhvrbBuild(rawOpts mhvrbOptions) (*scenemodel.Built, mhvrbReport, error) {
 
 func mhvrbWriteGLB(outPath string, opts mhvrbOptions) (mhvrbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhvrbReport{}, errors.New("meshhoverbike: output path is required")
+		return mhvrbReport{}, errors.New("gen mesh hoverbike: output path is required")
 	}
 	built, rep, err := mhvrbBuild(opts)
 	if err != nil {
@@ -371,13 +371,13 @@ func mhvrbWriteGLB(outPath string, opts mhvrbOptions) (mhvrbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhvrbReport{}, fmt.Errorf("meshhoverbike: export glb: %w", err)
+		return mhvrbReport{}, fmt.Errorf("gen mesh hoverbike: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhvrbReport{}, fmt.Errorf("meshhoverbike: mkdir: %w", err)
+		return mhvrbReport{}, fmt.Errorf("gen mesh hoverbike: mkdir: %w", err)
 	}
 	if err := mhvrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhvrbReport{}, fmt.Errorf("meshhoverbike: write %s: %w", outPath, err)
+		return mhvrbReport{}, fmt.Errorf("gen mesh hoverbike: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

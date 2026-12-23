@@ -252,9 +252,9 @@ func TestMeshVendingDrinkCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "11",
 		"-json",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvendingdrink exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh vendingdrink exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mvnddResult
@@ -292,9 +292,9 @@ func TestMeshVendingDrinkCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "vendingdrink",
 		"-style", "japanese",
-		"-out", outJP,
+		"-o", outJP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvendingdrink japanese exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh vendingdrink japanese exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outJP) || !strings.Contains(stdout.String(), "style=japanese") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -307,12 +307,12 @@ func TestMeshVendingDrinkCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "vendingdrink"},
-		{"gen", "mesh", "vendingdrink", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "vendingdrink", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "vendingdrink", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "vendingdrink", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "vendingdrink", "-depth", "-1", "-out", outPath},
-		{"gen", "mesh", "vendingdrink", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "vendingdrink", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "vendingdrink", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "vendingdrink", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "vendingdrink", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "vendingdrink", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "vendingdrink", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

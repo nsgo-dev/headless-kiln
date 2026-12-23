@@ -83,7 +83,7 @@ func mfsbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mfsbwDefaultStyle, "fuse box `style`: industrial, residential, or rusty")
 	fs.StringVar(&material, "material", mfsbwDefaultMaterial, "enclosure finish `preset`: auto, enamel, steel, olive, or rust")
 	fs.Float64Var(&width, "width", mfsbwDefaultWidth, "enclosure `width` in meters (> 0)")
@@ -96,11 +96,11 @@ func mfsbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfuseboxwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fuseboxwall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfuseboxwall needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fuseboxwall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1489,7 +1489,7 @@ func mfsbwBuildScene(opts mfsbwOptions) (*scenemodel.Built, mfsbwReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fuseboxwall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfsbwReport{}, fmt.Errorf("meshfuseboxwall: build scene graph: %w", err)
+		return nil, mfsbwReport{}, fmt.Errorf("gen mesh fuseboxwall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1582,7 +1582,7 @@ func mfsbwWriteFileAtomic(path string, data []byte) error {
 
 func mfsbwWriteGLB(outPath string, opts mfsbwOptions) (mfsbwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfsbwReport{}, errors.New("meshfuseboxwall: output path is required")
+		return mfsbwReport{}, errors.New("gen mesh fuseboxwall: output path is required")
 	}
 
 	built, rep, err := mfsbwBuildScene(opts)
@@ -1592,14 +1592,14 @@ func mfsbwWriteGLB(outPath string, opts mfsbwOptions) (mfsbwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfsbwReport{}, fmt.Errorf("meshfuseboxwall: export glb: %w", err)
+		return mfsbwReport{}, fmt.Errorf("gen mesh fuseboxwall: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfsbwReport{}, fmt.Errorf("meshfuseboxwall: mkdir: %w", err)
+		return mfsbwReport{}, fmt.Errorf("gen mesh fuseboxwall: mkdir: %w", err)
 	}
 	if err := mfsbwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfsbwReport{}, fmt.Errorf("meshfuseboxwall: write %s: %w", outPath, err)
+		return mfsbwReport{}, fmt.Errorf("gen mesh fuseboxwall: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

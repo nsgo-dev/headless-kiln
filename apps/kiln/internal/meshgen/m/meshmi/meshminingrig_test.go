@@ -36,7 +36,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBagger,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshminingrig bucketwheel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh miningrig bucketwheel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmngResult
@@ -73,7 +73,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 		"-preset", "headframe",
 		"-o", outHeadframe,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshminingrig headframe exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh miningrig headframe exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHeadframe) || !strings.Contains(stdout.String(), "preset=headframe") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -33,7 +33,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJazz,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrumpet jazz exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh trumpet jazz exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrmResult
@@ -72,7 +72,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 		"-banner-color", "#9e1b24",
 		"-o", outHerald,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrumpet herald exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh trumpet herald exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHerald) || !strings.Contains(stdout.String(), "preset=herald") || !strings.Contains(stdout.String(), "banner=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

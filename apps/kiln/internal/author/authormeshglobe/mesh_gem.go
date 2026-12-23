@@ -138,14 +138,14 @@ func mgemNormalizeOptions(opts MeshGemOptions) (mgemNormalizedOpts, mgemCutPalet
 	switch cut {
 	case "brilliant", "emerald", "rupee", "bipyramid", "cabochon":
 	default:
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("meshgem: unsupported cut %q (want brilliant, emerald, rupee, bipyramid, or cabochon)", opts.Cut)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: unsupported cut %q (want brilliant, emerald, rupee, bipyramid, or cabochon)", opts.Cut)
 	}
 
 	if !mgemIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("meshgem: radius must be finite and > 0, got %v", opts.Radius)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if opts.Facets < mgemMinFacets || opts.Facets > mgemMaxFacets {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("meshgem: facets must be in [%d, %d], got %d", mgemMinFacets, mgemMaxFacets, opts.Facets)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: facets must be in [%d, %d], got %d", mgemMinFacets, mgemMaxFacets, opts.Facets)
 	}
 
 	pal := mgemPaletteForCut(cut)
@@ -156,7 +156,7 @@ func mgemNormalizeOptions(opts MeshGemOptions) (mgemNormalizedOpts, mgemCutPalet
 	}
 	gemColor, err := mgemParseHexRGBLinear(gemHex)
 	if err != nil {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("meshgem: gem-color: %w", err)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: gem-color: %w", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -165,7 +165,7 @@ func mgemNormalizeOptions(opts MeshGemOptions) (mgemNormalizedOpts, mgemCutPalet
 	}
 	metalColor, err := mgemParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("meshgem: metal-color: %w", err)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: metal-color: %w", err)
 	}
 
 	return mgemNormalizedOpts{
@@ -298,7 +298,7 @@ func BuildMeshGem(opts MeshGemOptions) (*scenemodel.Built, MeshGemReport, error)
 	nodeName := "meshgem_" + cfg.cut
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGemReport{}, fmt.Errorf("meshgem: build scene graph: %w", err)
+		return nil, MeshGemReport{}, fmt.Errorf("gen mesh gem: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -331,7 +331,7 @@ func BuildMeshGem(opts MeshGemOptions) (*scenemodel.Built, MeshGemReport, error)
 // WriteMeshGemGLB generates a procedural gemstone mesh and writes it atomically to outPath.
 func WriteMeshGemGLB(outPath string, opts MeshGemOptions) (MeshGemReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGemReport{}, errors.New("meshgem: output path is required")
+		return MeshGemReport{}, errors.New("gen mesh gem: output path is required")
 	}
 
 	built, rep, err := BuildMeshGem(opts)
@@ -341,14 +341,14 @@ func WriteMeshGemGLB(outPath string, opts MeshGemOptions) (MeshGemReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGemReport{}, fmt.Errorf("meshgem: export glb: %w", err)
+		return MeshGemReport{}, fmt.Errorf("gen mesh gem: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGemReport{}, fmt.Errorf("meshgem: mkdir: %w", err)
+		return MeshGemReport{}, fmt.Errorf("gen mesh gem: mkdir: %w", err)
 	}
 	if err := mgemWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGemReport{}, fmt.Errorf("meshgem: write %s: %w", outPath, err)
+		return MeshGemReport{}, fmt.Errorf("gen mesh gem: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -80,7 +80,7 @@ func msplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msplDefaultPreset, "spotlight `preset`: studio, movinghead, searchlight, worklight, followspot, or parcan")
 	fs.Float64Var(&scale, "scale", msplDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&tilt, "tilt", msplDefaultTilt, "lamp pitch `angle` in degrees (-45..75)")
@@ -92,11 +92,11 @@ func msplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspotlight takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spotlight takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspotlight needs -out <output.glb>")
+			return clikit.Usagef("gen mesh spotlight needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1344,13 +1344,13 @@ func msplMakeMaterials(preset, colorName string, lit bool) msplMaterialSet {
 // msplBuildScene constructs the multi-material procedural spotlight scene grounded at Y=0.
 func msplBuildScene(opts msplOptions) (*scenemodel.Built, msplReport, error) {
 	if !msplValidPreset(opts.Preset) {
-		return nil, msplReport{}, fmt.Errorf("meshspotlight: invalid preset %q", opts.Preset)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, msplReport{}, fmt.Errorf("meshspotlight: invalid scale %v", opts.Scale)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid scale %v", opts.Scale)
 	}
 	if math.IsNaN(opts.Tilt) || math.IsInf(opts.Tilt, 0) || opts.Tilt < msplMinTilt || opts.Tilt > msplMaxTilt {
-		return nil, msplReport{}, fmt.Errorf("meshspotlight: invalid tilt %v", opts.Tilt)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid tilt %v", opts.Tilt)
 	}
 
 	colorName := opts.Color
@@ -1358,7 +1358,7 @@ func msplBuildScene(opts msplOptions) (*scenemodel.Built, msplReport, error) {
 		colorName = msplPresetDefaultColor(opts.Preset)
 	}
 	if !msplValidColor(colorName) {
-		return nil, msplReport{}, fmt.Errorf("meshspotlight: invalid color %q", colorName)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid color %q", colorName)
 	}
 
 	rng := msplNewRNG(opts.Seed)
@@ -1443,7 +1443,7 @@ func msplBuildScene(opts msplOptions) (*scenemodel.Built, msplReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spotlight")
 	if err := root.AddChild(node); err != nil {
-		return nil, msplReport{}, fmt.Errorf("meshspotlight: build scene graph: %w", err)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1541,7 +1541,7 @@ func msplWriteFileAtomic(path string, data []byte) error {
 
 func msplWriteGLB(outPath string, opts msplOptions) (msplReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msplReport{}, errors.New("meshspotlight: output path is required")
+		return msplReport{}, errors.New("gen mesh spotlight: output path is required")
 	}
 	built, rep, err := msplBuildScene(opts)
 	if err != nil {
@@ -1549,13 +1549,13 @@ func msplWriteGLB(outPath string, opts msplOptions) (msplReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msplReport{}, fmt.Errorf("meshspotlight: export glb: %w", err)
+		return msplReport{}, fmt.Errorf("gen mesh spotlight: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msplReport{}, fmt.Errorf("meshspotlight: mkdir: %w", err)
+		return msplReport{}, fmt.Errorf("gen mesh spotlight: mkdir: %w", err)
 	}
 	if err := msplWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msplReport{}, fmt.Errorf("meshspotlight: write %s: %w", outPath, err)
+		return msplReport{}, fmt.Errorf("gen mesh spotlight: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

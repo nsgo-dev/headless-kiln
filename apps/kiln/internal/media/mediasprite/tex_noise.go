@@ -80,7 +80,7 @@ func ParseTexNoiseType(raw string) (TexNoiseType, error) {
 		TexNoiseWoodRings:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texnoise type %q (want %s)", raw, strings.Join(ListTexNoiseTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex noise type %q (want %s)", raw, strings.Join(ListTexNoiseTypes(), ", "))
 	}
 }
 

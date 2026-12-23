@@ -26,7 +26,7 @@ func TestTexHaldCLIOperations(t *testing.T) {
 		"texhald",
 		"-layout", "strip",
 		"-size", "16",
-		"-out", stripLUTPath,
+		"-o", stripLUTPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texhald strip identity exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -49,7 +49,7 @@ func TestTexHaldCLIOperations(t *testing.T) {
 		"-mode", "identity",
 		"-layout", "hald",
 		"-level", "4",
-		"-out", haldLUTPath,
+		"-o", haldLUTPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texhald hald identity exit %d, stderr=%s", code, stderr.String())
 	}
@@ -82,7 +82,7 @@ func TestTexHaldCLIOperations(t *testing.T) {
 		"texhald",
 		"-in", inPath,
 		"-lut", stripLUTPath,
-		"-out", outStripPath,
+		"-o", outStripPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texhald apply strip exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -113,7 +113,7 @@ func TestTexHaldCLIOperations(t *testing.T) {
 		"-in", inPath,
 		"-lut", invHaldPath,
 		"-strength", "0.5",
-		"-out", outHaldPath,
+		"-o", outHaldPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texhald apply hald exit %d, stderr=%s", code, stderr.String())
 	}
@@ -139,19 +139,19 @@ func TestTexHaldCLIUsageAndFailureErrors(t *testing.T) {
 
 	usageCases := [][]string{
 		{"texhald"},
-		{"texhald", "extra-arg", "-out", outPath},
-		{"texhald", "-mode", "invalid", "-out", outPath},
-		{"texhald", "-layout", "cube", "-out", outPath},
-		{"texhald", "-size", "2", "-out", outPath},
-		{"texhald", "-size", "65", "-out", outPath},
-		{"texhald", "-level", "1", "-out", outPath},
-		{"texhald", "-level", "17", "-out", outPath},
-		{"texhald", "-strength", "-0.1", "-out", outPath},
-		{"texhald", "-strength", "1.5", "-out", outPath},
-		{"texhald", "-in", inPath, "-out", outPath},
-		{"texhald", "-lut", badLUTPath, "-out", outPath},
-		{"texhald", "-mode", "apply", "-in", inPath, "-out", outPath},
-		{"texhald", "-mode", "apply", "-lut", badLUTPath, "-out", outPath},
+		{"texhald", "extra-arg", "-o", outPath},
+		{"texhald", "-mode", "invalid", "-o", outPath},
+		{"texhald", "-layout", "cube", "-o", outPath},
+		{"texhald", "-size", "2", "-o", outPath},
+		{"texhald", "-size", "65", "-o", outPath},
+		{"texhald", "-level", "1", "-o", outPath},
+		{"texhald", "-level", "17", "-o", outPath},
+		{"texhald", "-strength", "-0.1", "-o", outPath},
+		{"texhald", "-strength", "1.5", "-o", outPath},
+		{"texhald", "-in", inPath, "-o", outPath},
+		{"texhald", "-lut", badLUTPath, "-o", outPath},
+		{"texhald", "-mode", "apply", "-in", inPath, "-o", outPath},
+		{"texhald", "-mode", "apply", "-lut", badLUTPath, "-o", outPath},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -166,7 +166,7 @@ func TestTexHaldCLIUsageAndFailureErrors(t *testing.T) {
 		"texhald",
 		"-in", inPath,
 		"-lut", badLUTPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad LUT dimensions: got exit %d, want ExitFailed (%d); stdout=%s stderr=%s", code, ExitFailed, stdout.String(), stderr.String())

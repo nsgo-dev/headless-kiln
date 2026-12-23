@@ -105,7 +105,7 @@ func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "perforatedsteel",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -322,7 +322,7 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "perforatedsteel",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "hex",
 		"-size", "32",
 		"-repeat", "2",
@@ -347,7 +347,7 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "perforatedsteel",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "slotted",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -369,15 +369,15 @@ func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "perforatedsteel", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "perforatedsteel", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "perforatedsteel", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "perforatedsteel", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "perforatedsteel", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "perforatedsteel", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "perforatedsteel", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "perforatedsteel", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "perforatedsteel", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "perforatedsteel", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "perforatedsteel", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "perforatedsteel", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "perforatedsteel", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "perforatedsteel", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "perforatedsteel", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "perforatedsteel", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "perforatedsteel", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "perforatedsteel", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "perforatedsteel", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

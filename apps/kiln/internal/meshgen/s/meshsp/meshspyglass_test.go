@@ -40,10 +40,10 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 				"-finish", "brass",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshspyglass %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh spyglass %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mspgResult
@@ -86,7 +86,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 				"gen", "mesh", "spyglass",
 				"-preset", "pirate",
 				"-finish", fin,
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("finish %s exit %d: stderr=%s", fin, code, stderr.String())
@@ -113,7 +113,7 @@ func TestMeshSpyglassDeterminismAndFlags(t *testing.T) {
 			"-draws", "3",
 			"-finish", "steampunk",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -205,15 +205,15 @@ func TestMeshSpyglassCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "spyglass"},
-		{"gen", "mesh", "spyglass", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-extend", "-0.1", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-extend", "1.2", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-draws", "1", "-out", outPath},
-		{"gen", "mesh", "spyglass", "-draws", "5", "-out", outPath},
+		{"gen", "mesh", "spyglass", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-extend", "-0.1", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-extend", "1.2", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-draws", "1", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-draws", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

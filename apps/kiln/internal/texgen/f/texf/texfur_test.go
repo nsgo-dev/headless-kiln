@@ -28,7 +28,7 @@ func TestTexFurCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfur exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex fur exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tfurResult
@@ -68,7 +68,7 @@ func TestTexFurCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfur text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex fur text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=wool") ||
 		!strings.Contains(stdout.String(), "preset=cream-wool") || !strings.Contains(stdout.String(), "heightmap=true") {

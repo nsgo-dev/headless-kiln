@@ -236,7 +236,7 @@ func TestMeshHydroplaneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFloat,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhydroplane floatplane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh hydroplane floatplane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhydplResult
@@ -274,7 +274,7 @@ func TestMeshHydroplaneCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outRacer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshhydroplane racer exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hydroplane racer exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRacer) ||
 		!strings.Contains(stdout.String(), "style=racer") ||

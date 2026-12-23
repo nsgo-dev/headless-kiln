@@ -182,7 +182,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	spec, ok := mjbkSpecForPreset(preset)
 	if !ok {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: unsupported preset %q (want wurlitzer, chrome, wallbox, cyberpunk, or steampunk)", opts.Preset)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: unsupported preset %q (want wurlitzer, chrome, wallbox, cyberpunk, or steampunk)", opts.Preset)
 	}
 
 	width := opts.Width
@@ -190,7 +190,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		width = spec.width
 	}
 	if !mjbkIsFinite(width) || width <= 0 {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: width must be finite and > 0, got %v", opts.Width)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: width must be finite and > 0, got %v", opts.Width)
 	}
 
 	depth := opts.Depth
@@ -198,7 +198,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		depth = spec.depth
 	}
 	if !mjbkIsFinite(depth) || depth <= 0 {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: depth must be finite and > 0, got %v", opts.Depth)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: depth must be finite and > 0, got %v", opts.Depth)
 	}
 
 	height := opts.Height
@@ -206,7 +206,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		height = spec.height
 	}
 	if !mjbkIsFinite(height) || height <= 0 {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: height must be finite and > 0, got %v", opts.Height)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	buttons := opts.Buttons
@@ -214,7 +214,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		buttons = spec.buttons
 	}
 	if buttons < mjbkMinButtons || buttons > mjbkMaxButtons {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: buttons must be in [%d, %d], got %d", mjbkMinButtons, mjbkMaxButtons, buttons)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: buttons must be in [%d, %d], got %d", mjbkMinButtons, mjbkMaxButtons, buttons)
 	}
 
 	records := opts.Records
@@ -222,7 +222,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		records = spec.records
 	}
 	if records < mjbkMinRecords || records > mjbkMaxRecords {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: records must be in [%d, %d], got %d", mjbkMinRecords, mjbkMaxRecords, records)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: records must be in [%d, %d], got %d", mjbkMinRecords, mjbkMaxRecords, records)
 	}
 
 	segments := opts.Segments
@@ -230,7 +230,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 		segments = mjbkDefaultSegments
 	}
 	if segments < mjbkMinSegments || segments > mjbkMaxSegments {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: segments must be in [%d, %d], got %d", mjbkMinSegments, mjbkMaxSegments, segments)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: segments must be in [%d, %d], got %d", mjbkMinSegments, mjbkMaxSegments, segments)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -239,7 +239,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	woodColor, err := mjbkParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: wood-color: %w", err)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: wood-color: %w", err)
 	}
 
 	chromeHex := strings.TrimSpace(opts.ChromeColor)
@@ -248,7 +248,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	chromeColor, err := mjbkParseHexRGBLinear(chromeHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: chrome-color: %w", err)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: chrome-color: %w", err)
 	}
 
 	grilleHex := strings.TrimSpace(opts.GrilleColor)
@@ -257,7 +257,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	grilleColor, err := mjbkParseHexRGBLinear(grilleHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: grille-color: %w", err)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: grille-color: %w", err)
 	}
 
 	neonAHex := strings.TrimSpace(opts.NeonAColor)
@@ -266,7 +266,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	neonAColor, err := mjbkParseHexRGBLinear(neonAHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: neon-a-color: %w", err)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: neon-a-color: %w", err)
 	}
 
 	neonBHex := strings.TrimSpace(opts.NeonBColor)
@@ -275,7 +275,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	neonBColor, err := mjbkParseHexRGBLinear(neonBHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("meshjukebox: neon-b-color: %w", err)
+		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: neon-b-color: %w", err)
 	}
 
 	return mjbkNormalizedOpts{
@@ -516,7 +516,7 @@ func BuildMeshJukebox(opts MeshJukeboxOptions) (*scenemodel.Built, MeshJukeboxRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("jukebox_" + cfg.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshJukeboxReport{}, fmt.Errorf("meshjukebox: build scene graph: %w", err)
+		return nil, MeshJukeboxReport{}, fmt.Errorf("gen mesh jukebox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -587,7 +587,7 @@ func BuildMeshJukebox(opts MeshJukeboxOptions) (*scenemodel.Built, MeshJukeboxRe
 // WriteMeshJukeboxGLB generates a procedural jukebox prop and writes it atomically to outPath.
 func WriteMeshJukeboxGLB(outPath string, opts MeshJukeboxOptions) (MeshJukeboxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshJukeboxReport{}, errors.New("meshjukebox: output path is required")
+		return MeshJukeboxReport{}, errors.New("gen mesh jukebox: output path is required")
 	}
 
 	built, rep, err := BuildMeshJukebox(opts)
@@ -597,14 +597,14 @@ func WriteMeshJukeboxGLB(outPath string, opts MeshJukeboxOptions) (MeshJukeboxRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshJukeboxReport{}, fmt.Errorf("meshjukebox: export glb: %w", err)
+		return MeshJukeboxReport{}, fmt.Errorf("gen mesh jukebox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshJukeboxReport{}, fmt.Errorf("meshjukebox: mkdir: %w", err)
+		return MeshJukeboxReport{}, fmt.Errorf("gen mesh jukebox: mkdir: %w", err)
 	}
 	if err := mjbkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshJukeboxReport{}, fmt.Errorf("meshjukebox: write %s: %w", outPath, err)
+		return MeshJukeboxReport{}, fmt.Errorf("gen mesh jukebox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

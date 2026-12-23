@@ -120,7 +120,7 @@ func ParseTexLensFlarePreset(raw string) (string, error) {
 			return spec.name, nil
 		}
 	}
-	return "", fmt.Errorf("unknown texlensflare preset %q (want %s)", raw, strings.Join(ListTexLensFlarePresets(), ", "))
+	return "", fmt.Errorf("unknown gen tex lensflare preset %q (want %s)", raw, strings.Join(ListTexLensFlarePresets(), ", "))
 }
 
 func tlflLookupPreset(name string) (tlflPresetSpec, error) {
@@ -133,29 +133,29 @@ func tlflLookupPreset(name string) (tlflPresetSpec, error) {
 			return spec, nil
 		}
 	}
-	return tlflPresetSpec{}, fmt.Errorf("unknown texlensflare preset %q (want %s)", name, strings.Join(ListTexLensFlarePresets(), ", "))
+	return tlflPresetSpec{}, fmt.Errorf("unknown gen tex lensflare preset %q (want %s)", name, strings.Join(ListTexLensFlarePresets(), ", "))
 }
 
 // TexLensFlare synthesizes a deterministic optical lens-flare VFX sprite texture.
 func TexLensFlare(opts TexLensFlareOptions) (*image.NRGBA, TexLensFlareReport, error) {
 	if opts.Size < MinTexLensFlareSize || opts.Size > MaxTexLensFlareSize {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: size must be between %d and %d, got %d", MinTexLensFlareSize, MaxTexLensFlareSize, opts.Size)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: size must be between %d and %d, got %d", MinTexLensFlareSize, MaxTexLensFlareSize, opts.Size)
 	}
 	spec, err := tlflLookupPreset(opts.Preset)
 	if err != nil {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: %w", err)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: %w", err)
 	}
 	if opts.Rays < MinTexLensFlareRays || opts.Rays > MaxTexLensFlareRays {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: rays must be between %d and %d, got %d", MinTexLensFlareRays, MaxTexLensFlareRays, opts.Rays)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: rays must be between %d and %d, got %d", MinTexLensFlareRays, MaxTexLensFlareRays, opts.Rays)
 	}
 	if opts.Blades < MinTexLensFlareBlades || opts.Blades > MaxTexLensFlareBlades {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: blades must be between %d and %d, got %d", MinTexLensFlareBlades, MaxTexLensFlareBlades, opts.Blades)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: blades must be between %d and %d, got %d", MinTexLensFlareBlades, MaxTexLensFlareBlades, opts.Blades)
 	}
 	if math.IsNaN(opts.Intensity) || math.IsInf(opts.Intensity, 0) || opts.Intensity <= 0 {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: intensity must be finite and > 0, got %v", opts.Intensity)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: intensity must be finite and > 0, got %v", opts.Intensity)
 	}
 	if math.IsNaN(opts.Chromatic) || math.IsInf(opts.Chromatic, 0) || opts.Chromatic < MinTexLensFlareChromatic || opts.Chromatic > MaxTexLensFlareChromatic {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: chromatic must be between %g and %g, got %v", MinTexLensFlareChromatic, MaxTexLensFlareChromatic, opts.Chromatic)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: chromatic must be between %g and %g, got %v", MinTexLensFlareChromatic, MaxTexLensFlareChromatic, opts.Chromatic)
 	}
 
 	tintHex := spec.defaultHex
@@ -164,7 +164,7 @@ func TexLensFlare(opts TexLensFlareOptions) (*image.NRGBA, TexLensFlareReport, e
 	}
 	tint, err := tlflParseHexLinear(tintHex)
 	if err != nil {
-		return nil, TexLensFlareReport{}, fmt.Errorf("texlensflare: color: %w", err)
+		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: color: %w", err)
 	}
 
 	size := opts.Size
@@ -253,7 +253,7 @@ func TexLensFlare(opts TexLensFlareOptions) (*image.NRGBA, TexLensFlareReport, e
 // TexLensFlareFile synthesizes a lens-flare sprite texture and writes it atomically as PNG.
 func TexLensFlareFile(outPath string, opts TexLensFlareOptions) (TexLensFlareReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return TexLensFlareReport{}, fmt.Errorf("texlensflare: output path is required")
+		return TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: output path is required")
 	}
 	img, report, err := TexLensFlare(opts)
 	if err != nil {
@@ -262,7 +262,7 @@ func TexLensFlareFile(outPath string, opts TexLensFlareOptions) (TexLensFlareRep
 	dir := filepath.Dir(outPath)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexLensFlareReport{}, fmt.Errorf("texlensflare: create output directory %s: %w", dir, err)
+			return TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: create output directory %s: %w", dir, err)
 		}
 	}
 	if err := mediaexr.WritePNG(outPath, img); err != nil {

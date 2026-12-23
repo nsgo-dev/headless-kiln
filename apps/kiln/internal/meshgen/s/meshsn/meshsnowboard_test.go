@@ -37,7 +37,7 @@ func TestMeshSnowboardPresetsAndValidity(t *testing.T) {
 				"-stance", "duck",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -129,7 +129,7 @@ func TestMeshSnowboardFlagsThemesAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "snowboard", "-preset", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-out", out,
+			"gen", "mesh", "snowboard", "-preset", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("rack run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -210,14 +210,14 @@ func TestMeshSnowboardCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "snowboard"},
-		{"gen", "mesh", "snowboard", "extra.glb", "-out", out},
-		{"gen", "mesh", "snowboard", "-preset", "unknown", "-out", out},
-		{"gen", "mesh", "snowboard", "-scale", "0", "-out", out},
-		{"gen", "mesh", "snowboard", "-scale", "11", "-out", out},
-		{"gen", "mesh", "snowboard", "-boards", "1", "-out", out},
-		{"gen", "mesh", "snowboard", "-boards", "7", "-out", out},
-		{"gen", "mesh", "snowboard", "-stance", "sideways", "-out", out},
-		{"gen", "mesh", "snowboard", "-theme", "lava", "-out", out},
+		{"gen", "mesh", "snowboard", "extra.glb", "-o", out},
+		{"gen", "mesh", "snowboard", "-preset", "unknown", "-o", out},
+		{"gen", "mesh", "snowboard", "-scale", "0", "-o", out},
+		{"gen", "mesh", "snowboard", "-scale", "11", "-o", out},
+		{"gen", "mesh", "snowboard", "-boards", "1", "-o", out},
+		{"gen", "mesh", "snowboard", "-boards", "7", "-o", out},
+		{"gen", "mesh", "snowboard", "-stance", "sideways", "-o", out},
+		{"gen", "mesh", "snowboard", "-theme", "lava", "-o", out},
 	}
 
 	for _, args := range cases {

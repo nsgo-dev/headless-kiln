@@ -126,7 +126,7 @@ func mgrgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mgrgdDefaultStyle, "garage door `style`: sectional, rollup, or glazed")
 	fs.Float64Var(&width, "width", mgrgdDefaultWidth, "clear bay `width` in meters (2.0..8.0)")
 	fs.Float64Var(&depth, "depth", mgrgdDefaultDepth, "wall surround and housing `depth` in meters (0.30..2.50)")
@@ -140,11 +140,11 @@ func mgrgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgaragedoor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh garagedoor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgaragedoor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh garagedoor needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1308,7 +1308,7 @@ func mgrgdBuildScene(opts mgrgdOptions) (*scenemodel.Built, mgrgdReport, error) 
 	case mgrgdStyleGlazed:
 		mgrgdBuildGlazedDoor(b, opts, rng)
 	default:
-		return nil, mgrgdReport{}, fmt.Errorf("meshgaragedoor: unsupported style %q", opts.Style)
+		return nil, mgrgdReport{}, fmt.Errorf("gen mesh garagedoor: unsupported style %q", opts.Style)
 	}
 
 	// Ground geometry cleanly on y = 0.
@@ -1384,7 +1384,7 @@ func mgrgdBuildScene(opts mgrgdOptions) (*scenemodel.Built, mgrgdReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("garage_door")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrgdReport{}, fmt.Errorf("meshgaragedoor: build scene graph: %w", err)
+		return nil, mgrgdReport{}, fmt.Errorf("gen mesh garagedoor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1456,7 +1456,7 @@ func mgrgdBuildScene(opts mgrgdOptions) (*scenemodel.Built, mgrgdReport, error) 
 
 func mgrgdWriteGLB(outPath string, opts mgrgdOptions) (mgrgdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrgdReport{}, errors.New("meshgaragedoor: output path is required")
+		return mgrgdReport{}, errors.New("gen mesh garagedoor: output path is required")
 	}
 	built, rep, err := mgrgdBuildScene(opts)
 	if err != nil {
@@ -1464,13 +1464,13 @@ func mgrgdWriteGLB(outPath string, opts mgrgdOptions) (mgrgdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrgdReport{}, fmt.Errorf("meshgaragedoor: export glb: %w", err)
+		return mgrgdReport{}, fmt.Errorf("gen mesh garagedoor: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrgdReport{}, fmt.Errorf("meshgaragedoor: mkdir: %w", err)
+		return mgrgdReport{}, fmt.Errorf("gen mesh garagedoor: mkdir: %w", err)
 	}
 	if err := mgrgdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrgdReport{}, fmt.Errorf("meshgaragedoor: write %s: %w", outPath, err)
+		return mgrgdReport{}, fmt.Errorf("gen mesh garagedoor: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

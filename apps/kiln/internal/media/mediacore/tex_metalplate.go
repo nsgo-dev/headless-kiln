@@ -77,7 +77,7 @@ func ParseTexMetalPlatePattern(raw string) (TexMetalPlatePattern, error) {
 	case TexMetalPlateTreadplate, TexMetalPlateRiveted, TexMetalPlateSciFi, TexMetalPlateCorrugated, TexMetalPlateGrate:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmetalplate pattern %q (want %s)", raw, strings.Join(ListTexMetalPlatePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex metalplate pattern %q (want %s)", raw, strings.Join(ListTexMetalPlatePatterns(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexMetalPlateMode(raw string) (TexMetalPlateMode, error) {
 	case TexMetalPlateAlbedo, TexMetalPlateHeight, TexMetalPlateRoughness, TexMetalPlateMetallic:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmetalplate mode %q (want %s)", raw, strings.Join(ListTexMetalPlateModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex metalplate mode %q (want %s)", raw, strings.Join(ListTexMetalPlateModes(), ", "))
 	}
 }
 

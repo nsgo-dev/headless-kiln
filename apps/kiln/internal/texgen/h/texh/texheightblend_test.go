@@ -49,7 +49,7 @@ func TestTexHeightBlendCLIOperations(t *testing.T) {
 		"-height-b", hbPath,
 		"-factor", "0.5",
 		"-contrast", "0.1",
-		"-out", outPath,
+		"-o", outPath,
 		"-mask-out", maskOutPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -92,7 +92,7 @@ func TestTexHeightBlendCLIOperations(t *testing.T) {
 		"-a", aPath,
 		"-b", bPath,
 		"-linear",
-		"-out", outLin,
+		"-o", outLin,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texheightblend plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -112,15 +112,15 @@ func TestTexHeightBlendCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texheightblend"},
 		{"texheightblend", "-a", aPath, "-b", bPath},
-		{"texheightblend", "-a", aPath, "-out", outPath},
-		{"texheightblend", "-b", bPath, "-out", outPath},
-		{"texheightblend", "extra", "-a", aPath, "-b", bPath, "-out", outPath},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-factor", "-0.1"},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-factor", "1.1"},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-contrast", "0"},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-contrast", "1.5"},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-offset", "-1.5"},
-		{"texheightblend", "-a", aPath, "-b", bPath, "-out", outPath, "-offset", "1.5"},
+		{"texheightblend", "-a", aPath, "-o", outPath},
+		{"texheightblend", "-b", bPath, "-o", outPath},
+		{"texheightblend", "extra", "-a", aPath, "-b", bPath, "-o", outPath},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-factor", "-0.1"},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-factor", "1.1"},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-contrast", "0"},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-contrast", "1.5"},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-offset", "-1.5"},
+		{"texheightblend", "-a", aPath, "-b", bPath, "-o", outPath, "-offset", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -136,7 +136,7 @@ func TestTexHeightBlendCLIUsageErrors(t *testing.T) {
 		"texheightblend",
 		"-a", filepath.Join(dir, "missing.png"),
 		"-b", bPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitFailed {

@@ -100,7 +100,7 @@ func mbrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "gym prop `preset`: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&plates, "plates", defaults.Plates, "number of bumper/iron `plates` per side (1..6)")
@@ -113,11 +113,11 @@ func mbrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbarbell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh barbell takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbarbell needs -out <output.glb>")
+			return clikit.Usagef("gen mesh barbell needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -246,7 +246,7 @@ func (m *mbrbMaterials) plateHubSubmesh(bumper string) *mbrbSubmesh {
 
 func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, mbrbReport{}, errors.New("meshbarbell: scale must be finite and > 0")
+		return nil, mbrbReport{}, errors.New("gen mesh barbell: scale must be finite and > 0")
 	}
 
 	rng := mbrbNewRNG(opts.Seed)
@@ -285,7 +285,7 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 			mbrbAddChalkStand(mats, mbrbVec3{0.85, 0, -0.22}, rng)
 		}
 	default:
-		return nil, mbrbReport{}, fmt.Errorf("meshbarbell: unknown preset %q", opts.Preset)
+		return nil, mbrbReport{}, fmt.Errorf("gen mesh barbell: unknown preset %q", opts.Preset)
 	}
 
 	type matEntry struct {
@@ -450,7 +450,7 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("barbell_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrbReport{}, fmt.Errorf("meshbarbell: build scene graph: %w", err)
+		return nil, mbrbReport{}, fmt.Errorf("gen mesh barbell: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -526,14 +526,14 @@ func mbrbWriteGLB(outPath string, opts mbrbOptions) (mbrbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrbReport{}, fmt.Errorf("meshbarbell: export glb: %w", err)
+		return mbrbReport{}, fmt.Errorf("gen mesh barbell: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrbReport{}, fmt.Errorf("meshbarbell: mkdir: %w", err)
+		return mbrbReport{}, fmt.Errorf("gen mesh barbell: mkdir: %w", err)
 	}
 	if err := mbrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrbReport{}, fmt.Errorf("meshbarbell: write %s: %w", outPath, err)
+		return mbrbReport{}, fmt.Errorf("gen mesh barbell: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

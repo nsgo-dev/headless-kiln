@@ -91,11 +91,11 @@ func mchmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshchimneystack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh chimneystack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshchimneystack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh chimneystack needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -161,10 +161,10 @@ func mchmsBuild(opts mchmsOptions) (*scenemodel.Built, mchmsReport, error) {
 	switch opts.style {
 	case "victorian", "factory", "stone":
 	default:
-		return nil, mchmsReport{}, fmt.Errorf("meshchimneystack: unsupported style %q", opts.style)
+		return nil, mchmsReport{}, fmt.Errorf("gen mesh chimneystack: unsupported style %q", opts.style)
 	}
 	if opts.pots < mchmsMinPots || opts.pots > mchmsMaxPots {
-		return nil, mchmsReport{}, fmt.Errorf("meshchimneystack: pots must be in [%d, %d], got %d", mchmsMinPots, mchmsMaxPots, opts.pots)
+		return nil, mchmsReport{}, fmt.Errorf("gen mesh chimneystack: pots must be in [%d, %d], got %d", mchmsMinPots, mchmsMaxPots, opts.pots)
 	}
 
 	rng := mchmsNewRNG(opts.seed)
@@ -349,7 +349,7 @@ func mchmsBuild(opts mchmsOptions) (*scenemodel.Built, mchmsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mchmsReport{}, fmt.Errorf("meshchimneystack: build scene graph: %w", err)
+		return nil, mchmsReport{}, fmt.Errorf("gen mesh chimneystack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -459,7 +459,7 @@ func mchmsGlowMaterial(style string, lit bool) scenemodel.Material {
 
 func mchmsWriteGLB(outPath string, opts mchmsOptions) (mchmsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mchmsReport{}, errors.New("meshchimneystack: output path is required")
+		return mchmsReport{}, errors.New("gen mesh chimneystack: output path is required")
 	}
 
 	built, rep, err := mchmsBuild(opts)
@@ -469,14 +469,14 @@ func mchmsWriteGLB(outPath string, opts mchmsOptions) (mchmsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mchmsReport{}, fmt.Errorf("meshchimneystack: export glb: %w", err)
+		return mchmsReport{}, fmt.Errorf("gen mesh chimneystack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mchmsReport{}, fmt.Errorf("meshchimneystack: create parent dir: %w", err)
+		return mchmsReport{}, fmt.Errorf("gen mesh chimneystack: create parent dir: %w", err)
 	}
 	if err := mchmsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mchmsReport{}, fmt.Errorf("meshchimneystack: write glb: %w", err)
+		return mchmsReport{}, fmt.Errorf("gen mesh chimneystack: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

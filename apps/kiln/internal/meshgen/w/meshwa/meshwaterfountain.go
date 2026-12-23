@@ -106,11 +106,11 @@ func mwfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwaterfountain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh waterfountain takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwaterfountain needs -o <output.glb>")
+			return clikit.Usagef("gen mesh waterfountain needs -o <output.glb>")
 		}
 
 		opts := mwfnOptions{
@@ -1566,7 +1566,7 @@ func mwfnBuildScene(opts mwfnOptions) (*scenemodel.Built, mwfnReport, error) {
 func mwfnWriteGLB(outPath string, opts mwfnOptions) (mwfnReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mwfnReport{}, fmt.Errorf("meshwaterfountain: output path is empty")
+		return mwfnReport{}, fmt.Errorf("gen mesh waterfountain: output path is empty")
 	}
 	built, rep, err := mwfnBuildScene(opts)
 	if err != nil {
@@ -1574,7 +1574,7 @@ func mwfnWriteGLB(outPath string, opts mwfnOptions) (mwfnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwfnReport{}, fmt.Errorf("meshwaterfountain: export GLB: %w", err)
+		return mwfnReport{}, fmt.Errorf("gen mesh waterfountain: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mwfnReport{}, err

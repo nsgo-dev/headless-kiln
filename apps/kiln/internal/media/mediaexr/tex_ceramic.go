@@ -74,7 +74,7 @@ func ParseTexCeramicStyle(raw string) (TexCeramicStyle, error) {
 	case TexCeramicSubway, TexCeramicMosaic, TexCeramicZellige, TexCeramicScallop, TexCeramicAzulejo:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texceramic style %q (want %s)", raw, strings.Join(ListTexCeramicStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex ceramic style %q (want %s)", raw, strings.Join(ListTexCeramicStyles(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexCeramicMode(raw string) (TexCeramicMode, error) {
 	case TexCeramicAlbedo, TexCeramicHeight, TexCeramicRoughness, TexCeramicMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texceramic mode %q (want %s)", raw, strings.Join(ListTexCeramicModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex ceramic mode %q (want %s)", raw, strings.Join(ListTexCeramicModes(), ", "))
 	}
 }
 

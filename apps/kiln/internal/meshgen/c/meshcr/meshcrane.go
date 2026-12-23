@@ -49,11 +49,11 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh crane needs -o <output.glb>")
 		}
 
 		heightSet, reachSet := false, false
@@ -66,10 +66,10 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 		if heightSet && height <= 0 {
-			return clikit.Usagef("meshcrane: -height must be > 0, got %v", height)
+			return clikit.Usagef("gen mesh crane: -height must be > 0, got %v", height)
 		}
 		if reachSet && reach <= 0 {
-			return clikit.Usagef("meshcrane: -reach must be > 0, got %v", reach)
+			return clikit.Usagef("gen mesh crane: -reach must be > 0, got %v", reach)
 		}
 
 		opts := authormeshbook.MeshCraneOptions{
@@ -85,7 +85,7 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshCraneGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshcrane: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh crane: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

@@ -95,11 +95,11 @@ func mrplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshruinedpillar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ruinedpillar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshruinedpillar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ruinedpillar needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1586,7 +1586,7 @@ func mrplBuildScene(opts mrplOptions) (*scenemodel.Built, mrplReport, error) {
 	case "egyptian":
 		mrplBuildEgyptian(mats, opts, rng)
 	default:
-		return nil, mrplReport{}, fmt.Errorf("meshruinedpillar: unsupported style %q", opts.Style)
+		return nil, mrplReport{}, fmt.Errorf("gen mesh ruinedpillar: unsupported style %q", opts.Style)
 	}
 
 	// Ground entire scene cleanly on y = 0
@@ -1714,7 +1714,7 @@ func mrplWriteGLB(outPath string, opts mrplOptions) (mrplReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrplReport{}, fmt.Errorf("meshruinedpillar: export glb: %w", err)
+		return mrplReport{}, fmt.Errorf("gen mesh ruinedpillar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mrplReport{}, err

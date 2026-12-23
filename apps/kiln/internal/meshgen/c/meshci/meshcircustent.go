@@ -109,11 +109,11 @@ func mcctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcircustent takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh circustent takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcircustent needs -o <output.glb>")
+			return clikit.Usagef("gen mesh circustent needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1460,7 +1460,7 @@ func mcctBuild(opts mcctOptions) (*scenemodel.Built, mcctReport, error) {
 	case "sideshow":
 		mcctBuildSideshow(ms, opts, rng)
 	default:
-		return nil, mcctReport{}, fmt.Errorf("meshcircustent: unknown style %q", opts.Style)
+		return nil, mcctReport{}, fmt.Errorf("gen mesh circustent: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly at Y=0.
@@ -1521,7 +1521,7 @@ func mcctBuild(opts mcctOptions) (*scenemodel.Built, mcctReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("circustent")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcctReport{}, fmt.Errorf("meshcircustent: build scene graph: %w", err)
+		return nil, mcctReport{}, fmt.Errorf("gen mesh circustent: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1598,7 +1598,7 @@ func mcctBuild(opts mcctOptions) (*scenemodel.Built, mcctReport, error) {
 
 func mcctWriteGLB(outPath string, opts mcctOptions) (mcctReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcctReport{}, errors.New("meshcircustent: output path is required")
+		return mcctReport{}, errors.New("gen mesh circustent: output path is required")
 	}
 
 	built, rep, err := mcctBuild(opts)
@@ -1608,30 +1608,30 @@ func mcctWriteGLB(outPath string, opts mcctOptions) (mcctReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcctReport{}, fmt.Errorf("meshcircustent: export glb: %w", err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mcctReport{}, fmt.Errorf("meshcircustent: mkdir: %w", err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshcircustent-*.tmp")
 	if err != nil {
-		return mcctReport{}, fmt.Errorf("meshcircustent: temp file: %w", err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return mcctReport{}, fmt.Errorf("meshcircustent: write %s: %w", outPath, err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: write %s: %w", outPath, err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return mcctReport{}, fmt.Errorf("meshcircustent: close %s: %w", outPath, err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: close %s: %w", outPath, err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return mcctReport{}, fmt.Errorf("meshcircustent: rename %s: %w", outPath, err)
+		return mcctReport{}, fmt.Errorf("gen mesh circustent: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -49,11 +49,11 @@ func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkitchen takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kitchen takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkitchen needs -o <output.glb>")
+			return clikit.Usagef("gen mesh kitchen needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

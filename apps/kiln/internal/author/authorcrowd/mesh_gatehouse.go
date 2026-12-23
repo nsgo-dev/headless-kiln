@@ -171,11 +171,11 @@ func mgthParseHexColor(input, fallback, fieldName string) (string, [3]float32, e
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshgatehouse: %s %q must be #RRGGBB", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh gatehouse: %s %q must be #RRGGBB", fieldName, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshgatehouse: invalid hex %s %q", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh gatehouse: invalid hex %s %q", fieldName, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -195,16 +195,16 @@ func mgthNormalizeOptions(opts MeshGatehouseOptions) (mgthNormalizedOpts, error)
 	}
 	pal, ok := mgthPaletteForStyle(style)
 	if !ok {
-		return mgthNormalizedOpts{}, fmt.Errorf("meshgatehouse: unsupported style %q (want castle, drawbridge, palisade, eastern, or scifi)", opts.Style)
+		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: unsupported style %q (want castle, drawbridge, palisade, eastern, or scifi)", opts.Style)
 	}
 	if !mgthIsFinite(opts.Width) || opts.Width <= 0 {
-		return mgthNormalizedOpts{}, fmt.Errorf("meshgatehouse: width must be finite and > 0, got %v", opts.Width)
+		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mgthIsFinite(opts.Height) || opts.Height <= 0 {
-		return mgthNormalizedOpts{}, fmt.Errorf("meshgatehouse: height must be finite and > 0, got %v", opts.Height)
+		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mgthIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return mgthNormalizedOpts{}, fmt.Errorf("meshgatehouse: open must be finite and in [0, 1], got %v", opts.Open)
+		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: open must be finite and in [0, 1], got %v", opts.Open)
 	}
 	wallHex, wallLin, err := mgthParseHexColor(opts.WallColor, pal.wallHex, "wall-color")
 	if err != nil {
@@ -1267,7 +1267,7 @@ func BuildMeshGatehouse(opts MeshGatehouseOptions) (*scenemodel.Built, MeshGateh
 func WriteMeshGatehouseGLB(outPath string, opts MeshGatehouseOptions) (MeshGatehouseReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshGatehouseReport{}, fmt.Errorf("meshgatehouse: output path is empty")
+		return MeshGatehouseReport{}, fmt.Errorf("gen mesh gatehouse: output path is empty")
 	}
 	built, report, err := BuildMeshGatehouse(opts)
 	if err != nil {
@@ -1275,7 +1275,7 @@ func WriteMeshGatehouseGLB(outPath string, opts MeshGatehouseOptions) (MeshGateh
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGatehouseReport{}, fmt.Errorf("meshgatehouse: export GLB: %w", err)
+		return MeshGatehouseReport{}, fmt.Errorf("gen mesh gatehouse: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshGatehouseReport{}, err

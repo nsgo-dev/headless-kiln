@@ -49,7 +49,7 @@ func TestTexsynthQuiltCLI(t *testing.T) {
 	out := filepath.Join(dir, "tiles", "tile.png")
 	preview := filepath.Join(dir, "preview.png")
 
-	stdout, stderr, code := run(t, "-in", in, "-out", out, "-width", "100", "-height", "90", "-patch", "24", "-overlap", "4", "-seed", "3", "-companion", "roughness="+rough, "-preview", preview, "-json")
+	stdout, stderr, code := run(t, "-in", in, "-o", out, "-width", "100", "-height", "90", "-patch", "24", "-overlap", "4", "-seed", "3", "-companion", "roughness="+rough, "-preview", preview, "-json")
 	if code != ExitOK {
 		t.Fatalf("exit %d, stderr %s, stdout %s", code, stderr, stdout)
 	}
@@ -75,7 +75,7 @@ func TestTexsynthQuiltCLI(t *testing.T) {
 	}
 	first, _ := os.ReadFile(out)
 
-	stdout, stderr, code = run(t, "-in", in, "-out", out, "-width", "100", "-height", "90", "-patch", "24", "-overlap", "4", "-seed", "3")
+	stdout, stderr, code = run(t, "-in", in, "-o", out, "-width", "100", "-height", "90", "-patch", "24", "-overlap", "4", "-seed", "3")
 	if code != ExitOK || !strings.Contains(stdout, out) || !strings.Contains(stdout, "wrap seam") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -152,16 +152,16 @@ func TestTexsynthUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{},
 		{"-in", in},
-		{"-out", out},
-		{"-in", in, "-out", out, "extra"},
-		{"-in", in, "-out", out, "-mode", "graph"},
-		{"-in", in, "-out", out, "-tolerance", "-1"},
-		{"-in", in, "-out", out, "-patch", "-2"},
-		{"-in", in, "-out", out, "-shader", "glsl"},
-		{"-in", in, "-out", out, "-companion", "nofile"},
-		{"-in", in, "-out", out, "-companion", "base=" + in},
-		{"-in", in, "-out", out, "-companion", "Normal=" + in},
-		{"-in", in, "-out", out, "-companion", "n=" + in, "-companion", "n=" + in},
+		{"-o", out},
+		{"-in", in, "-o", out, "extra"},
+		{"-in", in, "-o", out, "-mode", "graph"},
+		{"-in", in, "-o", out, "-tolerance", "-1"},
+		{"-in", in, "-o", out, "-patch", "-2"},
+		{"-in", in, "-o", out, "-shader", "glsl"},
+		{"-in", in, "-o", out, "-companion", "nofile"},
+		{"-in", in, "-o", out, "-companion", "base=" + in},
+		{"-in", in, "-o", out, "-companion", "Normal=" + in},
+		{"-in", in, "-o", out, "-companion", "n=" + in, "-companion", "n=" + in},
 		{"-mode", "stochastic", "-in", in},
 		{"-mode", "stochastic", "-in", in, "-out-dir", dir, "-seed", "2"},
 		{"-mode", "stochastic", "-in", in, "-out-dir", dir, "-shader", "hlsl"},
@@ -172,7 +172,7 @@ func TestTexsynthUsageErrors(t *testing.T) {
 			t.Errorf("%v: exit %d, want %d; stderr %s", args, code, ExitUsage, stderr)
 		}
 	}
-	if _, _, code := run(t, "-in", in, "-out", out, "-patch", "40"); code != ExitFailed {
+	if _, _, code := run(t, "-in", in, "-o", out, "-patch", "40"); code != ExitFailed {
 		t.Errorf("a patch larger than the sample: exit %d, want %d", code, ExitFailed)
 	}
 }

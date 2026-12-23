@@ -106,7 +106,7 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tazljDefaultStyle, "azulejo ceramic `style` ("+strings.Join(tazljStyles, ", ")+")")
 	fs.IntVar(&size, "size", tazljDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tazljMinSize, tazljMaxSize))
 	fs.IntVar(&repeat, "repeat", tazljDefaultRepeat, fmt.Sprintf("tile `repeats` per axis (%d..%d)", tazljMinRepeat, tazljMaxRepeat))
@@ -117,11 +117,11 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texazulejo takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex azulejo takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texazulejo requires -out <prefix>")
+			return clikit.Usagef("gen tex azulejo requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

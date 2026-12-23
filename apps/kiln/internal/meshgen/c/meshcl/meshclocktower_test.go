@@ -183,9 +183,9 @@ func TestMeshClockTowerCLIOperations(t *testing.T) {
 		"-bell=true",
 		"-seed", "13",
 		"-json",
-		"-out", outSteampunk,
+		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclocktower steampunk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh clocktower steampunk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcltResult
@@ -222,9 +222,9 @@ func TestMeshClockTowerCLIOperations(t *testing.T) {
 		"gen", "mesh", "clocktower",
 		"-preset", "campanile",
 		"-bell=false",
-		"-out", outCampanile,
+		"-o", outCampanile,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshclocktower campanile exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh clocktower campanile exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCampanile) ||
 		!strings.Contains(stdout.String(), "preset=campanile") ||
@@ -240,15 +240,15 @@ func TestMeshClockTowerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "clocktower"},
-		{"gen", "mesh", "clocktower", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-preset", "pagoda", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-hour", "-1", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-hour", "12", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-minute", "-1", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-minute", "60", "-out", outPath},
-		{"gen", "mesh", "clocktower", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "clocktower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-preset", "pagoda", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-hour", "-1", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-hour", "12", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-minute", "-1", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-minute", "60", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

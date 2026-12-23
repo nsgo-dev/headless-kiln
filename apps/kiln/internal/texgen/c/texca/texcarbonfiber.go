@@ -103,7 +103,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&preset, "preset", "twill", "carbon-fiber composite `preset` ("+strings.Join(txcfPresets, ", ")+")")
 	fs.IntVar(&size, "size", txcfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txcfMinSize, txcfMaxSize))
 	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d)", txcfMinCells, txcfMaxCells))
@@ -114,11 +114,11 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcarbonfiber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex carbonfiber takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcarbonfiber requires -out <prefix>")
+			return clikit.Usagef("gen tex carbonfiber requires -o <prefix>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

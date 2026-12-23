@@ -44,7 +44,7 @@ func TestMeshDumpTruckAllStyles(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshdumptruck %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dumptruck %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdmptResult
@@ -233,7 +233,7 @@ func TestMeshDumpTruckPlainOutput(t *testing.T) {
 		"-seed", "9",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdumptruck plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dumptruck plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=mining") ||

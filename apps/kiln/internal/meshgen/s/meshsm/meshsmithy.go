@@ -87,11 +87,11 @@ func msmtSmithyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsmithy takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh smithy takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsmithy needs -o <output.glb>")
+			return clikit.Usagef("gen mesh smithy needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -130,13 +130,13 @@ func msmtSmithyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshsmithy: export glb: %w", err)
+			return fmt.Errorf("gen mesh smithy: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshsmithy: mkdir: %w", err)
+			return fmt.Errorf("gen mesh smithy: mkdir: %w", err)
 		}
 		if err := msmtWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshsmithy: write glb: %w", err)
+			return fmt.Errorf("gen mesh smithy: write glb: %w", err)
 		}
 
 		doc := msmtSmithyResult{
@@ -306,7 +306,7 @@ func msmtSmithyBuild(opts msmtSmithyOptions) (*scenemodel.Built, msmtStats, erro
 	case "dwarven":
 		msmtBuildDwarven(rng, mats)
 	default:
-		return nil, msmtStats{}, fmt.Errorf("meshsmithy: unsupported style %q", opts.style)
+		return nil, msmtStats{}, fmt.Errorf("gen mesh smithy: unsupported style %q", opts.style)
 	}
 
 	// Ground cleanly at y=0, center X/Z, and scale to requested width/height/depth
@@ -419,7 +419,7 @@ func msmtSmithyBuild(opts msmtSmithyOptions) (*scenemodel.Built, msmtStats, erro
 	nodeName := "smithy_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msmtStats{}, fmt.Errorf("meshsmithy: scene graph: %w", err)
+		return nil, msmtStats{}, fmt.Errorf("gen mesh smithy: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

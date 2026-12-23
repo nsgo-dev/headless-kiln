@@ -95,11 +95,11 @@ func mbldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbilliard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh billiard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbilliard needs -o <output.glb>")
+			return clikit.Usagef("gen mesh billiard needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -181,7 +181,7 @@ func mbldrResolveOptions(opts mbldrOptions) (mbldrOptions, error) {
 		style = mbldrDefaultStyle
 	}
 	if !mbldrValidStyle(style) {
-		return opts, fmt.Errorf("meshbilliard: unsupported style %q", opts.Style)
+		return opts, fmt.Errorf("gen mesh billiard: unsupported style %q", opts.Style)
 	}
 	dw, dd, dh := mbldrDefaultDims(style)
 	if opts.Width <= 0 {
@@ -196,7 +196,7 @@ func mbldrResolveOptions(opts mbldrOptions) (mbldrOptions, error) {
 	if opts.Width < mbldrMinDim || opts.Width > mbldrMaxDim ||
 		opts.Depth < mbldrMinDim || opts.Depth > mbldrMaxDim ||
 		opts.Height < mbldrMinDim || opts.Height > mbldrMaxDim {
-		return opts, fmt.Errorf("meshbilliard: dimensions out of range (%.2fx%.2fx%.2f)", opts.Width, opts.Depth, opts.Height)
+		return opts, fmt.Errorf("gen mesh billiard: dimensions out of range (%.2fx%.2fx%.2f)", opts.Width, opts.Depth, opts.Height)
 	}
 	opts.Style = style
 	return opts, nil
@@ -484,7 +484,7 @@ func mbldrBuildModel(opts mbldrOptions) (*scenemodel.Built, mbldrReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("billiard_" + resolved.Style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbldrReport{}, fmt.Errorf("meshbilliard: build scene graph: %w", err)
+		return nil, mbldrReport{}, fmt.Errorf("gen mesh billiard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -554,7 +554,7 @@ func mbldrBuildModel(opts mbldrOptions) (*scenemodel.Built, mbldrReport, error) 
 
 func mbldrWriteGLB(outPath string, opts mbldrOptions) (mbldrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbldrReport{}, errors.New("meshbilliard: output path is required")
+		return mbldrReport{}, errors.New("gen mesh billiard: output path is required")
 	}
 	built, rep, err := mbldrBuildModel(opts)
 	if err != nil {
@@ -563,13 +563,13 @@ func mbldrWriteGLB(outPath string, opts mbldrOptions) (mbldrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbldrReport{}, fmt.Errorf("meshbilliard: export glb: %w", err)
+		return mbldrReport{}, fmt.Errorf("gen mesh billiard: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbldrReport{}, fmt.Errorf("meshbilliard: mkdir: %w", err)
+		return mbldrReport{}, fmt.Errorf("gen mesh billiard: mkdir: %w", err)
 	}
 	if err := mbldrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbldrReport{}, fmt.Errorf("meshbilliard: write %s: %w", outPath, err)
+		return mbldrReport{}, fmt.Errorf("gen mesh billiard: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

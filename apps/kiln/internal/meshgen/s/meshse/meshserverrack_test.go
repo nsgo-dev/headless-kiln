@@ -33,7 +33,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDC,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshserverrack datacenter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh serverrack datacenter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msvrResult
@@ -73,7 +73,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 		"-cables=false",
 		"-o", outQuantum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshserverrack quantum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh serverrack quantum exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outQuantum) || !strings.Contains(stdout.String(), "preset=quantum") || !strings.Contains(stdout.String(), "cables=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

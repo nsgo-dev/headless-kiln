@@ -35,7 +35,7 @@ func TestMeshLighthousePropStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -140,7 +140,7 @@ func TestMeshLighthousePropDeterminismAndVariations(t *testing.T) {
 			"-base-radius", "3.6",
 			"-material", "weathered",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("coastal run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -209,13 +209,13 @@ func TestMeshLighthousePropUsageErrors(t *testing.T) {
 
 	mlghtCases := [][]string{
 		{"gen", "mesh", "lighthouseprop"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "extra"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-style", "pagoda"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-material", "marble"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-height", "2.0"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-height", "120.0"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-base-radius", "0.5"},
-		{"gen", "mesh", "lighthouseprop", "-out", out, "-base-radius", "20.0"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "extra"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-style", "pagoda"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-material", "marble"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-height", "2.0"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-height", "120.0"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-base-radius", "0.5"},
+		{"gen", "mesh", "lighthouseprop", "-o", out, "-base-radius", "20.0"},
 	}
 
 	for _, args := range mlghtCases {

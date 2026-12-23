@@ -108,7 +108,7 @@ func tstcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
 	fs.StringVar(&style, "style", tstcwDefaultStyle, "stucco wall `style` ("+strings.Join(tstcwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tstcwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tstcwMinSize, tstcwMaxSize))
 	fs.IntVar(&repeat, "repeat", tstcwDefaultRepeat, fmt.Sprintf("macro plaster pattern `repeat` count per tile (%d..%d)", tstcwMinRepeat, tstcwMaxRepeat))
@@ -119,11 +119,11 @@ func tstcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texstuccowall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex stuccowall takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texstuccowall requires -out <directory>")
+			return clikit.Usagef("gen tex stuccowall requires -o <directory>")
 		}
 
 		styleNorm, err := tstcwParseStyle(style)

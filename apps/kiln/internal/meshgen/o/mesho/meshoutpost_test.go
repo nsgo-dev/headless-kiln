@@ -157,7 +157,7 @@ func TestMeshOutpostCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshoutpost scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh outpost scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc moutpResult
@@ -194,7 +194,7 @@ func TestMeshOutpostCLIOperations(t *testing.T) {
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshoutpost %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh outpost %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+st) {
 			t.Fatalf("unexpected plain stdout for %s: %q", st, stdout.String())

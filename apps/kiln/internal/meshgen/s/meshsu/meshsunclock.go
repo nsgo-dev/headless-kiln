@@ -101,11 +101,11 @@ func msncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsunclock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sunclock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsunclock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sunclock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1357,7 +1357,7 @@ func msncBuild(opts msncOptions) (*scenemodel.Built, msncReport, error) {
 	case "equatorial":
 		msncBuildEquatorial(buckets, rng, opts)
 	default:
-		return nil, msncReport{}, fmt.Errorf("meshsunclock: unsupported style %q", opts.Style)
+		return nil, msncReport{}, fmt.Errorf("gen mesh sunclock: unsupported style %q", opts.Style)
 	}
 
 	bMin, bMax := msncFitAndGround(buckets, opts.Width, opts.Depth, opts.Height)
@@ -1404,7 +1404,7 @@ func msncBuild(opts msncOptions) (*scenemodel.Built, msncReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sunclock")
 	if err := root.AddChild(node); err != nil {
-		return nil, msncReport{}, fmt.Errorf("meshsunclock: build scene graph: %w", err)
+		return nil, msncReport{}, fmt.Errorf("gen mesh sunclock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1438,7 +1438,7 @@ func msncBuild(opts msncOptions) (*scenemodel.Built, msncReport, error) {
 
 func msncWriteGLB(outPath string, opts msncOptions) (msncReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msncReport{}, errors.New("meshsunclock: output path is required")
+		return msncReport{}, errors.New("gen mesh sunclock: output path is required")
 	}
 	built, rep, err := msncBuild(opts)
 	if err != nil {
@@ -1446,13 +1446,13 @@ func msncWriteGLB(outPath string, opts msncOptions) (msncReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msncReport{}, fmt.Errorf("meshsunclock: export glb: %w", err)
+		return msncReport{}, fmt.Errorf("gen mesh sunclock: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msncReport{}, fmt.Errorf("meshsunclock: mkdir: %w", err)
+		return msncReport{}, fmt.Errorf("gen mesh sunclock: mkdir: %w", err)
 	}
 	if err := msncWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msncReport{}, fmt.Errorf("meshsunclock: write %s: %w", outPath, err)
+		return msncReport{}, fmt.Errorf("gen mesh sunclock: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

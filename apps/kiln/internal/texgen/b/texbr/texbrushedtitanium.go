@@ -115,7 +115,7 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tbrtiDefaultStyle, "brushed titanium surface `style` ("+strings.Join(tbrtiStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrtiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrtiMinSize, tbrtiMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrtiDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tbrtiMinRepeat, tbrtiMaxRepeat))
@@ -126,11 +126,11 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbrushedtitanium takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex brushedtitanium takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texbrushedtitanium requires -out <prefix>")
+			return clikit.Usagef("gen tex brushedtitanium requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

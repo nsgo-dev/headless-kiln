@@ -37,7 +37,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpaisley exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex paisley exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tpsyResult
@@ -79,7 +79,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpaisley text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex paisley text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=brocade") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

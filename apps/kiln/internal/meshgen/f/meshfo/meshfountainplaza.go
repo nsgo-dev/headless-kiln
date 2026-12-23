@@ -84,7 +84,7 @@ func mfplPlazaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfplDefaultPreset, "plaza `preset`: european, courtyard, modern, fantasy, garden, or ruined")
 	fs.Float64Var(&scale, "scale", mfplDefaultScale, "uniform plaza `scale` multiplier (> 0)")
 	fs.IntVar(&benches, "benches", mfplDefaultBenches, "number of curved perimeter `benches` (0..6)")
@@ -96,14 +96,14 @@ func mfplPlazaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfountainplaza takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fountainplaza takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfountainplaza needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fountainplaza needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -548,7 +548,7 @@ func mfplBuild(opts mfplOptions) (*scenemodel.Built, mfplReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fountain_plaza")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfplReport{}, fmt.Errorf("meshfountainplaza: build scene graph: %w", err)
+		return nil, mfplReport{}, fmt.Errorf("gen mesh fountainplaza: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -622,13 +622,13 @@ func mfplWriteGLB(outPath string, opts mfplOptions) (mfplReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfplReport{}, fmt.Errorf("meshfountainplaza: export glb: %w", err)
+		return mfplReport{}, fmt.Errorf("gen mesh fountainplaza: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfplReport{}, fmt.Errorf("meshfountainplaza: mkdir: %w", err)
+		return mfplReport{}, fmt.Errorf("gen mesh fountainplaza: mkdir: %w", err)
 	}
 	if err := mfplWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfplReport{}, fmt.Errorf("meshfountainplaza: write %s: %w", outPath, err)
+		return mfplReport{}, fmt.Errorf("gen mesh fountainplaza: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

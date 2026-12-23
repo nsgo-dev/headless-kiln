@@ -154,7 +154,7 @@ func TestMeshNewsstandDeterminismAndCLI(t *testing.T) {
 			"-o", out,
 		}
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshnewsstand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+			t.Fatalf("gen mesh newsstand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}
 		var doc mnwsResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -204,7 +204,7 @@ func TestMeshNewsstandDeterminismAndCLI(t *testing.T) {
 			"-lit=false",
 			"-o", outSt,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshnewsstand %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh newsstand %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outSt) || !strings.Contains(stdout.String(), "style="+st) {
 			t.Fatalf("unexpected plain stdout for %s: %q", st, stdout.String())

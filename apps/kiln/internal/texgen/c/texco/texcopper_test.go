@@ -20,7 +20,7 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "copper",
-				"-out", out,
+				"-o", out,
 				"-preset", preset,
 				"-size", "64",
 				"-scale", "1.0",
@@ -162,7 +162,7 @@ func TestTexCopperDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "copper",
-			"-out", out,
+			"-o", out,
 			"-preset", "hammered",
 			"-size", "48",
 			"-patina", "0.35",
@@ -214,15 +214,15 @@ func TestTexCopperCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "copper", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "copper", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "copper", "-out", out, "-preset", "gold", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "copper", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "copper", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"bad-patina-low", []string{"gen", "tex", "copper", "-out", out, "-patina", "-0.1", "-json"}, ExitUsage},
-		{"bad-patina-high", []string{"gen", "tex", "copper", "-out", out, "-patina", "1.2", "-json"}, ExitUsage},
-		{"bad-roughness", []string{"gen", "tex", "copper", "-out", out, "-roughness", "1.5", "-json"}, ExitUsage},
-		{"bad-scale-low", []string{"gen", "tex", "copper", "-out", out, "-scale", "0.1", "-json"}, ExitUsage},
-		{"bad-scale-high", []string{"gen", "tex", "copper", "-out", out, "-scale", "32", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "copper", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "copper", "-o", out, "-preset", "gold", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "copper", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "copper", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"bad-patina-low", []string{"gen", "tex", "copper", "-o", out, "-patina", "-0.1", "-json"}, ExitUsage},
+		{"bad-patina-high", []string{"gen", "tex", "copper", "-o", out, "-patina", "1.2", "-json"}, ExitUsage},
+		{"bad-roughness", []string{"gen", "tex", "copper", "-o", out, "-roughness", "1.5", "-json"}, ExitUsage},
+		{"bad-scale-low", []string{"gen", "tex", "copper", "-o", out, "-scale", "0.1", "-json"}, ExitUsage},
+		{"bad-scale-high", []string{"gen", "tex", "copper", "-o", out, "-scale", "32", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

@@ -23,7 +23,7 @@ func TestTexGlacierCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "glacier",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -178,7 +178,7 @@ func TestTexGlacierDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "glacier",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "blueice",
 			"-size", "48",
 			"-repeat", "3",
@@ -254,7 +254,7 @@ func TestTexGlacierTintsWearAndOutputModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "glacier",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "crevasse",
 		"-size", "32",
 		"-repeat", "2",
@@ -282,16 +282,16 @@ func TestTexGlacierCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "glacier", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "glacier", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "glacier", "-out", out, "-style", "lava", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "glacier", "-out", out, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"gen", "tex", "glacier", "-out", out, "-tint", "#zzzzzz", "-json"}},
-		{"small-size", []string{"gen", "tex", "glacier", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "glacier", "-out", out, "-size", "8192", "-json"}},
-		{"small-repeat", []string{"gen", "tex", "glacier", "-out", out, "-repeat", "0", "-json"}},
-		{"large-repeat", []string{"gen", "tex", "glacier", "-out", out, "-repeat", "64", "-json"}},
-		{"negative-wear", []string{"gen", "tex", "glacier", "-out", out, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"gen", "tex", "glacier", "-out", out, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "glacier", "-o", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "glacier", "-o", out, "-style", "lava", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "glacier", "-o", out, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "glacier", "-o", out, "-tint", "#zzzzzz", "-json"}},
+		{"small-size", []string{"gen", "tex", "glacier", "-o", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "glacier", "-o", out, "-size", "8192", "-json"}},
+		{"small-repeat", []string{"gen", "tex", "glacier", "-o", out, "-repeat", "0", "-json"}},
+		{"large-repeat", []string{"gen", "tex", "glacier", "-o", out, "-repeat", "64", "-json"}},
+		{"negative-wear", []string{"gen", "tex", "glacier", "-o", out, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "glacier", "-o", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

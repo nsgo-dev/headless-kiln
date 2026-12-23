@@ -155,7 +155,7 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tdmplDefaultStyle, "damaged plaster material `style` ("+strings.Join(tdmplValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tdmplDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdmplMinSize, tdmplMaxSize))
 	fs.IntVar(&repeat, "repeat", tdmplDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tdmplMinRepeat, tdmplMaxRepeat))
@@ -166,11 +166,11 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdamagedplaster takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex damagedplaster takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texdamagedplaster requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex damagedplaster requires -o <dir-or-file.png>")
 		}
 
 		spec, err := tdmplResolveStyle(styleStr)

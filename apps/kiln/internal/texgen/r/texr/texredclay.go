@@ -104,7 +104,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", trdclDefaultStyle, "red clay terrain `style` ("+strings.Join(trdclStyles, ", ")+")")
 	fs.IntVar(&size, "size", trdclDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", trdclMinSize, trdclMaxSize))
 	fs.IntVar(&repeat, "repeat", trdclDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", trdclMinRepeat, trdclMaxRepeat))
@@ -115,11 +115,11 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texredclay takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex redclay takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texredclay requires -out <dir>")
+			return clikit.Usagef("gen tex redclay requires -o <dir>")
 		}
 
 		style, err := trdclParseStyle(styleStr)

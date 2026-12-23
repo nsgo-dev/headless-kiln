@@ -69,7 +69,7 @@ func ParseTexWarningStyle(raw string) (TexWarningStyle, error) {
 	case TexWarningStripes, TexWarningChevron, TexWarningBorder, TexWarningRadiation, TexWarningAirlock:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texwarning style %q (want %s)", raw, strings.Join(ListTexWarningStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex warning style %q (want %s)", raw, strings.Join(ListTexWarningStyles(), ", "))
 	}
 }
 
@@ -90,7 +90,7 @@ func ParseTexWarningMode(raw string) (TexWarningMode, error) {
 	case TexWarningModeAlbedo, TexWarningModeRoughness, TexWarningModeMetallic, TexWarningModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texwarning mode %q (want %s)", raw, strings.Join(ListTexWarningModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex warning mode %q (want %s)", raw, strings.Join(ListTexWarningModes(), ", "))
 	}
 }
 

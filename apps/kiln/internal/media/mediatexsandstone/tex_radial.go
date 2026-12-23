@@ -75,7 +75,7 @@ func ParseTexRadialShape(raw string) (TexRadialShape, error) {
 		TexRadialShapeHalo:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texradial shape %q (want %s)", raw, strings.Join(ListTexRadialShapes(), ", "))
+		return "", fmt.Errorf("unknown gen tex radial shape %q (want %s)", raw, strings.Join(ListTexRadialShapes(), ", "))
 	}
 }
 

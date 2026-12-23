@@ -113,19 +113,19 @@ func mptnCleanZero(v float64) float64 {
 func mptnParseHexColor(label, raw string, alpha float32) (math3d.Vec4, string, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, "", fmt.Errorf("meshpotion: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, "", fmt.Errorf("gen mesh potion: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, "", fmt.Errorf("meshpotion: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, "", fmt.Errorf("gen mesh potion: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, "", fmt.Errorf("meshpotion: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, "", fmt.Errorf("gen mesh potion: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, "", fmt.Errorf("meshpotion: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, "", fmt.Errorf("gen mesh potion: invalid %s %q: %w", label, raw, err)
 	}
 	lin := authormeshbook.SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -148,14 +148,14 @@ func mptnResolveOptions(opts MeshPotionOptions) (mptnResolvedOpts, error) {
 	switch style {
 	case "round", "conical", "vial", "square", "elixir":
 	default:
-		return mptnResolvedOpts{}, fmt.Errorf("meshpotion: unknown style %q (want round, conical, vial, square, or elixir)", opts.Style)
+		return mptnResolvedOpts{}, fmt.Errorf("gen mesh potion: unknown style %q (want round, conical, vial, square, or elixir)", opts.Style)
 	}
 
 	if !mptnIsFinite(opts.Height) || opts.Height <= 0 {
-		return mptnResolvedOpts{}, fmt.Errorf("meshpotion: height must be finite and > 0, got %v", opts.Height)
+		return mptnResolvedOpts{}, fmt.Errorf("gen mesh potion: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mptnIsFinite(opts.Fill) || opts.Fill < 0 || opts.Fill > 1 {
-		return mptnResolvedOpts{}, fmt.Errorf("meshpotion: fill must be finite and in [0, 1], got %v", opts.Fill)
+		return mptnResolvedOpts{}, fmt.Errorf("gen mesh potion: fill must be finite and in [0, 1], got %v", opts.Fill)
 	}
 
 	liqStr := strings.TrimSpace(opts.LiquidColor)
@@ -1186,7 +1186,7 @@ func BuildMeshPotion(opts MeshPotionOptions) (*scenemodel.Built, MeshPotionRepor
 func WriteMeshPotionGLB(outPath string, opts MeshPotionOptions) (MeshPotionReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshPotionReport{}, fmt.Errorf("meshpotion: output path is required")
+		return MeshPotionReport{}, fmt.Errorf("gen mesh potion: output path is required")
 	}
 	built, report, err := BuildMeshPotion(opts)
 	if err != nil {
@@ -1194,7 +1194,7 @@ func WriteMeshPotionGLB(outPath string, opts MeshPotionOptions) (MeshPotionRepor
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPotionReport{}, fmt.Errorf("meshpotion: export glb: %w", err)
+		return MeshPotionReport{}, fmt.Errorf("gen mesh potion: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshPotionReport{}, err

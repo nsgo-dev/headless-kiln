@@ -97,7 +97,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", ttrkrDefaultStyle, "athletic rubber surface `style` ("+strings.Join(ttrkrValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", ttrkrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrkrMinSize, ttrkrMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrkrDefaultRepeat, fmt.Sprintf("running lanes or interlocking gym tile `repeats` per tile (%d..%d)", ttrkrMinRepeat, ttrkrMaxRepeat))
@@ -108,11 +108,11 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("textrackrubber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex trackrubber takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("textrackrubber requires -out <directory>")
+			return clikit.Usagef("gen tex trackrubber requires -o <directory>")
 		}
 
 		style, err := ttrkrParseStyle(styleStr)

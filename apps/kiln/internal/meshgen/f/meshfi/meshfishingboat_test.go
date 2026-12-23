@@ -202,7 +202,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTrawler,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfishingboat trawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fishingboat trawler exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfshbResult
@@ -240,7 +240,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outLobster,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfishingboat lobster exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fishingboat lobster exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLobster) ||
 		!strings.Contains(stdout.String(), "style=lobster") ||
@@ -257,7 +257,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 		"-style", "dory",
 		"-o", outDory,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfishingboat dory exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fishingboat dory exit %d, stderr=%s", code, stderr.String())
 	}
 	doryBytes, err := os.ReadFile(outDory)
 	if err != nil {

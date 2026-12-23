@@ -267,9 +267,9 @@ func TestMeshSecurityCamCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "19",
 		"-json",
-		"-out", outCyber,
+		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsecuritycam cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh securitycam cyber exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msccmResult
@@ -305,9 +305,9 @@ func TestMeshSecurityCamCLIOperations(t *testing.T) {
 		"gen", "mesh", "securitycam",
 		"-style", "dome",
 		"-lit=false",
-		"-out", outDome,
+		"-o", outDome,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsecuritycam dome exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh securitycam dome exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDome) ||
 		!strings.Contains(stdout.String(), "style=dome") ||
@@ -322,16 +322,16 @@ func TestMeshSecurityCamCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "securitycam"},
-		{"gen", "mesh", "securitycam", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-material", "marble", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-scale", "25", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-width", "0.01", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-depth", "9.0", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-height", "-1.0", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-yaw", "200", "-out", outPath},
-		{"gen", "mesh", "securitycam", "-pitch", "-95", "-out", outPath},
+		{"gen", "mesh", "securitycam", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-scale", "25", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-width", "0.01", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-yaw", "200", "-o", outPath},
+		{"gen", "mesh", "securitycam", "-pitch", "-95", "-o", outPath},
 	}
 
 	for _, args := range cases {

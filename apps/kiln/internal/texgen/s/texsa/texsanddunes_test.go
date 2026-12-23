@@ -22,7 +22,7 @@ func TestTexSandDunesCLIAllStylesAndPhysicalContrast(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "sanddunes",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -121,7 +121,7 @@ func TestTexSandDunesCLIAllStylesAndPhysicalContrast(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "sanddunes",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "sahara",
 		"-size", "32",
 		"-repeat", "3",
@@ -153,7 +153,7 @@ func TestTexSandDunesDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "sanddunes",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "mars",
 			"-size", "64",
 			"-repeat", "4",
@@ -236,7 +236,7 @@ func TestTexSandDunesWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "sanddunes",
-		"-out", outTint,
+		"-o", outTint,
 		"-style", "sahara",
 		"-size", "48",
 		"-repeat", "4",
@@ -270,16 +270,16 @@ func TestTexSandDunesCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "sanddunes"},
-		{"gen", "tex", "sanddunes", "extra-arg", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-size", "8", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "sanddunes", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "sanddunes", "extra-arg", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-size", "8", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "sanddunes", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

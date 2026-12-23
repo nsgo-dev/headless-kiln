@@ -98,11 +98,11 @@ func maltsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshaltarstone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh altarstone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshaltarstone needs -o <output.glb>")
+			return clikit.Usagef("gen mesh altarstone needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1610,7 +1610,7 @@ func maltsBuildScene(opts maltsOptions) (*scenemodel.Built, maltsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("altar_stone")
 	if err := root.AddChild(node); err != nil {
-		return nil, maltsReport{}, fmt.Errorf("meshaltarstone: build scene graph: %w", err)
+		return nil, maltsReport{}, fmt.Errorf("gen mesh altarstone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1689,7 +1689,7 @@ func maltsCleanVec3(v [3]float64) [3]float64 {
 
 func maltsWriteGLB(outPath string, opts maltsOptions) (maltsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return maltsReport{}, errors.New("meshaltarstone: output path is required")
+		return maltsReport{}, errors.New("gen mesh altarstone: output path is required")
 	}
 
 	built, rep, err := maltsBuildScene(opts)
@@ -1699,14 +1699,14 @@ func maltsWriteGLB(outPath string, opts maltsOptions) (maltsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return maltsReport{}, fmt.Errorf("meshaltarstone: export glb: %w", err)
+		return maltsReport{}, fmt.Errorf("gen mesh altarstone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return maltsReport{}, fmt.Errorf("meshaltarstone: mkdir: %w", err)
+		return maltsReport{}, fmt.Errorf("gen mesh altarstone: mkdir: %w", err)
 	}
 	if err := maltsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return maltsReport{}, fmt.Errorf("meshaltarstone: write %s: %w", outPath, err)
+		return maltsReport{}, fmt.Errorf("gen mesh altarstone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

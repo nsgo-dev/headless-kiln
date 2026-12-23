@@ -39,7 +39,7 @@ func TestTexCubemapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcubemap",
 		"-in", inPath,
-		"-out", hcrossOut,
+		"-o", hcrossOut,
 		"-layout", "hcross",
 		"-face-size", "16",
 		"-filter", "bilinear",
@@ -98,7 +98,7 @@ func TestTexCubemapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcubemap",
 		"-in", hcrossOut,
-		"-out", eqOut,
+		"-o", eqOut,
 		"-layout", "equirect",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcubemap equirect exit %d, stderr=%s", code, stderr.String())
@@ -119,14 +119,14 @@ func TestTexCubemapCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"texcubemap"},
-		{"texcubemap", "extra-arg", "-in", inPath, "-out", outPath},
-		{"texcubemap", "-out", outPath},
+		{"texcubemap", "extra-arg", "-in", inPath, "-o", outPath},
+		{"texcubemap", "-o", outPath},
 		{"texcubemap", "-in", inPath},
 		{"texcubemap", "-in", inPath, "-layout", "faces"},
-		{"texcubemap", "-in", inPath, "-out", outPath, "-layout", "unknown"},
-		{"texcubemap", "-in", inPath, "-out", outPath, "-filter", "lanczos"},
-		{"texcubemap", "-in", inPath, "-out", outPath, "-face-size", "8"},
-		{"texcubemap", "-in", inPath, "-out", outPath, "-face-size", "4096"},
+		{"texcubemap", "-in", inPath, "-o", outPath, "-layout", "unknown"},
+		{"texcubemap", "-in", inPath, "-o", outPath, "-filter", "lanczos"},
+		{"texcubemap", "-in", inPath, "-o", outPath, "-face-size", "8"},
+		{"texcubemap", "-in", inPath, "-o", outPath, "-face-size", "4096"},
 		{"texcubemap", "-in", inPath, "-out-dir", dir, "-layout", "faces", "-prefix", "bad/prefix"},
 	}
 

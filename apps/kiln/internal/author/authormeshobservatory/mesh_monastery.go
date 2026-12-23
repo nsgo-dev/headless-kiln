@@ -165,29 +165,29 @@ func mmnsNormalizeOptions(opts MeshMonasteryOptions) (mmnsNormalizedOpts, error)
 	switch preset {
 	case "abbey", "tibetan", "zen", "meteora", "ruined":
 	default:
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: unsupported preset %q (want abbey, tibetan, zen, meteora, or ruined)", opts.Preset)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: unsupported preset %q (want abbey, tibetan, zen, meteora, or ruined)", opts.Preset)
 	}
 
 	if !mmnsIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: width must be finite and > 0, got %v", opts.Width)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmnsIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: depth must be finite and > 0, got %v", opts.Depth)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mmnsIsFinite(opts.WallHeight) || opts.WallHeight <= 0 {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: wall-height must be finite and > 0, got %v", opts.WallHeight)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: wall-height must be finite and > 0, got %v", opts.WallHeight)
 	}
 	if !mmnsIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.Bays < mmnsMinBays || opts.Bays > mmnsMaxBays {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: bays must be in [%d, %d], got %d", mmnsMinBays, mmnsMaxBays, opts.Bays)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: bays must be in [%d, %d], got %d", mmnsMinBays, mmnsMaxBays, opts.Bays)
 	}
 	if !mmnsIsFinite(opts.RoofPitch) || opts.RoofPitch < mmnsMinRoofPitch || opts.RoofPitch > mmnsMaxRoofPitch {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: roof-pitch must be in [%.0f, %.0f], got %v", mmnsMinRoofPitch, mmnsMaxRoofPitch, opts.RoofPitch)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: roof-pitch must be in [%.0f, %.0f], got %v", mmnsMinRoofPitch, mmnsMaxRoofPitch, opts.RoofPitch)
 	}
 	if opts.Segments < mmnsMinSegments || opts.Segments > mmnsMaxSegments {
-		return mmnsNormalizedOpts{}, fmt.Errorf("meshmonastery: segments must be in [%d, %d], got %d", mmnsMinSegments, mmnsMaxSegments, opts.Segments)
+		return mmnsNormalizedOpts{}, fmt.Errorf("gen mesh monastery: segments must be in [%d, %d], got %d", mmnsMinSegments, mmnsMaxSegments, opts.Segments)
 	}
 
 	pal := mmnsPresetPalette(preset)
@@ -198,7 +198,7 @@ func mmnsNormalizeOptions(opts MeshMonasteryOptions) (mmnsNormalizedOpts, error)
 		}
 		c, err := mmnsParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshmonastery: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh monastery: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -356,7 +356,7 @@ func BuildMeshMonastery(opts MeshMonasteryOptions) (*scenemodel.Built, MeshMonas
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("monastery")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMonasteryReport{}, fmt.Errorf("meshmonastery: build scene graph: %w", err)
+		return nil, MeshMonasteryReport{}, fmt.Errorf("gen mesh monastery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -427,7 +427,7 @@ func BuildMeshMonastery(opts MeshMonasteryOptions) (*scenemodel.Built, MeshMonas
 // WriteMeshMonasteryGLB generates a procedural monastery landmark and writes it atomically to outPath.
 func WriteMeshMonasteryGLB(outPath string, opts MeshMonasteryOptions) (MeshMonasteryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMonasteryReport{}, errors.New("meshmonastery: output path is required")
+		return MeshMonasteryReport{}, errors.New("gen mesh monastery: output path is required")
 	}
 
 	built, rep, err := BuildMeshMonastery(opts)
@@ -437,14 +437,14 @@ func WriteMeshMonasteryGLB(outPath string, opts MeshMonasteryOptions) (MeshMonas
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMonasteryReport{}, fmt.Errorf("meshmonastery: export glb: %w", err)
+		return MeshMonasteryReport{}, fmt.Errorf("gen mesh monastery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMonasteryReport{}, fmt.Errorf("meshmonastery: mkdir: %w", err)
+		return MeshMonasteryReport{}, fmt.Errorf("gen mesh monastery: mkdir: %w", err)
 	}
 	if err := mmnsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMonasteryReport{}, fmt.Errorf("meshmonastery: write %s: %w", outPath, err)
+		return MeshMonasteryReport{}, fmt.Errorf("gen mesh monastery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

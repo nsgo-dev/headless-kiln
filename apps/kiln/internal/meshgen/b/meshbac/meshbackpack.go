@@ -77,7 +77,7 @@ func mbkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbkpDefaultPreset, "backpack `preset`: tactical, adventurer, hiking, school, scifi, or courier")
 	fs.Float64Var(&scale, "scale", mbkpDefaultScale, "uniform `scale` multiplier (0.05..20.0)")
 	fs.BoolVar(&bedroll, "bedroll", false, "include rolled sleeping pad/bedroll on top (default true for adventurer and hiking)")
@@ -88,11 +88,11 @@ func mbkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbackpack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh backpack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbackpack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh backpack needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -312,28 +312,28 @@ func mbkpNormalize(opts mbkpOptions) (mbkpNormOpts, error) {
 		preset = mbkpDefaultPreset
 	}
 	if !mbkpValidPreset(preset) {
-		return mbkpNormOpts{}, fmt.Errorf("meshbackpack: unknown preset %q", preset)
+		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: unknown preset %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mbkpDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mbkpMinScale || scale > mbkpMaxScale {
-		return mbkpNormOpts{}, fmt.Errorf("meshbackpack: invalid scale %v", scale)
+		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: invalid scale %v", scale)
 	}
 	pouches := opts.Pouches
 	if pouches == 0 {
 		pouches = mbkpDefaultPouches
 	}
 	if pouches < mbkpMinPouches || pouches > mbkpMaxPouches {
-		return mbkpNormOpts{}, fmt.Errorf("meshbackpack: pouches must be in [%d, %d], got %d", mbkpMinPouches, mbkpMaxPouches, pouches)
+		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: pouches must be in [%d, %d], got %d", mbkpMinPouches, mbkpMaxPouches, pouches)
 	}
 	colorName := strings.ToLower(strings.TrimSpace(opts.Color))
 	if colorName == "" {
 		colorName = mbkpDefaultColorForPreset(preset)
 	}
 	if !mbkpValidColor(colorName) {
-		return mbkpNormOpts{}, fmt.Errorf("meshbackpack: unknown color %q", colorName)
+		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: unknown color %q", colorName)
 	}
 	bedroll := mbkpDefaultBedrollForPreset(preset)
 	if opts.Bedroll != nil {
@@ -1245,7 +1245,7 @@ func mbkpBuildScene(opts mbkpOptions) (*scenemodel.Built, mbkpReport, error) {
 	case "courier":
 		b.buildCourier(cfg)
 	default:
-		return nil, mbkpReport{}, fmt.Errorf("meshbackpack: unsupported preset %q", cfg.preset)
+		return nil, mbkpReport{}, fmt.Errorf("gen mesh backpack: unsupported preset %q", cfg.preset)
 	}
 
 	submeshes := []*mbkpSubmesh{b.shell, b.straps, b.hardware, b.bedroll, b.metal, b.glow}
@@ -1363,7 +1363,7 @@ func mbkpBuildScene(opts mbkpOptions) (*scenemodel.Built, mbkpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("backpack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbkpReport{}, fmt.Errorf("meshbackpack: build scene graph: %w", err)
+		return nil, mbkpReport{}, fmt.Errorf("gen mesh backpack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1431,7 +1431,7 @@ func mbkpBuildScene(opts mbkpOptions) (*scenemodel.Built, mbkpReport, error) {
 
 func mbkpWriteGLB(outPath string, opts mbkpOptions) (mbkpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbkpReport{}, errors.New("meshbackpack: output path is required")
+		return mbkpReport{}, errors.New("gen mesh backpack: output path is required")
 	}
 	built, rep, err := mbkpBuildScene(opts)
 	if err != nil {
@@ -1439,13 +1439,13 @@ func mbkpWriteGLB(outPath string, opts mbkpOptions) (mbkpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbkpReport{}, fmt.Errorf("meshbackpack: export glb: %w", err)
+		return mbkpReport{}, fmt.Errorf("gen mesh backpack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbkpReport{}, fmt.Errorf("meshbackpack: mkdir: %w", err)
+		return mbkpReport{}, fmt.Errorf("gen mesh backpack: mkdir: %w", err)
 	}
 	if err := mbkpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbkpReport{}, fmt.Errorf("meshbackpack: write %s: %w", outPath, err)
+		return mbkpReport{}, fmt.Errorf("gen mesh backpack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

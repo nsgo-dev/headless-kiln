@@ -51,11 +51,11 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshanvil takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh anvil takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshanvil needs -o <output.glb>")
+			return clikit.Usagef("gen mesh anvil needs -o <output.glb>")
 		}
 		if _, err := authormeshbathtub.ParseMeshAnvilStyle(style); err != nil {
 			return clikit.Usagef("%v", err)

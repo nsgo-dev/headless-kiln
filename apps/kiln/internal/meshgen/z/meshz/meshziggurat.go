@@ -95,11 +95,11 @@ func mzgrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshziggurat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ziggurat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshziggurat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ziggurat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -296,7 +296,7 @@ func mzgrtBuildModel(opts mzgrtOptions) (*scenemodel.Built, mzgrtReport, error) 
 		style = mzgrtDefaultStyle
 	}
 	if !mzgrtValidStyle(style) {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: unsupported style %q", opts.Style)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mzgrtStyleDefaults(style)
@@ -318,16 +318,16 @@ func mzgrtBuildModel(opts mzgrtOptions) (*scenemodel.Built, mzgrtReport, error) 
 	}
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mzgrtMinWidth || width > mzgrtMaxWidth {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: width out of range [%v, %v]: %v", mzgrtMinWidth, mzgrtMaxWidth, width)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: width out of range [%v, %v]: %v", mzgrtMinWidth, mzgrtMaxWidth, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mzgrtMinDepth || depth > mzgrtMaxDepth {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: depth out of range [%v, %v]: %v", mzgrtMinDepth, mzgrtMaxDepth, depth)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: depth out of range [%v, %v]: %v", mzgrtMinDepth, mzgrtMaxDepth, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mzgrtMinHeight || height > mzgrtMaxHeight {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: height out of range [%v, %v]: %v", mzgrtMinHeight, mzgrtMaxHeight, height)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: height out of range [%v, %v]: %v", mzgrtMinHeight, mzgrtMaxHeight, height)
 	}
 	if tiers < mzgrtMinTiers || tiers > mzgrtMaxTiers {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: tiers out of range [%d, %d]: %d", mzgrtMinTiers, mzgrtMaxTiers, tiers)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: tiers out of range [%d, %d]: %d", mzgrtMinTiers, mzgrtMaxTiers, tiers)
 	}
 
 	b := mzgrtNewBuckets()
@@ -352,7 +352,7 @@ func mzgrtBuildModel(opts mzgrtOptions) (*scenemodel.Built, mzgrtReport, error) 
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: style %q produced no geometry", style)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: style %q produced no geometry", style)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -505,7 +505,7 @@ func mzgrtBuildModel(opts mzgrtOptions) (*scenemodel.Built, mzgrtReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ziggurat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mzgrtReport{}, fmt.Errorf("meshziggurat: build scene graph: %w", err)
+		return nil, mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -540,7 +540,7 @@ func mzgrtBuildModel(opts mzgrtOptions) (*scenemodel.Built, mzgrtReport, error) 
 
 func mzgrtWriteGLB(outPath string, opts mzgrtOptions) (mzgrtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mzgrtReport{}, errors.New("meshziggurat: output path is required")
+		return mzgrtReport{}, errors.New("gen mesh ziggurat: output path is required")
 	}
 
 	built, rep, err := mzgrtBuildModel(opts)
@@ -550,14 +550,14 @@ func mzgrtWriteGLB(outPath string, opts mzgrtOptions) (mzgrtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mzgrtReport{}, fmt.Errorf("meshziggurat: export glb: %w", err)
+		return mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mzgrtReport{}, fmt.Errorf("meshziggurat: mkdir: %w", err)
+		return mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: mkdir: %w", err)
 	}
 	if err := mzgrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mzgrtReport{}, fmt.Errorf("meshziggurat: write %s: %w", outPath, err)
+		return mzgrtReport{}, fmt.Errorf("gen mesh ziggurat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

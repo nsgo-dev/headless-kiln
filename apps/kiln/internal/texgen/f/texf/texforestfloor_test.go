@@ -24,7 +24,7 @@ func TestTexForestFloorStylesAndJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "forestfloor",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -262,7 +262,7 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "forestfloor",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "needles",
 		"-size", "32",
 		"-repeat", "3",
@@ -288,7 +288,7 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "forestfloor",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "humus",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -320,16 +320,16 @@ func TestTexForestFloorCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "forestfloor"},
-		{"gen", "tex", "forestfloor", "extra-arg", "-out", out},
-		{"gen", "tex", "forestfloor", "-out", out, "-style", "desert"},
-		{"gen", "tex", "forestfloor", "-out", out, "-size", "16"},
-		{"gen", "tex", "forestfloor", "-out", out, "-size", "8192"},
-		{"gen", "tex", "forestfloor", "-out", out, "-repeat", "0"},
-		{"gen", "tex", "forestfloor", "-out", out, "-repeat", "64"},
-		{"gen", "tex", "forestfloor", "-out", out, "-wear", "-0.1"},
-		{"gen", "tex", "forestfloor", "-out", out, "-wear", "1.5"},
-		{"gen", "tex", "forestfloor", "-out", out, "-tint", "not-a-color"},
-		{"gen", "tex", "forestfloor", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "forestfloor", "extra-arg", "-o", out},
+		{"gen", "tex", "forestfloor", "-o", out, "-style", "desert"},
+		{"gen", "tex", "forestfloor", "-o", out, "-size", "16"},
+		{"gen", "tex", "forestfloor", "-o", out, "-size", "8192"},
+		{"gen", "tex", "forestfloor", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "forestfloor", "-o", out, "-repeat", "64"},
+		{"gen", "tex", "forestfloor", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "forestfloor", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "forestfloor", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "forestfloor", "-o", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

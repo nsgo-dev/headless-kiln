@@ -28,7 +28,7 @@ func TestMeshBusCLIEndToEnd(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbus exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bus exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbusResult
@@ -66,7 +66,7 @@ func TestMeshBusCLIEndToEnd(t *testing.T) {
 			"-lit=false",
 			"-o", outStyle,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbus %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh bus %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outStyle) || !strings.Contains(stdout.String(), style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())

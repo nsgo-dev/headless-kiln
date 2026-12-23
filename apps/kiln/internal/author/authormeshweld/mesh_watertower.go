@@ -189,7 +189,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 	}
 	defs, ok := mwtrDefaultsForPreset(preset)
 	if !ok {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: unsupported preset %q (want %s)", opts.Preset, strings.Join(MeshWatertowerPresets(), ", "))
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: unsupported preset %q (want %s)", opts.Preset, strings.Join(MeshWatertowerPresets(), ", "))
 	}
 
 	tankRadius := opts.TankRadius
@@ -197,7 +197,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		tankRadius = defs.tankRadius
 	}
 	if !mwtrIsFinite(tankRadius) || tankRadius <= 0 {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: tank-radius must be finite and > 0, got %v", opts.TankRadius)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: tank-radius must be finite and > 0, got %v", opts.TankRadius)
 	}
 
 	tankHeight := opts.TankHeight
@@ -205,7 +205,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		tankHeight = defs.tankHeight
 	}
 	if !mwtrIsFinite(tankHeight) || tankHeight <= 0 {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: tank-height must be finite and > 0, got %v", opts.TankHeight)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: tank-height must be finite and > 0, got %v", opts.TankHeight)
 	}
 
 	towerHeight := opts.TowerHeight
@@ -213,7 +213,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		towerHeight = defs.towerHeight
 	}
 	if !mwtrIsFinite(towerHeight) || towerHeight <= 0 {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 
 	legs := opts.Legs
@@ -221,7 +221,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		legs = defs.legs
 	}
 	if legs < mwtrMinLegs || legs > mwtrMaxLegs {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: legs must be in [%d, %d], got %d", mwtrMinLegs, mwtrMaxLegs, opts.Legs)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: legs must be in [%d, %d], got %d", mwtrMinLegs, mwtrMaxLegs, opts.Legs)
 	}
 
 	bands := opts.Bands
@@ -229,7 +229,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		bands = defs.bands
 	}
 	if bands < 0 || bands > mwtrMaxBands {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: bands must be in [0, %d], got %d", mwtrMaxBands, opts.Bands)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: bands must be in [0, %d], got %d", mwtrMaxBands, opts.Bands)
 	}
 
 	segments := opts.Segments
@@ -237,7 +237,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		segments = mwtrDefaultSegments
 	}
 	if segments < mwtrMinSegments || segments > mwtrMaxSegments {
-		return mwtrNormalizedOpts{}, fmt.Errorf("meshwatertower: segments must be in [%d, %d], got %d", mwtrMinSegments, mwtrMaxSegments, opts.Segments)
+		return mwtrNormalizedOpts{}, fmt.Errorf("gen mesh watertower: segments must be in [%d, %d], got %d", mwtrMinSegments, mwtrMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -247,7 +247,7 @@ func mwtrNormalizeOptions(opts MeshWatertowerOptions) (mwtrNormalizedOpts, error
 		}
 		c, err := mwtrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshwatertower: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh watertower: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -364,7 +364,7 @@ func BuildMeshWatertower(opts MeshWatertowerOptions) (*scenemodel.Built, MeshWat
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("watertower")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWatertowerReport{}, fmt.Errorf("meshwatertower: build scene graph: %w", err)
+		return nil, MeshWatertowerReport{}, fmt.Errorf("gen mesh watertower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -434,7 +434,7 @@ func BuildMeshWatertower(opts MeshWatertowerOptions) (*scenemodel.Built, MeshWat
 // WriteMeshWatertowerGLB generates a procedural water tower model and writes it atomically to outPath.
 func WriteMeshWatertowerGLB(outPath string, opts MeshWatertowerOptions) (MeshWatertowerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWatertowerReport{}, errors.New("meshwatertower: output path is required")
+		return MeshWatertowerReport{}, errors.New("gen mesh watertower: output path is required")
 	}
 
 	built, rep, err := BuildMeshWatertower(opts)
@@ -444,14 +444,14 @@ func WriteMeshWatertowerGLB(outPath string, opts MeshWatertowerOptions) (MeshWat
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWatertowerReport{}, fmt.Errorf("meshwatertower: export glb: %w", err)
+		return MeshWatertowerReport{}, fmt.Errorf("gen mesh watertower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWatertowerReport{}, fmt.Errorf("meshwatertower: mkdir: %w", err)
+		return MeshWatertowerReport{}, fmt.Errorf("gen mesh watertower: mkdir: %w", err)
 	}
 	if err := mwtrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWatertowerReport{}, fmt.Errorf("meshwatertower: write %s: %w", outPath, err)
+		return MeshWatertowerReport{}, fmt.Errorf("gen mesh watertower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

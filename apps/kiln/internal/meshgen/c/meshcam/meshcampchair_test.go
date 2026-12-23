@@ -206,7 +206,7 @@ func TestMeshCampChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcampchair adirondack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh campchair adirondack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcpchResult
@@ -241,7 +241,7 @@ func TestMeshCampChairCLIOperations(t *testing.T) {
 		"-folded",
 		"-o", outFolded,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcampchair folding folded exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh campchair folding folded exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=folding") || !strings.Contains(stdout.String(), "folded=true") {
 		t.Fatalf("unexpected text output: %s", stdout.String())

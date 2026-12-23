@@ -142,7 +142,7 @@ func mhlpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mhlpdDefaultStyle, "helipad `style`: rooftop, military, or scifi")
 	fs.StringVar(&shape, "shape", mhlpdDefaultShape, "landing deck planform `shape`: octagon or circle")
 	fs.StringVar(&material, "material", mhlpdDefaultMaterial, "deck material `preset`: auto, concrete, steel, marston, or composite")
@@ -155,11 +155,11 @@ func mhlpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhelipadprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh helipadprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhelipadprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh helipadprop needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1504,14 +1504,14 @@ func mhlpdStylePalette(style, matPreset string, lit bool) mhlpdPalette {
 
 func mhlpdBuildScene(opts mhlpdOptions) (*scenemodel.Built, mhlpdReport, error) {
 	if !mhlpdValidStyle(opts.Style) {
-		return nil, mhlpdReport{}, fmt.Errorf("meshhelipadprop: unknown style %q", opts.Style)
+		return nil, mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: unknown style %q", opts.Style)
 	}
 	if !mhlpdValidShape(opts.Shape) {
-		return nil, mhlpdReport{}, fmt.Errorf("meshhelipadprop: unknown shape %q", opts.Shape)
+		return nil, mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: unknown shape %q", opts.Shape)
 	}
 	effMat := mhlpdResolveMaterial(opts.Style, opts.Material)
 	if !mhlpdValidMaterial(effMat) {
-		return nil, mhlpdReport{}, fmt.Errorf("meshhelipadprop: unknown material %q", opts.Material)
+		return nil, mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: unknown material %q", opts.Material)
 	}
 	effWidth := opts.Width
 	if effWidth <= 0 {
@@ -1533,7 +1533,7 @@ func mhlpdBuildScene(opts mhlpdOptions) (*scenemodel.Built, mhlpdReport, error) 
 	case mhlpdStyleScifi:
 		mhlpdBuildScifi(b, pts, rx, rz, opts, rng)
 	default:
-		return nil, mhlpdReport{}, fmt.Errorf("meshhelipadprop: unknown style %q", opts.Style)
+		return nil, mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1606,7 +1606,7 @@ func mhlpdBuildScene(opts mhlpdOptions) (*scenemodel.Built, mhlpdReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("helipad_platform")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhlpdReport{}, fmt.Errorf("meshhelipadprop: build scene graph: %w", err)
+		return nil, mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1676,7 +1676,7 @@ func mhlpdBuildScene(opts mhlpdOptions) (*scenemodel.Built, mhlpdReport, error) 
 
 func mhlpdWriteGLB(outPath string, opts mhlpdOptions) (mhlpdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhlpdReport{}, errors.New("meshhelipadprop: output path is required")
+		return mhlpdReport{}, errors.New("gen mesh helipadprop: output path is required")
 	}
 	built, rep, err := mhlpdBuildScene(opts)
 	if err != nil {
@@ -1684,13 +1684,13 @@ func mhlpdWriteGLB(outPath string, opts mhlpdOptions) (mhlpdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhlpdReport{}, fmt.Errorf("meshhelipadprop: export glb: %w", err)
+		return mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhlpdReport{}, fmt.Errorf("meshhelipadprop: mkdir: %w", err)
+		return mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: mkdir: %w", err)
 	}
 	if err := mhlpdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhlpdReport{}, fmt.Errorf("meshhelipadprop: write %s: %w", outPath, err)
+		return mhlpdReport{}, fmt.Errorf("gen mesh helipadprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

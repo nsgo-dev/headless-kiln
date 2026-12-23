@@ -83,7 +83,7 @@ func mtrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtrlDefaultPreset, "signal `preset`: mastarm, pedestrian, european, railroad, racing, or cyber")
 	fs.Float64Var(&scale, "scale", mtrlDefaultScale, "uniform output `scale` multiplier (0.05..20.0)")
 	fs.StringVar(&state, "state", mtrlDefaultState, "active lamp `state`: red, yellow, green, or off")
@@ -95,11 +95,11 @@ func mtrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrafficlight takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trafficlight takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrafficlight needs -out <output.glb>")
+			return clikit.Usagef("gen mesh trafficlight needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -189,11 +189,11 @@ func mtrlNormalizeOptions(opts mtrlOptions) (mtrlNormalizedOpts, error) {
 	switch preset {
 	case "mastarm", "pedestrian", "european", "railroad", "racing", "cyber":
 	default:
-		return mtrlNormalizedOpts{}, fmt.Errorf("meshtrafficlight: unsupported preset %q", opts.Preset)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: unsupported preset %q", opts.Preset)
 	}
 
 	if !mtrlIsFinite(opts.Scale) || opts.Scale < mtrlMinScale || opts.Scale > mtrlMaxScale {
-		return mtrlNormalizedOpts{}, fmt.Errorf("meshtrafficlight: scale must be finite and in [%.2f, %.1f], got %v", mtrlMinScale, mtrlMaxScale, opts.Scale)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: scale must be finite and in [%.2f, %.1f], got %v", mtrlMinScale, mtrlMaxScale, opts.Scale)
 	}
 
 	state := strings.ToLower(strings.TrimSpace(opts.State))
@@ -203,11 +203,11 @@ func mtrlNormalizeOptions(opts mtrlOptions) (mtrlNormalizedOpts, error) {
 	switch state {
 	case "red", "yellow", "green", "off":
 	default:
-		return mtrlNormalizedOpts{}, fmt.Errorf("meshtrafficlight: unsupported state %q", opts.State)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: unsupported state %q", opts.State)
 	}
 
 	if !mtrlIsFinite(opts.ArmLen) || opts.ArmLen < mtrlMinArmLen || opts.ArmLen > mtrlMaxArmLen {
-		return mtrlNormalizedOpts{}, fmt.Errorf("meshtrafficlight: arm-len must be finite and in [%.1f, %.1f], got %v", mtrlMinArmLen, mtrlMaxArmLen, opts.ArmLen)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: arm-len must be finite and in [%.1f, %.1f], got %v", mtrlMinArmLen, mtrlMaxArmLen, opts.ArmLen)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -217,7 +217,7 @@ func mtrlNormalizeOptions(opts mtrlOptions) (mtrlNormalizedOpts, error) {
 	switch color {
 	case "yellow", "black", "galvanized", "green", "cyber":
 	default:
-		return mtrlNormalizedOpts{}, fmt.Errorf("meshtrafficlight: unsupported color %q", opts.Color)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: unsupported color %q", opts.Color)
 	}
 
 	return mtrlNormalizedOpts{
@@ -284,7 +284,7 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 	allSubmeshes := mats.slots[:]
 	bMin, bMax := mtrlCombinedBounds(allSubmeshes)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mtrlReport{}, fmt.Errorf("meshtrafficlight: preset %q produced degenerate geometry", cfg.preset)
+		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: preset %q produced degenerate geometry", cfg.preset)
 	}
 	shiftY := -bMin[1]
 	for _, sm := range allSubmeshes {
@@ -313,13 +313,13 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 		matNames = append(matNames, pbrMats[i].Name)
 	}
 	if len(parts) == 0 {
-		return nil, mtrlReport{}, fmt.Errorf("meshtrafficlight: preset %q produced no geometry", cfg.preset)
+		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: preset %q produced no geometry", cfg.preset)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trafficlight")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrlReport{}, fmt.Errorf("meshtrafficlight: build scene graph: %w", err)
+		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -362,7 +362,7 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 
 func mtrlWriteGLB(outPath string, opts mtrlOptions) (mtrlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrlReport{}, errors.New("meshtrafficlight: output path is required")
+		return mtrlReport{}, errors.New("gen mesh trafficlight: output path is required")
 	}
 
 	built, rep, err := mtrlBuild(opts)
@@ -372,14 +372,14 @@ func mtrlWriteGLB(outPath string, opts mtrlOptions) (mtrlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrlReport{}, fmt.Errorf("meshtrafficlight: export glb: %w", err)
+		return mtrlReport{}, fmt.Errorf("gen mesh trafficlight: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrlReport{}, fmt.Errorf("meshtrafficlight: mkdir: %w", err)
+		return mtrlReport{}, fmt.Errorf("gen mesh trafficlight: mkdir: %w", err)
 	}
 	if err := mtrlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrlReport{}, fmt.Errorf("meshtrafficlight: write %s: %w", outPath, err)
+		return mtrlReport{}, fmt.Errorf("gen mesh trafficlight: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

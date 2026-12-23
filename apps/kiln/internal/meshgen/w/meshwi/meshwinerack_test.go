@@ -29,10 +29,10 @@ func TestMeshWineRackAllPresets(t *testing.T) {
 				"-glasses=true",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshwinerack %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh winerack %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwnrResult
@@ -96,7 +96,7 @@ func TestMeshWineRackFinishesAndFlags(t *testing.T) {
 				"-fill", "0.5",
 				"-glasses=false",
 				"-seed", "42",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("finish %s failed (%d): %s", finish, code, stderr.String())
@@ -212,17 +212,17 @@ func TestMeshWineRackCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "winerack"},
-		{"gen", "mesh", "winerack", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "winerack", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "winerack", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "winerack", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "winerack", "-rows", "1", "-out", outPath},
-		{"gen", "mesh", "winerack", "-rows", "7", "-out", outPath},
-		{"gen", "mesh", "winerack", "-cols", "2", "-out", outPath},
-		{"gen", "mesh", "winerack", "-cols", "9", "-out", outPath},
-		{"gen", "mesh", "winerack", "-fill", "0.1", "-out", outPath},
-		{"gen", "mesh", "winerack", "-fill", "1.1", "-out", outPath},
-		{"gen", "mesh", "winerack", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "winerack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "winerack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "winerack", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "winerack", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "winerack", "-rows", "1", "-o", outPath},
+		{"gen", "mesh", "winerack", "-rows", "7", "-o", outPath},
+		{"gen", "mesh", "winerack", "-cols", "2", "-o", outPath},
+		{"gen", "mesh", "winerack", "-cols", "9", "-o", outPath},
+		{"gen", "mesh", "winerack", "-fill", "0.1", "-o", outPath},
+		{"gen", "mesh", "winerack", "-fill", "1.1", "-o", outPath},
+		{"gen", "mesh", "winerack", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

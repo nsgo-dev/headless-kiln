@@ -237,14 +237,14 @@ func mjskNormalizeOptions(opts MeshJetskiOptions) (mjskNormalizedOpts, error) {
 	switch preset {
 	case "racing", "standup", "rescue", "touring", "hydrofoil":
 	default:
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: unsupported preset %q (want racing, standup, rescue, touring, or hydrofoil)", opts.Preset)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: unsupported preset %q (want racing, standup, rescue, touring, or hydrofoil)", opts.Preset)
 	}
 
 	spec := mjskSpecForPreset(preset)
 
 	length := opts.Length
 	if !mjskIsFinite(length) || length < 0 {
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: length must be finite and >= 0, got %v", opts.Length)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.length
@@ -252,7 +252,7 @@ func mjskNormalizeOptions(opts MeshJetskiOptions) (mjskNormalizedOpts, error) {
 
 	width := opts.Width
 	if !mjskIsFinite(width) || width < 0 {
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: width must be finite and >= 0, got %v", opts.Width)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -260,18 +260,18 @@ func mjskNormalizeOptions(opts MeshJetskiOptions) (mjskNormalizedOpts, error) {
 
 	height := opts.Height
 	if !mjskIsFinite(height) || height < 0 {
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: height must be finite and >= 0, got %v", opts.Height)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
 	}
 
 	if !mjskIsFinite(opts.SteerAngle) || opts.SteerAngle < -mjskMaxSteerAngle || opts.SteerAngle > mjskMaxSteerAngle {
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: steer-angle must be in [%.0f, %.0f], got %v", -mjskMaxSteerAngle, mjskMaxSteerAngle, opts.SteerAngle)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: steer-angle must be in [%.0f, %.0f], got %v", -mjskMaxSteerAngle, mjskMaxSteerAngle, opts.SteerAngle)
 	}
 
 	if opts.Segments < mjskMinSegments || opts.Segments > mjskMaxSegments {
-		return mjskNormalizedOpts{}, fmt.Errorf("meshjetski: segments must be in [%d, %d], got %d", mjskMinSegments, mjskMaxSegments, opts.Segments)
+		return mjskNormalizedOpts{}, fmt.Errorf("gen mesh jetski: segments must be in [%d, %d], got %d", mjskMinSegments, mjskMaxSegments, opts.Segments)
 	}
 
 	parseOptColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -281,7 +281,7 @@ func mjskNormalizeOptions(opts MeshJetskiOptions) (mjskNormalizedOpts, error) {
 		}
 		c, err := mjskParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshjetski: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh jetski: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -388,7 +388,7 @@ func BuildMeshJetski(opts MeshJetskiOptions) (*scenemodel.Built, MeshJetskiRepor
 	// Ground model so min Y sits cleanly at Y = 0 and center X at 0.
 	bMin, bMax, hasVerts := mjskComputeBounds(asm.All())
 	if !hasVerts {
-		return nil, MeshJetskiReport{}, fmt.Errorf("meshjetski: preset %q produced no geometry", cfg.preset)
+		return nil, MeshJetskiReport{}, fmt.Errorf("gen mesh jetski: preset %q produced no geometry", cfg.preset)
 	}
 
 	shiftX := float32(-0.5 * (bMin[0] + bMax[0]))
@@ -543,7 +543,7 @@ func BuildMeshJetski(opts MeshJetskiOptions) (*scenemodel.Built, MeshJetskiRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("jetski")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshJetskiReport{}, fmt.Errorf("meshjetski: build scene graph: %w", err)
+		return nil, MeshJetskiReport{}, fmt.Errorf("gen mesh jetski: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -588,7 +588,7 @@ func BuildMeshJetski(opts MeshJetskiOptions) (*scenemodel.Built, MeshJetskiRepor
 // WriteMeshJetskiGLB generates a procedural personal watercraft and writes it atomically to outPath.
 func WriteMeshJetskiGLB(outPath string, opts MeshJetskiOptions) (MeshJetskiReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshJetskiReport{}, errors.New("meshjetski: output path is required")
+		return MeshJetskiReport{}, errors.New("gen mesh jetski: output path is required")
 	}
 
 	built, rep, err := BuildMeshJetski(opts)
@@ -598,14 +598,14 @@ func WriteMeshJetskiGLB(outPath string, opts MeshJetskiOptions) (MeshJetskiRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshJetskiReport{}, fmt.Errorf("meshjetski: export glb: %w", err)
+		return MeshJetskiReport{}, fmt.Errorf("gen mesh jetski: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshJetskiReport{}, fmt.Errorf("meshjetski: mkdir: %w", err)
+		return MeshJetskiReport{}, fmt.Errorf("gen mesh jetski: mkdir: %w", err)
 	}
 	if err := mjskWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshJetskiReport{}, fmt.Errorf("meshjetski: write %s: %w", outPath, err)
+		return MeshJetskiReport{}, fmt.Errorf("gen mesh jetski: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -30,7 +30,7 @@ func TestMeshWindowCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outArched,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwindow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh window exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwndResult
@@ -67,7 +67,7 @@ func TestMeshWindowCLIOperations(t *testing.T) {
 		"-glass=false",
 		"-o", outNoGlass,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwindow no-glass exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh window no-glass exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outNoGlass) ||
 		!strings.Contains(stdout.String(), "style=industrial") ||

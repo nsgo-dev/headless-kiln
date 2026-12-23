@@ -80,7 +80,7 @@ func ParseTexFeatherPreset(raw string) (TexFeatherPreset, error) {
 	case TexFeatherHawk, TexFeatherPeacock, TexFeatherSwan, TexFeatherRaven, TexFeatherParrot:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfeather preset %q (want %s)", raw, strings.Join(ListTexFeatherPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex feather preset %q (want %s)", raw, strings.Join(ListTexFeatherPresets(), ", "))
 	}
 }
 
@@ -102,7 +102,7 @@ func ParseTexFeatherMode(raw string) (TexFeatherMode, error) {
 	case TexFeatherModeAlbedo, TexFeatherModeNormal, TexFeatherModeRoughness, TexFeatherModeHeight, TexFeatherModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfeather mode %q (want %s)", raw, strings.Join(ListTexFeatherModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex feather mode %q (want %s)", raw, strings.Join(ListTexFeatherModes(), ", "))
 	}
 }
 

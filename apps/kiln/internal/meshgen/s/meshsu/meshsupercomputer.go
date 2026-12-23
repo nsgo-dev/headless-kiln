@@ -59,11 +59,11 @@ func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsupercomputer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh supercomputer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsupercomputer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh supercomputer needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

@@ -81,11 +81,11 @@ func mhrpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshharpsichord takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh harpsichord takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshharpsichord needs -o <output.glb>")
+			return clikit.Usagef("gen mesh harpsichord needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1627,7 +1627,7 @@ func mhrpsBuildScene(opts mhrpsOptions) (*scenemodel.Built, mhrpsResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("harpsichord")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhrpsResult{}, fmt.Errorf("meshharpsichord: build scene graph: %w", err)
+		return nil, mhrpsResult{}, fmt.Errorf("gen mesh harpsichord: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1706,7 +1706,7 @@ func mhrpsCleanVec3(v [3]float64) [3]float64 {
 
 func mhrpsWriteGLB(outPath string, opts mhrpsOptions) (mhrpsResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhrpsResult{}, errors.New("meshharpsichord: output path is required")
+		return mhrpsResult{}, errors.New("gen mesh harpsichord: output path is required")
 	}
 	built, rep, err := mhrpsBuildScene(opts)
 	if err != nil {
@@ -1714,13 +1714,13 @@ func mhrpsWriteGLB(outPath string, opts mhrpsOptions) (mhrpsResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhrpsResult{}, fmt.Errorf("meshharpsichord: export glb: %w", err)
+		return mhrpsResult{}, fmt.Errorf("gen mesh harpsichord: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhrpsResult{}, fmt.Errorf("meshharpsichord: mkdir: %w", err)
+		return mhrpsResult{}, fmt.Errorf("gen mesh harpsichord: mkdir: %w", err)
 	}
 	if err := mhrpsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhrpsResult{}, fmt.Errorf("meshharpsichord: write %s: %w", outPath, err)
+		return mhrpsResult{}, fmt.Errorf("gen mesh harpsichord: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -102,7 +102,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndnsDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsndnsMinSize, tsndnsMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d)", tsndnsMinRepeat, tsndnsMaxRepeat))
@@ -113,11 +113,11 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsanddunes takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sanddunes takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texsanddunes requires -out <directory>")
+			return clikit.Usagef("gen tex sanddunes requires -o <directory>")
 		}
 
 		style, err := tsndnsParseStyle(styleStr)

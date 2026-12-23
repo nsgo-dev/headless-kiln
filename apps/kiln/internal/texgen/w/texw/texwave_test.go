@@ -32,7 +32,7 @@ func TestTexWaveCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwave exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex wave exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twavResult
@@ -66,7 +66,7 @@ func TestTexWaveCLIOperations(t *testing.T) {
 		"-invert",
 		"-o", ringsOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwave text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex wave text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), ringsOut) || !strings.Contains(stdout.String(), "rings/x/triangle 64x64") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

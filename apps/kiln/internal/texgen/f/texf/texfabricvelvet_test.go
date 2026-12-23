@@ -23,7 +23,7 @@ func TestTexFabricVelvetCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "fabricvelvet",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -127,7 +127,7 @@ func TestTexFabricVelvetCLIAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "fabricvelvet",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "damask",
 		"-size", "32",
 		"-repeat", "2",
@@ -192,7 +192,7 @@ func TestTexFabricVelvetSeamlessAndDeterministic(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "fabricvelvet",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "crushed",
 			"-size", "64",
 			"-repeat", "3",
@@ -242,7 +242,7 @@ func TestTexFabricVelvetWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "fabricvelvet",
-		"-out", greenDir,
+		"-o", greenDir,
 		"-style", "royal",
 		"-size", "48",
 		"-tint", "#1a7a3e",
@@ -269,7 +269,7 @@ func TestTexFabricVelvetWearAndTintVariations(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "fabricvelvet",
-		"-out", blueDir,
+		"-o", blueDir,
 		"-style", "damask",
 		"-size", "48",
 		"-tint", "24f",
@@ -296,17 +296,17 @@ func TestTexFabricVelvetCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "fabricvelvet", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-style", "denim", "-json"}},
-		{"small-size", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-size", "8192", "-json"}},
-		{"small-repeat", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-repeat", "0", "-json"}},
-		{"large-repeat", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-repeat", "32", "-json"}},
-		{"negative-wear", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-word", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "crimson", "-json"}},
-		{"bad-tint-len", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "#12345", "-json"}},
-		{"bad-tint-chars", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "#GGGGGG", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-style", "denim", "-json"}},
+		{"small-size", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-size", "8192", "-json"}},
+		{"small-repeat", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-repeat", "0", "-json"}},
+		{"large-repeat", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-repeat", "32", "-json"}},
+		{"negative-wear", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-word", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-tint", "crimson", "-json"}},
+		{"bad-tint-len", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-tint", "#12345", "-json"}},
+		{"bad-tint-chars", []string{"gen", "tex", "fabricvelvet", "-o", outDir, "-tint", "#GGGGGG", "-json"}},
 	}
 
 	for _, tc := range cases {

@@ -92,11 +92,11 @@ func mtkiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtiki takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tiki takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtiki needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tiki needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1118,7 +1118,7 @@ func mtkiBuildScene(opts mtkiOptions) (*scenemodel.Built, mtkiReport, error) {
 	case "bar":
 		mtkiBuildBar(mats, opts, rng)
 	default:
-		return nil, mtkiReport{}, fmt.Errorf("meshtiki: unsupported style %q", opts.Style)
+		return nil, mtkiReport{}, fmt.Errorf("gen mesh tiki: unsupported style %q", opts.Style)
 	}
 
 	mtkiFitAndGround(mats, opts.Width, opts.Depth, opts.Height)
@@ -1208,7 +1208,7 @@ func mtkiBuildScene(opts mtkiOptions) (*scenemodel.Built, mtkiReport, error) {
 	nodeName := "tiki_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtkiReport{}, fmt.Errorf("meshtiki: build scene graph: %w", err)
+		return nil, mtkiReport{}, fmt.Errorf("gen mesh tiki: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1280,13 +1280,13 @@ func mtkiWriteGLB(outPath string, opts mtkiOptions) (mtkiReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtkiReport{}, fmt.Errorf("meshtiki: export glb: %w", err)
+		return mtkiReport{}, fmt.Errorf("gen mesh tiki: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtkiReport{}, fmt.Errorf("meshtiki: mkdir: %w", err)
+		return mtkiReport{}, fmt.Errorf("gen mesh tiki: mkdir: %w", err)
 	}
 	if err := mtkiWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtkiReport{}, fmt.Errorf("meshtiki: write %s: %w", outPath, err)
+		return mtkiReport{}, fmt.Errorf("gen mesh tiki: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

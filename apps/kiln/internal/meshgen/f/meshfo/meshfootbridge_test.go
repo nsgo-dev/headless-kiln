@@ -28,7 +28,7 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfootbridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh footbridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfbrResult
@@ -65,7 +65,7 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 		"-railings=false",
 		"-o", outCatwalk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfootbridge catwalk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh footbridge catwalk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCatwalk) ||
 		!strings.Contains(stdout.String(), "style=catwalk") ||

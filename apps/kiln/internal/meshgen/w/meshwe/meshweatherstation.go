@@ -94,11 +94,11 @@ func mwstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshweatherstation takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh weatherstation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshweatherstation needs -o <output.glb>")
+			return clikit.Usagef("gen mesh weatherstation needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -318,7 +318,7 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 		style = mwstDefaultStyle
 	}
 	if !mwstValidStyle(style) {
-		return nil, mwstReport{}, fmt.Errorf("meshweatherstation: unsupported style %q", opts.Style)
+		return nil, mwstReport{}, fmt.Errorf("gen mesh weatherstation: unsupported style %q", opts.Style)
 	}
 	if err := mwstValidateDim("width", opts.Width); err != nil {
 		return nil, mwstReport{}, err
@@ -330,7 +330,7 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 		return nil, mwstReport{}, err
 	}
 	if !mwstIsFinite(opts.Heading) {
-		return nil, mwstReport{}, fmt.Errorf("meshweatherstation: heading must be finite, got %v", opts.Heading)
+		return nil, mwstReport{}, fmt.Errorf("gen mesh weatherstation: heading must be finite, got %v", opts.Heading)
 	}
 
 	var bufs mwstBuffers
@@ -416,7 +416,7 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("weatherstation")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwstReport{}, fmt.Errorf("meshweatherstation: build scene graph: %w", err)
+		return nil, mwstReport{}, fmt.Errorf("gen mesh weatherstation: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -456,7 +456,7 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 
 func mwstWriteGLB(outPath string, opts mwstOptions) (mwstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwstReport{}, errors.New("meshweatherstation: output path is required")
+		return mwstReport{}, errors.New("gen mesh weatherstation: output path is required")
 	}
 	built, rep, err := mwstBuild(opts)
 	if err != nil {
@@ -464,13 +464,13 @@ func mwstWriteGLB(outPath string, opts mwstOptions) (mwstReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwstReport{}, fmt.Errorf("meshweatherstation: export glb: %w", err)
+		return mwstReport{}, fmt.Errorf("gen mesh weatherstation: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwstReport{}, fmt.Errorf("meshweatherstation: mkdir: %w", err)
+		return mwstReport{}, fmt.Errorf("gen mesh weatherstation: mkdir: %w", err)
 	}
 	if err := mwstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwstReport{}, fmt.Errorf("meshweatherstation: write %s: %w", outPath, err)
+		return mwstReport{}, fmt.Errorf("gen mesh weatherstation: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

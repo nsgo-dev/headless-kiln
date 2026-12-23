@@ -113,11 +113,11 @@ func mflbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshflatbedtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh flatbedtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshflatbedtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh flatbedtruck needs -o <output.glb>")
 		}
 
 		opts := mflbtOptions{
@@ -1668,7 +1668,7 @@ func mflbtBuildScene(opts mflbtOptions) (*scenemodel.Built, mflbtReport, error) 
 func mflbtWriteGLB(outPath string, opts mflbtOptions) (mflbtReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mflbtReport{}, fmt.Errorf("meshflatbedtruck: output path is empty")
+		return mflbtReport{}, fmt.Errorf("gen mesh flatbedtruck: output path is empty")
 	}
 	built, rep, err := mflbtBuildScene(opts)
 	if err != nil {
@@ -1676,7 +1676,7 @@ func mflbtWriteGLB(outPath string, opts mflbtOptions) (mflbtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflbtReport{}, fmt.Errorf("meshflatbedtruck: export GLB: %w", err)
+		return mflbtReport{}, fmt.Errorf("gen mesh flatbedtruck: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mflbtReport{}, err

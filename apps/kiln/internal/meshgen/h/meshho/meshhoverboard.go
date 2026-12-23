@@ -79,7 +79,7 @@ func mhvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhvbDefaultPreset, "hoverboard `preset`: retro, cyber, racer, industrial, minimal, or dock")
 	fs.Float64Var(&scale, "scale", mhvbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&glow, "glow", mhvbDefaultGlow, "include emissive repulsor rings and neon trim")
@@ -91,11 +91,11 @@ func mhvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhoverboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hoverboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhoverboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh hoverboard needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -274,7 +274,7 @@ type mhvbMeshes struct {
 
 func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mhvbReport{}, errors.New("meshhoverboard: scale must be finite and > 0")
+		return nil, mhvbReport{}, errors.New("gen mesh hoverboard: scale must be finite and > 0")
 	}
 
 	preset := strings.ToLower(strings.TrimSpace(opts.Preset))
@@ -284,7 +284,7 @@ func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 	switch preset {
 	case "retro", "cyber", "racer", "industrial", "minimal", "dock":
 	default:
-		return nil, mhvbReport{}, fmt.Errorf("meshhoverboard: unknown preset %q", preset)
+		return nil, mhvbReport{}, fmt.Errorf("gen mesh hoverboard: unknown preset %q", preset)
 	}
 
 	theme := strings.ToLower(strings.TrimSpace(opts.Theme))
@@ -292,7 +292,7 @@ func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 		switch theme {
 		case "retro", "cyber", "racer", "stealth", "arctic":
 		default:
-			return nil, mhvbReport{}, fmt.Errorf("meshhoverboard: unknown theme %q", theme)
+			return nil, mhvbReport{}, fmt.Errorf("gen mesh hoverboard: unknown theme %q", theme)
 		}
 	}
 
@@ -469,7 +469,7 @@ func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hoverboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhvbReport{}, fmt.Errorf("meshhoverboard: build scene graph: %w", err)
+		return nil, mhvbReport{}, fmt.Errorf("gen mesh hoverboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -537,7 +537,7 @@ func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 
 func mhvbWriteGLB(outPath string, opts mhvbOptions) (mhvbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhvbReport{}, errors.New("meshhoverboard: output path is required")
+		return mhvbReport{}, errors.New("gen mesh hoverboard: output path is required")
 	}
 
 	built, rep, err := mhvbBuildModel(opts)
@@ -547,14 +547,14 @@ func mhvbWriteGLB(outPath string, opts mhvbOptions) (mhvbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhvbReport{}, fmt.Errorf("meshhoverboard: export glb: %w", err)
+		return mhvbReport{}, fmt.Errorf("gen mesh hoverboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhvbReport{}, fmt.Errorf("meshhoverboard: mkdir: %w", err)
+		return mhvbReport{}, fmt.Errorf("gen mesh hoverboard: mkdir: %w", err)
 	}
 	if err := mhvbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhvbReport{}, fmt.Errorf("meshhoverboard: write %s: %w", outPath, err)
+		return mhvbReport{}, fmt.Errorf("gen mesh hoverboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

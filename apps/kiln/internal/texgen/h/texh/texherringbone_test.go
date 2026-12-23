@@ -186,7 +186,7 @@ func TestTexHerringboneCLIDirectoryAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "herringbone",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "brick",
 		"-size", "64",
 		"-repeat", "3",
@@ -239,7 +239,7 @@ func TestTexHerringboneCLIPrefixAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "herringbone",
-		"-out", outFile,
+		"-o", outFile,
 		"-style", "parquet",
 		"-size", "64",
 		"-repeat", "4",
@@ -271,16 +271,16 @@ func TestTexHerringboneCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := [][]string{
 		{"gen", "tex", "herringbone"},
-		{"gen", "tex", "herringbone", "extra-arg", "-out", outDir},
-		{"gen", "tex", "herringbone", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "herringbone", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "herringbone", "extra-arg", "-o", outDir},
+		{"gen", "tex", "herringbone", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "herringbone", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

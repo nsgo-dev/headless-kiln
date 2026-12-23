@@ -223,7 +223,7 @@ func TestMeshOlivePressCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCourtyard,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesholivepress courtyard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh olivepress courtyard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc molprResult
@@ -261,7 +261,7 @@ func TestMeshOlivePressCLIOperations(t *testing.T) {
 		"-jars", "2",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesholivepress roman exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh olivepress roman exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRoman) || !strings.Contains(stdout.String(), "style=roman") || !strings.Contains(stdout.String(), "jars=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

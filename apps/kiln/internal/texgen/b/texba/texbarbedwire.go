@@ -111,7 +111,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", tbrbwDefaultStyle, "barbed wire `style` ("+strings.Join(tbrbwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrbwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrbwMinSize, tbrbwMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrbwDefaultRepeat, fmt.Sprintf("wire run `repeats` per tile (%d..%d)", tbrbwMinRepeat, tbrbwMaxRepeat))
@@ -122,11 +122,11 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbarbedwire takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex barbedwire takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texbarbedwire requires -out <directory>")
+			return clikit.Usagef("gen tex barbedwire requires -o <directory>")
 		}
 
 		normStyle, err := tbrbwParseStyle(style)

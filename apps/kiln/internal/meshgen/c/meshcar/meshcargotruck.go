@@ -83,8 +83,7 @@ func mcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
-	fs.StringVar(&outPath, "o", "", "alias for -out")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcrgtDefaultStyle, "truck `style`: military, boxvan, or scifi")
 	fs.Float64Var(&length, "length", 0, "overall truck `length` along Z in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall truck `width` along X in meters (0 uses style default)")
@@ -98,11 +97,11 @@ func mcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcargotruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cargotruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcargotruck needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cargotruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -209,7 +208,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		style = mcrgtDefaultStyle
 	}
 	if !mcrgtValidStyle(style) {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: unknown style %q", style)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: unknown style %q", style)
 	}
 
 	defL, defW, defH, defAxles, defMat := mcrgtStyleDefaults(style)
@@ -219,7 +218,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		length = defL
 	}
 	if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: invalid length %v", length)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: invalid length %v", length)
 	}
 
 	width := opts.Width
@@ -227,7 +226,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: invalid width %v", width)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: invalid width %v", width)
 	}
 
 	height := opts.Height
@@ -235,7 +234,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: invalid height %v", height)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: invalid height %v", height)
 	}
 
 	axles := opts.Axles
@@ -243,7 +242,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		axles = defAxles
 	}
 	if axles != 2 && axles != 3 {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: invalid axles %d (must be 2 or 3)", axles)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: invalid axles %d (must be 2 or 3)", axles)
 	}
 
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -251,7 +250,7 @@ func mcrgtResolveConfig(opts mcrgtOptions) (mcrgtConfig, error) {
 		mat = defMat
 	}
 	if !mcrgtValidMaterial(mat) {
-		return mcrgtConfig{}, fmt.Errorf("meshcargotruck: unknown material preset %q", mat)
+		return mcrgtConfig{}, fmt.Errorf("gen mesh cargotruck: unknown material preset %q", mat)
 	}
 
 	return mcrgtConfig{
@@ -2068,7 +2067,7 @@ func mcrgtBuild(opts mcrgtOptions) (*scenemodel.Built, mcrgtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cargotruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrgtReport{}, fmt.Errorf("meshcargotruck: build scene graph: %w", err)
+		return nil, mcrgtReport{}, fmt.Errorf("gen mesh cargotruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -2179,7 +2178,7 @@ func mcrgtWriteFileAtomic(path string, data []byte) error {
 
 func mcrgtWriteGLB(outPath string, opts mcrgtOptions) (mcrgtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrgtReport{}, errors.New("meshcargotruck: output path is required")
+		return mcrgtReport{}, errors.New("gen mesh cargotruck: output path is required")
 	}
 
 	built, rep, err := mcrgtBuild(opts)
@@ -2189,14 +2188,14 @@ func mcrgtWriteGLB(outPath string, opts mcrgtOptions) (mcrgtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrgtReport{}, fmt.Errorf("meshcargotruck: export glb: %w", err)
+		return mcrgtReport{}, fmt.Errorf("gen mesh cargotruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrgtReport{}, fmt.Errorf("meshcargotruck: mkdir: %w", err)
+		return mcrgtReport{}, fmt.Errorf("gen mesh cargotruck: mkdir: %w", err)
 	}
 	if err := mcrgtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrgtReport{}, fmt.Errorf("meshcargotruck: write %s: %w", outPath, err)
+		return mcrgtReport{}, fmt.Errorf("gen mesh cargotruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -32,7 +32,7 @@ func tpxsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&algo, "algo", defaults.Algo, "upscaling `algorithm`: scale2x, scale3x, eagle2x, or nearest")
 	fs.IntVar(&scale, "scale", defaults.Scale, "integer scale `factor` (0 = algo default; 2/4/8 for scale2x/eagle2x, 3/9 for scale3x, 1..16 for nearest)")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "sample borders toroidally for seamlessly tiling pixel-art tilesets")
@@ -48,7 +48,7 @@ func tpxsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texpixelscale needs -out <output.png>")
+			return clikit.Usagef("texpixelscale needs -o <output.png>")
 		}
 
 		opts := mediatexpixelscale.TexPixelScaleOptions{

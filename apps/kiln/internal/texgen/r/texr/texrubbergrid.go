@@ -107,7 +107,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", "coin", "rubber flooring `style` ("+strings.Join(trbrgStyles, ", ")+")")
 	fs.IntVar(&size, "size", trbrgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trbrgMinSize, trbrgMaxSize))
 	fs.IntVar(&repeat, "repeat", trbrgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", trbrgMinRepeat, trbrgMaxRepeat))
@@ -118,11 +118,11 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texrubbergrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rubbergrid takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texrubbergrid requires -out <dir>")
+			return clikit.Usagef("gen tex rubbergrid requires -o <dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -44,11 +44,11 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbus needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bus needs -o <output.glb>")
 		}
 
 		lengthSet := false
@@ -58,7 +58,7 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 		if lengthSet && length <= 0 {
-			return clikit.Usagef("meshbus: -length must be > 0, got %v", length)
+			return clikit.Usagef("gen mesh bus: -length must be > 0, got %v", length)
 		}
 
 		opts := authormeshbook.MeshBusOptions{
@@ -72,7 +72,7 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshBusGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshbus: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh bus: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

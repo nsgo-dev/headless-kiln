@@ -242,32 +242,32 @@ func mcrtrNormalizeOptions(opts MeshCraterOptions) (mcrtrNormalizedOpts, error) 
 	switch preset {
 	case "lunar", "meteor", "bomb", "caldera", "alien":
 	default:
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: unsupported preset %q (want lunar, meteor, bomb, caldera, or alien)", opts.Preset)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: unsupported preset %q (want lunar, meteor, bomb, caldera, or alien)", opts.Preset)
 	}
 
 	if !mcrtrIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: radius must be finite and > 0, got %v", opts.Radius)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mcrtrIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: depth must be finite and > 0, got %v", opts.Depth)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcrtrIsFinite(opts.RimHeight) || opts.RimHeight < 0 {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: rim-height must be finite and >= 0, got %v", opts.RimHeight)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: rim-height must be finite and >= 0, got %v", opts.RimHeight)
 	}
 	if !mcrtrIsFinite(opts.CentralPeak) || opts.CentralPeak < 0 || opts.CentralPeak > 1 {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: central-peak must be in [0, 1], got %v", opts.CentralPeak)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: central-peak must be in [0, 1], got %v", opts.CentralPeak)
 	}
 	if opts.EjectaCount < 0 || opts.EjectaCount > mcrtrMaxEjecta {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: ejecta must be in [0, %d], got %d", mcrtrMaxEjecta, opts.EjectaCount)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: ejecta must be in [0, %d], got %d", mcrtrMaxEjecta, opts.EjectaCount)
 	}
 	if opts.Rings < mcrtrMinRings || opts.Rings > mcrtrMaxRings {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: rings must be in [%d, %d], got %d", mcrtrMinRings, mcrtrMaxRings, opts.Rings)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: rings must be in [%d, %d], got %d", mcrtrMinRings, mcrtrMaxRings, opts.Rings)
 	}
 	if opts.Segments < mcrtrMinSegments || opts.Segments > mcrtrMaxSegments {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: segments must be in [%d, %d], got %d", mcrtrMinSegments, mcrtrMaxSegments, opts.Segments)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: segments must be in [%d, %d], got %d", mcrtrMinSegments, mcrtrMaxSegments, opts.Segments)
 	}
 	if !mcrtrIsFinite(opts.NoiseAmp) || opts.NoiseAmp < 0 || opts.NoiseAmp > 1 {
-		return mcrtrNormalizedOpts{}, fmt.Errorf("meshcrater: noise must be in [0, 1], got %v", opts.NoiseAmp)
+		return mcrtrNormalizedOpts{}, fmt.Errorf("gen mesh crater: noise must be in [0, 1], got %v", opts.NoiseAmp)
 	}
 
 	pal := mcrtrPresetPalette(preset)
@@ -279,7 +279,7 @@ func mcrtrNormalizeOptions(opts MeshCraterOptions) (mcrtrNormalizedOpts, error) 
 		}
 		c, err := mcrtrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcrater: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh crater: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -455,7 +455,7 @@ func BuildMeshCrater(opts MeshCraterOptions) (*scenemodel.Built, MeshCraterRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("crater")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCraterReport{}, fmt.Errorf("meshcrater: build scene graph: %w", err)
+		return nil, MeshCraterReport{}, fmt.Errorf("gen mesh crater: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -527,7 +527,7 @@ func BuildMeshCrater(opts MeshCraterOptions) (*scenemodel.Built, MeshCraterRepor
 // WriteMeshCraterGLB generates a procedural crater terrain-feature mesh and writes it atomically to outPath.
 func WriteMeshCraterGLB(outPath string, opts MeshCraterOptions) (MeshCraterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCraterReport{}, errors.New("meshcrater: output path is required")
+		return MeshCraterReport{}, errors.New("gen mesh crater: output path is required")
 	}
 
 	built, rep, err := BuildMeshCrater(opts)
@@ -537,14 +537,14 @@ func WriteMeshCraterGLB(outPath string, opts MeshCraterOptions) (MeshCraterRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCraterReport{}, fmt.Errorf("meshcrater: export glb: %w", err)
+		return MeshCraterReport{}, fmt.Errorf("gen mesh crater: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCraterReport{}, fmt.Errorf("meshcrater: mkdir: %w", err)
+		return MeshCraterReport{}, fmt.Errorf("gen mesh crater: mkdir: %w", err)
 	}
 	if err := mcrtrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCraterReport{}, fmt.Errorf("meshcrater: write %s: %w", outPath, err)
+		return MeshCraterReport{}, fmt.Errorf("gen mesh crater: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -92,7 +92,7 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mshcDefaultPreset, "shopping cart `preset`: classic, nested, flatbed, survivor, basket, or full")
 	fs.Float64Var(&scale, "scale", mshcDefaultScale, "uniform world `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&items, "items", false, "populate cart or basket with grocery or scavenged items")
@@ -103,11 +103,11 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshoppingcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shoppingcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshoppingcart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shoppingcart needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -259,10 +259,10 @@ func mshcBuildPalette(preset, colorName string) mshcPalette {
 
 func mshcBuild(opts mshcOptions) (*scenemodel.Built, mshcReport, error) {
 	if !mshcIsFinite(opts.Scale) || opts.Scale < mshcMinScale || opts.Scale > mshcMaxScale {
-		return nil, mshcReport{}, fmt.Errorf("meshshoppingcart: scale must be in [%.1f, %.1f], got %v", mshcMinScale, mshcMaxScale, opts.Scale)
+		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: scale must be in [%.1f, %.1f], got %v", mshcMinScale, mshcMaxScale, opts.Scale)
 	}
 	if opts.Count < mshcMinCount || opts.Count > mshcMaxCount {
-		return nil, mshcReport{}, fmt.Errorf("meshshoppingcart: count must be in [%d, %d], got %d", mshcMinCount, mshcMaxCount, opts.Count)
+		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: count must be in [%d, %d], got %d", mshcMinCount, mshcMaxCount, opts.Count)
 	}
 
 	b := mshcNewBuckets()
@@ -289,7 +289,7 @@ func mshcBuild(opts mshcOptions) (*scenemodel.Built, mshcReport, error) {
 	case mshcPresetBasket:
 		mshcBuildBasketStack(b, rng, opts.Count, opts.Items)
 	default:
-		return nil, mshcReport{}, fmt.Errorf("meshshoppingcart: unknown preset %q", opts.Preset)
+		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: unknown preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale.
@@ -417,7 +417,7 @@ func mshcBuild(opts mshcOptions) (*scenemodel.Built, mshcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shoppingcart")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshcReport{}, fmt.Errorf("meshshoppingcart: build scene graph: %w", err)
+		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -485,7 +485,7 @@ func mshcBuild(opts mshcOptions) (*scenemodel.Built, mshcReport, error) {
 
 func mshcWriteGLB(outPath string, opts mshcOptions) (mshcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshcReport{}, errors.New("meshshoppingcart: output path is required")
+		return mshcReport{}, errors.New("gen mesh shoppingcart: output path is required")
 	}
 	built, rep, err := mshcBuild(opts)
 	if err != nil {
@@ -493,13 +493,13 @@ func mshcWriteGLB(outPath string, opts mshcOptions) (mshcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshcReport{}, fmt.Errorf("meshshoppingcart: export glb: %w", err)
+		return mshcReport{}, fmt.Errorf("gen mesh shoppingcart: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshcReport{}, fmt.Errorf("meshshoppingcart: mkdir: %w", err)
+		return mshcReport{}, fmt.Errorf("gen mesh shoppingcart: mkdir: %w", err)
 	}
 	if err := mshcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshcReport{}, fmt.Errorf("meshshoppingcart: write %s: %w", outPath, err)
+		return mshcReport{}, fmt.Errorf("gen mesh shoppingcart: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -26,7 +26,7 @@ func TestTexMetalCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex metal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmtlResult
@@ -63,7 +63,7 @@ func TestTexMetalCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetal heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex metal heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "pattern=riveted") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

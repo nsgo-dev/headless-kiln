@@ -1054,7 +1054,7 @@ kiln bake [flags] <scene.yaml>
 | `-format format` | `rgbm` | lightmap atlas format: rgbm or hdr |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-no-probes` |  | skip baking a LightProbeGrid for dynamic objects |
-| `-out file` |  | output \*.lightmaps.yaml sidecar file relative to the scene directory (defaults to scene lightmaps: or \<scene>.lightmaps.yaml) |
+| `-o file` |  | output \*.lightmaps.yaml sidecar file relative to the scene directory (defaults to scene lightmaps: or \<scene>.lightmaps.yaml) |
 | `-padding texels` | `2` | chart gutter padding in texels |
 | `-res texels` | `512` | lightmap atlas resolution in texels |
 | `-samples N` | `64` | path-tracing samples per texel N |
@@ -2239,8 +2239,8 @@ kiln haircard [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-atlas png` |  | hair-card atlas png (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
-| `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching texhaircard -tiles (0-16, -mode cards) |
+| `-atlas png` |  | hair-card atlas png (from kiln gen tex haircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
+| `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching kiln gen tex haircard -tiles (0-16, -mode cards) |
 | `-child-mode mode` | `interpolated` | child mode: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children) |
 | `-child-radius metres` |  | root scatter radius in metres for simple children or a single guide (0 scales with head size, -children) |
 | `-children N` |  | child strands N grown from the guides (0-1024; 0 puts one card on each guide, -guides) |
@@ -4469,7 +4469,7 @@ kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | --- | --- | --- |
 | `-chunks N` | `12` | Voronoi cells N of the partial fracture |
 | `-decal-size metres` | `auto` | decal width: auto (25% of the bounds' diagonal) or metres |
-| `-decal-styles styles` | `scorch,crack` | texdamage styles the decals cycle through: bullet, scorch, crack, slash, splatter |
+| `-decal-styles styles` | `scorch,crack` | kiln gen tex damage styles the decals cycle through: bullet, scorch, crack, slash, splatter |
 | `-decals N` | `8` | scorch and crack decals on the last stage N in \[0, 64\]; earlier stages carry a share |
 | `-dent metres` | `auto` | dent depth on the last stage: auto (1.2% of the bounds' diagonal) or metres (0 for none) |
 | `-dent-freq frequency` |  | spatial frequency of the dent noise (default 3 over the bounds' diagonal) |
@@ -9991,7 +9991,7 @@ kiln enginesound [flags]
 | `-loop-ms ms` | `2000` | length each loop aims at in ms, rounded to whole engine cycles |
 | `-max-rpm rpm` |  | highest step's rpm; 0 keeps the preset's |
 | `-name prefix` |  | file name prefix of the loops and manifest; empty uses the preset's name |
-| `-out dir` | `.` | output dir for the loops and \<name>.engine.yaml |
+| `-o dir` | `.` | output dir for the loops and \<name>.engine.yaml |
 | `-preset name` | `inline4` | engine name: inline4, v8, motorbike, electric, prop-plane |
 | `-rate Hz` | `44100` | sample rate in Hz |
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |

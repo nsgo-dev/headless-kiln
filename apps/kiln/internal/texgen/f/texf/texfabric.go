@@ -52,10 +52,10 @@ func tfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfabric takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex fabric takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texfabric requires -o <output.png>")
+			return clikit.Usagef("gen tex fabric requires -o <output.png>")
 		}
 
 		weave, err := mediatexfoam.ParseTexFabricWeave(weaveStr)

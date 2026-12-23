@@ -88,7 +88,7 @@ func mmcsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmcsPresetVintage, "microphone stand `preset`: vintage, boom, studio, broadcast, overhead, or boxing")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.BoolVar(&popFilter, "popfilter", false, "include gooseneck circular mesh pop filter")
@@ -99,11 +99,11 @@ func mmcsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmicstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh micstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmicstand needs -out <output.glb>")
+			return clikit.Usagef("gen mesh micstand needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1214,7 +1214,7 @@ func mmcsBuild(opts mmcsOptions) (*scenemodel.Built, mmcsReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mmcsReport{}, fmt.Errorf("meshmicstand: generated empty mesh")
+		return nil, mmcsReport{}, fmt.Errorf("gen mesh micstand: generated empty mesh")
 	}
 
 	offset := mmcsVec3{0, -minY * opts.Scale, 0}
@@ -1358,13 +1358,13 @@ func mmcsWriteGLB(outPath string, opts mmcsOptions) (mmcsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmcsReport{}, fmt.Errorf("meshmicstand: export glb: %w", err)
+		return mmcsReport{}, fmt.Errorf("gen mesh micstand: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmcsReport{}, fmt.Errorf("meshmicstand: mkdir: %w", err)
+		return mmcsReport{}, fmt.Errorf("gen mesh micstand: mkdir: %w", err)
 	}
 	if err := mmcsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmcsReport{}, fmt.Errorf("meshmicstand: write %s: %w", outPath, err)
+		return mmcsReport{}, fmt.Errorf("gen mesh micstand: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -73,7 +73,7 @@ func ParseTexChainmailPattern(raw string) (TexChainmailPattern, error) {
 	case TexChainmailEuropean, TexChainmailJapanese, TexChainmailScale, TexChainmailBrigandine, TexChainmailRingmesh:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texchainmail pattern %q (want %s)", raw, strings.Join(ListTexChainmailPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex chainmail pattern %q (want %s)", raw, strings.Join(ListTexChainmailPatterns(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexChainmailMode(raw string) (TexChainmailMode, error) {
 	case TexChainmailAlbedo, TexChainmailHeight, TexChainmailMetallic, TexChainmailRoughness, TexChainmailMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texchainmail mode %q (want %s)", raw, strings.Join(ListTexChainmailModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex chainmail mode %q (want %s)", raw, strings.Join(ListTexChainmailModes(), ", "))
 	}
 }
 

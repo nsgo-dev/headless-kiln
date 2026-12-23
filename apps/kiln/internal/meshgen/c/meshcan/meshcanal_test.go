@@ -37,7 +37,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVenetian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanal venetian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh canal venetian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnlResult
@@ -75,7 +75,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 		"-bridge=false",
 		"-o", outLock,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcanal lock exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh canal lock exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLock) || !strings.Contains(stdout.String(), "preset=lock") || !strings.Contains(stdout.String(), "bridge=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

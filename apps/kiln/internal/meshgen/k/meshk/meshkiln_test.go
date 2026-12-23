@@ -31,10 +31,10 @@ func TestMeshKilnAllPresets(t *testing.T) {
 				"-finish", "brick",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshkiln %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh kiln %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mklnResult
@@ -136,7 +136,7 @@ func TestMeshKilnFlagsAndFinishes(t *testing.T) {
 			"gen", "mesh", "kiln",
 			"-preset", "beehive",
 			"-finish", finish,
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", finish, code, stderr.String())
 		}
@@ -247,15 +247,15 @@ func TestMeshKilnCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "kiln"},
-		{"gen", "mesh", "kiln", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "kiln", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "kiln", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "kiln", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "kiln", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "kiln", "-pots", "-1", "-out", outPath},
-		{"gen", "mesh", "kiln", "-pots", "9", "-out", outPath},
-		{"gen", "mesh", "kiln", "-chimney", "0.4", "-out", outPath},
-		{"gen", "mesh", "kiln", "-chimney", "2.1", "-out", outPath},
+		{"gen", "mesh", "kiln", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kiln", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "kiln", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "kiln", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "kiln", "-pots", "-1", "-o", outPath},
+		{"gen", "mesh", "kiln", "-pots", "9", "-o", outPath},
+		{"gen", "mesh", "kiln", "-chimney", "0.4", "-o", outPath},
+		{"gen", "mesh", "kiln", "-chimney", "2.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

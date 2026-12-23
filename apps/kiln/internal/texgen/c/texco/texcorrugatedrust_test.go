@@ -95,7 +95,7 @@ func TestTexCorrugatedRustCLI5MapsAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "corrugatedrust",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "shanty",
 		"-size", "64",
 		"-repeat", "3",
@@ -158,7 +158,7 @@ func TestTexCorrugatedRustCLI5MapsAndJSON(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "corrugatedrust",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "barn",
 		"-size", "32",
 		"-repeat", "2",
@@ -318,16 +318,16 @@ func TestTexCorrugatedRustCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "corrugatedrust"}},
-		{"extra positional", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "extra"}},
-		{"unknown style", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-style", "marble"}},
-		{"size too small", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-size", "16"}},
-		{"size too large", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-size", "8192"}},
-		{"repeat zero", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-wear", "1.2"}},
-		{"invalid tint", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-tint", "not-hex"}},
-		{"short tint", []string{"gen", "tex", "corrugatedrust", "-out", tmp, "-tint", "#12345"}},
+		{"extra positional", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "extra"}},
+		{"unknown style", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-style", "marble"}},
+		{"size too small", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-size", "16"}},
+		{"size too large", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-size", "8192"}},
+		{"repeat zero", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-wear", "1.2"}},
+		{"invalid tint", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-tint", "not-hex"}},
+		{"short tint", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-tint", "#12345"}},
 	}
 
 	for _, tc := range cases {

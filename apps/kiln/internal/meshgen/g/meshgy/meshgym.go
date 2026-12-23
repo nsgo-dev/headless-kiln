@@ -60,11 +60,11 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgym takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gym takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgym needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gym needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

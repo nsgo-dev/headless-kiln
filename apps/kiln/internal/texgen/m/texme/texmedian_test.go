@@ -34,7 +34,7 @@ func TestTexMedianCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texmedian",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-radius", "1",
 		"-percentile", "0.5",
 		"-threshold", "0.2",
@@ -77,7 +77,7 @@ func TestTexMedianCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texmedian",
 		"-in", inPath,
-		"-out", textOut,
+		"-o", textOut,
 		"-radius", "2",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texmedian text exit %d, stderr=%s", code, stderr.String())
@@ -98,16 +98,16 @@ func TestTexMedianCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texmedian"},
 		{"texmedian", "-in", inPath},
-		{"texmedian", "-out", outPath},
-		{"texmedian", "-in", inPath, "-out", outPath, "extra"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-radius", "0"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-radius", "17"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-percentile", "-0.1"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-percentile", "1.1"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-threshold", "-0.1"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-threshold", "1.5"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-mix", "-0.1"},
-		{"texmedian", "-in", inPath, "-out", outPath, "-mix", "1.2"},
+		{"texmedian", "-o", outPath},
+		{"texmedian", "-in", inPath, "-o", outPath, "extra"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-radius", "0"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-radius", "17"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-percentile", "-0.1"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-percentile", "1.1"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-threshold", "-0.1"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-threshold", "1.5"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-mix", "-0.1"},
+		{"texmedian", "-in", inPath, "-o", outPath, "-mix", "1.2"},
 	}
 
 	for _, args := range cases {

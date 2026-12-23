@@ -83,7 +83,7 @@ func mswbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mswbDefaultPreset, "snowboard `preset`: freestyle, powder, alpine, rack, rail, or boots")
 	fs.Float64Var(&scale, "scale", mswbDefaultScale, "uniform `scale` multiplier in [0.1, 10.0]")
 	fs.BoolVar(&bindings, "bindings", mswbDefaultBindings, "include highback strap bindings (or plate bindings for alpine)")
@@ -95,11 +95,11 @@ func mswbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsnowboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh snowboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsnowboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh snowboard needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1309,7 +1309,7 @@ func mswbBuildScene(opts mswbOptions) (*scenemodel.Built, mswbReport, error) {
 	case "boots":
 		mswbBuildBoots(b, opts, rng)
 	default:
-		return nil, mswbReport{}, fmt.Errorf("meshsnowboard: unknown preset %q", opts.Preset)
+		return nil, mswbReport{}, fmt.Errorf("gen mesh snowboard: unknown preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -1385,7 +1385,7 @@ func mswbBuildScene(opts mswbOptions) (*scenemodel.Built, mswbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("snowboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mswbReport{}, fmt.Errorf("meshsnowboard: build scene graph: %w", err)
+		return nil, mswbReport{}, fmt.Errorf("gen mesh snowboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1453,7 +1453,7 @@ func mswbBuildScene(opts mswbOptions) (*scenemodel.Built, mswbReport, error) {
 
 func mswbWriteGLB(outPath string, opts mswbOptions) (mswbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mswbReport{}, errors.New("meshsnowboard: output path is required")
+		return mswbReport{}, errors.New("gen mesh snowboard: output path is required")
 	}
 	built, rep, err := mswbBuildScene(opts)
 	if err != nil {
@@ -1461,13 +1461,13 @@ func mswbWriteGLB(outPath string, opts mswbOptions) (mswbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mswbReport{}, fmt.Errorf("meshsnowboard: export glb: %w", err)
+		return mswbReport{}, fmt.Errorf("gen mesh snowboard: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mswbReport{}, fmt.Errorf("meshsnowboard: mkdir: %w", err)
+		return mswbReport{}, fmt.Errorf("gen mesh snowboard: mkdir: %w", err)
 	}
 	if err := mswbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mswbReport{}, fmt.Errorf("meshsnowboard: write %s: %w", outPath, err)
+		return mswbReport{}, fmt.Errorf("gen mesh snowboard: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

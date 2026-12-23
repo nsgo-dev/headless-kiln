@@ -63,11 +63,11 @@ func mcnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcanoe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh canoe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcanoe needs -o <output.glb>")
+			return clikit.Usagef("gen mesh canoe needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

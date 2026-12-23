@@ -210,9 +210,9 @@ func TestMeshSolarArrayCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "7",
 		"-json",
-		"-out", outOrbital,
+		"-o", outOrbital,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolararray orbital exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh solararray orbital exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mslraResult
@@ -251,9 +251,9 @@ func TestMeshSolarArrayCLIOperations(t *testing.T) {
 		"-depth", "0.9",
 		"-height", "1.0",
 		"-tilt", "40",
-		"-out", outCamp,
+		"-o", outCamp,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsolararray camp exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh solararray camp exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCamp) ||
 		!strings.Contains(stdout.String(), "style=camp") ||
@@ -268,17 +268,17 @@ func TestMeshSolarArrayCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "solararray"},
-		{"gen", "mesh", "solararray", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "solararray", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "solararray", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "solararray", "-width", "0.1", "-out", outPath},
-		{"gen", "mesh", "solararray", "-width", "50", "-out", outPath},
-		{"gen", "mesh", "solararray", "-depth", "0.1", "-out", outPath},
-		{"gen", "mesh", "solararray", "-depth", "30", "-out", outPath},
-		{"gen", "mesh", "solararray", "-height", "0.1", "-out", outPath},
-		{"gen", "mesh", "solararray", "-height", "20", "-out", outPath},
-		{"gen", "mesh", "solararray", "-tilt", "90", "-out", outPath},
-		{"gen", "mesh", "solararray", "-tilt", "-90", "-out", outPath},
+		{"gen", "mesh", "solararray", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "solararray", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "solararray", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "solararray", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "solararray", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "solararray", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "solararray", "-depth", "30", "-o", outPath},
+		{"gen", "mesh", "solararray", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "solararray", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "solararray", "-tilt", "90", "-o", outPath},
+		{"gen", "mesh", "solararray", "-tilt", "-90", "-o", outPath},
 	}
 
 	for _, args := range cases {

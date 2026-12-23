@@ -83,7 +83,7 @@ func morrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", morrDefaultPreset, "orrery `preset`: clockwork, armillary, holo, arcane, desk, or grand")
 	fs.Float64Var(&scale, "scale", morrDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&planets, "planets", morrDefaultPlanets, "number of orbiting `planets` (3..8)")
@@ -95,11 +95,11 @@ func morrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshorrery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh orrery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshorrery needs -out <output.glb>")
+			return clikit.Usagef("gen mesh orrery needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -182,13 +182,13 @@ type morrSlots struct {
 
 func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, morrReport{}, errors.New("meshorrery: scale must be finite and > 0")
+		return nil, morrReport{}, errors.New("gen mesh orrery: scale must be finite and > 0")
 	}
 	if opts.Planets < morrMinPlanets || opts.Planets > morrMaxPlanets {
-		return nil, morrReport{}, fmt.Errorf("meshorrery: planets must be in [%d, %d]", morrMinPlanets, morrMaxPlanets)
+		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: planets must be in [%d, %d]", morrMinPlanets, morrMaxPlanets)
 	}
 	if opts.Rings < morrMinRings || opts.Rings > morrMaxRings {
-		return nil, morrReport{}, fmt.Errorf("meshorrery: rings must be in [%d, %d]", morrMinRings, morrMaxRings)
+		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: rings must be in [%d, %d]", morrMinRings, morrMaxRings)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -208,7 +208,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 	case "grand":
 		morrBuildGrand(&s, opts, rng)
 	default:
-		return nil, morrReport{}, fmt.Errorf("meshorrery: unknown preset %q", opts.Preset)
+		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: unknown preset %q", opts.Preset)
 	}
 
 	builders := []*morrBuilder{&s.metal, &s.base, &s.core, &s.planets, &s.zodiac, &s.steel}
@@ -221,7 +221,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, morrReport{}, errors.New("meshorrery: generated empty geometry")
+		return nil, morrReport{}, errors.New("gen mesh orrery: generated empty geometry")
 	}
 
 	// Ground cleanly on y = 0 and apply uniform scale.
@@ -284,7 +284,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, morrReport{}, fmt.Errorf("meshorrery: attach node: %w", err)
+		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -319,7 +319,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 
 func morrWriteGLB(outPath string, opts morrOptions) (morrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return morrReport{}, errors.New("meshorrery: output path is required")
+		return morrReport{}, errors.New("gen mesh orrery: output path is required")
 	}
 
 	built, rep, err := morrBuild(opts)
@@ -329,14 +329,14 @@ func morrWriteGLB(outPath string, opts morrOptions) (morrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return morrReport{}, fmt.Errorf("meshorrery: export glb: %w", err)
+		return morrReport{}, fmt.Errorf("gen mesh orrery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return morrReport{}, fmt.Errorf("meshorrery: mkdir: %w", err)
+		return morrReport{}, fmt.Errorf("gen mesh orrery: mkdir: %w", err)
 	}
 	if err := morrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return morrReport{}, fmt.Errorf("meshorrery: write %s: %w", outPath, err)
+		return morrReport{}, fmt.Errorf("gen mesh orrery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

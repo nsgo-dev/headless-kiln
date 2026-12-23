@@ -200,14 +200,14 @@ func mpltNormalizeOptions(opts MeshPooltableOptions) (mpltNormalizedOpts, error)
 	switch preset {
 	case "classic", "snooker", "barbox", "modern", "carom":
 	default:
-		return mpltNormalizedOpts{}, fmt.Errorf("meshpooltable: unsupported preset %q (want classic, snooker, barbox, modern, or carom)", opts.Preset)
+		return mpltNormalizedOpts{}, fmt.Errorf("gen mesh pooltable: unsupported preset %q (want classic, snooker, barbox, modern, or carom)", opts.Preset)
 	}
 
 	spec := mpltPresetDefaults(preset)
 
 	length := opts.Length
 	if !mpltIsFinite(length) || length < 0 {
-		return mpltNormalizedOpts{}, fmt.Errorf("meshpooltable: length must be finite and >= 0, got %v", opts.Length)
+		return mpltNormalizedOpts{}, fmt.Errorf("gen mesh pooltable: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.length
@@ -215,7 +215,7 @@ func mpltNormalizeOptions(opts MeshPooltableOptions) (mpltNormalizedOpts, error)
 
 	width := opts.Width
 	if !mpltIsFinite(width) || width < 0 {
-		return mpltNormalizedOpts{}, fmt.Errorf("meshpooltable: width must be finite and >= 0, got %v", opts.Width)
+		return mpltNormalizedOpts{}, fmt.Errorf("gen mesh pooltable: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -223,14 +223,14 @@ func mpltNormalizeOptions(opts MeshPooltableOptions) (mpltNormalizedOpts, error)
 
 	height := opts.Height
 	if !mpltIsFinite(height) || height < 0 {
-		return mpltNormalizedOpts{}, fmt.Errorf("meshpooltable: height must be finite and >= 0, got %v", opts.Height)
+		return mpltNormalizedOpts{}, fmt.Errorf("gen mesh pooltable: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
 	}
 
 	if opts.Segments < mpltMinSegments || opts.Segments > mpltMaxSegments {
-		return mpltNormalizedOpts{}, fmt.Errorf("meshpooltable: segments must be in [%d, %d], got %d", mpltMinSegments, mpltMaxSegments, opts.Segments)
+		return mpltNormalizedOpts{}, fmt.Errorf("gen mesh pooltable: segments must be in [%d, %d], got %d", mpltMinSegments, mpltMaxSegments, opts.Segments)
 	}
 
 	resolveColor := func(raw, def, label string) ([3]float64, error) {
@@ -240,7 +240,7 @@ func mpltNormalizeOptions(opts MeshPooltableOptions) (mpltNormalizedOpts, error)
 		}
 		c, err := mpltParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshpooltable: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh pooltable: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -390,7 +390,7 @@ func BuildMeshPooltable(opts MeshPooltableOptions) (*scenemodel.Built, MeshPoolt
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pooltable")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPooltableReport{}, fmt.Errorf("meshpooltable: build scene graph: %w", err)
+		return nil, MeshPooltableReport{}, fmt.Errorf("gen mesh pooltable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -460,7 +460,7 @@ func BuildMeshPooltable(opts MeshPooltableOptions) (*scenemodel.Built, MeshPoolt
 // WriteMeshPooltableGLB generates a procedural billiard table prop and writes it atomically to outPath.
 func WriteMeshPooltableGLB(outPath string, opts MeshPooltableOptions) (MeshPooltableReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPooltableReport{}, errors.New("meshpooltable: output path is required")
+		return MeshPooltableReport{}, errors.New("gen mesh pooltable: output path is required")
 	}
 
 	built, rep, err := BuildMeshPooltable(opts)
@@ -470,14 +470,14 @@ func WriteMeshPooltableGLB(outPath string, opts MeshPooltableOptions) (MeshPoolt
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPooltableReport{}, fmt.Errorf("meshpooltable: export glb: %w", err)
+		return MeshPooltableReport{}, fmt.Errorf("gen mesh pooltable: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPooltableReport{}, fmt.Errorf("meshpooltable: mkdir: %w", err)
+		return MeshPooltableReport{}, fmt.Errorf("gen mesh pooltable: mkdir: %w", err)
 	}
 	if err := mpltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPooltableReport{}, fmt.Errorf("meshpooltable: write %s: %w", outPath, err)
+		return MeshPooltableReport{}, fmt.Errorf("gen mesh pooltable: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

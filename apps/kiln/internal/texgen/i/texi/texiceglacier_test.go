@@ -25,7 +25,7 @@ func TestTexIceGlacierCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "iceglacier",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -218,7 +218,7 @@ func TestTexIceGlacierTintWearAndOutputModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "iceglacier",
-		"-out", prefix,
+		"-o", prefix,
 		"-style", "glacier",
 		"-size", "48",
 		"-repeat", "3",
@@ -270,16 +270,16 @@ func TestTexIceGlacierCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "iceglacier", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "iceglacier", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "iceglacier", "-out", out, "-style", "slush", "-json"}},
-		{"bad-tint-short", []string{"gen", "tex", "iceglacier", "-out", out, "-tint", "#fff", "-json"}},
-		{"bad-tint-hex", []string{"gen", "tex", "iceglacier", "-out", out, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "iceglacier", "-out", out, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "iceglacier", "-out", out, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "iceglacier", "-out", out, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "iceglacier", "-out", out, "-repeat", "128", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "iceglacier", "-out", out, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "iceglacier", "-out", out, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "iceglacier", "-o", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "iceglacier", "-o", out, "-style", "slush", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "iceglacier", "-o", out, "-tint", "#fff", "-json"}},
+		{"bad-tint-hex", []string{"gen", "tex", "iceglacier", "-o", out, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "iceglacier", "-o", out, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "iceglacier", "-o", out, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "iceglacier", "-o", out, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "iceglacier", "-o", out, "-repeat", "128", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "iceglacier", "-o", out, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "iceglacier", "-o", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

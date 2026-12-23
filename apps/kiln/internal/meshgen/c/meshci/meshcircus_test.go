@@ -34,7 +34,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBigTop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcircus bigtop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh circus bigtop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrcResult
@@ -72,7 +72,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 		"-guy-ropes=false",
 		"-o", outRoyal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcircus royal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh circus royal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRoyal) || !strings.Contains(stdout.String(), "preset=royal") || !strings.Contains(stdout.String(), "guyRopes=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

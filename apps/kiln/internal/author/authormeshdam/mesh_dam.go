@@ -137,29 +137,29 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	switch preset {
 	case "arch", "gravity", "weir", "timber", "scifi":
 	default:
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: unsupported preset %q (want arch, gravity, weir, timber, or scifi)", opts.Preset)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: unsupported preset %q (want arch, gravity, weir, timber, or scifi)", opts.Preset)
 	}
 
 	if !mdamIsFinite(opts.Width) || opts.Width <= 0 {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: width must be finite and > 0, got %v", opts.Width)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mdamIsFinite(opts.Height) || opts.Height <= 0 {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: height must be finite and > 0, got %v", opts.Height)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mdamIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if !mdamIsFinite(opts.Curvature) || opts.Curvature < 0 || opts.Curvature > 1 {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: curvature must be in [0, 1], got %v", opts.Curvature)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: curvature must be in [0, 1], got %v", opts.Curvature)
 	}
 	if opts.Spillways < mdamMinSpillways || opts.Spillways > mdamMaxSpillways {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: spillways must be in [%d, %d], got %d", mdamMinSpillways, mdamMaxSpillways, opts.Spillways)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: spillways must be in [%d, %d], got %d", mdamMinSpillways, mdamMaxSpillways, opts.Spillways)
 	}
 	if !mdamIsFinite(opts.WaterLevel) || opts.WaterLevel < mdamMinWaterLevel || opts.WaterLevel > mdamMaxWaterLevel {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: water-level must be in [%.2f, %.2f], got %v", mdamMinWaterLevel, mdamMaxWaterLevel, opts.WaterLevel)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: water-level must be in [%.2f, %.2f], got %v", mdamMinWaterLevel, mdamMaxWaterLevel, opts.WaterLevel)
 	}
 	if opts.Segments < mdamMinSegments || opts.Segments > mdamMaxSegments {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: segments must be in [%d, %d], got %d", mdamMinSegments, mdamMaxSegments, opts.Segments)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: segments must be in [%d, %d], got %d", mdamMinSegments, mdamMaxSegments, opts.Segments)
 	}
 
 	defConcrete, defSteel, defWater, defFoam := mdamDefaultPalette(preset)
@@ -170,7 +170,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	concreteRGB, err := mdamParseHexRGBLinear(rawConcrete)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: concrete-color: %w", err)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: concrete-color: %w", err)
 	}
 
 	rawSteel := strings.TrimSpace(opts.SteelColor)
@@ -179,7 +179,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	steelRGB, err := mdamParseHexRGBLinear(rawSteel)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: steel-color: %w", err)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: steel-color: %w", err)
 	}
 
 	rawWater := strings.TrimSpace(opts.WaterColor)
@@ -188,7 +188,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	waterRGB, err := mdamParseHexRGBLinear(rawWater)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: water-color: %w", err)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: water-color: %w", err)
 	}
 
 	rawFoam := strings.TrimSpace(opts.FoamColor)
@@ -197,7 +197,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	foamRGB, err := mdamParseHexRGBLinear(rawFoam)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("meshdam: foam-color: %w", err)
+		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: foam-color: %w", err)
 	}
 
 	return mdamNormalizedOpts{
@@ -275,7 +275,7 @@ func BuildDam(opts MeshDamOptions) (*scenemodel.Built, MeshDamReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dam")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDamReport{}, fmt.Errorf("meshdam: build scene graph: %w", err)
+		return nil, MeshDamReport{}, fmt.Errorf("gen mesh dam: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -350,7 +350,7 @@ func BuildDam(opts MeshDamOptions) (*scenemodel.Built, MeshDamReport, error) {
 // WriteDamGLB generates a procedural dam megastructure and writes it atomically to outPath.
 func WriteDamGLB(outPath string, opts MeshDamOptions) (MeshDamReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDamReport{}, errors.New("meshdam: output path is required")
+		return MeshDamReport{}, errors.New("gen mesh dam: output path is required")
 	}
 
 	built, rep, err := BuildDam(opts)
@@ -360,14 +360,14 @@ func WriteDamGLB(outPath string, opts MeshDamOptions) (MeshDamReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDamReport{}, fmt.Errorf("meshdam: export glb: %w", err)
+		return MeshDamReport{}, fmt.Errorf("gen mesh dam: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDamReport{}, fmt.Errorf("meshdam: mkdir: %w", err)
+		return MeshDamReport{}, fmt.Errorf("gen mesh dam: mkdir: %w", err)
 	}
 	if err := mdamWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDamReport{}, fmt.Errorf("meshdam: write %s: %w", outPath, err)
+		return MeshDamReport{}, fmt.Errorf("gen mesh dam: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

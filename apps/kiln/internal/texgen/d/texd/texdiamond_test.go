@@ -25,7 +25,7 @@ func TestTexDiamondPresetsAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "diamond",
-				"-out", outPrefix,
+				"-o", outPrefix,
 				"-preset", preset,
 				"-size", "64",
 				"-cells", "4",
@@ -119,7 +119,7 @@ func TestTexDiamondDeterminismAndSeed(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "diamond",
-			"-out", out,
+			"-o", out,
 			"-preset", "rusted",
 			"-size", "48",
 			"-cells", "3",
@@ -227,7 +227,7 @@ func TestTexDiamondDirectoryOutputAndTextMode(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "diamond",
-		"-out", dir,
+		"-o", dir,
 		"-preset", "fivebar",
 		"-size", "32",
 		"-cells", "2",
@@ -254,16 +254,16 @@ func TestTexDiamondValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "diamond", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "diamond", "-out", out, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "diamond", "-out", out, "-preset", "wood", "-json"}},
-		{"small-size", []string{"gen", "tex", "diamond", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "diamond", "-out", out, "-size", "8192", "-json"}},
-		{"zero-cells", []string{"gen", "tex", "diamond", "-out", out, "-cells", "0", "-json"}},
-		{"large-cells", []string{"gen", "tex", "diamond", "-out", out, "-cells", "100", "-json"}},
-		{"neg-wear", []string{"gen", "tex", "diamond", "-out", out, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"gen", "tex", "diamond", "-out", out, "-wear", "1.5", "-json"}},
-		{"neg-relief", []string{"gen", "tex", "diamond", "-out", out, "-relief", "-0.1", "-json"}},
-		{"high-relief", []string{"gen", "tex", "diamond", "-out", out, "-relief", "2.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "diamond", "-o", out, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "diamond", "-o", out, "-preset", "wood", "-json"}},
+		{"small-size", []string{"gen", "tex", "diamond", "-o", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "diamond", "-o", out, "-size", "8192", "-json"}},
+		{"zero-cells", []string{"gen", "tex", "diamond", "-o", out, "-cells", "0", "-json"}},
+		{"large-cells", []string{"gen", "tex", "diamond", "-o", out, "-cells", "100", "-json"}},
+		{"neg-wear", []string{"gen", "tex", "diamond", "-o", out, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "diamond", "-o", out, "-wear", "1.5", "-json"}},
+		{"neg-relief", []string{"gen", "tex", "diamond", "-o", out, "-relief", "-0.1", "-json"}},
+		{"high-relief", []string{"gen", "tex", "diamond", "-o", out, "-relief", "2.5", "-json"}},
 	}
 
 	for _, tc := range cases {

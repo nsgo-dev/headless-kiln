@@ -36,7 +36,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRooftop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatertower rooftop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh watertower rooftop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwtrResult
@@ -74,7 +74,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 		"-ladder=false",
 		"-o", outSpheroid,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwatertower spheroid exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh watertower spheroid exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpheroid) ||
 		!strings.Contains(stdout.String(), "preset=spheroid") ||

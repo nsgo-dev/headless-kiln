@@ -94,11 +94,11 @@ func mrggDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshraingauge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh raingauge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshraingauge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh raingauge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -319,7 +319,7 @@ func mrggBuild(opts mrggOptions) (*scenemodel.Built, mrggReport, error) {
 	case mrggStyleFarm:
 		mrggBuildFarm(&bufs, opts, rng)
 	default:
-		return nil, mrggReport{}, fmt.Errorf("meshraingauge: unknown style %q", style)
+		return nil, mrggReport{}, fmt.Errorf("gen mesh raingauge: unknown style %q", style)
 	}
 
 	allBufs := []*mrggSubmesh{
@@ -387,7 +387,7 @@ func mrggBuild(opts mrggOptions) (*scenemodel.Built, mrggReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("raingauge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrggReport{}, fmt.Errorf("meshraingauge: build scene graph: %w", err)
+		return nil, mrggReport{}, fmt.Errorf("gen mesh raingauge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -460,13 +460,13 @@ func mrggWriteGLB(outPath string, opts mrggOptions) (mrggReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrggReport{}, fmt.Errorf("meshraingauge: export glb: %w", err)
+		return mrggReport{}, fmt.Errorf("gen mesh raingauge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrggReport{}, fmt.Errorf("meshraingauge: mkdir: %w", err)
+		return mrggReport{}, fmt.Errorf("gen mesh raingauge: mkdir: %w", err)
 	}
 	if err := mrggWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrggReport{}, fmt.Errorf("meshraingauge: write %s: %w", outPath, err)
+		return mrggReport{}, fmt.Errorf("gen mesh raingauge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

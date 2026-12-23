@@ -126,11 +126,11 @@ func msgnShieldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshieldgen takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shieldgen takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshieldgen needs -o <output.glb>")
+			return clikit.Usagef("gen mesh shieldgen needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1089,15 +1089,15 @@ func msgnBuild(opts msgnOptions) (*scenemodel.Built, msgnReport, error) {
 
 	armorLin, err := msgnParseHexLinear(opts.ArmorColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("meshshieldgen: -armor-color: %w", err)
+		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -armor-color: %w", err)
 	}
 	coilLin, err := msgnParseHexLinear(opts.CoilColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("meshshieldgen: -coil-color: %w", err)
+		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -coil-color: %w", err)
 	}
 	coreLin, err := msgnParseHexLinear(opts.CoreColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("meshshieldgen: -core-color: %w", err)
+		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -core-color: %w", err)
 	}
 
 	var slots [msgnSlotCount]*msgnSubmesh
@@ -1116,7 +1116,7 @@ func msgnBuild(opts msgnOptions) (*scenemodel.Built, msgnReport, error) {
 	case "relay":
 		msgnBuildRelay(&slots, opts.Coils, opts.Fins, rng)
 	default:
-		return nil, msgnReport{}, fmt.Errorf("meshshieldgen: unsupported style %q", style)
+		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: unsupported style %q", style)
 	}
 
 	// Measure raw bounds and rescale cleanly to requested (Width, Depth, Height), grounded at y = 0.
@@ -1210,7 +1210,7 @@ func msgnBuild(opts msgnOptions) (*scenemodel.Built, msgnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shieldgen_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, msgnReport{}, fmt.Errorf("meshshieldgen: build scene graph: %w", err)
+		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1280,7 +1280,7 @@ func msgnBuild(opts msgnOptions) (*scenemodel.Built, msgnReport, error) {
 
 func msgnWriteGLB(outPath string, opts msgnOptions) (msgnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msgnReport{}, errors.New("meshshieldgen: output path is required")
+		return msgnReport{}, errors.New("gen mesh shieldgen: output path is required")
 	}
 	built, rep, err := msgnBuild(opts)
 	if err != nil {
@@ -1288,13 +1288,13 @@ func msgnWriteGLB(outPath string, opts msgnOptions) (msgnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msgnReport{}, fmt.Errorf("meshshieldgen: export glb: %w", err)
+		return msgnReport{}, fmt.Errorf("gen mesh shieldgen: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msgnReport{}, fmt.Errorf("meshshieldgen: mkdir: %w", err)
+		return msgnReport{}, fmt.Errorf("gen mesh shieldgen: mkdir: %w", err)
 	}
 	if err := msgnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msgnReport{}, fmt.Errorf("meshshieldgen: write %s: %w", outPath, err)
+		return msgnReport{}, fmt.Errorf("gen mesh shieldgen: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

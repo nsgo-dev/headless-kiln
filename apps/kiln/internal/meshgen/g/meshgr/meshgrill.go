@@ -90,7 +90,7 @@ func mgrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "grill `preset`: kettle, gas, smoker, park, hibachi, or brick")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&openLid, "open", defaults.Open, "open the grill lid or swing the grate to reveal coals")
@@ -102,11 +102,11 @@ func mgrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grill takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrill needs -out <output.glb>")
+			return clikit.Usagef("gen mesh grill needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -280,7 +280,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 	case mgrlPresetBrick:
 		mgrlBuildBrick(rig, rng, opts)
 	default:
-		return nil, mgrlReport{}, fmt.Errorf("meshgrill: unknown preset %q", opts.Preset)
+		return nil, mgrlReport{}, fmt.Errorf("gen mesh grill: unknown preset %q", opts.Preset)
 	}
 
 	slots := []struct {
@@ -351,7 +351,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, mgrlReport{}, errors.New("meshgrill: generated empty mesh")
+		return nil, mgrlReport{}, errors.New("gen mesh grill: generated empty mesh")
 	}
 
 	shiftY := -minY
@@ -421,7 +421,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mgrlReport{}, fmt.Errorf("meshgrill: attach node: %w", err)
+		return nil, mgrlReport{}, fmt.Errorf("gen mesh grill: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -455,7 +455,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 
 func mgrlWriteGLB(outPath string, opts mgrlOptions) (mgrlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrlReport{}, errors.New("meshgrill: output path is required")
+		return mgrlReport{}, errors.New("gen mesh grill: output path is required")
 	}
 
 	built, rep, err := mgrlBuild(opts)
@@ -465,14 +465,14 @@ func mgrlWriteGLB(outPath string, opts mgrlOptions) (mgrlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrlReport{}, fmt.Errorf("meshgrill: export glb: %w", err)
+		return mgrlReport{}, fmt.Errorf("gen mesh grill: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrlReport{}, fmt.Errorf("meshgrill: mkdir: %w", err)
+		return mgrlReport{}, fmt.Errorf("gen mesh grill: mkdir: %w", err)
 	}
 	if err := mgrlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrlReport{}, fmt.Errorf("meshgrill: write %s: %w", outPath, err)
+		return mgrlReport{}, fmt.Errorf("gen mesh grill: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

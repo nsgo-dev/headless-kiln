@@ -22,7 +22,7 @@ func TestTexFoamMatAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "foammat",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -98,7 +98,7 @@ func TestTexFoamMatTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "foammat",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "dojo",
 		"-size", "64",
 		"-repeat", "3",
@@ -122,7 +122,7 @@ func TestTexFoamMatDeterminismAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "foammat",
-			"-out", dir,
+			"-o", dir,
 			"-style", "puzzle",
 			"-size", "64",
 			"-repeat", "3",
@@ -236,15 +236,15 @@ func TestTexFoamMatCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "foammat", "-json"}},
-		{"extra-arg", []string{"gen", "tex", "foammat", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "foammat", "-out", outDir, "-style", "carpet", "-json"}},
-		{"small-size", []string{"gen", "tex", "foammat", "-out", outDir, "-size", "16", "-json"}},
-		{"large-size", []string{"gen", "tex", "foammat", "-out", outDir, "-size", "8192", "-json"}},
-		{"zero-repeat", []string{"gen", "tex", "foammat", "-out", outDir, "-repeat", "0", "-json"}},
-		{"high-repeat", []string{"gen", "tex", "foammat", "-out", outDir, "-repeat", "32", "-json"}},
-		{"neg-wear", []string{"gen", "tex", "foammat", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"gen", "tex", "foammat", "-out", outDir, "-wear", "1.2", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "foammat", "-out", outDir, "-tint", "not-hex", "-json"}},
+		{"extra-arg", []string{"gen", "tex", "foammat", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "foammat", "-o", outDir, "-style", "carpet", "-json"}},
+		{"small-size", []string{"gen", "tex", "foammat", "-o", outDir, "-size", "16", "-json"}},
+		{"large-size", []string{"gen", "tex", "foammat", "-o", outDir, "-size", "8192", "-json"}},
+		{"zero-repeat", []string{"gen", "tex", "foammat", "-o", outDir, "-repeat", "0", "-json"}},
+		{"high-repeat", []string{"gen", "tex", "foammat", "-o", outDir, "-repeat", "32", "-json"}},
+		{"neg-wear", []string{"gen", "tex", "foammat", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "foammat", "-o", outDir, "-wear", "1.2", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "foammat", "-o", outDir, "-tint", "not-hex", "-json"}},
 	}
 
 	for _, tc := range cases {

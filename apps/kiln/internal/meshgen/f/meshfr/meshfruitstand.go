@@ -102,11 +102,11 @@ func mfrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfruitstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fruitstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfruitstand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh fruitstand needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1499,18 +1499,18 @@ func mfrsBuild(opts mfrsOptions) (*scenemodel.Built, mfrsReport, error) {
 		style = mfrsDefaultStyle
 	}
 	if !mfrsValidStyle(style) {
-		return nil, mfrsReport{}, fmt.Errorf("meshfruitstand: unsupported style %q", opts.Style)
+		return nil, mfrsReport{}, fmt.Errorf("gen mesh fruitstand: unsupported style %q", opts.Style)
 	}
 	opts.Style = style
 
 	if err := mfrsValidateDim("width", opts.Width, mfrsMinWidth, mfrsMaxWidth); err != nil {
-		return nil, mfrsReport{}, fmt.Errorf("meshfruitstand: %w", err)
+		return nil, mfrsReport{}, fmt.Errorf("gen mesh fruitstand: %w", err)
 	}
 	if err := mfrsValidateDim("depth", opts.Depth, mfrsMinDepth, mfrsMaxDepth); err != nil {
-		return nil, mfrsReport{}, fmt.Errorf("meshfruitstand: %w", err)
+		return nil, mfrsReport{}, fmt.Errorf("gen mesh fruitstand: %w", err)
 	}
 	if err := mfrsValidateDim("height", opts.Height, mfrsMinHeight, mfrsMaxHeight); err != nil {
-		return nil, mfrsReport{}, fmt.Errorf("meshfruitstand: %w", err)
+		return nil, mfrsReport{}, fmt.Errorf("gen mesh fruitstand: %w", err)
 	}
 
 	w, d, h := mfrsResolveDims(opts)
@@ -1606,7 +1606,7 @@ func mfrsBuild(opts mfrsOptions) (*scenemodel.Built, mfrsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fruitstand")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfrsReport{}, fmt.Errorf("meshfruitstand: build scene graph: %w", err)
+		return nil, mfrsReport{}, fmt.Errorf("gen mesh fruitstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1693,7 +1693,7 @@ func mfrsCleanVec3(v [3]float64) [3]float64 {
 
 func mfrsWriteGLB(outPath string, opts mfrsOptions) (mfrsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfrsReport{}, errors.New("meshfruitstand: output path is required")
+		return mfrsReport{}, errors.New("gen mesh fruitstand: output path is required")
 	}
 
 	built, rep, err := mfrsBuild(opts)
@@ -1703,14 +1703,14 @@ func mfrsWriteGLB(outPath string, opts mfrsOptions) (mfrsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfrsReport{}, fmt.Errorf("meshfruitstand: export glb: %w", err)
+		return mfrsReport{}, fmt.Errorf("gen mesh fruitstand: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfrsReport{}, fmt.Errorf("meshfruitstand: mkdir: %w", err)
+		return mfrsReport{}, fmt.Errorf("gen mesh fruitstand: mkdir: %w", err)
 	}
 	if err := mfrsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfrsReport{}, fmt.Errorf("meshfruitstand: write %s: %w", outPath, err)
+		return mfrsReport{}, fmt.Errorf("gen mesh fruitstand: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

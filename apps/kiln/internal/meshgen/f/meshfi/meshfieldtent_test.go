@@ -153,7 +153,7 @@ func TestMeshFieldTentDeterminism(t *testing.T) {
 			"-open=true",
 			"-material", "white",
 			"-seed", "123",
-			"-out", out,
+			"-o", out,
 		}
 	}
 
@@ -195,9 +195,9 @@ func TestMeshFieldTentCLIOperations(t *testing.T) {
 		"-material", "olive",
 		"-seed", "9",
 		"-json",
-		"-out", outMil,
+		"-o", outMil,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfieldtent military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fieldtent military exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfldtResult
@@ -233,9 +233,9 @@ func TestMeshFieldTentCLIOperations(t *testing.T) {
 		"-style", "pavilion",
 		"-open=false",
 		"-material", "royal",
-		"-out", outPav,
+		"-o", outPav,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfieldtent pavilion exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fieldtent pavilion exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPav) ||
 		!strings.Contains(stdout.String(), "style=pavilion") ||
@@ -250,10 +250,10 @@ func TestMeshFieldTentCLIOperations(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "fieldtent", "-style", "military"}},
-		{"bad style", []string{"gen", "mesh", "fieldtent", "-style", "bunker", "-out", filepath.Join(dir, "bad.glb")}},
-		{"bad material", []string{"gen", "mesh", "fieldtent", "-material", "neon", "-out", filepath.Join(dir, "bad.glb")}},
-		{"bad width", []string{"gen", "mesh", "fieldtent", "-width", "0.2", "-out", filepath.Join(dir, "bad.glb")}},
-		{"positional arg", []string{"gen", "mesh", "fieldtent", "extra", "-out", filepath.Join(dir, "bad.glb")}},
+		{"bad style", []string{"gen", "mesh", "fieldtent", "-style", "bunker", "-o", filepath.Join(dir, "bad.glb")}},
+		{"bad material", []string{"gen", "mesh", "fieldtent", "-material", "neon", "-o", filepath.Join(dir, "bad.glb")}},
+		{"bad width", []string{"gen", "mesh", "fieldtent", "-width", "0.2", "-o", filepath.Join(dir, "bad.glb")}},
+		{"positional arg", []string{"gen", "mesh", "fieldtent", "extra", "-o", filepath.Join(dir, "bad.glb")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stdout.Reset()

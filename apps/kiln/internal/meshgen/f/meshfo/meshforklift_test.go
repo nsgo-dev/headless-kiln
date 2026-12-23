@@ -34,7 +34,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWarehouse,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforklift warehouse exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh forklift warehouse exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrkResult
@@ -71,7 +71,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 		"-preset", "container",
 		"-o", outContainer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforklift container exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh forklift container exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outContainer) || !strings.Contains(stdout.String(), "preset=container") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

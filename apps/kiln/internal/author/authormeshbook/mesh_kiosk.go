@@ -208,19 +208,19 @@ func mkskCleanZero(v float64) float64 {
 func mkskParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshkiosk: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh kiosk: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkiosk: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh kiosk: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkiosk: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh kiosk: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkiosk: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh kiosk: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -242,17 +242,17 @@ func mkskResolveOptions(opts MeshKioskOptions) (mkskResolvedOpts, error) {
 	}
 	def, ok := mkskDefaultsForStyle(style)
 	if !ok {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: unknown style %q (want yatai, newsstand, ticket, foodcart, or cyberpunk)", opts.Style)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: unknown style %q (want yatai, newsstand, ticket, foodcart, or cyberpunk)", opts.Style)
 	}
 
 	if !mkskIsFinite(opts.Width) || opts.Width < 0 {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: width must be finite and >= 0, got %v", opts.Width)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mkskIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: depth must be finite and >= 0, got %v", opts.Depth)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mkskIsFinite(opts.Height) || opts.Height < 0 {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: height must be finite and >= 0, got %v", opts.Height)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	w := opts.Width
@@ -260,7 +260,7 @@ func mkskResolveOptions(opts MeshKioskOptions) (mkskResolvedOpts, error) {
 		w = def.width
 	}
 	if w < mkskMinWidth || w > mkskMaxWidth {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: width must be in [%.2f, %.2f], got %v", mkskMinWidth, mkskMaxWidth, w)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: width must be in [%.2f, %.2f], got %v", mkskMinWidth, mkskMaxWidth, w)
 	}
 
 	d := opts.Depth
@@ -268,7 +268,7 @@ func mkskResolveOptions(opts MeshKioskOptions) (mkskResolvedOpts, error) {
 		d = def.depth
 	}
 	if d < mkskMinDepth || d > mkskMaxDepth {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: depth must be in [%.2f, %.2f], got %v", mkskMinDepth, mkskMaxDepth, d)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: depth must be in [%.2f, %.2f], got %v", mkskMinDepth, mkskMaxDepth, d)
 	}
 
 	h := opts.Height
@@ -276,7 +276,7 @@ func mkskResolveOptions(opts MeshKioskOptions) (mkskResolvedOpts, error) {
 		h = def.height
 	}
 	if h < mkskMinHeight || h > mkskMaxHeight {
-		return mkskResolvedOpts{}, fmt.Errorf("meshkiosk: height must be in [%.2f, %.2f], got %v", mkskMinHeight, mkskMaxHeight, h)
+		return mkskResolvedOpts{}, fmt.Errorf("gen mesh kiosk: height must be in [%.2f, %.2f], got %v", mkskMinHeight, mkskMaxHeight, h)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -1712,7 +1712,7 @@ func BuildMeshKiosk(opts MeshKioskOptions) (*scenemodel.Built, MeshKioskReport, 
 func WriteMeshKioskGLB(outPath string, opts MeshKioskOptions) (MeshKioskReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshKioskReport{}, fmt.Errorf("meshkiosk: output path is required")
+		return MeshKioskReport{}, fmt.Errorf("gen mesh kiosk: output path is required")
 	}
 	built, report, err := BuildMeshKiosk(opts)
 	if err != nil {
@@ -1720,7 +1720,7 @@ func WriteMeshKioskGLB(outPath string, opts MeshKioskOptions) (MeshKioskReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshKioskReport{}, fmt.Errorf("meshkiosk: export glb: %w", err)
+		return MeshKioskReport{}, fmt.Errorf("gen mesh kiosk: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshKioskReport{}, err

@@ -106,7 +106,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for polished granite PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for polished granite PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tgrnpDefaultStyle, "polished granite `style` ("+strings.Join(tgrnpValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tgrnpDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tgrnpMinSize, tgrnpMaxSize))
 	fs.IntVar(&repeat, "repeat", tgrnpDefaultRepeat, fmt.Sprintf("crystal pattern tile `repeat` frequency (%d..%d)", tgrnpMinRepeat, tgrnpMaxRepeat))
@@ -117,11 +117,11 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgranitepolish takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex granitepolish takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texgranitepolish requires -out <directory>")
+			return clikit.Usagef("gen tex granitepolish requires -o <directory>")
 		}
 
 		parsedStyle, err := tgrnpParseStyle(style)

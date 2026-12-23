@@ -37,10 +37,10 @@ func TestMeshDeskOfficeAllStylesAndMeshValidity(t *testing.T) {
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdeskoffice %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh deskoffice %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdskoResult
@@ -250,31 +250,31 @@ func TestMeshDeskOfficeCLIValidationErrors(t *testing.T) {
 		{
 			name: "missing out",
 			args: []string{"gen", "mesh", "deskoffice", "-style", "executive"},
-			want: "-out",
+			want: "-o",
 		},
 		{
 			name: "bad style",
-			args: []string{"gen", "mesh", "deskoffice", "-style", "futuristic", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-style", "futuristic", "-o", outPath},
 			want: "-style",
 		},
 		{
 			name: "bad material",
-			args: []string{"gen", "mesh", "deskoffice", "-material", "marble", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-material", "marble", "-o", outPath},
 			want: "-material",
 		},
 		{
 			name: "bad width",
-			args: []string{"gen", "mesh", "deskoffice", "-width", "-1", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-width", "-1", "-o", outPath},
 			want: "-width",
 		},
 		{
 			name: "bad drawers",
-			args: []string{"gen", "mesh", "deskoffice", "-drawers", "9", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-drawers", "9", "-o", outPath},
 			want: "-drawers",
 		},
 		{
 			name: "positional arg",
-			args: []string{"gen", "mesh", "deskoffice", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "deskoffice", "-o", outPath, "extra"},
 			want: "positional",
 		},
 	}

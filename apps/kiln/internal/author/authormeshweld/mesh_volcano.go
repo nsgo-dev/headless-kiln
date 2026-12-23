@@ -122,49 +122,49 @@ func mvlcNormalizeOptions(opts MeshVolcanoOptions) (mvlcNormalizedOpts, error) {
 	switch preset {
 	case "stratovolcano", "active", "shield", "island", "obsidian":
 	default:
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: unsupported preset %q (want stratovolcano, active, shield, island, or obsidian)", opts.Preset)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: unsupported preset %q (want stratovolcano, active, shield, island, or obsidian)", opts.Preset)
 	}
 
 	if !mvlcIsFinite(opts.BaseRadius) || opts.BaseRadius <= 0 {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: base-radius must be finite and > 0, got %v", opts.BaseRadius)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: base-radius must be finite and > 0, got %v", opts.BaseRadius)
 	}
 	if !mvlcIsFinite(opts.Height) || opts.Height <= 0 {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: height must be finite and > 0, got %v", opts.Height)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mvlcIsFinite(opts.CraterRadius) || opts.CraterRadius <= 0 || opts.CraterRadius >= opts.BaseRadius {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: crater-radius must be finite and in (0, base-radius), got %v (base-radius=%v)", opts.CraterRadius, opts.BaseRadius)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: crater-radius must be finite and in (0, base-radius), got %v (base-radius=%v)", opts.CraterRadius, opts.BaseRadius)
 	}
 	if !mvlcIsFinite(opts.CraterDepth) || opts.CraterDepth < 0 || opts.CraterDepth >= opts.Height {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: crater-depth must be finite and in [0, height), got %v (height=%v)", opts.CraterDepth, opts.Height)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: crater-depth must be finite and in [0, height), got %v (height=%v)", opts.CraterDepth, opts.Height)
 	}
 	if opts.LavaFlows < 0 || opts.LavaFlows > mvlcMaxFlows {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: lava-flows must be in [0, %d], got %d", mvlcMaxFlows, opts.LavaFlows)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: lava-flows must be in [0, %d], got %d", mvlcMaxFlows, opts.LavaFlows)
 	}
 	if opts.Rings < mvlcMinRings || opts.Rings > mvlcMaxRings {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: rings must be in [%d, %d], got %d", mvlcMinRings, mvlcMaxRings, opts.Rings)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: rings must be in [%d, %d], got %d", mvlcMinRings, mvlcMaxRings, opts.Rings)
 	}
 	if opts.Segments < mvlcMinSegments || opts.Segments > mvlcMaxSegments {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: segments must be in [%d, %d], got %d", mvlcMinSegments, mvlcMaxSegments, opts.Segments)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: segments must be in [%d, %d], got %d", mvlcMinSegments, mvlcMaxSegments, opts.Segments)
 	}
 	if !mvlcIsFinite(opts.RoughnessAmp) || opts.RoughnessAmp < 0 {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: roughness-amp must be finite and >= 0, got %v", opts.RoughnessAmp)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: roughness-amp must be finite and >= 0, got %v", opts.RoughnessAmp)
 	}
 
 	rockColor, err := mvlcParseColorOrDefault(opts.RockColor, mvlcDefaultRockColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: rock-color: %w", err)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: rock-color: %w", err)
 	}
 	ashColor, err := mvlcParseColorOrDefault(opts.AshColor, mvlcDefaultAshColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: ash-color: %w", err)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: ash-color: %w", err)
 	}
 	lavaColor, err := mvlcParseColorOrDefault(opts.LavaColor, mvlcDefaultLavaColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: lava-color: %w", err)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: lava-color: %w", err)
 	}
 	waterColor, err := mvlcParseColorOrDefault(opts.WaterColor, mvlcDefaultWaterColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("meshvolcano: water-color: %w", err)
+		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: water-color: %w", err)
 	}
 
 	return mvlcNormalizedOpts{
@@ -578,7 +578,7 @@ func BuildMeshVolcano(opts MeshVolcanoOptions) (*scenemodel.Built, MeshVolcanoRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("volcano")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshVolcanoReport{}, fmt.Errorf("meshvolcano: build scene graph: %w", err)
+		return nil, MeshVolcanoReport{}, fmt.Errorf("gen mesh volcano: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -650,7 +650,7 @@ func BuildMeshVolcano(opts MeshVolcanoOptions) (*scenemodel.Built, MeshVolcanoRe
 // WriteMeshVolcanoGLB generates a procedural volcano terrain GLB and writes it atomically to outPath.
 func WriteMeshVolcanoGLB(outPath string, opts MeshVolcanoOptions) (MeshVolcanoReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshVolcanoReport{}, errors.New("meshvolcano: output path is required")
+		return MeshVolcanoReport{}, errors.New("gen mesh volcano: output path is required")
 	}
 
 	built, rep, err := BuildMeshVolcano(opts)
@@ -660,14 +660,14 @@ func WriteMeshVolcanoGLB(outPath string, opts MeshVolcanoOptions) (MeshVolcanoRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshVolcanoReport{}, fmt.Errorf("meshvolcano: export glb: %w", err)
+		return MeshVolcanoReport{}, fmt.Errorf("gen mesh volcano: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshVolcanoReport{}, fmt.Errorf("meshvolcano: mkdir: %w", err)
+		return MeshVolcanoReport{}, fmt.Errorf("gen mesh volcano: mkdir: %w", err)
 	}
 	if err := mvlcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshVolcanoReport{}, fmt.Errorf("meshvolcano: write %s: %w", outPath, err)
+		return MeshVolcanoReport{}, fmt.Errorf("gen mesh volcano: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

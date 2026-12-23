@@ -71,7 +71,7 @@ func ParseTexFurMode(raw string) (TexFurMode, error) {
 	case TexFurPelt, TexFurTiger, TexFurLeopard, TexFurWool:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfur mode %q (want %s)", raw, strings.Join(ListTexFurModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex fur mode %q (want %s)", raw, strings.Join(ListTexFurModes(), ", "))
 	}
 }
 
@@ -94,7 +94,7 @@ func ParseTexFurPreset(raw string) (TexFurPreset, error) {
 	case TexFurTimberWolf, TexFurGrizzlyBrown, TexFurArcticWhite, TexFurBengalOrange, TexFurSavannaGold, TexFurCreamWool:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfur preset %q (want %s)", raw, strings.Join(ListTexFurPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex fur preset %q (want %s)", raw, strings.Join(ListTexFurPresets(), ", "))
 	}
 }
 

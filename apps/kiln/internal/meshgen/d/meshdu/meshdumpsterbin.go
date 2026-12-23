@@ -87,7 +87,7 @@ func mdmpbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mdmpbDefaultStyle, "container `style`: alley, rolloff, or recycling")
 	fs.Float64Var(&width, "width", 0, "overall container `width` along X in meters (0 = style default, or 0.5..10.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall container `depth` along Z in meters (0 = style default, or 0.5..10.0)")
@@ -101,11 +101,11 @@ func mdmpbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdumpsterbin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dumpsterbin takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdumpsterbin needs -out <output.glb>")
+			return clikit.Usagef("gen mesh dumpsterbin needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -446,7 +446,7 @@ func mdmpbBuildScene(opts mdmpbOptions) (*scenemodel.Built, mdmpbReport, error) 
 	case "recycling":
 		b.buildRecycling(canonW, canonD, canonH, cfg.open, cfg.fill, cfg.base)
 	default:
-		return nil, mdmpbReport{}, fmt.Errorf("meshdumpsterbin: unsupported style %q", cfg.style)
+		return nil, mdmpbReport{}, fmt.Errorf("gen mesh dumpsterbin: unsupported style %q", cfg.style)
 	}
 
 	pal := mdmpbMaterials(cfg.style, cfg.material)
@@ -526,7 +526,7 @@ func mdmpbBuildScene(opts mdmpbOptions) (*scenemodel.Built, mdmpbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dumpsterbin")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdmpbReport{}, fmt.Errorf("meshdumpsterbin: build scene graph: %w", err)
+		return nil, mdmpbReport{}, fmt.Errorf("gen mesh dumpsterbin: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -602,13 +602,13 @@ func mdmpbWriteGLB(outPath string, opts mdmpbOptions) (mdmpbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdmpbReport{}, fmt.Errorf("meshdumpsterbin: export glb: %w", err)
+		return mdmpbReport{}, fmt.Errorf("gen mesh dumpsterbin: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdmpbReport{}, fmt.Errorf("meshdumpsterbin: mkdir: %w", err)
+		return mdmpbReport{}, fmt.Errorf("gen mesh dumpsterbin: mkdir: %w", err)
 	}
 	if err := mdmpbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdmpbReport{}, fmt.Errorf("meshdumpsterbin: write %s: %w", outPath, err)
+		return mdmpbReport{}, fmt.Errorf("gen mesh dumpsterbin: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

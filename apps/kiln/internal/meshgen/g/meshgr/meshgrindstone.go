@@ -77,7 +77,7 @@ func mgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgrsDefaultPreset, "grindstone `preset`: medieval, handcrank, seated, electric, dwarven, or millstone")
 	fs.Float64Var(&scale, "scale", mgrsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&trough, "trough", mgrsDefaultTrough, "include water-cooling wooden/iron trough or quenching basin")
@@ -89,11 +89,11 @@ func mgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrindstone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grindstone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrindstone needs -out <output.glb>")
+			return clikit.Usagef("gen mesh grindstone needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -161,11 +161,11 @@ func mgrsNormalizeOptions(opts mgrsOptions) (mgrsNormalizedOpts, error) {
 	switch preset {
 	case "medieval", "handcrank", "seated", "electric", "dwarven", "millstone":
 	default:
-		return mgrsNormalizedOpts{}, fmt.Errorf("meshgrindstone: unsupported preset %q", opts.Preset)
+		return mgrsNormalizedOpts{}, fmt.Errorf("gen mesh grindstone: unsupported preset %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return mgrsNormalizedOpts{}, fmt.Errorf("meshgrindstone: scale must be finite and > 0, got %v", opts.Scale)
+		return mgrsNormalizedOpts{}, fmt.Errorf("gen mesh grindstone: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -184,7 +184,7 @@ func mgrsNormalizeOptions(opts mgrsOptions) (mgrsNormalizedOpts, error) {
 		switch finish {
 		case "oak", "weathered", "iron", "dwarven", "industrial":
 		default:
-			return mgrsNormalizedOpts{}, fmt.Errorf("meshgrindstone: unsupported finish %q", opts.Finish)
+			return mgrsNormalizedOpts{}, fmt.Errorf("gen mesh grindstone: unsupported finish %q", opts.Finish)
 		}
 	}
 
@@ -378,7 +378,7 @@ func mgrsBuild(opts mgrsOptions) (*scenemodel.Built, mgrsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("grindstone")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrsReport{}, fmt.Errorf("meshgrindstone: build scene graph: %w", err)
+		return nil, mgrsReport{}, fmt.Errorf("gen mesh grindstone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -446,7 +446,7 @@ func mgrsBuild(opts mgrsOptions) (*scenemodel.Built, mgrsReport, error) {
 
 func mgrsWriteGLB(outPath string, opts mgrsOptions) (mgrsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrsReport{}, errors.New("meshgrindstone: output path is required")
+		return mgrsReport{}, errors.New("gen mesh grindstone: output path is required")
 	}
 
 	built, rep, err := mgrsBuild(opts)
@@ -456,14 +456,14 @@ func mgrsWriteGLB(outPath string, opts mgrsOptions) (mgrsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrsReport{}, fmt.Errorf("meshgrindstone: export glb: %w", err)
+		return mgrsReport{}, fmt.Errorf("gen mesh grindstone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrsReport{}, fmt.Errorf("meshgrindstone: mkdir: %w", err)
+		return mgrsReport{}, fmt.Errorf("gen mesh grindstone: mkdir: %w", err)
 	}
 	if err := mgrsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrsReport{}, fmt.Errorf("meshgrindstone: write %s: %w", outPath, err)
+		return mgrsReport{}, fmt.Errorf("gen mesh grindstone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

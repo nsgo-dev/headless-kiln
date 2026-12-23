@@ -34,7 +34,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOrbital,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlaunchsite orbital exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh launchsite orbital exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlchResult
@@ -69,7 +69,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 		"-door-open", "0.75",
 		"-o", outSilo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlaunchsite silo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh launchsite silo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSilo) || !strings.Contains(stdout.String(), "preset=silo") || !strings.Contains(stdout.String(), "doorOpen=0.75") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

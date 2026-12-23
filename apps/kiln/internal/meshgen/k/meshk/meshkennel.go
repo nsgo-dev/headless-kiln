@@ -90,11 +90,11 @@ func mknlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkennel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh kennel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkennel needs -o <output.glb>")
+			return clikit.Usagef("gen mesh kennel needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -297,7 +297,7 @@ func mknlBuildModel(opts mknlOptions) (*scenemodel.Built, mknlReport, error) {
 	if opts.width < mknlMinWidth || opts.width > mknlMaxWidth ||
 		opts.depth < mknlMinDepth || opts.depth > mknlMaxDepth ||
 		opts.height < mknlMinHeight || opts.height > mknlMaxHeight {
-		return nil, mknlReport{}, fmt.Errorf("meshkennel: invalid dimensions %.2fx%.2fx%.2f", opts.width, opts.depth, opts.height)
+		return nil, mknlReport{}, fmt.Errorf("gen mesh kennel: invalid dimensions %.2fx%.2fx%.2f", opts.width, opts.depth, opts.height)
 	}
 
 	m := mknlNewMats()
@@ -311,7 +311,7 @@ func mknlBuildModel(opts mknlOptions) (*scenemodel.Built, mknlReport, error) {
 	case "military":
 		mknlBuildMilitary(opts, rng, m)
 	default:
-		return nil, mknlReport{}, fmt.Errorf("meshkennel: unsupported style %q", opts.style)
+		return nil, mknlReport{}, fmt.Errorf("gen mesh kennel: unsupported style %q", opts.style)
 	}
 
 	mknlGround(m.all())
@@ -428,7 +428,7 @@ func mknlBuildModel(opts mknlOptions) (*scenemodel.Built, mknlReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("kennel_" + opts.style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mknlReport{}, fmt.Errorf("meshkennel: build scene graph: %w", err)
+		return nil, mknlReport{}, fmt.Errorf("gen mesh kennel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mknlBuildModel(opts mknlOptions) (*scenemodel.Built, mknlReport, error) {
 
 func mknlWriteGLB(outPath string, opts mknlOptions) (mknlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mknlReport{}, errors.New("meshkennel: output path is required")
+		return mknlReport{}, errors.New("gen mesh kennel: output path is required")
 	}
 	built, rep, err := mknlBuildModel(opts)
 	if err != nil {
@@ -505,13 +505,13 @@ func mknlWriteGLB(outPath string, opts mknlOptions) (mknlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mknlReport{}, fmt.Errorf("meshkennel: export glb: %w", err)
+		return mknlReport{}, fmt.Errorf("gen mesh kennel: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mknlReport{}, fmt.Errorf("meshkennel: mkdir: %w", err)
+		return mknlReport{}, fmt.Errorf("gen mesh kennel: mkdir: %w", err)
 	}
 	if err := mknlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mknlReport{}, fmt.Errorf("meshkennel: write %s: %w", outPath, err)
+		return mknlReport{}, fmt.Errorf("gen mesh kennel: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

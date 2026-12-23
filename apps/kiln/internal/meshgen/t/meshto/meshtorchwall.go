@@ -102,11 +102,11 @@ func mtrcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtorchwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh torchwall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtorchwall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh torchwall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1396,7 +1396,7 @@ type mtrcwMatSlot struct {
 
 func mtrcwBuild(opts mtrcwOptions) (*scenemodel.Built, mtrcwReport, error) {
 	if !mtrcwValidStyle(opts.Style) {
-		return nil, mtrcwReport{}, fmt.Errorf("meshtorchwall: invalid style %q", opts.Style)
+		return nil, mtrcwReport{}, fmt.Errorf("gen mesh torchwall: invalid style %q", opts.Style)
 	}
 
 	rng := mtrcwNewRNG(opts.Seed)
@@ -1568,7 +1568,7 @@ func mtrcwBuild(opts mtrcwOptions) (*scenemodel.Built, mtrcwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("torchwall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrcwReport{}, fmt.Errorf("meshtorchwall: build scene graph: %w", err)
+		return nil, mtrcwReport{}, fmt.Errorf("gen mesh torchwall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1621,7 +1621,7 @@ func mtrcwCleanVec3(v [3]float64) [3]float64 {
 
 func mtrcwWriteGLB(outPath string, opts mtrcwOptions) (mtrcwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrcwReport{}, errors.New("meshtorchwall: output path is required")
+		return mtrcwReport{}, errors.New("gen mesh torchwall: output path is required")
 	}
 
 	built, rep, err := mtrcwBuild(opts)
@@ -1631,15 +1631,15 @@ func mtrcwWriteGLB(outPath string, opts mtrcwOptions) (mtrcwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrcwReport{}, fmt.Errorf("meshtorchwall: export glb: %w", err)
+		return mtrcwReport{}, fmt.Errorf("gen mesh torchwall: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mtrcwReport{}, fmt.Errorf("meshtorchwall: mkdir: %w", err)
+		return mtrcwReport{}, fmt.Errorf("gen mesh torchwall: mkdir: %w", err)
 	}
 	if err := mtrcwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrcwReport{}, fmt.Errorf("meshtorchwall: write %s: %w", outPath, err)
+		return mtrcwReport{}, fmt.Errorf("gen mesh torchwall: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

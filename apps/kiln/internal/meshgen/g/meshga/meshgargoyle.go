@@ -83,7 +83,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgrgDefaultPreset, "gargoyle `preset`: perched, waterspout, winged, guardian, awakened, or bust")
 	fs.Float64Var(&scale, "scale", mgrgDefaultScale, "uniform scale multiplier (0.1..20)")
 	fs.Float64Var(&wingspan, "wingspan", mgrgDefaultWingspan, "wing spread multiplier (0.6..1.8)")
@@ -95,14 +95,14 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgargoyle takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gargoyle takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgargoyle needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gargoyle needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -365,7 +365,7 @@ func mgrgBuild(opts mgrgOptions) (*scenemodel.Built, mgrgReport, error) {
 	case "bust":
 		mgrgBuildBust(mats, opts, rng)
 	default:
-		return nil, mgrgReport{}, fmt.Errorf("meshgargoyle: unknown preset %q", opts.Preset)
+		return nil, mgrgReport{}, fmt.Errorf("gen mesh gargoyle: unknown preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -378,7 +378,7 @@ func mgrgBuild(opts mgrgOptions) (*scenemodel.Built, mgrgReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mgrgReport{}, errors.New("meshgargoyle: generated empty geometry")
+		return nil, mgrgReport{}, errors.New("gen mesh gargoyle: generated empty geometry")
 	}
 	s := float32(opts.Scale)
 	yShift := float32(minY)
@@ -478,7 +478,7 @@ func mgrgBuild(opts mgrgOptions) (*scenemodel.Built, mgrgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gargoyle")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrgReport{}, fmt.Errorf("meshgargoyle: build scene graph: %w", err)
+		return nil, mgrgReport{}, fmt.Errorf("gen mesh gargoyle: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -543,7 +543,7 @@ func mgrgBuild(opts mgrgOptions) (*scenemodel.Built, mgrgReport, error) {
 
 func mgrgWriteGLB(outPath string, opts mgrgOptions) (mgrgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrgReport{}, errors.New("meshgargoyle: output path is required")
+		return mgrgReport{}, errors.New("gen mesh gargoyle: output path is required")
 	}
 
 	built, rep, err := mgrgBuild(opts)
@@ -553,14 +553,14 @@ func mgrgWriteGLB(outPath string, opts mgrgOptions) (mgrgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrgReport{}, fmt.Errorf("meshgargoyle: export glb: %w", err)
+		return mgrgReport{}, fmt.Errorf("gen mesh gargoyle: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrgReport{}, fmt.Errorf("meshgargoyle: mkdir: %w", err)
+		return mgrgReport{}, fmt.Errorf("gen mesh gargoyle: mkdir: %w", err)
 	}
 	if err := mgrgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrgReport{}, fmt.Errorf("meshgargoyle: write %s: %w", outPath, err)
+		return mgrgReport{}, fmt.Errorf("gen mesh gargoyle: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

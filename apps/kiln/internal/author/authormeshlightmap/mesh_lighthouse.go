@@ -116,26 +116,26 @@ func mlthNormalizeOptions(opts MeshLighthouseOptions) (mlthNormalizedOpts, error
 	switch preset {
 	case "coastal", "stone", "harbor", "pharos", "scifi":
 	default:
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: unsupported preset %q (want coastal, stone, harbor, pharos, or scifi)", opts.Preset)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: unsupported preset %q (want coastal, stone, harbor, pharos, or scifi)", opts.Preset)
 	}
 
 	if !mlthIsFinite(opts.Height) || opts.Height <= 0 {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: height must be finite and > 0, got %v", opts.Height)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mlthIsFinite(opts.BaseRadius) || opts.BaseRadius <= 0 {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: base-radius must be finite and > 0, got %v", opts.BaseRadius)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: base-radius must be finite and > 0, got %v", opts.BaseRadius)
 	}
 	if !mlthIsFinite(opts.TopRadius) || opts.TopRadius <= 0 {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: top-radius must be finite and > 0, got %v", opts.TopRadius)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: top-radius must be finite and > 0, got %v", opts.TopRadius)
 	}
 	if !mlthIsFinite(opts.GalleryRadius) || opts.GalleryRadius <= 0 {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: gallery-radius must be finite and > 0, got %v", opts.GalleryRadius)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: gallery-radius must be finite and > 0, got %v", opts.GalleryRadius)
 	}
 	if opts.Stripes < mlthMinStripes || opts.Stripes > mlthMaxStripes {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: stripes must be in [%d, %d], got %d", mlthMinStripes, mlthMaxStripes, opts.Stripes)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: stripes must be in [%d, %d], got %d", mlthMinStripes, mlthMaxStripes, opts.Stripes)
 	}
 	if opts.Segments < mlthMinSegments || opts.Segments > mlthMaxSegments {
-		return mlthNormalizedOpts{}, fmt.Errorf("meshlighthouse: segments must be in [%d, %d], got %d", mlthMinSegments, mlthMaxSegments, opts.Segments)
+		return mlthNormalizedOpts{}, fmt.Errorf("gen mesh lighthouse: segments must be in [%d, %d], got %d", mlthMinSegments, mlthMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -145,7 +145,7 @@ func mlthNormalizeOptions(opts MeshLighthouseOptions) (mlthNormalizedOpts, error
 		}
 		c, err := mlthParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshlighthouse: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh lighthouse: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -344,7 +344,7 @@ func BuildMeshLighthouse(opts MeshLighthouseOptions) (*scenemodel.Built, MeshLig
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lighthouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshLighthouseReport{}, fmt.Errorf("meshlighthouse: build scene graph: %w", err)
+		return nil, MeshLighthouseReport{}, fmt.Errorf("gen mesh lighthouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -415,7 +415,7 @@ func BuildMeshLighthouse(opts MeshLighthouseOptions) (*scenemodel.Built, MeshLig
 // WriteMeshLighthouseGLB generates a procedural lighthouse landmark and writes it atomically to outPath.
 func WriteMeshLighthouseGLB(outPath string, opts MeshLighthouseOptions) (MeshLighthouseReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshLighthouseReport{}, errors.New("meshlighthouse: output path is required")
+		return MeshLighthouseReport{}, errors.New("gen mesh lighthouse: output path is required")
 	}
 
 	built, rep, err := BuildMeshLighthouse(opts)
@@ -425,14 +425,14 @@ func WriteMeshLighthouseGLB(outPath string, opts MeshLighthouseOptions) (MeshLig
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLighthouseReport{}, fmt.Errorf("meshlighthouse: export glb: %w", err)
+		return MeshLighthouseReport{}, fmt.Errorf("gen mesh lighthouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshLighthouseReport{}, fmt.Errorf("meshlighthouse: mkdir: %w", err)
+		return MeshLighthouseReport{}, fmt.Errorf("gen mesh lighthouse: mkdir: %w", err)
 	}
 	if err := mlthWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshLighthouseReport{}, fmt.Errorf("meshlighthouse: write %s: %w", outPath, err)
+		return MeshLighthouseReport{}, fmt.Errorf("gen mesh lighthouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

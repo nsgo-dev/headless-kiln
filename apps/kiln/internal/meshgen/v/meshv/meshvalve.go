@@ -81,7 +81,7 @@ func mvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mvlvDefaultPreset, "valve `preset`: gate, manifold, brass, ball, christmas, or puzzle")
 	fs.Float64Var(&scale, "scale", mvlvDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", mvlvDefaultSpokes, "number of handwheel `spokes` (4..6)")
@@ -93,11 +93,11 @@ func mvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshvalve takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh valve takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshvalve needs -out <output.glb>")
+			return clikit.Usagef("gen mesh valve needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1263,7 +1263,7 @@ func mvlvBuildScene(opts mvlvOptions) (*scenemodel.Built, mvlvResult, error) {
 	case "puzzle":
 		mvlvBuildPuzzle(&ms, opts, rng)
 	default:
-		return nil, mvlvResult{}, fmt.Errorf("meshvalve: unsupported preset %q", opts.Preset)
+		return nil, mvlvResult{}, fmt.Errorf("gen mesh valve: unsupported preset %q", opts.Preset)
 	}
 
 	bMin, bMax := mvlvGroundAndScale(&ms, opts.Scale)
@@ -1367,7 +1367,7 @@ func mvlvBuildScene(opts mvlvOptions) (*scenemodel.Built, mvlvResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("valve")
 	if err := root.AddChild(node); err != nil {
-		return nil, mvlvResult{}, fmt.Errorf("meshvalve: build scene graph: %w", err)
+		return nil, mvlvResult{}, fmt.Errorf("gen mesh valve: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1402,7 +1402,7 @@ func mvlvBuildScene(opts mvlvOptions) (*scenemodel.Built, mvlvResult, error) {
 
 func mvlvWriteGLB(outPath string, opts mvlvOptions) (mvlvResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mvlvResult{}, errors.New("meshvalve: output path is required")
+		return mvlvResult{}, errors.New("gen mesh valve: output path is required")
 	}
 
 	built, rep, err := mvlvBuildScene(opts)
@@ -1412,14 +1412,14 @@ func mvlvWriteGLB(outPath string, opts mvlvOptions) (mvlvResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mvlvResult{}, fmt.Errorf("meshvalve: export glb: %w", err)
+		return mvlvResult{}, fmt.Errorf("gen mesh valve: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mvlvResult{}, fmt.Errorf("meshvalve: mkdir: %w", err)
+		return mvlvResult{}, fmt.Errorf("gen mesh valve: mkdir: %w", err)
 	}
 	if err := mvlvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mvlvResult{}, fmt.Errorf("meshvalve: write %s: %w", outPath, err)
+		return mvlvResult{}, fmt.Errorf("gen mesh valve: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

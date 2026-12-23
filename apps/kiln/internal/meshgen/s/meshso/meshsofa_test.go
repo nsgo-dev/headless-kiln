@@ -33,7 +33,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsofa modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sofa modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msfaResult
@@ -73,7 +73,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshsofa %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh sofa %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc msfaResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -102,7 +102,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 		"-pillows", "0",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsofa plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sofa plain exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPlain) || !strings.Contains(outText, "style=loveseat") ||

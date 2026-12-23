@@ -147,7 +147,7 @@ func ParseTexCircuitryStyle(raw string) (TexCircuitryStyle, error) {
 	case TexCircuitryStylePCB, TexCircuitryStyleCyberpunk, TexCircuitryStyleGold, TexCircuitryStyleBlueprint, TexCircuitryStyleAlien:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texcircuitry style %q (want %s)", raw, strings.Join(ListTexCircuitryStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex circuitry style %q (want %s)", raw, strings.Join(ListTexCircuitryStyles(), ", "))
 	}
 }
 
@@ -168,7 +168,7 @@ func ParseTexCircuitryMode(raw string) (TexCircuitryMode, error) {
 	case TexCircuitryModeAlbedo, TexCircuitryModeEmissive, TexCircuitryModeHeight, TexCircuitryModeMetallic:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcircuitry mode %q (want %s)", raw, strings.Join(ListTexCircuitryModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex circuitry mode %q (want %s)", raw, strings.Join(ListTexCircuitryModes(), ", "))
 	}
 }
 
@@ -382,10 +382,10 @@ func tcrcyStylePalette(style TexCircuitryStyle) tcrcyPalette {
 
 func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if opts.Width < MinTexCircuitryDim || opts.Width > MaxTexCircuitryDim {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: width must be between %d and %d, got %d", MinTexCircuitryDim, MaxTexCircuitryDim, opts.Width)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: width must be between %d and %d, got %d", MinTexCircuitryDim, MaxTexCircuitryDim, opts.Width)
 	}
 	if opts.Height < MinTexCircuitryDim || opts.Height > MaxTexCircuitryDim {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: height must be between %d and %d, got %d", MinTexCircuitryDim, MaxTexCircuitryDim, opts.Height)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: height must be between %d and %d, got %d", MinTexCircuitryDim, MaxTexCircuitryDim, opts.Height)
 	}
 	styleStr := string(opts.Style)
 	if strings.TrimSpace(styleStr) == "" {
@@ -393,7 +393,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	}
 	style, err := ParseTexCircuitryStyle(styleStr)
 	if err != nil {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: %w", err)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: %w", err)
 	}
 	modeStr := string(opts.Mode)
 	if strings.TrimSpace(modeStr) == "" {
@@ -401,23 +401,23 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	}
 	mode, err := ParseTexCircuitryMode(modeStr)
 	if err != nil {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: %w", err)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: %w", err)
 	}
 	if opts.Grid < MinTexCircuitryGrid || opts.Grid > MaxTexCircuitryGrid {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: grid must be between %d and %d, got %d", MinTexCircuitryGrid, MaxTexCircuitryGrid, opts.Grid)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: grid must be between %d and %d, got %d", MinTexCircuitryGrid, MaxTexCircuitryGrid, opts.Grid)
 	}
 	if math.IsNaN(opts.Density) || math.IsInf(opts.Density, 0) || opts.Density < MinTexCircuitryDensity || opts.Density > MaxTexCircuitryDensity {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: density must be between %g and %g, got %v", MinTexCircuitryDensity, MaxTexCircuitryDensity, opts.Density)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: density must be between %g and %g, got %v", MinTexCircuitryDensity, MaxTexCircuitryDensity, opts.Density)
 	}
 	if opts.Chips < MinTexCircuitryChips || opts.Chips > MaxTexCircuitryChips {
-		return tcrcyParams{}, fmt.Errorf("texcircuitry: chips must be between %d and %d, got %d", MinTexCircuitryChips, MaxTexCircuitryChips, opts.Chips)
+		return tcrcyParams{}, fmt.Errorf("gen tex circuitry: chips must be between %d and %d, got %d", MinTexCircuitryChips, MaxTexCircuitryChips, opts.Chips)
 	}
 
 	pal := tcrcyStylePalette(style)
 	if strings.TrimSpace(opts.BgColor) != "" {
 		c, err := tcrcyParseHex(opts.BgColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("texcircuitry: bg-color: %w", err)
+			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: bg-color: %w", err)
 		}
 		pal.bg = c
 		pal.bgAlt = tcrcyMixRGB(c, tcrcyRGB{1, 1, 1}, 0.10)
@@ -425,7 +425,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if strings.TrimSpace(opts.TraceColor) != "" {
 		c, err := tcrcyParseHex(opts.TraceColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("texcircuitry: trace-color: %w", err)
+			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: trace-color: %w", err)
 		}
 		pal.trace = c
 		pal.traceAlt = tcrcyMixRGB(c, tcrcyRGB{1, 1, 1}, 0.18)
@@ -435,7 +435,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if strings.TrimSpace(opts.PadColor) != "" {
 		c, err := tcrcyParseHex(opts.PadColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("texcircuitry: pad-color: %w", err)
+			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: pad-color: %w", err)
 		}
 		pal.pad = c
 		pal.emissivePad = c
@@ -487,7 +487,7 @@ func TexCircuitryFile(outPath string, opts TexCircuitryOptions) (TexCircuitryRep
 // TexCircuitryFiles synthesizes the primary mode and any requested companion PBR maps and writes each PNG.
 func TexCircuitryFiles(outs TexCircuitryOutputs, opts TexCircuitryOptions) (TexCircuitryReport, error) {
 	if strings.TrimSpace(outs.Primary) == "" {
-		return TexCircuitryReport{}, fmt.Errorf("texcircuitry: output path is required")
+		return TexCircuitryReport{}, fmt.Errorf("gen tex circuitry: output path is required")
 	}
 	p, err := tcrcyResolve(opts)
 	if err != nil {
@@ -522,7 +522,7 @@ func TexCircuitryFiles(outs TexCircuitryOutputs, opts TexCircuitryOptions) (TexC
 		dir := filepath.Dir(path)
 		if dir != "" && dir != "." {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return fmt.Errorf("texcircuitry: create output directory %s: %w", dir, err)
+				return fmt.Errorf("gen tex circuitry: create output directory %s: %w", dir, err)
 			}
 		}
 		return WritePNG(path, img)

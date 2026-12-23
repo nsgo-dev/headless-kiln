@@ -81,7 +81,7 @@ func mblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "boiler `preset`: industrial, basement, steampunk, marine, tank, or dual")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&pipes, "pipes", defaults.Pipes, "include outlet steam pipe manifold and red handwheel valves")
@@ -93,11 +93,11 @@ func mblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboiler takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boiler takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboiler needs -out <output.glb>")
+			return clikit.Usagef("gen mesh boiler needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1389,7 +1389,7 @@ func mblrBuild(opts mblrOptions) (*scenemodel.Built, mblrReport, error) {
 	case "dual":
 		mblrBuildDual(buckets, rng, opts)
 	default:
-		return nil, mblrReport{}, fmt.Errorf("meshboiler: unsupported preset %q", opts.Preset)
+		return nil, mblrReport{}, fmt.Errorf("gen mesh boiler: unsupported preset %q", opts.Preset)
 	}
 
 	bMin, bMax := mblrApplyScaleAndGround(buckets, opts.Scale)
@@ -1435,7 +1435,7 @@ func mblrBuild(opts mblrOptions) (*scenemodel.Built, mblrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boiler")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblrReport{}, fmt.Errorf("meshboiler: build scene graph: %w", err)
+		return nil, mblrReport{}, fmt.Errorf("gen mesh boiler: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1469,7 +1469,7 @@ func mblrBuild(opts mblrOptions) (*scenemodel.Built, mblrReport, error) {
 
 func mblrWriteGLB(outPath string, opts mblrOptions) (mblrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblrReport{}, errors.New("meshboiler: output path is required")
+		return mblrReport{}, errors.New("gen mesh boiler: output path is required")
 	}
 	built, rep, err := mblrBuild(opts)
 	if err != nil {
@@ -1477,13 +1477,13 @@ func mblrWriteGLB(outPath string, opts mblrOptions) (mblrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblrReport{}, fmt.Errorf("meshboiler: export glb: %w", err)
+		return mblrReport{}, fmt.Errorf("gen mesh boiler: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblrReport{}, fmt.Errorf("meshboiler: mkdir: %w", err)
+		return mblrReport{}, fmt.Errorf("gen mesh boiler: mkdir: %w", err)
 	}
 	if err := mblrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblrReport{}, fmt.Errorf("meshboiler: write %s: %w", outPath, err)
+		return mblrReport{}, fmt.Errorf("gen mesh boiler: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

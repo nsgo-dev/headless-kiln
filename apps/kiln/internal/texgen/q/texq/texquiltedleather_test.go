@@ -106,7 +106,7 @@ func TestTexQuiltedLeatherCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "quiltedleather",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -332,7 +332,7 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "quiltedleather",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "sportscar",
 		"-size", "32",
 		"-repeat", "2",
@@ -357,7 +357,7 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "quiltedleather",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "gambeson",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -379,15 +379,15 @@ func TestTexQuiltedLeatherCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "quiltedleather", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "quiltedleather", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "quiltedleather", "-out", out, "-style", "velvet", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "quiltedleather", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "quiltedleather", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "quiltedleather", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "quiltedleather", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "quiltedleather", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "quiltedleather", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "quiltedleather", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "quiltedleather", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "quiltedleather", "-o", out, "-style", "velvet", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "quiltedleather", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "quiltedleather", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "quiltedleather", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "quiltedleather", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "quiltedleather", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "quiltedleather", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "quiltedleather", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

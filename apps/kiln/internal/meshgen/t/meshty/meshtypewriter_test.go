@@ -36,7 +36,7 @@ func TestMeshTypewriterPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -129,7 +129,7 @@ func TestMeshTypewriterFlagsAndDeterminism(t *testing.T) {
 			"-carriage", "-0.65",
 			"-ribbon=true",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: exit=%d stderr=%s", out, code, stderr.String())
 		}
@@ -219,13 +219,13 @@ func TestMeshTypewriterCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "typewriter"},
-		{"gen", "mesh", "typewriter", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-carriage", "-1.5", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-carriage", "1.5", "-out", outPath},
-		{"gen", "mesh", "typewriter", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "typewriter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-carriage", "-1.5", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-carriage", "1.5", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

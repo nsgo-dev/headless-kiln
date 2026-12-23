@@ -106,11 +106,11 @@ func mfptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfirepit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh firepit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfirepit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh firepit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1120,7 +1120,7 @@ func mfptBuildModern(b *mfptBuilder, opts mfptOptions, rng *mfptRNG) {
 
 func mfptBuild(opts mfptOptions) (*scenemodel.Built, mfptReport, error) {
 	if !mfptValidStyle(opts.Style) {
-		return nil, mfptReport{}, fmt.Errorf("meshfirepit: invalid style %q", opts.Style)
+		return nil, mfptReport{}, fmt.Errorf("gen mesh firepit: invalid style %q", opts.Style)
 	}
 	rng := mfptNewRNG(opts.Seed)
 	b := mfptNewBuilder()
@@ -1195,7 +1195,7 @@ func mfptBuild(opts mfptOptions) (*scenemodel.Built, mfptReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("firepit")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfptReport{}, fmt.Errorf("meshfirepit: build scene graph: %w", err)
+		return nil, mfptReport{}, fmt.Errorf("gen mesh firepit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1274,7 +1274,7 @@ func mfptCleanVec3(v [3]float64) [3]float64 {
 
 func mfptWriteGLB(outPath string, opts mfptOptions) (mfptReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfptReport{}, errors.New("meshfirepit: output path is required")
+		return mfptReport{}, errors.New("gen mesh firepit: output path is required")
 	}
 
 	built, rep, err := mfptBuild(opts)
@@ -1284,14 +1284,14 @@ func mfptWriteGLB(outPath string, opts mfptOptions) (mfptReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfptReport{}, fmt.Errorf("meshfirepit: export glb: %w", err)
+		return mfptReport{}, fmt.Errorf("gen mesh firepit: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfptReport{}, fmt.Errorf("meshfirepit: mkdir: %w", err)
+		return mfptReport{}, fmt.Errorf("gen mesh firepit: mkdir: %w", err)
 	}
 	if err := mfptWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfptReport{}, fmt.Errorf("meshfirepit: write %s: %w", outPath, err)
+		return mfptReport{}, fmt.Errorf("gen mesh firepit: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

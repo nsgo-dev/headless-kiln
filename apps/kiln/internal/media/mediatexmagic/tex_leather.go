@@ -67,7 +67,7 @@ func ParseTexLeatherMode(raw string) (TexLeatherMode, error) {
 	case TexLeatherPebbled, TexLeatherCrocodile, TexLeatherStitched, TexLeatherSuede:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texleather mode %q (want %s)", raw, strings.Join(ListTexLeatherModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex leather mode %q (want %s)", raw, strings.Join(ListTexLeatherModes(), ", "))
 	}
 }
 
@@ -91,7 +91,7 @@ func ParseTexLeatherPreset(raw string) (TexLeatherPreset, error) {
 		TexLeatherPresetTanVintage, TexLeatherPresetEmeraldHide, TexLeatherPresetIvoryParchment:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texleather preset %q (want %s)", raw, strings.Join(ListTexLeatherPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex leather preset %q (want %s)", raw, strings.Join(ListTexLeatherPresets(), ", "))
 	}
 }
 

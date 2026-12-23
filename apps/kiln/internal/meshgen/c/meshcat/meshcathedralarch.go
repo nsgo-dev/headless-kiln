@@ -96,11 +96,11 @@ func mctaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcathedralarch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cathedralarch takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcathedralarch needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cathedralarch needs -o <output.glb>")
 		}
 
 		opts, err := mctaNormalizeOptions(mctaOptions{
@@ -494,7 +494,7 @@ func mctaBuild(opts mctaOptions) (*scenemodel.Built, mctaReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cathedral_arch")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctaReport{}, fmt.Errorf("meshcathedralarch: build scene graph: %w", err)
+		return nil, mctaReport{}, fmt.Errorf("gen mesh cathedralarch: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -564,7 +564,7 @@ func mctaBuild(opts mctaOptions) (*scenemodel.Built, mctaReport, error) {
 
 func mctaWriteGLB(outPath string, opts mctaOptions) (mctaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mctaReport{}, errors.New("meshcathedralarch: output path is required")
+		return mctaReport{}, errors.New("gen mesh cathedralarch: output path is required")
 	}
 
 	built, rep, err := mctaBuild(opts)
@@ -574,14 +574,14 @@ func mctaWriteGLB(outPath string, opts mctaOptions) (mctaReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctaReport{}, fmt.Errorf("meshcathedralarch: export glb: %w", err)
+		return mctaReport{}, fmt.Errorf("gen mesh cathedralarch: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctaReport{}, fmt.Errorf("meshcathedralarch: mkdir: %w", err)
+		return mctaReport{}, fmt.Errorf("gen mesh cathedralarch: mkdir: %w", err)
 	}
 	if err := mctaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctaReport{}, fmt.Errorf("meshcathedralarch: write %s: %w", outPath, err)
+		return mctaReport{}, fmt.Errorf("gen mesh cathedralarch: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

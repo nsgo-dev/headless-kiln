@@ -41,7 +41,7 @@ func TestMeshAstrolabeAllPresetsAndFinishes(t *testing.T) {
 				"-rings", "4",
 				"-seed", "77",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -103,7 +103,7 @@ func TestMeshAstrolabeFlagsAndDeterminism(t *testing.T) {
 	}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string(nil), argsBase...), "-out", out)
+		args := append(append([]string(nil), argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%d): %s", code, stderr.String())
 		}
@@ -209,15 +209,15 @@ func TestMeshAstrolabeUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "astrolabe"},
-		{"gen", "mesh", "astrolabe", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-rotation", "-5", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-rotation", "365", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-rings", "1", "-out", outPath},
-		{"gen", "mesh", "astrolabe", "-rings", "6", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-rotation", "-5", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-rotation", "365", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-rings", "1", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-rings", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

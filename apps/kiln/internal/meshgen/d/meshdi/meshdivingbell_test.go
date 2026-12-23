@@ -36,10 +36,10 @@ func TestMeshDivingBellAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdivingbell %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh divingbell %s exit %d: stdout=%s stderr=%s", tc.name, code, stdout.String(), stderr.String())
 			}
 
 			var doc mdblBellResult
@@ -95,7 +95,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 			"-tanks=true",
 			"-cage=false",
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s exit %d: stderr=%s", fin, code, stderr.String())
@@ -136,7 +136,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 		"gen", "mesh", "divingbell",
 		"-preset", "gantry",
 		"-tanks=true",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: stderr=%s", code, stderr.String())
 	}
@@ -160,7 +160,7 @@ func TestMeshDivingBellDeterminismAndMeshValidity(t *testing.T) {
 			"-preset", "wrecked",
 			"-seed", seed,
 			"-tanks=true",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: stderr=%s", seed, code, stderr.String())
 		}
@@ -241,12 +241,12 @@ func TestMeshDivingBellUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "divingbell"},
-		{"gen", "mesh", "divingbell", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "divingbell", "-out", filepath.Join(dir, "bell.obj")},
-		{"gen", "mesh", "divingbell", "-preset", "submarine", "-out", outPath},
-		{"gen", "mesh", "divingbell", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "divingbell", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "divingbell", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "divingbell", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "divingbell", "-o", filepath.Join(dir, "bell.obj")},
+		{"gen", "mesh", "divingbell", "-preset", "submarine", "-o", outPath},
+		{"gen", "mesh", "divingbell", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "divingbell", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "divingbell", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

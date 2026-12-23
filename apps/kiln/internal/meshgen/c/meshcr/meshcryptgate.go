@@ -87,11 +87,11 @@ func mcpgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcryptgate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cryptgate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcryptgate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cryptgate needs -o <output.glb>")
 		}
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
@@ -1150,7 +1150,7 @@ func mcpgBuild(opts mcpgOptions) (*scenemodel.Built, mcpgReport, error) {
 	case "iron":
 		b.buildIron(opts)
 	default:
-		return nil, mcpgReport{}, fmt.Errorf("meshcryptgate: unknown style %q", opts.Style)
+		return nil, mcpgReport{}, fmt.Errorf("gen mesh cryptgate: unknown style %q", opts.Style)
 	}
 
 	// Ground mesh cleanly at y = 0 and compute bounds.
@@ -1163,7 +1163,7 @@ func mcpgBuild(opts mcpgOptions) (*scenemodel.Built, mcpgReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcpgReport{}, fmt.Errorf("meshcryptgate: generated empty geometry")
+		return nil, mcpgReport{}, fmt.Errorf("gen mesh cryptgate: generated empty geometry")
 	}
 	shiftY := float32(-minY)
 	if math.Abs(minY) > 1e-7 {
@@ -1277,7 +1277,7 @@ func mcpgWriteGLB(outPath string, opts mcpgOptions) (mcpgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcpgReport{}, fmt.Errorf("meshcryptgate: export glb: %w", err)
+		return mcpgReport{}, fmt.Errorf("gen mesh cryptgate: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mcpgReport{}, err

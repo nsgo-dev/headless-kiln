@@ -135,11 +135,11 @@ func mcnnParseHexLinear(s, field string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshcannon: %s %q must be #RRGGBB", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh cannon: %s %q must be #RRGGBB", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshcannon: invalid %s hex color %q", field, s)
+		return [3]float32{}, fmt.Errorf("gen mesh cannon: invalid %s hex color %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -241,7 +241,7 @@ func mcnnNormalizeOptions(opts MeshCannonOptions) (mcnnNormalizedOpts, error) {
 	switch style {
 	case MeshCannonNaval, MeshCannonField, MeshCannonMortar, MeshCannonFortress, MeshCannonSciFi:
 	default:
-		return mcnnNormalizedOpts{}, fmt.Errorf("meshcannon: unknown style %q (want naval, field, mortar, fortress, or scifi)", opts.Style)
+		return mcnnNormalizedOpts{}, fmt.Errorf("gen mesh cannon: unknown style %q (want naval, field, mortar, fortress, or scifi)", opts.Style)
 	}
 
 	length := opts.Length
@@ -249,7 +249,7 @@ func mcnnNormalizeOptions(opts MeshCannonOptions) (mcnnNormalizedOpts, error) {
 		length = mcnnDefaultLength
 	}
 	if !mcnnIsFinite(length) || length < mcnnMinLength || length > mcnnMaxLength {
-		return mcnnNormalizedOpts{}, fmt.Errorf("meshcannon: length must be in [%g, %g], got %v", mcnnMinLength, mcnnMaxLength, opts.Length)
+		return mcnnNormalizedOpts{}, fmt.Errorf("gen mesh cannon: length must be in [%g, %g], got %v", mcnnMinLength, mcnnMaxLength, opts.Length)
 	}
 
 	elev := opts.Elevation
@@ -261,7 +261,7 @@ func mcnnNormalizeOptions(opts MeshCannonOptions) (mcnnNormalizedOpts, error) {
 		}
 	}
 	if !mcnnIsFinite(elev) || elev < mcnnMinElevation || elev > mcnnMaxElevation {
-		return mcnnNormalizedOpts{}, fmt.Errorf("meshcannon: elevation must be in [%g, %g], got %v", mcnnMinElevation, mcnnMaxElevation, elev)
+		return mcnnNormalizedOpts{}, fmt.Errorf("gen mesh cannon: elevation must be in [%g, %g], got %v", mcnnMinElevation, mcnnMaxElevation, elev)
 	}
 
 	pal := mcnnPaletteForStyle(style)
@@ -1379,7 +1379,7 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 		}
 	}
 	if !mcnnIsFinite(rawMinY) {
-		return nil, MeshCannonReport{}, fmt.Errorf("meshcannon: style %q produced no geometry", cfg.style)
+		return nil, MeshCannonReport{}, fmt.Errorf("gen mesh cannon: style %q produced no geometry", cfg.style)
 	}
 	yShift := float32(-rawMinY)
 
@@ -1471,7 +1471,7 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 func WriteMeshCannonGLB(outPath string, opts MeshCannonOptions) (MeshCannonReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshCannonReport{}, fmt.Errorf("meshcannon: output path is empty")
+		return MeshCannonReport{}, fmt.Errorf("gen mesh cannon: output path is empty")
 	}
 	built, report, err := BuildMeshCannon(opts)
 	if err != nil {
@@ -1479,7 +1479,7 @@ func WriteMeshCannonGLB(outPath string, opts MeshCannonOptions) (MeshCannonRepor
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCannonReport{}, fmt.Errorf("meshcannon: export GLB: %w", err)
+		return MeshCannonReport{}, fmt.Errorf("gen mesh cannon: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshCannonReport{}, err

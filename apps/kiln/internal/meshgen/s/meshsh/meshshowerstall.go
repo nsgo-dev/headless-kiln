@@ -73,11 +73,11 @@ func mshwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshowerstall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh showerstall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshowerstall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh showerstall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1624,7 +1624,7 @@ func mshwsBuildScene(opts mshwsOptions) (*scenemodel.Built, mshwsResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shower_stall")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshwsResult{}, fmt.Errorf("meshshowerstall: build scene graph: %w", err)
+		return nil, mshwsResult{}, fmt.Errorf("gen mesh showerstall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1701,7 +1701,7 @@ func mshwsCleanVec3(v [3]float64) [3]float64 {
 
 func mshwsWriteGLB(outPath string, opts mshwsOptions) (mshwsResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshwsResult{}, errors.New("meshshowerstall: output path is required")
+		return mshwsResult{}, errors.New("gen mesh showerstall: output path is required")
 	}
 	built, rep, err := mshwsBuildScene(opts)
 	if err != nil {
@@ -1709,13 +1709,13 @@ func mshwsWriteGLB(outPath string, opts mshwsOptions) (mshwsResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshwsResult{}, fmt.Errorf("meshshowerstall: export glb: %w", err)
+		return mshwsResult{}, fmt.Errorf("gen mesh showerstall: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshwsResult{}, fmt.Errorf("meshshowerstall: mkdir: %w", err)
+		return mshwsResult{}, fmt.Errorf("gen mesh showerstall: mkdir: %w", err)
 	}
 	if err := mshwsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshwsResult{}, fmt.Errorf("meshshowerstall: write %s: %w", outPath, err)
+		return mshwsResult{}, fmt.Errorf("gen mesh showerstall: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

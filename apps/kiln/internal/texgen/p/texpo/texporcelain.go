@@ -105,7 +105,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "bone", "porcelain glaze `style` ("+strings.Join(tprclStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprclDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprclMinSize, tprclMaxSize))
 	fs.IntVar(&repeat, "repeat", tprclDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tprclMinRepeat, tprclMaxRepeat))
@@ -116,11 +116,11 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texporcelain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex porcelain takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texporcelain requires -out <directory>")
+			return clikit.Usagef("gen tex porcelain requires -o <directory>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

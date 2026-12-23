@@ -47,7 +47,7 @@ func readDir(t *testing.T, dir string) map[string][]byte {
 
 func TestEnginesoundEndToEnd(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "v8")
-	doc := runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-out", dir)
+	doc := runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", dir)
 	if doc.Command != "enginesound" || doc.Engine.Preset != "v8" || doc.Engine.Cylinders != 8 || doc.SampleRate != 44100 {
 		t.Fatalf("report %+v", doc)
 	}
@@ -88,7 +88,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 
 	// The same flags and seed write the same bytes; another seed changes the loops but not their lengths.
 	again := filepath.Join(t.TempDir(), "again")
-	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-out", again)
+	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", again)
 	first, second := readDir(t, dir), readDir(t, again)
 	if len(first) != 7 || len(second) != 7 {
 		t.Fatalf("%d and %d files, want 7", len(first), len(second))
@@ -99,7 +99,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 		}
 	}
 	other := filepath.Join(t.TempDir(), "other")
-	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "5", "-out", other)
+	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "5", "-o", other)
 	if bytes.Equal(first["v8-on-00650.wav"], readDir(t, other)["v8-on-00650.wav"]) {
 		t.Error("seed 5 wrote the same idle loop as seed 4")
 	}
@@ -108,7 +108,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 func TestEnginesoundOverridesAndText(t *testing.T) {
 	dir := t.TempDir()
 	var out, errBuf bytes.Buffer
-	code := Run([]string{"enginesound", "-preset", "motorbike", "-cylinders", "1", "-idle-rpm", "1500", "-max-rpm", "9000", "-steps", "2", "-load", "off", "-name", "single", "-rate", "22050", "-out", dir}, bytes.NewReader(nil), &out, &errBuf)
+	code := Run([]string{"enginesound", "-preset", "motorbike", "-cylinders", "1", "-idle-rpm", "1500", "-max-rpm", "9000", "-steps", "2", "-load", "off", "-name", "single", "-rate", "22050", "-o", dir}, bytes.NewReader(nil), &out, &errBuf)
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, errBuf.String())
 	}
@@ -152,7 +152,7 @@ func TestEnginesoundErrors(t *testing.T) {
 	} {
 		dir := t.TempDir()
 		var out, errBuf bytes.Buffer
-		code := Run(append([]string{"enginesound", "-json", "-out", dir}, tc.args...), bytes.NewReader(nil), &out, &errBuf)
+		code := Run(append([]string{"enginesound", "-json", "-o", dir}, tc.args...), bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitUsage {
 			t.Errorf("%v: exit %d, want %d", tc.args, code, ExitUsage)
 		}

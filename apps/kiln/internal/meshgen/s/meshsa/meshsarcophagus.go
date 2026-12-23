@@ -84,11 +84,11 @@ func msrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsarcophagus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sarcophagus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsarcophagus needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sarcophagus needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -323,10 +323,10 @@ func msrcpHexColor(r, g, b uint8) math3d.Vec4 {
 
 func msrcpBuild(opts msrcpOptions) (*scenemodel.Built, msrcpReport, error) {
 	if !msrcpValidStyle(opts.Style) {
-		return nil, msrcpReport{}, fmt.Errorf("meshsarcophagus: unsupported style %q", opts.Style)
+		return nil, msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: unsupported style %q", opts.Style)
 	}
 	if err := msrcpValidateOpen(opts.Open); err != nil {
-		return nil, msrcpReport{}, fmt.Errorf("meshsarcophagus: %w", err)
+		return nil, msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: %w", err)
 	}
 
 	defW, defD, defH := msrcpDefaultDims(opts.Style)
@@ -480,7 +480,7 @@ func msrcpBuild(opts msrcpOptions) (*scenemodel.Built, msrcpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sarcophagus")
 	if err := root.AddChild(node); err != nil {
-		return nil, msrcpReport{}, fmt.Errorf("meshsarcophagus: build scene graph: %w", err)
+		return nil, msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1626,7 +1626,7 @@ func msrcpCleanVec3(v [3]float64) [3]float64 {
 
 func msrcpWriteGLB(outPath string, opts msrcpOptions) (msrcpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msrcpReport{}, errors.New("meshsarcophagus: output path is required")
+		return msrcpReport{}, errors.New("gen mesh sarcophagus: output path is required")
 	}
 
 	built, rep, err := msrcpBuild(opts)
@@ -1636,14 +1636,14 @@ func msrcpWriteGLB(outPath string, opts msrcpOptions) (msrcpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msrcpReport{}, fmt.Errorf("meshsarcophagus: export glb: %w", err)
+		return msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msrcpReport{}, fmt.Errorf("meshsarcophagus: mkdir: %w", err)
+		return msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: mkdir: %w", err)
 	}
 	if err := msrcpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msrcpReport{}, fmt.Errorf("meshsarcophagus: write %s: %w", outPath, err)
+		return msrcpReport{}, fmt.Errorf("gen mesh sarcophagus: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

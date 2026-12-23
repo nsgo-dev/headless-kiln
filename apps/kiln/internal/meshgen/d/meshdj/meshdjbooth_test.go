@@ -156,7 +156,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	outDiffSeed := filepath.Join(dir, "club_seed99.glb")
 
 	runArgs := func(out string, extra ...string) (int, string, string) {
-		args := append([]string{"gen", "mesh", "djbooth", "-out", out}, extra...)
+		args := append([]string{"gen", "mesh", "djbooth", "-o", out}, extra...)
 		var stdout, stderr bytes.Buffer
 		code := Run(args, nil, &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
@@ -165,7 +165,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	// JSON output run.
 	code, stdout, stderr := runArgs(outA, "-preset", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "11", "-json")
 	if code != ExitOK {
-		t.Fatalf("meshdjbooth club exit %d, stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("gen mesh djbooth club exit %d, stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var doc mdjbResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
@@ -202,7 +202,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 		t.Fatalf("read %s: %v", outB, err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshdjbooth output is not deterministic for identical seed and options")
+		t.Fatalf("gen mesh djbooth output is not deterministic for identical seed and options")
 	}
 
 	// Different seed produces distinct GLB.
@@ -234,11 +234,11 @@ func TestMeshDJBoothCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "djbooth"},
-		{"gen", "mesh", "djbooth", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "djbooth", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "djbooth", "-color", "rainbow", "-out", outPath},
-		{"gen", "mesh", "djbooth", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "djbooth", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "djbooth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "djbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "djbooth", "-color", "rainbow", "-o", outPath},
+		{"gen", "mesh", "djbooth", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "djbooth", "-scale", "-1.5", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

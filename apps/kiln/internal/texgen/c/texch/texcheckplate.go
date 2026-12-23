@@ -120,7 +120,7 @@ func tchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` or file prefix for albedo, normal, roughness, AO, and height PNGs (required)")
+	fs.StringVar(&out, "o", "", "output `directory` or file prefix for albedo, normal, roughness, AO, and height PNGs (required)")
 	fs.StringVar(&style, "style", tchkpDefaultStyle, "industrial tread plate `style` ("+strings.Join(tchkpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tchkpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tchkpMinSize, tchkpMaxSize))
 	fs.IntVar(&repeat, "repeat", tchkpDefaultRepeat, fmt.Sprintf("pattern cell `repeats` per tile along U and V (%d..%d)", tchkpMinRepeat, tchkpMaxRepeat))
@@ -131,11 +131,11 @@ func tchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcheckplate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex checkplate takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texcheckplate requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex checkplate requires -o <dir-or-prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

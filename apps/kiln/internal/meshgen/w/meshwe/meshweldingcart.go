@@ -126,7 +126,7 @@ func mwldcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mwldcDefaultStyle, "welding cart `style`: mig, oxy, or plasma")
 	fs.Float64Var(&length, "length", 0, "overall cart `length` in metres (0 uses style default; range [0.45, 2.4])")
 	fs.Float64Var(&width, "width", 0, "overall cart `width` in metres (0 uses style default; range [0.3, 1.4])")
@@ -139,11 +139,11 @@ func mwldcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshweldingcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh weldingcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshweldingcart needs -out <output.glb>")
+			return clikit.Usagef("gen mesh weldingcart needs -o <output.glb>")
 		}
 
 		opts := mwldcOptions{
@@ -1813,7 +1813,7 @@ func mwldcBuildScene(opts mwldcOptions) (*scenemodel.Built, mwldcReport, error) 
 func mwldcWriteGLB(outPath string, opts mwldcOptions) (mwldcReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mwldcReport{}, fmt.Errorf("meshweldingcart: output path is empty")
+		return mwldcReport{}, fmt.Errorf("gen mesh weldingcart: output path is empty")
 	}
 	built, rep, err := mwldcBuildScene(opts)
 	if err != nil {
@@ -1821,7 +1821,7 @@ func mwldcWriteGLB(outPath string, opts mwldcOptions) (mwldcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwldcReport{}, fmt.Errorf("meshweldingcart: export GLB: %w", err)
+		return mwldcReport{}, fmt.Errorf("gen mesh weldingcart: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mwldcReport{}, err

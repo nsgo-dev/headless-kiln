@@ -35,7 +35,7 @@ func TestTexFoliageCardCLIOperations(t *testing.T) {
 		"-out-translucency", outTrans,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfoliagecard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex foliagecard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tfgcResult
@@ -72,7 +72,7 @@ func TestTexFoliageCardCLIOperations(t *testing.T) {
 		"-mode", "normal",
 		"-o", grassNorm,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texfoliagecard grass normal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex foliagecard grass normal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), grassNorm) || !strings.Contains(stdout.String(), "kind=grass") || !strings.Contains(stdout.String(), "mode=normal") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

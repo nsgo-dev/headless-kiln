@@ -69,7 +69,7 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbuyDefaultPreset, "buoy `preset`: channel, weather, mooring, spar, racing, or scifi")
 	fs.Float64Var(&scale, "scale", mbuyDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", mbuyDefaultLit, "include emissive flashing navigation lantern")
@@ -80,11 +80,11 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbuoy takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh buoy takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbuoy needs -out <output.glb>")
+			return clikit.Usagef("gen mesh buoy needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1216,7 +1216,7 @@ func mbuyBuildScene(opts mbuyOptions) (*scenemodel.Built, mbuyReport, error) {
 	case "scifi":
 		mbuyBuildSciFi(partsData, opts, rng)
 	default:
-		return nil, mbuyReport{}, fmt.Errorf("meshbuoy: unsupported preset %q", opts.Preset)
+		return nil, mbuyReport{}, fmt.Errorf("gen mesh buoy: unsupported preset %q", opts.Preset)
 	}
 
 	allSubs := []*mbuySubmesh{
@@ -1367,7 +1367,7 @@ func mbuyBuildScene(opts mbuyOptions) (*scenemodel.Built, mbuyReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("buoy")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbuyReport{}, fmt.Errorf("meshbuoy: build scene graph: %w", err)
+		return nil, mbuyReport{}, fmt.Errorf("gen mesh buoy: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1461,7 +1461,7 @@ func mbuyWriteFileAtomic(path string, data []byte) error {
 
 func mbuyWriteGLB(outPath string, opts mbuyOptions) (mbuyReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbuyReport{}, errors.New("meshbuoy: output path is required")
+		return mbuyReport{}, errors.New("gen mesh buoy: output path is required")
 	}
 
 	built, rep, err := mbuyBuildScene(opts)
@@ -1471,14 +1471,14 @@ func mbuyWriteGLB(outPath string, opts mbuyOptions) (mbuyReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbuyReport{}, fmt.Errorf("meshbuoy: export glb: %w", err)
+		return mbuyReport{}, fmt.Errorf("gen mesh buoy: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbuyReport{}, fmt.Errorf("meshbuoy: mkdir: %w", err)
+		return mbuyReport{}, fmt.Errorf("gen mesh buoy: mkdir: %w", err)
 	}
 	if err := mbuyWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbuyReport{}, fmt.Errorf("meshbuoy: write %s: %w", outPath, err)
+		return mbuyReport{}, fmt.Errorf("gen mesh buoy: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

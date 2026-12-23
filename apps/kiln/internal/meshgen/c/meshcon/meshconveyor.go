@@ -87,7 +87,7 @@ func mcnvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcnvDefaultPreset, "conveyor `preset`: straight, curve, incline, mining, scanner, or scifi")
 	fs.Float64Var(&scale, "scale", mcnvDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", mcnvDefaultLength, "conveyor `length` in meters (> 0)")
@@ -100,11 +100,11 @@ func mcnvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshconveyor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh conveyor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshconveyor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh conveyor needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1371,22 +1371,22 @@ func mcnvBuildScifi(b *mcnvBuckets, opts mcnvOptions, rng *mcnvRNG) {
 
 func mcnvBuild(opts mcnvOptions) (*scenemodel.Built, mcnvReport, error) {
 	if !mcnvValidPreset(opts.Preset) {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: unknown preset %q", opts.Preset)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: unknown preset %q", opts.Preset)
 	}
 	if !mcnvValidColor(opts.Color) {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: unknown color %q", opts.Color)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: unknown color %q", opts.Color)
 	}
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: invalid scale %v", opts.Scale)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: invalid scale %v", opts.Scale)
 	}
 	if opts.Length <= 0 || math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: invalid length %v", opts.Length)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: invalid length %v", opts.Length)
 	}
 	if opts.Width <= 0 || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: invalid width %v", opts.Width)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: invalid width %v", opts.Width)
 	}
 	if opts.Crates < mcnvMinCrates || opts.Crates > mcnvMaxCrates {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: crates must be in [%d, %d], got %d", mcnvMinCrates, mcnvMaxCrates, opts.Crates)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: crates must be in [%d, %d], got %d", mcnvMinCrates, mcnvMaxCrates, opts.Crates)
 	}
 
 	b := mcnvNewBuckets()
@@ -1515,7 +1515,7 @@ func mcnvBuild(opts mcnvOptions) (*scenemodel.Built, mcnvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("conveyor")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnvReport{}, fmt.Errorf("meshconveyor: build scene graph: %w", err)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1594,7 +1594,7 @@ func mcnvCleanVec3(v [3]float64) [3]float64 {
 
 func mcnvWriteGLB(outPath string, opts mcnvOptions) (mcnvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnvReport{}, errors.New("meshconveyor: output path is required")
+		return mcnvReport{}, errors.New("gen mesh conveyor: output path is required")
 	}
 
 	built, rep, err := mcnvBuild(opts)
@@ -1604,14 +1604,14 @@ func mcnvWriteGLB(outPath string, opts mcnvOptions) (mcnvReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnvReport{}, fmt.Errorf("meshconveyor: export glb: %w", err)
+		return mcnvReport{}, fmt.Errorf("gen mesh conveyor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnvReport{}, fmt.Errorf("meshconveyor: mkdir: %w", err)
+		return mcnvReport{}, fmt.Errorf("gen mesh conveyor: mkdir: %w", err)
 	}
 	if err := mcnvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnvReport{}, fmt.Errorf("meshconveyor: write %s: %w", outPath, err)
+		return mcnvReport{}, fmt.Errorf("gen mesh conveyor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -149,7 +149,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tgrntDefaultStyle, "granite surface `style` ("+strings.Join(tgrntValidStyles, ", ")+")")
 	fs.StringVar(&tintStr, "tint", tgrntDefaultTint, "mineral palette `tint` ("+strings.Join(tgrntValidTints, ", ")+")")
 	fs.IntVar(&size, "size", tgrntDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrntMinSize, tgrntMaxSize))
@@ -160,11 +160,11 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgranite takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex granite takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texgranite requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex granite requires -o <dir-or-file.png>")
 		}
 
 		styleSpec, err := tgrntResolveStyle(styleStr)

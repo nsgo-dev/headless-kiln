@@ -65,7 +65,7 @@ func TestMeshTrainBufferStylesAndGeometry(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{"gen", "mesh", "trainbuffer", "-style", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtrainbuffer %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh trainbuffer %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtbfResult
@@ -177,7 +177,7 @@ func TestMeshTrainBufferFlagsAndOverrides(t *testing.T) {
 		"-o", outCustom,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("custom meshtrainbuffer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("custom gen mesh trainbuffer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtbfResult

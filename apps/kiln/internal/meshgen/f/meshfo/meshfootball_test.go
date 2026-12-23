@@ -35,7 +35,7 @@ func TestMeshFootballAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -140,7 +140,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 			"-upright", "8.0",
 			"-balls", "4",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%s): %d stderr=%s", out, code, stderr.String())
 		}
@@ -164,10 +164,10 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	outSled2 := filepath.Join(dir, "sled2.glb")
 	outSled6 := filepath.Join(dir, "sled6.glb")
 	var out2, out6, errBuf bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "2", "-json", "-out", outSled2}, nil, &out2, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "2", "-json", "-o", outSled2}, nil, &out2, &errBuf); code != ExitOK {
 		t.Fatalf("sled2 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "6", "-json", "-out", outSled6}, nil, &out6, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "6", "-json", "-o", outSled6}, nil, &out6, &errBuf); code != ExitOK {
 		t.Fatalf("sled6 exit %d: %s", code, errBuf.String())
 	}
 	var doc2, doc6 mfblResult
@@ -190,7 +190,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 		"-pylons=false",
 		"-balls", "0",
 		"-json",
-		"-out", outNoExtras,
+		"-o", outNoExtras,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("endzone bare exit %d: %s", code, stderr.String())
 	}
@@ -209,15 +209,15 @@ func TestMeshFootballCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "football"},
-		{"gen", "mesh", "football", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "football", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "football", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "football", "-crossbar", "-0.5", "-out", outPath},
-		{"gen", "mesh", "football", "-upright", "-2", "-out", outPath},
-		{"gen", "mesh", "football", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "football", "-balls", "25", "-out", outPath},
-		{"gen", "mesh", "football", "-pads", "0", "-out", outPath},
-		{"gen", "mesh", "football", "-pads", "9", "-out", outPath},
+		{"gen", "mesh", "football", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "football", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "football", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "football", "-crossbar", "-0.5", "-o", outPath},
+		{"gen", "mesh", "football", "-upright", "-2", "-o", outPath},
+		{"gen", "mesh", "football", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "football", "-balls", "25", "-o", outPath},
+		{"gen", "mesh", "football", "-pads", "0", "-o", outPath},
+		{"gen", "mesh", "football", "-pads", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

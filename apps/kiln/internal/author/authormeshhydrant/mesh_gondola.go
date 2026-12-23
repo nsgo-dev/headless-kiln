@@ -193,12 +193,12 @@ func mgondNormalizeOptions(opts MeshGondolaOptions) (mgondNormalizedOpts, error)
 	}
 	def, ok := mgondDefaultsForPreset(preset)
 	if !ok {
-		return mgondNormalizedOpts{}, fmt.Errorf("meshgondola: unsupported preset %q (want alpine, venetian, tramway, vintage, or scifi)", opts.Preset)
+		return mgondNormalizedOpts{}, fmt.Errorf("gen mesh gondola: unsupported preset %q (want alpine, venetian, tramway, vintage, or scifi)", opts.Preset)
 	}
 
 	resolvePositive := func(name string, v, fallback float64) (float64, error) {
 		if !mgondIsFinite(v) || v < 0 {
-			return 0, fmt.Errorf("meshgondola: %s must be finite and >= 0, got %v", name, v)
+			return 0, fmt.Errorf("gen mesh gondola: %s must be finite and >= 0, got %v", name, v)
 		}
 		if v == 0 {
 			return fallback, nil
@@ -232,7 +232,7 @@ func mgondNormalizeOptions(opts MeshGondolaOptions) (mgondNormalizedOpts, error)
 		seats = def.seats
 	}
 	if seats < mgondMinSeats || seats > mgondMaxSeats {
-		return mgondNormalizedOpts{}, fmt.Errorf("meshgondola: seats must be in [%d, %d], got %d", mgondMinSeats, mgondMaxSeats, seats)
+		return mgondNormalizedOpts{}, fmt.Errorf("gen mesh gondola: seats must be in [%d, %d], got %d", mgondMinSeats, mgondMaxSeats, seats)
 	}
 
 	segments := opts.Segments
@@ -240,7 +240,7 @@ func mgondNormalizeOptions(opts MeshGondolaOptions) (mgondNormalizedOpts, error)
 		segments = mgondDefaultSegments
 	}
 	if segments < mgondMinSegments || segments > mgondMaxSegments {
-		return mgondNormalizedOpts{}, fmt.Errorf("meshgondola: segments must be in [%d, %d], got %d", mgondMinSegments, mgondMaxSegments, segments)
+		return mgondNormalizedOpts{}, fmt.Errorf("gen mesh gondola: segments must be in [%d, %d], got %d", mgondMinSegments, mgondMaxSegments, segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -250,7 +250,7 @@ func mgondNormalizeOptions(opts MeshGondolaOptions) (mgondNormalizedOpts, error)
 		}
 		c, err := mgondParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshgondola: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh gondola: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -481,14 +481,14 @@ func BuildMeshGondola(opts MeshGondolaOptions) (*scenemodel.Built, MeshGondolaRe
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshGondolaReport{}, fmt.Errorf("meshgondola: preset %q produced no geometry", cfg.preset)
+		return nil, MeshGondolaReport{}, fmt.Errorf("gen mesh gondola: preset %q produced no geometry", cfg.preset)
 	}
 
 	root := scene3d.NewNode("main")
 	nodeName := "gondola_" + cfg.preset
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGondolaReport{}, fmt.Errorf("meshgondola: build scene graph: %w", err)
+		return nil, MeshGondolaReport{}, fmt.Errorf("gen mesh gondola: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -555,7 +555,7 @@ func BuildMeshGondola(opts MeshGondolaOptions) (*scenemodel.Built, MeshGondolaRe
 // WriteMeshGondolaGLB generates a procedural gondola GLB and writes it atomically to outPath.
 func WriteMeshGondolaGLB(outPath string, opts MeshGondolaOptions) (MeshGondolaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGondolaReport{}, errors.New("meshgondola: output path is required")
+		return MeshGondolaReport{}, errors.New("gen mesh gondola: output path is required")
 	}
 
 	built, rep, err := BuildMeshGondola(opts)
@@ -565,14 +565,14 @@ func WriteMeshGondolaGLB(outPath string, opts MeshGondolaOptions) (MeshGondolaRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGondolaReport{}, fmt.Errorf("meshgondola: export glb: %w", err)
+		return MeshGondolaReport{}, fmt.Errorf("gen mesh gondola: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGondolaReport{}, fmt.Errorf("meshgondola: mkdir: %w", err)
+		return MeshGondolaReport{}, fmt.Errorf("gen mesh gondola: mkdir: %w", err)
 	}
 	if err := mgondWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGondolaReport{}, fmt.Errorf("meshgondola: write %s: %w", outPath, err)
+		return MeshGondolaReport{}, fmt.Errorf("gen mesh gondola: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

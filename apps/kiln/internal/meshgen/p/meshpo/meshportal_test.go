@@ -30,7 +30,7 @@ func TestMeshPortalCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGate,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh portal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mprtResult
@@ -66,7 +66,7 @@ func TestMeshPortalCLIOperations(t *testing.T) {
 		"-steps=false",
 		"-o", outPad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshportal telepad exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh portal telepad exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPad) || !strings.Contains(outText, "style=telepad") || !strings.Contains(outText, "submeshes=2") {

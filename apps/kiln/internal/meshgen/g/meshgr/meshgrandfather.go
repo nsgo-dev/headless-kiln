@@ -116,11 +116,11 @@ func mgrdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrandfather takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grandfather takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrandfather needs -o <output.glb>")
+			return clikit.Usagef("gen mesh grandfather needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -300,19 +300,19 @@ func mgrdfComputeLayout(opts mgrdfOptions) mgrdfLayout {
 
 func mgrdfBuild(opts mgrdfOptions) (*scenemodel.Built, mgrdfReport, error) {
 	if opts.Width < mgrdfMinWidth || opts.Width > mgrdfMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: width must be in [%.2f, %.2f]", mgrdfMinWidth, mgrdfMaxWidth)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: width must be in [%.2f, %.2f]", mgrdfMinWidth, mgrdfMaxWidth)
 	}
 	if opts.Depth < mgrdfMinDepth || opts.Depth > mgrdfMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: depth must be in [%.2f, %.2f]", mgrdfMinDepth, mgrdfMaxDepth)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: depth must be in [%.2f, %.2f]", mgrdfMinDepth, mgrdfMaxDepth)
 	}
 	if opts.Height < mgrdfMinHeight || opts.Height > mgrdfMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: height must be in [%.2f, %.2f]", mgrdfMinHeight, mgrdfMaxHeight)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: height must be in [%.2f, %.2f]", mgrdfMinHeight, mgrdfMaxHeight)
 	}
 	if opts.Hour < mgrdfMinHour || opts.Hour > mgrdfMaxHour || math.IsNaN(opts.Hour) || math.IsInf(opts.Hour, 0) {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: hour must be in [%.1f, %.1f]", mgrdfMinHour, mgrdfMaxHour)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: hour must be in [%.1f, %.1f]", mgrdfMinHour, mgrdfMaxHour)
 	}
 	if opts.Swing < mgrdfMinSwing || opts.Swing > mgrdfMaxSwing || math.IsNaN(opts.Swing) || math.IsInf(opts.Swing, 0) {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: swing must be in [%.1f, %.1f]", mgrdfMinSwing, mgrdfMaxSwing)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: swing must be in [%.1f, %.1f]", mgrdfMinSwing, mgrdfMaxSwing)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -327,7 +327,7 @@ func mgrdfBuild(opts mgrdfOptions) (*scenemodel.Built, mgrdfReport, error) {
 	case "steampunk":
 		mgrdfBuildSteampunk(&s, lay, opts, rng)
 	default:
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: unknown style %q", opts.Style)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: unknown style %q", opts.Style)
 	}
 
 	builders := []*mgrdfBuilder{&s.wood, &s.trim, &s.brass, &s.iron, &s.dial, &s.glass, &s.moon, &s.glow}
@@ -340,7 +340,7 @@ func mgrdfBuild(opts mgrdfOptions) (*scenemodel.Built, mgrdfReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mgrdfReport{}, errors.New("meshgrandfather: generated empty geometry")
+		return nil, mgrdfReport{}, errors.New("gen mesh grandfather: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -399,7 +399,7 @@ func mgrdfBuild(opts mgrdfOptions) (*scenemodel.Built, mgrdfReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mgrdfReport{}, fmt.Errorf("meshgrandfather: attach node: %w", err)
+		return nil, mgrdfReport{}, fmt.Errorf("gen mesh grandfather: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -435,7 +435,7 @@ func mgrdfBuild(opts mgrdfOptions) (*scenemodel.Built, mgrdfReport, error) {
 
 func mgrdfWriteGLB(outPath string, opts mgrdfOptions) (mgrdfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrdfReport{}, errors.New("meshgrandfather: output path is required")
+		return mgrdfReport{}, errors.New("gen mesh grandfather: output path is required")
 	}
 
 	built, rep, err := mgrdfBuild(opts)
@@ -445,14 +445,14 @@ func mgrdfWriteGLB(outPath string, opts mgrdfOptions) (mgrdfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrdfReport{}, fmt.Errorf("meshgrandfather: export glb: %w", err)
+		return mgrdfReport{}, fmt.Errorf("gen mesh grandfather: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrdfReport{}, fmt.Errorf("meshgrandfather: mkdir: %w", err)
+		return mgrdfReport{}, fmt.Errorf("gen mesh grandfather: mkdir: %w", err)
 	}
 	if err := mgrdfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrdfReport{}, fmt.Errorf("meshgrandfather: write %s: %w", outPath, err)
+		return mgrdfReport{}, fmt.Errorf("gen mesh grandfather: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

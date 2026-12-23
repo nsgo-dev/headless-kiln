@@ -36,7 +36,7 @@ func TestMeshSolarHeaterStylesAndValidity(t *testing.T) {
 				"-tubes", "16",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -148,7 +148,7 @@ func TestMeshSolarHeaterDeterminismAndVariations(t *testing.T) {
 			"-tilt", "40",
 			"-tubes", "20",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("tubes run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -243,16 +243,16 @@ func TestMeshSolarHeaterValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "solarheater"}},
-		{"positional arg", []string{"gen", "mesh", "solarheater", "-out", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "solarheater", "-out", out, "-style", "geothermal"}},
-		{"bad material", []string{"gen", "mesh", "solarheater", "-out", out, "-material", "bamboo"}},
-		{"width too small", []string{"gen", "mesh", "solarheater", "-out", out, "-width", "0.2"}},
-		{"depth too large", []string{"gen", "mesh", "solarheater", "-out", out, "-depth", "20"}},
-		{"height too small", []string{"gen", "mesh", "solarheater", "-out", out, "-height", "0.1"}},
-		{"tilt too low", []string{"gen", "mesh", "solarheater", "-out", out, "-tilt", "5"}},
-		{"tilt too high", []string{"gen", "mesh", "solarheater", "-out", out, "-tilt", "80"}},
-		{"tubes too few", []string{"gen", "mesh", "solarheater", "-out", out, "-tubes", "2"}},
-		{"tubes too many", []string{"gen", "mesh", "solarheater", "-out", out, "-tubes", "100"}},
+		{"positional arg", []string{"gen", "mesh", "solarheater", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "solarheater", "-o", out, "-style", "geothermal"}},
+		{"bad material", []string{"gen", "mesh", "solarheater", "-o", out, "-material", "bamboo"}},
+		{"width too small", []string{"gen", "mesh", "solarheater", "-o", out, "-width", "0.2"}},
+		{"depth too large", []string{"gen", "mesh", "solarheater", "-o", out, "-depth", "20"}},
+		{"height too small", []string{"gen", "mesh", "solarheater", "-o", out, "-height", "0.1"}},
+		{"tilt too low", []string{"gen", "mesh", "solarheater", "-o", out, "-tilt", "5"}},
+		{"tilt too high", []string{"gen", "mesh", "solarheater", "-o", out, "-tilt", "80"}},
+		{"tubes too few", []string{"gen", "mesh", "solarheater", "-o", out, "-tubes", "2"}},
+		{"tubes too many", []string{"gen", "mesh", "solarheater", "-o", out, "-tubes", "100"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

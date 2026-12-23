@@ -193,7 +193,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 	switch preset {
 	case "arcade", "retro", "scifi", "horror", "tabletop":
 	default:
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: unsupported preset %q (want arcade, retro, scifi, horror, or tabletop)", opts.Preset)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: unsupported preset %q (want arcade, retro, scifi, horror, or tabletop)", opts.Preset)
 	}
 
 	def := mpnbDefaultsForPreset(preset)
@@ -203,7 +203,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		length = def.length
 	}
 	if !mpnbIsFinite(length) || length < mpnbMinLength || length > mpnbMaxLength {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: length must be 0 or in [%.2f, %.2f], got %v", mpnbMinLength, mpnbMaxLength, opts.Length)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: length must be 0 or in [%.2f, %.2f], got %v", mpnbMinLength, mpnbMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -211,7 +211,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		width = def.width
 	}
 	if !mpnbIsFinite(width) || width < mpnbMinWidth || width > mpnbMaxWidth {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: width must be 0 or in [%.2f, %.2f], got %v", mpnbMinWidth, mpnbMaxWidth, opts.Width)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: width must be 0 or in [%.2f, %.2f], got %v", mpnbMinWidth, mpnbMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
@@ -219,7 +219,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		height = def.height
 	}
 	if !mpnbIsFinite(height) || height < mpnbMinHeight || height > mpnbMaxHeight {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: height must be 0 or in [%.2f, %.2f], got %v", mpnbMinHeight, mpnbMaxHeight, opts.Height)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: height must be 0 or in [%.2f, %.2f], got %v", mpnbMinHeight, mpnbMaxHeight, opts.Height)
 	}
 
 	slope := opts.PlayfieldSlope
@@ -227,7 +227,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		slope = def.playfieldSlope
 	}
 	if !mpnbIsFinite(slope) || slope < mpnbMinSlope || slope > mpnbMaxSlope {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: playfield-slope must be 0 or in [%.1f, %.1f], got %v", mpnbMinSlope, mpnbMaxSlope, opts.PlayfieldSlope)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: playfield-slope must be 0 or in [%.1f, %.1f], got %v", mpnbMinSlope, mpnbMaxSlope, opts.PlayfieldSlope)
 	}
 
 	bumpers := opts.Bumpers
@@ -235,12 +235,12 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		bumpers = mpnbDefaultBumpers
 	}
 	if bumpers < mpnbMinBumpers || bumpers > mpnbMaxBumpers {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: bumpers must be in [%d, %d], got %d", mpnbMinBumpers, mpnbMaxBumpers, opts.Bumpers)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: bumpers must be in [%d, %d], got %d", mpnbMinBumpers, mpnbMaxBumpers, opts.Bumpers)
 	}
 
 	ramps := opts.Ramps
 	if ramps < mpnbMinRamps || ramps > mpnbMaxRamps {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: ramps must be in [%d, %d], got %d", mpnbMinRamps, mpnbMaxRamps, opts.Ramps)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: ramps must be in [%d, %d], got %d", mpnbMinRamps, mpnbMaxRamps, opts.Ramps)
 	}
 
 	segments := opts.Segments
@@ -248,7 +248,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		segments = mpnbDefaultSegments
 	}
 	if segments < mpnbMinSegments || segments > mpnbMaxSegments {
-		return mpnbNormalizedOpts{}, fmt.Errorf("meshpinball: segments must be in [%d, %d], got %d", mpnbMinSegments, mpnbMaxSegments, opts.Segments)
+		return mpnbNormalizedOpts{}, fmt.Errorf("gen mesh pinball: segments must be in [%d, %d], got %d", mpnbMinSegments, mpnbMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, fallback, label string) ([3]float64, error) {
@@ -258,7 +258,7 @@ func mpnbNormalizeOptions(opts MeshPinballOptions) (mpnbNormalizedOpts, error) {
 		}
 		c, err := mpnbParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshpinball: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh pinball: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -516,7 +516,7 @@ func BuildMeshPinball(opts MeshPinballOptions) (*scenemodel.Built, MeshPinballRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pinball_machine")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPinballReport{}, fmt.Errorf("meshpinball: build scene graph: %w", err)
+		return nil, MeshPinballReport{}, fmt.Errorf("gen mesh pinball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -587,7 +587,7 @@ func BuildMeshPinball(opts MeshPinballOptions) (*scenemodel.Built, MeshPinballRe
 // WriteMeshPinballGLB generates a procedural pinball machine GLB and writes it atomically to outPath.
 func WriteMeshPinballGLB(outPath string, opts MeshPinballOptions) (MeshPinballReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPinballReport{}, errors.New("meshpinball: output path is required")
+		return MeshPinballReport{}, errors.New("gen mesh pinball: output path is required")
 	}
 
 	built, rep, err := BuildMeshPinball(opts)
@@ -597,14 +597,14 @@ func WriteMeshPinballGLB(outPath string, opts MeshPinballOptions) (MeshPinballRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPinballReport{}, fmt.Errorf("meshpinball: export glb: %w", err)
+		return MeshPinballReport{}, fmt.Errorf("gen mesh pinball: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPinballReport{}, fmt.Errorf("meshpinball: mkdir: %w", err)
+		return MeshPinballReport{}, fmt.Errorf("gen mesh pinball: mkdir: %w", err)
 	}
 	if err := mpnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPinballReport{}, fmt.Errorf("meshpinball: write %s: %w", outPath, err)
+		return MeshPinballReport{}, fmt.Errorf("gen mesh pinball: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

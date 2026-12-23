@@ -35,7 +35,7 @@ func TestMeshSiloBunkerStylesAndValidity(t *testing.T) {
 				"-material", "concrete",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -145,7 +145,7 @@ func TestMeshSiloBunkerDeterminismAndVariations(t *testing.T) {
 			"-open", "0.5",
 			"-material", "olive",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("icbm run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -239,17 +239,17 @@ func TestMeshSiloBunkerUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "silobunker"},
-		{"gen", "mesh", "silobunker", "extra.glb", "-out", out},
-		{"gen", "mesh", "silobunker", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "silobunker", "-material", "wood", "-out", out},
-		{"gen", "mesh", "silobunker", "-width", "3", "-out", out},
-		{"gen", "mesh", "silobunker", "-width", "120", "-out", out},
-		{"gen", "mesh", "silobunker", "-depth", "2", "-out", out},
-		{"gen", "mesh", "silobunker", "-depth", "150", "-out", out},
-		{"gen", "mesh", "silobunker", "-height", "1", "-out", out},
-		{"gen", "mesh", "silobunker", "-height", "40", "-out", out},
-		{"gen", "mesh", "silobunker", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "silobunker", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "silobunker", "extra.glb", "-o", out},
+		{"gen", "mesh", "silobunker", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "silobunker", "-material", "wood", "-o", out},
+		{"gen", "mesh", "silobunker", "-width", "3", "-o", out},
+		{"gen", "mesh", "silobunker", "-width", "120", "-o", out},
+		{"gen", "mesh", "silobunker", "-depth", "2", "-o", out},
+		{"gen", "mesh", "silobunker", "-depth", "150", "-o", out},
+		{"gen", "mesh", "silobunker", "-height", "1", "-o", out},
+		{"gen", "mesh", "silobunker", "-height", "40", "-o", out},
+		{"gen", "mesh", "silobunker", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "silobunker", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

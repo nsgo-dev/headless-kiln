@@ -120,7 +120,7 @@ func TestTexMarbleSlabCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "marbleslab",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -377,7 +377,7 @@ func TestTexMarbleSlabOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "marbleslab",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "nero",
 		"-size", "32",
 		"-repeat", "2",
@@ -402,7 +402,7 @@ func TestTexMarbleSlabOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "marbleslab",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "verde",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -424,16 +424,16 @@ func TestTexMarbleSlabCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "marbleslab", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "marbleslab", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "marbleslab", "-out", out, "-style", "granite", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "marbleslab", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "marbleslab", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "marbleslab", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "marbleslab", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "marbleslab", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "marbleslab", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "marbleslab", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "marbleslab", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "marbleslab", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "marbleslab", "-o", out, "-style", "granite", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "marbleslab", "-o", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "marbleslab", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "marbleslab", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "marbleslab", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "marbleslab", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "marbleslab", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "marbleslab", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "marbleslab", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

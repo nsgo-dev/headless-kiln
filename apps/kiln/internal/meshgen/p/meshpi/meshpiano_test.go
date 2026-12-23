@@ -32,7 +32,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGrand,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpiano grand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh piano grand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpnoResult
@@ -70,7 +70,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 		"-bench=false",
 		"-o", outSynth,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpiano synth exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh piano synth exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSynth) || !strings.Contains(stdout.String(), "preset=synth") || !strings.Contains(stdout.String(), "bench=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

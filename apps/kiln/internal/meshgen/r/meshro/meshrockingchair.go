@@ -100,11 +100,11 @@ func mrckcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrockingchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh rockingchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrockingchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh rockingchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -2178,7 +2178,7 @@ func mrckcBuild(opts mrckcOptions) (*scenemodel.Built, mrckcReport, error) {
 	case "wicker":
 		mrckcBuildWicker(pal, rng, opts.Blanket)
 	default:
-		return nil, mrckcReport{}, fmt.Errorf("meshrockingchair: unknown style %q", opts.Style)
+		return nil, mrckcReport{}, fmt.Errorf("gen mesh rockingchair: unknown style %q", opts.Style)
 	}
 
 	// Step 1: Compute raw upright bounds to scale cleanly to (targetW, targetH, targetD).
@@ -2388,7 +2388,7 @@ func mrckcWriteGLB(outPath string, opts mrckcOptions) (mrckcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrckcReport{}, fmt.Errorf("meshrockingchair: export glb: %w", err)
+		return mrckcReport{}, fmt.Errorf("gen mesh rockingchair: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mrckcReport{}, err

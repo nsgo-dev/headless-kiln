@@ -89,11 +89,11 @@ func mtwtkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtowtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh towtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtowtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh towtruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -165,19 +165,19 @@ func mtwtkNormalizeOptions(opts mtwtkOptions) (mtwtkNormalizedOpts, error) {
 		style = mtwtkDefaultStyle
 	}
 	if !mtwtkValidStyle(style) {
-		return mtwtkNormalizedOpts{}, fmt.Errorf("meshtowtruck: unsupported style %q", opts.Style)
+		return mtwtkNormalizedOpts{}, fmt.Errorf("gen mesh towtruck: unsupported style %q", opts.Style)
 	}
 	if !mtwtkIsFinite(opts.Width) || opts.Width < 0 {
-		return mtwtkNormalizedOpts{}, fmt.Errorf("meshtowtruck: width must be finite and >= 0, got %v", opts.Width)
+		return mtwtkNormalizedOpts{}, fmt.Errorf("gen mesh towtruck: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mtwtkIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mtwtkNormalizedOpts{}, fmt.Errorf("meshtowtruck: depth must be finite and >= 0, got %v", opts.Depth)
+		return mtwtkNormalizedOpts{}, fmt.Errorf("gen mesh towtruck: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mtwtkIsFinite(opts.Height) || opts.Height < 0 {
-		return mtwtkNormalizedOpts{}, fmt.Errorf("meshtowtruck: height must be finite and >= 0, got %v", opts.Height)
+		return mtwtkNormalizedOpts{}, fmt.Errorf("gen mesh towtruck: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mtwtkIsFinite(opts.Deploy) || opts.Deploy < 0 || opts.Deploy > 1 {
-		return mtwtkNormalizedOpts{}, fmt.Errorf("meshtowtruck: deploy must be finite and in [0, 1], got %v", opts.Deploy)
+		return mtwtkNormalizedOpts{}, fmt.Errorf("gen mesh towtruck: deploy must be finite and in [0, 1], got %v", opts.Deploy)
 	}
 
 	return mtwtkNormalizedOpts{
@@ -527,7 +527,7 @@ func mtwtkBuild(opts mtwtkOptions) (*scenemodel.Built, mtwtkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("towtruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtwtkReport{}, fmt.Errorf("meshtowtruck: build scene graph: %w", err)
+		return nil, mtwtkReport{}, fmt.Errorf("gen mesh towtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -598,7 +598,7 @@ func mtwtkBuild(opts mtwtkOptions) (*scenemodel.Built, mtwtkReport, error) {
 
 func mtwtkWriteGLB(outPath string, opts mtwtkOptions) (mtwtkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtwtkReport{}, errors.New("meshtowtruck: output path is required")
+		return mtwtkReport{}, errors.New("gen mesh towtruck: output path is required")
 	}
 	built, rep, err := mtwtkBuild(opts)
 	if err != nil {
@@ -606,13 +606,13 @@ func mtwtkWriteGLB(outPath string, opts mtwtkOptions) (mtwtkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtwtkReport{}, fmt.Errorf("meshtowtruck: export glb: %w", err)
+		return mtwtkReport{}, fmt.Errorf("gen mesh towtruck: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtwtkReport{}, fmt.Errorf("meshtowtruck: mkdir: %w", err)
+		return mtwtkReport{}, fmt.Errorf("gen mesh towtruck: mkdir: %w", err)
 	}
 	if err := mtwtkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtwtkReport{}, fmt.Errorf("meshtowtruck: write glb: %w", err)
+		return mtwtkReport{}, fmt.Errorf("gen mesh towtruck: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

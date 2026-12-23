@@ -158,23 +158,23 @@ func mblpNormalizeOptions(opts MeshBlimpOptions) (mblpNormalizedOpts, error) {
 	switch preset {
 	case "stadium", "patrol", "barrage", "tour", "survey":
 	default:
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: unsupported preset %q (want stadium, patrol, barrage, tour, or survey)", opts.Preset)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: unsupported preset %q (want stadium, patrol, barrage, tour, or survey)", opts.Preset)
 	}
 
 	if !mblpIsFinite(opts.Length) || opts.Length <= 0 {
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: length must be finite and > 0, got %v", opts.Length)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mblpIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: radius must be finite and > 0, got %v", opts.Radius)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mblpIsFinite(opts.FinSpan) || opts.FinSpan <= 0 {
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: fin-span must be finite and > 0, got %v", opts.FinSpan)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: fin-span must be finite and > 0, got %v", opts.FinSpan)
 	}
 	if !mblpIsFinite(opts.PropAngle) {
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: prop-angle must be finite, got %v", opts.PropAngle)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: prop-angle must be finite, got %v", opts.PropAngle)
 	}
 	if opts.Segments < mblpMinSegments || opts.Segments > mblpMaxSegments {
-		return mblpNormalizedOpts{}, fmt.Errorf("meshblimp: segments must be in [%d, %d], got %d", mblpMinSegments, mblpMaxSegments, opts.Segments)
+		return mblpNormalizedOpts{}, fmt.Errorf("gen mesh blimp: segments must be in [%d, %d], got %d", mblpMinSegments, mblpMaxSegments, opts.Segments)
 	}
 
 	pal := mblpPaletteForPreset(preset)
@@ -186,7 +186,7 @@ func mblpNormalizeOptions(opts MeshBlimpOptions) (mblpNormalizedOpts, error) {
 		}
 		c, err := mblpParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshblimp: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh blimp: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -431,7 +431,7 @@ func BuildMeshBlimp(opts MeshBlimpOptions) (*scenemodel.Built, MeshBlimpReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBlimpReport{}, fmt.Errorf("meshblimp: build scene graph: %w", err)
+		return nil, MeshBlimpReport{}, fmt.Errorf("gen mesh blimp: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -503,7 +503,7 @@ func BuildMeshBlimp(opts MeshBlimpOptions) (*scenemodel.Built, MeshBlimpReport, 
 // WriteMeshBlimpGLB generates a procedural blimp aerial prop and writes it atomically to outPath.
 func WriteMeshBlimpGLB(outPath string, opts MeshBlimpOptions) (MeshBlimpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBlimpReport{}, errors.New("meshblimp: output path is required")
+		return MeshBlimpReport{}, errors.New("gen mesh blimp: output path is required")
 	}
 
 	built, rep, err := BuildMeshBlimp(opts)
@@ -513,14 +513,14 @@ func WriteMeshBlimpGLB(outPath string, opts MeshBlimpOptions) (MeshBlimpReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBlimpReport{}, fmt.Errorf("meshblimp: export glb: %w", err)
+		return MeshBlimpReport{}, fmt.Errorf("gen mesh blimp: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBlimpReport{}, fmt.Errorf("meshblimp: mkdir: %w", err)
+		return MeshBlimpReport{}, fmt.Errorf("gen mesh blimp: mkdir: %w", err)
 	}
 	if err := mblpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBlimpReport{}, fmt.Errorf("meshblimp: write %s: %w", outPath, err)
+		return MeshBlimpReport{}, fmt.Errorf("gen mesh blimp: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

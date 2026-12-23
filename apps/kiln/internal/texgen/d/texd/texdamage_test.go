@@ -17,7 +17,7 @@ func TestTexDamageCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "damage",
-		"-out", outPath,
+		"-o", outPath,
 		"-size", "128",
 		"-style", "splatter",
 		"-intensity", "1.1",
@@ -26,7 +26,7 @@ func TestTexDamageCLIOperations(t *testing.T) {
 		"-seed", "19",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdamage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex damage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tdmgResult
@@ -56,10 +56,10 @@ func TestTexDamageCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "damage",
-		"-out", bulletOut,
+		"-o", bulletOut,
 		"-size", "64",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texdamage text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex damage text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), bulletOut) || !strings.Contains(stdout.String(), "style=bullet") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -76,15 +76,15 @@ func TestTexDamageCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "damage"},
-		{"gen", "tex", "damage", "extra-arg", "-out", outPath},
-		{"gen", "tex", "damage", "-out", outPath, "-size", "16"},
-		{"gen", "tex", "damage", "-out", outPath, "-size", "4096"},
-		{"gen", "tex", "damage", "-out", outPath, "-style", "unknown"},
-		{"gen", "tex", "damage", "-out", outPath, "-intensity", "0"},
-		{"gen", "tex", "damage", "-out", outPath, "-intensity", "2.5"},
-		{"gen", "tex", "damage", "-out", outPath, "-radius", "0.05"},
-		{"gen", "tex", "damage", "-out", outPath, "-radius", "0.99"},
-		{"gen", "tex", "damage", "-out", outPath, "-color", "notacolor"},
+		{"gen", "tex", "damage", "extra-arg", "-o", outPath},
+		{"gen", "tex", "damage", "-o", outPath, "-size", "16"},
+		{"gen", "tex", "damage", "-o", outPath, "-size", "4096"},
+		{"gen", "tex", "damage", "-o", outPath, "-style", "unknown"},
+		{"gen", "tex", "damage", "-o", outPath, "-intensity", "0"},
+		{"gen", "tex", "damage", "-o", outPath, "-intensity", "2.5"},
+		{"gen", "tex", "damage", "-o", outPath, "-radius", "0.05"},
+		{"gen", "tex", "damage", "-o", outPath, "-radius", "0.99"},
+		{"gen", "tex", "damage", "-o", outPath, "-color", "notacolor"},
 	}
 
 	for _, args := range cases {
@@ -95,7 +95,7 @@ func TestTexDamageCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "damage", "-out", outPath, "-style", "bad", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "damage", "-o", outPath, "-style", "bad", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result

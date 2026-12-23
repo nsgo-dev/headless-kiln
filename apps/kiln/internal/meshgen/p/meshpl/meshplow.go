@@ -100,11 +100,11 @@ func mplowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplow takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh plow takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplow needs -o <output.glb>")
+			return clikit.Usagef("gen mesh plow needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -301,7 +301,7 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 		style = mplowDefaultStyle
 	}
 	if !mplowValidStyle(style) {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: unsupported style %q", opts.Style)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mplowDefaultDims(style)
@@ -310,21 +310,21 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mplowMinWidth || width > mplowMaxWidth {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: width must be in [%.1f, %.1f], got %v", mplowMinWidth, mplowMaxWidth, opts.Width)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: width must be in [%.1f, %.1f], got %v", mplowMinWidth, mplowMaxWidth, opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mplowMinDepth || depth > mplowMaxDepth {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: depth must be in [%.1f, %.1f], got %v", mplowMinDepth, mplowMaxDepth, opts.Depth)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: depth must be in [%.1f, %.1f], got %v", mplowMinDepth, mplowMaxDepth, opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mplowMinHeight || height > mplowMaxHeight {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: height must be in [%.1f, %.1f], got %v", mplowMinHeight, mplowMaxHeight, opts.Height)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: height must be in [%.1f, %.1f], got %v", mplowMinHeight, mplowMaxHeight, opts.Height)
 	}
 
 	blades := opts.Blades
@@ -332,10 +332,10 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 		blades = mplowDefaultBlades
 	}
 	if blades < mplowMinBlades || blades > mplowMaxBlades {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: blades must be in [%d, %d], got %d", mplowMinBlades, mplowMaxBlades, opts.Blades)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: blades must be in [%d, %d], got %d", mplowMinBlades, mplowMaxBlades, opts.Blades)
 	}
 	if math.IsNaN(opts.Angle) || math.IsInf(opts.Angle, 0) || opts.Angle < mplowMinAngle || opts.Angle > mplowMaxAngle {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: angle must be in [%.0f, %.0f], got %v", mplowMinAngle, mplowMaxAngle, opts.Angle)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: angle must be in [%.0f, %.0f], got %v", mplowMinAngle, mplowMaxAngle, opts.Angle)
 	}
 
 	b := mplowNewBuilder(opts.Seed)
@@ -388,7 +388,7 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("plow")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplowReport{}, fmt.Errorf("meshplow: build scene graph: %w", err)
+		return nil, mplowReport{}, fmt.Errorf("gen mesh plow: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -461,7 +461,7 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 
 func mplowWriteGLB(outPath string, opts mplowOptions) (mplowReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplowReport{}, errors.New("meshplow: output path is required")
+		return mplowReport{}, errors.New("gen mesh plow: output path is required")
 	}
 	built, rep, err := mplowBuild(opts)
 	if err != nil {
@@ -469,13 +469,13 @@ func mplowWriteGLB(outPath string, opts mplowOptions) (mplowReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplowReport{}, fmt.Errorf("meshplow: export glb: %w", err)
+		return mplowReport{}, fmt.Errorf("gen mesh plow: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplowReport{}, fmt.Errorf("meshplow: mkdir: %w", err)
+		return mplowReport{}, fmt.Errorf("gen mesh plow: mkdir: %w", err)
 	}
 	if err := mplowWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplowReport{}, fmt.Errorf("meshplow: write %s: %w", outPath, err)
+		return mplowReport{}, fmt.Errorf("gen mesh plow: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

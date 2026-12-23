@@ -228,12 +228,12 @@ func mftrNormalizeOptions(opts MeshFiretruckOptions) (mftrNormalizedOpts, error)
 	}
 	spec, ok := mftrPresetDefaults(preset)
 	if !ok {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: unsupported preset %q (want ladder, pumper, airport, brush, or vintage)", opts.Preset)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: unsupported preset %q (want ladder, pumper, airport, brush, or vintage)", opts.Preset)
 	}
 
 	length := opts.Length
 	if !mftrIsFinite(length) || length < 0 {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: length must be finite and >= 0, got %v", opts.Length)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.length
@@ -241,7 +241,7 @@ func mftrNormalizeOptions(opts MeshFiretruckOptions) (mftrNormalizedOpts, error)
 
 	width := opts.Width
 	if !mftrIsFinite(width) || width < 0 {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: width must be finite and >= 0, got %v", opts.Width)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -249,20 +249,20 @@ func mftrNormalizeOptions(opts MeshFiretruckOptions) (mftrNormalizedOpts, error)
 
 	height := opts.Height
 	if !mftrIsFinite(height) || height < 0 {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: height must be finite and >= 0, got %v", opts.Height)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
 	}
 
 	if !mftrIsFinite(opts.LadderAngle) || opts.LadderAngle < mftrMinLadderAngle || opts.LadderAngle > mftrMaxLadderAngle {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: ladder-angle must be in [%g, %g], got %v", mftrMinLadderAngle, mftrMaxLadderAngle, opts.LadderAngle)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: ladder-angle must be in [%g, %g], got %v", mftrMinLadderAngle, mftrMaxLadderAngle, opts.LadderAngle)
 	}
 	if !mftrIsFinite(opts.LadderExtend) || opts.LadderExtend < mftrMinLadderExtend || opts.LadderExtend > mftrMaxLadderExtend {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: ladder-extend must be in [%g, %g], got %v", mftrMinLadderExtend, mftrMaxLadderExtend, opts.LadderExtend)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: ladder-extend must be in [%g, %g], got %v", mftrMinLadderExtend, mftrMaxLadderExtend, opts.LadderExtend)
 	}
 	if !mftrIsFinite(opts.LadderYaw) || opts.LadderYaw < mftrMinLadderYaw || opts.LadderYaw > mftrMaxLadderYaw {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: ladder-yaw must be in [%g, %g], got %v", mftrMinLadderYaw, mftrMaxLadderYaw, opts.LadderYaw)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: ladder-yaw must be in [%g, %g], got %v", mftrMinLadderYaw, mftrMaxLadderYaw, opts.LadderYaw)
 	}
 
 	segs := opts.Segments
@@ -270,7 +270,7 @@ func mftrNormalizeOptions(opts MeshFiretruckOptions) (mftrNormalizedOpts, error)
 		segs = mftrDefaultSegments
 	}
 	if segs < mftrMinSegments || segs > mftrMaxSegments {
-		return mftrNormalizedOpts{}, fmt.Errorf("meshfiretruck: segments must be in [%d, %d], got %d", mftrMinSegments, mftrMaxSegments, segs)
+		return mftrNormalizedOpts{}, fmt.Errorf("gen mesh firetruck: segments must be in [%d, %d], got %d", mftrMinSegments, mftrMaxSegments, segs)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -280,7 +280,7 @@ func mftrNormalizeOptions(opts MeshFiretruckOptions) (mftrNormalizedOpts, error)
 		}
 		c, err := mftrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshfiretruck: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh firetruck: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -514,7 +514,7 @@ func BuildMeshFiretruck(opts MeshFiretruckOptions) (*scenemodel.Built, MeshFiret
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("firetruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFiretruckReport{}, fmt.Errorf("meshfiretruck: build scene graph: %w", err)
+		return nil, MeshFiretruckReport{}, fmt.Errorf("gen mesh firetruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -585,7 +585,7 @@ func BuildMeshFiretruck(opts MeshFiretruckOptions) (*scenemodel.Built, MeshFiret
 // WriteMeshFiretruckGLB generates a procedural fire truck and writes it atomically as GLB to outPath.
 func WriteMeshFiretruckGLB(outPath string, opts MeshFiretruckOptions) (MeshFiretruckReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFiretruckReport{}, errors.New("meshfiretruck: output path is required")
+		return MeshFiretruckReport{}, errors.New("gen mesh firetruck: output path is required")
 	}
 
 	built, rep, err := BuildMeshFiretruck(opts)
@@ -595,14 +595,14 @@ func WriteMeshFiretruckGLB(outPath string, opts MeshFiretruckOptions) (MeshFiret
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFiretruckReport{}, fmt.Errorf("meshfiretruck: export glb: %w", err)
+		return MeshFiretruckReport{}, fmt.Errorf("gen mesh firetruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFiretruckReport{}, fmt.Errorf("meshfiretruck: mkdir: %w", err)
+		return MeshFiretruckReport{}, fmt.Errorf("gen mesh firetruck: mkdir: %w", err)
 	}
 	if err := mftrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFiretruckReport{}, fmt.Errorf("meshfiretruck: write %s: %w", outPath, err)
+		return MeshFiretruckReport{}, fmt.Errorf("gen mesh firetruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

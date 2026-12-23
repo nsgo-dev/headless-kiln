@@ -22,7 +22,7 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "acousticfoam",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -218,7 +218,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "acousticfoam",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "pyramid",
 		"-size", "32",
 		"-repeat", "2",
@@ -243,7 +243,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "acousticfoam",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -265,15 +265,15 @@ func TestTexAcousticFoamCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "acousticfoam", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "acousticfoam", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "acousticfoam", "-out", out, "-style", "baffle", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "acousticfoam", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "acousticfoam", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "acousticfoam", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "acousticfoam", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "acousticfoam", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "acousticfoam", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "acousticfoam", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "acousticfoam", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "acousticfoam", "-o", out, "-style", "baffle", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "acousticfoam", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "acousticfoam", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "acousticfoam", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "acousticfoam", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "acousticfoam", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "acousticfoam", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "acousticfoam", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

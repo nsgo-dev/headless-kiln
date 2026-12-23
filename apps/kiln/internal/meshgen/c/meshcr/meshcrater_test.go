@@ -36,7 +36,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLunar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrater lunar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh crater lunar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrtrResult
@@ -75,7 +75,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 		"-ejecta", "12",
 		"-o", outAlien,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrater alien exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh crater alien exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAlien) || !strings.Contains(stdout.String(), "preset=alien") || !strings.Contains(stdout.String(), "ejecta=12") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

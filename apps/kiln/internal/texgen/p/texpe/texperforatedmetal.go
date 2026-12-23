@@ -94,7 +94,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
 	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfmMinSize, tprfmMaxSize))
 	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tprfmMinRepeat, tprfmMaxRepeat))
@@ -105,14 +105,14 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texperforatedmetal takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex perforatedmetal takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texperforatedmetal requires -out <directory>")
+			return clikit.Usagef("gen tex perforatedmetal requires -o <directory>")
 		}
 		if info, err := os.Stat(outDir); err == nil && !info.IsDir() {
-			return clikit.Usagef("-out %q exists and is not a directory", outDir)
+			return clikit.Usagef("-o %q exists and is not a directory", outDir)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

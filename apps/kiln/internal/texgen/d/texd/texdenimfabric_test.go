@@ -26,7 +26,7 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "denimfabric",
-				"-out", outPrefix,
+				"-o", outPrefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -147,7 +147,7 @@ func TestTexDenimFabricDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "denimfabric",
-			"-out", out,
+			"-o", out,
 			"-style", "stonewash",
 			"-size", "64",
 			"-repeat", "2",
@@ -307,7 +307,7 @@ func TestTexDenimFabricOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "denimfabric",
-		"-out", dir,
+		"-o", dir,
 		"-style", "workwear",
 		"-size", "32",
 		"-repeat", "2",
@@ -336,15 +336,15 @@ func TestTexDenimFabricCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "denimfabric", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "denimfabric", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "denimfabric", "-out", out, "-style", "silk", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "denimfabric", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "denimfabric", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "denimfabric", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"gen", "tex", "denimfabric", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"gen", "tex", "denimfabric", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"wear-negative", []string{"gen", "tex", "denimfabric", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"gen", "tex", "denimfabric", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "denimfabric", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "denimfabric", "-o", out, "-style", "silk", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "denimfabric", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "denimfabric", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "denimfabric", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "denimfabric", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "denimfabric", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "denimfabric", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "denimfabric", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

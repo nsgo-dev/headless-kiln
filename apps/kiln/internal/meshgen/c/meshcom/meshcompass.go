@@ -77,7 +77,7 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcmpDefaultPreset, "compass `preset`: pocket, binnacle, lensatic, arcane, sundial, or chart")
 	fs.Float64Var(&scale, "scale", mcmpDefaultScale, "uniform `scale` multiplier (0.01..100)")
 	fs.Float64Var(&heading, "heading", mcmpDefaultHeading, "magnetic needle bearing `degrees` (0..360)")
@@ -88,11 +88,11 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcompass takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh compass takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcompass needs -out <output.glb>")
+			return clikit.Usagef("gen mesh compass needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1288,7 +1288,7 @@ func mcmpBuild(opts mcmpOptions) (*scenemodel.Built, mcmpReport, error) {
 	case "chart":
 		mcmpBuildChart(rig, opts, rng)
 	default:
-		return nil, mcmpReport{}, fmt.Errorf("meshcompass: unknown preset %q", opts.Preset)
+		return nil, mcmpReport{}, fmt.Errorf("gen mesh compass: unknown preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -1301,7 +1301,7 @@ func mcmpBuild(opts mcmpOptions) (*scenemodel.Built, mcmpReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcmpReport{}, errors.New("meshcompass: generated empty mesh")
+		return nil, mcmpReport{}, errors.New("gen mesh compass: generated empty mesh")
 	}
 
 	scale := opts.Scale
@@ -1355,7 +1355,7 @@ func mcmpBuild(opts mcmpOptions) (*scenemodel.Built, mcmpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcmpReport{}, fmt.Errorf("meshcompass: build scene graph: %w", err)
+		return nil, mcmpReport{}, fmt.Errorf("gen mesh compass: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1442,7 +1442,7 @@ func mcmpWriteFileAtomic(path string, data []byte) error {
 
 func mcmpWriteGLB(outPath string, opts mcmpOptions) (mcmpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcmpReport{}, errors.New("meshcompass: output path is required")
+		return mcmpReport{}, errors.New("gen mesh compass: output path is required")
 	}
 
 	built, rep, err := mcmpBuild(opts)
@@ -1452,14 +1452,14 @@ func mcmpWriteGLB(outPath string, opts mcmpOptions) (mcmpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcmpReport{}, fmt.Errorf("meshcompass: export glb: %w", err)
+		return mcmpReport{}, fmt.Errorf("gen mesh compass: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcmpReport{}, fmt.Errorf("meshcompass: mkdir: %w", err)
+		return mcmpReport{}, fmt.Errorf("gen mesh compass: mkdir: %w", err)
 	}
 	if err := mcmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcmpReport{}, fmt.Errorf("meshcompass: write %s: %w", outPath, err)
+		return mcmpReport{}, fmt.Errorf("gen mesh compass: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

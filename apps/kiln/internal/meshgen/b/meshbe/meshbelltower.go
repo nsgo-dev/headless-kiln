@@ -101,7 +101,7 @@ func mbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbltDefaultPreset,
 		fmt.Sprintf("bell tower `preset`: %s", strings.Join(mbltPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", mbltDefaultScale, "uniform model `scale` multiplier (> 0)")
@@ -114,11 +114,11 @@ func mbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbelltower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh belltower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbelltower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh belltower needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -317,7 +317,7 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 	switch preset {
 	case "gothic", "mission", "japanese", "campanile", "orthodox", "ruined":
 	default:
-		return nil, mbltReport{}, fmt.Errorf("meshbelltower: unsupported preset %q", preset)
+		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: unsupported preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -325,12 +325,12 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 		scale = mbltDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mbltReport{}, fmt.Errorf("meshbelltower: invalid scale %v", scale)
+		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: invalid scale %v", scale)
 	}
 
 	bells := opts.Bells
 	if bells < mbltMinBells || bells > mbltMaxBells {
-		return nil, mbltReport{}, fmt.Errorf("meshbelltower: bells must be in [%d, %d], got %d", mbltMinBells, mbltMaxBells, bells)
+		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: bells must be in [%d, %d], got %d", mbltMinBells, mbltMaxBells, bells)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -340,7 +340,7 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 		switch finish {
 		case "limestone", "brick", "stucco", "cedar", "mossy":
 		default:
-			return nil, mbltReport{}, fmt.Errorf("meshbelltower: unsupported finish %q", finish)
+			return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: unsupported finish %q", finish)
 		}
 	}
 
@@ -413,13 +413,13 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mbltReport{}, errors.New("meshbelltower: generated empty mesh")
+		return nil, mbltReport{}, errors.New("gen mesh belltower: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("belltower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbltReport{}, fmt.Errorf("meshbelltower: build scene graph: %w", err)
+		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -483,7 +483,7 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 
 func mbltWriteGLB(outPath string, opts mbltOptions) (mbltReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbltReport{}, errors.New("meshbelltower: output path is required")
+		return mbltReport{}, errors.New("gen mesh belltower: output path is required")
 	}
 
 	built, rep, err := mbltBuild(opts)
@@ -493,14 +493,14 @@ func mbltWriteGLB(outPath string, opts mbltOptions) (mbltReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbltReport{}, fmt.Errorf("meshbelltower: export glb: %w", err)
+		return mbltReport{}, fmt.Errorf("gen mesh belltower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbltReport{}, fmt.Errorf("meshbelltower: mkdir: %w", err)
+		return mbltReport{}, fmt.Errorf("gen mesh belltower: mkdir: %w", err)
 	}
 	if err := mbltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbltReport{}, fmt.Errorf("meshbelltower: write %s: %w", outPath, err)
+		return mbltReport{}, fmt.Errorf("gen mesh belltower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

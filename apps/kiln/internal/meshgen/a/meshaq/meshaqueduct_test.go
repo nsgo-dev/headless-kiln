@@ -37,7 +37,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshaqueduct roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh aqueduct roman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc maqdResult
@@ -76,7 +76,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 		"-tiers", "2",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshaqueduct arcane exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh aqueduct arcane exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArcane) || !strings.Contains(stdout.String(), "preset=arcane") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

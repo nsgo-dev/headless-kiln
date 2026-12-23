@@ -112,7 +112,7 @@ func mptrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mptrbDefaultStyle, "patrol boat `style`: gunboat, coastguard, or stealth")
 	fs.Float64Var(&length, "length", 0, "overall hull `length` in meters (0 = style default, or 5.0..28.0)")
 	fs.Float64Var(&beam, "beam", 0, "overall hull `beam` width in meters (0 = style default, or 1.8..8.5)")
@@ -124,11 +124,11 @@ func mptrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpatrolboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh patrolboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpatrolboat needs -out <output.glb>")
+			return clikit.Usagef("gen mesh patrolboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -198,7 +198,7 @@ func mptrbBuild(opts mptrbOptions) (*scenemodel.Built, mptrbReport, error) {
 		style = mptrbDefaultStyle
 	}
 	if !mptrbValidStyle(style) {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: unsupported style %q", opts.Style)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: unsupported style %q", opts.Style)
 	}
 
 	defL, defB, defH, defMat := mptrbStyleDefaults(style)
@@ -217,17 +217,17 @@ func mptrbBuild(opts mptrbOptions) (*scenemodel.Built, mptrbReport, error) {
 		matPreset = defMat
 	}
 	if !mptrbValidMaterial(matPreset) {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: unsupported material preset %q", opts.Material)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: unsupported material preset %q", opts.Material)
 	}
 
 	if !mptrbIsFinite(l) || l < mptrbMinLength || l > mptrbMaxLength {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: length out of range: %v", l)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: length out of range: %v", l)
 	}
 	if !mptrbIsFinite(b) || b < mptrbMinBeam || b > mptrbMaxBeam {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: beam out of range: %v", b)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: beam out of range: %v", b)
 	}
 	if !mptrbIsFinite(h) || h < mptrbMinHeight || h > mptrbMaxHeight {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: height out of range: %v", h)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: height out of range: %v", h)
 	}
 
 	opts.Style = style
@@ -293,7 +293,7 @@ func mptrbBuild(opts mptrbOptions) (*scenemodel.Built, mptrbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("patrolboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mptrbReport{}, fmt.Errorf("meshpatrolboat: build scene graph: %w", err)
+		return nil, mptrbReport{}, fmt.Errorf("gen mesh patrolboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -565,7 +565,7 @@ func mptrbMaterialDefs(preset, style string, lit bool, mats *mptrbMaterials) []m
 
 func mptrbWriteGLB(outPath string, opts mptrbOptions) (mptrbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mptrbReport{}, errors.New("meshpatrolboat: output path is required")
+		return mptrbReport{}, errors.New("gen mesh patrolboat: output path is required")
 	}
 	built, rep, err := mptrbBuild(opts)
 	if err != nil {
@@ -573,13 +573,13 @@ func mptrbWriteGLB(outPath string, opts mptrbOptions) (mptrbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mptrbReport{}, fmt.Errorf("meshpatrolboat: export glb: %w", err)
+		return mptrbReport{}, fmt.Errorf("gen mesh patrolboat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mptrbReport{}, fmt.Errorf("meshpatrolboat: mkdir: %w", err)
+		return mptrbReport{}, fmt.Errorf("gen mesh patrolboat: mkdir: %w", err)
 	}
 	if err := mptrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mptrbReport{}, fmt.Errorf("meshpatrolboat: write %s: %w", outPath, err)
+		return mptrbReport{}, fmt.Errorf("gen mesh patrolboat: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

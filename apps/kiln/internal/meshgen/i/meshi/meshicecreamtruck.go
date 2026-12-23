@@ -88,11 +88,11 @@ func mictrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshicecreamtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh icecreamtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshicecreamtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh icecreamtruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -173,7 +173,7 @@ func mictrResolveConfig(opts mictrOptions) (mictrConfig, error) {
 		style = mictrDefaultStyle
 	}
 	if !mictrValidStyle(style) {
-		return mictrConfig{}, fmt.Errorf("meshicecreamtruck: unknown style %q", style)
+		return mictrConfig{}, fmt.Errorf("gen mesh icecreamtruck: unknown style %q", style)
 	}
 	dw, dd, dh := mictrDefaultDims(style)
 	w := opts.Width
@@ -189,13 +189,13 @@ func mictrResolveConfig(opts mictrOptions) (mictrConfig, error) {
 		h = dh
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mictrConfig{}, fmt.Errorf("meshicecreamtruck: invalid width %v", w)
+		return mictrConfig{}, fmt.Errorf("gen mesh icecreamtruck: invalid width %v", w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return mictrConfig{}, fmt.Errorf("meshicecreamtruck: invalid depth %v", d)
+		return mictrConfig{}, fmt.Errorf("gen mesh icecreamtruck: invalid depth %v", d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mictrConfig{}, fmt.Errorf("meshicecreamtruck: invalid height %v", h)
+		return mictrConfig{}, fmt.Errorf("gen mesh icecreamtruck: invalid height %v", h)
 	}
 	// Clamp minimum practical dimensions so vehicle sub-assemblies stay well-formed.
 	if w < 1.45 {
@@ -892,7 +892,7 @@ func mictrBuild(opts mictrOptions) (*scenemodel.Built, mictrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("icecreamtruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mictrReport{}, fmt.Errorf("meshicecreamtruck: build scene graph: %w", err)
+		return nil, mictrReport{}, fmt.Errorf("gen mesh icecreamtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1991,7 +1991,7 @@ func mictrWriteFileAtomic(path string, data []byte) error {
 
 func mictrWriteGLB(outPath string, opts mictrOptions) (mictrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mictrReport{}, errors.New("meshicecreamtruck: output path is required")
+		return mictrReport{}, errors.New("gen mesh icecreamtruck: output path is required")
 	}
 
 	built, rep, err := mictrBuild(opts)
@@ -2001,14 +2001,14 @@ func mictrWriteGLB(outPath string, opts mictrOptions) (mictrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mictrReport{}, fmt.Errorf("meshicecreamtruck: export glb: %w", err)
+		return mictrReport{}, fmt.Errorf("gen mesh icecreamtruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mictrReport{}, fmt.Errorf("meshicecreamtruck: mkdir: %w", err)
+		return mictrReport{}, fmt.Errorf("gen mesh icecreamtruck: mkdir: %w", err)
 	}
 	if err := mictrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mictrReport{}, fmt.Errorf("meshicecreamtruck: write %s: %w", outPath, err)
+		return mictrReport{}, fmt.Errorf("gen mesh icecreamtruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

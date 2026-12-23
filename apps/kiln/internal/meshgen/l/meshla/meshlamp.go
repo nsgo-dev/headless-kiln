@@ -43,11 +43,11 @@ func mlampDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlamp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lamp takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlamp needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lamp needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

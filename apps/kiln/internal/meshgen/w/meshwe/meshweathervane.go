@@ -89,7 +89,7 @@ func mwvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwvnDefaultPreset, "weathervane `preset`: rooster, dragon, ship, anemometer, cupola, or witch")
 	fs.Float64Var(&scale, "scale", mwvnDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.Float64Var(&heading, "heading", mwvnDefaultHeading, "wind pointer azimuth in `degrees` (0..360)")
@@ -100,11 +100,11 @@ func mwvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshweathervane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh weathervane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshweathervane needs -out <output.glb>")
+			return clikit.Usagef("gen mesh weathervane needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -303,20 +303,20 @@ func mwvnBuild(opts mwvnOptions) (*scenemodel.Built, mwvnReport, error) {
 		preset = mwvnDefaultPreset
 	}
 	if !mwvnValidPreset(preset) {
-		return nil, mwvnReport{}, fmt.Errorf("meshweathervane: unsupported preset %q", opts.Preset)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: unsupported preset %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mwvnDefaultFinishForPreset(preset)
 	}
 	if !mwvnValidFinish(finish) {
-		return nil, mwvnReport{}, fmt.Errorf("meshweathervane: unsupported finish %q", opts.Finish)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: unsupported finish %q", opts.Finish)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale < mwvnMinScale || opts.Scale > mwvnMaxScale {
-		return nil, mwvnReport{}, fmt.Errorf("meshweathervane: scale must be in [%.2f, %.1f], got %v", mwvnMinScale, mwvnMaxScale, opts.Scale)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: scale must be in [%.2f, %.1f], got %v", mwvnMinScale, mwvnMaxScale, opts.Scale)
 	}
 	if math.IsNaN(opts.Heading) || math.IsInf(opts.Heading, 0) || opts.Heading < 0 || opts.Heading > 360 {
-		return nil, mwvnReport{}, fmt.Errorf("meshweathervane: heading must be in [0, 360], got %v", opts.Heading)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: heading must be in [0, 360], got %v", opts.Heading)
 	}
 
 	rng := mwvnNewRNG(opts.Seed)
@@ -390,7 +390,7 @@ func mwvnBuild(opts mwvnOptions) (*scenemodel.Built, mwvnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("weathervane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwvnReport{}, fmt.Errorf("meshweathervane: build scene graph: %w", err)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -463,13 +463,13 @@ func mwvnWriteGLB(outPath string, opts mwvnOptions) (mwvnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwvnReport{}, fmt.Errorf("meshweathervane: export glb: %w", err)
+		return mwvnReport{}, fmt.Errorf("gen mesh weathervane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwvnReport{}, fmt.Errorf("meshweathervane: mkdir: %w", err)
+		return mwvnReport{}, fmt.Errorf("gen mesh weathervane: mkdir: %w", err)
 	}
 	if err := mwvnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwvnReport{}, fmt.Errorf("meshweathervane: write %s: %w", outPath, err)
+		return mwvnReport{}, fmt.Errorf("gen mesh weathervane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

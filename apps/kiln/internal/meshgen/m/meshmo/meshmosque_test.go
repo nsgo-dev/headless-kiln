@@ -36,7 +36,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOttoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmosque ottoman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mosque ottoman exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmsqResult
@@ -74,7 +74,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 		"-minarets", "3",
 		"-o", outSahel,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmosque sahel exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mosque sahel exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSahel) || !strings.Contains(stdout.String(), "preset=sahel") || !strings.Contains(stdout.String(), "minarets=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

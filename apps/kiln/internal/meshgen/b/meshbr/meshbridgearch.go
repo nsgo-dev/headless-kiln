@@ -89,7 +89,7 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbrgaDefaultStyle, "bridge `style`: stone, steel, or timber")
 	fs.Float64Var(&length, "length", 0, "overall bridge `length` along X in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "roadway `width` along Z in meters (0 uses style default)")
@@ -102,11 +102,11 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbridgearch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bridgearch takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbridgearch needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bridgearch needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -500,7 +500,7 @@ func mbrgaBuild(opts mbrgaOptions) (*scenemodel.Built, mbrgaReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bridgearch")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrgaReport{}, fmt.Errorf("meshbridgearch: build scene graph: %w", err)
+		return nil, mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -575,13 +575,13 @@ func mbrgaWriteGLB(outPath string, opts mbrgaOptions) (mbrgaReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrgaReport{}, fmt.Errorf("meshbridgearch: export glb: %w", err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrgaReport{}, fmt.Errorf("meshbridgearch: mkdir: %w", err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: mkdir: %w", err)
 	}
 	if err := mbrgaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrgaReport{}, fmt.Errorf("meshbridgearch: write %s: %w", outPath, err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -97,11 +97,11 @@ func mdsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdisplayrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh displayrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdisplayrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh displayrack needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1167,7 +1167,7 @@ func mdsrkBuild(opts mdsrkOptions) (*scenemodel.Built, mdsrkReport, error) {
 	case "boutique":
 		mdsrkBuildBoutique(b, opts)
 	default:
-		return nil, mdsrkReport{}, fmt.Errorf("meshdisplayrack: unsupported style %q", opts.Style)
+		return nil, mdsrkReport{}, fmt.Errorf("gen mesh displayrack: unsupported style %q", opts.Style)
 	}
 
 	// Ground mesh so minY == 0 and compute final bounds.
@@ -1180,7 +1180,7 @@ func mdsrkBuild(opts mdsrkOptions) (*scenemodel.Built, mdsrkReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mdsrkReport{}, fmt.Errorf("meshdisplayrack: generated empty geometry")
+		return nil, mdsrkReport{}, fmt.Errorf("gen mesh displayrack: generated empty geometry")
 	}
 	shiftY := float32(-minY)
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -1394,7 +1394,7 @@ func mdsrkBuild(opts mdsrkOptions) (*scenemodel.Built, mdsrkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdsrkReport{}, fmt.Errorf("meshdisplayrack: build scene graph: %w", err)
+		return nil, mdsrkReport{}, fmt.Errorf("gen mesh displayrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

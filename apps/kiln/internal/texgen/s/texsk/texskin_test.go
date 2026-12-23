@@ -27,7 +27,7 @@ func TestTexSkinCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texskin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex skin exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsknResult
@@ -63,7 +63,7 @@ func TestTexSkinCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texskin heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex skin heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=undead") || !strings.Contains(stdout.String(), "heightmap=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

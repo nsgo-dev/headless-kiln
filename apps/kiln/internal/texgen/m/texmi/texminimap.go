@@ -36,7 +36,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 	fs.StringVar(&inPath, "in", "", "input grayscale heightmap PNG/JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit opaque RGBA PNG minimap `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit opaque RGBA PNG minimap `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "cartography `style` (topo, parchment, tactical or satellite)")
 	fs.Float64Var(&waterLevel, "water-level", defaults.WaterLevel, "sea-level elevation `threshold` in [0..1]")
 	fs.IntVar(&contours, "contours", defaults.Contours, "number of topographic contour `bands` in [0..64] (0 disables)")
@@ -54,7 +54,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texminimap needs -in for the input heightmap file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texminimap needs -out for the output minimap file")
+			return clikit.Usagef("texminimap needs -o for the output minimap file")
 		}
 		normStyle := strings.ToLower(strings.TrimSpace(style))
 		switch normStyle {

@@ -115,26 +115,26 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	switch preset {
 	case "tokamak", "warp", "fission", "arcane", "compact":
 	default:
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: unsupported preset %q (want tokamak, warp, fission, arcane, or compact)", opts.Preset)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: unsupported preset %q (want tokamak, warp, fission, arcane, or compact)", opts.Preset)
 	}
 
 	if !mrctIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: radius must be finite and > 0, got %v", opts.Radius)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mrctIsFinite(opts.Height) || opts.Height <= 0 {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: height must be finite and > 0, got %v", opts.Height)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.CoilCount < mrctMinCoilCount || opts.CoilCount > mrctMaxCoilCount {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: coil-count must be in [%d, %d], got %d", mrctMinCoilCount, mrctMaxCoilCount, opts.CoilCount)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: coil-count must be in [%d, %d], got %d", mrctMinCoilCount, mrctMaxCoilCount, opts.CoilCount)
 	}
 	if opts.PipeCount < mrctMinPipeCount || opts.PipeCount > mrctMaxPipeCount {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: pipe-count must be in [%d, %d], got %d", mrctMinPipeCount, mrctMaxPipeCount, opts.PipeCount)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: pipe-count must be in [%d, %d], got %d", mrctMinPipeCount, mrctMaxPipeCount, opts.PipeCount)
 	}
 	if opts.Rings < mrctMinRings || opts.Rings > mrctMaxRings {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: rings must be in [%d, %d], got %d", mrctMinRings, mrctMaxRings, opts.Rings)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: rings must be in [%d, %d], got %d", mrctMinRings, mrctMaxRings, opts.Rings)
 	}
 	if opts.Segments < mrctMinSegments || opts.Segments > mrctMaxSegments {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: segments must be in [%d, %d], got %d", mrctMinSegments, mrctMaxSegments, opts.Segments)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: segments must be in [%d, %d], got %d", mrctMinSegments, mrctMaxSegments, opts.Segments)
 	}
 
 	rawMetal := strings.TrimSpace(opts.MetalColor)
@@ -143,7 +143,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	metalColor, err := mrctParseHexRGBLinear(rawMetal)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: metal-color: %w", err)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: metal-color: %w", err)
 	}
 
 	rawCore := strings.TrimSpace(opts.CoreColor)
@@ -152,7 +152,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	coreColor, err := mrctParseHexRGBLinear(rawCore)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: core-color: %w", err)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: core-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -161,7 +161,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	trimColor, err := mrctParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: trim-color: %w", err)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: trim-color: %w", err)
 	}
 
 	rawHazard := strings.TrimSpace(opts.HazardColor)
@@ -170,7 +170,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	hazardColor, err := mrctParseHexRGBLinear(rawHazard)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("meshreactor: hazard-color: %w", err)
+		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: hazard-color: %w", err)
 	}
 
 	return mrctNormalizedOpts{
@@ -366,7 +366,7 @@ func BuildMeshReactor(opts MeshReactorOptions) (*scenemodel.Built, MeshReactorRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("reactor")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshReactorReport{}, fmt.Errorf("meshreactor: build scene graph: %w", err)
+		return nil, MeshReactorReport{}, fmt.Errorf("gen mesh reactor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func BuildMeshReactor(opts MeshReactorOptions) (*scenemodel.Built, MeshReactorRe
 // WriteMeshReactorGLB generates a procedural reactor centerpiece and writes it atomically to outPath.
 func WriteMeshReactorGLB(outPath string, opts MeshReactorOptions) (MeshReactorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshReactorReport{}, errors.New("meshreactor: output path is required")
+		return MeshReactorReport{}, errors.New("gen mesh reactor: output path is required")
 	}
 
 	built, rep, err := BuildMeshReactor(opts)
@@ -446,14 +446,14 @@ func WriteMeshReactorGLB(outPath string, opts MeshReactorOptions) (MeshReactorRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshReactorReport{}, fmt.Errorf("meshreactor: export glb: %w", err)
+		return MeshReactorReport{}, fmt.Errorf("gen mesh reactor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshReactorReport{}, fmt.Errorf("meshreactor: mkdir: %w", err)
+		return MeshReactorReport{}, fmt.Errorf("gen mesh reactor: mkdir: %w", err)
 	}
 	if err := mrctWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshReactorReport{}, fmt.Errorf("meshreactor: write %s: %w", outPath, err)
+		return MeshReactorReport{}, fmt.Errorf("gen mesh reactor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

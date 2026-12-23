@@ -184,7 +184,7 @@ func TestMeshWindowDeterminism(t *testing.T) {
 		t.Fatalf("read 2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshwindow GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
+		t.Fatalf("gen mesh window GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
 	}
 }
 

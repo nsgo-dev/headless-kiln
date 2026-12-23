@@ -282,7 +282,7 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&out, "out", "", "output albedo PNG `file` or path prefix for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output albedo PNG `file` or path prefix for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txwgDefaultPreset, "timber species `preset` ("+strings.Join(txwgPresetOrder, ", ")+")")
 	fs.IntVar(&size, "size", txwgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txwgMinSize, txwgMaxSize))
 	fs.Float64Var(&rings, "rings", txwgDefaultRings, fmt.Sprintf("growth ring `frequency` per tile (%g..%g; uses preset default when omitted)", txwgMinRings, txwgMaxRings))
@@ -293,11 +293,11 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwoodgrain takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex woodgrain takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texwoodgrain requires -out <output.png>")
+			return clikit.Usagef("gen tex woodgrain requires -o <output.png>")
 		}
 
 		presetKey := strings.ToLower(strings.TrimSpace(presetStr))

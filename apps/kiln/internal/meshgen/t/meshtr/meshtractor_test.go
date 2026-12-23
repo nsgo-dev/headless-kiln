@@ -36,7 +36,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFarm,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtractor farm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tractor farm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrctResult
@@ -75,7 +75,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 		"-cab=false",
 		"-o", outLoader,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtractor loader exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tractor loader exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLoader) || !strings.Contains(stdout.String(), "preset=loader") || !strings.Contains(stdout.String(), "cab=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

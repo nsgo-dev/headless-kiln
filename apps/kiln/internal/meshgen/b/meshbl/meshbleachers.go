@@ -84,7 +84,7 @@ func mblcBleachersDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mblcDefaultPreset, "bleacher `preset`: aluminum, grandstand, gym, bucket, wood, or pressbox")
 	fs.IntVar(&rows, "rows", mblcDefaultRows, "number of seating `rows` (3..12)")
 	fs.Float64Var(&length, "length", mblcDefaultLength, "overall bleacher `length` along X in meters (2..60)")
@@ -97,11 +97,11 @@ func mblcBleachersDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbleachers takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bleachers takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbleachers needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bleachers needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -368,10 +368,10 @@ func mblcTierFootY(spec mblcTierSpec, row int) float64 {
 
 func mblcBuild(opts mblcOptions) (*scenemodel.Built, mblcReport, error) {
 	if opts.Rows < mblcMinRows || opts.Rows > mblcMaxRows {
-		return nil, mblcReport{}, fmt.Errorf("meshbleachers: rows must be in [%d, %d], got %d", mblcMinRows, mblcMaxRows, opts.Rows)
+		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: rows must be in [%d, %d], got %d", mblcMinRows, mblcMaxRows, opts.Rows)
 	}
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length < mblcMinLength || opts.Length > mblcMaxLength {
-		return nil, mblcReport{}, fmt.Errorf("meshbleachers: length must be in [%.1f, %.1f], got %v", mblcMinLength, mblcMaxLength, opts.Length)
+		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: length must be in [%.1f, %.1f], got %v", mblcMinLength, mblcMaxLength, opts.Length)
 	}
 
 	pal := mblcPaletteFor(opts.Preset, opts.Color)
@@ -402,7 +402,7 @@ func mblcBuild(opts mblcOptions) (*scenemodel.Built, mblcReport, error) {
 	case "pressbox":
 		mblcBuildPressbox(opts, rng, mats, effectiveRoof)
 	default:
-		return nil, mblcReport{}, fmt.Errorf("meshbleachers: unknown preset %q", opts.Preset)
+		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: unknown preset %q", opts.Preset)
 	}
 
 	matDefs := []struct {
@@ -498,7 +498,7 @@ func mblcBuild(opts mblcOptions) (*scenemodel.Built, mblcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bleachers")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblcReport{}, fmt.Errorf("meshbleachers: build scene graph: %w", err)
+		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -568,7 +568,7 @@ func mblcBuild(opts mblcOptions) (*scenemodel.Built, mblcReport, error) {
 
 func mblcWriteGLB(outPath string, opts mblcOptions) (mblcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblcReport{}, errors.New("meshbleachers: output path is required")
+		return mblcReport{}, errors.New("gen mesh bleachers: output path is required")
 	}
 
 	built, rep, err := mblcBuild(opts)
@@ -578,14 +578,14 @@ func mblcWriteGLB(outPath string, opts mblcOptions) (mblcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblcReport{}, fmt.Errorf("meshbleachers: export glb: %w", err)
+		return mblcReport{}, fmt.Errorf("gen mesh bleachers: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblcReport{}, fmt.Errorf("meshbleachers: mkdir: %w", err)
+		return mblcReport{}, fmt.Errorf("gen mesh bleachers: mkdir: %w", err)
 	}
 	if err := mblcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblcReport{}, fmt.Errorf("meshbleachers: write %s: %w", outPath, err)
+		return mblcReport{}, fmt.Errorf("gen mesh bleachers: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -48,11 +48,11 @@ func maxeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshaxe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh axe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshaxe needs -o <output.glb>")
+			return clikit.Usagef("gen mesh axe needs -o <output.glb>")
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {
 			return clikit.Usagef("-length must be finite and >= 0, got %v", length)

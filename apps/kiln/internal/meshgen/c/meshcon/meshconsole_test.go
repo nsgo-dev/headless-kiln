@@ -37,7 +37,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBridge,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconsole bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh console bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcnsResult
@@ -76,7 +76,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 		"-buttons", "40",
 		"-o", outRetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshconsole retro exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh console retro exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRetro) || !strings.Contains(stdout.String(), "preset=retro") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

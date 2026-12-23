@@ -202,7 +202,7 @@ func TestMeshAirboatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSwamp,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshairboat swamp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh airboat swamp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marbtResult
@@ -242,7 +242,7 @@ func TestMeshAirboatCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outTour,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshairboat tour exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh airboat tour exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTour) ||
 		!strings.Contains(stdout.String(), "style=tour") ||

@@ -76,7 +76,7 @@ func ParseTexSuedePreset(raw string) (TexSuedePreset, error) {
 	case TexSuedeBuckskin, TexSuedeNubuck, TexSuedeAlcantara, TexSuedeStitched, TexSuedeDistressed:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texsuede preset %q (want %s)", raw, strings.Join(ListTexSuedePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex suede preset %q (want %s)", raw, strings.Join(ListTexSuedePresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexSuedeMode(raw string) (TexSuedeMode, error) {
 	case TexSuedeAlbedo, TexSuedeNormal, TexSuedeRoughness, TexSuedeHeight, TexSuedeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsuede mode %q (want %s)", raw, strings.Join(ListTexSuedeModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex suede mode %q (want %s)", raw, strings.Join(ListTexSuedeModes(), ", "))
 	}
 }
 

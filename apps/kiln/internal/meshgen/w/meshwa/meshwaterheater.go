@@ -133,7 +133,7 @@ func mwthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mwthrDefaultStyle, "water heater `style`: standing, boiler, or tankless")
 	fs.StringVar(&material, "material", "", "tank body material `preset`: enamel, galvanized, castiron, copper, or rusted (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "target overall width in `meters` (0 = style default, otherwise 0.20..6.00)")
@@ -145,11 +145,11 @@ func mwthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwaterheater takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh waterheater takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwaterheater needs -out <output.glb>")
+			return clikit.Usagef("gen mesh waterheater needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1235,13 +1235,13 @@ func mwthrMakePalette(style, matPreset string, lit bool) mwthrPalette {
 
 func mwthrBuildScene(opts mwthrOptions) (*scenemodel.Built, mwthrReport, error) {
 	if !mwthrValidStyle(opts.Style) {
-		return nil, mwthrReport{}, fmt.Errorf("meshwaterheater: unknown style %q", opts.Style)
+		return nil, mwthrReport{}, fmt.Errorf("gen mesh waterheater: unknown style %q", opts.Style)
 	}
 	if opts.Material == "" {
 		opts.Material = mwthrDefaultMaterialForStyle(opts.Style)
 	}
 	if !mwthrValidMaterial(opts.Material) {
-		return nil, mwthrReport{}, fmt.Errorf("meshwaterheater: unknown material %q", opts.Material)
+		return nil, mwthrReport{}, fmt.Errorf("gen mesh waterheater: unknown material %q", opts.Material)
 	}
 
 	rng := mwthrNewRNG(opts.Seed)
@@ -1330,7 +1330,7 @@ func mwthrBuildScene(opts mwthrOptions) (*scenemodel.Built, mwthrReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("water_heater")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwthrReport{}, fmt.Errorf("meshwaterheater: build scene graph: %w", err)
+		return nil, mwthrReport{}, fmt.Errorf("gen mesh waterheater: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1400,7 +1400,7 @@ func mwthrBuildScene(opts mwthrOptions) (*scenemodel.Built, mwthrReport, error) 
 
 func mwthrWriteGLB(outPath string, opts mwthrOptions) (mwthrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwthrReport{}, errors.New("meshwaterheater: output path is required")
+		return mwthrReport{}, errors.New("gen mesh waterheater: output path is required")
 	}
 	built, rep, err := mwthrBuildScene(opts)
 	if err != nil {
@@ -1408,13 +1408,13 @@ func mwthrWriteGLB(outPath string, opts mwthrOptions) (mwthrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwthrReport{}, fmt.Errorf("meshwaterheater: export glb: %w", err)
+		return mwthrReport{}, fmt.Errorf("gen mesh waterheater: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwthrReport{}, fmt.Errorf("meshwaterheater: mkdir: %w", err)
+		return mwthrReport{}, fmt.Errorf("gen mesh waterheater: mkdir: %w", err)
 	}
 	if err := mwthrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwthrReport{}, fmt.Errorf("meshwaterheater: write %s: %w", outPath, err)
+		return mwthrReport{}, fmt.Errorf("gen mesh waterheater: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

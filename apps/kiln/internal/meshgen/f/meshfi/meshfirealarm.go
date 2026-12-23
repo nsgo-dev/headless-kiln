@@ -83,7 +83,7 @@ func mfrlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mfrlmDefaultStyle, "fire alarm `style`: pullstation, bell, or modern")
 	fs.Float64Var(&width, "width", mfrlmDefaultWidth, "overall assembly `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mfrlmDefaultDepth, "overall assembly `depth` (wall projection) in meters (> 0)")
@@ -96,11 +96,11 @@ func mfrlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfirealarm takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh firealarm takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfirealarm needs -out <output.glb>")
+			return clikit.Usagef("gen mesh firealarm needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1103,7 +1103,7 @@ func mfrlmBuildStyleGeometry(mats *mfrlmMats, opts mfrlmOptions, rng *mfrlmRNG) 
 	case "modern":
 		mfrlmBuildModern(mats, opts, rng)
 	default:
-		return fmt.Errorf("meshfirealarm: unsupported style %q", opts.Style)
+		return fmt.Errorf("gen mesh firealarm: unsupported style %q", opts.Style)
 	}
 	return nil
 }
@@ -1342,7 +1342,7 @@ func mfrlmBuildScene(opts mfrlmOptions) (*scenemodel.Built, mfrlmReport, error) 
 	nodeName := "firealarm_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mfrlmReport{}, fmt.Errorf("meshfirealarm: build scene graph: %w", err)
+		return nil, mfrlmReport{}, fmt.Errorf("gen mesh firealarm: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1418,13 +1418,13 @@ func mfrlmWriteGLB(outPath string, opts mfrlmOptions) (mfrlmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfrlmReport{}, fmt.Errorf("meshfirealarm: export glb: %w", err)
+		return mfrlmReport{}, fmt.Errorf("gen mesh firealarm: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfrlmReport{}, fmt.Errorf("meshfirealarm: mkdir: %w", err)
+		return mfrlmReport{}, fmt.Errorf("gen mesh firealarm: mkdir: %w", err)
 	}
 	if err := mfrlmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfrlmReport{}, fmt.Errorf("meshfirealarm: write %s: %w", outPath, err)
+		return mfrlmReport{}, fmt.Errorf("gen mesh firealarm: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -37,7 +37,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outParisian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbakery parisian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bakery parisian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbkrResult
@@ -76,7 +76,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 		"-tables", "1",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbakery modern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bakery modern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outModern) || !strings.Contains(stdout.String(), "preset=modern") || !strings.Contains(stdout.String(), "chimney=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

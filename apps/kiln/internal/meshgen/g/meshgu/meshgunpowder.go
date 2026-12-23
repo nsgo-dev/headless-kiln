@@ -75,7 +75,7 @@ func mgpwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgpwDefaultPreset, "gunpowder prop `preset`: keg, stack, open, horn, magazine, or blasting")
 	fs.Float64Var(&scale, "scale", mgpwDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&lit, "lit", mgpwDefaultLit, "include lit glowing spark at the fuse tip")
@@ -86,11 +86,11 @@ func mgpwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgunpowder takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gunpowder takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgunpowder needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gunpowder needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1316,7 +1316,7 @@ func mgpwBuildBlasting(ms *mgpwMeshSet, opts mgpwOptions, rng *mgpwRNG) {
 // mgpwBuild generates the procedural gunpowder prop scene and metadata report.
 func mgpwBuild(opts mgpwOptions) (*scenemodel.Built, mgpwReport, error) {
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, mgpwReport{}, errors.New("meshgunpowder: scale must be finite and > 0")
+		return nil, mgpwReport{}, errors.New("gen mesh gunpowder: scale must be finite and > 0")
 	}
 
 	rng := mgpwNewRNG(opts.Seed)
@@ -1336,7 +1336,7 @@ func mgpwBuild(opts mgpwOptions) (*scenemodel.Built, mgpwReport, error) {
 	case "blasting":
 		mgpwBuildBlasting(ms, opts, rng)
 	default:
-		return nil, mgpwReport{}, fmt.Errorf("meshgunpowder: unsupported preset %q", opts.Preset)
+		return nil, mgpwReport{}, fmt.Errorf("gen mesh gunpowder: unsupported preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.
@@ -1460,7 +1460,7 @@ func mgpwBuild(opts mgpwOptions) (*scenemodel.Built, mgpwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gunpowder")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgpwReport{}, fmt.Errorf("meshgunpowder: build scene graph: %w", err)
+		return nil, mgpwReport{}, fmt.Errorf("gen mesh gunpowder: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1539,7 +1539,7 @@ func mgpwCleanVec3(v [3]float64) [3]float64 {
 
 func mgpwWriteGLB(outPath string, opts mgpwOptions) (mgpwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgpwReport{}, errors.New("meshgunpowder: output path is required")
+		return mgpwReport{}, errors.New("gen mesh gunpowder: output path is required")
 	}
 	built, rep, err := mgpwBuild(opts)
 	if err != nil {
@@ -1547,14 +1547,14 @@ func mgpwWriteGLB(outPath string, opts mgpwOptions) (mgpwReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgpwReport{}, fmt.Errorf("meshgunpowder: export glb: %w", err)
+		return mgpwReport{}, fmt.Errorf("gen mesh gunpowder: export glb: %w", err)
 	}
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mgpwReport{}, fmt.Errorf("meshgunpowder: mkdir: %w", err)
+		return mgpwReport{}, fmt.Errorf("gen mesh gunpowder: mkdir: %w", err)
 	}
 	if err := mgpwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgpwReport{}, fmt.Errorf("meshgunpowder: write %s: %w", outPath, err)
+		return mgpwReport{}, fmt.Errorf("gen mesh gunpowder: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

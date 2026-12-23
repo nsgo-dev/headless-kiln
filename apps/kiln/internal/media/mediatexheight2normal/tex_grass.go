@@ -70,7 +70,7 @@ func ParseTexGrassMode(raw string) (TexGrassMode, error) {
 	case TexGrassMeadow, TexGrassMoss, TexGrassAutumn, TexGrassTurf:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgrass mode %q (want %s)", raw, strings.Join(ListTexGrassModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex grass mode %q (want %s)", raw, strings.Join(ListTexGrassModes(), ", "))
 	}
 }
 
@@ -92,7 +92,7 @@ func ParseTexGrassPreset(raw string) (TexGrassPreset, error) {
 	case TexGrassSpring, TexGrassDrySavanna, TexGrassForestDeep, TexGrassAutumnGold, TexGrassAlienTeal:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texgrass preset %q (want %s)", raw, strings.Join(ListTexGrassPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex grass preset %q (want %s)", raw, strings.Join(ListTexGrassPresets(), ", "))
 	}
 }
 

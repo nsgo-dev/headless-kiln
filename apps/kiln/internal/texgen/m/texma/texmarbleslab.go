@@ -126,7 +126,7 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmrbsDefaultStyle, "marble slab `style` ("+strings.Join(tmrbsStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmrbsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmrbsMinSize, tmrbsMaxSize))
 	fs.IntVar(&repeat, "repeat", tmrbsDefaultRepeat, fmt.Sprintf("slab tile `repeats` per edge (%d..%d)", tmrbsMinRepeat, tmrbsMaxRepeat))
@@ -137,11 +137,11 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmarbleslab takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex marbleslab takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texmarbleslab requires -out <prefix>")
+			return clikit.Usagef("gen tex marbleslab requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

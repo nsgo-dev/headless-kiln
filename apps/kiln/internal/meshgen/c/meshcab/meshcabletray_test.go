@@ -194,9 +194,9 @@ func TestMeshCableTrayCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "9",
 		"-json",
-		"-out", outLadder,
+		"-o", outLadder,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcabletray ladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cabletray ladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcbltResult
@@ -235,9 +235,9 @@ func TestMeshCableTrayCLIOperations(t *testing.T) {
 		"-cables", "4",
 		"-mount", "cantilever",
 		"-lit=false",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcabletray scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cabletray scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "style=scifi") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -250,15 +250,15 @@ func TestMeshCableTrayCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cabletray"},
-		{"gen", "mesh", "cabletray", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-length", "0", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-cables", "1", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-cables", "9", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-mount", "ceiling", "-out", outPath},
-		{"gen", "mesh", "cabletray", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "cabletray", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-cables", "1", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-cables", "9", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-mount", "ceiling", "-o", outPath},
+		{"gen", "mesh", "cabletray", "-material", "wood", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

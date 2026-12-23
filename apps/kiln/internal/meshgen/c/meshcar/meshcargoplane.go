@@ -124,7 +124,7 @@ func mcrgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcrgpDefaultStyle, "cargo aircraft `style`: military, bush, or dropship")
 	fs.Float64Var(&length, "length", 0, "overall fuselage `length` in meters (0 = style default, or 10.0..60.0)")
 	fs.Float64Var(&wingspan, "wingspan", 0, "overall `wingspan` in meters (0 = style default, or 12.0..70.0)")
@@ -137,11 +137,11 @@ func mcrgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcargoplane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cargoplane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcargoplane needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cargoplane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -387,7 +387,7 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 	switch style {
 	case mcrgpStyleMilitary, mcrgpStyleBush, mcrgpStyleDropship:
 	default:
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: unsupported style %q", opts.Style)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: unsupported style %q", opts.Style)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -397,7 +397,7 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 	switch matPreset {
 	case mcrgpMatOlive, mcrgpMatArctic, mcrgpMatDesert, mcrgpMatStealth, mcrgpMatCivilian:
 	default:
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: unsupported material %q", opts.Material)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: unsupported material %q", opts.Material)
 	}
 
 	defL, defW, defH := mcrgpStyleDefaults(style)
@@ -412,16 +412,16 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 		h = defH
 	}
 	if !mcrgpIsFinite(l) || l < mcrgpMinLength || l > mcrgpMaxLength {
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: length out of range: %v", l)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: length out of range: %v", l)
 	}
 	if !mcrgpIsFinite(w) || w < mcrgpMinWingspan || w > mcrgpMaxWingspan {
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: wingspan out of range: %v", w)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: wingspan out of range: %v", w)
 	}
 	if !mcrgpIsFinite(h) || h < mcrgpMinHeight || h > mcrgpMaxHeight {
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: height out of range: %v", h)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: height out of range: %v", h)
 	}
 	if !mcrgpIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: open out of range: %v", opts.Open)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: open out of range: %v", opts.Open)
 	}
 
 	opts.Style = style
@@ -485,7 +485,7 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cargoplane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrgpReport{}, fmt.Errorf("meshcargoplane: build scene graph: %w", err)
+		return nil, mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -556,7 +556,7 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 
 func mcrgpWriteGLB(outPath string, opts mcrgpOptions) (mcrgpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrgpReport{}, errors.New("meshcargoplane: output path is required")
+		return mcrgpReport{}, errors.New("gen mesh cargoplane: output path is required")
 	}
 	built, rep, err := mcrgpBuild(opts)
 	if err != nil {
@@ -564,13 +564,13 @@ func mcrgpWriteGLB(outPath string, opts mcrgpOptions) (mcrgpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrgpReport{}, fmt.Errorf("meshcargoplane: export glb: %w", err)
+		return mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrgpReport{}, fmt.Errorf("meshcargoplane: mkdir: %w", err)
+		return mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: mkdir: %w", err)
 	}
 	if err := mcrgpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrgpReport{}, fmt.Errorf("meshcargoplane: write %s: %w", outPath, err)
+		return mcrgpReport{}, fmt.Errorf("gen mesh cargoplane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -104,11 +104,11 @@ func mtrwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrawler takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trawler takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrawler needs -o <output.glb>")
+			return clikit.Usagef("gen mesh trawler needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -166,7 +166,7 @@ func mtrwlNormalizeOptions(opts mtrwlOptions) (mtrwlOptions, error) {
 	switch style {
 	case mtrwlStyleStern, mtrwlStyleShrimp, mtrwlStyleWooden:
 	default:
-		return mtrwlOptions{}, fmt.Errorf("meshtrawler: unsupported style %q", opts.Style)
+		return mtrwlOptions{}, fmt.Errorf("gen mesh trawler: unsupported style %q", opts.Style)
 	}
 
 	width := opts.Width
@@ -174,7 +174,7 @@ func mtrwlNormalizeOptions(opts mtrwlOptions) (mtrwlOptions, error) {
 		width = mtrwlDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mtrwlMinWidth || width > mtrwlMaxWidth {
-		return mtrwlOptions{}, fmt.Errorf("meshtrawler: width must be in [%.1f, %.1f], got %v", mtrwlMinWidth, mtrwlMaxWidth, opts.Width)
+		return mtrwlOptions{}, fmt.Errorf("gen mesh trawler: width must be in [%.1f, %.1f], got %v", mtrwlMinWidth, mtrwlMaxWidth, opts.Width)
 	}
 
 	depth := opts.Depth
@@ -182,7 +182,7 @@ func mtrwlNormalizeOptions(opts mtrwlOptions) (mtrwlOptions, error) {
 		depth = mtrwlDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mtrwlMinDepth || depth > mtrwlMaxDepth {
-		return mtrwlOptions{}, fmt.Errorf("meshtrawler: depth must be in [%.1f, %.1f], got %v", mtrwlMinDepth, mtrwlMaxDepth, opts.Depth)
+		return mtrwlOptions{}, fmt.Errorf("gen mesh trawler: depth must be in [%.1f, %.1f], got %v", mtrwlMinDepth, mtrwlMaxDepth, opts.Depth)
 	}
 
 	height := opts.Height
@@ -190,12 +190,12 @@ func mtrwlNormalizeOptions(opts mtrwlOptions) (mtrwlOptions, error) {
 		height = mtrwlDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mtrwlMinHeight || height > mtrwlMaxHeight {
-		return mtrwlOptions{}, fmt.Errorf("meshtrawler: height must be in [%.1f, %.1f], got %v", mtrwlMinHeight, mtrwlMaxHeight, opts.Height)
+		return mtrwlOptions{}, fmt.Errorf("gen mesh trawler: height must be in [%.1f, %.1f], got %v", mtrwlMinHeight, mtrwlMaxHeight, opts.Height)
 	}
 
 	booms := opts.Booms
 	if math.IsNaN(booms) || math.IsInf(booms, 0) || booms < mtrwlMinBooms || booms > mtrwlMaxBooms {
-		return mtrwlOptions{}, fmt.Errorf("meshtrawler: booms must be in [%.1f, %.1f], got %v", mtrwlMinBooms, mtrwlMaxBooms, opts.Booms)
+		return mtrwlOptions{}, fmt.Errorf("gen mesh trawler: booms must be in [%.1f, %.1f], got %v", mtrwlMinBooms, mtrwlMaxBooms, opts.Booms)
 	}
 
 	return mtrwlOptions{
@@ -1857,7 +1857,7 @@ func mtrwlBuildModel(rawOpts mtrwlOptions) (*scenemodel.Built, mtrwlReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trawler")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrwlReport{}, fmt.Errorf("meshtrawler: build scene graph: %w", err)
+		return nil, mtrwlReport{}, fmt.Errorf("gen mesh trawler: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1935,7 +1935,7 @@ func mtrwlCleanVec3(v [3]float64) [3]float64 {
 
 func mtrwlWriteGLB(outPath string, opts mtrwlOptions) (mtrwlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrwlReport{}, errors.New("meshtrawler: output path is required")
+		return mtrwlReport{}, errors.New("gen mesh trawler: output path is required")
 	}
 
 	built, rep, err := mtrwlBuildModel(opts)
@@ -1945,14 +1945,14 @@ func mtrwlWriteGLB(outPath string, opts mtrwlOptions) (mtrwlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrwlReport{}, fmt.Errorf("meshtrawler: export glb: %w", err)
+		return mtrwlReport{}, fmt.Errorf("gen mesh trawler: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrwlReport{}, fmt.Errorf("meshtrawler: mkdir: %w", err)
+		return mtrwlReport{}, fmt.Errorf("gen mesh trawler: mkdir: %w", err)
 	}
 	if err := mtrwlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrwlReport{}, fmt.Errorf("meshtrawler: write %s: %w", outPath, err)
+		return mtrwlReport{}, fmt.Errorf("gen mesh trawler: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

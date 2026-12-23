@@ -67,11 +67,11 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstagecoach takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stagecoach takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstagecoach needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stagecoach needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

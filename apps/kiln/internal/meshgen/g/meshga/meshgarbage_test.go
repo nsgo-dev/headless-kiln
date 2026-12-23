@@ -37,7 +37,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRear,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgarbage rearloader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh garbage rearloader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrbResult
@@ -75,7 +75,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 		"-arm-angle", "45",
 		"-o", outRecycle,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgarbage recycling exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh garbage recycling exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRecycle) || !strings.Contains(stdout.String(), "preset=recycling") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

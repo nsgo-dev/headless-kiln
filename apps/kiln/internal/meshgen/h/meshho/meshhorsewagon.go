@@ -98,11 +98,11 @@ func mhwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhorsewagon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh horsewagon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhorsewagon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh horsewagon needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1380,7 +1380,7 @@ func mhwgBuildCarriage(ms *mhwgMeshSet, spokes int, steerRad float64, cargo, lit
 func mhwgBuildScene(opts mhwgOptions) (*scenemodel.Built, mhwgReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mhwgValidStyle(style) {
-		return nil, mhwgReport{}, fmt.Errorf("meshhorsewagon: invalid style %q", opts.Style)
+		return nil, mhwgReport{}, fmt.Errorf("gen mesh horsewagon: invalid style %q", opts.Style)
 	}
 	defs := mhwgDefaultsForStyle(style)
 
@@ -1569,7 +1569,7 @@ func mhwgBuildScene(opts mhwgOptions) (*scenemodel.Built, mhwgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("horse_wagon")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhwgReport{}, fmt.Errorf("meshhorsewagon: build scene graph: %w", err)
+		return nil, mhwgReport{}, fmt.Errorf("gen mesh horsewagon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1640,7 +1640,7 @@ func mhwgBuildScene(opts mhwgOptions) (*scenemodel.Built, mhwgReport, error) {
 
 func mhwgWriteGLB(outPath string, opts mhwgOptions) (mhwgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhwgReport{}, errors.New("meshhorsewagon: output path is required")
+		return mhwgReport{}, errors.New("gen mesh horsewagon: output path is required")
 	}
 	built, rep, err := mhwgBuildScene(opts)
 	if err != nil {
@@ -1648,13 +1648,13 @@ func mhwgWriteGLB(outPath string, opts mhwgOptions) (mhwgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhwgReport{}, fmt.Errorf("meshhorsewagon: export glb: %w", err)
+		return mhwgReport{}, fmt.Errorf("gen mesh horsewagon: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhwgReport{}, fmt.Errorf("meshhorsewagon: mkdir: %w", err)
+		return mhwgReport{}, fmt.Errorf("gen mesh horsewagon: mkdir: %w", err)
 	}
 	if err := mhwgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhwgReport{}, fmt.Errorf("meshhorsewagon: write %s: %w", outPath, err)
+		return mhwgReport{}, fmt.Errorf("gen mesh horsewagon: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -118,7 +118,7 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "grid", "Japanese shoji lattice `style` ("+strings.Join(tshojStyles, ", ")+")")
 	fs.IntVar(&size, "size", tshojDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tshojMinSize, tshojMaxSize))
 	fs.IntVar(&repeat, "repeat", tshojDefaultRepeat, fmt.Sprintf("lattice cell `repeats` per tile (%d..%d)", tshojMinRepeat, tshojMaxRepeat))
@@ -129,11 +129,11 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texshoji takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex shoji takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texshoji requires -out <prefix>")
+			return clikit.Usagef("gen tex shoji requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -87,11 +87,11 @@ func mbnfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbonfire takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bonfire takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbonfire needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bonfire needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1088,7 +1088,7 @@ func mbnfBuild(opts mbnfOptions) (*scenemodel.Built, mbnfReport, error) {
 	case "camp":
 		mbnfBuildCamp(&sc, opts.Lit, rng)
 	default:
-		return nil, mbnfReport{}, fmt.Errorf("meshbonfire: unsupported style %q", opts.Style)
+		return nil, mbnfReport{}, fmt.Errorf("gen mesh bonfire: unsupported style %q", opts.Style)
 	}
 
 	meshes := []*mbnfMesh{
@@ -1175,7 +1175,7 @@ func mbnfBuild(opts mbnfOptions) (*scenemodel.Built, mbnfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bonfire")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbnfReport{}, fmt.Errorf("meshbonfire: build scene graph: %w", err)
+		return nil, mbnfReport{}, fmt.Errorf("gen mesh bonfire: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1254,7 +1254,7 @@ func mbnfCleanVec3(v [3]float64) [3]float64 {
 
 func mbnfWriteGLB(outPath string, opts mbnfOptions) (mbnfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbnfReport{}, errors.New("meshbonfire: output path is required")
+		return mbnfReport{}, errors.New("gen mesh bonfire: output path is required")
 	}
 	built, rep, err := mbnfBuild(opts)
 	if err != nil {
@@ -1262,13 +1262,13 @@ func mbnfWriteGLB(outPath string, opts mbnfOptions) (mbnfReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbnfReport{}, fmt.Errorf("meshbonfire: export glb: %w", err)
+		return mbnfReport{}, fmt.Errorf("gen mesh bonfire: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbnfReport{}, fmt.Errorf("meshbonfire: mkdir: %w", err)
+		return mbnfReport{}, fmt.Errorf("gen mesh bonfire: mkdir: %w", err)
 	}
 	if err := mbnfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbnfReport{}, fmt.Errorf("meshbonfire: write %s: %w", outPath, err)
+		return mbnfReport{}, fmt.Errorf("gen mesh bonfire: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -88,11 +88,11 @@ func mmdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmaildrop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh maildrop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmaildrop needs -o <output.glb>")
+			return clikit.Usagef("gen mesh maildrop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1092,7 +1092,7 @@ func mmdrBuildJapanese(opts mmdrOptions, rng *mmdrRNG, p *mmdrParts) {
 
 func mmdrBuild(opts mmdrOptions) (*scenemodel.Built, mmdrReport, error) {
 	if !mmdrValidStyle(opts.Style) {
-		return nil, mmdrReport{}, fmt.Errorf("meshmaildrop: invalid style %q", opts.Style)
+		return nil, mmdrReport{}, fmt.Errorf("gen mesh maildrop: invalid style %q", opts.Style)
 	}
 
 	rng := mmdrNewRNG(opts.Seed)
@@ -1222,7 +1222,7 @@ func mmdrBuild(opts mmdrOptions) (*scenemodel.Built, mmdrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("maildrop")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmdrReport{}, fmt.Errorf("meshmaildrop: build scene graph: %w", err)
+		return nil, mmdrReport{}, fmt.Errorf("gen mesh maildrop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1306,7 +1306,7 @@ func mmdrCleanVec3(v [3]float64) [3]float64 {
 
 func mmdrWriteGLB(outPath string, opts mmdrOptions) (mmdrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmdrReport{}, errors.New("meshmaildrop: output path is required")
+		return mmdrReport{}, errors.New("gen mesh maildrop: output path is required")
 	}
 
 	built, rep, err := mmdrBuild(opts)
@@ -1316,14 +1316,14 @@ func mmdrWriteGLB(outPath string, opts mmdrOptions) (mmdrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmdrReport{}, fmt.Errorf("meshmaildrop: export glb: %w", err)
+		return mmdrReport{}, fmt.Errorf("gen mesh maildrop: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmdrReport{}, fmt.Errorf("meshmaildrop: mkdir: %w", err)
+		return mmdrReport{}, fmt.Errorf("gen mesh maildrop: mkdir: %w", err)
 	}
 	if err := mmdrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmdrReport{}, fmt.Errorf("meshmaildrop: write %s: %w", outPath, err)
+		return mmdrReport{}, fmt.Errorf("gen mesh maildrop: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

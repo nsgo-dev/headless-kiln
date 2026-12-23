@@ -93,7 +93,7 @@ func mabcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mabcDefaultPreset, "abacus `preset`: suanpan, soroban, school, russian, roman, or merchant")
 	fs.Float64Var(&scale, "scale", mabcDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&columns, "columns", mabcDefaultColumns, "number of bead rods or slots `count` (7..15)")
@@ -105,11 +105,11 @@ func mabcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshabacus takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh abacus takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshabacus needs -out <output.glb>")
+			return clikit.Usagef("gen mesh abacus needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -156,13 +156,13 @@ func mabcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshabacus: export glb: %w", err)
+			return fmt.Errorf("gen mesh abacus: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshabacus: mkdir: %w", err)
+			return fmt.Errorf("gen mesh abacus: mkdir: %w", err)
 		}
 		if err := mabcWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshabacus: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh abacus: write %s: %w", outPath, err)
 		}
 
 		doc := mabcResult{
@@ -427,13 +427,13 @@ func mabcBuild(opts mabcOptions) (*scenemodel.Built, mabcReport, error) {
 	case "merchant":
 		mabcBuildMerchant(meshes, opts, rng)
 	default:
-		return nil, mabcReport{}, fmt.Errorf("meshabacus: unsupported preset %q", opts.preset)
+		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: unsupported preset %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
 	bMin, bMax, ok := meshes.bounds()
 	if !ok {
-		return nil, mabcReport{}, fmt.Errorf("meshabacus: generated empty mesh for preset %q", opts.preset)
+		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: generated empty mesh for preset %q", opts.preset)
 	}
 	cx := 0.5 * (bMin[0] + bMax[0])
 	cz := 0.5 * (bMin[2] + bMax[2])
@@ -494,7 +494,7 @@ func mabcBuild(opts mabcOptions) (*scenemodel.Built, mabcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("abacus")
 	if err := root.AddChild(node); err != nil {
-		return nil, mabcReport{}, fmt.Errorf("meshabacus: build scene graph: %w", err)
+		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

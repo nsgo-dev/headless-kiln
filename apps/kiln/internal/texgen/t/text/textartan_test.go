@@ -37,7 +37,7 @@ func TestTexTartanCLIOperations(t *testing.T) {
 		"-out-ao", aoPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("textartan exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex tartan exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc ttrtResult
@@ -79,7 +79,7 @@ func TestTexTartanCLIOperations(t *testing.T) {
 		"-thread-count", "32",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("textartan text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex tartan text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), aoOnly) || !strings.Contains(stdout.String(), "preset=gingham") || !strings.Contains(stdout.String(), "mode=ao") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

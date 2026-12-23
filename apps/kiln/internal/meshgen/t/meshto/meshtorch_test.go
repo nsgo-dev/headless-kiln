@@ -30,7 +30,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh torch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrcResult
@@ -70,7 +70,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", handheldOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorch handheld exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh torch handheld exit %d, stderr=%s", code, stderr.String())
 	}
 	var hdoc mtrcResult
 	if err := json.Unmarshal(stdout.Bytes(), &hdoc); err != nil {
@@ -89,7 +89,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 		"-style", "tiki",
 		"-o", tikiOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorch tiki exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh torch tiki exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=tiki") || !strings.Contains(stdout.String(), "length=1.5m") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())
@@ -107,7 +107,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", arcaneOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtorch arcane exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh torch arcane exit %d, stderr=%s", code, stderr.String())
 	}
 	var adoc mtrcResult
 	if err := json.Unmarshal(stdout.Bytes(), &adoc); err != nil {

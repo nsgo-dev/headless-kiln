@@ -103,7 +103,7 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mastDefaultPreset, "astrolabe `preset`: planispheric, mariner, spherical, arcane, pedestal, or monument")
 	fs.Float64Var(&scale, "scale", mastDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&rotation, "rotation", mastDefaultRotation, "alidade and rete rotation `angle` in degrees (0..360)")
@@ -115,11 +115,11 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshastrolabe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh astrolabe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshastrolabe needs -out <output.glb>")
+			return clikit.Usagef("gen mesh astrolabe needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -292,7 +292,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 	case "monument":
 		mastBuildMonument(body, inlay, gilt, stand, crystal, rotRad, glow, rng)
 	default:
-		return nil, mastReport{}, fmt.Errorf("meshastrolabe: unknown preset %q", opts.Preset)
+		return nil, mastReport{}, fmt.Errorf("gen mesh astrolabe: unknown preset %q", opts.Preset)
 	}
 
 	builders := []*mastBuilder{body, inlay, gilt, stand, crystal}
@@ -310,7 +310,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mastReport{}, errors.New("meshastrolabe: generated empty mesh")
+		return nil, mastReport{}, errors.New("gen mesh astrolabe: generated empty mesh")
 	}
 	shiftY := -bMin[1]
 	for _, b := range builders {
@@ -432,7 +432,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mastReport{}, fmt.Errorf("meshastrolabe: attach node: %w", err)
+		return nil, mastReport{}, fmt.Errorf("gen mesh astrolabe: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -467,7 +467,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 
 func mastWriteGLB(outPath string, opts mastOptions) (mastReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mastReport{}, errors.New("meshastrolabe: output path is required")
+		return mastReport{}, errors.New("gen mesh astrolabe: output path is required")
 	}
 
 	built, rep, err := mastBuildScene(opts)
@@ -477,14 +477,14 @@ func mastWriteGLB(outPath string, opts mastOptions) (mastReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mastReport{}, fmt.Errorf("meshastrolabe: export glb: %w", err)
+		return mastReport{}, fmt.Errorf("gen mesh astrolabe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mastReport{}, fmt.Errorf("meshastrolabe: mkdir: %w", err)
+		return mastReport{}, fmt.Errorf("gen mesh astrolabe: mkdir: %w", err)
 	}
 	if err := mastWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mastReport{}, fmt.Errorf("meshastrolabe: write %s: %w", outPath, err)
+		return mastReport{}, fmt.Errorf("gen mesh astrolabe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -111,11 +111,11 @@ func mstvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstreetvendor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh streetvendor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstreetvendor needs -o <output.glb>")
+			return clikit.Usagef("gen mesh streetvendor needs -o <output.glb>")
 		}
 
 		stoolsSet := false
@@ -138,7 +138,7 @@ func mstvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := mstvWriteGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshstreetvendor:") {
+			if strings.HasPrefix(err.Error(), "gen mesh streetvendor:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err
@@ -189,7 +189,7 @@ func mstvResolveConfig(opts mstvOptions) (mstvResolvedConfig, error) {
 	switch style {
 	case mstvStyleYatai, mstvStyleCyberpunk, mstvStyleCrepe:
 	default:
-		return mstvResolvedConfig{}, fmt.Errorf("meshstreetvendor: -style must be yatai, cyberpunk, or crepe, got %q", style)
+		return mstvResolvedConfig{}, fmt.Errorf("gen mesh streetvendor: -style must be yatai, cyberpunk, or crepe, got %q", style)
 	}
 
 	defW, defD, defH := mstvDefaultDims(style)
@@ -198,7 +198,7 @@ func mstvResolveConfig(opts mstvOptions) (mstvResolvedConfig, error) {
 		w = defW
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < mstvMinDim || w > mstvMaxDim {
-		return mstvResolvedConfig{}, fmt.Errorf("meshstreetvendor: -width must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, w)
+		return mstvResolvedConfig{}, fmt.Errorf("gen mesh streetvendor: -width must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, w)
 	}
 
 	d := opts.Depth
@@ -206,7 +206,7 @@ func mstvResolveConfig(opts mstvOptions) (mstvResolvedConfig, error) {
 		d = defD
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < mstvMinDim || d > mstvMaxDim {
-		return mstvResolvedConfig{}, fmt.Errorf("meshstreetvendor: -depth must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, d)
+		return mstvResolvedConfig{}, fmt.Errorf("gen mesh streetvendor: -depth must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, d)
 	}
 
 	h := opts.Height
@@ -214,7 +214,7 @@ func mstvResolveConfig(opts mstvOptions) (mstvResolvedConfig, error) {
 		h = defH
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < mstvMinDim || h > mstvMaxDim {
-		return mstvResolvedConfig{}, fmt.Errorf("meshstreetvendor: -height must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, h)
+		return mstvResolvedConfig{}, fmt.Errorf("gen mesh streetvendor: -height must be in [%.1f, %.1f], got %v", mstvMinDim, mstvMaxDim, h)
 	}
 
 	stools := opts.Stools
@@ -492,7 +492,7 @@ func mstvBuild(opts mstvOptions) (*scenemodel.Built, mstvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mstvReport{}, fmt.Errorf("meshstreetvendor: build scene graph: %w", err)
+		return nil, mstvReport{}, fmt.Errorf("gen mesh streetvendor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -561,7 +561,7 @@ func mstvBuild(opts mstvOptions) (*scenemodel.Built, mstvReport, error) {
 
 func mstvWriteGLB(outPath string, opts mstvOptions) (mstvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstvReport{}, errors.New("meshstreetvendor: output path is required")
+		return mstvReport{}, errors.New("gen mesh streetvendor: output path is required")
 	}
 
 	built, rep, err := mstvBuild(opts)
@@ -571,14 +571,14 @@ func mstvWriteGLB(outPath string, opts mstvOptions) (mstvReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstvReport{}, fmt.Errorf("meshstreetvendor: export glb: %w", err)
+		return mstvReport{}, fmt.Errorf("gen mesh streetvendor: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstvReport{}, fmt.Errorf("meshstreetvendor: mkdir: %w", err)
+		return mstvReport{}, fmt.Errorf("gen mesh streetvendor: mkdir: %w", err)
 	}
 	if err := mstvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstvReport{}, fmt.Errorf("meshstreetvendor: write %s: %w", outPath, err)
+		return mstvReport{}, fmt.Errorf("gen mesh streetvendor: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

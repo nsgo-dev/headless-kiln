@@ -231,7 +231,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbirdcage victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh birdcage victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbdcgResult
@@ -268,7 +268,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 		"-style", "bamboo",
 		"-o", outBamboo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbirdcage bamboo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh birdcage bamboo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBamboo) || !strings.Contains(stdout.String(), "style=bamboo") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -25,7 +25,7 @@ func TestTexSilverPlateAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "silverplate",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "96",
 				"-repeat", "3",
@@ -122,7 +122,7 @@ func TestTexSilverPlateAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "silverplate",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "engraved",
 		"-size", "64",
 		"-repeat", "2",
@@ -189,7 +189,7 @@ func TestTexSilverPlateSeamlessAndDeterministic(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "silverplate",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "tarnished",
 			"-size", "64",
 			"-repeat", "2",
@@ -252,7 +252,7 @@ func TestTexSilverPlateWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "silverplate",
-		"-out", warmDir,
+		"-o", warmDir,
 		"-style", "sterling",
 		"-size", "64",
 		"-tint", "#FFD060",
@@ -272,7 +272,7 @@ func TestTexSilverPlateWearAndTintVariations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "silverplate",
-		"-out", coolDir,
+		"-o", coolDir,
 		"-style", "engraved",
 		"-size", "64",
 		"-tint", "#48F",
@@ -304,16 +304,16 @@ func TestTexSilverPlateCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "silverplate"},
-		{"gen", "tex", "silverplate", "extra-arg", "-out", outDir},
-		{"gen", "tex", "silverplate", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "silverplate", "-size", "8", "-out", outDir},
-		{"gen", "tex", "silverplate", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "silverplate", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "silverplate", "-repeat", "32", "-out", outDir},
-		{"gen", "tex", "silverplate", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "silverplate", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "silverplate", "-tint", "#ZZZZZZ", "-out", outDir},
-		{"gen", "tex", "silverplate", "-tint", "#1234", "-out", outDir},
+		{"gen", "tex", "silverplate", "extra-arg", "-o", outDir},
+		{"gen", "tex", "silverplate", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "silverplate", "-size", "8", "-o", outDir},
+		{"gen", "tex", "silverplate", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "silverplate", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "silverplate", "-repeat", "32", "-o", outDir},
+		{"gen", "tex", "silverplate", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "silverplate", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "silverplate", "-tint", "#ZZZZZZ", "-o", outDir},
+		{"gen", "tex", "silverplate", "-tint", "#1234", "-o", outDir},
 	}
 
 	for _, args := range cases {
@@ -323,10 +323,10 @@ func TestTexSilverPlateCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Missing -out with -json returns ExitUsage and valid JSON error envelope.
+	// Missing -o with -json returns ExitUsage and valid JSON error envelope.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"gen", "tex", "silverplate", "-style", "sterling", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
-		t.Fatalf("missing -out exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
+		t.Fatalf("missing -o exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {

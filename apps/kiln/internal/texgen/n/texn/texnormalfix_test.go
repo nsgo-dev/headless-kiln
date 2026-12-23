@@ -37,7 +37,7 @@ func TestTexNormalFixCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texnormalfix",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-reconstruct-z",
 		"-flip-y",
 		"-strength", "1.0",
@@ -79,7 +79,7 @@ func TestTexNormalFixCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texnormalfix",
 		"-in", inPath,
-		"-out", flatPath,
+		"-o", flatPath,
 		"-strength", "0",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnormalfix plain exit %d, stderr=%s", code, stderr.String())
@@ -102,11 +102,11 @@ func TestTexNormalFixCLIErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texnormalfix"},
 		{"texnormalfix", "-in", inPath},
-		{"texnormalfix", "-out", outPath},
-		{"texnormalfix", "-in", inPath, "-out", outPath, "extra"},
-		{"texnormalfix", "-in", inPath, "-out", outPath, "-strength", "-0.5"},
-		{"texnormalfix", "-in", inPath, "-out", outPath, "-clamp-z", "-0.1"},
-		{"texnormalfix", "-in", inPath, "-out", outPath, "-clamp-z", "1.5"},
+		{"texnormalfix", "-o", outPath},
+		{"texnormalfix", "-in", inPath, "-o", outPath, "extra"},
+		{"texnormalfix", "-in", inPath, "-o", outPath, "-strength", "-0.5"},
+		{"texnormalfix", "-in", inPath, "-o", outPath, "-clamp-z", "-0.1"},
+		{"texnormalfix", "-in", inPath, "-o", outPath, "-clamp-z", "1.5"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -120,7 +120,7 @@ func TestTexNormalFixCLIErrors(t *testing.T) {
 	code := Run([]string{
 		"texnormalfix",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitFailed {

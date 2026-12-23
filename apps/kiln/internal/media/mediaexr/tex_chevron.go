@@ -74,7 +74,7 @@ func ParseTexChevronPreset(raw string) (TexChevronPreset, error) {
 	case TexChevronParquet, TexChevronSafety, TexChevronMarble, TexChevronFabric, TexChevronSciFi:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texchevron preset %q (want %s)", raw, strings.Join(ListTexChevronPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex chevron preset %q (want %s)", raw, strings.Join(ListTexChevronPresets(), ", "))
 	}
 }
 
@@ -96,7 +96,7 @@ func ParseTexChevronMode(raw string) (TexChevronMode, error) {
 	case TexChevronAlbedo, TexChevronNormal, TexChevronRoughness, TexChevronHeight, TexChevronAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texchevron mode %q (want %s)", raw, strings.Join(ListTexChevronModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex chevron mode %q (want %s)", raw, strings.Join(ListTexChevronModes(), ", "))
 	}
 }
 

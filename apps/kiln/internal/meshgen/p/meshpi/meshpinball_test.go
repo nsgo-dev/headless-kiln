@@ -37,7 +37,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outArcade,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpinball arcade exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pinball arcade exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpnbResult
@@ -75,7 +75,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 		"-ramps", "0",
 		"-o", outTabletop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpinball tabletop exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pinball tabletop exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTabletop) || !strings.Contains(stdout.String(), "preset=tabletop") || !strings.Contains(stdout.String(), "ramps=0") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

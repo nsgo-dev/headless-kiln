@@ -167,7 +167,7 @@ func mgrdCLIRun(t *testing.T, outPath string, args ...string) (map[string]any, *
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	if code := Run(append([]string{"gen", "mesh", "grid", "-o", outPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrid %v: exit %d, stderr=%s", args, code, stderr.String())
+		t.Fatalf("gen mesh grid %v: exit %d, stderr=%s", args, code, stderr.String())
 	}
 	var doc map[string]any
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -194,7 +194,7 @@ func TestMeshGridCLINeutralFlagsKeepOutput(t *testing.T) {
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"gen", "mesh", "grid", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshgrid %v: exit %d, stderr=%s", args, code, stderr.String())
+			t.Fatalf("gen mesh grid %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		data, err := os.ReadFile(out)
 		if err != nil {
@@ -284,7 +284,7 @@ func TestMeshGridCLIHeightmapFlags(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"gen", "mesh", "grid", "-o", filepath.Join(dir, "bad.glb")}, args...), nil, &stdout, &stderr); code != ExitUsage {
-			t.Errorf("meshgrid %v: exit %d, want %d (stderr=%s)", args, code, ExitUsage, stderr.String())
+			t.Errorf("gen mesh grid %v: exit %d, want %d (stderr=%s)", args, code, ExitUsage, stderr.String())
 		}
 	}
 }

@@ -218,7 +218,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	spec, ok := mpstPresetDefaults(preset)
 	if !ok {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: unsupported preset %q (want classical, village, frontier, british, or modern)", opts.Preset)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: unsupported preset %q (want classical, village, frontier, british, or modern)", opts.Preset)
 	}
 
 	width := opts.Width
@@ -226,7 +226,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		width = spec.width
 	}
 	if !mpstIsFinite(width) || width <= 0 {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: width must be finite and > 0, got %v", opts.Width)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: width must be finite and > 0, got %v", opts.Width)
 	}
 
 	depth := opts.Depth
@@ -234,7 +234,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		depth = spec.depth
 	}
 	if !mpstIsFinite(depth) || depth <= 0 {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: depth must be finite and > 0, got %v", opts.Depth)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: depth must be finite and > 0, got %v", opts.Depth)
 	}
 
 	height := opts.Height
@@ -242,7 +242,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		height = spec.height
 	}
 	if !mpstIsFinite(height) || height <= 0 {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: height must be finite and > 0, got %v", opts.Height)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	columns := opts.Columns
@@ -250,7 +250,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		columns = mpstDefaultColumns
 	}
 	if columns < mpstMinColumns || columns > mpstMaxColumns {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: columns must be in [%d, %d], got %d", mpstMinColumns, mpstMaxColumns, columns)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: columns must be in [%d, %d], got %d", mpstMinColumns, mpstMaxColumns, columns)
 	}
 
 	steps := opts.Steps
@@ -258,11 +258,11 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		steps = mpstDefaultSteps
 	}
 	if steps < mpstMinSteps || steps > mpstMaxSteps {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: steps must be in [%d, %d], got %d", mpstMinSteps, mpstMaxSteps, steps)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: steps must be in [%d, %d], got %d", mpstMinSteps, mpstMaxSteps, steps)
 	}
 
 	if opts.Mailboxes < mpstMinMailboxes || opts.Mailboxes > mpstMaxMailboxes {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: mailboxes must be in [%d, %d], got %d", mpstMinMailboxes, mpstMaxMailboxes, opts.Mailboxes)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: mailboxes must be in [%d, %d], got %d", mpstMinMailboxes, mpstMaxMailboxes, opts.Mailboxes)
 	}
 
 	segments := opts.Segments
@@ -270,7 +270,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 		segments = mpstDefaultSegments
 	}
 	if segments < mpstMinSegments || segments > mpstMaxSegments {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: segments must be in [%d, %d], got %d", mpstMinSegments, mpstMaxSegments, segments)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: segments must be in [%d, %d], got %d", mpstMinSegments, mpstMaxSegments, segments)
 	}
 
 	wallHex := strings.TrimSpace(opts.WallColor)
@@ -279,7 +279,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	wallCol, err := mpstParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: wall-color: %w", err)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: wall-color: %w", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -288,7 +288,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	roofCol, err := mpstParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: roof-color: %w", err)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: roof-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -297,7 +297,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	trimCol, err := mpstParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: trim-color: %w", err)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: trim-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -306,7 +306,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	accentCol, err := mpstParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: accent-color: %w", err)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: accent-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -315,7 +315,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	glassCol, err := mpstParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("meshpostoffice: glass-color: %w", err)
+		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: glass-color: %w", err)
 	}
 
 	doorCol, _ := mpstParseHexRGBLinear(spec.doorHex)
@@ -433,7 +433,7 @@ func BuildMeshPostoffice(opts MeshPostofficeOptions) (*scenemodel.Built, MeshPos
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("postoffice")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPostofficeReport{}, fmt.Errorf("meshpostoffice: build scene graph: %w", err)
+		return nil, MeshPostofficeReport{}, fmt.Errorf("gen mesh postoffice: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -510,7 +510,7 @@ func BuildMeshPostoffice(opts MeshPostofficeOptions) (*scenemodel.Built, MeshPos
 // WriteMeshPostofficeGLB generates a procedural post office building and writes it atomically to outPath.
 func WriteMeshPostofficeGLB(outPath string, opts MeshPostofficeOptions) (MeshPostofficeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPostofficeReport{}, errors.New("meshpostoffice: output path is required")
+		return MeshPostofficeReport{}, errors.New("gen mesh postoffice: output path is required")
 	}
 
 	built, rep, err := BuildMeshPostoffice(opts)
@@ -520,14 +520,14 @@ func WriteMeshPostofficeGLB(outPath string, opts MeshPostofficeOptions) (MeshPos
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPostofficeReport{}, fmt.Errorf("meshpostoffice: export glb: %w", err)
+		return MeshPostofficeReport{}, fmt.Errorf("gen mesh postoffice: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPostofficeReport{}, fmt.Errorf("meshpostoffice: mkdir: %w", err)
+		return MeshPostofficeReport{}, fmt.Errorf("gen mesh postoffice: mkdir: %w", err)
 	}
 	if err := mpstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPostofficeReport{}, fmt.Errorf("meshpostoffice: write %s: %w", outPath, err)
+		return MeshPostofficeReport{}, fmt.Errorf("gen mesh postoffice: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

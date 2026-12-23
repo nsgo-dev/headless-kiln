@@ -34,7 +34,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTerminal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspaceport terminal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh spaceport terminal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msptResult
@@ -72,7 +72,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 		"-beacons=false",
 		"-o", outLunar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspaceport lunar exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh spaceport lunar exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLunar) || !strings.Contains(stdout.String(), "preset=lunar") || !strings.Contains(stdout.String(), "beacons=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

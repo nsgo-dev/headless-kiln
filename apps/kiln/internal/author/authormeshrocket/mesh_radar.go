@@ -129,7 +129,7 @@ func mrdrNormalizeOptions(opts MeshRadarOptions) (mrdrNormalizedOpts, error) {
 	switch style {
 	case "dish", "military", "naval", "rooftop", "observatory":
 	default:
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: style must be dish, military, naval, rooftop, or observatory, got %q", opts.Style)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: style must be dish, military, naval, rooftop, or observatory, got %q", opts.Style)
 	}
 
 	radius := opts.Radius
@@ -137,13 +137,13 @@ func mrdrNormalizeOptions(opts MeshRadarOptions) (mrdrNormalizedOpts, error) {
 		radius = MeshRadarStyleDefaultRadius(style)
 	}
 	if !mrdrIsFinite(radius) || radius < mrdrMinRadius || radius > mrdrMaxRadius {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: radius must be finite and in [%v, %v], got %v", mrdrMinRadius, mrdrMaxRadius, radius)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: radius must be finite and in [%v, %v], got %v", mrdrMinRadius, mrdrMaxRadius, radius)
 	}
 	if !mrdrIsFinite(opts.Yaw) || opts.Yaw < mrdrMinYaw || opts.Yaw > mrdrMaxYaw {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: yaw must be finite and in [%v, %v], got %v", mrdrMinYaw, mrdrMaxYaw, opts.Yaw)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: yaw must be finite and in [%v, %v], got %v", mrdrMinYaw, mrdrMaxYaw, opts.Yaw)
 	}
 	if !mrdrIsFinite(opts.Elevation) || opts.Elevation < mrdrMinElevation || opts.Elevation > mrdrMaxElevation {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: elevation must be finite and in [%v, %v], got %v", mrdrMinElevation, mrdrMaxElevation, opts.Elevation)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: elevation must be finite and in [%v, %v], got %v", mrdrMinElevation, mrdrMaxElevation, opts.Elevation)
 	}
 
 	defDish, defBase, defAccent, defBeacon := mrdrStyleDefaultColors(style)
@@ -162,19 +162,19 @@ func mrdrNormalizeOptions(opts MeshRadarOptions) (mrdrNormalizedOpts, error) {
 
 	dishCol, err := mrdrParseHexRGBLinear(dishHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: dish-color: %w", err)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: dish-color: %w", err)
 	}
 	baseCol, err := mrdrParseHexRGBLinear(baseHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: base-color: %w", err)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: base-color: %w", err)
 	}
 	accentCol, err := mrdrParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: accent-color: %w", err)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: accent-color: %w", err)
 	}
 	beaconCol, err := mrdrParseHexRGBLinear(defBeacon)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("meshradar: beacon-color: %w", err)
+		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: beacon-color: %w", err)
 	}
 
 	return mrdrNormalizedOpts{
@@ -216,7 +216,7 @@ func BuildMeshRadar(opts MeshRadarOptions) (*scenemodel.Built, MeshRadarReport, 
 // WriteMeshRadarGLB generates a procedural radar/dish prop and writes it atomically to outPath.
 func WriteMeshRadarGLB(outPath string, opts MeshRadarOptions) (MeshRadarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRadarReport{}, errors.New("meshradar: output path is required")
+		return MeshRadarReport{}, errors.New("gen mesh radar: output path is required")
 	}
 
 	built, rep, err := BuildMeshRadar(opts)
@@ -226,14 +226,14 @@ func WriteMeshRadarGLB(outPath string, opts MeshRadarOptions) (MeshRadarReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRadarReport{}, fmt.Errorf("meshradar: export glb: %w", err)
+		return MeshRadarReport{}, fmt.Errorf("gen mesh radar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRadarReport{}, fmt.Errorf("meshradar: mkdir: %w", err)
+		return MeshRadarReport{}, fmt.Errorf("gen mesh radar: mkdir: %w", err)
 	}
 	if err := mrdrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRadarReport{}, fmt.Errorf("meshradar: write %s: %w", outPath, err)
+		return MeshRadarReport{}, fmt.Errorf("gen mesh radar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -335,7 +335,7 @@ func (b *mrdrBuilder) Finalize(cfg mrdrNormalizedOpts) (*scenemodel.Built, MeshR
 		}
 	}
 	if !hasVerts {
-		return nil, MeshRadarReport{}, errors.New("meshradar: generated empty geometry")
+		return nil, MeshRadarReport{}, errors.New("gen mesh radar: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -402,7 +402,7 @@ func (b *mrdrBuilder) Finalize(cfg mrdrNormalizedOpts) (*scenemodel.Built, MeshR
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("radar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRadarReport{}, fmt.Errorf("meshradar: build scene graph: %w", err)
+		return nil, MeshRadarReport{}, fmt.Errorf("gen mesh radar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

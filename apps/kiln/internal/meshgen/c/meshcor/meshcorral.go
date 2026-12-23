@@ -91,11 +91,11 @@ func mcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcorral takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh corral takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcorral needs -o <output.glb>")
+			return clikit.Usagef("gen mesh corral needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1275,19 +1275,19 @@ func mcrlBuildScene(opts mcrlOptions) (*scenemodel.Built, mcrlReport, error) {
 		style = mcrlDefaultStyle
 	}
 	if !mcrlValidStyle(style) {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: unknown style %q", opts.Style)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: unknown style %q", opts.Style)
 	}
 	if !mcrlIsFinite(opts.Width) || opts.Width <= 0 || opts.Width > mcrlMaxDim {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: width must be in (0, %v], got %v", mcrlMaxDim, opts.Width)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: width must be in (0, %v], got %v", mcrlMaxDim, opts.Width)
 	}
 	if !mcrlIsFinite(opts.Depth) || opts.Depth <= 0 || opts.Depth > mcrlMaxDim {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: depth must be in (0, %v], got %v", mcrlMaxDim, opts.Depth)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: depth must be in (0, %v], got %v", mcrlMaxDim, opts.Depth)
 	}
 	if !mcrlIsFinite(opts.Height) || opts.Height <= 0 || opts.Height > mcrlMaxDim {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: height must be in (0, %v], got %v", mcrlMaxDim, opts.Height)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: height must be in (0, %v], got %v", mcrlMaxDim, opts.Height)
 	}
 	if !mcrlIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: open must be in [0, 1], got %v", opts.Open)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: open must be in [0, 1], got %v", opts.Open)
 	}
 
 	ms := mcrlNewMeshSet()
@@ -1432,7 +1432,7 @@ func mcrlBuildScene(opts mcrlOptions) (*scenemodel.Built, mcrlReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("corral")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrlReport{}, fmt.Errorf("meshcorral: build scene graph: %w", err)
+		return nil, mcrlReport{}, fmt.Errorf("gen mesh corral: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1500,7 +1500,7 @@ func mcrlBuildScene(opts mcrlOptions) (*scenemodel.Built, mcrlReport, error) {
 
 func mcrlWriteGLB(outPath string, opts mcrlOptions) (mcrlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrlReport{}, errors.New("meshcorral: output path is required")
+		return mcrlReport{}, errors.New("gen mesh corral: output path is required")
 	}
 	built, rep, err := mcrlBuildScene(opts)
 	if err != nil {
@@ -1508,13 +1508,13 @@ func mcrlWriteGLB(outPath string, opts mcrlOptions) (mcrlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrlReport{}, fmt.Errorf("meshcorral: export glb: %w", err)
+		return mcrlReport{}, fmt.Errorf("gen mesh corral: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrlReport{}, fmt.Errorf("meshcorral: mkdir: %w", err)
+		return mcrlReport{}, fmt.Errorf("gen mesh corral: mkdir: %w", err)
 	}
 	if err := mcrlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrlReport{}, fmt.Errorf("meshcorral: write %s: %w", outPath, err)
+		return mcrlReport{}, fmt.Errorf("gen mesh corral: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

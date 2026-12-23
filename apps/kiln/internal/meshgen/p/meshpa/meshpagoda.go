@@ -50,11 +50,11 @@ func mpgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpagoda takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pagoda takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpagoda needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pagoda needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

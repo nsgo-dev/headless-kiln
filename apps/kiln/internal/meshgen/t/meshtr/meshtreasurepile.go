@@ -82,7 +82,7 @@ func mtspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtspDefaultPreset, "treasure pile `preset`: hoard, pirate, bullion, relics, small, or cursed")
 	fs.Float64Var(&scale, "scale", mtspDefaultScale, "uniform output `scale` multiplier (> 0)")
 	fs.Float64Var(&radius, "radius", 0, "mound spread `radius` in meters (0 selects preset default)")
@@ -94,11 +94,11 @@ func mtspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtreasurepile takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh treasurepile takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtreasurepile needs -out <output.glb>")
+			return clikit.Usagef("gen mesh treasurepile needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -183,29 +183,29 @@ func mtspNormalize(opts mtspOptions) (mtspNormalized, error) {
 	switch preset {
 	case "hoard", "pirate", "bullion", "relics", "small", "cursed":
 	default:
-		return mtspNormalized{}, fmt.Errorf("meshtreasurepile: unsupported preset %q", opts.Preset)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: unsupported preset %q", opts.Preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mtspDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mtspNormalized{}, fmt.Errorf("meshtreasurepile: scale must be finite and > 0, got %v", opts.Scale)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
-		return mtspNormalized{}, fmt.Errorf("meshtreasurepile: radius must be finite and >= 0, got %v", opts.Radius)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = mtspDefaultRadiusForPreset(preset)
 	}
 	gems := opts.Gems
 	if gems < mtspMinGems || gems > mtspMaxGems {
-		return mtspNormalized{}, fmt.Errorf("meshtreasurepile: gems must be in [%d, %d], got %d", mtspMinGems, mtspMaxGems, opts.Gems)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: gems must be in [%d, %d], got %d", mtspMinGems, mtspMaxGems, opts.Gems)
 	}
 	chalices := opts.Chalices
 	if chalices < mtspMinChalices || chalices > mtspMaxChalices {
-		return mtspNormalized{}, fmt.Errorf("meshtreasurepile: chalices must be in [%d, %d], got %d", mtspMinChalices, mtspMaxChalices, opts.Chalices)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: chalices must be in [%d, %d], got %d", mtspMinChalices, mtspMaxChalices, opts.Chalices)
 	}
 	return mtspNormalized{
 		preset:   preset,
@@ -457,7 +457,7 @@ func mtspBuild(opts mtspOptions) (*scenemodel.Built, mtspReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("treasure_pile")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtspReport{}, fmt.Errorf("meshtreasurepile: build scene graph: %w", err)
+		return nil, mtspReport{}, fmt.Errorf("gen mesh treasurepile: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -526,7 +526,7 @@ func mtspBuild(opts mtspOptions) (*scenemodel.Built, mtspReport, error) {
 
 func mtspWriteGLB(outPath string, opts mtspOptions) (mtspReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtspReport{}, errors.New("meshtreasurepile: output path is required")
+		return mtspReport{}, errors.New("gen mesh treasurepile: output path is required")
 	}
 	built, rep, err := mtspBuild(opts)
 	if err != nil {
@@ -534,13 +534,13 @@ func mtspWriteGLB(outPath string, opts mtspOptions) (mtspReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtspReport{}, fmt.Errorf("meshtreasurepile: export glb: %w", err)
+		return mtspReport{}, fmt.Errorf("gen mesh treasurepile: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtspReport{}, fmt.Errorf("meshtreasurepile: mkdir: %w", err)
+		return mtspReport{}, fmt.Errorf("gen mesh treasurepile: mkdir: %w", err)
 	}
 	if err := mtspWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtspReport{}, fmt.Errorf("meshtreasurepile: write %s: %w", outPath, err)
+		return mtspReport{}, fmt.Errorf("gen mesh treasurepile: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

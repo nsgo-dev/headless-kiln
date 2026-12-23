@@ -22,7 +22,7 @@ func TestTexHoneycombAllPresetsAndCLIJSON(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "honeycomb",
-			"-out", outPath,
+			"-o", outPath,
 			"-preset", preset,
 			"-size", "64",
 			"-cells", "6",
@@ -111,7 +111,7 @@ func TestTexHoneycombDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "honeycomb",
-			"-out", out,
+			"-o", out,
 			"-preset", "cyber",
 			"-size", "48",
 			"-cells", "5",
@@ -179,7 +179,7 @@ func TestTexHoneycombPrefixPathAndUsageErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "honeycomb",
-		"-out", prefix,
+		"-o", prefix,
 		"-preset", "vent",
 		"-size", "32",
 		"-cells", "4",
@@ -195,12 +195,12 @@ func TestTexHoneycombPrefixPathAndUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "honeycomb"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "extra"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "-preset", "invalid"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "-size", "8"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "-cells", "1"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "-bevel", "0.9"},
-		{"gen", "tex", "honeycomb", "-out", filepath.Join(dir, "x.png"), "-depth", "1.5"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "extra"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "-preset", "invalid"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "-size", "8"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "-cells", "1"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "-bevel", "0.9"},
+		{"gen", "tex", "honeycomb", "-o", filepath.Join(dir, "x.png"), "-depth", "1.5"},
 	}
 	for _, args := range cases {
 		stdout.Reset()

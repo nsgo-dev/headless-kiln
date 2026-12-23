@@ -69,7 +69,7 @@ func ParseTexSandstoneStyle(raw string) (TexSandstoneStyle, error) {
 	case TexSandstoneCanyon, TexSandstoneDesert, TexSandstoneBlocks, TexSandstoneBadlands, TexSandstoneCliff:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texsandstone style %q (want %s)", raw, strings.Join(ListTexSandstoneStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex sandstone style %q (want %s)", raw, strings.Join(ListTexSandstoneStyles(), ", "))
 	}
 }
 
@@ -90,7 +90,7 @@ func ParseTexSandstoneMode(raw string) (TexSandstoneMode, error) {
 	case TexSandstoneAlbedo, TexSandstoneHeight, TexSandstoneRoughness, TexSandstoneMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsandstone mode %q (want %s)", raw, strings.Join(ListTexSandstoneModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex sandstone mode %q (want %s)", raw, strings.Join(ListTexSandstoneModes(), ", "))
 	}
 }
 

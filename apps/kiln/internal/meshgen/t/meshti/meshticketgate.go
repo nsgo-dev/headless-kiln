@@ -94,7 +94,7 @@ func mtckgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtckgDefaultStyle, "ticket gate `style`: subway, tripod, or fullheight")
 	fs.IntVar(&lanes, "lanes", mtckgDefaultLanes, "number of passage `lanes` (1..4)")
 	fs.Float64Var(&width, "width", 0, "overall bank `width` along X in meters (0 = style default; 0.5..20.0)")
@@ -108,11 +108,11 @@ func mtckgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshticketgate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ticketgate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshticketgate needs -out <output.glb>")
+			return clikit.Usagef("gen mesh ticketgate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1115,16 +1115,16 @@ func mtckgBuildFullHeight(p *mtckgParts, opts mtckgOptions, rng *mtckgRNG) {
 
 func mtckgBuild(opts mtckgOptions) (*scenemodel.Built, mtckgReport, error) {
 	if !mtckgValidStyle(opts.Style) {
-		return nil, mtckgReport{}, fmt.Errorf("meshticketgate: invalid style %q", opts.Style)
+		return nil, mtckgReport{}, fmt.Errorf("gen mesh ticketgate: invalid style %q", opts.Style)
 	}
 	if opts.Lanes < mtckgMinLanes || opts.Lanes > mtckgMaxLanes {
-		return nil, mtckgReport{}, fmt.Errorf("meshticketgate: lanes %d out of range", opts.Lanes)
+		return nil, mtckgReport{}, fmt.Errorf("gen mesh ticketgate: lanes %d out of range", opts.Lanes)
 	}
 	if opts.Material == "" {
 		opts.Material = mtckgDefaultMaterial
 	}
 	if !mtckgValidMaterial(opts.Material) {
-		return nil, mtckgReport{}, fmt.Errorf("meshticketgate: invalid material %q", opts.Material)
+		return nil, mtckgReport{}, fmt.Errorf("gen mesh ticketgate: invalid material %q", opts.Material)
 	}
 
 	rng := mtckgNewRNG(opts.Seed)
@@ -1239,7 +1239,7 @@ func mtckgBuild(opts mtckgOptions) (*scenemodel.Built, mtckgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ticket_gate")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtckgReport{}, fmt.Errorf("meshticketgate: build scene graph: %w", err)
+		return nil, mtckgReport{}, fmt.Errorf("gen mesh ticketgate: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1331,7 +1331,7 @@ func mtckgCleanVec3(v [3]float64) [3]float64 {
 
 func mtckgWriteGLB(outPath string, opts mtckgOptions) (mtckgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtckgReport{}, errors.New("meshticketgate: output path is required")
+		return mtckgReport{}, errors.New("gen mesh ticketgate: output path is required")
 	}
 
 	built, rep, err := mtckgBuild(opts)
@@ -1341,14 +1341,14 @@ func mtckgWriteGLB(outPath string, opts mtckgOptions) (mtckgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtckgReport{}, fmt.Errorf("meshticketgate: export glb: %w", err)
+		return mtckgReport{}, fmt.Errorf("gen mesh ticketgate: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtckgReport{}, fmt.Errorf("meshticketgate: mkdir: %w", err)
+		return mtckgReport{}, fmt.Errorf("gen mesh ticketgate: mkdir: %w", err)
 	}
 	if err := mtckgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtckgReport{}, fmt.Errorf("meshticketgate: write %s: %w", outPath, err)
+		return mtckgReport{}, fmt.Errorf("gen mesh ticketgate: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

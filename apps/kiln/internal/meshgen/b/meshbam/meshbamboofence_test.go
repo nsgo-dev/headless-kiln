@@ -37,7 +37,7 @@ func TestMeshBambooFenceAllPresetsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "bamboofence",
-			"-out", outPath,
+			"-o", outPath,
 			"-preset", preset,
 			"-finish", finish,
 			"-knots=true",
@@ -92,7 +92,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "bamboofence",
-		"-out", outNoKnots,
+		"-o", outNoKnots,
 		"-preset", "kenninji",
 		"-finish", "golden",
 		"-length", "3.0",
@@ -130,7 +130,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "mesh", "bamboofence",
-		"-out", outPlain,
+		"-o", outPlain,
 		"-preset", "roof",
 		"-finish", "mossy",
 	}, nil, &stdout, &stderr)
@@ -221,15 +221,15 @@ func TestMeshBambooFenceCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "bamboofence"},
-		{"gen", "mesh", "bamboofence", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-length", "0.2", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-length", "25", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-fence-height", "0.1", "-out", outPath},
-		{"gen", "mesh", "bamboofence", "-fence-height", "9.0", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-length", "0.2", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-length", "25", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-fence-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-fence-height", "9.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

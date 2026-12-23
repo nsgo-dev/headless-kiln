@@ -21,7 +21,7 @@ func TestTexDamagedPlasterCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "damagedplaster",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -134,7 +134,7 @@ func TestTexDamagedPlasterFilePrefixTintAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "damagedplaster",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "stucco",
 		"-size", "48",
 		"-repeat", "3",
@@ -211,7 +211,7 @@ func TestTexDamagedPlasterDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "damagedplaster",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "lath",
 			"-size", "48",
 			"-repeat", "4",
@@ -332,16 +332,16 @@ func TestTexDamagedPlasterCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "damagedplaster", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "damagedplaster", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-style", "concrete", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "damagedplaster", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-style", "concrete", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "damagedplaster", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

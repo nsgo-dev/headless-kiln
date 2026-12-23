@@ -232,28 +232,28 @@ func mdrmNormalizeOptions(opts MeshDrumkitOptions) (mdrmNormalizedOpts, error) {
 	}
 	spec, ok := mdrmPresetSpec(preset)
 	if !ok {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: unsupported preset %q (want rock, metal, jazz, electronic, or taiko)", opts.Preset)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: unsupported preset %q (want rock, metal, jazz, electronic, or taiko)", opts.Preset)
 	}
 
 	scale := opts.Scale
 	if !mdrmIsFinite(scale) || scale <= 0 {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: scale must be finite and > 0, got %v", opts.Scale)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	bassRadius := opts.BassRadius
 	if !mdrmIsFinite(bassRadius) || bassRadius < 0 {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: bass-radius must be finite and >= 0, got %v", opts.BassRadius)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: bass-radius must be finite and >= 0, got %v", opts.BassRadius)
 	}
 	if bassRadius == 0 {
 		bassRadius = spec.bassRadius
 	}
 	if bassRadius < 0.08 || bassRadius > 0.90 {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: bass-radius must be in [0.08, 0.90], got %v", bassRadius)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: bass-radius must be in [0.08, 0.90], got %v", bassRadius)
 	}
 
 	toms := opts.Toms
 	if toms < 0 || toms > mdrmMaxToms {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: toms must be in [0, %d], got %d", mdrmMaxToms, opts.Toms)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: toms must be in [0, %d], got %d", mdrmMaxToms, opts.Toms)
 	}
 	if toms == 0 {
 		toms = spec.toms
@@ -261,14 +261,14 @@ func mdrmNormalizeOptions(opts MeshDrumkitOptions) (mdrmNormalizedOpts, error) {
 
 	cymbals := opts.Cymbals
 	if cymbals < 0 || cymbals > mdrmMaxCymbals {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: cymbals must be in [0, %d], got %d", mdrmMaxCymbals, opts.Cymbals)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: cymbals must be in [0, %d], got %d", mdrmMaxCymbals, opts.Cymbals)
 	}
 	if cymbals == 0 {
 		cymbals = spec.cymbals
 	}
 
 	if opts.Segments < mdrmMinSegments || opts.Segments > mdrmMaxSegments {
-		return mdrmNormalizedOpts{}, fmt.Errorf("meshdrumkit: segments must be in [%d, %d], got %d", mdrmMinSegments, mdrmMaxSegments, opts.Segments)
+		return mdrmNormalizedOpts{}, fmt.Errorf("gen mesh drumkit: segments must be in [%d, %d], got %d", mdrmMinSegments, mdrmMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(flagName, raw, fallback string) ([3]float64, error) {
@@ -278,7 +278,7 @@ func mdrmNormalizeOptions(opts MeshDrumkitOptions) (mdrmNormalizedOpts, error) {
 		}
 		c, err := mdrmParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshdrumkit: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh drumkit: %s: %w", flagName, err)
 		}
 		return c, nil
 	}
@@ -435,7 +435,7 @@ func BuildMeshDrumkit(opts MeshDrumkitOptions) (*scenemodel.Built, MeshDrumkitRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("drumkit")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshDrumkitReport{}, fmt.Errorf("meshdrumkit: build scene graph: %w", err)
+		return nil, MeshDrumkitReport{}, fmt.Errorf("gen mesh drumkit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -505,7 +505,7 @@ func BuildMeshDrumkit(opts MeshDrumkitOptions) (*scenemodel.Built, MeshDrumkitRe
 // WriteMeshDrumkitGLB generates a procedural drum kit GLB and writes it atomically to outPath.
 func WriteMeshDrumkitGLB(outPath string, opts MeshDrumkitOptions) (MeshDrumkitReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshDrumkitReport{}, errors.New("meshdrumkit: output path is required")
+		return MeshDrumkitReport{}, errors.New("gen mesh drumkit: output path is required")
 	}
 
 	built, rep, err := BuildMeshDrumkit(opts)
@@ -515,14 +515,14 @@ func WriteMeshDrumkitGLB(outPath string, opts MeshDrumkitOptions) (MeshDrumkitRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshDrumkitReport{}, fmt.Errorf("meshdrumkit: export glb: %w", err)
+		return MeshDrumkitReport{}, fmt.Errorf("gen mesh drumkit: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshDrumkitReport{}, fmt.Errorf("meshdrumkit: mkdir: %w", err)
+		return MeshDrumkitReport{}, fmt.Errorf("gen mesh drumkit: mkdir: %w", err)
 	}
 	if err := mdrmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshDrumkitReport{}, fmt.Errorf("meshdrumkit: write %s: %w", outPath, err)
+		return MeshDrumkitReport{}, fmt.Errorf("gen mesh drumkit: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

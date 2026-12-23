@@ -77,7 +77,7 @@ func mwtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwtwDefaultPreset, "watchtower `preset`: wooden, firelookout, military, medieval, prison, or scifi")
 	fs.Float64Var(&scale, "scale", mwtwDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` in meters (0 uses preset default)")
@@ -89,11 +89,11 @@ func mwtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwatchtower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh watchtower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwatchtower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh watchtower needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -724,28 +724,28 @@ func mwtwBuildWatchtower(opts mwtwOptions) (*scenemodel.Built, mwtwReport, error
 		preset = mwtwDefaultPreset
 	}
 	if !mwtwValidPreset(preset) {
-		return nil, mwtwReport{}, fmt.Errorf("meshwatchtower: invalid preset %q", preset)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid preset %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mwtwDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mwtwReport{}, fmt.Errorf("meshwatchtower: invalid scale %v", scale)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid scale %v", scale)
 	}
 	towerH := opts.TowerHeight
 	if towerH == 0 {
 		towerH = mwtwDefaultHeightForPreset(preset)
 	}
 	if math.IsNaN(towerH) || math.IsInf(towerH, 0) || towerH <= 0 {
-		return nil, mwtwReport{}, fmt.Errorf("meshwatchtower: invalid tower-height %v", towerH)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid tower-height %v", towerH)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mwtwDefaultFinishForPreset(preset)
 	}
 	if !mwtwValidFinish(finish) {
-		return nil, mwtwReport{}, fmt.Errorf("meshwatchtower: invalid finish %q", finish)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid finish %q", finish)
 	}
 
 	rng := mwtwNewRNG(opts.Seed)
@@ -877,7 +877,7 @@ func mwtwBuildWatchtower(opts mwtwOptions) (*scenemodel.Built, mwtwReport, error
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("watchtower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwtwReport{}, fmt.Errorf("meshwatchtower: build scene graph: %w", err)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -946,7 +946,7 @@ func mwtwBuildWatchtower(opts mwtwOptions) (*scenemodel.Built, mwtwReport, error
 
 func mwtwWriteGLB(outPath string, opts mwtwOptions) (mwtwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwtwReport{}, errors.New("meshwatchtower: output path is required")
+		return mwtwReport{}, errors.New("gen mesh watchtower: output path is required")
 	}
 	built, rep, err := mwtwBuildWatchtower(opts)
 	if err != nil {
@@ -954,13 +954,13 @@ func mwtwWriteGLB(outPath string, opts mwtwOptions) (mwtwReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwtwReport{}, fmt.Errorf("meshwatchtower: export glb: %w", err)
+		return mwtwReport{}, fmt.Errorf("gen mesh watchtower: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwtwReport{}, fmt.Errorf("meshwatchtower: mkdir: %w", err)
+		return mwtwReport{}, fmt.Errorf("gen mesh watchtower: mkdir: %w", err)
 	}
 	if err := mwtwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwtwReport{}, fmt.Errorf("meshwatchtower: write %s: %w", outPath, err)
+		return mwtwReport{}, fmt.Errorf("gen mesh watchtower: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

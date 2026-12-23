@@ -94,11 +94,11 @@ func mstmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsteamengine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh steamengine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsteamengine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh steamengine needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -171,19 +171,19 @@ func mstmBuild(opts mstmOptions) (*scenemodel.Built, mstmReport, error) {
 		style = mstmDefaultStyle
 	}
 	if !mstmValidStyle(style) {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: unknown style %q", opts.Style)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: unknown style %q", opts.Style)
 	}
 	if !mstmIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: width must be finite and >= 0, got %v", opts.Width)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mstmIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: depth must be finite and >= 0, got %v", opts.Depth)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mstmIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: height must be finite and >= 0, got %v", opts.Height)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mstmIsFinite(opts.FlywheelAngle) {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: flywheel-angle must be finite, got %v", opts.FlywheelAngle)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: flywheel-angle must be finite, got %v", opts.FlywheelAngle)
 	}
 
 	cfg := mstmOptions{
@@ -414,7 +414,7 @@ func mstmBuild(opts mstmOptions) (*scenemodel.Built, mstmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("steam_engine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstmReport{}, fmt.Errorf("meshsteamengine: build scene graph: %w", err)
+		return nil, mstmReport{}, fmt.Errorf("gen mesh steamengine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -460,7 +460,7 @@ func mstmBuild(opts mstmOptions) (*scenemodel.Built, mstmReport, error) {
 
 func mstmWriteGLB(outPath string, opts mstmOptions) (mstmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstmReport{}, errors.New("meshsteamengine: output path is required")
+		return mstmReport{}, errors.New("gen mesh steamengine: output path is required")
 	}
 	built, rep, err := mstmBuild(opts)
 	if err != nil {
@@ -468,10 +468,10 @@ func mstmWriteGLB(outPath string, opts mstmOptions) (mstmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstmReport{}, fmt.Errorf("meshsteamengine: export glb: %w", err)
+		return mstmReport{}, fmt.Errorf("gen mesh steamengine: export glb: %w", err)
 	}
 	if err := mstmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstmReport{}, fmt.Errorf("meshsteamengine: write %s: %w", outPath, err)
+		return mstmReport{}, fmt.Errorf("gen mesh steamengine: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

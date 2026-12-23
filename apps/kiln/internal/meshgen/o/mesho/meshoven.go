@@ -71,7 +71,7 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", movnDefaultPreset, "oven `preset`: range, pizza, commercial, vintage, bakery, or retro")
 	fs.Float64Var(&scale, "scale", movnDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm interior oven glow or pizza hearth flames")
@@ -83,11 +83,11 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshoven takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh oven takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshoven needs -out <output.glb>")
+			return clikit.Usagef("gen mesh oven needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -1300,7 +1300,7 @@ func movnBuildScene(opts movnOptions) (*scenemodel.Built, movnResult, error) {
 	case "retro":
 		movnBuildRetro(opts, rng, mp)
 	default:
-		return nil, movnResult{}, fmt.Errorf("meshoven: unknown preset %q", opts.Preset)
+		return nil, movnResult{}, fmt.Errorf("gen mesh oven: unknown preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y = 0 and apply uniform scale.
@@ -1400,7 +1400,7 @@ func movnBuildScene(opts movnOptions) (*scenemodel.Built, movnResult, error) {
 	objName := "oven_" + opts.Preset
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, movnResult{}, fmt.Errorf("meshoven: build scene graph: %w", err)
+		return nil, movnResult{}, fmt.Errorf("gen mesh oven: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1492,7 +1492,7 @@ func movnWriteFileAtomic(path string, data []byte) error {
 
 func movnWriteGLB(outPath string, opts movnOptions) (movnResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return movnResult{}, errors.New("meshoven: output path is required")
+		return movnResult{}, errors.New("gen mesh oven: output path is required")
 	}
 	built, rep, err := movnBuildScene(opts)
 	if err != nil {
@@ -1500,13 +1500,13 @@ func movnWriteGLB(outPath string, opts movnOptions) (movnResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return movnResult{}, fmt.Errorf("meshoven: export glb: %w", err)
+		return movnResult{}, fmt.Errorf("gen mesh oven: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return movnResult{}, fmt.Errorf("meshoven: mkdir: %w", err)
+		return movnResult{}, fmt.Errorf("gen mesh oven: mkdir: %w", err)
 	}
 	if err := movnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return movnResult{}, fmt.Errorf("meshoven: write %s: %w", outPath, err)
+		return movnResult{}, fmt.Errorf("gen mesh oven: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

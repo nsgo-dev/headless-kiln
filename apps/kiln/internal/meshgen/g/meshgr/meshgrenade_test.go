@@ -161,9 +161,9 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 		"-pin=true",
 		"-seed", "9",
 		"-json",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrenade scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh grenade scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrnResult
@@ -196,9 +196,9 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 		"gen", "mesh", "grenade",
 		"-preset", "stick",
 		"-count", "2",
-		"-out", outStick,
+		"-o", outStick,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrenade stick exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh grenade stick exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStick) || !strings.Contains(stdout.String(), "preset=stick") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -211,13 +211,13 @@ func TestMeshGrenadeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "grenade"},
-		{"gen", "mesh", "grenade", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "grenade", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "grenade", "-finish", "chrome", "-out", outPath},
-		{"gen", "mesh", "grenade", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "grenade", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "grenade", "-count", "0", "-out", outPath},
-		{"gen", "mesh", "grenade", "-count", "7", "-out", outPath},
+		{"gen", "mesh", "grenade", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grenade", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grenade", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "grenade", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "grenade", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "grenade", "-count", "0", "-o", outPath},
+		{"gen", "mesh", "grenade", "-count", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

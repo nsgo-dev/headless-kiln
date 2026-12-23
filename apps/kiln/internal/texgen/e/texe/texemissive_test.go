@@ -42,7 +42,7 @@ func TestTexEmissiveCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texemissive",
 		"-in", inPath,
-		"-out", chromaOut,
+		"-o", chromaOut,
 		"-mode", "chroma",
 		"-threshold", "0.75",
 		"-min-sat", "0.4",
@@ -82,7 +82,7 @@ func TestTexEmissiveCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texemissive",
 		"-in", inPath,
-		"-out", colorOut,
+		"-o", colorOut,
 		"-mode", "color",
 		"-color", "#00ffff",
 		"-tolerance", "0.25",
@@ -110,18 +110,18 @@ func TestTexEmissiveCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texemissive"},
 		{"texemissive", "-in", inPath},
-		{"texemissive", "-out", outPath},
-		{"texemissive", "extra.png", "-in", inPath, "-out", outPath},
-		{"texemissive", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-threshold", "-0.1"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-threshold", "1.2"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-softness", "-0.1"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-min-sat", "1.5"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-tolerance", "0"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-tolerance", "2.0"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-intensity", "0"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-glow-radius", "-1"},
-		{"texemissive", "-in", inPath, "-out", outPath, "-glow-strength", "-0.5"},
+		{"texemissive", "-o", outPath},
+		{"texemissive", "extra.png", "-in", inPath, "-o", outPath},
+		{"texemissive", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-threshold", "-0.1"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-threshold", "1.2"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-softness", "-0.1"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-min-sat", "1.5"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-tolerance", "0"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-tolerance", "2.0"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-intensity", "0"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-glow-radius", "-1"},
+		{"texemissive", "-in", inPath, "-o", outPath, "-glow-strength", "-0.5"},
 	}
 
 	for _, args := range cases {
@@ -133,7 +133,7 @@ func TestTexEmissiveCLIUsageErrors(t *testing.T) {
 
 	// Bad hex color returns ExitFailed (runtime error from media).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texemissive", "-in", inPath, "-out", outPath, "-mode", "color", "-color", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texemissive", "-in", inPath, "-o", outPath, "-mode", "color", "-color", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad -color: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}
 	var errDoc clikit.Result

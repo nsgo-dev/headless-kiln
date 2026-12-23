@@ -106,7 +106,7 @@ func TestTexVolcanicRockCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "volcanicrock",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -332,7 +332,7 @@ func TestTexVolcanicRockOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "volcanicrock",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "magma",
 		"-size", "32",
 		"-repeat", "2",
@@ -357,7 +357,7 @@ func TestTexVolcanicRockOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "volcanicrock",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "obsidian",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -379,15 +379,15 @@ func TestTexVolcanicRockCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "volcanicrock", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "volcanicrock", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "volcanicrock", "-out", out, "-style", "granite", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "volcanicrock", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "volcanicrock", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "volcanicrock", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "volcanicrock", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "volcanicrock", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "volcanicrock", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "volcanicrock", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "volcanicrock", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "volcanicrock", "-o", out, "-style", "granite", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "volcanicrock", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "volcanicrock", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "volcanicrock", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "volcanicrock", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "volcanicrock", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "volcanicrock", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "volcanicrock", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

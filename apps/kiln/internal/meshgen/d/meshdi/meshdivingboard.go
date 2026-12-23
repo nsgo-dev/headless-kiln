@@ -81,7 +81,7 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdvbDefaultPreset, "diving prop `preset`: springboard, tower, backyard, startingblock, lifeguard, or waterpark")
 	fs.Float64Var(&scale, "scale", mdvbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&platformHeight, "platform-height", 0, "platform or board elevation `height` in meters (0 uses preset default)")
@@ -94,11 +94,11 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdivingboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh divingboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdivingboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh divingboard needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -218,35 +218,35 @@ func mdvbResolveConfig(opts mdvbOptions) (mdvbConfig, error) {
 		preset = mdvbDefaultPreset
 	}
 	if !mdvbValidPreset(preset) {
-		return mdvbConfig{}, fmt.Errorf("meshdivingboard: unknown preset %q", preset)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: unknown preset %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mdvbDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mdvbConfig{}, fmt.Errorf("meshdivingboard: invalid scale %v", scale)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: invalid scale %v", scale)
 	}
 	height := opts.PlatformHeight
 	if height == 0 {
 		height = mdvbDefaultHeightForPreset(preset)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return mdvbConfig{}, fmt.Errorf("meshdivingboard: invalid platform-height %v", height)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: invalid platform-height %v", height)
 	}
 	tiers := opts.Tiers
 	if tiers == 0 {
 		tiers = mdvbDefaultTiers
 	}
 	if tiers < 1 || tiers > 3 {
-		return mdvbConfig{}, fmt.Errorf("meshdivingboard: tiers must be in [1, 3], got %d", tiers)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: tiers must be in [1, 3], got %d", tiers)
 	}
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
 	if mat == "" {
 		mat = mdvbDefaultMaterialForPreset(preset)
 	}
 	if !mdvbValidMaterial(mat) {
-		return mdvbConfig{}, fmt.Errorf("meshdivingboard: unknown material %q", mat)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: unknown material %q", mat)
 	}
 	return mdvbConfig{
 		preset:         preset,
@@ -1385,7 +1385,7 @@ func mdvbBuild(opts mdvbOptions) (*scenemodel.Built, mdvbReport, error) {
 	case "waterpark":
 		mdvbBuildWaterpark(ms, cfg, rng)
 	default:
-		return nil, mdvbReport{}, fmt.Errorf("meshdivingboard: unsupported preset %q", cfg.preset)
+		return nil, mdvbReport{}, fmt.Errorf("gen mesh divingboard: unsupported preset %q", cfg.preset)
 	}
 
 	ms.applyScaleAndGround(cfg.scale)
@@ -1468,7 +1468,7 @@ func mdvbBuild(opts mdvbOptions) (*scenemodel.Built, mdvbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("divingboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdvbReport{}, fmt.Errorf("meshdivingboard: build scene graph: %w", err)
+		return nil, mdvbReport{}, fmt.Errorf("gen mesh divingboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1576,7 +1576,7 @@ func mdvbWriteFileAtomic(path string, data []byte) error {
 
 func mdvbWriteGLB(outPath string, opts mdvbOptions) (mdvbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdvbReport{}, errors.New("meshdivingboard: output path is required")
+		return mdvbReport{}, errors.New("gen mesh divingboard: output path is required")
 	}
 
 	built, rep, err := mdvbBuild(opts)
@@ -1586,14 +1586,14 @@ func mdvbWriteGLB(outPath string, opts mdvbOptions) (mdvbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdvbReport{}, fmt.Errorf("meshdivingboard: export glb: %w", err)
+		return mdvbReport{}, fmt.Errorf("gen mesh divingboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdvbReport{}, fmt.Errorf("meshdivingboard: mkdir: %w", err)
+		return mdvbReport{}, fmt.Errorf("gen mesh divingboard: mkdir: %w", err)
 	}
 	if err := mdvbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdvbReport{}, fmt.Errorf("meshdivingboard: write %s: %w", outPath, err)
+		return mdvbReport{}, fmt.Errorf("gen mesh divingboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

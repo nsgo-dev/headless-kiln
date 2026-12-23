@@ -214,11 +214,11 @@ func mbrnParseHexColor(label, raw, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshbarn: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh barn: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshbarn: invalid %s %q", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh barn: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -238,18 +238,18 @@ func mbrnNormalizeOptions(opts MeshBarnOptions) (mbrnNormalizedOpts, error) {
 	switch style {
 	case MeshBarnGambrel, MeshBarnSilo, MeshBarnStable, MeshBarnShed, MeshBarnGranary:
 	default:
-		return mbrnNormalizedOpts{}, fmt.Errorf("meshbarn: unknown style %q (want gambrel, silo, stable, shed, or granary)", opts.Style)
+		return mbrnNormalizedOpts{}, fmt.Errorf("gen mesh barn: unknown style %q (want gambrel, silo, stable, shed, or granary)", opts.Style)
 	}
 
 	defW, defD, defH := mbrnDefaultDims(style)
 	if !mbrnIsFinite(opts.Width) || opts.Width < 0 {
-		return mbrnNormalizedOpts{}, fmt.Errorf("meshbarn: width must be finite and >= 0, got %v", opts.Width)
+		return mbrnNormalizedOpts{}, fmt.Errorf("gen mesh barn: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mbrnIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mbrnNormalizedOpts{}, fmt.Errorf("meshbarn: depth must be finite and >= 0, got %v", opts.Depth)
+		return mbrnNormalizedOpts{}, fmt.Errorf("gen mesh barn: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mbrnIsFinite(opts.Height) || opts.Height < 0 {
-		return mbrnNormalizedOpts{}, fmt.Errorf("meshbarn: height must be finite and >= 0, got %v", opts.Height)
+		return mbrnNormalizedOpts{}, fmt.Errorf("gen mesh barn: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	w := opts.Width
@@ -1709,7 +1709,7 @@ func BuildMeshBarn(opts MeshBarnOptions) (*scenemodel.Built, MeshBarnReport, err
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshBarnReport{}, fmt.Errorf("meshbarn: style %q produced no geometry", cfg.style)
+		return nil, MeshBarnReport{}, fmt.Errorf("gen mesh barn: style %q produced no geometry", cfg.style)
 	}
 	if minY != 0 {
 		shift := float32(-minY)
@@ -1836,7 +1836,7 @@ func BuildMeshBarn(opts MeshBarnOptions) (*scenemodel.Built, MeshBarnReport, err
 func WriteMeshBarnGLB(outPath string, opts MeshBarnOptions) (MeshBarnReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBarnReport{}, fmt.Errorf("meshbarn: output path is empty")
+		return MeshBarnReport{}, fmt.Errorf("gen mesh barn: output path is empty")
 	}
 	built, report, err := BuildMeshBarn(opts)
 	if err != nil {
@@ -1844,7 +1844,7 @@ func WriteMeshBarnGLB(outPath string, opts MeshBarnOptions) (MeshBarnReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBarnReport{}, fmt.Errorf("meshbarn: export GLB: %w", err)
+		return MeshBarnReport{}, fmt.Errorf("gen mesh barn: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBarnReport{}, err

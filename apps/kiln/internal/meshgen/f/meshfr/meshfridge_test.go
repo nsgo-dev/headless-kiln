@@ -200,9 +200,9 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 		"-lit",
 		"-seed", "7",
 		"-json",
-		"-out", outStore,
+		"-o", outStore,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfridge store exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fridge store exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrgFridgeResult
@@ -238,9 +238,9 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 		"gen", "mesh", "fridge",
 		"-preset", "commercial",
 		"-open",
-		"-out", outCommercial,
+		"-o", outCommercial,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfridge commercial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fridge commercial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCommercial) || !strings.Contains(stdout.String(), "preset=commercial") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -253,11 +253,11 @@ func TestMeshFridgeCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "fridge"},
-		{"gen", "mesh", "fridge", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "fridge", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "fridge", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "fridge", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "fridge", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "fridge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fridge", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fridge", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "fridge", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "fridge", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

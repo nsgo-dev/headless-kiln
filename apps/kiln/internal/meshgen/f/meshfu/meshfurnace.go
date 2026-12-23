@@ -50,11 +50,11 @@ func mfrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshfurnace takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh furnace takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfurnace needs -o <output.glb>")
+			return clikit.Usagef("gen mesh furnace needs -o <output.glb>")
 		}
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < authormeshglobe.MinMeshFurnaceHeight || height > authormeshglobe.MaxMeshFurnaceHeight {
 			return clikit.Usagef("-height must be finite and in [%g, %g], got %v", authormeshglobe.MinMeshFurnaceHeight, authormeshglobe.MaxMeshFurnaceHeight, height)

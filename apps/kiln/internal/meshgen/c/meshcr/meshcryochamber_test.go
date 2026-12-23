@@ -188,7 +188,7 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVertical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryochamber vertical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cryochamber vertical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrycResult
@@ -227,7 +227,7 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outHoriz,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryochamber horizontal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cryochamber horizontal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHoriz) ||
 		!strings.Contains(stdout.String(), "style=horizontal") ||

@@ -229,7 +229,7 @@ func TestTexMosaicGlassCLIDirectoryAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "mosaicglass",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "cathedral",
 		"-size", "64",
 		"-repeat", "3",
@@ -282,7 +282,7 @@ func TestTexMosaicGlassCLIPrefixAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "mosaicglass",
-		"-out", outFile,
+		"-o", outFile,
 		"-style", "glassblock",
 		"-size", "64",
 		"-repeat", "4",
@@ -314,16 +314,16 @@ func TestTexMosaicGlassCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := [][]string{
 		{"gen", "tex", "mosaicglass"},
-		{"gen", "tex", "mosaicglass", "extra-arg", "-out", outDir},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "mosaicglass", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "mosaicglass", "extra-arg", "-o", outDir},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "mosaicglass", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

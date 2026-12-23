@@ -76,7 +76,7 @@ func ParseTexStuccoPreset(raw string) (TexStuccoPreset, error) {
 	case TexStuccoMediterranean, TexStuccoTuscan, TexStuccoAdobe, TexStuccoWeathered, TexStuccoVenetian:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texstucco preset %q (want %s)", raw, strings.Join(ListTexStuccoPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex stucco preset %q (want %s)", raw, strings.Join(ListTexStuccoPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexStuccoMode(raw string) (TexStuccoMode, error) {
 	case TexStuccoModeAlbedo, TexStuccoModeNormal, TexStuccoModeRoughness, TexStuccoModeHeight, TexStuccoModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texstucco mode %q (want %s)", raw, strings.Join(ListTexStuccoModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex stucco mode %q (want %s)", raw, strings.Join(ListTexStuccoModes(), ", "))
 	}
 }
 

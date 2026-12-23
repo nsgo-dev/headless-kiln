@@ -204,19 +204,19 @@ func mtrnTrainCleanZero(v float64) float64 {
 func mtrnTrainParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshtrain: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh train: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtrain: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh train: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtrain: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh train: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtrain: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh train: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -239,11 +239,11 @@ func mtrnTrainResolveOptions(opts MeshTrainOptions) (mtrnTrainResolvedOpts, erro
 	switch style {
 	case MeshTrainStyleSteam, MeshTrainStyleBoxcar, MeshTrainStyleMetro, MeshTrainStyleBullet, MeshTrainStyleTram:
 	default:
-		return mtrnTrainResolvedOpts{}, fmt.Errorf("meshtrain: unsupported style %q (want steam, boxcar, metro, bullet, or tram)", opts.Style)
+		return mtrnTrainResolvedOpts{}, fmt.Errorf("gen mesh train: unsupported style %q (want steam, boxcar, metro, bullet, or tram)", opts.Style)
 	}
 
 	if !mtrnTrainIsFinite(opts.Length) || opts.Length < 0 {
-		return mtrnTrainResolvedOpts{}, fmt.Errorf("meshtrain: length must be finite and >= 0, got %v", opts.Length)
+		return mtrnTrainResolvedOpts{}, fmt.Errorf("gen mesh train: length must be finite and >= 0, got %v", opts.Length)
 	}
 
 	spec := mtrnTrainSpecForStyle(style)
@@ -1526,7 +1526,7 @@ func BuildMeshTrain(opts MeshTrainOptions) (*scenemodel.Built, MeshTrainReport, 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshTrainReport{}, fmt.Errorf("meshtrain: generated empty geometry for style %q", o.style)
+		return nil, MeshTrainReport{}, fmt.Errorf("gen mesh train: generated empty geometry for style %q", o.style)
 	}
 	if math.Abs(minY) > 1e-7 {
 		shift := float32(-minY)
@@ -1703,7 +1703,7 @@ func BuildMeshTrain(opts MeshTrainOptions) (*scenemodel.Built, MeshTrainReport, 
 func WriteMeshTrainGLB(outPath string, opts MeshTrainOptions) (MeshTrainReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshTrainReport{}, fmt.Errorf("meshtrain: output path is required")
+		return MeshTrainReport{}, fmt.Errorf("gen mesh train: output path is required")
 	}
 	built, report, err := BuildMeshTrain(opts)
 	if err != nil {
@@ -1711,7 +1711,7 @@ func WriteMeshTrainGLB(outPath string, opts MeshTrainOptions) (MeshTrainReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTrainReport{}, fmt.Errorf("meshtrain: export glb: %w", err)
+		return MeshTrainReport{}, fmt.Errorf("gen mesh train: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshTrainReport{}, err

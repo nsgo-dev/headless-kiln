@@ -70,7 +70,7 @@ func ParseTexTerrazzoStyle(raw string) (TexTerrazzoStyle, error) {
 	case TexTerrazzoVenetian, TexTerrazzoModern, TexTerrazzoDark, TexTerrazzoPastel, TexTerrazzoBrass:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texterrazzo style %q (want %s)", raw, strings.Join(ListTexTerrazzoStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex terrazzo style %q (want %s)", raw, strings.Join(ListTexTerrazzoStyles(), ", "))
 	}
 }
 
@@ -91,7 +91,7 @@ func ParseTexTerrazzoMode(raw string) (TexTerrazzoMode, error) {
 	case TexTerrazzoAlbedo, TexTerrazzoHeight, TexTerrazzoRoughness, TexTerrazzoMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texterrazzo mode %q (want %s)", raw, strings.Join(ListTexTerrazzoModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex terrazzo mode %q (want %s)", raw, strings.Join(ListTexTerrazzoModes(), ", "))
 	}
 }
 

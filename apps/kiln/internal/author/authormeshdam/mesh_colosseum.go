@@ -152,29 +152,29 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	switch preset {
 	case "roman", "ruined", "greek", "tournament", "scifi":
 	default:
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: unsupported preset %q (want roman, ruined, greek, tournament, or scifi)", opts.Preset)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: unsupported preset %q (want roman, ruined, greek, tournament, or scifi)", opts.Preset)
 	}
 
 	if !mclsIsFinite(opts.RadiusX) || opts.RadiusX <= 0 {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: radius-x must be finite and > 0, got %v", opts.RadiusX)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: radius-x must be finite and > 0, got %v", opts.RadiusX)
 	}
 	if !mclsIsFinite(opts.RadiusZ) || opts.RadiusZ <= 0 {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: radius-z must be finite and > 0, got %v", opts.RadiusZ)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: radius-z must be finite and > 0, got %v", opts.RadiusZ)
 	}
 	if !mclsIsFinite(opts.Height) || opts.Height <= 0 {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: height must be finite and > 0, got %v", opts.Height)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Tiers < mclsMinTiers || opts.Tiers > mclsMaxTiers {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: tiers must be in [%d, %d], got %d", mclsMinTiers, mclsMaxTiers, opts.Tiers)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: tiers must be in [%d, %d], got %d", mclsMinTiers, mclsMaxTiers, opts.Tiers)
 	}
 	if opts.Bays < mclsMinBays || opts.Bays > mclsMaxBays {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: bays must be in [%d, %d], got %d", mclsMinBays, mclsMaxBays, opts.Bays)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: bays must be in [%d, %d], got %d", mclsMinBays, mclsMaxBays, opts.Bays)
 	}
 	if opts.SeatRows < mclsMinSeatRows || opts.SeatRows > mclsMaxSeatRows {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: seat-rows must be in [%d, %d], got %d", mclsMinSeatRows, mclsMaxSeatRows, opts.SeatRows)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: seat-rows must be in [%d, %d], got %d", mclsMinSeatRows, mclsMaxSeatRows, opts.SeatRows)
 	}
 	if !mclsIsFinite(opts.Damage) || opts.Damage < 0 || opts.Damage > 1 {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: damage must be finite and in [0, 1], got %v", opts.Damage)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: damage must be finite and in [0, 1], got %v", opts.Damage)
 	}
 
 	defStone, defSand, defTrim, defAccent := mclsDefaultColorsForPreset(preset)
@@ -185,7 +185,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	stoneLin, err := mclsParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: stone-color: %w", err)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: stone-color: %w", err)
 	}
 
 	sandHex := strings.TrimSpace(opts.SandColor)
@@ -194,7 +194,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	sandLin, err := mclsParseHexRGBLinear(sandHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: sand-color: %w", err)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: sand-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -203,7 +203,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	trimLin, err := mclsParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: trim-color: %w", err)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: trim-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -212,7 +212,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	accentLin, err := mclsParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("meshcolosseum: accent-color: %w", err)
+		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: accent-color: %w", err)
 	}
 
 	return mclsNormalizedOpts{
@@ -376,7 +376,7 @@ func BuildMeshColosseum(opts MeshColosseumOptions) (*scenemodel.Built, MeshColos
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("colosseum")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshColosseumReport{}, fmt.Errorf("meshcolosseum: build scene graph: %w", err)
+		return nil, MeshColosseumReport{}, fmt.Errorf("gen mesh colosseum: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -451,7 +451,7 @@ func BuildMeshColosseum(opts MeshColosseumOptions) (*scenemodel.Built, MeshColos
 // WriteMeshColosseumGLB generates a procedural colosseum/amphitheater landmark and writes it atomically to outPath.
 func WriteMeshColosseumGLB(outPath string, opts MeshColosseumOptions) (MeshColosseumReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshColosseumReport{}, errors.New("meshcolosseum: output path is required")
+		return MeshColosseumReport{}, errors.New("gen mesh colosseum: output path is required")
 	}
 
 	built, rep, err := BuildMeshColosseum(opts)
@@ -461,14 +461,14 @@ func WriteMeshColosseumGLB(outPath string, opts MeshColosseumOptions) (MeshColos
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshColosseumReport{}, fmt.Errorf("meshcolosseum: export glb: %w", err)
+		return MeshColosseumReport{}, fmt.Errorf("gen mesh colosseum: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshColosseumReport{}, fmt.Errorf("meshcolosseum: mkdir: %w", err)
+		return MeshColosseumReport{}, fmt.Errorf("gen mesh colosseum: mkdir: %w", err)
 	}
 	if err := mclsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshColosseumReport{}, fmt.Errorf("meshcolosseum: write %s: %w", outPath, err)
+		return MeshColosseumReport{}, fmt.Errorf("gen mesh colosseum: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

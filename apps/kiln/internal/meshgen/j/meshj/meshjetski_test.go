@@ -36,7 +36,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRacing,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetski racing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh jetski racing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mjskResult
@@ -74,7 +74,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 		"-sponsons=false",
 		"-o", outFoil,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetski hydrofoil exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh jetski hydrofoil exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFoil) || !strings.Contains(stdout.String(), "preset=hydrofoil") || !strings.Contains(stdout.String(), "sponsons=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

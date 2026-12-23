@@ -104,7 +104,7 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcltDefaultPreset,
 		fmt.Sprintf("clock tower `preset`: %s", strings.Join(mcltPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", mcltDefaultScale, "uniform `scale` multiplier (> 0)")
@@ -119,11 +119,11 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclocktower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh clocktower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclocktower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh clocktower needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -227,7 +227,7 @@ func mcltBuildClockTower(opts mcltOptions) (*scenemodel.Built, mcltReport, error
 	case "ruined":
 		mcltBuildRuined(opts, rng, g)
 	default:
-		return nil, mcltReport{}, fmt.Errorf("meshclocktower: unknown preset %q", opts.Preset)
+		return nil, mcltReport{}, fmt.Errorf("gen mesh clocktower: unknown preset %q", opts.Preset)
 	}
 
 	allGroups := []*mcltSubmesh{g.masonry, g.dial, g.metal, g.roof, g.bell, g.trim}
@@ -272,7 +272,7 @@ func mcltBuildClockTower(opts mcltOptions) (*scenemodel.Built, mcltReport, error
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("clocktower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcltReport{}, fmt.Errorf("meshclocktower: build scene graph: %w", err)
+		return nil, mcltReport{}, fmt.Errorf("gen mesh clocktower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -347,13 +347,13 @@ func mcltWriteGLB(outPath string, opts mcltOptions) (mcltReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcltReport{}, fmt.Errorf("meshclocktower: export glb: %w", err)
+		return mcltReport{}, fmt.Errorf("gen mesh clocktower: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcltReport{}, fmt.Errorf("meshclocktower: mkdir: %w", err)
+		return mcltReport{}, fmt.Errorf("gen mesh clocktower: mkdir: %w", err)
 	}
 	if err := mcltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcltReport{}, fmt.Errorf("meshclocktower: write %s: %w", outPath, err)
+		return mcltReport{}, fmt.Errorf("gen mesh clocktower: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

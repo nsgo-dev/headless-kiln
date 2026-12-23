@@ -28,7 +28,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texstone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex stone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tstnResult
@@ -67,7 +67,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texstone heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex stone heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=basalt") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

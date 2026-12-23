@@ -25,7 +25,7 @@ func TestMeshClimbingWallAllPresets(t *testing.T) {
 				"-preset", preset,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -121,7 +121,7 @@ func TestMeshClimbingWallFlagsAndToggles(t *testing.T) {
 		"-pads=false",
 		"-rope=true",
 		"-seed", "9",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("custom exit %d, stderr=%s", code, stderr.String())
@@ -163,7 +163,7 @@ func TestMeshClimbingWallFlagsAndToggles(t *testing.T) {
 		"-pads=false",
 		"-rope=false",
 		"-json",
-		"-out", outMinimal,
+		"-o", outMinimal,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("minimal exit %d, stderr=%s", code, stderr.String())
@@ -189,7 +189,7 @@ func TestMeshClimbingWallDeterminism(t *testing.T) {
 			"gen", "mesh", "climbingwall",
 			"-preset", "bouldering",
 			"-seed", seed,
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: %s", seed, code, stderr.String())
@@ -219,16 +219,16 @@ func TestMeshClimbingWallUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "climbingwall"},
-		{"gen", "mesh", "climbingwall", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-width", "-2", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-wall-height", "-1", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-overhang", "-5", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-overhang", "50", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-holds", "-1", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-holds", "401", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-volumes", "-1", "-out", outPath},
-		{"gen", "mesh", "climbingwall", "-volumes", "33", "-out", outPath},
+		{"gen", "mesh", "climbingwall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-wall-height", "-1", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-overhang", "-5", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-overhang", "50", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-holds", "-1", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-holds", "401", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-volumes", "-1", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-volumes", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {

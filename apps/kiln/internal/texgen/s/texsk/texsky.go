@@ -52,10 +52,10 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsky takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sky takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texsky requires -o <output.png>")
+			return clikit.Usagef("gen tex sky requires -o <output.png>")
 		}
 
 		set := map[string]bool{}

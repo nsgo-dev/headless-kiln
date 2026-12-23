@@ -127,7 +127,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output albedo PNG `file` or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required)")
+	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required)")
 	fs.StringVar(&preset, "preset", txhcDefaultPreset, "honeycomb material `preset` ("+strings.Join(txhcPresets, ", ")+")")
 	fs.IntVar(&size, "size", txhcDefaultSize, fmt.Sprintf("output texture resolution in `pixels` (%d..%d)", txhcMinSize, txhcMaxSize))
 	fs.IntVar(&cells, "cells", txhcDefaultCells, fmt.Sprintf("hexagonal cell `columns` per tile (%d..%d)", txhcMinCells, txhcMaxCells))
@@ -138,11 +138,11 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhoneycomb takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex honeycomb takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texhoneycomb requires -out <output.png>")
+			return clikit.Usagef("gen tex honeycomb requires -o <output.png>")
 		}
 		normPreset, err := txhcParsePreset(preset)
 		if err != nil {

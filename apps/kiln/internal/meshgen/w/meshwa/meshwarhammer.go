@@ -82,7 +82,7 @@ func mwhmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwhmDefaultPreset, "warhammer `preset`: medieval, dwarven, nordic, colossal, paladin, or stand")
 	fs.Float64Var(&scale, "scale", mwhmDefaultScale, "uniform scale `multiplier` in [0.1, 10.0]")
 	fs.BoolVar(&spikes, "spikes", true, "include crown, beak, and striking-face spikes")
@@ -94,11 +94,11 @@ func mwhmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwarhammer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh warhammer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwarhammer needs -out <output.glb>")
+			return clikit.Usagef("gen mesh warhammer needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -371,28 +371,28 @@ func mwhmBuild(opts mwhmOptions) (*scenemodel.Built, mwhmReport, error) {
 		preset = mwhmDefaultPreset
 	}
 	if !mwhmValidPreset(preset) {
-		return nil, mwhmReport{}, fmt.Errorf("meshwarhammer: unsupported preset %q", opts.Preset)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: unsupported preset %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mwhmDefaultFinish
 	}
 	if !mwhmValidFinish(finish) {
-		return nil, mwhmReport{}, fmt.Errorf("meshwarhammer: unsupported finish %q", opts.Finish)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: unsupported finish %q", opts.Finish)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mwhmDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mwhmMinScale || scale > mwhmMaxScale {
-		return nil, mwhmReport{}, fmt.Errorf("meshwarhammer: scale must be in [%.1f, %.1f], got %v", mwhmMinScale, mwhmMaxScale, opts.Scale)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: scale must be in [%.1f, %.1f], got %v", mwhmMinScale, mwhmMaxScale, opts.Scale)
 	}
 	length := opts.Length
 	if length == 0 {
 		length = mwhmDefaultLengthForPreset(preset)
 	}
 	if math.IsNaN(length) || math.IsInf(length, 0) || length < mwhmMinLength || length > mwhmMaxLength {
-		return nil, mwhmReport{}, fmt.Errorf("meshwarhammer: length must be in [%.1f, %.1f], got %v", mwhmMinLength, mwhmMaxLength, opts.Length)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: length must be in [%.1f, %.1f], got %v", mwhmMinLength, mwhmMaxLength, opts.Length)
 	}
 
 	b := mwhmNewBuilder(opts.Seed)
@@ -453,7 +453,7 @@ func mwhmBuild(opts mwhmOptions) (*scenemodel.Built, mwhmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("warhammer")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwhmReport{}, fmt.Errorf("meshwarhammer: build scene graph: %w", err)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -522,7 +522,7 @@ func mwhmBuild(opts mwhmOptions) (*scenemodel.Built, mwhmReport, error) {
 
 func mwhmWriteGLB(outPath string, opts mwhmOptions) (mwhmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwhmReport{}, errors.New("meshwarhammer: output path is required")
+		return mwhmReport{}, errors.New("gen mesh warhammer: output path is required")
 	}
 	built, rep, err := mwhmBuild(opts)
 	if err != nil {
@@ -530,13 +530,13 @@ func mwhmWriteGLB(outPath string, opts mwhmOptions) (mwhmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwhmReport{}, fmt.Errorf("meshwarhammer: export glb: %w", err)
+		return mwhmReport{}, fmt.Errorf("gen mesh warhammer: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwhmReport{}, fmt.Errorf("meshwarhammer: mkdir: %w", err)
+		return mwhmReport{}, fmt.Errorf("gen mesh warhammer: mkdir: %w", err)
 	}
 	if err := mwhmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwhmReport{}, fmt.Errorf("meshwarhammer: write %s: %w", outPath, err)
+		return mwhmReport{}, fmt.Errorf("gen mesh warhammer: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

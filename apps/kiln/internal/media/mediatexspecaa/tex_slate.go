@@ -67,7 +67,7 @@ func ParseTexSlateStyle(raw string) (TexSlateStyle, error) {
 	case TexSlateCleaved, TexSlateBasalt, TexSlateShale, TexSlateObsidian, TexSlateTiles:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texslate style %q (want %s)", raw, strings.Join(ListTexSlateStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex slate style %q (want %s)", raw, strings.Join(ListTexSlateStyles(), ", "))
 	}
 }
 
@@ -88,7 +88,7 @@ func ParseTexSlateMode(raw string) (TexSlateMode, error) {
 	case TexSlateAlbedo, TexSlateHeight, TexSlateRoughness, TexSlateMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texslate mode %q (want %s)", raw, strings.Join(ListTexSlateModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex slate mode %q (want %s)", raw, strings.Join(ListTexSlateModes(), ", "))
 	}
 }
 

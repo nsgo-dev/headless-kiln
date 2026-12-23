@@ -232,7 +232,7 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpipeorgan cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pipeorgan cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mporgResult
@@ -258,7 +258,7 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outManor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpipeorgan manor exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pipeorgan manor exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outManor) ||
 		!strings.Contains(stdout.String(), "style=manor") ||

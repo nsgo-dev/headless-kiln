@@ -19,7 +19,7 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "lavaflow",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "magma",
 		"-size", "64",
 		"-repeat", "3",
@@ -27,7 +27,7 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlavaflow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex lavaflow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tlvfvResult
@@ -92,13 +92,13 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "lavaflow",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "pahoehoe",
 		"-size", "48",
 		"-repeat", "2",
 		"-tint", "#3B4A6B",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlavaflow text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex lavaflow text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), textDir) || !strings.Contains(stdout.String(), "style=pahoehoe") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -158,7 +158,7 @@ func TestTexLavaFlowDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "lavaflow",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "magma",
 			"-size", "64",
 			"-repeat", "3",
@@ -303,16 +303,16 @@ func TestTexLavaFlowCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "lavaflow"},
-		{"gen", "tex", "lavaflow", "extra-arg", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-size", "8", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-repeat", "32", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "lavaflow", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "lavaflow", "extra-arg", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-size", "8", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-repeat", "32", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "lavaflow", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

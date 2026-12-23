@@ -32,7 +32,7 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 				"gen", "mesh", "weldingcart",
 				"-style", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -189,7 +189,7 @@ func TestMeshWeldingCartFlagsAndDeterminism(t *testing.T) {
 			"-lit=false",
 			"-helmet=true",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -220,14 +220,14 @@ func TestMeshWeldingCartValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing output", []string{"gen", "mesh", "weldingcart"}},
-		{"positional arg", []string{"gen", "mesh", "weldingcart", "-out", out, "extra"}},
-		{"invalid style", []string{"gen", "mesh", "weldingcart", "-style", "arc", "-out", out}},
-		{"invalid material", []string{"gen", "mesh", "weldingcart", "-material", "neon", "-out", out}},
-		{"length too small", []string{"gen", "mesh", "weldingcart", "-length", "0.1", "-out", out}},
-		{"length too large", []string{"gen", "mesh", "weldingcart", "-length", "5.0", "-out", out}},
-		{"width too small", []string{"gen", "mesh", "weldingcart", "-width", "0.1", "-out", out}},
-		{"height too small", []string{"gen", "mesh", "weldingcart", "-height", "0.2", "-out", out}},
-		{"negative height", []string{"gen", "mesh", "weldingcart", "-height", "-1", "-out", out}},
+		{"positional arg", []string{"gen", "mesh", "weldingcart", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "weldingcart", "-style", "arc", "-o", out}},
+		{"invalid material", []string{"gen", "mesh", "weldingcart", "-material", "neon", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "weldingcart", "-length", "0.1", "-o", out}},
+		{"length too large", []string{"gen", "mesh", "weldingcart", "-length", "5.0", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "weldingcart", "-width", "0.1", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "weldingcart", "-height", "0.2", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "weldingcart", "-height", "-1", "-o", out}},
 	}
 
 	for _, tc := range cases {

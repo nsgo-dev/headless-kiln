@@ -128,7 +128,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
+	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
 	fs.StringVar(&style, "style", tsntkDefaultStyle, "snow track `style` ("+strings.Join(tsntkValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsntkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsntkMinSize, tsntkMaxSize))
 	fs.IntVar(&repeat, "repeat", tsntkDefaultRepeat, fmt.Sprintf("periodic track or rib `repeats` per tile (%d..%d)", tsntkMinRepeat, tsntkMaxRepeat))
@@ -139,11 +139,11 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsnowtrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex snowtrack takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texsnowtrack requires -out <prefix-or-dir>")
+			return clikit.Usagef("gen tex snowtrack requires -o <prefix-or-dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

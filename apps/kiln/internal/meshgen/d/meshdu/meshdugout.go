@@ -100,11 +100,11 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdugout takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dugout takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdugout needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dugout needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -412,28 +412,28 @@ func mdgotBuild(opts mdgotOptions) (*scenemodel.Built, mdgotReport, error) {
 		style = mdgotDefaultStyle
 	}
 	if !mdgotValidStyle(style) {
-		return nil, mdgotReport{}, fmt.Errorf("meshdugout: unsupported style %q", opts.Style)
+		return nil, mdgotReport{}, fmt.Errorf("gen mesh dugout: unsupported style %q", opts.Style)
 	}
 	width := opts.Width
 	if width == 0 {
 		width = mdgotDefaultWidth
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mdgotMinWidth || width > mdgotMaxWidth {
-		return nil, mdgotReport{}, fmt.Errorf("meshdugout: invalid width %v", opts.Width)
+		return nil, mdgotReport{}, fmt.Errorf("gen mesh dugout: invalid width %v", opts.Width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = mdgotDefaultDepth
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mdgotMinDepth || depth > mdgotMaxDepth {
-		return nil, mdgotReport{}, fmt.Errorf("meshdugout: invalid depth %v", opts.Depth)
+		return nil, mdgotReport{}, fmt.Errorf("gen mesh dugout: invalid depth %v", opts.Depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = mdgotDefaultHeight
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mdgotMinHeight || height > mdgotMaxHeight {
-		return nil, mdgotReport{}, fmt.Errorf("meshdugout: invalid height %v", opts.Height)
+		return nil, mdgotReport{}, fmt.Errorf("gen mesh dugout: invalid height %v", opts.Height)
 	}
 
 	normOpts := mdgotOptions{
@@ -527,7 +527,7 @@ func mdgotBuild(opts mdgotOptions) (*scenemodel.Built, mdgotReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dugout")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdgotReport{}, fmt.Errorf("meshdugout: build scene graph: %w", err)
+		return nil, mdgotReport{}, fmt.Errorf("gen mesh dugout: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1384,7 +1384,7 @@ func mdgotAddChainLinkPanel(sm *mdgotSubmesh, pStart, pEnd [3]float64, h, step, 
 
 func mdgotWriteGLB(outPath string, opts mdgotOptions) (mdgotReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdgotReport{}, errors.New("meshdugout: output path is required")
+		return mdgotReport{}, errors.New("gen mesh dugout: output path is required")
 	}
 	built, rep, err := mdgotBuild(opts)
 	if err != nil {
@@ -1392,13 +1392,13 @@ func mdgotWriteGLB(outPath string, opts mdgotOptions) (mdgotReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdgotReport{}, fmt.Errorf("meshdugout: export glb: %w", err)
+		return mdgotReport{}, fmt.Errorf("gen mesh dugout: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdgotReport{}, fmt.Errorf("meshdugout: mkdir: %w", err)
+		return mdgotReport{}, fmt.Errorf("gen mesh dugout: mkdir: %w", err)
 	}
 	if err := mdgotWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdgotReport{}, fmt.Errorf("meshdugout: write %s: %w", outPath, err)
+		return mdgotReport{}, fmt.Errorf("gen mesh dugout: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

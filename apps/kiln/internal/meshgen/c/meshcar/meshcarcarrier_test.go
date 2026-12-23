@@ -37,7 +37,7 @@ func TestMeshCarCarrierAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcarcarrier %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh carcarrier %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mccrrResult
@@ -188,7 +188,7 @@ func TestMeshCarCarrierDeterminismAndDimensions(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshcarcarrier output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh carcarrier output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Target width, depth, and height overrides.

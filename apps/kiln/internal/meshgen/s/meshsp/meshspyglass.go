@@ -74,7 +74,7 @@ func mspgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mspgDefaultPreset, "spyglass `preset`: pirate, stand, binoculars, lookout, steampunk, or cased")
 	fs.Float64Var(&scale, "scale", mspgDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&extend, "extend", mspgDefaultExtend, "telescoping draw extension `factor` (0..1)")
@@ -85,11 +85,11 @@ func mspgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspyglass takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spyglass takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspyglass needs -out <output.glb>")
+			return clikit.Usagef("gen mesh spyglass needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -347,13 +347,13 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 	case "cased":
 		mspgBuildCased(bk, opts.Draws, opts.Extend, rng)
 	default:
-		return nil, mspgReport{}, fmt.Errorf("meshspyglass: unsupported preset %q", opts.Preset)
+		return nil, mspgReport{}, fmt.Errorf("gen mesh spyglass: unsupported preset %q", opts.Preset)
 	}
 
 	allBuilders := bk.all()
 	bMin, _ := mspgCombinedBounds(allBuilders...)
 	if math.IsInf(bMin[1], 0) {
-		return nil, mspgReport{}, errors.New("meshspyglass: generated empty mesh")
+		return nil, mspgReport{}, errors.New("gen mesh spyglass: generated empty mesh")
 	}
 
 	// Ground cleanly on Y = 0 and apply uniform scale.
@@ -401,7 +401,7 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mspgReport{}, fmt.Errorf("meshspyglass: attach node: %w", err)
+		return nil, mspgReport{}, fmt.Errorf("gen mesh spyglass: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -434,7 +434,7 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 
 func mspgWriteGLB(outPath string, opts mspgOptions) (mspgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspgReport{}, errors.New("meshspyglass: output path is required")
+		return mspgReport{}, errors.New("gen mesh spyglass: output path is required")
 	}
 
 	built, rep, err := mspgBuildScene(opts)
@@ -444,14 +444,14 @@ func mspgWriteGLB(outPath string, opts mspgOptions) (mspgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspgReport{}, fmt.Errorf("meshspyglass: export glb: %w", err)
+		return mspgReport{}, fmt.Errorf("gen mesh spyglass: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspgReport{}, fmt.Errorf("meshspyglass: mkdir: %w", err)
+		return mspgReport{}, fmt.Errorf("gen mesh spyglass: mkdir: %w", err)
 	}
 	if err := mspgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspgReport{}, fmt.Errorf("meshspyglass: write %s: %w", outPath, err)
+		return mspgReport{}, fmt.Errorf("gen mesh spyglass: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

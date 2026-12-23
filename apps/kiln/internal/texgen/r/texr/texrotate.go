@@ -36,7 +36,7 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.Float64Var(&angle, "angle", 0, "clockwise rotation `degrees`")
 	fs.StringVar(&filter, "filter", mediatexsandstone.TexRotateFilterBilinear, "resampling `filter` (nearest, bilinear or bicubic)")
 	fs.StringVar(&border, "border", mediatexsandstone.TexRotateBorderTransparent, "out-of-bounds `border` mode (transparent, clamp or wrap)")
@@ -55,7 +55,7 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texrotate needs -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texrotate needs -out for the output file")
+			return clikit.Usagef("texrotate needs -o for the output file")
 		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)

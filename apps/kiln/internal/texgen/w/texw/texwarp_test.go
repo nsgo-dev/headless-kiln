@@ -34,7 +34,7 @@ func TestTexWarpCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texwarp",
 		"-in", inPath,
-		"-out", polarOut,
+		"-o", polarOut,
 		"-mode", "polar",
 		"-radius", "0.5",
 		"-border", "transparent",
@@ -67,7 +67,7 @@ func TestTexWarpCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texwarp",
 		"-in", inPath,
-		"-out", turbOut,
+		"-o", turbOut,
 		"-mode", "turbulence",
 		"-strength", "0.1",
 		"-freq", "3",
@@ -90,15 +90,15 @@ func TestTexWarpCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texwarp"},
 		{"texwarp", "-in", inPath},
-		{"texwarp", "-out", outPath},
-		{"texwarp", "-in", inPath, "-out", outPath, "extra"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-mode", "vortex"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-border", "mirror"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-strength", "3.0"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-freq", "0"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-radius", "0"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-center-x", "-0.1"},
-		{"texwarp", "-in", inPath, "-out", outPath, "-center-y", "1.5"},
+		{"texwarp", "-o", outPath},
+		{"texwarp", "-in", inPath, "-o", outPath, "extra"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-mode", "vortex"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-border", "mirror"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-strength", "3.0"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-freq", "0"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-radius", "0"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-center-x", "-0.1"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-center-y", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestTexWarpCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure output on missing input.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texwarp", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texwarp", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want %d", code, ExitFailed)
 	}
 	var errDoc clikit.Result

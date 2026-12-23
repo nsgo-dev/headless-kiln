@@ -211,20 +211,20 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	switch preset {
 	case "terminal", "frontier", "military", "orbital", "lunar":
 	default:
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: unsupported preset %q (want terminal, frontier, military, orbital, or lunar)", opts.Preset)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: unsupported preset %q (want terminal, frontier, military, orbital, or lunar)", opts.Preset)
 	}
 
 	if !msptIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: radius must be finite and > 0, got %v", opts.Radius)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !msptIsFinite(opts.PadHeight) || opts.PadHeight <= 0 {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: pad-height must be finite and > 0, got %v", opts.PadHeight)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: pad-height must be finite and > 0, got %v", opts.PadHeight)
 	}
 	if !msptIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.Segments < msptMinSegments || opts.Segments > msptMaxSegments {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: segments must be in [%d, %d], got %d", msptMinSegments, msptMaxSegments, opts.Segments)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: segments must be in [%d, %d], got %d", msptMinSegments, msptMaxSegments, opts.Segments)
 	}
 
 	pal := msptPresetPalette(preset)
@@ -235,7 +235,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	concreteColor, err := msptParseHexRGBLinear(rawConcrete)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: concrete-color: %w", err)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: concrete-color: %w", err)
 	}
 
 	rawHull := strings.TrimSpace(opts.HullColor)
@@ -244,7 +244,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	hullColor, err := msptParseHexRGBLinear(rawHull)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: hull-color: %w", err)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: hull-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -253,7 +253,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	trimColor, err := msptParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: trim-color: %w", err)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: trim-color: %w", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -262,12 +262,12 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	glowColor, err := msptParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: glow-color: %w", err)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: glow-color: %w", err)
 	}
 
 	glassColor, err := msptParseHexRGBLinear(pal.glassHex)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("meshspaceport: glass-color: %w", err)
+		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: glass-color: %w", err)
 	}
 
 	return msptNormalizedOpts{
@@ -435,7 +435,7 @@ func BuildMeshSpaceport(opts MeshSpaceportOptions) (*scenemodel.Built, MeshSpace
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spaceport")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSpaceportReport{}, fmt.Errorf("meshspaceport: build scene graph: %w", err)
+		return nil, MeshSpaceportReport{}, fmt.Errorf("gen mesh spaceport: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -506,7 +506,7 @@ func BuildMeshSpaceport(opts MeshSpaceportOptions) (*scenemodel.Built, MeshSpace
 // WriteMeshSpaceportGLB generates a procedural spaceport landmark and writes it atomically to outPath.
 func WriteMeshSpaceportGLB(outPath string, opts MeshSpaceportOptions) (MeshSpaceportReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSpaceportReport{}, errors.New("meshspaceport: output path is required")
+		return MeshSpaceportReport{}, errors.New("gen mesh spaceport: output path is required")
 	}
 
 	built, rep, err := BuildMeshSpaceport(opts)
@@ -516,14 +516,14 @@ func WriteMeshSpaceportGLB(outPath string, opts MeshSpaceportOptions) (MeshSpace
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSpaceportReport{}, fmt.Errorf("meshspaceport: export glb: %w", err)
+		return MeshSpaceportReport{}, fmt.Errorf("gen mesh spaceport: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSpaceportReport{}, fmt.Errorf("meshspaceport: mkdir: %w", err)
+		return MeshSpaceportReport{}, fmt.Errorf("gen mesh spaceport: mkdir: %w", err)
 	}
 	if err := msptWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSpaceportReport{}, fmt.Errorf("meshspaceport: write %s: %w", outPath, err)
+		return MeshSpaceportReport{}, fmt.Errorf("gen mesh spaceport: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

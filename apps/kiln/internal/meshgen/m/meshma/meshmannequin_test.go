@@ -36,7 +36,7 @@ func TestMeshMannequinAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -152,7 +152,7 @@ func TestMeshMannequinPosesStandFinishesAndScale(t *testing.T) {
 			"-preset", "fashion",
 			"-finish", finish,
 			"-stand=false",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", finish, code, stderr.String())
@@ -191,7 +191,7 @@ func TestMeshMannequinDeterminism(t *testing.T) {
 			"-scale", "1.15",
 			"-stand=true",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -216,12 +216,12 @@ func TestMeshMannequinCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mannequin"},
-		{"gen", "mesh", "mannequin", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "mannequin", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "mannequin", "-pose", "tpose", "-out", outPath},
-		{"gen", "mesh", "mannequin", "-finish", "marble", "-out", outPath},
-		{"gen", "mesh", "mannequin", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "mannequin", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "mannequin", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-pose", "tpose", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-finish", "marble", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

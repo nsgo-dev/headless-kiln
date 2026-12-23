@@ -89,7 +89,7 @@ func mhnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhnhDefaultPreset, "henhouse `preset`: coop, run, redbarn, tractor, medieval, or modern")
 	fs.Float64Var(&scale, "scale", mhnhDefaultScale, "uniform `scale` multiplier (> 0 and <= 20)")
 	fs.BoolVar(&withRun, "run", false, "attach an enclosed wire-mesh poultry run")
@@ -101,11 +101,11 @@ func mhnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhenhouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh henhouse takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhenhouse needs -out <output.glb>")
+			return clikit.Usagef("gen mesh henhouse needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -334,21 +334,21 @@ func mhnhBuild(opts mhnhOptions) (*scenemodel.Built, mhnhReport, error) {
 		preset = mhnhDefaultPreset
 	}
 	if !mhnhValidPreset(preset) {
-		return nil, mhnhReport{}, fmt.Errorf("meshhenhouse: unsupported preset %q", opts.Preset)
+		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: unsupported preset %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mhnhDefaultFinishForPreset(preset)
 	}
 	if !mhnhValidFinish(finish) {
-		return nil, mhnhReport{}, fmt.Errorf("meshhenhouse: unsupported finish %q", opts.Finish)
+		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: unsupported finish %q", opts.Finish)
 	}
 	scale := opts.Scale
 	if scale == 0 {
 		scale = mhnhDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > mhnhMaxScale {
-		return nil, mhnhReport{}, fmt.Errorf("meshhenhouse: invalid scale %v", opts.Scale)
+		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: invalid scale %v", opts.Scale)
 	}
 
 	withRun := opts.Run || preset == mhnhPresetRun
@@ -453,7 +453,7 @@ func mhnhBuild(opts mhnhOptions) (*scenemodel.Built, mhnhReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("henhouse")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhnhReport{}, fmt.Errorf("meshhenhouse: build scene graph: %w", err)
+		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -522,7 +522,7 @@ func mhnhBuild(opts mhnhOptions) (*scenemodel.Built, mhnhReport, error) {
 
 func mhnhWriteGLB(outPath string, opts mhnhOptions) (mhnhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhnhReport{}, errors.New("meshhenhouse: output path is required")
+		return mhnhReport{}, errors.New("gen mesh henhouse: output path is required")
 	}
 	built, rep, err := mhnhBuild(opts)
 	if err != nil {
@@ -530,13 +530,13 @@ func mhnhWriteGLB(outPath string, opts mhnhOptions) (mhnhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhnhReport{}, fmt.Errorf("meshhenhouse: export glb: %w", err)
+		return mhnhReport{}, fmt.Errorf("gen mesh henhouse: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhnhReport{}, fmt.Errorf("meshhenhouse: mkdir: %w", err)
+		return mhnhReport{}, fmt.Errorf("gen mesh henhouse: mkdir: %w", err)
 	}
 	if err := mhnhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhnhReport{}, fmt.Errorf("meshhenhouse: write %s: %w", outPath, err)
+		return mhnhReport{}, fmt.Errorf("gen mesh henhouse: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

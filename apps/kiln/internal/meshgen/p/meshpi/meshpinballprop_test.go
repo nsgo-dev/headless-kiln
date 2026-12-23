@@ -35,7 +35,7 @@ func TestMeshPinballPropStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -164,7 +164,7 @@ func TestMeshPinballPropUnlitAndMaterials(t *testing.T) {
 			"-height", "1.95",
 			"-lit=false",
 			"-json",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("material %s failed: exit=%d stderr=%s", mat, code, stderr.String())
@@ -197,7 +197,7 @@ func TestMeshPinballPropDeterminism(t *testing.T) {
 			"gen", "mesh", "pinballprop",
 			"-style", mpnbpStyleModern,
 			"-seed", seed,
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run failed: exit=%d stderr=%s", code, stderr.String())
@@ -227,15 +227,15 @@ func TestMeshPinballPropUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "pinballprop"},
-		{"gen", "mesh", "pinballprop", "extra.glb", "-out", out},
-		{"gen", "mesh", "pinballprop", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "pinballprop", "-material", "unknown", "-out", out},
-		{"gen", "mesh", "pinballprop", "-length", "0.2", "-out", out},
-		{"gen", "mesh", "pinballprop", "-length", "5.0", "-out", out},
-		{"gen", "mesh", "pinballprop", "-width", "0.1", "-out", out},
-		{"gen", "mesh", "pinballprop", "-width", "3.0", "-out", out},
-		{"gen", "mesh", "pinballprop", "-height", "0.5", "-out", out},
-		{"gen", "mesh", "pinballprop", "-height", "4.0", "-out", out},
+		{"gen", "mesh", "pinballprop", "extra.glb", "-o", out},
+		{"gen", "mesh", "pinballprop", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "pinballprop", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "pinballprop", "-length", "0.2", "-o", out},
+		{"gen", "mesh", "pinballprop", "-length", "5.0", "-o", out},
+		{"gen", "mesh", "pinballprop", "-width", "0.1", "-o", out},
+		{"gen", "mesh", "pinballprop", "-width", "3.0", "-o", out},
+		{"gen", "mesh", "pinballprop", "-height", "0.5", "-o", out},
+		{"gen", "mesh", "pinballprop", "-height", "4.0", "-o", out},
 	}
 
 	for _, args := range cases {

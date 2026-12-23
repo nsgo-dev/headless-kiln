@@ -76,7 +76,7 @@ func mshwWheelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mshwDefaultPreset, "ship wheel `preset`: galleon, double, brass, telegraph, wall, or airship")
 	fs.Float64Var(&scale, "scale", mshwDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&spokes, "spokes", mshwDefaultSpokes, "number of turned wheel `spokes`: 6, 8, or 10 (0 uses preset default)")
@@ -88,11 +88,11 @@ func mshwWheelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshshipwheel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh shipwheel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshshipwheel needs -out <output.glb>")
+			return clikit.Usagef("gen mesh shipwheel needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -313,11 +313,11 @@ func mshwNormalizeOptions(opts mshwOptions) (mshwNormalizedOpts, error) {
 	switch preset {
 	case "galleon", "double", "brass", "telegraph", "wall", "airship":
 	default:
-		return mshwNormalizedOpts{}, fmt.Errorf("meshshipwheel: unsupported preset %q", opts.preset)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: unsupported preset %q", opts.preset)
 	}
 
 	if !mshwIsFinite(opts.scale) || opts.scale <= 0 {
-		return mshwNormalizedOpts{}, fmt.Errorf("meshshipwheel: scale must be finite and > 0, got %v", opts.scale)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: scale must be finite and > 0, got %v", opts.scale)
 	}
 
 	spokes := opts.spokes
@@ -325,11 +325,11 @@ func mshwNormalizeOptions(opts mshwOptions) (mshwNormalizedOpts, error) {
 		spokes = mshwDefaultSpokesForPreset(preset)
 	}
 	if spokes != 6 && spokes != 8 && spokes != 10 {
-		return mshwNormalizedOpts{}, fmt.Errorf("meshshipwheel: spokes must be 6, 8, or 10, got %d", opts.spokes)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: spokes must be 6, 8, or 10, got %d", opts.spokes)
 	}
 
 	if !mshwIsFinite(opts.angle) || opts.angle < 0 || opts.angle > 360 {
-		return mshwNormalizedOpts{}, fmt.Errorf("meshshipwheel: angle must be in [0, 360], got %v", opts.angle)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: angle must be in [0, 360], got %v", opts.angle)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.finish))
@@ -339,7 +339,7 @@ func mshwNormalizeOptions(opts mshwOptions) (mshwNormalizedOpts, error) {
 	switch finish {
 	case "mahogany", "oak", "weathered", "brass", "steampunk":
 	default:
-		return mshwNormalizedOpts{}, fmt.Errorf("meshshipwheel: unsupported finish %q", opts.finish)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: unsupported finish %q", opts.finish)
 	}
 
 	includeBinnacle := opts.binnacle || preset == "double"
@@ -482,7 +482,7 @@ func mshwBuildModel(opts mshwOptions) (*scenemodel.Built, mshwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("shipwheel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mshwReport{}, fmt.Errorf("meshshipwheel: build scene graph: %w", err)
+		return nil, mshwReport{}, fmt.Errorf("gen mesh shipwheel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -550,7 +550,7 @@ func mshwBuildModel(opts mshwOptions) (*scenemodel.Built, mshwReport, error) {
 
 func mshwWriteGLB(outPath string, opts mshwOptions) (mshwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mshwReport{}, errors.New("meshshipwheel: output path is required")
+		return mshwReport{}, errors.New("gen mesh shipwheel: output path is required")
 	}
 
 	built, rep, err := mshwBuildModel(opts)
@@ -560,14 +560,14 @@ func mshwWriteGLB(outPath string, opts mshwOptions) (mshwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mshwReport{}, fmt.Errorf("meshshipwheel: export glb: %w", err)
+		return mshwReport{}, fmt.Errorf("gen mesh shipwheel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mshwReport{}, fmt.Errorf("meshshipwheel: mkdir: %w", err)
+		return mshwReport{}, fmt.Errorf("gen mesh shipwheel: mkdir: %w", err)
 	}
 	if err := mshwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mshwReport{}, fmt.Errorf("meshshipwheel: write %s: %w", outPath, err)
+		return mshwReport{}, fmt.Errorf("gen mesh shipwheel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

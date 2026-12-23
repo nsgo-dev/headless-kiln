@@ -85,7 +85,7 @@ func mmceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmceDefaultPreset, "mace `preset`: flanged, morningstar, paladin, maul, scepter, or club")
 	fs.Float64Var(&scale, "scale", mmceDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&flanges, "flanges", mmceDefaultFlanges, "number of flanges, spike columns, or stud rows `N` (4..10)")
@@ -97,11 +97,11 @@ func mmceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmace takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mace takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmace needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mace needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1376,16 +1376,16 @@ func mmceMaterials(opts mmceOptions) (head, collar, shaft, grip, pommel, stand s
 
 func mmceBuildScene(opts mmceOptions) (*scenemodel.Built, mmceReport, error) {
 	if !mmceValidPreset(opts.Preset) {
-		return nil, mmceReport{}, fmt.Errorf("meshmace: unsupported preset %q", opts.Preset)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: unsupported preset %q", opts.Preset)
 	}
 	if !mmceValidFinish(opts.Finish) {
-		return nil, mmceReport{}, fmt.Errorf("meshmace: unsupported finish %q", opts.Finish)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: unsupported finish %q", opts.Finish)
 	}
 	if !mmceIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return nil, mmceReport{}, fmt.Errorf("meshmace: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Flanges < mmceMinFlanges || opts.Flanges > mmceMaxFlanges {
-		return nil, mmceReport{}, fmt.Errorf("meshmace: flanges must be in [%d, %d], got %d", mmceMinFlanges, mmceMaxFlanges, opts.Flanges)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: flanges must be in [%d, %d], got %d", mmceMinFlanges, mmceMaxFlanges, opts.Flanges)
 	}
 
 	p := &mmceParts{
@@ -1475,7 +1475,7 @@ func mmceBuildScene(opts mmceOptions) (*scenemodel.Built, mmceReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mace")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmceReport{}, fmt.Errorf("meshmace: build scene graph: %w", err)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1543,7 +1543,7 @@ func mmceBuildScene(opts mmceOptions) (*scenemodel.Built, mmceReport, error) {
 
 func mmceWriteGLB(outPath string, opts mmceOptions) (mmceReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmceReport{}, errors.New("meshmace: output path is required")
+		return mmceReport{}, errors.New("gen mesh mace: output path is required")
 	}
 
 	built, rep, err := mmceBuildScene(opts)
@@ -1553,14 +1553,14 @@ func mmceWriteGLB(outPath string, opts mmceOptions) (mmceReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmceReport{}, fmt.Errorf("meshmace: export glb: %w", err)
+		return mmceReport{}, fmt.Errorf("gen mesh mace: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmceReport{}, fmt.Errorf("meshmace: mkdir: %w", err)
+		return mmceReport{}, fmt.Errorf("gen mesh mace: mkdir: %w", err)
 	}
 	if err := mmceWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmceReport{}, fmt.Errorf("meshmace: write %s: %w", outPath, err)
+		return mmceReport{}, fmt.Errorf("gen mesh mace: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

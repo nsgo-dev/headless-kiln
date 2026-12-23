@@ -78,7 +78,7 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtrdDefaultPreset, "cardio machine `preset`: commercial, curved, folding, vr, rower, or elliptical")
 	fs.Float64Var(&scale, "scale", mtrdDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&incline, "incline", mtrdDefaultIncline, "deck incline angle in `degrees` (0..15)")
@@ -90,11 +90,11 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtreadmill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh treadmill takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtreadmill needs -out <output.glb>")
+			return clikit.Usagef("gen mesh treadmill needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -160,7 +160,7 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mtrdWriteGLB(outPath string, opts mtrdOptions) (mtrdResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrdResult{}, errors.New("meshtreadmill: output path is required")
+		return mtrdResult{}, errors.New("gen mesh treadmill: output path is required")
 	}
 
 	built, rep, err := mtrdBuildScene(opts)
@@ -170,14 +170,14 @@ func mtrdWriteGLB(outPath string, opts mtrdOptions) (mtrdResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrdResult{}, fmt.Errorf("meshtreadmill: export glb: %w", err)
+		return mtrdResult{}, fmt.Errorf("gen mesh treadmill: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrdResult{}, fmt.Errorf("meshtreadmill: mkdir: %w", err)
+		return mtrdResult{}, fmt.Errorf("gen mesh treadmill: mkdir: %w", err)
 	}
 	if err := mtrdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrdResult{}, fmt.Errorf("meshtreadmill: write %s: %w", outPath, err)
+		return mtrdResult{}, fmt.Errorf("gen mesh treadmill: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -319,7 +319,7 @@ func mtrdBuildScene(opts mtrdOptions) (*scenemodel.Built, mtrdResult, error) {
 	case "elliptical":
 		mtrdBuildElliptical(ms, opts, rng)
 	default:
-		return nil, mtrdResult{}, fmt.Errorf("meshtreadmill: unsupported preset %q", opts.preset)
+		return nil, mtrdResult{}, fmt.Errorf("gen mesh treadmill: unsupported preset %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground the entire model cleanly on y=0.
@@ -429,7 +429,7 @@ func mtrdBuildScene(opts mtrdOptions) (*scenemodel.Built, mtrdResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("treadmill")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrdResult{}, fmt.Errorf("meshtreadmill: build scene graph: %w", err)
+		return nil, mtrdResult{}, fmt.Errorf("gen mesh treadmill: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

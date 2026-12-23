@@ -30,7 +30,7 @@ func TestMeshFurnaceCLIAllStylesJSON(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshfurnace -style %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh furnace -style %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfrnResult
@@ -69,7 +69,7 @@ func TestMeshFurnaceCLIUnlitAndTextOutput(t *testing.T) {
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("meshfurnace exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh furnace exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=dwarven") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Errorf("unexpected text output: %s", stdout.String())

@@ -95,7 +95,7 @@ func mbrgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbrgcDefaultStyle, "bridge crane `style`: factory, foundry, or hangar")
 	fs.StringVar(&material, "material", mbrgcDefaultMaterial, "material `preset`: auto, yellow, foundry, scifi, weathered, or blue")
 	fs.Float64Var(&span, "span", mbrgcDefaultSpan, "bridge girder `span` along X in meters (6.0..48.0)")
@@ -109,11 +109,11 @@ func mbrgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbridgecrane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bridgecrane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbridgecrane needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bridgecrane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1495,7 +1495,7 @@ func mbrgcBuild(opts mbrgcOptions) (*scenemodel.Built, mbrgcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bridge_crane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrgcReport{}, fmt.Errorf("meshbridgecrane: build scene graph: %w", err)
+		return nil, mbrgcReport{}, fmt.Errorf("gen mesh bridgecrane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1578,7 +1578,7 @@ func mbrgcCleanVec3(v [3]float64) [3]float64 {
 
 func mbrgcWriteGLB(outPath string, opts mbrgcOptions) (mbrgcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbrgcReport{}, errors.New("meshbridgecrane: output path is required")
+		return mbrgcReport{}, errors.New("gen mesh bridgecrane: output path is required")
 	}
 
 	built, rep, err := mbrgcBuild(opts)
@@ -1588,14 +1588,14 @@ func mbrgcWriteGLB(outPath string, opts mbrgcOptions) (mbrgcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrgcReport{}, fmt.Errorf("meshbridgecrane: export glb: %w", err)
+		return mbrgcReport{}, fmt.Errorf("gen mesh bridgecrane: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrgcReport{}, fmt.Errorf("meshbridgecrane: mkdir: %w", err)
+		return mbrgcReport{}, fmt.Errorf("gen mesh bridgecrane: mkdir: %w", err)
 	}
 	if err := mbrgcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrgcReport{}, fmt.Errorf("meshbridgecrane: write %s: %w", outPath, err)
+		return mbrgcReport{}, fmt.Errorf("gen mesh bridgecrane: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

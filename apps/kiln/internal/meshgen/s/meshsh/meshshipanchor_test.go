@@ -101,7 +101,7 @@ func TestMeshShipAnchorDeterminismAndOptions(t *testing.T) {
 	}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, baseArgs...), "-out", out)
+		args := append(append([]string{}, baseArgs...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: exit=%d stderr=%s", out, code, stderr.String())
 		}
@@ -178,9 +178,9 @@ func TestMeshShipAnchorCLIOperations(t *testing.T) {
 		"-height", "2.8",
 		"-seed", "11",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshipanchor json exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shipanchor json exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mshpaResult
@@ -219,9 +219,9 @@ func TestMeshShipAnchorCLIOperations(t *testing.T) {
 		"gen", "mesh", "shipanchor",
 		"-style", "grapnel",
 		"-chain=false",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshipanchor plain exit=%d stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shipanchor plain exit=%d stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "style=grapnel") ||
@@ -238,15 +238,15 @@ func TestMeshShipAnchorCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"gen", "mesh", "shipanchor"}},
-		{"extra positional arg", []string{"gen", "mesh", "shipanchor", "-out", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "shipanchor", "-style", "danforth", "-out", out}},
-		{"bad material", []string{"gen", "mesh", "shipanchor", "-material", "titanium", "-out", out}},
-		{"wear negative", []string{"gen", "mesh", "shipanchor", "-wear", "-0.1", "-out", out}},
-		{"wear too high", []string{"gen", "mesh", "shipanchor", "-wear", "1.5", "-out", out}},
-		{"negative height", []string{"gen", "mesh", "shipanchor", "-height", "-1", "-out", out}},
-		{"too small width", []string{"gen", "mesh", "shipanchor", "-width", "0.05", "-out", out}},
-		{"too large depth", []string{"gen", "mesh", "shipanchor", "-depth", "40", "-out", out}},
+		{"missing -o", []string{"gen", "mesh", "shipanchor"}},
+		{"extra positional arg", []string{"gen", "mesh", "shipanchor", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "shipanchor", "-style", "danforth", "-o", out}},
+		{"bad material", []string{"gen", "mesh", "shipanchor", "-material", "titanium", "-o", out}},
+		{"wear negative", []string{"gen", "mesh", "shipanchor", "-wear", "-0.1", "-o", out}},
+		{"wear too high", []string{"gen", "mesh", "shipanchor", "-wear", "1.5", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "shipanchor", "-height", "-1", "-o", out}},
+		{"too small width", []string{"gen", "mesh", "shipanchor", "-width", "0.05", "-o", out}},
+		{"too large depth", []string{"gen", "mesh", "shipanchor", "-depth", "40", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

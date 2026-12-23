@@ -77,7 +77,7 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhydDefaultPreset, "press `preset`: hydraulic, shop, printing, wine, stamping, or scifi")
 	fs.Float64Var(&scale, "scale", mhydDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&stroke, "stroke", mhydDefaultStroke, "ram extension `fraction` (0..1)")
@@ -88,11 +88,11 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh press takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpress needs -out <output.glb>")
+			return clikit.Usagef("gen mesh press needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1271,14 +1271,14 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 	switch preset {
 	case "hydraulic", "shop", "printing", "wine", "stamping", "scifi":
 	default:
-		return nil, mhydReport{}, fmt.Errorf("meshpress: invalid preset %q", opts.Preset)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid preset %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mhydReport{}, fmt.Errorf("meshpress: invalid scale %v", opts.Scale)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid scale %v", opts.Scale)
 	}
 	if math.IsNaN(opts.Stroke) || math.IsInf(opts.Stroke, 0) || opts.Stroke < 0 || opts.Stroke > 1 {
-		return nil, mhydReport{}, fmt.Errorf("meshpress: invalid stroke %v", opts.Stroke)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid stroke %v", opts.Stroke)
 	}
 
 	colorName := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -1288,7 +1288,7 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 	switch colorName {
 	case "red", "gray", "yellow", "wood", "scifi":
 	default:
-		return nil, mhydReport{}, fmt.Errorf("meshpress: invalid color %q", opts.Color)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid color %q", opts.Color)
 	}
 
 	normOpts := mhydOptions{
@@ -1497,7 +1497,7 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("press")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhydReport{}, fmt.Errorf("meshpress: build scene graph: %w", err)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1564,7 +1564,7 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 
 func mhydWriteGLB(outPath string, opts mhydOptions) (mhydReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhydReport{}, errors.New("meshpress: output path is required")
+		return mhydReport{}, errors.New("gen mesh press: output path is required")
 	}
 
 	built, rep, err := mhydBuild(opts)
@@ -1574,15 +1574,15 @@ func mhydWriteGLB(outPath string, opts mhydOptions) (mhydReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhydReport{}, fmt.Errorf("meshpress: export glb: %w", err)
+		return mhydReport{}, fmt.Errorf("gen mesh press: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mhydReport{}, fmt.Errorf("meshpress: mkdir: %w", err)
+		return mhydReport{}, fmt.Errorf("gen mesh press: mkdir: %w", err)
 	}
 	if err := mhydWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhydReport{}, fmt.Errorf("meshpress: write %s: %w", outPath, err)
+		return mhydReport{}, fmt.Errorf("gen mesh press: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

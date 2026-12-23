@@ -119,24 +119,24 @@ func mchnNormalizeOptions(opts MeshChainOptions) (mchnNormalizedOpts, error) {
 	switch style {
 	case "hanging", "catenary", "anchor", "shackle", "coiled":
 	default:
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: unsupported style %q (want hanging, catenary, anchor, shackle, or coiled)", opts.Style)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: unsupported style %q (want hanging, catenary, anchor, shackle, or coiled)", opts.Style)
 	}
 
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length <= 0 {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: length must be finite and > 0, got %v", opts.Length)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: length must be finite and > 0, got %v", opts.Length)
 	}
 	if math.IsNaN(opts.LinkSize) || math.IsInf(opts.LinkSize, 0) || opts.LinkSize <= 0 {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: link-size must be finite and > 0, got %v", opts.LinkSize)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: link-size must be finite and > 0, got %v", opts.LinkSize)
 	}
 	if math.IsNaN(opts.Thickness) || math.IsInf(opts.Thickness, 0) || opts.Thickness <= 0 {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if opts.Thickness >= opts.LinkSize*mchnMaxThicknessRatio {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: thickness (%g) must be < %.2f * link-size (%g) so links can interlock",
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: thickness (%g) must be < %.2f * link-size (%g) so links can interlock",
 			opts.Thickness, mchnMaxThicknessRatio, opts.LinkSize)
 	}
 	if math.IsNaN(opts.Sag) || math.IsInf(opts.Sag, 0) || opts.Sag < 0 {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: sag must be finite and >= 0, got %v", opts.Sag)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: sag must be finite and >= 0, got %v", opts.Sag)
 	}
 
 	chainColStr := strings.TrimSpace(opts.ChainColor)
@@ -145,7 +145,7 @@ func mchnNormalizeOptions(opts MeshChainOptions) (mchnNormalizedOpts, error) {
 	}
 	chainCol, err := mchnParseHexColor(chainColStr)
 	if err != nil {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: chain-color: %w", err)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: chain-color: %w", err)
 	}
 
 	mountColStr := strings.TrimSpace(opts.MountColor)
@@ -154,7 +154,7 @@ func mchnNormalizeOptions(opts MeshChainOptions) (mchnNormalizedOpts, error) {
 	}
 	mountCol, err := mchnParseHexColor(mountColStr)
 	if err != nil {
-		return mchnNormalizedOpts{}, fmt.Errorf("meshchain: mount-color: %w", err)
+		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: mount-color: %w", err)
 	}
 
 	return mchnNormalizedOpts{
@@ -252,7 +252,7 @@ func BuildMeshChain(opts MeshChainOptions) (*scenemodel.Built, MeshChainReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chain")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshChainReport{}, fmt.Errorf("meshchain: build scene graph: %w", err)
+		return nil, MeshChainReport{}, fmt.Errorf("gen mesh chain: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -292,7 +292,7 @@ func BuildMeshChain(opts MeshChainOptions) (*scenemodel.Built, MeshChainReport, 
 // WriteMeshChainGLB generates an interlocking chain mesh and writes it atomically to outPath.
 func WriteMeshChainGLB(outPath string, opts MeshChainOptions) (MeshChainReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChainReport{}, errors.New("meshchain: output path is required")
+		return MeshChainReport{}, errors.New("gen mesh chain: output path is required")
 	}
 
 	built, rep, err := BuildMeshChain(opts)
@@ -302,14 +302,14 @@ func WriteMeshChainGLB(outPath string, opts MeshChainOptions) (MeshChainReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChainReport{}, fmt.Errorf("meshchain: export glb: %w", err)
+		return MeshChainReport{}, fmt.Errorf("gen mesh chain: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChainReport{}, fmt.Errorf("meshchain: mkdir: %w", err)
+		return MeshChainReport{}, fmt.Errorf("gen mesh chain: mkdir: %w", err)
 	}
 	if err := mchnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChainReport{}, fmt.Errorf("meshchain: write %s: %w", outPath, err)
+		return MeshChainReport{}, fmt.Errorf("gen mesh chain: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

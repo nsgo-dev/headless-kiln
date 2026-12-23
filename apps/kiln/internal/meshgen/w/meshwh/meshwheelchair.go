@@ -88,7 +88,7 @@ func mwchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "wheelchair `preset`: hospital, vintage, electric, sports, abandoned, or scifi")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall uniform `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", defaults.Spokes, "number of radial wheel `spokes` (8..20)")
@@ -99,11 +99,11 @@ func mwchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwheelchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wheelchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwheelchair needs -out <output.glb>")
+			return clikit.Usagef("gen mesh wheelchair needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -237,7 +237,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 	switch preset {
 	case "hospital", "vintage", "electric", "sports", "abandoned", "scifi":
 	default:
-		return nil, mwchReport{}, fmt.Errorf("meshwheelchair: unknown preset %q", preset)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: unknown preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -245,7 +245,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 		scale = mwchDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return nil, mwchReport{}, fmt.Errorf("meshwheelchair: scale must be finite and > 0, got %v", scale)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: scale must be finite and > 0, got %v", scale)
 	}
 
 	spokes := opts.Spokes
@@ -253,7 +253,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 		spokes = mwchDefaultSpokes
 	}
 	if spokes < mwchMinSpokes || spokes > mwchMaxSpokes {
-		return nil, mwchReport{}, fmt.Errorf("meshwheelchair: spokes must be in [%d, %d], got %d", mwchMinSpokes, mwchMaxSpokes, spokes)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: spokes must be in [%d, %d], got %d", mwchMinSpokes, mwchMaxSpokes, spokes)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -263,7 +263,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 	switch finish {
 	case "chrome", "black", "wood", "rusted", "scifi":
 	default:
-		return nil, mwchReport{}, fmt.Errorf("meshwheelchair: unknown finish %q", finish)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: unknown finish %q", finish)
 	}
 
 	normOpts := mwchOptions{
@@ -321,7 +321,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("wheelchair")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwchReport{}, fmt.Errorf("meshwheelchair: build scene graph: %w", err)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -389,7 +389,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 
 func mwchWriteGLB(outPath string, opts mwchOptions) (mwchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwchReport{}, errors.New("meshwheelchair: output path is required")
+		return mwchReport{}, errors.New("gen mesh wheelchair: output path is required")
 	}
 
 	built, rep, err := mwchBuildWheelchair(opts)
@@ -399,14 +399,14 @@ func mwchWriteGLB(outPath string, opts mwchOptions) (mwchReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwchReport{}, fmt.Errorf("meshwheelchair: export glb: %w", err)
+		return mwchReport{}, fmt.Errorf("gen mesh wheelchair: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwchReport{}, fmt.Errorf("meshwheelchair: mkdir: %w", err)
+		return mwchReport{}, fmt.Errorf("gen mesh wheelchair: mkdir: %w", err)
 	}
 	if err := mwchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwchReport{}, fmt.Errorf("meshwheelchair: write %s: %w", outPath, err)
+		return mwchReport{}, fmt.Errorf("gen mesh wheelchair: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

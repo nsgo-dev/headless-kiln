@@ -73,7 +73,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhbcDefaultPreset, "harbor crane `preset`: gantry, rtg, jib, wooden, derrick, or scifi")
 	fs.Float64Var(&scale, "scale", mhbcDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&container, "container", true, "include suspended cargo container or crate on spreader")
@@ -84,11 +84,11 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshharborcrane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh harborcrane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshharborcrane needs -out <output.glb>")
+			return clikit.Usagef("gen mesh harborcrane needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1361,20 +1361,20 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 		preset = mhbcDefaultPreset
 	}
 	if !mhbcValidPreset(preset) {
-		return nil, mhbcReport{}, fmt.Errorf("meshharborcrane: invalid preset %q", preset)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: invalid preset %q", preset)
 	}
 	scale := opts.Scale
 	if !mhbcIsFinite(scale) || scale <= 0 {
-		return nil, mhbcReport{}, fmt.Errorf("meshharborcrane: scale must be finite and > 0, got %v", scale)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: scale must be finite and > 0, got %v", scale)
 	}
 	if !mhbcIsFinite(opts.BoomAngle) || opts.BoomAngle < 0 || opts.BoomAngle > 1 {
-		return nil, mhbcReport{}, fmt.Errorf("meshharborcrane: boom-angle must be in [0, 1], got %v", opts.BoomAngle)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: boom-angle must be in [0, 1], got %v", opts.BoomAngle)
 	}
 	colorTheme := strings.ToLower(strings.TrimSpace(opts.Color))
 	if colorTheme == "" {
 		colorTheme = mhbcDefaultColorForPreset(preset)
 	} else if !mhbcValidColor(colorTheme) {
-		return nil, mhbcReport{}, fmt.Errorf("meshharborcrane: invalid color %q", colorTheme)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: invalid color %q", colorTheme)
 	}
 
 	rng := mhbcNewRNG(opts.Seed)
@@ -1511,7 +1511,7 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("harbor_crane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhbcReport{}, fmt.Errorf("meshharborcrane: build scene graph: %w", err)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1579,7 +1579,7 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 
 func mhbcWriteGLB(outPath string, opts mhbcOptions) (mhbcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhbcReport{}, errors.New("meshharborcrane: output path is required")
+		return mhbcReport{}, errors.New("gen mesh harborcrane: output path is required")
 	}
 	built, rep, err := mhbcBuildScene(opts)
 	if err != nil {
@@ -1587,13 +1587,13 @@ func mhbcWriteGLB(outPath string, opts mhbcOptions) (mhbcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhbcReport{}, fmt.Errorf("meshharborcrane: export glb: %w", err)
+		return mhbcReport{}, fmt.Errorf("gen mesh harborcrane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhbcReport{}, fmt.Errorf("meshharborcrane: mkdir: %w", err)
+		return mhbcReport{}, fmt.Errorf("gen mesh harborcrane: mkdir: %w", err)
 	}
 	if err := mhbcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhbcReport{}, fmt.Errorf("meshharborcrane: write %s: %w", outPath, err)
+		return mhbcReport{}, fmt.Errorf("gen mesh harborcrane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

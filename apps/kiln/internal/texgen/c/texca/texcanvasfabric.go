@@ -117,7 +117,7 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", string(tcnvfStyleSailcloth), "canvas fabric `style` ("+strings.Join(tcnvfStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcnvfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnvfMinSize, tcnvfMaxSize))
 	fs.IntVar(&repeat, "repeat", tcnvfDefaultRepeat, fmt.Sprintf("macro weave and seam `repeat` count per tile (%d..%d)", tcnvfMinRepeat, tcnvfMaxRepeat))
@@ -128,11 +128,11 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcanvasfabric takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex canvasfabric takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcanvasfabric requires -out <directory>")
+			return clikit.Usagef("gen tex canvasfabric requires -o <directory>")
 		}
 
 		style, err := tcnvfParseStyle(styleStr)

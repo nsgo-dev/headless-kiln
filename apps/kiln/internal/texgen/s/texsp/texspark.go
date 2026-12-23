@@ -61,10 +61,10 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texspark takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex spark takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texspark requires -o <output.png>")
+			return clikit.Usagef("gen tex spark requires -o <output.png>")
 		}
 
 		set := map[string]bool{}

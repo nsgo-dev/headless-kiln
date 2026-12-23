@@ -93,11 +93,11 @@ func mprtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshprintingpress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh printingpress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshprintingpress needs -o <output.glb>")
+			return clikit.Usagef("gen mesh printingpress needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1036,7 +1036,7 @@ func mprtpBuildScene(opts mprtpOptions) (*scenemodel.Built, mprtpReport, error) 
 	case "rotary":
 		mprtpBuildRotary(ms, opts, rng)
 	default:
-		return nil, mprtpReport{}, fmt.Errorf("meshprintingpress: unsupported style %q", opts.Style)
+		return nil, mprtpReport{}, fmt.Errorf("gen mesh printingpress: unsupported style %q", opts.Style)
 	}
 
 	// Compute current raw bounds
@@ -1196,7 +1196,7 @@ func mprtpBuildScene(opts mprtpOptions) (*scenemodel.Built, mprtpReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("printingpress")
 	if err := root.AddChild(node); err != nil {
-		return nil, mprtpReport{}, fmt.Errorf("meshprintingpress: build scene graph: %w", err)
+		return nil, mprtpReport{}, fmt.Errorf("gen mesh printingpress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1297,7 +1297,7 @@ func mprtpWriteFileAtomic(path string, data []byte) error {
 
 func mprtpWriteGLB(outPath string, opts mprtpOptions) (mprtpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprtpReport{}, errors.New("meshprintingpress: output path is required")
+		return mprtpReport{}, errors.New("gen mesh printingpress: output path is required")
 	}
 
 	built, rep, err := mprtpBuildScene(opts)
@@ -1307,14 +1307,14 @@ func mprtpWriteGLB(outPath string, opts mprtpOptions) (mprtpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprtpReport{}, fmt.Errorf("meshprintingpress: export glb: %w", err)
+		return mprtpReport{}, fmt.Errorf("gen mesh printingpress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprtpReport{}, fmt.Errorf("meshprintingpress: mkdir: %w", err)
+		return mprtpReport{}, fmt.Errorf("gen mesh printingpress: mkdir: %w", err)
 	}
 	if err := mprtpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprtpReport{}, fmt.Errorf("meshprintingpress: write %s: %w", outPath, err)
+		return mprtpReport{}, fmt.Errorf("gen mesh printingpress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -29,9 +29,9 @@ func TestMeshPopcornAllPresets(t *testing.T) {
 				"-color", "red",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshpopcorn %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh popcorn %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpcrPopResult
@@ -192,9 +192,9 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 		"-buckets", "3",
 		"-lit=false",
 		"-scale", "1.2",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpopcorn plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh popcorn plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "preset=cinema") || !strings.Contains(stdout.String(), "color=black") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -202,13 +202,13 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "popcorn"},
-		{"gen", "mesh", "popcorn", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-buckets", "-1", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-buckets", "6", "-out", outPath},
-		{"gen", "mesh", "popcorn", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "popcorn", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-buckets", "-1", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-buckets", "6", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-color", "purple", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

@@ -82,7 +82,7 @@ func mgrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgrpDefaultPreset, "grapple `preset`: medieval, launcher, ninja, steampunk, scifi, or boarding")
 	fs.Float64Var(&scale, "scale", mgrpDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&prongs, "prongs", mgrpDefaultProngs, "number of grapple flukes/prongs (3..5; 0 uses preset default)")
@@ -94,11 +94,11 @@ func mgrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrapple takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grapple takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrapple needs -out <output.glb>")
+			return clikit.Usagef("gen mesh grapple needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -418,7 +418,7 @@ func mgrpBuildScene(opts mgrpOptions) (*scenemodel.Built, mgrpReport, error) {
 	case "boarding":
 		b.buildBoarding(cfg)
 	default:
-		return nil, mgrpReport{}, fmt.Errorf("meshgrapple: unsupported preset %q", cfg.preset)
+		return nil, mgrpReport{}, fmt.Errorf("gen mesh grapple: unsupported preset %q", cfg.preset)
 	}
 
 	pal := mgrpMaterialsForFinish(cfg.finish, cfg.preset)
@@ -478,7 +478,7 @@ func mgrpBuildScene(opts mgrpOptions) (*scenemodel.Built, mgrpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("grapple")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrpReport{}, fmt.Errorf("meshgrapple: build scene graph: %w", err)
+		return nil, mgrpReport{}, fmt.Errorf("gen mesh grapple: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -552,13 +552,13 @@ func mgrpWriteGLB(outPath string, opts mgrpOptions) (mgrpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrpReport{}, fmt.Errorf("meshgrapple: export glb: %w", err)
+		return mgrpReport{}, fmt.Errorf("gen mesh grapple: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrpReport{}, fmt.Errorf("meshgrapple: mkdir: %w", err)
+		return mgrpReport{}, fmt.Errorf("gen mesh grapple: mkdir: %w", err)
 	}
 	if err := mgrpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrpReport{}, fmt.Errorf("meshgrapple: write %s: %w", outPath, err)
+		return mgrpReport{}, fmt.Errorf("gen mesh grapple: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

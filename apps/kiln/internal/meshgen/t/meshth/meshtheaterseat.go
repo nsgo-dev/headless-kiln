@@ -97,11 +97,11 @@ func mthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtheaterseat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh theaterseat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtheaterseat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh theaterseat needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -181,7 +181,7 @@ func mthsNormalizeOptions(opts mthsOptions) (mthsConfig, error) {
 	switch style {
 	case mthsStyleCinema, mthsStyleOpera, mthsStyleRecliner:
 	default:
-		return mthsConfig{}, fmt.Errorf("meshtheaterseat: unsupported style %q", opts.Style)
+		return mthsConfig{}, fmt.Errorf("gen mesh theaterseat: unsupported style %q", opts.Style)
 	}
 
 	seats := opts.Seats
@@ -189,7 +189,7 @@ func mthsNormalizeOptions(opts mthsOptions) (mthsConfig, error) {
 		seats = mthsDefaultSeats
 	}
 	if seats < mthsMinSeats || seats > mthsMaxSeats {
-		return mthsConfig{}, fmt.Errorf("meshtheaterseat: seats must be in [%d, %d], got %d", mthsMinSeats, mthsMaxSeats, seats)
+		return mthsConfig{}, fmt.Errorf("gen mesh theaterseat: seats must be in [%d, %d], got %d", mthsMinSeats, mthsMaxSeats, seats)
 	}
 
 	defW, defD, defH := mthsStyleDefaults(style)
@@ -198,21 +198,21 @@ func mthsNormalizeOptions(opts mthsOptions) (mthsConfig, error) {
 		w = defW
 	}
 	if !mthsIsFinite(w) || w < 0.40 || w > 1.50 {
-		return mthsConfig{}, fmt.Errorf("meshtheaterseat: width must be in [0.40, 1.50], got %v", opts.Width)
+		return mthsConfig{}, fmt.Errorf("gen mesh theaterseat: width must be in [0.40, 1.50], got %v", opts.Width)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = defD
 	}
 	if !mthsIsFinite(d) || d < 0.45 || d > 1.80 {
-		return mthsConfig{}, fmt.Errorf("meshtheaterseat: depth must be in [0.45, 1.80], got %v", opts.Depth)
+		return mthsConfig{}, fmt.Errorf("gen mesh theaterseat: depth must be in [0.45, 1.80], got %v", opts.Depth)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = defH
 	}
 	if !mthsIsFinite(h) || h < 0.70 || h > 1.80 {
-		return mthsConfig{}, fmt.Errorf("meshtheaterseat: height must be in [0.70, 1.80], got %v", opts.Height)
+		return mthsConfig{}, fmt.Errorf("gen mesh theaterseat: height must be in [0.70, 1.80], got %v", opts.Height)
 	}
 
 	return mthsConfig{
@@ -1252,7 +1252,7 @@ func mthsBuildTheaterSeat(opts mthsOptions) (*scenemodel.Built, mthsReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("theater_seat_row")
 	if err := root.AddChild(node); err != nil {
-		return nil, mthsReport{}, fmt.Errorf("meshtheaterseat: build scene graph: %w", err)
+		return nil, mthsReport{}, fmt.Errorf("gen mesh theaterseat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1507,7 +1507,7 @@ func mthsMaterialSpecs(style string, mats *mthsMaterials) []mthsMatDef {
 
 func mthsWriteGLB(outPath string, opts mthsOptions) (mthsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mthsReport{}, errors.New("meshtheaterseat: output path is required")
+		return mthsReport{}, errors.New("gen mesh theaterseat: output path is required")
 	}
 	built, rep, err := mthsBuildTheaterSeat(opts)
 	if err != nil {
@@ -1515,13 +1515,13 @@ func mthsWriteGLB(outPath string, opts mthsOptions) (mthsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mthsReport{}, fmt.Errorf("meshtheaterseat: export glb: %w", err)
+		return mthsReport{}, fmt.Errorf("gen mesh theaterseat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mthsReport{}, fmt.Errorf("meshtheaterseat: mkdir: %w", err)
+		return mthsReport{}, fmt.Errorf("gen mesh theaterseat: mkdir: %w", err)
 	}
 	if err := mthsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mthsReport{}, fmt.Errorf("meshtheaterseat: write %s: %w", outPath, err)
+		return mthsReport{}, fmt.Errorf("gen mesh theaterseat: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

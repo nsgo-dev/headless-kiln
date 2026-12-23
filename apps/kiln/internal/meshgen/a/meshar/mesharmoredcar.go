@@ -90,11 +90,11 @@ func marmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharmoredcar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh armoredcar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharmoredcar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh armoredcar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1379,7 +1379,7 @@ func marmcBuildScene(opts marmcOptions) (*scenemodel.Built, marmcReport, error) 
 	case "swat":
 		marmcBuildSWAT(mats, opts, rng)
 	default:
-		return nil, marmcReport{}, fmt.Errorf("mesharmoredcar: unsupported style %q", opts.Style)
+		return nil, marmcReport{}, fmt.Errorf("gen mesh armoredcar: unsupported style %q", opts.Style)
 	}
 
 	marmcGround(mats)
@@ -1529,7 +1529,7 @@ func marmcBuildScene(opts marmcOptions) (*scenemodel.Built, marmcReport, error) 
 	nodeName := "armoredcar_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, marmcReport{}, fmt.Errorf("mesharmoredcar: build scene graph: %w", err)
+		return nil, marmcReport{}, fmt.Errorf("gen mesh armoredcar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1603,13 +1603,13 @@ func marmcWriteGLB(outPath string, opts marmcOptions) (marmcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marmcReport{}, fmt.Errorf("mesharmoredcar: export glb: %w", err)
+		return marmcReport{}, fmt.Errorf("gen mesh armoredcar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marmcReport{}, fmt.Errorf("mesharmoredcar: mkdir: %w", err)
+		return marmcReport{}, fmt.Errorf("gen mesh armoredcar: mkdir: %w", err)
 	}
 	if err := marmcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marmcReport{}, fmt.Errorf("mesharmoredcar: write %s: %w", outPath, err)
+		return marmcReport{}, fmt.Errorf("gen mesh armoredcar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

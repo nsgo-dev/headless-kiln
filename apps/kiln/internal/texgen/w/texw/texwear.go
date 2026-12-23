@@ -39,7 +39,7 @@ func twrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "optional input curvature, AO, or height mask `file`")
-	fs.StringVar(&outPath, "out", "", "output grayscale wear mask PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output grayscale wear mask PNG `file` (required)")
 	fs.IntVar(&width, "width", defaults.Width, "output `width` in pixels when -in is omitted")
 	fs.IntVar(&height, "height", defaults.Height, "output `height` in pixels when -in is omitted")
 	fs.StringVar(&style, "style", defaults.Style, "wear `style` (chips, scuffs, scratches, or rust-edge)")
@@ -53,10 +53,10 @@ func twrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texwear takes flags only, got %d positional arguments", len(args))
+			return clikit.Usagef("gen tex wear takes flags only, got %d positional arguments", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texwear needs -out <output.png>")
+			return clikit.Usagef("gen tex wear needs -o <output.png>")
 		}
 		if strings.TrimSpace(inPath) == "" {
 			if width <= 0 {

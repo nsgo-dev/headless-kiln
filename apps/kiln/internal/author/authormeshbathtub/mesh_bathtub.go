@@ -119,17 +119,17 @@ func mbtbNormalizeOptions(opts MeshBathtubOptions) (mbtbNormalizedOpts, error) {
 	switch style {
 	case "clawfoot", "hinoki", "modern", "wooden", "roman":
 	default:
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: style must be clawfoot, hinoki, modern, wooden, or roman, got %q", opts.Style)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: style must be clawfoot, hinoki, modern, wooden, or roman, got %q", opts.Style)
 	}
 
 	if !mbtbIsFinite(opts.Length) || opts.Length < mbtbMinLength || opts.Length > mbtbMaxLength {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: length must be finite and in [%v, %v], got %v", mbtbMinLength, mbtbMaxLength, opts.Length)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: length must be finite and in [%v, %v], got %v", mbtbMinLength, mbtbMaxLength, opts.Length)
 	}
 	if !mbtbIsFinite(opts.Width) || opts.Width < mbtbMinWidth || opts.Width > mbtbMaxWidth {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: width must be finite and in [%v, %v], got %v", mbtbMinWidth, mbtbMaxWidth, opts.Width)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: width must be finite and in [%v, %v], got %v", mbtbMinWidth, mbtbMaxWidth, opts.Width)
 	}
 	if !mbtbIsFinite(opts.Height) || opts.Height < mbtbMinHeight || opts.Height > mbtbMaxHeight {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: height must be finite and in [%v, %v], got %v", mbtbMinHeight, mbtbMaxHeight, opts.Height)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: height must be finite and in [%v, %v], got %v", mbtbMinHeight, mbtbMaxHeight, opts.Height)
 	}
 
 	defTub, defMetal, defWater := mbtbStyleDefaultColors(style)
@@ -148,15 +148,15 @@ func mbtbNormalizeOptions(opts MeshBathtubOptions) (mbtbNormalizedOpts, error) {
 
 	tubCol, err := mbtbParseHexRGBLinear(tubHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: tub-color: %w", err)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: tub-color: %w", err)
 	}
 	metalCol, err := mbtbParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: metal-color: %w", err)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: metal-color: %w", err)
 	}
 	waterCol, err := mbtbParseHexRGBLinear(waterHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("meshbathtub: water-color: %w", err)
+		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: water-color: %w", err)
 	}
 
 	return mbtbNormalizedOpts{
@@ -199,7 +199,7 @@ func BuildMeshBathtub(opts MeshBathtubOptions) (*scenemodel.Built, MeshBathtubRe
 // WriteMeshBathtubGLB generates a procedural bathtub prop and writes it atomically to outPath.
 func WriteMeshBathtubGLB(outPath string, opts MeshBathtubOptions) (MeshBathtubReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBathtubReport{}, errors.New("meshbathtub: output path is required")
+		return MeshBathtubReport{}, errors.New("gen mesh bathtub: output path is required")
 	}
 
 	built, rep, err := BuildMeshBathtub(opts)
@@ -209,14 +209,14 @@ func WriteMeshBathtubGLB(outPath string, opts MeshBathtubOptions) (MeshBathtubRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBathtubReport{}, fmt.Errorf("meshbathtub: export glb: %w", err)
+		return MeshBathtubReport{}, fmt.Errorf("gen mesh bathtub: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBathtubReport{}, fmt.Errorf("meshbathtub: mkdir: %w", err)
+		return MeshBathtubReport{}, fmt.Errorf("gen mesh bathtub: mkdir: %w", err)
 	}
 	if err := mbtbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBathtubReport{}, fmt.Errorf("meshbathtub: write %s: %w", outPath, err)
+		return MeshBathtubReport{}, fmt.Errorf("gen mesh bathtub: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -370,7 +370,7 @@ func (b *mbtbBuilder) Finalize(cfg mbtbNormalizedOpts) (*scenemodel.Built, MeshB
 		}
 	}
 	if !hasVerts {
-		return nil, MeshBathtubReport{}, errors.New("meshbathtub: generated empty geometry")
+		return nil, MeshBathtubReport{}, errors.New("gen mesh bathtub: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -433,7 +433,7 @@ func (b *mbtbBuilder) Finalize(cfg mbtbNormalizedOpts) (*scenemodel.Built, MeshB
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bathtub")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBathtubReport{}, fmt.Errorf("meshbathtub: build scene graph: %w", err)
+		return nil, MeshBathtubReport{}, fmt.Errorf("gen mesh bathtub: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

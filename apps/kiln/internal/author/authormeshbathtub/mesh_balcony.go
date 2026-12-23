@@ -83,17 +83,17 @@ func mblcNormalizeOptions(opts MeshBalconyOptions) (mblcNormalizedOpts, error) {
 	switch style {
 	case "iron", "stone", "modern", "fireescape", "medieval":
 	default:
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: unsupported style %q (want iron, stone, modern, fireescape, or medieval)", opts.Style)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: unsupported style %q (want iron, stone, modern, fireescape, or medieval)", opts.Style)
 	}
 
 	if !mblcIsFinite(opts.Width) || opts.Width <= 0 {
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: width must be finite and > 0, got %v", opts.Width)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mblcIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: depth must be finite and > 0, got %v", opts.Depth)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mblcIsFinite(opts.RailHeight) || opts.RailHeight <= 0 {
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: rail-height must be finite and > 0, got %v", opts.RailHeight)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: rail-height must be finite and > 0, got %v", opts.RailHeight)
 	}
 
 	deckHex := strings.TrimSpace(opts.DeckColor)
@@ -102,7 +102,7 @@ func mblcNormalizeOptions(opts MeshBalconyOptions) (mblcNormalizedOpts, error) {
 	}
 	deckColor, err := mblcParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: deck-color: %w", err)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: deck-color: %w", err)
 	}
 
 	railHex := strings.TrimSpace(opts.RailColor)
@@ -111,7 +111,7 @@ func mblcNormalizeOptions(opts MeshBalconyOptions) (mblcNormalizedOpts, error) {
 	}
 	railColor, err := mblcParseHexRGBLinear(railHex)
 	if err != nil {
-		return mblcNormalizedOpts{}, fmt.Errorf("meshbalcony: rail-color: %w", err)
+		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: rail-color: %w", err)
 	}
 
 	return mblcNormalizedOpts{
@@ -202,7 +202,7 @@ func BuildMeshBalcony(opts MeshBalconyOptions) (*scenemodel.Built, MeshBalconyRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("balcony")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBalconyReport{}, fmt.Errorf("meshbalcony: build scene graph: %w", err)
+		return nil, MeshBalconyReport{}, fmt.Errorf("gen mesh balcony: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -235,7 +235,7 @@ func BuildMeshBalcony(opts MeshBalconyOptions) (*scenemodel.Built, MeshBalconyRe
 // WriteMeshBalconyGLB generates a modular balcony mesh and writes it atomically to outPath.
 func WriteMeshBalconyGLB(outPath string, opts MeshBalconyOptions) (MeshBalconyReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBalconyReport{}, errors.New("meshbalcony: output path is required")
+		return MeshBalconyReport{}, errors.New("gen mesh balcony: output path is required")
 	}
 
 	built, rep, err := BuildMeshBalcony(opts)
@@ -245,14 +245,14 @@ func WriteMeshBalconyGLB(outPath string, opts MeshBalconyOptions) (MeshBalconyRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBalconyReport{}, fmt.Errorf("meshbalcony: export glb: %w", err)
+		return MeshBalconyReport{}, fmt.Errorf("gen mesh balcony: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBalconyReport{}, fmt.Errorf("meshbalcony: mkdir: %w", err)
+		return MeshBalconyReport{}, fmt.Errorf("gen mesh balcony: mkdir: %w", err)
 	}
 	if err := mblcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBalconyReport{}, fmt.Errorf("meshbalcony: write %s: %w", outPath, err)
+		return MeshBalconyReport{}, fmt.Errorf("gen mesh balcony: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

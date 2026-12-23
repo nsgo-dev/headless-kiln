@@ -101,7 +101,7 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsndfDefaultStyle, "snowdrift surface `style` ("+strings.Join(tsndfStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsndfMinSize, tsndfMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndfDefaultRepeat, fmt.Sprintf("wind drift pattern `repeats` across tile (%d..%d)", tsndfMinRepeat, tsndfMaxRepeat))
@@ -112,11 +112,11 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsnowdrift takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex snowdrift takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texsnowdrift requires -out <directory>")
+			return clikit.Usagef("gen tex snowdrift requires -o <directory>")
 		}
 
 		style, err := tsndfParseStyle(styleStr)

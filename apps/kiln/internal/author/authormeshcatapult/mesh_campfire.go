@@ -138,19 +138,19 @@ func mcmpResolveOptions(opts MeshCampfireOptions) (mcmpResolved, error) {
 		}
 	}
 	if !validStyle {
-		return mcmpResolved{}, fmt.Errorf("meshcampfire: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshCampfireStyles(), ", "))
+		return mcmpResolved{}, fmt.Errorf("gen mesh campfire: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshCampfireStyles(), ", "))
 	}
 
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < MinMeshCampfireRadius || radius > MaxMeshCampfireRadius {
-		return mcmpResolved{}, fmt.Errorf("meshcampfire: radius must be in [%g, %g], got %v", MinMeshCampfireRadius, MaxMeshCampfireRadius, opts.Radius)
+		return mcmpResolved{}, fmt.Errorf("gen mesh campfire: radius must be in [%g, %g], got %v", MinMeshCampfireRadius, MaxMeshCampfireRadius, opts.Radius)
 	}
 
 	if opts.Stones < MinMeshCampfireStones || opts.Stones > MaxMeshCampfireStones {
-		return mcmpResolved{}, fmt.Errorf("meshcampfire: stones must be in [%d, %d], got %d", MinMeshCampfireStones, MaxMeshCampfireStones, opts.Stones)
+		return mcmpResolved{}, fmt.Errorf("gen mesh campfire: stones must be in [%d, %d], got %d", MinMeshCampfireStones, MaxMeshCampfireStones, opts.Stones)
 	}
 	if opts.Logs < MinMeshCampfireLogs || opts.Logs > MaxMeshCampfireLogs {
-		return mcmpResolved{}, fmt.Errorf("meshcampfire: logs must be in [%d, %d], got %d", MinMeshCampfireLogs, MaxMeshCampfireLogs, opts.Logs)
+		return mcmpResolved{}, fmt.Errorf("gen mesh campfire: logs must be in [%d, %d], got %d", MinMeshCampfireLogs, MaxMeshCampfireLogs, opts.Logs)
 	}
 
 	stoneHex := strings.TrimSpace(opts.StoneColor)
@@ -203,11 +203,11 @@ func mcmpSRGBToLinear(c float64) float64 {
 func mcmpParseHexColor(raw, label string) (math3d.Vec4, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("meshcampfire: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh campfire: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshcampfire: invalid %s %q", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh campfire: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -1274,7 +1274,7 @@ func BuildMeshCampfireBuilt(opts MeshCampfireOptions) (*scenemodel.Built, MeshCa
 // BuildMeshCampfireGLB generates a procedural campfire prop and writes it atomically to outPath as a GLB file.
 func BuildMeshCampfireGLB(outPath string, opts MeshCampfireOptions) (MeshCampfireReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCampfireReport{}, errors.New("meshcampfire: output path is required")
+		return MeshCampfireReport{}, errors.New("gen mesh campfire: output path is required")
 	}
 	built, rep, err := BuildMeshCampfireBuilt(opts)
 	if err != nil {
@@ -1282,13 +1282,13 @@ func BuildMeshCampfireGLB(outPath string, opts MeshCampfireOptions) (MeshCampfir
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCampfireReport{}, fmt.Errorf("meshcampfire: export glb: %w", err)
+		return MeshCampfireReport{}, fmt.Errorf("gen mesh campfire: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCampfireReport{}, fmt.Errorf("meshcampfire: mkdir: %w", err)
+		return MeshCampfireReport{}, fmt.Errorf("gen mesh campfire: mkdir: %w", err)
 	}
 	if err := mcmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCampfireReport{}, fmt.Errorf("meshcampfire: write %s: %w", outPath, err)
+		return MeshCampfireReport{}, fmt.Errorf("gen mesh campfire: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

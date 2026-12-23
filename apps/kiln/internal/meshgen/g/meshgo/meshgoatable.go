@@ -88,11 +88,11 @@ func mgotbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgoatable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh goatable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgoatable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh goatable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1260,10 +1260,10 @@ func (b *mgotbBuilder) buildTournament() {
 
 func mgotbBuild(opts mgotbOptions) (*scenemodel.Built, mgotbReport, error) {
 	if !mgotbValidStyle(opts.Style) {
-		return nil, mgotbReport{}, fmt.Errorf("meshgoatable: invalid style %q", opts.Style)
+		return nil, mgotbReport{}, fmt.Errorf("gen mesh goatable: invalid style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mgotbReport{}, fmt.Errorf("meshgoatable: dimensions must be > 0")
+		return nil, mgotbReport{}, fmt.Errorf("gen mesh goatable: dimensions must be > 0")
 	}
 
 	b := mgotbNewBuilder(opts)
@@ -1389,7 +1389,7 @@ func mgotbBuild(opts mgotbOptions) (*scenemodel.Built, mgotbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("goatable")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgotbReport{}, fmt.Errorf("meshgoatable: build scene graph: %w", err)
+		return nil, mgotbReport{}, fmt.Errorf("gen mesh goatable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1466,7 +1466,7 @@ func mgotbCleanVec3(v [3]float64) [3]float64 {
 
 func mgotbWriteGLB(outPath string, opts mgotbOptions) (mgotbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgotbReport{}, errors.New("meshgoatable: output path is required")
+		return mgotbReport{}, errors.New("gen mesh goatable: output path is required")
 	}
 
 	built, rep, err := mgotbBuild(opts)
@@ -1476,14 +1476,14 @@ func mgotbWriteGLB(outPath string, opts mgotbOptions) (mgotbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgotbReport{}, fmt.Errorf("meshgoatable: export glb: %w", err)
+		return mgotbReport{}, fmt.Errorf("gen mesh goatable: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgotbReport{}, fmt.Errorf("meshgoatable: mkdir: %w", err)
+		return mgotbReport{}, fmt.Errorf("gen mesh goatable: mkdir: %w", err)
 	}
 	if err := mgotbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgotbReport{}, fmt.Errorf("meshgoatable: write %s: %w", outPath, err)
+		return mgotbReport{}, fmt.Errorf("gen mesh goatable: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

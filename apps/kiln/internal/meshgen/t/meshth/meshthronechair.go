@@ -105,11 +105,11 @@ func mthrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshthronechair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh thronechair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshthronechair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh thronechair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1866,7 +1866,7 @@ func mthrcWriteGLB(outPath string, opts mthrcOptions) (mthrcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mthrcReport{}, fmt.Errorf("meshthronechair: export glb: %w", err)
+		return mthrcReport{}, fmt.Errorf("gen mesh thronechair: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mthrcReport{}, err

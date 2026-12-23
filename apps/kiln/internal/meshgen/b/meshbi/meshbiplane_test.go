@@ -198,7 +198,7 @@ func TestMeshBiplaneCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFighter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbiplane fighter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh biplane fighter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbplnResult
@@ -232,7 +232,7 @@ func TestMeshBiplaneCLIOperations(t *testing.T) {
 		"-prop", "60",
 		"-o", outDuster,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbiplane duster exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh biplane duster exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outDuster) || !strings.Contains(plain, "style=duster") || !strings.Contains(plain, "prop=60.0") {

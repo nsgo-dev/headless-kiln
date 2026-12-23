@@ -80,7 +80,7 @@ func mwmlWatermillDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwmlDefaultPreset, "watermill `preset`: medieval, stone, frontier, japanese, ruined, or dual")
 	fs.Float64Var(&scale, "scale", mwmlDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&wheelAngle, "wheel-angle", mwmlDefaultWheelAngle, "waterwheel rotation angle in `degrees` (0..360)")
@@ -92,11 +92,11 @@ func mwmlWatermillDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwatermill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh watermill takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwatermill needs -out <output.glb>")
+			return clikit.Usagef("gen mesh watermill needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1443,20 +1443,20 @@ func mwmlBuildModel(opts mwmlOptions) (*scenemodel.Built, mwmlReport, error) {
 		preset = mwmlDefaultPreset
 	}
 	if !mwmlValidPreset(preset) {
-		return nil, mwmlReport{}, fmt.Errorf("meshwatermill: unsupported preset %q", opts.Preset)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mwmlReport{}, fmt.Errorf("meshwatermill: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if math.IsNaN(opts.WheelAngle) || math.IsInf(opts.WheelAngle, 0) || opts.WheelAngle < 0 || opts.WheelAngle > 360 {
-		return nil, mwmlReport{}, fmt.Errorf("meshwatermill: wheel-angle must be in [0, 360], got %v", opts.WheelAngle)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: wheel-angle must be in [0, 360], got %v", opts.WheelAngle)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
 		finish = mwmlDefaultFinishForPreset(preset)
 	} else if !mwmlValidFinish(finish) {
-		return nil, mwmlReport{}, fmt.Errorf("meshwatermill: unsupported finish %q", opts.Finish)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: unsupported finish %q", opts.Finish)
 	}
 
 	cfg := mwmlOptions{
@@ -1572,13 +1572,13 @@ func mwmlBuildModel(opts mwmlOptions) (*scenemodel.Built, mwmlReport, error) {
 		}
 	}
 	if totalVerts == 0 {
-		return nil, mwmlReport{}, errors.New("meshwatermill: generated empty mesh")
+		return nil, mwmlReport{}, errors.New("gen mesh watermill: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("watermill")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwmlReport{}, fmt.Errorf("meshwatermill: build scene graph: %w", err)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1654,7 +1654,7 @@ func mwmlWriteFileAtomic(path string, data []byte) error {
 
 func mwmlWriteGLB(outPath string, opts mwmlOptions) (mwmlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwmlReport{}, errors.New("meshwatermill: output path is required")
+		return mwmlReport{}, errors.New("gen mesh watermill: output path is required")
 	}
 
 	built, rep, err := mwmlBuildModel(opts)
@@ -1664,14 +1664,14 @@ func mwmlWriteGLB(outPath string, opts mwmlOptions) (mwmlReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwmlReport{}, fmt.Errorf("meshwatermill: export glb: %w", err)
+		return mwmlReport{}, fmt.Errorf("gen mesh watermill: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwmlReport{}, fmt.Errorf("meshwatermill: mkdir: %w", err)
+		return mwmlReport{}, fmt.Errorf("gen mesh watermill: mkdir: %w", err)
 	}
 	if err := mwmlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwmlReport{}, fmt.Errorf("meshwatermill: write %s: %w", outPath, err)
+		return mwmlReport{}, fmt.Errorf("gen mesh watermill: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

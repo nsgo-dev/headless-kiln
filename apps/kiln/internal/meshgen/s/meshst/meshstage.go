@@ -49,11 +49,11 @@ func mstgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstage takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stage takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstage needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stage needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

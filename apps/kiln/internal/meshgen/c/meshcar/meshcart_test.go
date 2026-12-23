@@ -33,7 +33,7 @@ func TestMeshCartCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWagon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcart wagon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cart wagon exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrtwResult
@@ -70,7 +70,7 @@ func TestMeshCartCLIOperations(t *testing.T) {
 		"-style", "minecart",
 		"-o", outMinecart,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcart minecart exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cart minecart exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMinecart) || !strings.Contains(stdout.String(), "style=minecart") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

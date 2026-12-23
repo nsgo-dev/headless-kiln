@@ -72,7 +72,7 @@ func mcrsCrusherDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcrsDefaultPreset, "crusher `preset`: jaw, shredder, trommel, stamp, mobile, or scifi")
 	fs.Float64Var(&scale, "scale", mcrsDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&ore, "ore", true, "include crushed rock and ore chunks in hopper and chute")
@@ -83,11 +83,11 @@ func mcrsCrusherDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrusher takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crusher takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrusher needs -out <output.glb>")
+			return clikit.Usagef("gen mesh crusher needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1459,10 +1459,10 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 	switch preset {
 	case "jaw", "shredder", "trommel", "stamp", "mobile", "scifi":
 	default:
-		return nil, mcrsReport{}, fmt.Errorf("meshcrusher: unsupported preset %q", opts.Preset)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mcrsReport{}, fmt.Errorf("meshcrusher: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	colorName := mcrsResolveColorName(preset, strings.ToLower(strings.TrimSpace(opts.Color)))
@@ -1497,7 +1497,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 		}
 	}
 	if !anyVerts {
-		return nil, mcrsReport{}, fmt.Errorf("meshcrusher: preset %q produced no geometry", preset)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: preset %q produced no geometry", preset)
 	}
 
 	// Ground strictly on y=0 and apply uniform scale.
@@ -1556,7 +1556,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("crusher")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrsReport{}, fmt.Errorf("meshcrusher: build scene graph: %w", err)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1624,7 +1624,7 @@ func mcrsWriteFileAtomic(path string, data []byte) error {
 
 func mcrsWriteGLB(outPath string, opts mcrsOptions) (mcrsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrsReport{}, errors.New("meshcrusher: output path is required")
+		return mcrsReport{}, errors.New("gen mesh crusher: output path is required")
 	}
 	built, rep, err := mcrsBuild(opts)
 	if err != nil {
@@ -1632,13 +1632,13 @@ func mcrsWriteGLB(outPath string, opts mcrsOptions) (mcrsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrsReport{}, fmt.Errorf("meshcrusher: export glb: %w", err)
+		return mcrsReport{}, fmt.Errorf("gen mesh crusher: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrsReport{}, fmt.Errorf("meshcrusher: mkdir: %w", err)
+		return mcrsReport{}, fmt.Errorf("gen mesh crusher: mkdir: %w", err)
 	}
 	if err := mcrsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrsReport{}, fmt.Errorf("meshcrusher: write %s: %w", outPath, err)
+		return mcrsReport{}, fmt.Errorf("gen mesh crusher: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

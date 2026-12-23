@@ -28,7 +28,7 @@ func TestMeshBalconyCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbalcony exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh balcony exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mblcResult
@@ -62,7 +62,7 @@ func TestMeshBalconyCLIOperations(t *testing.T) {
 		"-corbels=false",
 		"-o", outIron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbalcony iron exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh balcony iron exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outIron) ||
 		!strings.Contains(stdout.String(), "style=iron") ||

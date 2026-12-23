@@ -40,7 +40,7 @@ func TestTexWoodPlankCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwoodplank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex woodplank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twdpResult
@@ -86,7 +86,7 @@ func TestTexWoodPlankCLIOperations(t *testing.T) {
 		"-mode", "roughness",
 		"-o", outChevron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwoodplank chevron exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex woodplank chevron exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outChevron) || !strings.Contains(stdout.String(), "pattern=chevron") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

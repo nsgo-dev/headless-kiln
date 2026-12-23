@@ -30,7 +30,7 @@ func TestTexBrushedSteelCLIOperations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "brushedsteel",
-			"-out", prefix,
+			"-o", prefix,
 			"-style", tc.name,
 			"-size", "96",
 			"-repeat", "4",
@@ -39,7 +39,7 @@ func TestTexBrushedSteelCLIOperations(t *testing.T) {
 			"-seed", "19",
 			"-json",
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texbrushedsteel %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+			t.Fatalf("gen tex brushedsteel %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 		}
 
 		if err := json.Unmarshal(stdout.Bytes(), tc.dst); err != nil {
@@ -136,13 +136,13 @@ func TestTexBrushedSteelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "brushedsteel",
-		"-out", subDir + string(os.PathSeparator),
+		"-o", subDir + string(os.PathSeparator),
 		"-style", "linear",
 		"-size", "64",
 		"-tint", "#b89c74",
 		"-wear", "0.20",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbrushedsteel dir mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex brushedsteel dir mode exit %d, stderr=%s", code, stderr.String())
 	}
 	expectedAlbedo := filepath.Join(subDir, "albedo.png")
 	if !strings.Contains(stdout.String(), expectedAlbedo) || !strings.Contains(stdout.String(), "style=linear") {
@@ -161,9 +161,9 @@ func TestTexBrushedSteelDeterminismAndSeamless(t *testing.T) {
 	prefB := filepath.Join(dir, "b")
 	prefC := filepath.Join(dir, "c")
 
-	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-out", prefA, "-style", "perlage", "-size", "64", "-seed", "77"})
-	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-out", prefB, "-style", "perlage", "-size", "64", "-seed", "77"})
-	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-out", prefC, "-style", "perlage", "-size", "64", "-seed", "78"})
+	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-o", prefA, "-style", "perlage", "-size", "64", "-seed", "77"})
+	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-o", prefB, "-style", "perlage", "-size", "64", "-seed", "77"})
+	tbrstRunOK(t, []string{"gen", "tex", "brushedsteel", "-o", prefC, "-style", "perlage", "-size", "64", "-seed", "78"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		bytesA, err := os.ReadFile(prefA + suffix)
@@ -223,16 +223,16 @@ func TestTexBrushedSteelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "brushedsteel"},
-		{"gen", "tex", "brushedsteel", "extra-arg", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-style", "unknown", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-tint", "unknown", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-tint", "#zzzzzz", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-size", "8", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-size", "8192", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-repeat", "0", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-repeat", "64", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-wear", "-0.1", "-out", outPrefix},
-		{"gen", "tex", "brushedsteel", "-wear", "1.5", "-out", outPrefix},
+		{"gen", "tex", "brushedsteel", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-style", "unknown", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-tint", "unknown", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-tint", "#zzzzzz", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-size", "8", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-size", "8192", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-repeat", "0", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-repeat", "64", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-wear", "-0.1", "-o", outPrefix},
+		{"gen", "tex", "brushedsteel", "-wear", "1.5", "-o", outPrefix},
 	}
 
 	for _, args := range cases {

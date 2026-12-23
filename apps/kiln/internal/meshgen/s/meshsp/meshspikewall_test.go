@@ -29,7 +29,7 @@ func TestMeshSpikeWallStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshspikewall %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh spikewall %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mskwResult
@@ -136,7 +136,7 @@ func TestMeshSpikeWallExtendAndDeterminism(t *testing.T) {
 		t.Fatalf("read outB: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshspikewall output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh spikewall output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Floor trap: extend=1 must rise significantly higher than extend=0.

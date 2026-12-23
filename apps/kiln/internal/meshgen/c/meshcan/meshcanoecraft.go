@@ -86,11 +86,11 @@ func mcncrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcanoecraft takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh canoecraft takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcanoecraft needs -o <output.glb>")
+			return clikit.Usagef("gen mesh canoecraft needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -144,7 +144,7 @@ func mcncrNormalizeOptions(opts mcncrOptions) (mcncrOptions, error) {
 	switch opts.Style {
 	case "birchbark", "cedar", "aluminum":
 	default:
-		return mcncrOptions{}, fmt.Errorf("meshcanoecraft: unsupported style %q", opts.Style)
+		return mcncrOptions{}, fmt.Errorf("gen mesh canoecraft: unsupported style %q", opts.Style)
 	}
 	if opts.Width == 0 {
 		opts.Width = mcncrDefaultWidth
@@ -156,13 +156,13 @@ func mcncrNormalizeOptions(opts mcncrOptions) (mcncrOptions, error) {
 		opts.Height = mcncrDefaultHeight
 	}
 	if !mcncrIsFinite(opts.Width) || opts.Width < 0.55 || opts.Width > 1.8 {
-		return mcncrOptions{}, fmt.Errorf("meshcanoecraft: width must be in [0.55, 1.8], got %v", opts.Width)
+		return mcncrOptions{}, fmt.Errorf("gen mesh canoecraft: width must be in [0.55, 1.8], got %v", opts.Width)
 	}
 	if !mcncrIsFinite(opts.Depth) || opts.Depth < 2.4 || opts.Depth > 8.0 {
-		return mcncrOptions{}, fmt.Errorf("meshcanoecraft: depth must be in [2.4, 8.0], got %v", opts.Depth)
+		return mcncrOptions{}, fmt.Errorf("gen mesh canoecraft: depth must be in [2.4, 8.0], got %v", opts.Depth)
 	}
 	if !mcncrIsFinite(opts.Height) || opts.Height < 0.30 || opts.Height > 1.4 {
-		return mcncrOptions{}, fmt.Errorf("meshcanoecraft: height must be in [0.30, 1.4], got %v", opts.Height)
+		return mcncrOptions{}, fmt.Errorf("gen mesh canoecraft: height must be in [0.30, 1.4], got %v", opts.Height)
 	}
 	return opts, nil
 }
@@ -615,14 +615,14 @@ func mcncrBuild(opts mcncrOptions) (*scenemodel.Built, mcncrReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mcncrReport{}, fmt.Errorf("meshcanoecraft: style %q produced no geometry", cfg.Style)
+		return nil, mcncrReport{}, fmt.Errorf("gen mesh canoecraft: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "canoecraft_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcncrReport{}, fmt.Errorf("meshcanoecraft: build scene graph: %w", err)
+		return nil, mcncrReport{}, fmt.Errorf("gen mesh canoecraft: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -656,7 +656,7 @@ func mcncrBuild(opts mcncrOptions) (*scenemodel.Built, mcncrReport, error) {
 
 func mcncrWriteGLB(outPath string, opts mcncrOptions) (mcncrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcncrReport{}, errors.New("meshcanoecraft: output path is required")
+		return mcncrReport{}, errors.New("gen mesh canoecraft: output path is required")
 	}
 
 	built, rep, err := mcncrBuild(opts)
@@ -666,14 +666,14 @@ func mcncrWriteGLB(outPath string, opts mcncrOptions) (mcncrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcncrReport{}, fmt.Errorf("meshcanoecraft: export glb: %w", err)
+		return mcncrReport{}, fmt.Errorf("gen mesh canoecraft: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcncrReport{}, fmt.Errorf("meshcanoecraft: mkdir: %w", err)
+		return mcncrReport{}, fmt.Errorf("gen mesh canoecraft: mkdir: %w", err)
 	}
 	if err := mcncrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcncrReport{}, fmt.Errorf("meshcanoecraft: write %s: %w", outPath, err)
+		return mcncrReport{}, fmt.Errorf("gen mesh canoecraft: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

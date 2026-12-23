@@ -92,7 +92,7 @@ func mclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "cooler `preset`: classic, rotomolded, vintage, jug, wheeled, or cryo")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&openLid, "open", defaults.Open, "open lid to reveal interior ice bed and drinks")
@@ -103,11 +103,11 @@ func mclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcooler takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cooler takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcooler needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cooler needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -341,18 +341,18 @@ func mclrBuild(opts mclrOptions) (*scenemodel.Built, mclrReport, error) {
 	switch preset {
 	case "classic", "rotomolded", "vintage", "jug", "wheeled", "cryo":
 	default:
-		return nil, mclrReport{}, fmt.Errorf("meshcooler: unsupported preset %q", opts.Preset)
+		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mclrReport{}, fmt.Errorf("meshcooler: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Drinks < mclrMinDrinks || opts.Drinks > mclrMaxDrinks {
-		return nil, mclrReport{}, fmt.Errorf("meshcooler: drinks must be in [%d, %d], got %d", mclrMinDrinks, mclrMaxDrinks, opts.Drinks)
+		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: drinks must be in [%d, %d], got %d", mclrMinDrinks, mclrMaxDrinks, opts.Drinks)
 	}
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
 	if color != "" {
 		if _, ok := mclrColorLinear(color); !ok {
-			return nil, mclrReport{}, fmt.Errorf("meshcooler: unsupported color %q", opts.Color)
+			return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: unsupported color %q", opts.Color)
 		}
 	}
 
@@ -525,7 +525,7 @@ func mclrBuild(opts mclrOptions) (*scenemodel.Built, mclrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cooler")
 	if err := root.AddChild(node); err != nil {
-		return nil, mclrReport{}, fmt.Errorf("meshcooler: build scene graph: %w", err)
+		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -593,7 +593,7 @@ func mclrBuild(opts mclrOptions) (*scenemodel.Built, mclrReport, error) {
 
 func mclrWriteGLB(outPath string, opts mclrOptions) (mclrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclrReport{}, errors.New("meshcooler: output path is required")
+		return mclrReport{}, errors.New("gen mesh cooler: output path is required")
 	}
 	built, rep, err := mclrBuild(opts)
 	if err != nil {
@@ -601,13 +601,13 @@ func mclrWriteGLB(outPath string, opts mclrOptions) (mclrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclrReport{}, fmt.Errorf("meshcooler: export glb: %w", err)
+		return mclrReport{}, fmt.Errorf("gen mesh cooler: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclrReport{}, fmt.Errorf("meshcooler: mkdir: %w", err)
+		return mclrReport{}, fmt.Errorf("gen mesh cooler: mkdir: %w", err)
 	}
 	if err := mclrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclrReport{}, fmt.Errorf("meshcooler: write %s: %w", outPath, err)
+		return mclrReport{}, fmt.Errorf("gen mesh cooler: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

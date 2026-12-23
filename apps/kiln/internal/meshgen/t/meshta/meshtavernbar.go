@@ -110,11 +110,11 @@ func mtvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtavernbar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tavernbar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtavernbar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tavernbar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -180,16 +180,16 @@ type mtvbSlots struct {
 
 func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mtvbMinWidth || opts.Width > mtvbMaxWidth {
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: width must be in [%.1f, %.1f]", mtvbMinWidth, mtvbMaxWidth)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: width must be in [%.1f, %.1f]", mtvbMinWidth, mtvbMaxWidth)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mtvbMinDepth || opts.Depth > mtvbMaxDepth {
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: depth must be in [%.2f, %.1f]", mtvbMinDepth, mtvbMaxDepth)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: depth must be in [%.2f, %.1f]", mtvbMinDepth, mtvbMaxDepth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mtvbMinHeight || opts.Height > mtvbMaxHeight {
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: height must be in [%.1f, %.1f]", mtvbMinHeight, mtvbMaxHeight)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: height must be in [%.1f, %.1f]", mtvbMinHeight, mtvbMaxHeight)
 	}
 	if opts.Stools < mtvbMinStools || opts.Stools > mtvbMaxStools {
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: stools must be in [%d, %d]", mtvbMinStools, mtvbMaxStools)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: stools must be in [%d, %d]", mtvbMinStools, mtvbMaxStools)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -203,7 +203,7 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 	case "pirate":
 		mtvbBuildPirate(&s, opts, rng)
 	default:
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: unknown style %q", opts.Style)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: unknown style %q", opts.Style)
 	}
 
 	builders := []*mtvbBuilder{
@@ -226,7 +226,7 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mtvbReport{}, errors.New("meshtavernbar: generated empty geometry")
+		return nil, mtvbReport{}, errors.New("gen mesh tavernbar: generated empty geometry")
 	}
 
 	// Ground cleanly on y = 0.
@@ -288,7 +288,7 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mtvbReport{}, fmt.Errorf("meshtavernbar: attach node: %w", err)
+		return nil, mtvbReport{}, fmt.Errorf("gen mesh tavernbar: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -325,7 +325,7 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 
 func mtvbWriteGLB(outPath string, opts mtvbOptions) (mtvbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtvbReport{}, errors.New("meshtavernbar: output path is required")
+		return mtvbReport{}, errors.New("gen mesh tavernbar: output path is required")
 	}
 
 	built, rep, err := mtvbBuild(opts)
@@ -335,14 +335,14 @@ func mtvbWriteGLB(outPath string, opts mtvbOptions) (mtvbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtvbReport{}, fmt.Errorf("meshtavernbar: export glb: %w", err)
+		return mtvbReport{}, fmt.Errorf("gen mesh tavernbar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtvbReport{}, fmt.Errorf("meshtavernbar: mkdir: %w", err)
+		return mtvbReport{}, fmt.Errorf("gen mesh tavernbar: mkdir: %w", err)
 	}
 	if err := mtvbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtvbReport{}, fmt.Errorf("meshtavernbar: write %s: %w", outPath, err)
+		return mtvbReport{}, fmt.Errorf("gen mesh tavernbar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

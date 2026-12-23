@@ -37,7 +37,7 @@ func TestMeshSpinningWheelAllPresets(t *testing.T) {
 				"gen", "mesh", "spinningwheel",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -161,7 +161,7 @@ func TestMeshSpinningWheelFlagsAndGeometryValidity(t *testing.T) {
 		"-finish", "walnut",
 		"-scale", "1.2",
 		"-seed", "9",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("cottage -basket=false exit %d, stderr=%s", code, stderr.String())
 	}
@@ -212,13 +212,13 @@ func TestMeshSpinningWheelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "spinningwheel"},
-		{"gen", "mesh", "spinningwheel", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-spokes", "7", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-spokes", "17", "-out", outPath},
-		{"gen", "mesh", "spinningwheel", "-finish", "mahogany", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-spokes", "7", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-spokes", "17", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-finish", "mahogany", "-o", outPath},
 	}
 
 	for _, args := range cases {

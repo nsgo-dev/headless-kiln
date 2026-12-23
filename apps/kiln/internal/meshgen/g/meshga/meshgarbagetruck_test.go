@@ -217,7 +217,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSide,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgarbagetruck sideloader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh garbagetruck sideloader exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrbtResult
@@ -250,7 +250,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 		"gen", "mesh", "garbagetruck",
 		"-o", outRear,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgarbagetruck rearloader exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh garbagetruck rearloader exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRear) || !strings.Contains(stdout.String(), "style=rearloader") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

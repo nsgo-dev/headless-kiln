@@ -36,7 +36,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outNYC,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtaxi nyc exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh taxi nyc exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtaxResult
@@ -75,7 +75,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 		"-checkered=false",
 		"-o", outTukTuk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtaxi tuktuk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh taxi tuktuk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTukTuk) ||
 		!strings.Contains(stdout.String(), "preset=tuktuk") ||

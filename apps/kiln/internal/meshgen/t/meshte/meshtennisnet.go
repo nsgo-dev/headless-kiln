@@ -114,11 +114,11 @@ func mtnntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtennisnet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tennisnet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtennisnet needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tennisnet needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1368,7 +1368,7 @@ func mtnntBuild(opts mtnntOptions) (*scenemodel.Built, mtnntReport, error) {
 		opts.Style = mtnntDefaultStyle
 	}
 	if !mtnntValidStyle(opts.Style) {
-		return nil, mtnntReport{}, fmt.Errorf("meshtennisnet: invalid style %q", opts.Style)
+		return nil, mtnntReport{}, fmt.Errorf("gen mesh tennisnet: invalid style %q", opts.Style)
 	}
 	defW, defD, defH := mtnntStyleDefaults(opts.Style)
 	if opts.Width <= 0 {
@@ -1441,7 +1441,7 @@ func mtnntBuild(opts mtnntOptions) (*scenemodel.Built, mtnntReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtnntReport{}, fmt.Errorf("meshtennisnet: build scene graph: %w", err)
+		return nil, mtnntReport{}, fmt.Errorf("gen mesh tennisnet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1509,7 +1509,7 @@ func mtnntBuild(opts mtnntOptions) (*scenemodel.Built, mtnntReport, error) {
 
 func mtnntWriteGLB(outPath string, opts mtnntOptions) (mtnntReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtnntReport{}, errors.New("meshtennisnet: output path is required")
+		return mtnntReport{}, errors.New("gen mesh tennisnet: output path is required")
 	}
 	built, rep, err := mtnntBuild(opts)
 	if err != nil {
@@ -1517,13 +1517,13 @@ func mtnntWriteGLB(outPath string, opts mtnntOptions) (mtnntReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtnntReport{}, fmt.Errorf("meshtennisnet: export glb: %w", err)
+		return mtnntReport{}, fmt.Errorf("gen mesh tennisnet: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtnntReport{}, fmt.Errorf("meshtennisnet: mkdir: %w", err)
+		return mtnntReport{}, fmt.Errorf("gen mesh tennisnet: mkdir: %w", err)
 	}
 	if err := mtnntWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtnntReport{}, fmt.Errorf("meshtennisnet: write %s: %w", outPath, err)
+		return mtnntReport{}, fmt.Errorf("gen mesh tennisnet: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

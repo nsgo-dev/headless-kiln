@@ -243,7 +243,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBrick,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroundhouse brick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh roundhouse brick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrndhResult
@@ -270,7 +270,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outInd,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshroundhouse industrial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh roundhouse industrial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outInd) || !strings.Contains(stdout.String(), "style=industrial") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

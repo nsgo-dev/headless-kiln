@@ -51,11 +51,11 @@ func mcmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshcampfire takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh campfire takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcampfire needs -o <output.glb>")
+			return clikit.Usagef("gen mesh campfire needs -o <output.glb>")
 		}
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < authormeshcatapult.MinMeshCampfireRadius || radius > authormeshcatapult.MaxMeshCampfireRadius {
 			return clikit.Usagef("-radius must be finite and in [%g, %g], got %v", authormeshcatapult.MinMeshCampfireRadius, authormeshcatapult.MaxMeshCampfireRadius, radius)

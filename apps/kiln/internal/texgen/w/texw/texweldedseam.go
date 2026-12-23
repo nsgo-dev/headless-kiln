@@ -98,7 +98,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "hull", "welded steel plate `style` ("+strings.Join(twldsStyles, ", ")+")")
 	fs.IntVar(&size, "size", twldsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twldsMinSize, twldsMaxSize))
 	fs.IntVar(&repeat, "repeat", twldsDefaultRepeat, fmt.Sprintf("plate pattern `repeats` per tile (%d..%d)", twldsMinRepeat, twldsMaxRepeat))
@@ -109,11 +109,11 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texweldedseam takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex weldedseam takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texweldedseam requires -out <dir>")
+			return clikit.Usagef("gen tex weldedseam requires -o <dir>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

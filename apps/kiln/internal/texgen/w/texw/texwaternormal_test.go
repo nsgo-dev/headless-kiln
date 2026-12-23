@@ -17,7 +17,7 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "waternormal",
-		"-out", outPath,
+		"-o", outPath,
 		"-size", "64",
 		"-preset", "ocean",
 		"-waves", "10",
@@ -28,7 +28,7 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 		"-seed", "7",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwaternormal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex waternormal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twnmResult
@@ -59,11 +59,11 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "waternormal",
-		"-out", rainPath,
+		"-o", rainPath,
 		"-size", "64",
 		"-preset", "rain",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwaternormal plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex waternormal plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), rainPath) || !strings.Contains(stdout.String(), "preset=rain") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())
@@ -76,14 +76,14 @@ func TestTexWaterNormalCLIErrors(t *testing.T) {
 
 	usageCases := [][]string{
 		{"gen", "tex", "waternormal"},
-		{"gen", "tex", "waternormal", "-out", outPath, "extra"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-size", "16"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-size", "4096"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-preset", "lava"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-waves", "1"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-waves", "64"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-strength", "0"},
-		{"gen", "tex", "waternormal", "-out", outPath, "-strength", "-0.5"},
+		{"gen", "tex", "waternormal", "-o", outPath, "extra"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-size", "16"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-size", "4096"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-preset", "lava"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-waves", "1"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-waves", "64"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-strength", "0"},
+		{"gen", "tex", "waternormal", "-o", outPath, "-strength", "-0.5"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -96,7 +96,7 @@ func TestTexWaterNormalCLIErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "waternormal",
-		"-out", filepath.Join(dir, "out.bmp"),
+		"-o", filepath.Join(dir, "out.bmp"),
 		"-size", "64",
 		"-json",
 	}, nil, &stdout, &stderr)

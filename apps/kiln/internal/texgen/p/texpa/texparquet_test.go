@@ -37,7 +37,7 @@ func TestTexParquetCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texparquet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex parquet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tpqtResult
@@ -72,7 +72,7 @@ func TestTexParquetCLIOperations(t *testing.T) {
 		"-gloss", "0.25",
 		"-o", outTextPNG,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texparquet text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex parquet text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outTextPNG) || !strings.Contains(outText, "pattern=herringbone") ||

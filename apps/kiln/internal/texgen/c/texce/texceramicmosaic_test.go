@@ -19,7 +19,7 @@ func TestTexCeramicMosaicCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "ceramicmosaic",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "zellige",
 		"-size", "96",
 		"-repeat", "3",
@@ -27,7 +27,7 @@ func TestTexCeramicMosaicCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texceramicmosaic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex ceramicmosaic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrmcResult
@@ -90,12 +90,12 @@ func TestTexCeramicMosaicCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "ceramicmosaic",
-		"-out", romanDir,
+		"-o", romanDir,
 		"-style", "roman",
 		"-size", "64",
 		"-repeat", "2",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texceramicmosaic text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ceramicmosaic text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), romanDir) || !strings.Contains(stdout.String(), "style=roman") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -158,7 +158,7 @@ func TestTexCeramicMosaicDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "ceramicmosaic",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "pool",
 			"-size", "64",
 			"-repeat", "3",
@@ -276,16 +276,16 @@ func TestTexCeramicMosaicCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "ceramicmosaic"},
-		{"gen", "tex", "ceramicmosaic", "extra-arg", "-out", outDir},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-tint", "not-hex"},
-		{"gen", "tex", "ceramicmosaic", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "ceramicmosaic", "extra-arg", "-o", outDir},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "ceramicmosaic", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

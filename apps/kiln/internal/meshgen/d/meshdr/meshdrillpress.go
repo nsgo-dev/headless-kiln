@@ -76,7 +76,7 @@ func mdlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdlpDefaultPreset, "drill press `preset`: floor, bench, radial, mill, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", mdlpDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&vise, "vise", mdlpDefaultVise, "include drill press vise and metal workpiece block on the worktable")
@@ -87,11 +87,11 @@ func mdlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdrillpress takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh drillpress takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdrillpress needs -out <output.glb>")
+			return clikit.Usagef("gen mesh drillpress needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -293,7 +293,7 @@ func mdlpBuild(opts mdlpOptions) (*scenemodel.Built, mdlpReport, error) {
 	case "scifi":
 		mdlpBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mdlpReport{}, fmt.Errorf("meshdrillpress: unsupported preset %q", preset)
+		return nil, mdlpReport{}, fmt.Errorf("gen mesh drillpress: unsupported preset %q", preset)
 	}
 
 	// Ground cleanly on y = 0 and apply uniform scale.
@@ -437,7 +437,7 @@ func mdlpBuild(opts mdlpOptions) (*scenemodel.Built, mdlpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("drill_press")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdlpReport{}, fmt.Errorf("meshdrillpress: build scene graph: %w", err)
+		return nil, mdlpReport{}, fmt.Errorf("gen mesh drillpress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -505,7 +505,7 @@ func mdlpBuild(opts mdlpOptions) (*scenemodel.Built, mdlpReport, error) {
 
 func mdlpWriteGLB(outPath string, opts mdlpOptions) (mdlpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdlpReport{}, errors.New("meshdrillpress: output path is required")
+		return mdlpReport{}, errors.New("gen mesh drillpress: output path is required")
 	}
 
 	built, rep, err := mdlpBuild(opts)
@@ -515,14 +515,14 @@ func mdlpWriteGLB(outPath string, opts mdlpOptions) (mdlpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdlpReport{}, fmt.Errorf("meshdrillpress: export glb: %w", err)
+		return mdlpReport{}, fmt.Errorf("gen mesh drillpress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdlpReport{}, fmt.Errorf("meshdrillpress: mkdir: %w", err)
+		return mdlpReport{}, fmt.Errorf("gen mesh drillpress: mkdir: %w", err)
 	}
 	if err := mdlpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdlpReport{}, fmt.Errorf("meshdrillpress: write %s: %w", outPath, err)
+		return mdlpReport{}, fmt.Errorf("gen mesh drillpress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

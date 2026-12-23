@@ -235,29 +235,29 @@ func mobsNormalizeOptions(opts MeshObservatoryOptions) (mobsNormalizedOpts, erro
 	switch preset {
 	case "modern", "victorian", "radio", "arcane", "scifi":
 	default:
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: unsupported preset %q (want modern, victorian, radio, arcane, or scifi)", opts.Preset)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: unsupported preset %q (want modern, victorian, radio, arcane, or scifi)", opts.Preset)
 	}
 
 	if !mobsIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: radius must be finite and > 0, got %v", opts.Radius)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mobsIsFinite(opts.BaseHeight) || opts.BaseHeight <= 0 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: base-height must be finite and > 0, got %v", opts.BaseHeight)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: base-height must be finite and > 0, got %v", opts.BaseHeight)
 	}
 	if !mobsIsFinite(opts.DomeRadius) || opts.DomeRadius <= 0 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: dome-radius must be finite and > 0, got %v", opts.DomeRadius)
 	}
 	if !mobsIsFinite(opts.SlitOpen) || opts.SlitOpen < 0 || opts.SlitOpen > 1 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: slit-open must be in [0, 1], got %v", opts.SlitOpen)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: slit-open must be in [0, 1], got %v", opts.SlitOpen)
 	}
 	if !mobsIsFinite(opts.TelescopePitch) || opts.TelescopePitch < 0 || opts.TelescopePitch > 85 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: telescope-pitch must be in [0, 85], got %v", opts.TelescopePitch)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: telescope-pitch must be in [0, 85], got %v", opts.TelescopePitch)
 	}
 	if !mobsIsFinite(opts.DomeYaw) || opts.DomeYaw < -360 || opts.DomeYaw > 360 {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: dome-yaw must be in [-360, 360], got %v", opts.DomeYaw)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: dome-yaw must be in [-360, 360], got %v", opts.DomeYaw)
 	}
 	if opts.Segments < mobsMinSegments || opts.Segments > mobsMaxSegments {
-		return mobsNormalizedOpts{}, fmt.Errorf("meshobservatory: segments must be in [%d, %d], got %d", mobsMinSegments, mobsMaxSegments, opts.Segments)
+		return mobsNormalizedOpts{}, fmt.Errorf("gen mesh observatory: segments must be in [%d, %d], got %d", mobsMinSegments, mobsMaxSegments, opts.Segments)
 	}
 
 	pal := mobsPresetPalette(preset)
@@ -269,7 +269,7 @@ func mobsNormalizeOptions(opts MeshObservatoryOptions) (mobsNormalizedOpts, erro
 		}
 		c, err := mobsParseHexRGBLinear(raw)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshobservatory: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh observatory: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -438,7 +438,7 @@ func BuildMeshObservatory(opts MeshObservatoryOptions) (*scenemodel.Built, MeshO
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("observatory")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshObservatoryReport{}, fmt.Errorf("meshobservatory: build scene graph: %w", err)
+		return nil, MeshObservatoryReport{}, fmt.Errorf("gen mesh observatory: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -510,7 +510,7 @@ func BuildMeshObservatory(opts MeshObservatoryOptions) (*scenemodel.Built, MeshO
 // WriteMeshObservatoryGLB generates a procedural observatory landmark and writes it atomically to outPath.
 func WriteMeshObservatoryGLB(outPath string, opts MeshObservatoryOptions) (MeshObservatoryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshObservatoryReport{}, errors.New("meshobservatory: output path is required")
+		return MeshObservatoryReport{}, errors.New("gen mesh observatory: output path is required")
 	}
 
 	built, rep, err := BuildMeshObservatory(opts)
@@ -520,14 +520,14 @@ func WriteMeshObservatoryGLB(outPath string, opts MeshObservatoryOptions) (MeshO
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshObservatoryReport{}, fmt.Errorf("meshobservatory: export glb: %w", err)
+		return MeshObservatoryReport{}, fmt.Errorf("gen mesh observatory: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshObservatoryReport{}, fmt.Errorf("meshobservatory: mkdir: %w", err)
+		return MeshObservatoryReport{}, fmt.Errorf("gen mesh observatory: mkdir: %w", err)
 	}
 	if err := mobsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshObservatoryReport{}, fmt.Errorf("meshobservatory: write %s: %w", outPath, err)
+		return MeshObservatoryReport{}, fmt.Errorf("gen mesh observatory: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

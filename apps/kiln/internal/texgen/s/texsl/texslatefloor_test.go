@@ -123,7 +123,7 @@ func TestTexSlateFloorCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "slatefloor",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -320,7 +320,7 @@ func TestTexSlateFloorDirectoryOutputAndTextMode(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "slatefloor",
-		"-out", outDir + string(os.PathSeparator),
+		"-o", outDir + string(os.PathSeparator),
 		"-style", "honed",
 		"-size", "32",
 		"-repeat", "2",
@@ -348,12 +348,12 @@ func TestTexSlateFloorInvalidFlagsAndHelp(t *testing.T) {
 		want int
 	}{
 		{"missing out", []string{"gen", "tex", "slatefloor"}, ExitUsage},
-		{"bad style", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-style", "marble"}, ExitUsage},
-		{"bad tint", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-tint", "magenta"}, ExitUsage},
-		{"size too small", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-size", "8"}, ExitUsage},
-		{"repeat too large", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-repeat", "32"}, ExitUsage},
-		{"wear out of range", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-wear", "1.5"}, ExitUsage},
-		{"positional arg", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "extra"}, ExitUsage},
+		{"bad style", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "-style", "marble"}, ExitUsage},
+		{"bad tint", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "-tint", "magenta"}, ExitUsage},
+		{"size too small", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "-size", "8"}, ExitUsage},
+		{"repeat too large", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "-repeat", "32"}, ExitUsage},
+		{"wear out of range", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "-wear", "1.5"}, ExitUsage},
+		{"positional arg", []string{"gen", "tex", "slatefloor", "-o", "/tmp/x", "extra"}, ExitUsage},
 		{"help flag", []string{"gen", "tex", "slatefloor", "-h"}, ExitOK},
 	}
 

@@ -78,7 +78,7 @@ func mwclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwclDefaultPreset, "water cooler `preset`: office, fountain, bottlefiller, modern, vintage, or rack")
 	fs.Float64Var(&scale, "scale", mwclDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&cups, "cups", mwclDefaultCups, "include side paper-cup dispenser tube and wastebasket")
@@ -89,11 +89,11 @@ func mwclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwatercooler takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh watercooler takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwatercooler needs -out <output.glb>")
+			return clikit.Usagef("gen mesh watercooler needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -306,20 +306,20 @@ func mwclCabinetMaterial(colorName string, preset string) scenemodel.Material {
 
 func mwclBuildScene(opts mwclOptions) (*scenemodel.Built, mwclReport, error) {
 	if !mwclValidPreset(opts.Preset) {
-		return nil, mwclReport{}, fmt.Errorf("meshwatercooler: unsupported preset %q", opts.Preset)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mwclReport{}, fmt.Errorf("meshwatercooler: invalid scale %v", opts.Scale)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: invalid scale %v", opts.Scale)
 	}
 	if math.IsNaN(opts.Level) || math.IsInf(opts.Level, 0) || opts.Level < mwclMinLevel || opts.Level > mwclMaxLevel {
-		return nil, mwclReport{}, fmt.Errorf("meshwatercooler: invalid level %v", opts.Level)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: invalid level %v", opts.Level)
 	}
 
 	resolvedColor := opts.Color
 	if resolvedColor == "" {
 		resolvedColor = mwclDefaultColorForPreset(opts.Preset)
 	} else if !mwclValidColor(resolvedColor) {
-		return nil, mwclReport{}, fmt.Errorf("meshwatercooler: unsupported color %q", resolvedColor)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: unsupported color %q", resolvedColor)
 	}
 
 	b := &mwclBuilder{
@@ -355,7 +355,7 @@ func mwclBuildScene(opts mwclOptions) (*scenemodel.Built, mwclReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mwclReport{}, errors.New("meshwatercooler: builder produced empty geometry")
+		return nil, mwclReport{}, errors.New("gen mesh watercooler: builder produced empty geometry")
 	}
 	s := float32(opts.Scale)
 	shiftY := float32(minY)
@@ -500,7 +500,7 @@ func mwclBuildScene(opts mwclOptions) (*scenemodel.Built, mwclReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("watercooler")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwclReport{}, fmt.Errorf("meshwatercooler: build scene graph: %w", err)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -564,7 +564,7 @@ func mwclBuildScene(opts mwclOptions) (*scenemodel.Built, mwclReport, error) {
 
 func mwclWriteGLB(outPath string, opts mwclOptions) (mwclReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwclReport{}, errors.New("meshwatercooler: output path is required")
+		return mwclReport{}, errors.New("gen mesh watercooler: output path is required")
 	}
 
 	built, rep, err := mwclBuildScene(opts)
@@ -574,14 +574,14 @@ func mwclWriteGLB(outPath string, opts mwclOptions) (mwclReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwclReport{}, fmt.Errorf("meshwatercooler: export glb: %w", err)
+		return mwclReport{}, fmt.Errorf("gen mesh watercooler: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwclReport{}, fmt.Errorf("meshwatercooler: mkdir: %w", err)
+		return mwclReport{}, fmt.Errorf("gen mesh watercooler: mkdir: %w", err)
 	}
 	if err := mwclWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwclReport{}, fmt.Errorf("meshwatercooler: write %s: %w", outPath, err)
+		return mwclReport{}, fmt.Errorf("gen mesh watercooler: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

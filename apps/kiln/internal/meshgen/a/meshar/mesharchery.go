@@ -83,7 +83,7 @@ func marcArcheryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", marcDefaultPreset, "archery `preset`: medieval, olympic, range, kyudo, quiver, or strawbale")
 	fs.Float64Var(&scale, "scale", marcDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&arrows, "arrows", marcDefaultArrows, "number of embedded `arrows` in target (0..12)")
@@ -95,11 +95,11 @@ func marcArcheryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharchery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh archery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharchery needs -out <output.glb>")
+			return clikit.Usagef("gen mesh archery needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -344,23 +344,23 @@ func marcBuildArchery(opts marcOptions) (*scenemodel.Built, marcReport, error) {
 		preset = marcDefaultPreset
 	}
 	if !marcValidPreset(preset) {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: invalid preset %q", preset)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: invalid preset %q", preset)
 	}
 	if !marcIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Arrows < marcMinArrows || opts.Arrows > marcMaxArrows {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: arrows must be in [%d, %d], got %d", marcMinArrows, marcMaxArrows, opts.Arrows)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: arrows must be in [%d, %d], got %d", marcMinArrows, marcMaxArrows, opts.Arrows)
 	}
 	if opts.Bows < marcMinBows || opts.Bows > marcMaxBows {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: bows must be in [%d, %d], got %d", marcMinBows, marcMaxBows, opts.Bows)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: bows must be in [%d, %d], got %d", marcMinBows, marcMaxBows, opts.Bows)
 	}
 	theme := strings.ToLower(strings.TrimSpace(opts.Theme))
 	if theme == "" {
 		theme = marcDefaultThemeForPreset(preset)
 	}
 	if !marcValidTheme(theme) {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: invalid theme %q", theme)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: invalid theme %q", theme)
 	}
 
 	b := marcNewBuilder(opts.Seed)
@@ -400,13 +400,13 @@ func marcBuildArchery(opts marcOptions) (*scenemodel.Built, marcReport, error) {
 		matNames = append(matNames, mats[slot].Name)
 	}
 	if len(parts) == 0 {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: preset %q produced no geometry", preset)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: preset %q produced no geometry", preset)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("archery")
 	if err := root.AddChild(node); err != nil {
-		return nil, marcReport{}, fmt.Errorf("mesharchery: build scene graph: %w", err)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -471,7 +471,7 @@ func marcBuildArchery(opts marcOptions) (*scenemodel.Built, marcReport, error) {
 
 func marcWriteGLB(outPath string, opts marcOptions) (marcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marcReport{}, errors.New("mesharchery: output path is required")
+		return marcReport{}, errors.New("gen mesh archery: output path is required")
 	}
 	built, rep, err := marcBuildArchery(opts)
 	if err != nil {
@@ -479,13 +479,13 @@ func marcWriteGLB(outPath string, opts marcOptions) (marcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marcReport{}, fmt.Errorf("mesharchery: export glb: %w", err)
+		return marcReport{}, fmt.Errorf("gen mesh archery: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marcReport{}, fmt.Errorf("mesharchery: mkdir: %w", err)
+		return marcReport{}, fmt.Errorf("gen mesh archery: mkdir: %w", err)
 	}
 	if err := marcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marcReport{}, fmt.Errorf("mesharchery: write %s: %w", outPath, err)
+		return marcReport{}, fmt.Errorf("gen mesh archery: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -19,7 +19,7 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "cinderblock",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "raw",
 		"-size", "64",
 		"-repeat", "4",
@@ -27,7 +27,7 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcinderblock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex cinderblock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcndbResult
@@ -88,14 +88,14 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "cinderblock",
-		"-out", paintedDir,
+		"-o", paintedDir,
 		"-style", "painted",
 		"-size", "64",
 		"-repeat", "3",
 		"-tint", "#DCE6DC",
 		"-wear", "0.3",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcinderblock text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex cinderblock text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), paintedDir) ||
 		!strings.Contains(stdout.String(), "style=painted") ||
@@ -163,7 +163,7 @@ func TestTexCinderBlockDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "cinderblock",
-			"-out", tc.out,
+			"-o", tc.out,
 			"-style", "weathered",
 			"-size", "64",
 			"-repeat", "4",
@@ -300,16 +300,16 @@ func TestTexCinderBlockCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "cinderblock"},
-		{"gen", "tex", "cinderblock", "extra-arg", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-size", "8", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-tint", "not-hex", "-out", outDir},
-		{"gen", "tex", "cinderblock", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "cinderblock", "extra-arg", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-size", "8", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "cinderblock", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

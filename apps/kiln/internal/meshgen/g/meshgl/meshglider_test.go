@@ -34,7 +34,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSailplane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshglider sailplane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh glider sailplane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgldResult
@@ -73,7 +73,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 		"-glow-color", "#00f0ff",
 		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshglider scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh glider scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScifi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "winglets=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -84,11 +84,11 @@ func mplgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplasmagun takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh plasmagun takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplasmagun needs -o <output.glb>")
+			return clikit.Usagef("gen mesh plasmagun needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1334,7 +1334,7 @@ func mplgBuild(opts mplgOptions) (*scenemodel.Built, mplgReport, error) {
 	case "cannon":
 		mplgBuildCannon(ms, rng, optic)
 	default:
-		return nil, mplgReport{}, fmt.Errorf("meshplasmagun: unknown style %q", opts.Style)
+		return nil, mplgReport{}, fmt.Errorf("gen mesh plasmagun: unknown style %q", opts.Style)
 	}
 
 	bMin, bMax := mplgNormalizeAndScale(ms, opts.Scale)
@@ -1440,7 +1440,7 @@ func mplgBuild(opts mplgOptions) (*scenemodel.Built, mplgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("plasmagun")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplgReport{}, fmt.Errorf("meshplasmagun: build scene graph: %w", err)
+		return nil, mplgReport{}, fmt.Errorf("gen mesh plasmagun: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1474,7 +1474,7 @@ func mplgBuild(opts mplgOptions) (*scenemodel.Built, mplgReport, error) {
 
 func mplgWriteGLB(outPath string, opts mplgOptions) (mplgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplgReport{}, errors.New("meshplasmagun: output path is required")
+		return mplgReport{}, errors.New("gen mesh plasmagun: output path is required")
 	}
 
 	built, rep, err := mplgBuild(opts)
@@ -1484,14 +1484,14 @@ func mplgWriteGLB(outPath string, opts mplgOptions) (mplgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplgReport{}, fmt.Errorf("meshplasmagun: export glb: %w", err)
+		return mplgReport{}, fmt.Errorf("gen mesh plasmagun: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplgReport{}, fmt.Errorf("meshplasmagun: mkdir: %w", err)
+		return mplgReport{}, fmt.Errorf("gen mesh plasmagun: mkdir: %w", err)
 	}
 	if err := mplgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplgReport{}, fmt.Errorf("meshplasmagun: write %s: %w", outPath, err)
+		return mplgReport{}, fmt.Errorf("gen mesh plasmagun: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

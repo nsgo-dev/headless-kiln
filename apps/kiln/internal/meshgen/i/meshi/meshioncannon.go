@@ -111,11 +111,11 @@ func micnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshioncannon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ioncannon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshioncannon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ioncannon needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -253,7 +253,7 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 	switch style {
 	case "planetary", "orbital", "siege":
 	default:
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: unsupported style %q", opts.style)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: unsupported style %q", opts.style)
 	}
 
 	defs := micnDefaultsForStyle(style)
@@ -263,7 +263,7 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 		width = defs.width
 	}
 	if !micnIsFinite(width) || width <= 0 {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: width must be finite and > 0, got %v", opts.width)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: width must be finite and > 0, got %v", opts.width)
 	}
 
 	depth := opts.depth
@@ -271,7 +271,7 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 		depth = defs.depth
 	}
 	if !micnIsFinite(depth) || depth <= 0 {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: depth must be finite and > 0, got %v", opts.depth)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: depth must be finite and > 0, got %v", opts.depth)
 	}
 
 	height := opts.height
@@ -279,7 +279,7 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 		height = defs.height
 	}
 	if !micnIsFinite(height) || height <= 0 {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: height must be finite and > 0, got %v", opts.height)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: height must be finite and > 0, got %v", opts.height)
 	}
 
 	elevation := defs.elevation
@@ -287,11 +287,11 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 		elevation = opts.elevation
 	}
 	if !micnIsFinite(elevation) || elevation < micnMinElevation || elevation > micnMaxElevation {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: elevation must be in [0, 85], got %v", elevation)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: elevation must be in [0, 85], got %v", elevation)
 	}
 
 	if !micnIsFinite(opts.azimuth) || opts.azimuth < micnMinAzimuth || opts.azimuth > micnMaxAzimuth {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: azimuth must be in [-360, 360], got %v", opts.azimuth)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: azimuth must be in [-360, 360], got %v", opts.azimuth)
 	}
 
 	coils := opts.coils
@@ -299,7 +299,7 @@ func micnNormalizeOptions(opts micnOptions) (micnNormalizedOpts, error) {
 		coils = micnDefaultCoils
 	}
 	if coils < micnMinCoils || coils > micnMaxCoils {
-		return micnNormalizedOpts{}, fmt.Errorf("meshioncannon: coils must be in [%d, %d], got %d", micnMinCoils, micnMaxCoils, coils)
+		return micnNormalizedOpts{}, fmt.Errorf("gen mesh ioncannon: coils must be in [%d, %d], got %d", micnMinCoils, micnMaxCoils, coils)
 	}
 
 	return micnNormalizedOpts{
@@ -431,7 +431,7 @@ func micnBuildModel(opts micnOptions) (*scenemodel.Built, micnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ion_cannon")
 	if err := root.AddChild(node); err != nil {
-		return nil, micnReport{}, fmt.Errorf("meshioncannon: build scene graph: %w", err)
+		return nil, micnReport{}, fmt.Errorf("gen mesh ioncannon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -501,7 +501,7 @@ func micnBuildModel(opts micnOptions) (*scenemodel.Built, micnReport, error) {
 
 func micnWriteGLB(outPath string, opts micnOptions) (micnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return micnReport{}, errors.New("meshioncannon: output path is required")
+		return micnReport{}, errors.New("gen mesh ioncannon: output path is required")
 	}
 
 	built, rep, err := micnBuildModel(opts)
@@ -511,14 +511,14 @@ func micnWriteGLB(outPath string, opts micnOptions) (micnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return micnReport{}, fmt.Errorf("meshioncannon: export glb: %w", err)
+		return micnReport{}, fmt.Errorf("gen mesh ioncannon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return micnReport{}, fmt.Errorf("meshioncannon: mkdir: %w", err)
+		return micnReport{}, fmt.Errorf("gen mesh ioncannon: mkdir: %w", err)
 	}
 	if err := micnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return micnReport{}, fmt.Errorf("meshioncannon: write %s: %w", outPath, err)
+		return micnReport{}, fmt.Errorf("gen mesh ioncannon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

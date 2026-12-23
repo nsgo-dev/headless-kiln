@@ -95,7 +95,7 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tcnfmDefaultStyle, "formwork concrete `style` ("+strings.Join(tcnfmStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcnfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnfmMinSize, tcnfmMaxSize))
 	fs.IntVar(&repeat, "repeat", tcnfmDefaultRepeat, fmt.Sprintf("formwork pattern `repeat` count per tile (%d..%d)", tcnfmMinRepeat, tcnfmMaxRepeat))
@@ -106,11 +106,11 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texconcreteform takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex concreteform takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texconcreteform requires -out <directory>")
+			return clikit.Usagef("gen tex concreteform requires -o <directory>")
 		}
 
 		style, err := tcnfmParseStyle(styleStr)

@@ -59,7 +59,7 @@ func ParseMeshExcavatorPreset(s string) (string, error) {
 			return valid, nil
 		}
 	}
-	return "", fmt.Errorf("meshexcavator: unknown preset %q (want one of: %s)", s, strings.Join(mexcValidPresets, ", "))
+	return "", fmt.Errorf("gen mesh excavator: unknown preset %q (want one of: %s)", s, strings.Join(mexcValidPresets, ", "))
 }
 
 type mexcPresetDefaults struct {
@@ -156,11 +156,11 @@ func ParseMeshExcavatorColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshexcavator: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh excavator: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshexcavator: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh excavator: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -291,35 +291,35 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 
 	length := opts.Length
 	if !mexcIsFinite(length) || length < 0 {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: length must be finite and >= 0, got %v", length)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: length must be finite and >= 0, got %v", length)
 	}
 	if length == 0 {
 		length = def.length
 	}
 	if length < mexcMinDim || length > mexcMaxDim {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: length must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, length)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: length must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, length)
 	}
 
 	width := opts.Width
 	if !mexcIsFinite(width) || width < 0 {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: width must be finite and >= 0, got %v", width)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: width must be finite and >= 0, got %v", width)
 	}
 	if width == 0 {
 		width = def.width
 	}
 	if width < mexcMinDim || width > mexcMaxDim {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: width must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, width)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: width must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, width)
 	}
 
 	height := opts.Height
 	if !mexcIsFinite(height) || height < 0 {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: height must be finite and >= 0, got %v", height)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: height must be finite and >= 0, got %v", height)
 	}
 	if height == 0 {
 		height = def.height
 	}
 	if height < mexcMinDim || height > mexcMaxDim {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: height must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, height)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: height must be in [%.1f, %.1f], got %v", mexcMinDim, mexcMaxDim, height)
 	}
 
 	boomAngle := opts.BoomAngle
@@ -327,7 +327,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 		boomAngle = def.boomAngle
 	}
 	if !mexcIsFinite(boomAngle) || boomAngle < mexcMinBoomAngle || boomAngle > mexcMaxBoomAngle {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: boom-angle must be in [%.0f, %.0f], got %v", mexcMinBoomAngle, mexcMaxBoomAngle, boomAngle)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: boom-angle must be in [%.0f, %.0f], got %v", mexcMinBoomAngle, mexcMaxBoomAngle, boomAngle)
 	}
 
 	stickAngle := opts.StickAngle
@@ -335,7 +335,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 		stickAngle = def.stickAngle
 	}
 	if !mexcIsFinite(stickAngle) || stickAngle < mexcMinStickAngle || stickAngle > mexcMaxStickAngle {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: stick-angle must be in [%.0f, %.0f], got %v", mexcMinStickAngle, mexcMaxStickAngle, stickAngle)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: stick-angle must be in [%.0f, %.0f], got %v", mexcMinStickAngle, mexcMaxStickAngle, stickAngle)
 	}
 
 	bucketAngle := opts.BucketAngle
@@ -343,12 +343,12 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 		bucketAngle = def.bucketAngle
 	}
 	if !mexcIsFinite(bucketAngle) || bucketAngle < mexcMinBucketAngle || bucketAngle > mexcMaxBucketAngle {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: bucket-angle must be in [%.0f, %.0f], got %v", mexcMinBucketAngle, mexcMaxBucketAngle, bucketAngle)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: bucket-angle must be in [%.0f, %.0f], got %v", mexcMinBucketAngle, mexcMaxBucketAngle, bucketAngle)
 	}
 
 	cabYaw := opts.CabYaw
 	if !mexcIsFinite(cabYaw) || cabYaw < mexcMinCabYaw || cabYaw > mexcMaxCabYaw {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: cab-yaw must be in [%.0f, %.0f], got %v", mexcMinCabYaw, mexcMaxCabYaw, cabYaw)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: cab-yaw must be in [%.0f, %.0f], got %v", mexcMinCabYaw, mexcMaxCabYaw, cabYaw)
 	}
 
 	segments := opts.Segments
@@ -356,7 +356,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 		segments = DefaultMeshExcavatorSegments
 	}
 	if segments < mexcMinSegments || segments > mexcMaxSegments {
-		return mexcConfig{}, fmt.Errorf("meshexcavator: segments must be in [%d, %d], got %d", mexcMinSegments, mexcMaxSegments, segments)
+		return mexcConfig{}, fmt.Errorf("gen mesh excavator: segments must be in [%d, %d], got %d", mexcMinSegments, mexcMaxSegments, segments)
 	}
 
 	paintHex := strings.TrimSpace(opts.PaintColor)
@@ -467,7 +467,7 @@ func BuildMeshExcavator(opts MeshExcavatorOptions) (*scenemodel.Built, MeshExcav
 	allBufs := []*mexcSubmesh{mats.paint, mats.track, mats.steel, mats.glass, mats.light}
 	minY := mexcCombinedMinY(allBufs)
 	if math.IsInf(minY, 0) || math.IsNaN(minY) {
-		return nil, MeshExcavatorReport{}, errors.New("meshexcavator: generated empty geometry")
+		return nil, MeshExcavatorReport{}, errors.New("gen mesh excavator: generated empty geometry")
 	}
 	if minY != 0 {
 		for _, b := range allBufs {
@@ -591,7 +591,7 @@ func BuildMeshExcavator(opts MeshExcavatorOptions) (*scenemodel.Built, MeshExcav
 		}
 	}
 	if totalVerts == 0 {
-		return nil, MeshExcavatorReport{}, errors.New("meshexcavator: generated empty mesh")
+		return nil, MeshExcavatorReport{}, errors.New("gen mesh excavator: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
@@ -599,7 +599,7 @@ func BuildMeshExcavator(opts MeshExcavatorOptions) (*scenemodel.Built, MeshExcav
 	node := scene3d.NewNode(nodeName)
 	node.SetLocalBounds(localBounds)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshExcavatorReport{}, fmt.Errorf("meshexcavator: build scene graph: %w", err)
+		return nil, MeshExcavatorReport{}, fmt.Errorf("gen mesh excavator: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -643,7 +643,7 @@ func BuildMeshExcavator(opts MeshExcavatorOptions) (*scenemodel.Built, MeshExcav
 // WriteMeshExcavatorGLB generates a procedural excavator and writes a deterministic GLB atomically to outPath.
 func WriteMeshExcavatorGLB(outPath string, opts MeshExcavatorOptions) (MeshExcavatorReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshExcavatorReport{}, errors.New("meshexcavator: output path is required")
+		return MeshExcavatorReport{}, errors.New("gen mesh excavator: output path is required")
 	}
 	built, rep, err := BuildMeshExcavator(opts)
 	if err != nil {
@@ -651,13 +651,13 @@ func WriteMeshExcavatorGLB(outPath string, opts MeshExcavatorOptions) (MeshExcav
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshExcavatorReport{}, fmt.Errorf("meshexcavator: export glb: %w", err)
+		return MeshExcavatorReport{}, fmt.Errorf("gen mesh excavator: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshExcavatorReport{}, fmt.Errorf("meshexcavator: mkdir: %w", err)
+		return MeshExcavatorReport{}, fmt.Errorf("gen mesh excavator: mkdir: %w", err)
 	}
 	if err := mexcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshExcavatorReport{}, fmt.Errorf("meshexcavator: write %s: %w", outPath, err)
+		return MeshExcavatorReport{}, fmt.Errorf("gen mesh excavator: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

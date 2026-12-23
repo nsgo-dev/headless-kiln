@@ -93,11 +93,11 @@ func msmghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshseismograph takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh seismograph takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshseismograph needs -o <output.glb>")
+			return clikit.Usagef("gen mesh seismograph needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -961,7 +961,7 @@ func msmghBuild(opts msmghOptions) (*scenemodel.Built, msmghReport, error) {
 		style = msmghDefaultStyle
 	}
 	if opts.Tremor < msmghMinTremor || opts.Tremor > msmghMaxTremor || !msmghIsFinite(opts.Tremor) {
-		return nil, msmghReport{}, fmt.Errorf("meshseismograph: tremor out of range: %v", opts.Tremor)
+		return nil, msmghReport{}, fmt.Errorf("gen mesh seismograph: tremor out of range: %v", opts.Tremor)
 	}
 
 	b := &msmghBuilder{}
@@ -975,7 +975,7 @@ func msmghBuild(opts msmghOptions) (*scenemodel.Built, msmghReport, error) {
 	case "field":
 		msmghBuildField(b, opts, rng)
 	default:
-		return nil, msmghReport{}, fmt.Errorf("meshseismograph: unknown style %q", style)
+		return nil, msmghReport{}, fmt.Errorf("gen mesh seismograph: unknown style %q", style)
 	}
 
 	bMin, bMax := b.bounds()
@@ -1029,7 +1029,7 @@ func msmghBuild(opts msmghOptions) (*scenemodel.Built, msmghReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("seismograph_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, msmghReport{}, fmt.Errorf("meshseismograph: build scene graph: %w", err)
+		return nil, msmghReport{}, fmt.Errorf("gen mesh seismograph: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1129,7 +1129,7 @@ func (b *msmghBuilder) recenterAndScale(cx, minY, cz, sx, sy, sz float64) {
 
 func msmghWriteGLB(outPath string, opts msmghOptions) (msmghReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msmghReport{}, errors.New("meshseismograph: output path is required")
+		return msmghReport{}, errors.New("gen mesh seismograph: output path is required")
 	}
 	built, rep, err := msmghBuild(opts)
 	if err != nil {
@@ -1137,13 +1137,13 @@ func msmghWriteGLB(outPath string, opts msmghOptions) (msmghReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msmghReport{}, fmt.Errorf("meshseismograph: export glb: %w", err)
+		return msmghReport{}, fmt.Errorf("gen mesh seismograph: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msmghReport{}, fmt.Errorf("meshseismograph: mkdir: %w", err)
+		return msmghReport{}, fmt.Errorf("gen mesh seismograph: mkdir: %w", err)
 	}
 	if err := msmghWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msmghReport{}, fmt.Errorf("meshseismograph: write %s: %w", outPath, err)
+		return msmghReport{}, fmt.Errorf("gen mesh seismograph: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

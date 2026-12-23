@@ -30,7 +30,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdoghouse classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh doghouse classic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdghResult
@@ -66,7 +66,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 		"-bowl=false",
 		"-o", outCoop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdoghouse coop exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh doghouse coop exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCoop) ||
 		!strings.Contains(stdout.String(), "style=coop") ||
@@ -85,7 +85,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshdoghouse %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh doghouse %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mdghResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

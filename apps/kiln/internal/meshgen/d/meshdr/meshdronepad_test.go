@@ -36,7 +36,7 @@ func TestMeshDronePadStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdronepad %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dronepad %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdrpResult
@@ -143,7 +143,7 @@ func TestMeshDronePadFlagsDeterminismAndOptions(t *testing.T) {
 			"-seed", "77",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshdronepad deterministic run exit %d: stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh dronepad deterministic run exit %d: stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=charging") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())

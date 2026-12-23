@@ -76,7 +76,7 @@ func ParseTexSatinPreset(raw string) (TexSatinPreset, error) {
 	case TexSatinChampagne, TexSatinCrimson, TexSatinKimono, TexSatinShotSilk, TexSatinQuilted:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texsatin preset %q (want %s)", raw, strings.Join(ListTexSatinPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex satin preset %q (want %s)", raw, strings.Join(ListTexSatinPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexSatinMode(raw string) (TexSatinMode, error) {
 	case TexSatinAlbedo, TexSatinNormal, TexSatinRoughness, TexSatinHeight, TexSatinAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsatin mode %q (want %s)", raw, strings.Join(ListTexSatinModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex satin mode %q (want %s)", raw, strings.Join(ListTexSatinModes(), ", "))
 	}
 }
 

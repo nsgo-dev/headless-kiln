@@ -83,11 +83,11 @@ func mdvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdovecote takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dovecote takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdovecote needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dovecote needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -166,7 +166,7 @@ func mdvcNormalizeOptions(opts mdvcOptions) (mdvcNormalizedOpts, error) {
 		style = mdvcDefaultStyle
 	}
 	if !mdvcValidStyle(style) {
-		return mdvcNormalizedOpts{}, fmt.Errorf("meshdovecote: unsupported style %q", opts.Style)
+		return mdvcNormalizedOpts{}, fmt.Errorf("gen mesh dovecote: unsupported style %q", opts.Style)
 	}
 	defW, defD, defH := mdvcDefaultDims(style)
 	w := opts.Width
@@ -182,13 +182,13 @@ func mdvcNormalizeOptions(opts mdvcOptions) (mdvcNormalizedOpts, error) {
 		h = defH
 	}
 	if !mdvcIsFinite(w) || w < 0.3 || w > 30.0 {
-		return mdvcNormalizedOpts{}, fmt.Errorf("meshdovecote: width must be in [0.3, 30.0], got %v", w)
+		return mdvcNormalizedOpts{}, fmt.Errorf("gen mesh dovecote: width must be in [0.3, 30.0], got %v", w)
 	}
 	if !mdvcIsFinite(d) || d < 0.3 || d > 30.0 {
-		return mdvcNormalizedOpts{}, fmt.Errorf("meshdovecote: depth must be in [0.3, 30.0], got %v", d)
+		return mdvcNormalizedOpts{}, fmt.Errorf("gen mesh dovecote: depth must be in [0.3, 30.0], got %v", d)
 	}
 	if !mdvcIsFinite(h) || h < 0.5 || h > 40.0 {
-		return mdvcNormalizedOpts{}, fmt.Errorf("meshdovecote: height must be in [0.5, 40.0], got %v", h)
+		return mdvcNormalizedOpts{}, fmt.Errorf("gen mesh dovecote: height must be in [0.5, 40.0], got %v", h)
 	}
 	return mdvcNormalizedOpts{
 		style:  style,
@@ -401,7 +401,7 @@ func mdvcBuildModel(opts mdvcOptions) (*scenemodel.Built, mdvcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dovecote")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdvcReport{}, fmt.Errorf("meshdovecote: build scene graph: %w", err)
+		return nil, mdvcReport{}, fmt.Errorf("gen mesh dovecote: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -469,7 +469,7 @@ func mdvcBuildModel(opts mdvcOptions) (*scenemodel.Built, mdvcReport, error) {
 
 func mdvcWriteGLB(outPath string, opts mdvcOptions) (mdvcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdvcReport{}, errors.New("meshdovecote: output path is required")
+		return mdvcReport{}, errors.New("gen mesh dovecote: output path is required")
 	}
 
 	built, rep, err := mdvcBuildModel(opts)
@@ -479,16 +479,16 @@ func mdvcWriteGLB(outPath string, opts mdvcOptions) (mdvcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdvcReport{}, fmt.Errorf("meshdovecote: export glb: %w", err)
+		return mdvcReport{}, fmt.Errorf("gen mesh dovecote: export glb: %w", err)
 	}
 
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return mdvcReport{}, fmt.Errorf("meshdovecote: create output directory: %w", err)
+			return mdvcReport{}, fmt.Errorf("gen mesh dovecote: create output directory: %w", err)
 		}
 	}
 	if err := mdvcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdvcReport{}, fmt.Errorf("meshdovecote: write output: %w", err)
+		return mdvcReport{}, fmt.Errorf("gen mesh dovecote: write output: %w", err)
 	}
 
 	rep.Output = outPath

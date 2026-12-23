@@ -87,11 +87,11 @@ func mslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsewingloom takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sewingloom takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsewingloom needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sewingloom needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1349,15 +1349,15 @@ func mslmBuildScene(opts mslmOptions) (*scenemodel.Built, mslmReport, error) {
 		style = mslmDefaultStyle
 	}
 	if !mslmValidStyle(style) {
-		return nil, mslmReport{}, fmt.Errorf("meshsewingloom: unknown style %q", opts.Style)
+		return nil, mslmReport{}, fmt.Errorf("gen mesh sewingloom: unknown style %q", opts.Style)
 	}
 	if !mslmIsFinite(opts.Width) || opts.Width < 0 ||
 		!mslmIsFinite(opts.Depth) || opts.Depth < 0 ||
 		!mslmIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mslmReport{}, errors.New("meshsewingloom: width, depth, and height must be finite and >= 0")
+		return nil, mslmReport{}, errors.New("gen mesh sewingloom: width, depth, and height must be finite and >= 0")
 	}
 	if !mslmIsFinite(opts.Tilt) || opts.Tilt < 0 || opts.Tilt > 1 {
-		return nil, mslmReport{}, errors.New("meshsewingloom: tilt must be finite and in [0, 1]")
+		return nil, mslmReport{}, errors.New("gen mesh sewingloom: tilt must be finite and in [0, 1]")
 	}
 
 	rng := mslmNewRNG(opts.Seed)
@@ -1378,7 +1378,7 @@ func mslmBuildScene(opts mslmOptions) (*scenemodel.Built, mslmReport, error) {
 	rawH := bMax[1] - bMin[1]
 	rawD := bMax[2] - bMin[2]
 	if rawW < 1e-6 || rawH < 1e-6 || rawD < 1e-6 {
-		return nil, mslmReport{}, errors.New("meshsewingloom: generated degenerate geometry")
+		return nil, mslmReport{}, errors.New("gen mesh sewingloom: generated degenerate geometry")
 	}
 
 	defW, defD, defH := mslmDefaultDims(style)
@@ -1547,7 +1547,7 @@ func mslmBuildScene(opts mslmOptions) (*scenemodel.Built, mslmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sewing_loom")
 	if err := root.AddChild(node); err != nil {
-		return nil, mslmReport{}, fmt.Errorf("meshsewingloom: build scene graph: %w", err)
+		return nil, mslmReport{}, fmt.Errorf("gen mesh sewingloom: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1624,7 +1624,7 @@ func mslmBounds(subs []*mslmSubmesh) ([3]float64, [3]float64) {
 
 func mslmWriteGLB(outPath string, opts mslmOptions) (mslmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mslmReport{}, errors.New("meshsewingloom: output path is required")
+		return mslmReport{}, errors.New("gen mesh sewingloom: output path is required")
 	}
 	built, rep, err := mslmBuildScene(opts)
 	if err != nil {
@@ -1632,13 +1632,13 @@ func mslmWriteGLB(outPath string, opts mslmOptions) (mslmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslmReport{}, fmt.Errorf("meshsewingloom: export glb: %w", err)
+		return mslmReport{}, fmt.Errorf("gen mesh sewingloom: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mslmReport{}, fmt.Errorf("meshsewingloom: mkdir: %w", err)
+		return mslmReport{}, fmt.Errorf("gen mesh sewingloom: mkdir: %w", err)
 	}
 	if err := mslmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mslmReport{}, fmt.Errorf("meshsewingloom: write %s: %w", outPath, err)
+		return mslmReport{}, fmt.Errorf("gen mesh sewingloom: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

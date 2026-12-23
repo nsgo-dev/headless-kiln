@@ -58,11 +58,11 @@ func mrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshreactor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh reactor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshreactor needs -o <output.glb>")
+			return clikit.Usagef("gen mesh reactor needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

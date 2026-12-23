@@ -97,11 +97,11 @@ func mcltCoalDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcoaltower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh coaltower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcoaltower needs -o <output.glb>")
+			return clikit.Usagef("gen mesh coaltower needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -211,7 +211,7 @@ func (ms *mcltCoalMaterials) all() []*mcltCoalSubmesh {
 
 func mcltCoalBuild(opts mcltCoalOptions) (*scenemodel.Built, mcltCoalReport, error) {
 	if !mcltCoalValidStyle(opts.Style) {
-		return nil, mcltCoalReport{}, fmt.Errorf("meshcoaltower: unsupported style %q", opts.Style)
+		return nil, mcltCoalReport{}, fmt.Errorf("gen mesh coaltower: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mcltCoalDefaultDims(opts.Style)
@@ -349,7 +349,7 @@ func mcltCoalBuild(opts mcltCoalOptions) (*scenemodel.Built, mcltCoalReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("coaltower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcltCoalReport{}, fmt.Errorf("meshcoaltower: build scene graph: %w", err)
+		return nil, mcltCoalReport{}, fmt.Errorf("gen mesh coaltower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -395,7 +395,7 @@ func mcltCoalBuild(opts mcltCoalOptions) (*scenemodel.Built, mcltCoalReport, err
 
 func mcltCoalWriteGLB(outPath string, opts mcltCoalOptions) (mcltCoalReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcltCoalReport{}, errors.New("meshcoaltower: output path is required")
+		return mcltCoalReport{}, errors.New("gen mesh coaltower: output path is required")
 	}
 
 	built, rep, err := mcltCoalBuild(opts)
@@ -405,14 +405,14 @@ func mcltCoalWriteGLB(outPath string, opts mcltCoalOptions) (mcltCoalReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcltCoalReport{}, fmt.Errorf("meshcoaltower: export glb: %w", err)
+		return mcltCoalReport{}, fmt.Errorf("gen mesh coaltower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcltCoalReport{}, fmt.Errorf("meshcoaltower: mkdir: %w", err)
+		return mcltCoalReport{}, fmt.Errorf("gen mesh coaltower: mkdir: %w", err)
 	}
 	if err := mcltCoalWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcltCoalReport{}, fmt.Errorf("meshcoaltower: write %s: %w", outPath, err)
+		return mcltCoalReport{}, fmt.Errorf("gen mesh coaltower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

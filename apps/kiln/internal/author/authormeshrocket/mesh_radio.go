@@ -237,33 +237,33 @@ func mradNormalizeOptions(opts MeshRadioOptions) (mradNormalizedOpts, error) {
 	}
 	spec, ok := mradPresets[preset]
 	if !ok {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: unsupported preset %q (want cathedral, boombox, military, bakelite, or ham)", opts.Preset)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: unsupported preset %q (want cathedral, boombox, military, bakelite, or ham)", opts.Preset)
 	}
 
 	if !mradIsFinite(opts.Width) || opts.Width < 0 {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: width must be finite and >= 0, got %v", opts.Width)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mradIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: depth must be finite and >= 0, got %v", opts.Depth)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mradIsFinite(opts.Height) || opts.Height < 0 {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: height must be finite and >= 0, got %v", opts.Height)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mradIsFinite(opts.AntennaLength) || opts.AntennaLength < 0 {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: antenna-length must be finite and >= 0, got %v", opts.AntennaLength)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: antenna-length must be finite and >= 0, got %v", opts.AntennaLength)
 	}
 	if !mradIsFinite(opts.DialGlow) || opts.DialGlow < 0 || opts.DialGlow > mradMaxDialGlow {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: dial-glow must be in [0, %.1f], got %v", mradMaxDialGlow, opts.DialGlow)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: dial-glow must be in [0, %.1f], got %v", mradMaxDialGlow, opts.DialGlow)
 	}
 	if opts.Knobs < 0 || opts.Knobs > mradMaxKnobs {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: knobs must be 0 or in [%d, %d], got %d", mradMinKnobs, mradMaxKnobs, opts.Knobs)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: knobs must be 0 or in [%d, %d], got %d", mradMinKnobs, mradMaxKnobs, opts.Knobs)
 	}
 	segments := opts.Segments
 	if segments == 0 {
 		segments = mradDefaultSegments
 	}
 	if segments < mradMinSegments || segments > mradMaxSegments {
-		return mradNormalizedOpts{}, fmt.Errorf("meshradio: segments must be in [%d, %d], got %d", mradMinSegments, mradMaxSegments, opts.Segments)
+		return mradNormalizedOpts{}, fmt.Errorf("gen mesh radio: segments must be in [%d, %d], got %d", mradMinSegments, mradMaxSegments, opts.Segments)
 	}
 
 	w := opts.Width
@@ -334,7 +334,7 @@ func mradResolveHex(override, fallback, label string) ([3]float64, error) {
 	}
 	rgb, err := mradParseHexRGBLinear(raw)
 	if err != nil {
-		return [3]float64{}, fmt.Errorf("meshradio: %s: %w", label, err)
+		return [3]float64{}, fmt.Errorf("gen mesh radio: %s: %w", label, err)
 	}
 	return rgb, nil
 }
@@ -465,7 +465,7 @@ func BuildMeshRadio(opts MeshRadioOptions) (*scenemodel.Built, MeshRadioReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("radio")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRadioReport{}, fmt.Errorf("meshradio: build scene graph: %w", err)
+		return nil, MeshRadioReport{}, fmt.Errorf("gen mesh radio: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -537,7 +537,7 @@ func BuildMeshRadio(opts MeshRadioOptions) (*scenemodel.Built, MeshRadioReport, 
 // WriteMeshRadioGLB generates a procedural radio prop and writes it atomically to outPath.
 func WriteMeshRadioGLB(outPath string, opts MeshRadioOptions) (MeshRadioReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRadioReport{}, errors.New("meshradio: output path is required")
+		return MeshRadioReport{}, errors.New("gen mesh radio: output path is required")
 	}
 
 	built, rep, err := BuildMeshRadio(opts)
@@ -547,14 +547,14 @@ func WriteMeshRadioGLB(outPath string, opts MeshRadioOptions) (MeshRadioReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRadioReport{}, fmt.Errorf("meshradio: export glb: %w", err)
+		return MeshRadioReport{}, fmt.Errorf("gen mesh radio: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRadioReport{}, fmt.Errorf("meshradio: mkdir: %w", err)
+		return MeshRadioReport{}, fmt.Errorf("gen mesh radio: mkdir: %w", err)
 	}
 	if err := mradWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRadioReport{}, fmt.Errorf("meshradio: write %s: %w", outPath, err)
+		return MeshRadioReport{}, fmt.Errorf("gen mesh radio: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

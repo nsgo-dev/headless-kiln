@@ -61,7 +61,7 @@ func ParseTexCausticMode(raw string) (TexCausticMode, error) {
 	case TexCausticWater, TexCausticPrism, TexCausticRipples:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcaustic mode %q (want %s)", raw, strings.Join(ListTexCausticModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex caustic mode %q (want %s)", raw, strings.Join(ListTexCausticModes(), ", "))
 	}
 }
 

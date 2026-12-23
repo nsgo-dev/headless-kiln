@@ -29,7 +29,7 @@ func TestMeshSwordCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsword exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sword exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mswdResult
@@ -69,7 +69,7 @@ func TestMeshSwordCLIOperations(t *testing.T) {
 		"-style", "katana",
 		"-o", outKatana,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsword katana exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sword katana exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKatana) || !strings.Contains(stdout.String(), "style=katana") || !strings.Contains(stdout.String(), "submeshes=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

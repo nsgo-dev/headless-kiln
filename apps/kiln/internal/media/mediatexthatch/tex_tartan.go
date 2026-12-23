@@ -76,7 +76,7 @@ func ParseTexTartanPreset(raw string) (TexTartanPreset, error) {
 	case TexTartanRoyal, TexTartanFlannel, TexTartanBlackWatch, TexTartanTweed, TexTartanGingham:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown textartan preset %q (want %s)", raw, strings.Join(ListTexTartanPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex tartan preset %q (want %s)", raw, strings.Join(ListTexTartanPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexTartanMode(raw string) (TexTartanMode, error) {
 	case TexTartanAlbedo, TexTartanNormal, TexTartanRoughness, TexTartanHeight, TexTartanAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown textartan mode %q (want %s)", raw, strings.Join(ListTexTartanModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex tartan mode %q (want %s)", raw, strings.Join(ListTexTartanModes(), ", "))
 	}
 }
 

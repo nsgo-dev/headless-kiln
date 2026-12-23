@@ -35,7 +35,7 @@ func TestMeshWashingMachineAllPresets(t *testing.T) {
 				"gen", "mesh", "washingmachine",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -121,7 +121,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "washingmachine", "-preset", "frontload", "-open", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, argsBase...), "-out", out)
+		args := append(append([]string{}, argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -182,7 +182,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 		"-basket",
 		"-lit=false",
 		"-color", "mint",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -203,11 +203,11 @@ func TestMeshWashingMachineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "washingmachine"},
-		{"gen", "mesh", "washingmachine", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "washingmachine", "-preset", "dishwasher", "-out", outPath},
-		{"gen", "mesh", "washingmachine", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "washingmachine", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "washingmachine", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "washingmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "washingmachine", "-preset", "dishwasher", "-o", outPath},
+		{"gen", "mesh", "washingmachine", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "washingmachine", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "washingmachine", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

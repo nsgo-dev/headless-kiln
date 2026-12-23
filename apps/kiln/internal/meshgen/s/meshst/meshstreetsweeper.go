@@ -90,11 +90,11 @@ func mstswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstreetsweeper takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh streetsweeper takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstreetsweeper needs -o <output.glb>")
+			return clikit.Usagef("gen mesh streetsweeper needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1226,7 +1226,7 @@ func mstswBuildScene(opts mstswOptions) (*scenemodel.Built, mstswReport, error) 
 	case "runway":
 		mstswBuildRunway(mats, opts, rng)
 	default:
-		return nil, mstswReport{}, fmt.Errorf("meshstreetsweeper: unsupported style %q", opts.Style)
+		return nil, mstswReport{}, fmt.Errorf("gen mesh streetsweeper: unsupported style %q", opts.Style)
 	}
 
 	mstswNormalizeAndScale(mats, opts.Width, opts.Depth, opts.Height)
@@ -1368,7 +1368,7 @@ func mstswBuildScene(opts mstswOptions) (*scenemodel.Built, mstswReport, error) 
 	nodeName := "streetsweeper_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mstswReport{}, fmt.Errorf("meshstreetsweeper: build scene graph: %w", err)
+		return nil, mstswReport{}, fmt.Errorf("gen mesh streetsweeper: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1442,13 +1442,13 @@ func mstswWriteGLB(outPath string, opts mstswOptions) (mstswReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstswReport{}, fmt.Errorf("meshstreetsweeper: export glb: %w", err)
+		return mstswReport{}, fmt.Errorf("gen mesh streetsweeper: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstswReport{}, fmt.Errorf("meshstreetsweeper: mkdir: %w", err)
+		return mstswReport{}, fmt.Errorf("gen mesh streetsweeper: mkdir: %w", err)
 	}
 	if err := mstswWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstswReport{}, fmt.Errorf("meshstreetsweeper: write %s: %w", outPath, err)
+		return mstswReport{}, fmt.Errorf("gen mesh streetsweeper: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

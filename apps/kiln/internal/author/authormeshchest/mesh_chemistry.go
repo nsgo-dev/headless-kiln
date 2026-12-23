@@ -133,26 +133,26 @@ func mchmNormalizeOptions(opts MeshChemistryOptions) (mchmNormalizedOpts, error)
 	switch preset {
 	case "distillation", "alchemist", "madlab", "rack", "bioreactor":
 	default:
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: unsupported preset %q (want distillation, alchemist, madlab, rack, or bioreactor)", opts.Preset)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: unsupported preset %q (want distillation, alchemist, madlab, rack, or bioreactor)", opts.Preset)
 	}
 
 	if !mchmIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: scale must be finite and > 0, got %v", opts.Scale)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mchmIsFinite(opts.Width) || opts.Width <= 0 {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: width must be finite and > 0, got %v", opts.Width)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mchmIsFinite(opts.Height) || opts.Height <= 0 {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: height must be finite and > 0, got %v", opts.Height)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Tubes < mchmMinTubes || opts.Tubes > mchmMaxTubes {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: tubes must be in [%d, %d], got %d", mchmMinTubes, mchmMaxTubes, opts.Tubes)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: tubes must be in [%d, %d], got %d", mchmMinTubes, mchmMaxTubes, opts.Tubes)
 	}
 	if opts.Flasks < mchmMinFlasks || opts.Flasks > mchmMaxFlasks {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: flasks must be in [%d, %d], got %d", mchmMinFlasks, mchmMaxFlasks, opts.Flasks)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: flasks must be in [%d, %d], got %d", mchmMinFlasks, mchmMaxFlasks, opts.Flasks)
 	}
 	if opts.Segments < mchmMinSegments || opts.Segments > mchmMaxSegments {
-		return mchmNormalizedOpts{}, fmt.Errorf("meshchemistry: segments must be in [%d, %d], got %d", mchmMinSegments, mchmMaxSegments, opts.Segments)
+		return mchmNormalizedOpts{}, fmt.Errorf("gen mesh chemistry: segments must be in [%d, %d], got %d", mchmMinSegments, mchmMaxSegments, opts.Segments)
 	}
 
 	defStand, defGlass, defFluidA, defFluidB, defFlame := mchmPresetColors(preset)
@@ -164,7 +164,7 @@ func mchmNormalizeOptions(opts MeshChemistryOptions) (mchmNormalizedOpts, error)
 		}
 		c, err := mchmParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshchemistry: %s: %w", field, err)
+			return [3]float64{}, fmt.Errorf("gen mesh chemistry: %s: %w", field, err)
 		}
 		return c, nil
 	}
@@ -427,7 +427,7 @@ func BuildMeshChemistry(opts MeshChemistryOptions) (*scenemodel.Built, MeshChemi
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chemistry")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshChemistryReport{}, fmt.Errorf("meshchemistry: build scene graph: %w", err)
+		return nil, MeshChemistryReport{}, fmt.Errorf("gen mesh chemistry: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -498,7 +498,7 @@ func BuildMeshChemistry(opts MeshChemistryOptions) (*scenemodel.Built, MeshChemi
 // WriteMeshChemistryGLB generates a procedural chemistry apparatus and writes it atomically to outPath.
 func WriteMeshChemistryGLB(outPath string, opts MeshChemistryOptions) (MeshChemistryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChemistryReport{}, errors.New("meshchemistry: output path is required")
+		return MeshChemistryReport{}, errors.New("gen mesh chemistry: output path is required")
 	}
 
 	built, rep, err := BuildMeshChemistry(opts)
@@ -508,14 +508,14 @@ func WriteMeshChemistryGLB(outPath string, opts MeshChemistryOptions) (MeshChemi
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChemistryReport{}, fmt.Errorf("meshchemistry: export glb: %w", err)
+		return MeshChemistryReport{}, fmt.Errorf("gen mesh chemistry: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChemistryReport{}, fmt.Errorf("meshchemistry: mkdir: %w", err)
+		return MeshChemistryReport{}, fmt.Errorf("gen mesh chemistry: mkdir: %w", err)
 	}
 	if err := mchmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChemistryReport{}, fmt.Errorf("meshchemistry: write %s: %w", outPath, err)
+		return MeshChemistryReport{}, fmt.Errorf("gen mesh chemistry: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

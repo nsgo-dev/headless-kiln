@@ -84,11 +84,11 @@ func mexsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshexosuit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh exosuit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshexosuit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh exosuit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -250,19 +250,19 @@ func mexsResolvePalette(style string) mexsPalette {
 
 func mexsBuild(opts mexsOptions) (*scenemodel.Built, mexsReport, error) {
 	if !mexsValidStyle(opts.Style) {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: invalid style %q", opts.Style)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: invalid style %q", opts.Style)
 	}
 	if !mexsIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: invalid width %v", opts.Width)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: invalid width %v", opts.Width)
 	}
 	if !mexsIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: invalid depth %v", opts.Depth)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: invalid depth %v", opts.Depth)
 	}
 	if !mexsIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: invalid height %v", opts.Height)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: invalid height %v", opts.Height)
 	}
 	if opts.Segments < mexsMinSegments || opts.Segments > mexsMaxSegments {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: segments must be in [%d, %d], got %d", mexsMinSegments, mexsMaxSegments, opts.Segments)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: segments must be in [%d, %d], got %d", mexsMinSegments, mexsMaxSegments, opts.Segments)
 	}
 
 	rng := mexsNewRNG(opts.Seed)
@@ -376,7 +376,7 @@ func mexsBuild(opts mexsOptions) (*scenemodel.Built, mexsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("exosuit")
 	if err := root.AddChild(node); err != nil {
-		return nil, mexsReport{}, fmt.Errorf("meshexosuit: build scene graph: %w", err)
+		return nil, mexsReport{}, fmt.Errorf("gen mesh exosuit: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -417,7 +417,7 @@ func mexsBuild(opts mexsOptions) (*scenemodel.Built, mexsReport, error) {
 
 func mexsWriteGLB(outPath string, opts mexsOptions) (mexsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mexsReport{}, errors.New("meshexosuit: output path is required")
+		return mexsReport{}, errors.New("gen mesh exosuit: output path is required")
 	}
 	built, rep, err := mexsBuild(opts)
 	if err != nil {
@@ -425,13 +425,13 @@ func mexsWriteGLB(outPath string, opts mexsOptions) (mexsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mexsReport{}, fmt.Errorf("meshexosuit: export glb: %w", err)
+		return mexsReport{}, fmt.Errorf("gen mesh exosuit: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mexsReport{}, fmt.Errorf("meshexosuit: mkdir: %w", err)
+		return mexsReport{}, fmt.Errorf("gen mesh exosuit: mkdir: %w", err)
 	}
 	if err := mexsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mexsReport{}, fmt.Errorf("meshexosuit: write %s: %w", outPath, err)
+		return mexsReport{}, fmt.Errorf("gen mesh exosuit: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

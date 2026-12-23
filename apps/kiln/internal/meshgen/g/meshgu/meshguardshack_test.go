@@ -38,7 +38,7 @@ func TestMeshGuardShackStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -149,7 +149,7 @@ func TestMeshGuardShackDeterminismAndVariations(t *testing.T) {
 			"-height", "3.0",
 			"-open", "0.5",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("military run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -237,14 +237,14 @@ func TestMeshGuardShackUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "guardshack"},
-		{"gen", "mesh", "guardshack", "-out", out, "extra"},
-		{"gen", "mesh", "guardshack", "-out", out, "-style", "unknown"},
-		{"gen", "mesh", "guardshack", "-out", out, "-material", "marble"},
-		{"gen", "mesh", "guardshack", "-out", out, "-width", "0.5"},
-		{"gen", "mesh", "guardshack", "-out", out, "-depth", "12.0"},
-		{"gen", "mesh", "guardshack", "-out", out, "-height", "1.0"},
-		{"gen", "mesh", "guardshack", "-out", out, "-open", "1.5"},
-		{"gen", "mesh", "guardshack", "-out", out, "-open", "-0.1"},
+		{"gen", "mesh", "guardshack", "-o", out, "extra"},
+		{"gen", "mesh", "guardshack", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "guardshack", "-o", out, "-material", "marble"},
+		{"gen", "mesh", "guardshack", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "guardshack", "-o", out, "-depth", "12.0"},
+		{"gen", "mesh", "guardshack", "-o", out, "-height", "1.0"},
+		{"gen", "mesh", "guardshack", "-o", out, "-open", "1.5"},
+		{"gen", "mesh", "guardshack", "-o", out, "-open", "-0.1"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

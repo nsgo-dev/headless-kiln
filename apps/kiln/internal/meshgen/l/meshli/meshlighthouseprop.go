@@ -118,7 +118,7 @@ func mlghtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mlghtDefaultStyle, "lighthouse `style`: coastal, skeletal, or scifi")
 	fs.Float64Var(&height, "height", mlghtDefaultHeight, "overall tower `height` in meters (8.0..80.0)")
 	fs.Float64Var(&baseRadius, "base-radius", mlghtDefaultBaseRadius, "foundation plinth `radius` in meters (1.2..12.0)")
@@ -129,11 +129,11 @@ func mlghtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlighthouseprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lighthouseprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlighthouseprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh lighthouseprop needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1440,7 +1440,7 @@ func mlghtBuildScene(opts mlghtOptions) (*scenemodel.Built, mlghtReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lighthouse_tower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlghtReport{}, fmt.Errorf("meshlighthouseprop: build scene graph: %w", err)
+		return nil, mlghtReport{}, fmt.Errorf("gen mesh lighthouseprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1529,14 +1529,14 @@ func mlghtWriteGLB(outPath string, opts mlghtOptions) (mlghtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlghtReport{}, fmt.Errorf("meshlighthouseprop: export glb: %w", err)
+		return mlghtReport{}, fmt.Errorf("gen mesh lighthouseprop: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlghtReport{}, fmt.Errorf("meshlighthouseprop: mkdir: %w", err)
+		return mlghtReport{}, fmt.Errorf("gen mesh lighthouseprop: mkdir: %w", err)
 	}
 	if err := mlghtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlghtReport{}, fmt.Errorf("meshlighthouseprop: write %s: %w", outPath, err)
+		return mlghtReport{}, fmt.Errorf("gen mesh lighthouseprop: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

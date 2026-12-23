@@ -116,29 +116,29 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	switch preset {
 	case "cliff", "tiered", "cave", "frozen", "arcane":
 	default:
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: unsupported preset %q (want cliff, tiered, cave, frozen, or arcane)", opts.Preset)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: unsupported preset %q (want cliff, tiered, cave, frozen, or arcane)", opts.Preset)
 	}
 
 	if !mwflIsFinite(opts.Width) || opts.Width <= 0 {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: width must be finite and > 0, got %v", opts.Width)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mwflIsFinite(opts.Height) || opts.Height <= 0 {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: height must be finite and > 0, got %v", opts.Height)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mwflIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: depth must be finite and > 0, got %v", opts.Depth)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if opts.Tiers < mwflMinTiers || opts.Tiers > mwflMaxTiers {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: tiers must be in [%d, %d], got %d", mwflMinTiers, mwflMaxTiers, opts.Tiers)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: tiers must be in [%d, %d], got %d", mwflMinTiers, mwflMaxTiers, opts.Tiers)
 	}
 	if !mwflIsFinite(opts.PoolRadius) || opts.PoolRadius <= 0 {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: pool-radius must be finite and > 0, got %v", opts.PoolRadius)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: pool-radius must be finite and > 0, got %v", opts.PoolRadius)
 	}
 	if !mwflIsFinite(opts.FoamAmount) || opts.FoamAmount < 0 || opts.FoamAmount > 1 {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: foam-amount must be in [0, 1], got %v", opts.FoamAmount)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: foam-amount must be in [0, 1], got %v", opts.FoamAmount)
 	}
 	if opts.Segments < mwflMinSegments || opts.Segments > mwflMaxSegments {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: segments must be in [%d, %d], got %d", mwflMinSegments, mwflMaxSegments, opts.Segments)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: segments must be in [%d, %d], got %d", mwflMinSegments, mwflMaxSegments, opts.Segments)
 	}
 
 	rawRock := strings.TrimSpace(opts.RockColor)
@@ -147,7 +147,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	rockColor, err := mwflParseHexRGBLinear(rawRock)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: rock-color: %w", err)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: rock-color: %w", err)
 	}
 
 	rawWater := strings.TrimSpace(opts.WaterColor)
@@ -156,7 +156,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	waterColor, err := mwflParseHexRGBLinear(rawWater)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: water-color: %w", err)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: water-color: %w", err)
 	}
 
 	rawFoam := strings.TrimSpace(opts.FoamColor)
@@ -165,7 +165,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	foamColor, err := mwflParseHexRGBLinear(rawFoam)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: foam-color: %w", err)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: foam-color: %w", err)
 	}
 
 	rawMoss := strings.TrimSpace(opts.MossColor)
@@ -174,7 +174,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	mossColor, err := mwflParseHexRGBLinear(rawMoss)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("meshwaterfall: moss-color: %w", err)
+		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: moss-color: %w", err)
 	}
 
 	return mwflNormalizedOpts{
@@ -255,7 +255,7 @@ func BuildMeshWaterfall(opts MeshWaterfallOptions) (*scenemodel.Built, MeshWater
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("waterfall")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshWaterfallReport{}, fmt.Errorf("meshwaterfall: build scene graph: %w", err)
+		return nil, MeshWaterfallReport{}, fmt.Errorf("gen mesh waterfall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -326,7 +326,7 @@ func BuildMeshWaterfall(opts MeshWaterfallOptions) (*scenemodel.Built, MeshWater
 // WriteMeshWaterfallGLB generates a procedural waterfall environment mesh and writes it atomically to outPath.
 func WriteMeshWaterfallGLB(outPath string, opts MeshWaterfallOptions) (MeshWaterfallReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshWaterfallReport{}, errors.New("meshwaterfall: output path is required")
+		return MeshWaterfallReport{}, errors.New("gen mesh waterfall: output path is required")
 	}
 
 	built, rep, err := BuildMeshWaterfall(opts)
@@ -336,14 +336,14 @@ func WriteMeshWaterfallGLB(outPath string, opts MeshWaterfallOptions) (MeshWater
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshWaterfallReport{}, fmt.Errorf("meshwaterfall: export glb: %w", err)
+		return MeshWaterfallReport{}, fmt.Errorf("gen mesh waterfall: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshWaterfallReport{}, fmt.Errorf("meshwaterfall: mkdir: %w", err)
+		return MeshWaterfallReport{}, fmt.Errorf("gen mesh waterfall: mkdir: %w", err)
 	}
 	if err := mwflWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshWaterfallReport{}, fmt.Errorf("meshwaterfall: write %s: %w", outPath, err)
+		return MeshWaterfallReport{}, fmt.Errorf("gen mesh waterfall: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

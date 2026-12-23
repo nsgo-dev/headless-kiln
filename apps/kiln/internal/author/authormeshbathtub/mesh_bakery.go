@@ -193,7 +193,7 @@ func mbkrResolveHex(raw, fallback, field string) ([3]float64, error) {
 	}
 	c, err := mbkrParseHexRGBLinear(s)
 	if err != nil {
-		return [3]float64{}, fmt.Errorf("meshbakery: %s: %w", field, err)
+		return [3]float64{}, fmt.Errorf("gen mesh bakery: %s: %w", field, err)
 	}
 	return c, nil
 }
@@ -206,26 +206,26 @@ func mbkrNormalizeOptions(opts MeshBakeryOptions) (mbkrNormalizedOpts, error) {
 	switch preset {
 	case "parisian", "medieval", "victorian", "pizzeria", "modern":
 	default:
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: unsupported preset %q (want parisian, medieval, victorian, pizzeria, or modern)", opts.Preset)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: unsupported preset %q (want parisian, medieval, victorian, pizzeria, or modern)", opts.Preset)
 	}
 
 	if !mbkrIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: width must be finite and > 0, got %v", opts.Width)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mbkrIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: depth must be finite and > 0, got %v", opts.Depth)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mbkrIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: height must be finite and > 0, got %v", opts.Height)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbkrIsFinite(opts.AwningDepth) || opts.AwningDepth < 0 {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: awning-depth must be finite and >= 0, got %v", opts.AwningDepth)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: awning-depth must be finite and >= 0, got %v", opts.AwningDepth)
 	}
 	if opts.Tables < mbkrMinTables || opts.Tables > mbkrMaxTables {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: tables must be in [%d, %d], got %d", mbkrMinTables, mbkrMaxTables, opts.Tables)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: tables must be in [%d, %d], got %d", mbkrMinTables, mbkrMaxTables, opts.Tables)
 	}
 	if opts.Segments < mbkrMinSegments || opts.Segments > mbkrMaxSegments {
-		return mbkrNormalizedOpts{}, fmt.Errorf("meshbakery: segments must be in [%d, %d], got %d", mbkrMinSegments, mbkrMaxSegments, opts.Segments)
+		return mbkrNormalizedOpts{}, fmt.Errorf("gen mesh bakery: segments must be in [%d, %d], got %d", mbkrMinSegments, mbkrMaxSegments, opts.Segments)
 	}
 
 	pal := mbkrPresetPalette(preset)
@@ -473,7 +473,7 @@ func BuildMeshBakery(opts MeshBakeryOptions) (*scenemodel.Built, MeshBakeryRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bakery")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBakeryReport{}, fmt.Errorf("meshbakery: build scene graph: %w", err)
+		return nil, MeshBakeryReport{}, fmt.Errorf("gen mesh bakery: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -545,7 +545,7 @@ func BuildMeshBakery(opts MeshBakeryOptions) (*scenemodel.Built, MeshBakeryRepor
 // WriteMeshBakeryGLB generates a procedural bakery shopfront GLB and writes it atomically to outPath.
 func WriteMeshBakeryGLB(outPath string, opts MeshBakeryOptions) (MeshBakeryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBakeryReport{}, errors.New("meshbakery: output path is required")
+		return MeshBakeryReport{}, errors.New("gen mesh bakery: output path is required")
 	}
 
 	built, rep, err := BuildMeshBakery(opts)
@@ -555,14 +555,14 @@ func WriteMeshBakeryGLB(outPath string, opts MeshBakeryOptions) (MeshBakeryRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBakeryReport{}, fmt.Errorf("meshbakery: export glb: %w", err)
+		return MeshBakeryReport{}, fmt.Errorf("gen mesh bakery: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBakeryReport{}, fmt.Errorf("meshbakery: mkdir: %w", err)
+		return MeshBakeryReport{}, fmt.Errorf("gen mesh bakery: mkdir: %w", err)
 	}
 	if err := mbkrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBakeryReport{}, fmt.Errorf("meshbakery: write %s: %w", outPath, err)
+		return MeshBakeryReport{}, fmt.Errorf("gen mesh bakery: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

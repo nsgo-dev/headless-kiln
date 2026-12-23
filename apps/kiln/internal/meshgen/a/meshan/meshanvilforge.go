@@ -106,11 +106,11 @@ func manvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshanvilforge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh anvilforge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshanvilforge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh anvilforge needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1345,7 +1345,7 @@ func manvfBuildScene(opts manvfOptions) (*scenemodel.Built, manvfReport, error) 
 	case "camp":
 		manvfBuildCamp(ms, opts, rng)
 	default:
-		return nil, manvfReport{}, fmt.Errorf("meshanvilforge: unsupported style %q", opts.Style)
+		return nil, manvfReport{}, fmt.Errorf("gen mesh anvilforge: unsupported style %q", opts.Style)
 	}
 
 	// Ground on y=0, center on X/Z, and scale cleanly to requested dimensions.
@@ -1434,7 +1434,7 @@ func manvfBuildScene(opts manvfOptions) (*scenemodel.Built, manvfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("anvil_forge")
 	if err := root.AddChild(node); err != nil {
-		return nil, manvfReport{}, fmt.Errorf("meshanvilforge: build scene graph: %w", err)
+		return nil, manvfReport{}, fmt.Errorf("gen mesh anvilforge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1542,14 +1542,14 @@ func manvfWriteGLB(outPath string, opts manvfOptions) (manvfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return manvfReport{}, fmt.Errorf("meshanvilforge: export glb: %w", err)
+		return manvfReport{}, fmt.Errorf("gen mesh anvilforge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return manvfReport{}, fmt.Errorf("meshanvilforge: mkdir: %w", err)
+		return manvfReport{}, fmt.Errorf("gen mesh anvilforge: mkdir: %w", err)
 	}
 	if err := manvfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return manvfReport{}, fmt.Errorf("meshanvilforge: write %s: %w", outPath, err)
+		return manvfReport{}, fmt.Errorf("gen mesh anvilforge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

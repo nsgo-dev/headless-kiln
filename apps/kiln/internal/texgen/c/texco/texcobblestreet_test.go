@@ -22,7 +22,7 @@ func TestTexCobbleStreetCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "cobblestreet",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -132,7 +132,7 @@ func TestTexCobbleStreetCLIFilePrefixTintAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "cobblestreet",
-		"-out", outPNG,
+		"-o", outPNG,
 		"-style", "fan",
 		"-size", "48",
 		"-repeat", "3",
@@ -169,7 +169,7 @@ func TestTexCobbleStreetDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "cobblestreet",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", "medieval",
 			"-size", "48",
 			"-repeat", "4",
@@ -246,15 +246,15 @@ func TestTexCobbleStreetCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "cobblestreet", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "cobblestreet", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-style", "hex", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-tint", "nothex", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "cobblestreet", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "cobblestreet", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-style", "hex", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-tint", "nothex", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

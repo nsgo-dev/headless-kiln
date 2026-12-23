@@ -103,11 +103,11 @@ func mbldzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbulldozertrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bulldozertrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbulldozertrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bulldozertrack needs -o <output.glb>")
 		}
 
 		opts := mbldzOptions{
@@ -1733,7 +1733,7 @@ func mbldzBuildScene(opts mbldzOptions) (*scenemodel.Built, mbldzReport, error) 
 func mbldzWriteGLB(outPath string, opts mbldzOptions) (mbldzReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mbldzReport{}, fmt.Errorf("meshbulldozertrack: output path is empty")
+		return mbldzReport{}, fmt.Errorf("gen mesh bulldozertrack: output path is empty")
 	}
 	built, rep, err := mbldzBuildScene(opts)
 	if err != nil {
@@ -1741,7 +1741,7 @@ func mbldzWriteGLB(outPath string, opts mbldzOptions) (mbldzReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbldzReport{}, fmt.Errorf("meshbulldozertrack: export GLB: %w", err)
+		return mbldzReport{}, fmt.Errorf("gen mesh bulldozertrack: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mbldzReport{}, err

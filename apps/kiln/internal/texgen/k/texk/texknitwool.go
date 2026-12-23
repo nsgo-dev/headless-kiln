@@ -137,7 +137,7 @@ func tknwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", string(tknwlDefaultStyle), "knitted wool `style` ("+strings.Join(tknwlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tknwlDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tknwlMinSize, tknwlMaxSize))
 	fs.IntVar(&repeat, "repeat", tknwlDefaultRepeat, fmt.Sprintf("pattern `repeat` count per tile (%d..%d)", tknwlMinRepeat, tknwlMaxRepeat))
@@ -148,11 +148,11 @@ func tknwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texknitwool takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex knitwool takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texknitwool requires -out <directory>")
+			return clikit.Usagef("gen tex knitwool requires -o <directory>")
 		}
 
 		style, err := tknwlParseStyle(styleStr)

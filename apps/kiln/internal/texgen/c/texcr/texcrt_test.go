@@ -34,7 +34,7 @@ func TestTexCRTCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcrt",
 		"-in", inPath,
-		"-out", outJSON,
+		"-o", outJSON,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcrt default exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -65,7 +65,7 @@ func TestTexCRTCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcrt",
 		"-in", inPath,
-		"-out", outText,
+		"-o", outText,
 		"-curvature", "0",
 		"-scanlines", "0.5",
 		"-scanline-pitch", "2",
@@ -90,17 +90,17 @@ func TestTexCRTCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texcrt"},
 		{"texcrt", "-in", inPath},
-		{"texcrt", "-out", outPath},
-		{"texcrt", "extra", "-in", inPath, "-out", outPath},
-		{"texcrt", "-in", inPath, "-out", outPath, "-curvature", "-0.1"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-curvature", "1.5"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-scanlines", "1.1"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-scanline-pitch", "0.5"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-phosphor", "-0.2"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-chromatic", "20"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-vignette", "1.2"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-brightness", "0"},
-		{"texcrt", "-in", inPath, "-out", outPath, "-brightness", "5"},
+		{"texcrt", "-o", outPath},
+		{"texcrt", "extra", "-in", inPath, "-o", outPath},
+		{"texcrt", "-in", inPath, "-o", outPath, "-curvature", "-0.1"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-curvature", "1.5"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-scanlines", "1.1"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-scanline-pitch", "0.5"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-phosphor", "-0.2"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-chromatic", "20"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-vignette", "1.2"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-brightness", "0"},
+		{"texcrt", "-in", inPath, "-o", outPath, "-brightness", "5"},
 	}
 
 	for _, args := range cases {

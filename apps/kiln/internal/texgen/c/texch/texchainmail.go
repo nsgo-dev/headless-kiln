@@ -66,10 +66,10 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texchainmail takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex chainmail takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texchainmail requires -o <output.png>")
+			return clikit.Usagef("gen tex chainmail requires -o <output.png>")
 		}
 
 		pattern, err := mediaexr.ParseTexChainmailPattern(patternStr)

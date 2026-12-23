@@ -21,7 +21,7 @@ func TestTexCrystalVeinAllStylesAndCLIOutput(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "crystalvein",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -111,7 +111,7 @@ func TestTexCrystalVeinAllStylesAndCLIOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "crystalvein",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "mana",
 		"-size", "32",
 		"-repeat", "2",
@@ -140,7 +140,7 @@ func TestTexCrystalVeinDeterminismAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "crystalvein",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "emerald",
 			"-size", "64",
 			"-repeat", "3",
@@ -288,16 +288,16 @@ func TestTexCrystalVeinCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "crystalvein"},
-		{"gen", "tex", "crystalvein", "unexpected-arg", "-out", dir},
-		{"gen", "tex", "crystalvein", "-out", dir, "-style", "obsidian"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-size", "8"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-size", "8192"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-repeat", "0"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-repeat", "32"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-wear", "-0.1"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-wear", "1.5"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-tint", "purple"},
-		{"gen", "tex", "crystalvein", "-out", dir, "-tint", "#12345"},
+		{"gen", "tex", "crystalvein", "unexpected-arg", "-o", dir},
+		{"gen", "tex", "crystalvein", "-o", dir, "-style", "obsidian"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-size", "8"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-size", "8192"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-repeat", "0"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-repeat", "32"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-wear", "-0.1"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-wear", "1.5"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-tint", "purple"},
+		{"gen", "tex", "crystalvein", "-o", dir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

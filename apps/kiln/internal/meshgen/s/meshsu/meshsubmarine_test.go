@@ -27,7 +27,7 @@ func TestMeshSubmarineCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outResearch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsubmarine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh submarine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msubResult
@@ -62,7 +62,7 @@ func TestMeshSubmarineCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outNaval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsubmarine naval exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh submarine naval exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outNaval) || !strings.Contains(outText, "style=naval") ||

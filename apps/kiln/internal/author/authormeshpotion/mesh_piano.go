@@ -182,12 +182,12 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 	}
 	spec, ok := mpnoPresetSpecs(preset)
 	if !ok {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: unsupported preset %q (want grand, upright, harpsichord, electric, or synth)", opts.Preset)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: unsupported preset %q (want grand, upright, harpsichord, electric, or synth)", opts.Preset)
 	}
 
 	length := opts.Length
 	if !mpnoIsFinite(length) || length < 0 {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: length must be finite and >= 0, got %v", opts.Length)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = spec.length
@@ -195,7 +195,7 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 
 	width := opts.Width
 	if !mpnoIsFinite(width) || width < 0 {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: width must be finite and >= 0, got %v", opts.Width)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -203,14 +203,14 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 
 	height := opts.Height
 	if !mpnoIsFinite(height) || height < 0 {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: height must be finite and >= 0, got %v", opts.Height)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
 	}
 
 	if !mpnoIsFinite(opts.LidAngle) || opts.LidAngle < mpnoMinLidAngle || opts.LidAngle > mpnoMaxLidAngle {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: lid-angle must be in [%v, %v], got %v", mpnoMinLidAngle, mpnoMaxLidAngle, opts.LidAngle)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: lid-angle must be in [%v, %v], got %v", mpnoMinLidAngle, mpnoMaxLidAngle, opts.LidAngle)
 	}
 
 	octaves := opts.Octaves
@@ -218,7 +218,7 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 		octaves = spec.octaves
 	}
 	if octaves < mpnoMinOctaves || octaves > mpnoMaxOctaves {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: octaves must be in [%d, %d], got %d", mpnoMinOctaves, mpnoMaxOctaves, opts.Octaves)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: octaves must be in [%d, %d], got %d", mpnoMinOctaves, mpnoMaxOctaves, opts.Octaves)
 	}
 
 	segments := opts.Segments
@@ -226,7 +226,7 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 		segments = mpnoDefaultSegments
 	}
 	if segments < mpnoMinSegments || segments > mpnoMaxSegments {
-		return mpnoNormalizedOpts{}, fmt.Errorf("meshpiano: segments must be in [%d, %d], got %d", mpnoMinSegments, mpnoMaxSegments, opts.Segments)
+		return mpnoNormalizedOpts{}, fmt.Errorf("gen mesh piano: segments must be in [%d, %d], got %d", mpnoMinSegments, mpnoMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, fallback, label string) ([3]float64, error) {
@@ -236,7 +236,7 @@ func mpnoNormalizeOptions(opts MeshPianoOptions) (mpnoNormalizedOpts, error) {
 		}
 		c, err := mpnoParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshpiano: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh piano: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -420,7 +420,7 @@ func BuildMeshPiano(opts MeshPianoOptions) (*scenemodel.Built, MeshPianoReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("piano")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPianoReport{}, fmt.Errorf("meshpiano: build scene graph: %w", err)
+		return nil, MeshPianoReport{}, fmt.Errorf("gen mesh piano: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -491,7 +491,7 @@ func BuildMeshPiano(opts MeshPianoOptions) (*scenemodel.Built, MeshPianoReport, 
 // WriteMeshPianoGLB generates a procedural piano prop and writes it atomically to outPath.
 func WriteMeshPianoGLB(outPath string, opts MeshPianoOptions) (MeshPianoReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPianoReport{}, errors.New("meshpiano: output path is required")
+		return MeshPianoReport{}, errors.New("gen mesh piano: output path is required")
 	}
 
 	built, rep, err := BuildMeshPiano(opts)
@@ -501,14 +501,14 @@ func WriteMeshPianoGLB(outPath string, opts MeshPianoOptions) (MeshPianoReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPianoReport{}, fmt.Errorf("meshpiano: export glb: %w", err)
+		return MeshPianoReport{}, fmt.Errorf("gen mesh piano: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPianoReport{}, fmt.Errorf("meshpiano: mkdir: %w", err)
+		return MeshPianoReport{}, fmt.Errorf("gen mesh piano: mkdir: %w", err)
 	}
 	if err := mpnoWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPianoReport{}, fmt.Errorf("meshpiano: write %s: %w", outPath, err)
+		return MeshPianoReport{}, fmt.Errorf("gen mesh piano: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

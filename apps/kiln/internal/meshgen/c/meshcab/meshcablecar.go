@@ -92,11 +92,11 @@ func mcbcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcablecar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cablecar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcablecar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cablecar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -461,13 +461,13 @@ func mcbcrMaterialsForStyle(style string, lit bool, seed int64, ms *mcbcrMeshSet
 
 func mcbcrBuild(opts mcbcrOptions) (*scenemodel.Built, mcbcrReport, error) {
 	if math.IsNaN(opts.width) || math.IsInf(opts.width, 0) || opts.width < 0 {
-		return nil, mcbcrReport{}, fmt.Errorf("meshcablecar: width must be finite and >= 0, got %v", opts.width)
+		return nil, mcbcrReport{}, fmt.Errorf("gen mesh cablecar: width must be finite and >= 0, got %v", opts.width)
 	}
 	if math.IsNaN(opts.depth) || math.IsInf(opts.depth, 0) || opts.depth < 0 {
-		return nil, mcbcrReport{}, fmt.Errorf("meshcablecar: depth must be finite and >= 0, got %v", opts.depth)
+		return nil, mcbcrReport{}, fmt.Errorf("gen mesh cablecar: depth must be finite and >= 0, got %v", opts.depth)
 	}
 	if math.IsNaN(opts.height) || math.IsInf(opts.height, 0) || opts.height < 0 {
-		return nil, mcbcrReport{}, fmt.Errorf("meshcablecar: height must be finite and >= 0, got %v", opts.height)
+		return nil, mcbcrReport{}, fmt.Errorf("gen mesh cablecar: height must be finite and >= 0, got %v", opts.height)
 	}
 
 	ms := mcbcrNewMeshSet()
@@ -481,7 +481,7 @@ func mcbcrBuild(opts mcbcrOptions) (*scenemodel.Built, mcbcrReport, error) {
 	case "funicular":
 		mcbcrBuildFunicular(ms, opts.open, rng)
 	default:
-		return nil, mcbcrReport{}, fmt.Errorf("meshcablecar: unsupported style %q", opts.style)
+		return nil, mcbcrReport{}, fmt.Errorf("gen mesh cablecar: unsupported style %q", opts.style)
 	}
 
 	rawMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -510,14 +510,14 @@ func mcbcrBuild(opts mcbcrOptions) (*scenemodel.Built, mcbcrReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[1], 1) {
-		return nil, mcbcrReport{}, errors.New("meshcablecar: generated empty mesh")
+		return nil, mcbcrReport{}, errors.New("gen mesh cablecar: generated empty mesh")
 	}
 
 	rawW := rawMax[0] - rawMin[0]
 	rawH := rawMax[1] - rawMin[1]
 	rawD := rawMax[2] - rawMin[2]
 	if rawW < 1e-6 || rawH < 1e-6 || rawD < 1e-6 {
-		return nil, mcbcrReport{}, errors.New("meshcablecar: degenerate mesh bounds")
+		return nil, mcbcrReport{}, errors.New("gen mesh cablecar: degenerate mesh bounds")
 	}
 
 	sx, sy, sz := 1.0, 1.0, 1.0
@@ -578,7 +578,7 @@ func mcbcrBuild(opts mcbcrOptions) (*scenemodel.Built, mcbcrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cable_car")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcbcrReport{}, fmt.Errorf("meshcablecar: build scene graph: %w", err)
+		return nil, mcbcrReport{}, fmt.Errorf("gen mesh cablecar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -645,7 +645,7 @@ func mcbcrBuild(opts mcbcrOptions) (*scenemodel.Built, mcbcrReport, error) {
 
 func mcbcrWriteGLB(outPath string, opts mcbcrOptions) (mcbcrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcbcrReport{}, errors.New("meshcablecar: output path is required")
+		return mcbcrReport{}, errors.New("gen mesh cablecar: output path is required")
 	}
 	built, rep, err := mcbcrBuild(opts)
 	if err != nil {
@@ -653,13 +653,13 @@ func mcbcrWriteGLB(outPath string, opts mcbcrOptions) (mcbcrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcbcrReport{}, fmt.Errorf("meshcablecar: export glb: %w", err)
+		return mcbcrReport{}, fmt.Errorf("gen mesh cablecar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcbcrReport{}, fmt.Errorf("meshcablecar: mkdir: %w", err)
+		return mcbcrReport{}, fmt.Errorf("gen mesh cablecar: mkdir: %w", err)
 	}
 	if err := mcbcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcbcrReport{}, fmt.Errorf("meshcablecar: write %s: %w", outPath, err)
+		return mcbcrReport{}, fmt.Errorf("gen mesh cablecar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

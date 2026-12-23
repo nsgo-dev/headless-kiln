@@ -224,9 +224,9 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 		"-finish", "gray",
 		"-seed", "9",
 		"-json",
-		"-out", outArch,
+		"-o", outArch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmetaldetector arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh metaldetector arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmtdResult
@@ -263,9 +263,9 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 		"-preset", "bodyscanner",
 		"-finish", "white",
 		"-tray=false",
-		"-out", outScan,
+		"-o", outScan,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmetaldetector bodyscanner exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh metaldetector bodyscanner exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScan) || !strings.Contains(stdout.String(), "preset=bodyscanner") || !strings.Contains(stdout.String(), "tray=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -278,11 +278,11 @@ func TestMeshMetalDetectorCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "metaldetector"},
-		{"gen", "mesh", "metaldetector", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "metaldetector", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "metaldetector", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "metaldetector", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "metaldetector", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "metaldetector", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "metaldetector", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "metaldetector", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "metaldetector", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "metaldetector", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

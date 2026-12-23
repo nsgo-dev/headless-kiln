@@ -111,11 +111,11 @@ func mzphgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshzeppelinhangar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh zeppelinhangar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshzeppelinhangar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh zeppelinhangar needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1533,7 +1533,7 @@ func mzphgBuildScene(opts mzphgOptions) (*scenemodel.Built, mzphgReport, error) 
 	case mzphgStyleSteampunk:
 		mzphgBuildSteampunk(b, opts, rng)
 	default:
-		return nil, mzphgReport{}, fmt.Errorf("meshzeppelinhangar: unknown style %q", opts.Style)
+		return nil, mzphgReport{}, fmt.Errorf("gen mesh zeppelinhangar: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1606,7 +1606,7 @@ func mzphgBuildScene(opts mzphgOptions) (*scenemodel.Built, mzphgReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("zeppelin_hangar")
 	if err := root.AddChild(node); err != nil {
-		return nil, mzphgReport{}, fmt.Errorf("meshzeppelinhangar: build scene graph: %w", err)
+		return nil, mzphgReport{}, fmt.Errorf("gen mesh zeppelinhangar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1675,7 +1675,7 @@ func mzphgBuildScene(opts mzphgOptions) (*scenemodel.Built, mzphgReport, error) 
 
 func mzphgWriteGLB(outPath string, opts mzphgOptions) (mzphgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mzphgReport{}, errors.New("meshzeppelinhangar: output path is required")
+		return mzphgReport{}, errors.New("gen mesh zeppelinhangar: output path is required")
 	}
 	built, rep, err := mzphgBuildScene(opts)
 	if err != nil {
@@ -1683,13 +1683,13 @@ func mzphgWriteGLB(outPath string, opts mzphgOptions) (mzphgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mzphgReport{}, fmt.Errorf("meshzeppelinhangar: export glb: %w", err)
+		return mzphgReport{}, fmt.Errorf("gen mesh zeppelinhangar: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mzphgReport{}, fmt.Errorf("meshzeppelinhangar: mkdir: %w", err)
+		return mzphgReport{}, fmt.Errorf("gen mesh zeppelinhangar: mkdir: %w", err)
 	}
 	if err := mzphgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mzphgReport{}, fmt.Errorf("meshzeppelinhangar: write %s: %w", outPath, err)
+		return mzphgReport{}, fmt.Errorf("gen mesh zeppelinhangar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

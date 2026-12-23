@@ -36,7 +36,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outBrick,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfactory brick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh factory brick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfctResult
@@ -74,7 +74,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 		"-stacks", "3",
 		"-o", outFoundry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfactory foundry exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh factory foundry exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outFoundry) || !strings.Contains(stdout.String(), "preset=foundry") || !strings.Contains(stdout.String(), "stacks=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

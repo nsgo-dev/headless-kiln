@@ -195,7 +195,7 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRacer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharcadecab racer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh arcadecab racer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marbResult
@@ -230,7 +230,7 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 		"-players", "2",
 		"-o", outUpright,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharcadecab upright exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh arcadecab upright exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outUpright) || !strings.Contains(stdout.String(), "style=upright") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

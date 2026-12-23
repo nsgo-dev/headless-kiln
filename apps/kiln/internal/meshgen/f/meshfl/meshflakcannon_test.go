@@ -246,9 +246,9 @@ func TestMeshFlakCannonCLIOperations(t *testing.T) {
 		"-material", "orbital",
 		"-seed", "7",
 		"-json",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflakcannon scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh flakcannon scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mflkcResult
@@ -282,9 +282,9 @@ func TestMeshFlakCannonCLIOperations(t *testing.T) {
 		"-style", "wwii",
 		"-material", "olive",
 		"-elev", "30",
-		"-out", outWWII,
+		"-o", outWWII,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshflakcannon wwii exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh flakcannon wwii exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWWII) || !strings.Contains(stdout.String(), "style=wwii") || !strings.Contains(stdout.String(), "mat=olive") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -297,17 +297,17 @@ func TestMeshFlakCannonCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "flakcannon"},
-		{"gen", "mesh", "flakcannon", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-depth", "-2", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-elev", "-25", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-elev", "95", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-yaw", "400", "-out", outPath},
-		{"gen", "mesh", "flakcannon", "-yaw", "-400", "-out", outPath},
+		{"gen", "mesh", "flakcannon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-elev", "-25", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-elev", "95", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-yaw", "400", "-o", outPath},
+		{"gen", "mesh", "flakcannon", "-yaw", "-400", "-o", outPath},
 	}
 
 	for _, args := range cases {

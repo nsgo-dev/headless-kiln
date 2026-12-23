@@ -231,7 +231,7 @@ func TestTexLeatherStitchCLIDirectoryPrefixAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "leatherstitch",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "pebbled",
 		"-size", "64",
 		"-repeat", "4",
@@ -296,7 +296,7 @@ func TestTexLeatherStitchCLIDirectoryPrefixAndJSON(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "leatherstitch",
-		"-out", pngPrefix,
+		"-o", pngPrefix,
 		"-style", "vintage",
 		"-size", "32",
 		"-repeat", "2",
@@ -326,17 +326,17 @@ func TestTexLeatherStitchCLIValidationErrors(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "leather")
 	cases := [][]string{
 		{"gen", "tex", "leatherstitch"},
-		{"gen", "tex", "leatherstitch", "extra", "-out", outPath},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-style", "unknown"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-size", "16"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-size", "4096"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-repeat", "0"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-repeat", "32"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-wear", "-0.1"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-wear", "1.5"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-tint", "not-a-hex"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-tint", "#12345"},
-		{"gen", "tex", "leatherstitch", "-out", outPath, "-tint", "#zzzzzz"},
+		{"gen", "tex", "leatherstitch", "extra", "-o", outPath},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-style", "unknown"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-size", "16"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-size", "4096"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-repeat", "0"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-repeat", "32"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-wear", "-0.1"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-wear", "1.5"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-tint", "not-a-hex"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-tint", "#12345"},
+		{"gen", "tex", "leatherstitch", "-o", outPath, "-tint", "#zzzzzz"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -138,7 +138,7 @@ func TestMeshPlasmaCellDeterminismAndDimensions(t *testing.T) {
 		t.Fatalf("read c: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshplasmacell output is not deterministic for identical options")
+		t.Fatalf("gen mesh plasmacell output is not deterministic for identical options")
 	}
 	if bytes.Equal(bytesA, bytesC) {
 		t.Fatalf("expected different seed to produce distinct plasma filament / bolt orientation")
@@ -197,7 +197,7 @@ func TestMeshPlasmaCellCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshplasmacell drum exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh plasmacell drum exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mplcResult
@@ -232,7 +232,7 @@ func TestMeshPlasmaCellCLIOperations(t *testing.T) {
 		"-plasma", "cyan",
 		"-o", outCanister,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshplasmacell canister exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh plasmacell canister exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCanister) || !strings.Contains(stdout.String(), "style=canister") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

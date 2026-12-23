@@ -29,7 +29,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 		"-o", linOut,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texramp linear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex ramp linear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc trmpResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -60,7 +60,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 		"-o", radOut,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texramp radial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ramp radial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), radOut) {
 		t.Fatalf("expected output path in stdout, got %q", stdout.String())
@@ -84,7 +84,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 		"-o", gridOut,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texramp grid exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ramp grid exit %d, stderr=%s", code, stderr.String())
 	}
 	gotGrid := clikittest.ReadNRGBA(t, gridOut)
 	if gotGrid.NRGBAAt(0, 4) != (color.NRGBA{255, 255, 255, 255}) {
@@ -130,7 +130,7 @@ func TestTexRampCLIGradient(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "tex", "ramp", "-width", "8", "-height", "8", "-stops", "#000000,#ff4000:0.5,#ffffff", "-gradient", grad, "-o", filepath.Join(dir, "fire.png"), "-json"}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texramp -gradient exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ramp -gradient exit %d, stderr=%s", code, stderr.String())
 	}
 	var doc trmpResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -143,7 +143,7 @@ func TestTexRampCLIGradient(t *testing.T) {
 		stderr.Reset()
 		code := Run(append([]string{"gen", "tex", "ramp", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr)
 		if code != ExitUsage || !strings.Contains(stderr.String(), "-gradient") {
-			t.Errorf("texramp %v: exit %d, stderr=%s", args, code, stderr.String())
+			t.Errorf("gen tex ramp %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 	}
 }

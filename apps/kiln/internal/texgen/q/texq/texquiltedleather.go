@@ -128,7 +128,7 @@ func tqltlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tqltlDefaultStyle, "quilted leather `style` ("+strings.Join(tqltlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tqltlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tqltlMinSize, tqltlMaxSize))
 	fs.IntVar(&repeat, "repeat", tqltlDefaultRepeat, fmt.Sprintf("diamond tuft `repeats` per edge (%d..%d)", tqltlMinRepeat, tqltlMaxRepeat))
@@ -139,11 +139,11 @@ func tqltlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texquiltedleather takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex quiltedleather takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texquiltedleather requires -out <prefix>")
+			return clikit.Usagef("gen tex quiltedleather requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -126,31 +126,31 @@ func mbrlNormalizeOptions(opts MeshBarrelOptions) (mbrlNormalizedOpts, error) {
 	switch style {
 	case "wooden", "oildrum", "explosive", "keg", "scifi":
 	default:
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: unsupported style %q (want wooden, oildrum, explosive, keg, or scifi)", opts.Style)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: unsupported style %q (want wooden, oildrum, explosive, keg, or scifi)", opts.Style)
 	}
 
 	if !mbrlIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: height must be finite and > 0, got %v", opts.Height)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbrlIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: radius must be finite and > 0, got %v", opts.Radius)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: radius must be finite and > 0, got %v", opts.Radius)
 	}
 
 	bulge := opts.Bulge
 	if !mbrlIsFinite(bulge) {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: bulge must be finite, got %v", bulge)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: bulge must be finite, got %v", bulge)
 	}
 	if bulge == mbrlAutoBulge {
 		bulge = mbrlDefaultStyleBulge(style)
 	} else if bulge < mbrlMinBulge || bulge > mbrlMaxBulge {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: bulge must be in [%.1f, %.1f], got %v", mbrlMinBulge, mbrlMaxBulge, bulge)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: bulge must be in [%.1f, %.1f], got %v", mbrlMinBulge, mbrlMaxBulge, bulge)
 	}
 
 	if opts.Hoops < mbrlMinHoops || opts.Hoops > mbrlMaxHoops {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: hoops must be in [%d, %d], got %d", mbrlMinHoops, mbrlMaxHoops, opts.Hoops)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: hoops must be in [%d, %d], got %d", mbrlMinHoops, mbrlMaxHoops, opts.Hoops)
 	}
 	if opts.Segments < mbrlMinSegments || opts.Segments > mbrlMaxSegments {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: segments must be in [%d, %d], got %d", mbrlMinSegments, mbrlMaxSegments, opts.Segments)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: segments must be in [%d, %d], got %d", mbrlMinSegments, mbrlMaxSegments, opts.Segments)
 	}
 
 	defBodyHex, defHoopHex := mbrlDefaultStyleColors(style)
@@ -160,7 +160,7 @@ func mbrlNormalizeOptions(opts MeshBarrelOptions) (mbrlNormalizedOpts, error) {
 	}
 	bodyColor, err := mbrlParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: body-color: %w", err)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: body-color: %w", err)
 	}
 
 	hoopHex := strings.TrimSpace(opts.HoopColor)
@@ -169,7 +169,7 @@ func mbrlNormalizeOptions(opts MeshBarrelOptions) (mbrlNormalizedOpts, error) {
 	}
 	hoopColor, err := mbrlParseHexRGBLinear(hoopHex)
 	if err != nil {
-		return mbrlNormalizedOpts{}, fmt.Errorf("meshbarrel: hoop-color: %w", err)
+		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: hoop-color: %w", err)
 	}
 
 	return mbrlNormalizedOpts{
@@ -262,14 +262,14 @@ func BuildMeshBarrel(opts MeshBarrelOptions) (*scenemodel.Built, MeshBarrelRepor
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBarrelReport{}, fmt.Errorf("meshbarrel: style %q produced no geometry", cfg.style)
+		return nil, MeshBarrelReport{}, fmt.Errorf("gen mesh barrel: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "barrel_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBarrelReport{}, fmt.Errorf("meshbarrel: build scene graph: %w", err)
+		return nil, MeshBarrelReport{}, fmt.Errorf("gen mesh barrel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -305,7 +305,7 @@ func BuildMeshBarrel(opts MeshBarrelOptions) (*scenemodel.Built, MeshBarrelRepor
 // WriteMeshBarrelGLB generates a procedural barrel/drum/canister GLB and writes it atomically to outPath.
 func WriteMeshBarrelGLB(outPath string, opts MeshBarrelOptions) (MeshBarrelReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBarrelReport{}, errors.New("meshbarrel: output path is required")
+		return MeshBarrelReport{}, errors.New("gen mesh barrel: output path is required")
 	}
 
 	built, rep, err := BuildMeshBarrel(opts)
@@ -315,14 +315,14 @@ func WriteMeshBarrelGLB(outPath string, opts MeshBarrelOptions) (MeshBarrelRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBarrelReport{}, fmt.Errorf("meshbarrel: export glb: %w", err)
+		return MeshBarrelReport{}, fmt.Errorf("gen mesh barrel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBarrelReport{}, fmt.Errorf("meshbarrel: mkdir: %w", err)
+		return MeshBarrelReport{}, fmt.Errorf("gen mesh barrel: mkdir: %w", err)
 	}
 	if err := mbrlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBarrelReport{}, fmt.Errorf("meshbarrel: write %s: %w", outPath, err)
+		return MeshBarrelReport{}, fmt.Errorf("gen mesh barrel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

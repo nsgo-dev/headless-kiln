@@ -50,7 +50,7 @@ func TestTexNormal2AOCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texnormal2ao",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-radius", "12",
 		"-directions", "16",
 		"-strength", "1.4",
@@ -94,7 +94,7 @@ func TestTexNormal2AOCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texnormal2ao",
 		"-in", inPath,
-		"-out", plainOut,
+		"-o", plainOut,
 		"-wrap=false",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnormal2ao plain exit %d, stderr=%s", code, stderr.String())
@@ -113,16 +113,16 @@ func TestTexNormal2AOCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texnormal2ao"},
 		{"texnormal2ao", "-in", inPath},
-		{"texnormal2ao", "-out", outPath},
-		{"texnormal2ao", "extra", "-in", inPath, "-out", outPath},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-radius", "0"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-radius", "65"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-directions", "3"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-directions", "65"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-strength", "0"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-power", "0"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-bias", "-0.1"},
-		{"texnormal2ao", "-in", inPath, "-out", outPath, "-bias", "0.6"},
+		{"texnormal2ao", "-o", outPath},
+		{"texnormal2ao", "extra", "-in", inPath, "-o", outPath},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-radius", "0"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-radius", "65"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-directions", "3"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-directions", "65"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-strength", "0"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-power", "0"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-bias", "-0.1"},
+		{"texnormal2ao", "-in", inPath, "-o", outPath, "-bias", "0.6"},
 	}
 
 	for _, args := range cases {
@@ -137,7 +137,7 @@ func TestTexNormal2AOCLIUsageErrors(t *testing.T) {
 	if code := Run([]string{
 		"texnormal2ao",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed; stderr=%s", code, stderr.String())

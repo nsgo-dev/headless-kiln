@@ -37,7 +37,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outElectric,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshguitar electric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh guitar electric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgtrResult
@@ -75,7 +75,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 		"-stand=false",
 		"-o", outLute,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshguitar lute exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh guitar lute exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLute) || !strings.Contains(stdout.String(), "preset=lute") || !strings.Contains(stdout.String(), "stand=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

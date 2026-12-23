@@ -37,7 +37,7 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -157,7 +157,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 			"-color", "emerald",
 			"-finish", "white",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%s): %d stderr=%s", out, code, stderr.String())
 		}
@@ -207,7 +207,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 		"-color", "amber",
 		"-finish", "copper",
 		"-json",
-		"-out", outUnlit,
+		"-o", outUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit run failed: %d stderr=%s", code, stderr.String())
 	}
@@ -226,14 +226,14 @@ func TestMeshWarpCoreCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "warpcore"},
-		{"gen", "mesh", "warpcore", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-rings", "3", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-rings", "11", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-color", "magenta", "-out", outPath},
-		{"gen", "mesh", "warpcore", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "warpcore", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-rings", "3", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-rings", "11", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-color", "magenta", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

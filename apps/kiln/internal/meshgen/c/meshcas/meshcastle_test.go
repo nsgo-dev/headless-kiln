@@ -38,7 +38,7 @@ func TestMeshCastleCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcastle medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh castle medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcstResult
@@ -77,7 +77,7 @@ func TestMeshCastleCLIOperations(t *testing.T) {
 		"-battlements=false",
 		"-o", outDread,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcastle dread exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh castle dread exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDread) || !strings.Contains(stdout.String(), "preset=dread") || !strings.Contains(stdout.String(), "towers=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -84,11 +84,11 @@ func mgsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshguildsign takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh guildsign takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshguildsign needs -o <output.glb>")
+			return clikit.Usagef("gen mesh guildsign needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1342,7 +1342,7 @@ func mgsnBuildApothecary(p *mgsnParts, w, d, h float64, rng *mgsnRNG) {
 
 func mgsnBuild(opts mgsnOptions) (*scenemodel.Built, mgsnReport, error) {
 	if !mgsnValidStyle(opts.Style) {
-		return nil, mgsnReport{}, fmt.Errorf("meshguildsign: invalid style %q", opts.Style)
+		return nil, mgsnReport{}, fmt.Errorf("gen mesh guildsign: invalid style %q", opts.Style)
 	}
 	w, d, h := mgsnResolveDims(opts)
 	rng := mgsnNewRNG(opts.Seed)
@@ -1430,7 +1430,7 @@ func mgsnBuild(opts mgsnOptions) (*scenemodel.Built, mgsnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("guildsign")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgsnReport{}, fmt.Errorf("meshguildsign: build scene graph: %w", err)
+		return nil, mgsnReport{}, fmt.Errorf("gen mesh guildsign: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1509,7 +1509,7 @@ func mgsnCleanVec3(v [3]float64) [3]float64 {
 
 func mgsnWriteGLB(outPath string, opts mgsnOptions) (mgsnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgsnReport{}, errors.New("meshguildsign: output path is required")
+		return mgsnReport{}, errors.New("gen mesh guildsign: output path is required")
 	}
 
 	built, rep, err := mgsnBuild(opts)
@@ -1519,14 +1519,14 @@ func mgsnWriteGLB(outPath string, opts mgsnOptions) (mgsnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgsnReport{}, fmt.Errorf("meshguildsign: export glb: %w", err)
+		return mgsnReport{}, fmt.Errorf("gen mesh guildsign: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgsnReport{}, fmt.Errorf("meshguildsign: mkdir: %w", err)
+		return mgsnReport{}, fmt.Errorf("gen mesh guildsign: mkdir: %w", err)
 	}
 	if err := mgsnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgsnReport{}, fmt.Errorf("meshguildsign: write %s: %w", outPath, err)
+		return mgsnReport{}, fmt.Errorf("gen mesh guildsign: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -243,9 +243,9 @@ func TestMeshControlPanelCLIOperations(t *testing.T) {
 		"-lit=true",
 		"-seed", "7",
 		"-json",
-		"-out", outNuclear,
+		"-o", outNuclear,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcontrolpanel nuclear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh controlpanel nuclear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mctpnResult
@@ -280,9 +280,9 @@ func TestMeshControlPanelCLIOperations(t *testing.T) {
 		"-style", "scifi",
 		"-material", "titanium",
 		"-lit=false",
-		"-out", outSciFi,
+		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcontrolpanel scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh controlpanel scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "style=scifi") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -295,17 +295,17 @@ func TestMeshControlPanelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "controlpanel"},
-		{"gen", "mesh", "controlpanel", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-material", "wood", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-width", "0.10", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-width", "3.0", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-depth", "0.02", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-depth", "1.5", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-height", "0.10", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-height", "3.5", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-open", "-5", "-out", outPath},
-		{"gen", "mesh", "controlpanel", "-open", "150", "-out", outPath},
+		{"gen", "mesh", "controlpanel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-width", "3.0", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-depth", "0.02", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-depth", "1.5", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-height", "0.10", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-height", "3.5", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-open", "-5", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-open", "150", "-o", outPath},
 	}
 
 	for _, args := range cases {

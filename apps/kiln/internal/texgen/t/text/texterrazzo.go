@@ -57,10 +57,10 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texterrazzo takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex terrazzo takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texterrazzo requires -o <output.png>")
+			return clikit.Usagef("gen tex terrazzo requires -o <output.png>")
 		}
 
 		style, err := mediatexthatch.ParseTexTerrazzoStyle(styleStr)

@@ -25,7 +25,7 @@ func TestMeshAirConditionerAllStylesAndValidity(t *testing.T) {
 				"-style", style,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
@@ -128,7 +128,7 @@ func TestMeshAirConditionerFlagsMaterialsAndDeterminism(t *testing.T) {
 			"-brackets=true",
 			"-material", "weathered",
 			"-seed", "77",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -206,18 +206,18 @@ func TestMeshAirConditionerCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "airconditioner"},
-		{"gen", "mesh", "airconditioner", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-material", "marble", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-width", "0.10", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-width", "9.0", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-depth", "-0.5", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-depth", "0.10", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-depth", "5.0", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-height", "-1", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-height", "0.10", "-out", outPath},
-		{"gen", "mesh", "airconditioner", "-height", "6.0", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "0.10", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "0.10", "-o", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "6.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

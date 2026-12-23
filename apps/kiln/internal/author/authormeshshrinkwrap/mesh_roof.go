@@ -100,26 +100,26 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	switch style {
 	case "gable", "hip", "shed", "pagoda", "dome":
 	default:
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: unsupported style %q (want gable, hip, shed, pagoda, or dome)", opts.Style)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: unsupported style %q (want gable, hip, shed, pagoda, or dome)", opts.Style)
 	}
 
 	if !mrofIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: width must be finite and > 0, got %v", opts.Width)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mrofIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: depth must be finite and > 0, got %v", opts.Depth)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mrofIsFinite(opts.Height) || opts.Height <= 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: height must be finite and > 0, got %v", opts.Height)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mrofIsFinite(opts.Overhang) || opts.Overhang < 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: overhang must be finite and >= 0, got %v", opts.Overhang)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: overhang must be finite and >= 0, got %v", opts.Overhang)
 	}
 	if !mrofIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if !mrofIsFinite(opts.UVScale) || opts.UVScale <= 0 {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: uv-scale must be finite and > 0, got %v", opts.UVScale)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: uv-scale must be finite and > 0, got %v", opts.UVScale)
 	}
 
 	hexColor := strings.TrimSpace(opts.Color)
@@ -128,7 +128,7 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	}
 	colorLin, err := mrofParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: color: %w", err)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: color: %w", err)
 	}
 
 	hexTrim := strings.TrimSpace(opts.TrimColor)
@@ -137,7 +137,7 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	}
 	trimLin, err := mrofParseHexRGBLinear(hexTrim)
 	if err != nil {
-		return mrofNormalizedOpts{}, fmt.Errorf("meshroof: trim-color: %w", err)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: trim-color: %w", err)
 	}
 
 	return mrofNormalizedOpts{
@@ -245,7 +245,7 @@ func BuildMeshRoof(opts MeshRoofOptions) (*scenemodel.Built, MeshRoofReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("roof")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRoofReport{}, fmt.Errorf("meshroof: build scene graph: %w", err)
+		return nil, MeshRoofReport{}, fmt.Errorf("gen mesh roof: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -279,7 +279,7 @@ func BuildMeshRoof(opts MeshRoofOptions) (*scenemodel.Built, MeshRoofReport, err
 // WriteMeshRoofGLB generates a modular architectural roof mesh and writes it atomically to outPath.
 func WriteMeshRoofGLB(outPath string, opts MeshRoofOptions) (MeshRoofReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRoofReport{}, errors.New("meshroof: output path is required")
+		return MeshRoofReport{}, errors.New("gen mesh roof: output path is required")
 	}
 
 	built, rep, err := BuildMeshRoof(opts)
@@ -289,14 +289,14 @@ func WriteMeshRoofGLB(outPath string, opts MeshRoofOptions) (MeshRoofReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRoofReport{}, fmt.Errorf("meshroof: export glb: %w", err)
+		return MeshRoofReport{}, fmt.Errorf("gen mesh roof: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRoofReport{}, fmt.Errorf("meshroof: mkdir: %w", err)
+		return MeshRoofReport{}, fmt.Errorf("gen mesh roof: mkdir: %w", err)
 	}
 	if err := mrofWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRoofReport{}, fmt.Errorf("meshroof: write %s: %w", outPath, err)
+		return MeshRoofReport{}, fmt.Errorf("gen mesh roof: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

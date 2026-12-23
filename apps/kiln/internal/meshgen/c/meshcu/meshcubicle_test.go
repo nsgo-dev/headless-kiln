@@ -210,9 +210,9 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 		"-color", "blue",
 		"-seed", "9",
 		"-json",
-		"-out", outQuad,
+		"-o", outQuad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcubicle quad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cubicle quad exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcblResult
@@ -249,9 +249,9 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 		"-preset", "retro",
 		"-color", "beige",
 		"-monitors", "1",
-		"-out", outRetro,
+		"-o", outRetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcubicle retro exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cubicle retro exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRetro) ||
 		!strings.Contains(stdout.String(), "preset=retro") ||
@@ -266,13 +266,13 @@ func TestMeshCubicleCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cubicle"},
-		{"gen", "mesh", "cubicle", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-monitors", "0", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-monitors", "4", "-out", outPath},
-		{"gen", "mesh", "cubicle", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "cubicle", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-monitors", "0", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-monitors", "4", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

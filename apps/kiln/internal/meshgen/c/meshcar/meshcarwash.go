@@ -122,7 +122,7 @@ func mcrwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcrwsDefaultStyle, "car wash `style`: gantry, selfserve, or truck")
 	fs.Float64Var(&length, "length", 0, "wash bay or lane `length` in meters (0 uses style default; 4.0..28.0)")
 	fs.Float64Var(&width, "width", 0, "wash bay or portal `width` in meters (0 uses style default; 3.0..12.0)")
@@ -134,11 +134,11 @@ func mcrwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcarwash takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh carwash takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcarwash needs -out <output.glb>")
+			return clikit.Usagef("gen mesh carwash needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1387,7 +1387,7 @@ func mcrwsBuildScene(opts mcrwsOptions) (*scenemodel.Built, mcrwsReport, error) 
 	case mcrwsStyleTruck:
 		mcrwsBuildTruck(b, opts, rng)
 	default:
-		return nil, mcrwsReport{}, fmt.Errorf("meshcarwash: unknown style %q", opts.Style)
+		return nil, mcrwsReport{}, fmt.Errorf("gen mesh carwash: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1465,7 +1465,7 @@ func mcrwsBuildScene(opts mcrwsOptions) (*scenemodel.Built, mcrwsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("car_wash")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrwsReport{}, fmt.Errorf("meshcarwash: build scene graph: %w", err)
+		return nil, mcrwsReport{}, fmt.Errorf("gen mesh carwash: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1535,7 +1535,7 @@ func mcrwsBuildScene(opts mcrwsOptions) (*scenemodel.Built, mcrwsReport, error) 
 
 func mcrwsWriteGLB(outPath string, opts mcrwsOptions) (mcrwsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrwsReport{}, errors.New("meshcarwash: output path is required")
+		return mcrwsReport{}, errors.New("gen mesh carwash: output path is required")
 	}
 	built, rep, err := mcrwsBuildScene(opts)
 	if err != nil {
@@ -1543,13 +1543,13 @@ func mcrwsWriteGLB(outPath string, opts mcrwsOptions) (mcrwsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrwsReport{}, fmt.Errorf("meshcarwash: export glb: %w", err)
+		return mcrwsReport{}, fmt.Errorf("gen mesh carwash: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrwsReport{}, fmt.Errorf("meshcarwash: mkdir: %w", err)
+		return mcrwsReport{}, fmt.Errorf("gen mesh carwash: mkdir: %w", err)
 	}
 	if err := mcrwsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrwsReport{}, fmt.Errorf("meshcarwash: write %s: %w", outPath, err)
+		return mcrwsReport{}, fmt.Errorf("gen mesh carwash: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

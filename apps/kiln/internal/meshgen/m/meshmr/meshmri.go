@@ -83,7 +83,7 @@ func mmriDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmriDefaultPreset, "scanner `preset`: mri, ct, open, carm, scifi, or abandoned")
 	fs.Float64Var(&scale, "scale", mmriDefaultScale, "uniform model `scale` multiplier (> 0)")
 	fs.Float64Var(&tablePos, "table-pos", mmriDefaultTablePos, "patient table slide extension into bore (0.0..1.0)")
@@ -95,11 +95,11 @@ func mmriDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmri takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mri takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmri needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mri needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -267,14 +267,14 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 	switch preset {
 	case "mri", "ct", "open", "carm", "scifi", "abandoned":
 	default:
-		return nil, mmriReport{}, fmt.Errorf("meshmri: invalid preset %q", opts.Preset)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: invalid preset %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mmriReport{}, fmt.Errorf("meshmri: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if math.IsNaN(opts.TablePos) || math.IsInf(opts.TablePos, 0) || opts.TablePos < 0 || opts.TablePos > 1 {
-		return nil, mmriReport{}, fmt.Errorf("meshmri: table-pos must be in [0, 1], got %v", opts.TablePos)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: table-pos must be in [0, 1], got %v", opts.TablePos)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -284,7 +284,7 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 	switch finish {
 	case "clinical", "blue", "gray", "weathered", "scifi":
 	default:
-		return nil, mmriReport{}, fmt.Errorf("meshmri: invalid finish %q", opts.Finish)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: invalid finish %q", opts.Finish)
 	}
 
 	rng := mmriNewRNG(opts.Seed)
@@ -427,7 +427,7 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mri_scanner")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmriReport{}, fmt.Errorf("meshmri: build scene graph: %w", err)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 
 func mmriWriteGLB(outPath string, opts mmriOptions) (mmriReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmriReport{}, errors.New("meshmri: output path is required")
+		return mmriReport{}, errors.New("gen mesh mri: output path is required")
 	}
 
 	built, rep, err := mmriBuild(opts)
@@ -506,14 +506,14 @@ func mmriWriteGLB(outPath string, opts mmriOptions) (mmriReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmriReport{}, fmt.Errorf("meshmri: export glb: %w", err)
+		return mmriReport{}, fmt.Errorf("gen mesh mri: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmriReport{}, fmt.Errorf("meshmri: mkdir: %w", err)
+		return mmriReport{}, fmt.Errorf("gen mesh mri: mkdir: %w", err)
 	}
 	if err := mmriWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmriReport{}, fmt.Errorf("meshmri: write %s: %w", outPath, err)
+		return mmriReport{}, fmt.Errorf("gen mesh mri: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

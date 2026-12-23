@@ -58,7 +58,7 @@ func ParseTexGlassMode(raw string) (TexGlassMode, error) {
 	case TexGlassRaindrops, TexGlassFrosted, TexGlassFluted, TexGlassShattered:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texglass mode %q (want %s)", raw, strings.Join(ListTexGlassModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex glass mode %q (want %s)", raw, strings.Join(ListTexGlassModes(), ", "))
 	}
 }
 

@@ -93,11 +93,11 @@ func mprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshportcullis takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh portcullis takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshportcullis needs -o <output.glb>")
+			return clikit.Usagef("gen mesh portcullis needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1238,7 +1238,7 @@ func mprcBuild(opts mprcOptions) (*scenemodel.Built, mprcReport, error) {
 	case "fortress":
 		mprcBuildFortress(rig, opts, rng)
 	default:
-		return nil, mprcReport{}, fmt.Errorf("meshportcullis: unknown style %q", opts.Style)
+		return nil, mprcReport{}, fmt.Errorf("gen mesh portcullis: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1251,7 +1251,7 @@ func mprcBuild(opts mprcOptions) (*scenemodel.Built, mprcReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mprcReport{}, errors.New("meshportcullis: generated empty mesh")
+		return nil, mprcReport{}, errors.New("gen mesh portcullis: generated empty mesh")
 	}
 	if math.Abs(minY) > 1e-9 {
 		for _, sub := range rig.all() {
@@ -1301,7 +1301,7 @@ func mprcBuild(opts mprcOptions) (*scenemodel.Built, mprcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mprcReport{}, fmt.Errorf("meshportcullis: build scene graph: %w", err)
+		return nil, mprcReport{}, fmt.Errorf("gen mesh portcullis: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1388,7 +1388,7 @@ func mprcWriteFileAtomic(path string, data []byte) error {
 
 func mprcWriteGLB(outPath string, opts mprcOptions) (mprcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mprcReport{}, errors.New("meshportcullis: output path is required")
+		return mprcReport{}, errors.New("gen mesh portcullis: output path is required")
 	}
 
 	built, rep, err := mprcBuild(opts)
@@ -1398,14 +1398,14 @@ func mprcWriteGLB(outPath string, opts mprcOptions) (mprcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mprcReport{}, fmt.Errorf("meshportcullis: export glb: %w", err)
+		return mprcReport{}, fmt.Errorf("gen mesh portcullis: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mprcReport{}, fmt.Errorf("meshportcullis: mkdir: %w", err)
+		return mprcReport{}, fmt.Errorf("gen mesh portcullis: mkdir: %w", err)
 	}
 	if err := mprcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mprcReport{}, fmt.Errorf("meshportcullis: write %s: %w", outPath, err)
+		return mprcReport{}, fmt.Errorf("gen mesh portcullis: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -25,7 +25,7 @@ func TestTexKevlarWeaveCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "kevlarweave",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -259,7 +259,7 @@ func TestTexKevlarWeaveOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "kevlarweave",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "ripstop",
 		"-size", "32",
 		"-repeat", "4",
@@ -284,7 +284,7 @@ func TestTexKevlarWeaveOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "kevlarweave",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -307,15 +307,15 @@ func TestTexKevlarWeaveValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{name: "missing out", args: []string{"gen", "tex", "kevlarweave"}},
-		{name: "positional arg", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "extra"}},
-		{name: "invalid style", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-style", "chainmail"}},
-		{name: "invalid tint", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-tint", "notacolor"}},
-		{name: "size too small", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-size", "8"}},
-		{name: "size too large", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-size", "8192"}},
-		{name: "repeat too small", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-repeat", "0"}},
-		{name: "repeat too large", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-repeat", "128"}},
-		{name: "wear negative", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-wear", "-0.1"}},
-		{name: "wear above one", args: []string{"gen", "tex", "kevlarweave", "-out", prefix, "-wear", "1.5"}},
+		{name: "positional arg", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "extra"}},
+		{name: "invalid style", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-style", "chainmail"}},
+		{name: "invalid tint", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-tint", "notacolor"}},
+		{name: "size too small", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-size", "8"}},
+		{name: "size too large", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-size", "8192"}},
+		{name: "repeat too small", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-repeat", "0"}},
+		{name: "repeat too large", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-repeat", "128"}},
+		{name: "wear negative", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-wear", "-0.1"}},
+		{name: "wear above one", args: []string{"gen", "tex", "kevlarweave", "-o", prefix, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

@@ -104,23 +104,23 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	switch style {
 	case "boulder", "cliff", "crystal", "stalagmite", "lowpoly":
 	default:
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: unsupported style %q (want boulder, cliff, crystal, stalagmite, or lowpoly)", opts.Style)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: unsupported style %q (want boulder, cliff, crystal, stalagmite, or lowpoly)", opts.Style)
 	}
 
 	if !mrckIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: radius must be finite and > 0, got %v", opts.Radius)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mrckIsFinite(opts.ScaleY) || opts.ScaleY <= 0 {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: scale-y must be finite and > 0, got %v", opts.ScaleY)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: scale-y must be finite and > 0, got %v", opts.ScaleY)
 	}
 	if opts.Detail < mrckMinDetail || opts.Detail > mrckMaxDetail {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: detail must be in [%d, %d], got %d", mrckMinDetail, mrckMaxDetail, opts.Detail)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: detail must be in [%d, %d], got %d", mrckMinDetail, mrckMaxDetail, opts.Detail)
 	}
 	if !mrckIsFinite(opts.Roughness) || opts.Roughness < 0 || opts.Roughness > 1 {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: roughness must be in [0, 1], got %v", opts.Roughness)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: roughness must be in [0, 1], got %v", opts.Roughness)
 	}
 	if !mrckIsFinite(opts.Moss) || opts.Moss < 0 || opts.Moss > 1 {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: moss must be in [0, 1], got %v", opts.Moss)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: moss must be in [0, 1], got %v", opts.Moss)
 	}
 
 	hexColor := strings.TrimSpace(opts.Color)
@@ -129,7 +129,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	}
 	colorLinear, err := mrckParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: color: %w", err)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: color: %w", err)
 	}
 
 	hexMoss := strings.TrimSpace(opts.MossColor)
@@ -138,7 +138,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	}
 	mossColorLinear, err := mrckParseHexRGBLinear(hexMoss)
 	if err != nil {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: moss-color: %w", err)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: moss-color: %w", err)
 	}
 
 	count := opts.Count
@@ -146,7 +146,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 		count = mrckDefaultCount
 	}
 	if count < mrckMinCount || count > mrckMaxCount {
-		return mrckNormalizedOpts{}, fmt.Errorf("meshrock: count must be in [%d, %d], got %d", mrckMinCount, mrckMaxCount, count)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: count must be in [%d, %d], got %d", mrckMinCount, mrckMaxCount, count)
 	}
 
 	flatShade := opts.FlatShade
@@ -294,7 +294,7 @@ func BuildMeshRock(opts MeshRockOptions) (*scenemodel.Built, MeshRockReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("rock")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRockReport{}, fmt.Errorf("meshrock: build scene graph: %w", err)
+		return nil, MeshRockReport{}, fmt.Errorf("gen mesh rock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -326,7 +326,7 @@ func BuildMeshRock(opts MeshRockOptions) (*scenemodel.Built, MeshRockReport, err
 // WriteMeshRockGLB generates a procedural rock mesh and writes it atomically to outPath.
 func WriteMeshRockGLB(outPath string, opts MeshRockOptions) (MeshRockReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshRockReport{}, errors.New("meshrock: output path is required")
+		return MeshRockReport{}, errors.New("gen mesh rock: output path is required")
 	}
 
 	built, rep, err := BuildMeshRock(opts)
@@ -336,14 +336,14 @@ func WriteMeshRockGLB(outPath string, opts MeshRockOptions) (MeshRockReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRockReport{}, fmt.Errorf("meshrock: export glb: %w", err)
+		return MeshRockReport{}, fmt.Errorf("gen mesh rock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRockReport{}, fmt.Errorf("meshrock: mkdir: %w", err)
+		return MeshRockReport{}, fmt.Errorf("gen mesh rock: mkdir: %w", err)
 	}
 	if err := mrckWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRockReport{}, fmt.Errorf("meshrock: write %s: %w", outPath, err)
+		return MeshRockReport{}, fmt.Errorf("gen mesh rock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

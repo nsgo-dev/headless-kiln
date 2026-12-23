@@ -131,7 +131,7 @@ func TestMeshForceFieldDeterminismAndSeed(t *testing.T) {
 		t.Fatalf("read c: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshforcefield output is not deterministic for identical options")
+		t.Fatalf("gen mesh forcefield output is not deterministic for identical options")
 	}
 	if bytes.Equal(bytesA, bytesC) {
 		t.Fatalf("expected different seed to change geometry micro-detail")
@@ -156,7 +156,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGate,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforcefield gate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh forcefield gate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mffdResult
@@ -193,7 +193,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 		"-style", "lasergrid",
 		"-o", outLaser,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforcefield lasergrid exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh forcefield lasergrid exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outLaser) || !strings.Contains(outText, "style=lasergrid") || !strings.Contains(outText, "active=true") {
@@ -210,7 +210,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 		"-active=false",
 		"-o", outCover,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforcefield cover exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh forcefield cover exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=cover") || !strings.Contains(stdout.String(), "active=false") {
 		t.Fatalf("unexpected cover stdout: %q", stdout.String())

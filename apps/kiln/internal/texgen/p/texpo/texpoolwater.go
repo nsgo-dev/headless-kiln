@@ -105,7 +105,7 @@ func tplwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tplwtDefaultStyle, "water surface `style` (pool, lagoon, pond)")
 	fs.IntVar(&size, "size", tplwtDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tplwtMinSize, tplwtMaxSize))
 	fs.IntVar(&repeat, "repeat", tplwtDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tplwtMinRepeat, tplwtMaxRepeat))
@@ -116,11 +116,11 @@ func tplwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpoolwater takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex poolwater takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texpoolwater requires -out <directory>")
+			return clikit.Usagef("gen tex poolwater requires -o <directory>")
 		}
 
 		style, err := tplwtParseStyle(styleStr)

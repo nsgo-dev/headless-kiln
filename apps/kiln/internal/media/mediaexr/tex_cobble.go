@@ -68,7 +68,7 @@ func ParseTexCobblePattern(raw string) (TexCobblePattern, error) {
 	case TexCobblePatternCobble, TexCobblePatternFlagstone, TexCobblePatternSett, TexCobblePatternAshlar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcobble pattern %q (want %s)", raw, strings.Join(ListTexCobblePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex cobble pattern %q (want %s)", raw, strings.Join(ListTexCobblePatterns(), ", "))
 	}
 }
 
@@ -96,7 +96,7 @@ func ParseTexCobblePreset(raw string) (TexCobblePreset, error) {
 		TexCobblePresetRomanTravertine:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcobble preset %q (want %s)", raw, strings.Join(ListTexCobblePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex cobble preset %q (want %s)", raw, strings.Join(ListTexCobblePresets(), ", "))
 	}
 }
 

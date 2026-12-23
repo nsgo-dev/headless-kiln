@@ -125,7 +125,7 @@ func mbndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mbndsDefaultStyle, "bandsaw `style`: woodshop, metal, or sawmill")
 	fs.StringVar(&material, "material", "", "enamel/body `preset`: green, grey, blue, red, stainless, or weathered (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall bandsaw `width` in metres (0 uses style default; range [0.4, 3.5])")
@@ -138,11 +138,11 @@ func mbndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbandsaw takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bandsaw takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbandsaw needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bandsaw needs -o <output.glb>")
 		}
 
 		opts := mbndsOptions{
@@ -2059,7 +2059,7 @@ func mbndsBuildScene(opts mbndsOptions) (*scenemodel.Built, mbndsReport, error) 
 func mbndsWriteGLB(outPath string, opts mbndsOptions) (mbndsReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mbndsReport{}, fmt.Errorf("meshbandsaw: output path is empty")
+		return mbndsReport{}, fmt.Errorf("gen mesh bandsaw: output path is empty")
 	}
 	built, rep, err := mbndsBuildScene(opts)
 	if err != nil {
@@ -2067,7 +2067,7 @@ func mbndsWriteGLB(outPath string, opts mbndsOptions) (mbndsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbndsReport{}, fmt.Errorf("meshbandsaw: export GLB: %w", err)
+		return mbndsReport{}, fmt.Errorf("gen mesh bandsaw: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mbndsReport{}, err

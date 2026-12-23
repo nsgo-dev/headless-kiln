@@ -84,11 +84,11 @@ func mgrmillDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrainmill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grainmill takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrainmill needs -o <output.glb>")
+			return clikit.Usagef("gen mesh grainmill needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -273,7 +273,7 @@ func mgrmillHexColor(r, g, b uint8) math3d.Vec4 {
 
 func mgrmillBuild(opts mgrmillOptions) (*scenemodel.Built, mgrmillReport, error) {
 	if !mgrmillValidStyle(opts.Style) {
-		return nil, mgrmillReport{}, fmt.Errorf("meshgrainmill: unsupported style %q", opts.Style)
+		return nil, mgrmillReport{}, fmt.Errorf("gen mesh grainmill: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mgrmillDefaultDims(opts.Style)
@@ -417,7 +417,7 @@ func mgrmillBuild(opts mgrmillOptions) (*scenemodel.Built, mgrmillReport, error)
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("grainmill")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrmillReport{}, fmt.Errorf("meshgrainmill: build scene graph: %w", err)
+		return nil, mgrmillReport{}, fmt.Errorf("gen mesh grainmill: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1450,7 +1450,7 @@ func mgrmillCleanVec3(v [3]float64) [3]float64 {
 
 func mgrmillWriteGLB(outPath string, opts mgrmillOptions) (mgrmillReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrmillReport{}, errors.New("meshgrainmill: output path is required")
+		return mgrmillReport{}, errors.New("gen mesh grainmill: output path is required")
 	}
 
 	built, rep, err := mgrmillBuild(opts)
@@ -1460,14 +1460,14 @@ func mgrmillWriteGLB(outPath string, opts mgrmillOptions) (mgrmillReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrmillReport{}, fmt.Errorf("meshgrainmill: export glb: %w", err)
+		return mgrmillReport{}, fmt.Errorf("gen mesh grainmill: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrmillReport{}, fmt.Errorf("meshgrainmill: mkdir: %w", err)
+		return mgrmillReport{}, fmt.Errorf("gen mesh grainmill: mkdir: %w", err)
 	}
 	if err := mgrmillWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrmillReport{}, fmt.Errorf("meshgrainmill: write %s: %w", outPath, err)
+		return mgrmillReport{}, fmt.Errorf("gen mesh grainmill: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -132,7 +132,7 @@ func mmdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mmdbbDefaultStyle, "medbay bed `style`: biobed, icu, or field")
 	fs.Float64Var(&length, "length", mmdbbDefaultLength, "bed overall `length` in meters (1.5..3.2)")
 	fs.Float64Var(&width, "width", mmdbbDefaultWidth, "bed overall `width` in meters (0.55..1.8)")
@@ -147,11 +147,11 @@ func mmdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmedbaybed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh medbaybed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmedbaybed needs -out <output.glb>")
+			return clikit.Usagef("gen mesh medbaybed needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1411,7 +1411,7 @@ func mmdbbBuildField(rig *mmdbbRig, opts mmdbbOptions, rng *mmdbbRNG) {
 
 func mmdbbBuild(opts mmdbbOptions) (*scenemodel.Built, mmdbbReport, error) {
 	if !mmdbbValidStyle(opts.Style) {
-		return nil, mmdbbReport{}, fmt.Errorf("meshmedbaybed: unsupported style %q", opts.Style)
+		return nil, mmdbbReport{}, fmt.Errorf("gen mesh medbaybed: unsupported style %q", opts.Style)
 	}
 	matPreset := mmdbbResolvedMaterial(opts.Style, opts.Material)
 	rig := mmdbbNewRig()
@@ -1436,7 +1436,7 @@ func mmdbbBuild(opts mmdbbOptions) (*scenemodel.Built, mmdbbReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mmdbbReport{}, errors.New("meshmedbaybed: generated empty mesh")
+		return nil, mmdbbReport{}, errors.New("gen mesh medbaybed: generated empty mesh")
 	}
 	if math.Abs(minY) > 1e-9 {
 		for _, sub := range rig.all() {
@@ -1488,7 +1488,7 @@ func mmdbbBuild(opts mmdbbOptions) (*scenemodel.Built, mmdbbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmdbbReport{}, fmt.Errorf("meshmedbaybed: build scene graph: %w", err)
+		return nil, mmdbbReport{}, fmt.Errorf("gen mesh medbaybed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1579,7 +1579,7 @@ func mmdbbWriteFileAtomic(path string, data []byte) error {
 
 func mmdbbWriteGLB(outPath string, opts mmdbbOptions) (mmdbbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmdbbReport{}, errors.New("meshmedbaybed: output path is required")
+		return mmdbbReport{}, errors.New("gen mesh medbaybed: output path is required")
 	}
 
 	built, rep, err := mmdbbBuild(opts)
@@ -1589,14 +1589,14 @@ func mmdbbWriteGLB(outPath string, opts mmdbbOptions) (mmdbbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmdbbReport{}, fmt.Errorf("meshmedbaybed: export glb: %w", err)
+		return mmdbbReport{}, fmt.Errorf("gen mesh medbaybed: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmdbbReport{}, fmt.Errorf("meshmedbaybed: mkdir: %w", err)
+		return mmdbbReport{}, fmt.Errorf("gen mesh medbaybed: mkdir: %w", err)
 	}
 	if err := mmdbbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmdbbReport{}, fmt.Errorf("meshmedbaybed: write %s: %w", outPath, err)
+		return mmdbbReport{}, fmt.Errorf("gen mesh medbaybed: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

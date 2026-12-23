@@ -110,11 +110,11 @@ func mdhwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdhowsail takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dhowsail takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdhowsail needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dhowsail needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1771,7 +1771,7 @@ func mdhwsBuildScene(opts mdhwsOptions) (*scenemodel.Built, mdhwsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dhowsail")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdhwsReport{}, fmt.Errorf("meshdhowsail: build scene graph: %w", err)
+		return nil, mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1876,14 +1876,14 @@ func mdhwsWriteGLB(outPath string, opts mdhwsOptions) (mdhwsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdhwsReport{}, fmt.Errorf("meshdhowsail: export glb: %w", err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdhwsReport{}, fmt.Errorf("meshdhowsail: mkdir: %w", err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: mkdir: %w", err)
 	}
 	if err := mdhwsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdhwsReport{}, fmt.Errorf("meshdhowsail: write %s: %w", outPath, err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

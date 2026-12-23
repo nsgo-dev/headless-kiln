@@ -201,11 +201,11 @@ func mtwrParseHexColor(label, raw, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshtower: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh tower: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshtower: invalid %s %q", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh tower: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -225,20 +225,20 @@ func mtwrNormalizeOptions(opts MeshTowerOptions) (mtwrNormalizedOpts, error) {
 	switch style {
 	case MeshTowerCastle, MeshTowerWatchtower, MeshTowerWizard, MeshTowerLighthouse, MeshTowerScifi:
 	default:
-		return mtwrNormalizedOpts{}, fmt.Errorf("meshtower: unknown style %q (want castle, watchtower, wizard, lighthouse, or scifi)", opts.Style)
+		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: unknown style %q (want castle, watchtower, wizard, lighthouse, or scifi)", opts.Style)
 	}
 	if !mtwrIsFinite(opts.Height) || opts.Height <= 0 {
-		return mtwrNormalizedOpts{}, fmt.Errorf("meshtower: height must be finite and > 0, got %v", opts.Height)
+		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mtwrIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mtwrNormalizedOpts{}, fmt.Errorf("meshtower: radius must be finite and > 0, got %v", opts.Radius)
+		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	merlons := opts.Merlons
 	if merlons == 0 {
 		merlons = mtwrDefaultMerlons
 	}
 	if merlons < mtwrMinMerlons || merlons > mtwrMaxMerlons {
-		return mtwrNormalizedOpts{}, fmt.Errorf("meshtower: merlons must be in [%d, %d], got %d", mtwrMinMerlons, mtwrMaxMerlons, merlons)
+		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: merlons must be in [%d, %d], got %d", mtwrMinMerlons, mtwrMaxMerlons, merlons)
 	}
 
 	pal := mtwrStylePalette(style)
@@ -1267,7 +1267,7 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshTowerReport{}, fmt.Errorf("meshtower: style %q produced no geometry", cfg.style)
+		return nil, MeshTowerReport{}, fmt.Errorf("gen mesh tower: style %q produced no geometry", cfg.style)
 	}
 	if minY != 0 {
 		shift := float32(-minY)
@@ -1401,7 +1401,7 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 func WriteMeshTowerGLB(outPath string, opts MeshTowerOptions) (MeshTowerReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshTowerReport{}, fmt.Errorf("meshtower: output path is empty")
+		return MeshTowerReport{}, fmt.Errorf("gen mesh tower: output path is empty")
 	}
 	built, report, err := BuildMeshTower(opts)
 	if err != nil {
@@ -1409,7 +1409,7 @@ func WriteMeshTowerGLB(outPath string, opts MeshTowerOptions) (MeshTowerReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTowerReport{}, fmt.Errorf("meshtower: export GLB: %w", err)
+		return MeshTowerReport{}, fmt.Errorf("gen mesh tower: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshTowerReport{}, err

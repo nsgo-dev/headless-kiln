@@ -38,7 +38,7 @@ func TestMeshConveyorSortStylesAndValidity(t *testing.T) {
 				"-material", "industrial",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -148,7 +148,7 @@ func TestMeshConveyorSortMaterialPresets(t *testing.T) {
 				"gen", "mesh", "conveyorsort",
 				"-style", "diverter",
 				"-material", preset,
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s failed: exit=%d stderr=%s", preset, code, stderr.String())
@@ -223,7 +223,7 @@ func TestMeshConveyorSortDeterminism(t *testing.T) {
 			"-style", "curve",
 			"-parcels", "3",
 			"-seed", pair.seed,
-			"-out", pair.out,
+			"-o", pair.out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s failed: %s", pair.seed, stderr.String())
@@ -259,14 +259,14 @@ func TestMeshConveyorSortValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "mesh", "conveyorsort"}},
-		{"bad style", []string{"gen", "mesh", "conveyorsort", "-style", "spiral", "-out", out}},
-		{"bad material", []string{"gen", "mesh", "conveyorsort", "-material", "wood", "-out", out}},
-		{"length too small", []string{"gen", "mesh", "conveyorsort", "-length", "0.5", "-out", out}},
-		{"width too large", []string{"gen", "mesh", "conveyorsort", "-width", "5.0", "-out", out}},
-		{"height too small", []string{"gen", "mesh", "conveyorsort", "-height", "0.1", "-out", out}},
-		{"parcels negative", []string{"gen", "mesh", "conveyorsort", "-parcels", "-1", "-out", out}},
-		{"parcels too many", []string{"gen", "mesh", "conveyorsort", "-parcels", "6", "-out", out}},
-		{"extra positional", []string{"gen", "mesh", "conveyorsort", "-out", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "conveyorsort", "-style", "spiral", "-o", out}},
+		{"bad material", []string{"gen", "mesh", "conveyorsort", "-material", "wood", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "conveyorsort", "-length", "0.5", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "conveyorsort", "-width", "5.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "conveyorsort", "-height", "0.1", "-o", out}},
+		{"parcels negative", []string{"gen", "mesh", "conveyorsort", "-parcels", "-1", "-o", out}},
+		{"parcels too many", []string{"gen", "mesh", "conveyorsort", "-parcels", "6", "-o", out}},
+		{"extra positional", []string{"gen", "mesh", "conveyorsort", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

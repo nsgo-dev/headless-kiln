@@ -178,9 +178,9 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 		"-finish", "cedar",
 		"-seed", "9",
 		"-json",
-		"-out", outWorkshop,
+		"-o", outWorkshop,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpotterywheel workshop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh potterywheel workshop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mptwResult
@@ -217,9 +217,9 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 		"-preset", "ancient",
 		"-vessel", "amphora",
 		"-finish", "stone",
-		"-out", outAncient,
+		"-o", outAncient,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpotterywheel ancient exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh potterywheel ancient exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAncient) || !strings.Contains(stdout.String(), "preset=ancient") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -232,12 +232,12 @@ func TestMeshPotteryWheelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "potterywheel"},
-		{"gen", "mesh", "potterywheel", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "potterywheel", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "potterywheel", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "potterywheel", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "potterywheel", "-vessel", "mug", "-out", outPath},
-		{"gen", "mesh", "potterywheel", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-vessel", "mug", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-finish", "marble", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -156,7 +156,7 @@ func TestMeshCockpitCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFighter,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcockpit fighter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cockpit fighter exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mckpResult
@@ -192,7 +192,7 @@ func TestMeshCockpitCLIOperations(t *testing.T) {
 		"-canopy=false",
 		"-o", outShuttle,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcockpit shuttle exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cockpit shuttle exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outShuttle) || !strings.Contains(plain, "style=shuttle") ||

@@ -34,7 +34,7 @@ func TestMeshBuoyMarkerStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -137,7 +137,7 @@ func TestMeshBuoyMarkerDeterminismAndVariations(t *testing.T) {
 			"-height", "6.0",
 			"-material", "starboard-green",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("channel run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -246,13 +246,13 @@ func TestMeshBuoyMarkerUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "buoymarker"}},
-		{"positional_arg", []string{"gen", "mesh", "buoymarker", "-out", out, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "buoymarker", "-style", "unknown", "-out", out}},
-		{"bad_material", []string{"gen", "mesh", "buoymarker", "-material", "neon-pink", "-out", out}},
-		{"diameter_too_small", []string{"gen", "mesh", "buoymarker", "-diameter", "0.2", "-out", out}},
-		{"diameter_too_large", []string{"gen", "mesh", "buoymarker", "-diameter", "20", "-out", out}},
-		{"height_too_small", []string{"gen", "mesh", "buoymarker", "-height", "0.5", "-out", out}},
-		{"height_too_large", []string{"gen", "mesh", "buoymarker", "-height", "50", "-out", out}},
+		{"positional_arg", []string{"gen", "mesh", "buoymarker", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "buoymarker", "-style", "unknown", "-o", out}},
+		{"bad_material", []string{"gen", "mesh", "buoymarker", "-material", "neon-pink", "-o", out}},
+		{"diameter_too_small", []string{"gen", "mesh", "buoymarker", "-diameter", "0.2", "-o", out}},
+		{"diameter_too_large", []string{"gen", "mesh", "buoymarker", "-diameter", "20", "-o", out}},
+		{"height_too_small", []string{"gen", "mesh", "buoymarker", "-height", "0.5", "-o", out}},
+		{"height_too_large", []string{"gen", "mesh", "buoymarker", "-height", "50", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

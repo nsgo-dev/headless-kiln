@@ -31,7 +31,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpotion exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh potion exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mptnResult
@@ -71,7 +71,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 		"-cork=false",
 		"-o", emptyOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpotion empty round exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh potion empty round exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=round") || !strings.Contains(stdout.String(), "1 submeshes") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())

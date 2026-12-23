@@ -30,7 +30,7 @@ func TestTexPaletteSwapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpaletteswap",
 		"-in", inPath,
-		"-out", exactOut,
+		"-o", exactOut,
 		"-map", "#ff0000=#0066ff,#880000=#002288",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -67,7 +67,7 @@ func TestTexPaletteSwapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpaletteswap",
 		"-in", inPath,
-		"-out", nearestOut,
+		"-o", nearestOut,
 		"-from-palette", "#ff0000,#00ff00",
 		"-to-palette", "#0000ff,#ffff00",
 		"-mode", "nearest",
@@ -87,7 +87,7 @@ func TestTexPaletteSwapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpaletteswap",
 		"-in", inPath,
-		"-out", lumaOut,
+		"-o", lumaOut,
 		"-map", "#ff0000=#0066ff",
 		"-mode", "preserve-luma",
 		"-tolerance", "0.6",
@@ -114,20 +114,20 @@ func TestTexPaletteSwapCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"texpaletteswap"},
-		{"texpaletteswap", "extra-pos", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff"},
-		{"texpaletteswap", "-out", outPath, "-map", "#ff0000=#0000ff"},
+		{"texpaletteswap", "extra-pos", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff"},
+		{"texpaletteswap", "-o", outPath, "-map", "#ff0000=#0000ff"},
 		{"texpaletteswap", "-in", inPath, "-map", "#ff0000=#0000ff"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "bad"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#zzzzzz=#0000ff"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-from-palette", "#ff0000"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-from-palette", "#ff0000,#00ff00", "-to-palette", "#0000ff"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-from-palette", "#ff0000", "-to-palette", "#0000ff"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-mode", "invalid"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "-0.1"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "1.75"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-softness", "1.1"},
-		{"texpaletteswap", "-in", inPath, "-out", outPath, "-map", "#ff0000=#0000ff", "-strength", "-0.1"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "bad"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#zzzzzz=#0000ff"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-from-palette", "#ff0000"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-from-palette", "#ff0000,#00ff00", "-to-palette", "#0000ff"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-from-palette", "#ff0000", "-to-palette", "#0000ff"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-mode", "invalid"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "-0.1"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "1.75"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-softness", "1.1"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-strength", "-0.1"},
 	}
 
 	for _, args := range cases {

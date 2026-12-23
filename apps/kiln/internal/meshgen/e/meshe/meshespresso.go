@@ -101,7 +101,7 @@ func mespDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mespDefaultPreset, "espresso prop `preset`: commercial, vintage, barista, home, diner, or scifi")
 	fs.Float64Var(&scale, "scale", mespDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&groups, "groups", mespDefaultGroups, "number of brew `groups` or warming stations (1..3)")
@@ -113,11 +113,11 @@ func mespDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshespresso takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh espresso takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshespresso needs -out <output.glb>")
+			return clikit.Usagef("gen mesh espresso needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -197,7 +197,7 @@ func mespResolveConfig(opts mespOptions) (mespResolvedConfig, error) {
 	switch preset {
 	case "commercial", "vintage", "barista", "home", "diner", "scifi":
 	default:
-		return mespResolvedConfig{}, fmt.Errorf("meshespresso: invalid preset %q", preset)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: invalid preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -205,7 +205,7 @@ func mespResolveConfig(opts mespOptions) (mespResolvedConfig, error) {
 		scale = mespDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mespResolvedConfig{}, fmt.Errorf("meshespresso: scale must be finite and > 0, got %v", scale)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: scale must be finite and > 0, got %v", scale)
 	}
 
 	groups := opts.Groups
@@ -213,12 +213,12 @@ func mespResolveConfig(opts mespOptions) (mespResolvedConfig, error) {
 		groups = 1
 	}
 	if groups < mespMinGroups || groups > mespMaxGroups {
-		return mespResolvedConfig{}, fmt.Errorf("meshespresso: groups must be in [%d, %d], got %d", mespMinGroups, mespMaxGroups, groups)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: groups must be in [%d, %d], got %d", mespMinGroups, mespMaxGroups, groups)
 	}
 
 	cups := opts.Cups
 	if cups < mespMinCups || cups > mespMaxCups {
-		return mespResolvedConfig{}, fmt.Errorf("meshespresso: cups must be in [%d, %d], got %d", mespMinCups, mespMaxCups, cups)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: cups must be in [%d, %d], got %d", mespMinCups, mespMaxCups, cups)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -241,7 +241,7 @@ func mespResolveConfig(opts mespOptions) (mespResolvedConfig, error) {
 	switch color {
 	case "chrome", "red", "black", "brass", "teal":
 	default:
-		return mespResolvedConfig{}, fmt.Errorf("meshespresso: invalid color %q", color)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: invalid color %q", color)
 	}
 
 	includeGrinder := opts.Grinder || preset == "barista"
@@ -459,7 +459,7 @@ func mespBuild(opts mespOptions) (*scenemodel.Built, mespReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mespReport{}, fmt.Errorf("meshespresso: build scene graph: %w", err)
+		return nil, mespReport{}, fmt.Errorf("gen mesh espresso: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -528,7 +528,7 @@ func mespBuild(opts mespOptions) (*scenemodel.Built, mespReport, error) {
 
 func mespWriteGLB(outPath string, opts mespOptions) (mespReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mespReport{}, errors.New("meshespresso: output path is required")
+		return mespReport{}, errors.New("gen mesh espresso: output path is required")
 	}
 
 	built, rep, err := mespBuild(opts)
@@ -538,14 +538,14 @@ func mespWriteGLB(outPath string, opts mespOptions) (mespReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mespReport{}, fmt.Errorf("meshespresso: export glb: %w", err)
+		return mespReport{}, fmt.Errorf("gen mesh espresso: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mespReport{}, fmt.Errorf("meshespresso: mkdir: %w", err)
+		return mespReport{}, fmt.Errorf("gen mesh espresso: mkdir: %w", err)
 	}
 	if err := mespWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mespReport{}, fmt.Errorf("meshespresso: write %s: %w", outPath, err)
+		return mespReport{}, fmt.Errorf("gen mesh espresso: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

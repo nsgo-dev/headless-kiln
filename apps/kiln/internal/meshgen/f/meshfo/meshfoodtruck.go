@@ -80,7 +80,7 @@ func mfdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfdtDefaultPreset, "food truck `preset`: taco, coffee, ramen, icecream, burger, or cyber")
 	fs.Float64Var(&scale, "scale", mfdtDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", true, "open side serving hatch and fold-down counter")
@@ -92,11 +92,11 @@ func mfdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfoodtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh foodtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfoodtruck needs -out <output.glb>")
+			return clikit.Usagef("gen mesh foodtruck needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1429,13 +1429,13 @@ func mfdtBuildCyber(opts mfdtOptions, rng *mfdtRNG, out *mfdtParts) {
 
 func mfdtBuildFoodTruck(opts mfdtOptions) (*scenemodel.Built, mfdtReport, error) {
 	if !mfdtValidPreset(opts.Preset) {
-		return nil, mfdtReport{}, fmt.Errorf("meshfoodtruck: unsupported preset %q", opts.Preset)
+		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mfdtReport{}, fmt.Errorf("meshfoodtruck: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Color != "" && !mfdtValidColor(opts.Color) {
-		return nil, mfdtReport{}, fmt.Errorf("meshfoodtruck: unsupported color %q", opts.Color)
+		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: unsupported color %q", opts.Color)
 	}
 
 	rng := mfdtNewRNG(opts.Seed)
@@ -1640,7 +1640,7 @@ func mfdtBuildFoodTruck(opts mfdtOptions) (*scenemodel.Built, mfdtReport, error)
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("foodtruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfdtReport{}, fmt.Errorf("meshfoodtruck: build scene graph: %w", err)
+		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1683,7 +1683,7 @@ func mfdtBuildFoodTruck(opts mfdtOptions) (*scenemodel.Built, mfdtReport, error)
 
 func mfdtWriteGLB(outPath string, opts mfdtOptions) (mfdtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfdtReport{}, errors.New("meshfoodtruck: output path is required")
+		return mfdtReport{}, errors.New("gen mesh foodtruck: output path is required")
 	}
 	built, rep, err := mfdtBuildFoodTruck(opts)
 	if err != nil {
@@ -1691,13 +1691,13 @@ func mfdtWriteGLB(outPath string, opts mfdtOptions) (mfdtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfdtReport{}, fmt.Errorf("meshfoodtruck: export glb: %w", err)
+		return mfdtReport{}, fmt.Errorf("gen mesh foodtruck: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfdtReport{}, fmt.Errorf("meshfoodtruck: mkdir: %w", err)
+		return mfdtReport{}, fmt.Errorf("gen mesh foodtruck: mkdir: %w", err)
 	}
 	if err := mfdtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfdtReport{}, fmt.Errorf("meshfoodtruck: write %s: %w", outPath, err)
+		return mfdtReport{}, fmt.Errorf("gen mesh foodtruck: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

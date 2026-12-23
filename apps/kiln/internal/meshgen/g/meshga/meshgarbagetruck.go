@@ -87,11 +87,11 @@ func mgrbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgarbagetruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh garbagetruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgarbagetruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh garbagetruck needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1471,7 +1471,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 	switch style {
 	case "rearloader", "frontloader", "sideloader":
 	default:
-		return nil, mgrbtReport{}, fmt.Errorf("meshgarbagetruck: unsupported style %q", style)
+		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: unsupported style %q", style)
 	}
 
 	w, d, h := mgrbtResolveDims(mgrbtOptions{
@@ -1701,7 +1701,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("garbagetruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrbtReport{}, fmt.Errorf("meshgarbagetruck: build scene graph: %w", err)
+		return nil, mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1737,7 +1737,7 @@ func mgrbtBuild(opts mgrbtOptions) (*scenemodel.Built, mgrbtReport, error) {
 
 func mgrbtWriteGLB(outPath string, opts mgrbtOptions) (mgrbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrbtReport{}, errors.New("meshgarbagetruck: output path is required")
+		return mgrbtReport{}, errors.New("gen mesh garbagetruck: output path is required")
 	}
 
 	built, rep, err := mgrbtBuild(opts)
@@ -1747,14 +1747,14 @@ func mgrbtWriteGLB(outPath string, opts mgrbtOptions) (mgrbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrbtReport{}, fmt.Errorf("meshgarbagetruck: export glb: %w", err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrbtReport{}, fmt.Errorf("meshgarbagetruck: mkdir: %w", err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: mkdir: %w", err)
 	}
 	if err := mgrbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrbtReport{}, fmt.Errorf("meshgarbagetruck: write %s: %w", outPath, err)
+		return mgrbtReport{}, fmt.Errorf("gen mesh garbagetruck: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -216,7 +216,7 @@ func TestMeshBalconyDeterminism(t *testing.T) {
 		t.Fatalf("read 2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshbalcony GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
+		t.Fatalf("gen mesh balcony GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
 	}
 }
 

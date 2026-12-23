@@ -90,7 +90,7 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", matmDefaultPreset, "ATM `preset`: bank, store, walkup, cyber, heist, or driveup")
 	fs.Float64Var(&scale, "scale", matmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", matmDefaultLit, "include emissive glowing screen, header marquee, and card-slot LED")
@@ -101,11 +101,11 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshatm takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh atm takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshatm needs -out <output.glb>")
+			return clikit.Usagef("gen mesh atm needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -227,16 +227,16 @@ func (s *matmSubmeshSet) all() []*matmSubmesh {
 
 func matmBuildScene(opts matmOptions) (*scenemodel.Built, matmReport, error) {
 	if !matmValidPreset(opts.Preset) {
-		return nil, matmReport{}, fmt.Errorf("meshatm: invalid preset %q", opts.Preset)
+		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, matmReport{}, fmt.Errorf("meshatm: invalid scale %v", opts.Scale)
+		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid scale %v", opts.Scale)
 	}
 	if opts.Color == "" {
 		opts.Color = matmDefaultColorForPreset(opts.Preset)
 	}
 	if !matmValidColor(opts.Color) {
-		return nil, matmReport{}, fmt.Errorf("meshatm: invalid color %q", opts.Color)
+		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid color %q", opts.Color)
 	}
 
 	subs := matmNewSubmeshSet()
@@ -318,7 +318,7 @@ func matmBuildScene(opts matmOptions) (*scenemodel.Built, matmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("atm_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, matmReport{}, fmt.Errorf("meshatm: build scene graph: %w", err)
+		return nil, matmReport{}, fmt.Errorf("gen mesh atm: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -386,7 +386,7 @@ func matmBuildScene(opts matmOptions) (*scenemodel.Built, matmReport, error) {
 
 func matmWriteGLB(outPath string, opts matmOptions) (matmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return matmReport{}, errors.New("meshatm: output path is required")
+		return matmReport{}, errors.New("gen mesh atm: output path is required")
 	}
 
 	built, rep, err := matmBuildScene(opts)
@@ -396,14 +396,14 @@ func matmWriteGLB(outPath string, opts matmOptions) (matmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return matmReport{}, fmt.Errorf("meshatm: export glb: %w", err)
+		return matmReport{}, fmt.Errorf("gen mesh atm: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return matmReport{}, fmt.Errorf("meshatm: mkdir: %w", err)
+		return matmReport{}, fmt.Errorf("gen mesh atm: mkdir: %w", err)
 	}
 	if err := matmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return matmReport{}, fmt.Errorf("meshatm: write %s: %w", outPath, err)
+		return matmReport{}, fmt.Errorf("gen mesh atm: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

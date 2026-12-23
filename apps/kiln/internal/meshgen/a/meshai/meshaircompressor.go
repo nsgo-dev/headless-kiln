@@ -119,7 +119,7 @@ func macmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "compressor `style`: horizontal, vertical, or trailer")
 	fs.Float64Var(&length, "length", 0, "overall compressor length in `metres` (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall compressor width in `metres` (0 uses style default)")
@@ -131,11 +131,11 @@ func macmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshaircompressor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh aircompressor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshaircompressor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh aircompressor needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1641,7 +1641,7 @@ func macmpBuild(opts macmpOptions) (*scenemodel.Built, macmpReport, error) {
 	case "trailer":
 		macmpBuildTrailer(buckets, rng, opts)
 	default:
-		return nil, macmpReport{}, fmt.Errorf("meshaircompressor: unsupported style %q", style)
+		return nil, macmpReport{}, fmt.Errorf("gen mesh aircompressor: unsupported style %q", style)
 	}
 
 	bMin, bMax := macmpScaleAndGround(buckets, refL, refW, refH, targetL, targetW, targetH)
@@ -1692,7 +1692,7 @@ func macmpBuild(opts macmpOptions) (*scenemodel.Built, macmpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("aircompressor")
 	if err := root.AddChild(node); err != nil {
-		return nil, macmpReport{}, fmt.Errorf("meshaircompressor: build scene graph: %w", err)
+		return nil, macmpReport{}, fmt.Errorf("gen mesh aircompressor: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1727,7 +1727,7 @@ func macmpBuild(opts macmpOptions) (*scenemodel.Built, macmpReport, error) {
 
 func macmpWriteGLB(outPath string, opts macmpOptions) (macmpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return macmpReport{}, errors.New("meshaircompressor: output path is required")
+		return macmpReport{}, errors.New("gen mesh aircompressor: output path is required")
 	}
 	built, rep, err := macmpBuild(opts)
 	if err != nil {
@@ -1735,13 +1735,13 @@ func macmpWriteGLB(outPath string, opts macmpOptions) (macmpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return macmpReport{}, fmt.Errorf("meshaircompressor: export glb: %w", err)
+		return macmpReport{}, fmt.Errorf("gen mesh aircompressor: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return macmpReport{}, fmt.Errorf("meshaircompressor: mkdir: %w", err)
+		return macmpReport{}, fmt.Errorf("gen mesh aircompressor: mkdir: %w", err)
 	}
 	if err := macmpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return macmpReport{}, fmt.Errorf("meshaircompressor: write %s: %w", outPath, err)
+		return macmpReport{}, fmt.Errorf("gen mesh aircompressor: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

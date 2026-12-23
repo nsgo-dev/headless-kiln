@@ -60,7 +60,7 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "leatherquilt",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", string(style),
 				"-size", "64",
 				"-repeat", "3",
@@ -211,7 +211,7 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "leatherquilt",
-		"-out", outTint,
+		"-o", outTint,
 		"-style", "chesterfield",
 		"-size", "48",
 		"-repeat", "2",
@@ -247,7 +247,7 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "leatherquilt",
-		"-out", outShort,
+		"-o", outShort,
 		"-style", "cockpit",
 		"-size", "32",
 		"-tint", "2a4",
@@ -267,15 +267,15 @@ func TestTexLeatherQuiltUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "leatherquilt"}},
-		{"positional arg", []string{"gen", "tex", "leatherquilt", "-out", dir, "extra"}},
-		{"bad style", []string{"gen", "tex", "leatherquilt", "-out", dir, "-style", "velvet"}},
-		{"size too small", []string{"gen", "tex", "leatherquilt", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "leatherquilt", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "leatherquilt", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "leatherquilt", "-out", dir, "-repeat", "32"}},
-		{"wear negative", []string{"gen", "tex", "leatherquilt", "-out", dir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"gen", "tex", "leatherquilt", "-out", dir, "-wear", "1.5"}},
-		{"invalid tint", []string{"gen", "tex", "leatherquilt", "-out", dir, "-tint", "not-a-hex"}},
+		{"positional arg", []string{"gen", "tex", "leatherquilt", "-o", dir, "extra"}},
+		{"bad style", []string{"gen", "tex", "leatherquilt", "-o", dir, "-style", "velvet"}},
+		{"size too small", []string{"gen", "tex", "leatherquilt", "-o", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "leatherquilt", "-o", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "leatherquilt", "-o", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "leatherquilt", "-o", dir, "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "leatherquilt", "-o", dir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "leatherquilt", "-o", dir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "leatherquilt", "-o", dir, "-tint", "not-a-hex"}},
 	}
 
 	for _, tc := range cases {

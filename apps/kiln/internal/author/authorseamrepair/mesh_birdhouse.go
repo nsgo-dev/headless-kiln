@@ -222,7 +222,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	spec, ok := mbrdStyleDefaults(style)
 	if !ok {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("meshbirdhouse: unsupported style %q (want cottage, dovecote, feeder, birdbath, or gourd)", opts.Style)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: unsupported style %q (want cottage, dovecote, feeder, birdbath, or gourd)", opts.Style)
 	}
 
 	post := true
@@ -232,7 +232,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	effectivePost := spec.supportsPost && post
 
 	if !mbrdIsFinite(opts.Height) || opts.Height < 0 || (opts.Height > 0 && (opts.Height < mbrdMinHeight || opts.Height > mbrdMaxHeight)) {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("meshbirdhouse: height must be 0 or in [%.2f, %.2f], got %v", mbrdMinHeight, mbrdMaxHeight, opts.Height)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: height must be 0 or in [%.2f, %.2f], got %v", mbrdMinHeight, mbrdMaxHeight, opts.Height)
 	}
 	height := opts.Height
 	if height == 0 {
@@ -245,7 +245,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	bodyColor, err := mbrdParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("meshbirdhouse: body-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: body-color: %w", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -254,7 +254,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	roofColor, err := mbrdParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("meshbirdhouse: roof-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: roof-color: %w", err)
 	}
 
 	postHex := strings.TrimSpace(opts.PostColor)
@@ -263,7 +263,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	postColor, err := mbrdParseHexRGBLinear(postHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("meshbirdhouse: post-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: post-color: %w", err)
 	}
 
 	return mbrdNormalizedOpts{
@@ -343,7 +343,7 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 
 	accentColor, err := mbrdParseHexRGBLinear(spec.accentHex)
 	if err != nil {
-		return nil, MeshBirdhouseReport{}, fmt.Errorf("meshbirdhouse: accent color: %w", err)
+		return nil, MeshBirdhouseReport{}, fmt.Errorf("gen mesh birdhouse: accent color: %w", err)
 	}
 
 	type mbrdSlot struct {
@@ -448,14 +448,14 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBirdhouseReport{}, errors.New("meshbirdhouse: generated empty mesh")
+		return nil, MeshBirdhouseReport{}, errors.New("gen mesh birdhouse: generated empty mesh")
 	}
 
 	nodeName := "birdhouse_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBirdhouseReport{}, fmt.Errorf("meshbirdhouse: build scene graph: %w", err)
+		return nil, MeshBirdhouseReport{}, fmt.Errorf("gen mesh birdhouse: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -487,7 +487,7 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 // WriteMeshBirdhouseGLB generates a birdhouse prop GLB and writes it atomically to outPath.
 func WriteMeshBirdhouseGLB(outPath string, opts MeshBirdhouseOptions) (MeshBirdhouseReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBirdhouseReport{}, errors.New("meshbirdhouse: output path is required")
+		return MeshBirdhouseReport{}, errors.New("gen mesh birdhouse: output path is required")
 	}
 
 	built, rep, err := BuildMeshBirdhouse(opts)
@@ -497,14 +497,14 @@ func WriteMeshBirdhouseGLB(outPath string, opts MeshBirdhouseOptions) (MeshBirdh
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBirdhouseReport{}, fmt.Errorf("meshbirdhouse: export glb: %w", err)
+		return MeshBirdhouseReport{}, fmt.Errorf("gen mesh birdhouse: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBirdhouseReport{}, fmt.Errorf("meshbirdhouse: create output directory: %w", err)
+		return MeshBirdhouseReport{}, fmt.Errorf("gen mesh birdhouse: create output directory: %w", err)
 	}
 	if err := mbrdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBirdhouseReport{}, fmt.Errorf("meshbirdhouse: write %s: %w", outPath, err)
+		return MeshBirdhouseReport{}, fmt.Errorf("gen mesh birdhouse: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

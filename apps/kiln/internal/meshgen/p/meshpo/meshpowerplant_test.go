@@ -36,7 +36,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outNuclear,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpowerplant nuclear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh powerplant nuclear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpwpResult
@@ -74,7 +74,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 		"-tower-height", "44",
 		"-o", outSolar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpowerplant solar exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh powerplant solar exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSolar) || !strings.Contains(stdout.String(), "preset=solar") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -71,7 +71,7 @@ func ParseTexCamoPattern(raw string) (TexCamoPattern, error) {
 	case TexCamoWoodland, TexCamoDigital, TexCamoSplinter, TexCamoTiger, TexCamoHex:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcamo pattern %q (want %s)", raw, strings.Join(ListTexCamoPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex camo pattern %q (want %s)", raw, strings.Join(ListTexCamoPatterns(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexCamoPalette(raw string) (TexCamoPalette, error) {
 		TexCamoPaletteUrban, TexCamoPaletteNaval, TexCamoPaletteCyber:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcamo palette %q (want %s)", raw, strings.Join(ListTexCamoPalettes(), ", "))
+		return "", fmt.Errorf("unknown gen tex camo palette %q (want %s)", raw, strings.Join(ListTexCamoPalettes(), ", "))
 	}
 }
 

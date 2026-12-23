@@ -96,7 +96,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", ttrcrDefaultStyle, "terracotta roof tile `style` ("+strings.Join(ttrcrStyles, ", ")+")")
 	fs.IntVar(&size, "size", ttrcrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrcrMinSize, ttrcrMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrcrDefaultRepeat, fmt.Sprintf("tile course `repeats` per seamless texture (%d..%d)", ttrcrMinRepeat, ttrcrMaxRepeat))
@@ -107,11 +107,11 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texterracottaroof takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex terracottaroof takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texterracottaroof requires -out <directory>")
+			return clikit.Usagef("gen tex terracottaroof requires -o <directory>")
 		}
 
 		style, err := ttrcrParseStyle(styleStr)

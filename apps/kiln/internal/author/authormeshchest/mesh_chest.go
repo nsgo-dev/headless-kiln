@@ -156,20 +156,20 @@ func mchsNormalizeOptions(opts MeshChestOptions) (mchsNormalizedOpts, error) {
 	switch style {
 	case "treasure", "pirate", "coffer", "footlocker", "scifi":
 	default:
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: unsupported style %q (want treasure, pirate, coffer, footlocker, or scifi)", opts.Style)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: unsupported style %q (want treasure, pirate, coffer, footlocker, or scifi)", opts.Style)
 	}
 
 	if !mchsIsFinite(opts.Width) || opts.Width < mchsMinDim || opts.Width > mchsMaxDim {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: width must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Width)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: width must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Width)
 	}
 	if !mchsIsFinite(opts.Depth) || opts.Depth < mchsMinDim || opts.Depth > mchsMaxDim {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: depth must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Depth)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: depth must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Depth)
 	}
 	if !mchsIsFinite(opts.Height) || opts.Height < mchsMinDim || opts.Height > mchsMaxDim {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: height must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Height)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: height must be in [%.2f, %.0f], got %v", mchsMinDim, mchsMaxDim, opts.Height)
 	}
 	if !mchsIsFinite(opts.OpenAngle) || opts.OpenAngle < mchsMinOpenAngle || opts.OpenAngle > mchsMaxOpenAngle {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: open-angle must be in [%.0f, %.0f], got %v", mchsMinOpenAngle, mchsMaxOpenAngle, opts.OpenAngle)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: open-angle must be in [%.0f, %.0f], got %v", mchsMinOpenAngle, mchsMaxOpenAngle, opts.OpenAngle)
 	}
 
 	pal := mchsPaletteForStyle(style)
@@ -188,15 +188,15 @@ func mchsNormalizeOptions(opts MeshChestOptions) (mchsNormalizedOpts, error) {
 
 	bodyRGB, err := mchsParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: body-color: %w", err)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: body-color: %w", err)
 	}
 	trimRGB, err := mchsParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: trim-color: %w", err)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: trim-color: %w", err)
 	}
 	lockRGB, err := mchsParseHexRGBLinear(lockHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("meshchest: lock-color: %w", err)
+		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: lock-color: %w", err)
 	}
 
 	makeMat := func(spec mchsMatSpec, rgb [3]float64) scenemodel.Material {
@@ -285,10 +285,10 @@ func BuildMeshChest(opts MeshChestOptions) (*scenemodel.Built, MeshChestReport, 
 	baseNode := scene3d.NewNode("chest_base")
 	lidNode := scene3d.NewNode("chest_lid")
 	if err := root.AddChild(baseNode); err != nil {
-		return nil, MeshChestReport{}, fmt.Errorf("meshchest: scene graph: %w", err)
+		return nil, MeshChestReport{}, fmt.Errorf("gen mesh chest: scene graph: %w", err)
 	}
 	if err := root.AddChild(lidNode); err != nil {
-		return nil, MeshChestReport{}, fmt.Errorf("meshchest: scene graph: %w", err)
+		return nil, MeshChestReport{}, fmt.Errorf("gen mesh chest: scene graph: %w", err)
 	}
 
 	var nextMeshID uint32
@@ -350,7 +350,7 @@ func BuildMeshChest(opts MeshChestOptions) (*scenemodel.Built, MeshChestReport, 
 	baseParts := buildParts(&baseSet)
 	lidParts := buildParts(&lidSet)
 	if len(baseParts) == 0 || len(lidParts) == 0 {
-		return nil, MeshChestReport{}, errors.New("meshchest: generated empty base or lid geometry")
+		return nil, MeshChestReport{}, errors.New("gen mesh chest: generated empty base or lid geometry")
 	}
 
 	var usedMatNames []string
@@ -395,7 +395,7 @@ func BuildMeshChest(opts MeshChestOptions) (*scenemodel.Built, MeshChestReport, 
 // WriteMeshChestGLB generates a procedural hinged chest and writes it atomically to outPath.
 func WriteMeshChestGLB(outPath string, opts MeshChestOptions) (MeshChestReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChestReport{}, errors.New("meshchest: output path is required")
+		return MeshChestReport{}, errors.New("gen mesh chest: output path is required")
 	}
 	built, rep, err := BuildMeshChest(opts)
 	if err != nil {
@@ -403,13 +403,13 @@ func WriteMeshChestGLB(outPath string, opts MeshChestOptions) (MeshChestReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChestReport{}, fmt.Errorf("meshchest: export glb: %w", err)
+		return MeshChestReport{}, fmt.Errorf("gen mesh chest: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChestReport{}, fmt.Errorf("meshchest: mkdir: %w", err)
+		return MeshChestReport{}, fmt.Errorf("gen mesh chest: mkdir: %w", err)
 	}
 	if err := mchsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChestReport{}, fmt.Errorf("meshchest: write %s: %w", outPath, err)
+		return MeshChestReport{}, fmt.Errorf("gen mesh chest: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

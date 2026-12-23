@@ -36,7 +36,7 @@ func TestMeshPolicestationCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPrecinct,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpolicestation precinct exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh policestation precinct exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpolResult
@@ -74,7 +74,7 @@ func TestMeshPolicestationCLIOperations(t *testing.T) {
 		"-bollards", "2",
 		"-o", outKoban,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpolicestation koban exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh policestation koban exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKoban) || !strings.Contains(stdout.String(), "preset=koban") || !strings.Contains(stdout.String(), "bollards=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

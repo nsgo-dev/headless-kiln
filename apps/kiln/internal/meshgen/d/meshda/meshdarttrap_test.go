@@ -31,7 +31,7 @@ func TestMeshDartTrapAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdarttrap %s exit %d, stderr=%s stdout=%s", st, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh darttrap %s exit %d, stderr=%s stdout=%s", st, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdrtpResult

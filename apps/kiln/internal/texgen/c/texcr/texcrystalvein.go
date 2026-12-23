@@ -106,7 +106,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tcrsvDefaultStyle, "crystal ore vein `style` ("+strings.Join(tcrsvStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrsvDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrsvMinSize, tcrsvMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrsvDefaultRepeat, fmt.Sprintf("periodic vein network `repeat` frequency per tile (%d..%d)", tcrsvMinRepeat, tcrsvMaxRepeat))
@@ -117,11 +117,11 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcrystalvein takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex crystalvein takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcrystalvein requires -out <directory>")
+			return clikit.Usagef("gen tex crystalvein requires -o <directory>")
 		}
 
 		style, err := tcrsvParseStyle(styleStr)

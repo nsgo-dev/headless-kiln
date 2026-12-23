@@ -37,7 +37,7 @@ func TestMeshCrabTrapAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcrabtrap %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh crabtrap %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcrptResult
@@ -136,7 +136,7 @@ func TestMeshCrabTrapDeterministicOutput(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{"gen", "mesh", "crabtrap", "-style", "lobster", "-seed", "77", "-o", out}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshcrabtrap exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh crabtrap exit %d: %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=lobster") {
 			t.Fatalf("expected human summary, got %q", stdout.String())
@@ -152,7 +152,7 @@ func TestMeshCrabTrapDeterministicOutput(t *testing.T) {
 		t.Fatalf("read b: %v", err)
 	}
 	if !bytes.Equal(rawA, rawB) {
-		t.Fatalf("meshcrabtrap output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
+		t.Fatalf("gen mesh crabtrap output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
 	}
 }
 

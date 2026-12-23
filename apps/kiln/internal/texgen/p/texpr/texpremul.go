@@ -32,7 +32,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
 	fs.BoolVar(&linear, "linear", false, "perform premultiply, unpremultiply, and flatten in linear light (sRGB <-> linear)")
 	fs.IntVar(&bleed, "bleed", 0, "bleed and unpremultiply modes: anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0; defaults to 8 in bleed mode)")
@@ -47,7 +47,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpremul requires -in <input-image>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texpremul requires -out <output.png>")
+			return clikit.Usagef("texpremul requires -o <output.png>")
 		}
 		mode, err := mediatexsandstone.ParseTexPremulMode(modeStr)
 		if err != nil {

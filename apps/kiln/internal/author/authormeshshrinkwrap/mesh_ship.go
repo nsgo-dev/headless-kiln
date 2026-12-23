@@ -76,7 +76,7 @@ func ParseShipStyle(raw string) (ShipStyle, error) {
 	case ShipStyleGalleon, ShipStyleCaravel, ShipStyleFreighter, ShipStylePatrol, ShipStyleStarfighter:
 		return norm, nil
 	default:
-		return "", fmt.Errorf("meshship: unsupported style %q (want one of: %s)", raw, strings.Join(ShipStyleNames(), ", "))
+		return "", fmt.Errorf("gen mesh ship: unsupported style %q (want one of: %s)", raw, strings.Join(ShipStyleNames(), ", "))
 	}
 }
 
@@ -189,11 +189,11 @@ func mshpSRGBToLinear(c float64) float64 {
 func mshpParseHexColor(name, raw string) ([3]float32, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return [3]float32{}, fmt.Errorf("meshship: %s %q must be #RRGGBB", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh ship: %s %q must be #RRGGBB", name, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshship: invalid hex %s %q", name, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh ship: invalid hex %s %q", name, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -216,7 +216,7 @@ func mshpResolveOptions(opts MeshShipOptions) (mshpResolvedOpts, error) {
 		length = DefaultShipLength(style)
 	}
 	if math.IsNaN(length) || math.IsInf(length, 0) || length < MinShipLength || length > MaxShipLength {
-		return mshpResolvedOpts{}, fmt.Errorf("meshship: length must be in [%.1f, %.1f], got %v", MinShipLength, MaxShipLength, opts.Length)
+		return mshpResolvedOpts{}, fmt.Errorf("gen mesh ship: length must be in [%.1f, %.1f], got %v", MinShipLength, MaxShipLength, opts.Length)
 	}
 
 	sails := DefaultShipSails(style)
@@ -1302,7 +1302,7 @@ func BuildMeshShip(opts MeshShipOptions) (*scenemodel.Built, MeshShipReport, err
 	minP, maxP := mshpSetBounds(&bs)
 	spanZ := maxP[2] - minP[2]
 	if math.IsInf(minP[1], 0) || spanZ <= 1e-6 {
-		return nil, MeshShipReport{}, fmt.Errorf("meshship: style %q produced degenerate geometry", norm.style)
+		return nil, MeshShipReport{}, fmt.Errorf("gen mesh ship: style %q produced degenerate geometry", norm.style)
 	}
 	scale := norm.length / spanZ
 	cx := 0.5 * (minP[0] + maxP[0])
@@ -1466,7 +1466,7 @@ func BuildMeshShip(opts MeshShipOptions) (*scenemodel.Built, MeshShipReport, err
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshShipReport{}, fmt.Errorf("meshship: style %q produced no geometry", norm.style)
+		return nil, MeshShipReport{}, fmt.Errorf("gen mesh ship: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "ship_" + string(norm.style)
@@ -1510,7 +1510,7 @@ func BuildMeshShip(opts MeshShipOptions) (*scenemodel.Built, MeshShipReport, err
 // WriteMeshShipGLB generates the requested ship or starcraft and writes it atomically as a GLB file.
 func WriteMeshShipGLB(path string, opts MeshShipOptions) (MeshShipReport, error) {
 	if strings.TrimSpace(path) == "" {
-		return MeshShipReport{}, fmt.Errorf("meshship: output path is empty")
+		return MeshShipReport{}, fmt.Errorf("gen mesh ship: output path is empty")
 	}
 	built, report, err := BuildMeshShip(opts)
 	if err != nil {
@@ -1518,7 +1518,7 @@ func WriteMeshShipGLB(path string, opts MeshShipOptions) (MeshShipReport, error)
 	}
 	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshShipReport{}, fmt.Errorf("meshship: export GLB: %w", err)
+		return MeshShipReport{}, fmt.Errorf("gen mesh ship: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return MeshShipReport{}, err

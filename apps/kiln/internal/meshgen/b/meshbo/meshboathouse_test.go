@@ -172,7 +172,7 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outNordic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboathouse nordic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boathouse nordic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbthsResult
@@ -202,7 +202,7 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "boathouse", "-o", outText}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboathouse text exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh boathouse text exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=lakeside") {
 		t.Fatalf("unexpected text output: %q", stdout.String())

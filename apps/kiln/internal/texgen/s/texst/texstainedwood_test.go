@@ -21,7 +21,7 @@ func TestTexStainedWoodCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "stainedwood",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -223,7 +223,7 @@ func TestTexStainedWoodOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "stainedwood",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "charred",
 		"-size", "32",
 		"-repeat", "4",
@@ -248,7 +248,7 @@ func TestTexStainedWoodOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "stainedwood",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "barnwood",
 		"-size", "32",
 		"-repeat", "3",
@@ -274,15 +274,15 @@ func TestTexStainedWoodCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "stainedwood", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "stainedwood", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "stainedwood", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "stainedwood", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "stainedwood", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "stainedwood", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "stainedwood", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "stainedwood", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "stainedwood", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "stainedwood", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "stainedwood", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "stainedwood", "-o", out, "-style", "bamboo", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "stainedwood", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "stainedwood", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "stainedwood", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "stainedwood", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "stainedwood", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "stainedwood", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "stainedwood", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

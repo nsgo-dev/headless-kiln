@@ -21,7 +21,7 @@ func TestTexRattanCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "rattan",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -102,7 +102,7 @@ func TestTexRattanDirectoryOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "rattan",
-		"-out", dir + string(os.PathSeparator),
+		"-o", dir + string(os.PathSeparator),
 		"-style", "wicker",
 		"-size", "32",
 		"-repeat", "2",
@@ -233,15 +233,15 @@ func TestTexRattanValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "rattan"}},
-		{"positional arg", []string{"gen", "tex", "rattan", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "rattan", "-out", "foo", "-style", "bamboo"}},
-		{"bad tint", []string{"gen", "tex", "rattan", "-out", "foo", "-tint", "purple"}},
-		{"size too small", []string{"gen", "tex", "rattan", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "rattan", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "rattan", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "rattan", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "rattan", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "rattan", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "rattan", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "rattan", "-o", "foo", "-style", "bamboo"}},
+		{"bad tint", []string{"gen", "tex", "rattan", "-o", "foo", "-tint", "purple"}},
+		{"size too small", []string{"gen", "tex", "rattan", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "rattan", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "rattan", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "rattan", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "rattan", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "rattan", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

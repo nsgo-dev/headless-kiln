@@ -154,9 +154,9 @@ func TestMeshGolfCLIOperations(t *testing.T) {
 		"-color", "resort",
 		"-seed", "7",
 		"-json",
-		"-out", outGreen,
+		"-o", outGreen,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgolf green exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh golf green exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mglfResult
@@ -190,9 +190,9 @@ func TestMeshGolfCLIOperations(t *testing.T) {
 		"-preset", "minigolf",
 		"-color", "retro",
 		"-balls", "3",
-		"-out", outMini,
+		"-o", outMini,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgolf minigolf exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh golf minigolf exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMini) || !strings.Contains(stdout.String(), "preset=minigolf") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -205,16 +205,16 @@ func TestMeshGolfCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "golf"},
-		{"gen", "mesh", "golf", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "golf", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "golf", "-color", "neon", "-out", outPath},
-		{"gen", "mesh", "golf", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "golf", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "golf", "-clubs", "0", "-out", outPath},
-		{"gen", "mesh", "golf", "-clubs", "15", "-out", outPath},
-		{"gen", "mesh", "golf", "-balls", "-1", "-out", outPath},
-		{"gen", "mesh", "golf", "-balls", "25", "-out", outPath},
-		{"gen", "mesh", "golf", "-flag-height", "0", "-out", outPath},
+		{"gen", "mesh", "golf", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "golf", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "golf", "-color", "neon", "-o", outPath},
+		{"gen", "mesh", "golf", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "golf", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "golf", "-clubs", "0", "-o", outPath},
+		{"gen", "mesh", "golf", "-clubs", "15", "-o", outPath},
+		{"gen", "mesh", "golf", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "golf", "-balls", "25", "-o", outPath},
+		{"gen", "mesh", "golf", "-flag-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

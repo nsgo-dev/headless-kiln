@@ -38,7 +38,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCruiser,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpolicecar cruiser exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh policecar cruiser exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpcrResult
@@ -77,7 +77,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 		"-antennas", "1",
 		"-o", outSpinner,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpolicecar spinner exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh policecar spinner exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpinner) || !strings.Contains(stdout.String(), "preset=spinner") || !strings.Contains(stdout.String(), "pushBar=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

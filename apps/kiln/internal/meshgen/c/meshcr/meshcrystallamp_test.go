@@ -193,7 +193,7 @@ func TestMeshCrystalLampCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrystallamp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh crystallamp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mclmpResult
@@ -233,7 +233,7 @@ func TestMeshCrystalLampCLIOperations(t *testing.T) {
 		"-style", "elven",
 		"-o", outElven,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrystallamp elven exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh crystallamp elven exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outElven) || !strings.Contains(stdout.String(), "style=elven") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

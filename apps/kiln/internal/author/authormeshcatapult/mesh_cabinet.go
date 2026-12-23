@@ -172,7 +172,7 @@ func mcbnNormalizeOptions(opts MeshCabinetOptions) (mcbnNormalizedOpts, error) {
 	switch style {
 	case "wardrobe", "locker", "filing", "apothecary", "cupboard":
 	default:
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: unsupported style %q (want wardrobe, locker, filing, apothecary, or cupboard)", opts.Style)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: unsupported style %q (want wardrobe, locker, filing, apothecary, or cupboard)", opts.Style)
 	}
 
 	def := mcbnDefaultsForStyle(style)
@@ -181,25 +181,25 @@ func mcbnNormalizeOptions(opts MeshCabinetOptions) (mcbnNormalizedOpts, error) {
 	if width == 0 {
 		width = def.width
 	} else if !mcbnIsFinite(width) || width < mcbnMinDim || width > mcbnMaxDim {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: width must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Width)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: width must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Width)
 	}
 
 	depth := opts.Depth
 	if depth == 0 {
 		depth = def.depth
 	} else if !mcbnIsFinite(depth) || depth < mcbnMinDim || depth > mcbnMaxDim {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: depth must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Depth)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: depth must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Depth)
 	}
 
 	height := opts.Height
 	if height == 0 {
 		height = def.height
 	} else if !mcbnIsFinite(height) || height < mcbnMinDim || height > mcbnMaxDim {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: height must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Height)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: height must be 0 or in [%.2f, %.0f], got %v", mcbnMinDim, mcbnMaxDim, opts.Height)
 	}
 
 	if !mcbnIsFinite(opts.OpenAngle) || opts.OpenAngle < mcbnMinOpenAngle || opts.OpenAngle > mcbnMaxOpenAngle {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: open-angle must be in [%.0f, %.0f], got %v", mcbnMinOpenAngle, mcbnMaxOpenAngle, opts.OpenAngle)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: open-angle must be in [%.0f, %.0f], got %v", mcbnMinOpenAngle, mcbnMaxOpenAngle, opts.OpenAngle)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -217,19 +217,19 @@ func mcbnNormalizeOptions(opts MeshCabinetOptions) (mcbnNormalizedOpts, error) {
 
 	bodyRGB, err := mcbnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: body-color: %w", err)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: body-color: %w", err)
 	}
 	trimRGB, err := mcbnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: trim-color: %w", err)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: trim-color: %w", err)
 	}
 	handleRGB, err := mcbnParseHexRGBLinear(handleHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: handle-color: %w", err)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: handle-color: %w", err)
 	}
 	interiorRGB, err := mcbnParseHexRGBLinear(def.interior.colorHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("meshcabinet: interior-color: %w", err)
+		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: interior-color: %w", err)
 	}
 
 	makeMat := func(spec mcbnMatSpec, rgb [3]float64) scenemodel.Material {
@@ -305,10 +305,10 @@ func BuildMeshCabinet(opts MeshCabinetOptions) (*scenemodel.Built, MeshCabinetRe
 	bodyNode := scene3d.NewNode("cabinet_body")
 	doorNode := scene3d.NewNode("cabinet_doors")
 	if err := root.AddChild(bodyNode); err != nil {
-		return nil, MeshCabinetReport{}, fmt.Errorf("meshcabinet: scene graph: %w", err)
+		return nil, MeshCabinetReport{}, fmt.Errorf("gen mesh cabinet: scene graph: %w", err)
 	}
 	if err := root.AddChild(doorNode); err != nil {
-		return nil, MeshCabinetReport{}, fmt.Errorf("meshcabinet: scene graph: %w", err)
+		return nil, MeshCabinetReport{}, fmt.Errorf("gen mesh cabinet: scene graph: %w", err)
 	}
 
 	var nextMeshID uint32
@@ -370,7 +370,7 @@ func BuildMeshCabinet(opts MeshCabinetOptions) (*scenemodel.Built, MeshCabinetRe
 	bodyParts := buildParts(&bodySet)
 	doorParts := buildParts(&doorSet)
 	if len(bodyParts) == 0 || len(doorParts) == 0 {
-		return nil, MeshCabinetReport{}, errors.New("meshcabinet: generated empty body or door geometry")
+		return nil, MeshCabinetReport{}, errors.New("gen mesh cabinet: generated empty body or door geometry")
 	}
 
 	var usedMatNames []string
@@ -414,7 +414,7 @@ func BuildMeshCabinet(opts MeshCabinetOptions) (*scenemodel.Built, MeshCabinetRe
 // WriteMeshCabinetGLB generates a procedural cabinet and writes it atomically to outPath.
 func WriteMeshCabinetGLB(outPath string, opts MeshCabinetOptions) (MeshCabinetReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCabinetReport{}, errors.New("meshcabinet: output path is required")
+		return MeshCabinetReport{}, errors.New("gen mesh cabinet: output path is required")
 	}
 	built, rep, err := BuildMeshCabinet(opts)
 	if err != nil {
@@ -422,13 +422,13 @@ func WriteMeshCabinetGLB(outPath string, opts MeshCabinetOptions) (MeshCabinetRe
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCabinetReport{}, fmt.Errorf("meshcabinet: export glb: %w", err)
+		return MeshCabinetReport{}, fmt.Errorf("gen mesh cabinet: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCabinetReport{}, fmt.Errorf("meshcabinet: mkdir: %w", err)
+		return MeshCabinetReport{}, fmt.Errorf("gen mesh cabinet: mkdir: %w", err)
 	}
 	if err := mcbnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCabinetReport{}, fmt.Errorf("meshcabinet: write %s: %w", outPath, err)
+		return MeshCabinetReport{}, fmt.Errorf("gen mesh cabinet: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

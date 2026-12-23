@@ -22,7 +22,7 @@ func TestTexRubberGridCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "rubbergrid",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -117,7 +117,7 @@ func TestTexRubberGridTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "rubbergrid",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "ribbed",
 		"-size", "32",
 		"-repeat", "2",
@@ -264,16 +264,16 @@ func TestTexRubberGridValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "rubbergrid"}},
-		{"positional arg", []string{"gen", "tex", "rubbergrid", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-style", "diamond"}},
-		{"bad tint chars", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-tint", "#ZZZZZZ"}},
-		{"bad tint length", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-tint", "#1234"}},
-		{"size too small", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-wear", "1.5"}},
+		{"positional arg", []string{"gen", "tex", "rubbergrid", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-style", "diamond"}},
+		{"bad tint chars", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-tint", "#ZZZZZZ"}},
+		{"bad tint length", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-tint", "#1234"}},
+		{"size too small", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "rubbergrid", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

@@ -37,7 +37,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outIsland,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvolcano island exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh volcano island exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mvlcResult
@@ -75,7 +75,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 		"-lava-flows", "5",
 		"-o", outActive,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshvolcano active exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh volcano active exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outActive) || !strings.Contains(stdout.String(), "preset=active") || !strings.Contains(stdout.String(), "flows=5") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

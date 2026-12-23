@@ -85,7 +85,7 @@ func TestTexBraidAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("texbraid %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex braid %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc txbrResult
@@ -195,7 +195,7 @@ func TestTexBraidDeterminismAndModes(t *testing.T) {
 		if code := Run([]string{
 			"gen", "tex", "braid", "-style", "wicker", "-size", "48", "-seed", pair.seed, "-o", pair.path,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texbraid failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex braid failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), pair.path) || !strings.Contains(stdout.String(), "style=wicker") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -228,7 +228,7 @@ func TestTexBraidDeterminismAndModes(t *testing.T) {
 		if code := Run([]string{
 			"gen", "tex", "braid", "-style", "wire", "-mode", mode, "-size", "32", "-width", "48", "-o", outM,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texbraid mode=%s failed: %d %s", mode, code, stderr.String())
+			t.Fatalf("gen tex braid mode=%s failed: %d %s", mode, code, stderr.String())
 		}
 		img := clikittest.ReadNRGBA(t, outM)
 		if img.Bounds().Dx() != 48 || img.Bounds().Dy() != 32 {

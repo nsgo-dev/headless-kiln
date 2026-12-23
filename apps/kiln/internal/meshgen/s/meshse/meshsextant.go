@@ -76,7 +76,7 @@ func msxtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msxtDefaultPreset, "sextant `preset`: brass, octant, cased, stand, steampunk, or modern")
 	fs.Float64Var(&scale, "scale", msxtDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&angle, "angle", msxtDefaultAngle, "index arm reading `angle` in degrees (0..60)")
@@ -87,11 +87,11 @@ func msxtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsextant takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sextant takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsextant needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sextant needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -163,14 +163,14 @@ func msxtNormalizeOptions(opts msxtOptions) (msxtNormalizedOpts, error) {
 	switch preset {
 	case "brass", "octant", "cased", "stand", "steampunk", "modern":
 	default:
-		return msxtNormalizedOpts{}, fmt.Errorf("meshsextant: unsupported preset %q", opts.Preset)
+		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: unsupported preset %q", opts.Preset)
 	}
 
 	if !msxtIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return msxtNormalizedOpts{}, fmt.Errorf("meshsextant: scale must be finite and > 0, got %v", opts.Scale)
+		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !msxtIsFinite(opts.Angle) || opts.Angle < msxtMinAngle || opts.Angle > msxtMaxAngle {
-		return msxtNormalizedOpts{}, fmt.Errorf("meshsextant: angle must be in [0, 60], got %v", opts.Angle)
+		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: angle must be in [0, 60], got %v", opts.Angle)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -189,7 +189,7 @@ func msxtNormalizeOptions(opts msxtOptions) (msxtNormalizedOpts, error) {
 	switch finish {
 	case "brass", "aged", "ebony", "black", "gold":
 	default:
-		return msxtNormalizedOpts{}, fmt.Errorf("meshsextant: unsupported finish %q", opts.Finish)
+		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: unsupported finish %q", opts.Finish)
 	}
 
 	return msxtNormalizedOpts{
@@ -288,7 +288,7 @@ func msxtBuild(opts msxtOptions) (*scenemodel.Built, msxtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sextant")
 	if err := root.AddChild(node); err != nil {
-		return nil, msxtReport{}, fmt.Errorf("meshsextant: build scene graph: %w", err)
+		return nil, msxtReport{}, fmt.Errorf("gen mesh sextant: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -356,7 +356,7 @@ func msxtBuild(opts msxtOptions) (*scenemodel.Built, msxtReport, error) {
 
 func msxtWriteGLB(outPath string, opts msxtOptions) (msxtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msxtReport{}, fmt.Errorf("meshsextant: output path is required")
+		return msxtReport{}, fmt.Errorf("gen mesh sextant: output path is required")
 	}
 
 	built, rep, err := msxtBuild(opts)
@@ -366,14 +366,14 @@ func msxtWriteGLB(outPath string, opts msxtOptions) (msxtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msxtReport{}, fmt.Errorf("meshsextant: export glb: %w", err)
+		return msxtReport{}, fmt.Errorf("gen mesh sextant: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msxtReport{}, fmt.Errorf("meshsextant: mkdir: %w", err)
+		return msxtReport{}, fmt.Errorf("gen mesh sextant: mkdir: %w", err)
 	}
 	if err := msxtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msxtReport{}, fmt.Errorf("meshsextant: write %s: %w", outPath, err)
+		return msxtReport{}, fmt.Errorf("gen mesh sextant: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

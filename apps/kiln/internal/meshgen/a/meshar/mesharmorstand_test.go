@@ -249,7 +249,7 @@ func TestMeshArmorStandCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSamurai,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharmorstand samurai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh armorstand samurai exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marmstResult
@@ -285,7 +285,7 @@ func TestMeshArmorStandCLIOperations(t *testing.T) {
 		"-weapon=false",
 		"-o", outKnight,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharmorstand knight exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh armorstand knight exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outKnight) ||
 		!strings.Contains(stdout.String(), "style=knight") ||

@@ -182,7 +182,7 @@ func TestMeshDataDiskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDisk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdatadisk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh datadisk exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mddkResult
@@ -223,7 +223,7 @@ func TestMeshDataDiskCLIOperations(t *testing.T) {
 		"-glow", "crimson",
 		"-o", outPad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdatadisk datapad exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh datadisk datapad exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPad) ||
 		!strings.Contains(stdout.String(), "style=datapad") ||

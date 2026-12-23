@@ -104,11 +104,11 @@ func mplcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshplasmacell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh plasmacell takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshplasmacell needs -o <output.glb>")
+			return clikit.Usagef("gen mesh plasmacell needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -305,40 +305,40 @@ func mplcBuild(opts mplcOptions) (*scenemodel.Built, mplcReport, error) {
 		style = mplcDefaultStyle
 	}
 	if !mplcValidStyle(style) {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: invalid style %q", style)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: invalid style %q", style)
 	}
 	plasma := strings.ToLower(strings.TrimSpace(opts.Plasma))
 	if plasma == "" {
 		plasma = mplcDefaultPlasma
 	}
 	if !mplcValidPlasma(plasma) {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: invalid plasma color %q", plasma)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: invalid plasma color %q", plasma)
 	}
 	if !mplcIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: width must be finite and >= 0, got %v", opts.Width)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mplcIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: depth must be finite and >= 0, got %v", opts.Depth)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mplcIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: height must be finite and >= 0, got %v", opts.Height)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if !mplcIsFinite(opts.Charge) || opts.Charge < 0 || opts.Charge > 1 {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: charge must be in [0, 1], got %v", opts.Charge)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: charge must be in [0, 1], got %v", opts.Charge)
 	}
 	ribs := opts.Ribs
 	if ribs == 0 {
 		ribs = mplcDefaultRibs
 	}
 	if ribs < mplcMinRibs || ribs > mplcMaxRibs {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: ribs must be in [%d, %d], got %d", mplcMinRibs, mplcMaxRibs, ribs)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: ribs must be in [%d, %d], got %d", mplcMinRibs, mplcMaxRibs, ribs)
 	}
 	segs := opts.Segments
 	if segs == 0 {
 		segs = mplcDefaultSegments
 	}
 	if segs < mplcMinSegments || segs > mplcMaxSegments {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: segments must be in [%d, %d], got %d", mplcMinSegments, mplcMaxSegments, segs)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: segments must be in [%d, %d], got %d", mplcMinSegments, mplcMaxSegments, segs)
 	}
 
 	defW, defD, defH := mplcStyleDefaultSize(style)
@@ -389,13 +389,13 @@ func mplcBuild(opts mplcOptions) (*scenemodel.Built, mplcReport, error) {
 		matNames = append(matNames, mat.Name)
 	}
 	if len(parts) == 0 {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: style %q produced no geometry", style)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("plasmacell")
 	if err := root.AddChild(node); err != nil {
-		return nil, mplcReport{}, fmt.Errorf("meshplasmacell: build scene graph: %w", err)
+		return nil, mplcReport{}, fmt.Errorf("gen mesh plasmacell: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -463,7 +463,7 @@ func mplcBuild(opts mplcOptions) (*scenemodel.Built, mplcReport, error) {
 
 func mplcWriteGLB(outPath string, opts mplcOptions) (mplcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mplcReport{}, errors.New("meshplasmacell: output path is required")
+		return mplcReport{}, errors.New("gen mesh plasmacell: output path is required")
 	}
 	built, rep, err := mplcBuild(opts)
 	if err != nil {
@@ -471,13 +471,13 @@ func mplcWriteGLB(outPath string, opts mplcOptions) (mplcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mplcReport{}, fmt.Errorf("meshplasmacell: export glb: %w", err)
+		return mplcReport{}, fmt.Errorf("gen mesh plasmacell: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mplcReport{}, fmt.Errorf("meshplasmacell: mkdir: %w", err)
+		return mplcReport{}, fmt.Errorf("gen mesh plasmacell: mkdir: %w", err)
 	}
 	if err := mplcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mplcReport{}, fmt.Errorf("meshplasmacell: write glb: %w", err)
+		return mplcReport{}, fmt.Errorf("gen mesh plasmacell: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

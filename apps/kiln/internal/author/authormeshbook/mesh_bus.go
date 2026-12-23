@@ -119,19 +119,19 @@ func mbusStyleDefaults(style string) (length float64, bodyHex, glassHex, trimHex
 func mbusParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("meshbus: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: %s %q must be #RRGGBB", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshbus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshbus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("meshbus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -154,18 +154,18 @@ func mbusNormalizeOptions(o *MeshBusOptions) (bodyCol, glassCol, trimCol math3d.
 	switch o.Style {
 	case mbusStyleCity, mbusStyleDoubleDecker, mbusStyleSchool, mbusStyleCoach, mbusStyleShuttle:
 	default:
-		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshbus: unknown style %q (want city, doubledecker, school, coach, or shuttle)", o.Style)
+		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh bus: unknown style %q (want city, doubledecker, school, coach, or shuttle)", o.Style)
 	}
 
 	defLen, defBody, defGlass, defTrim := mbusStyleDefaults(o.Style)
 	if !mbusIsFinite(o.Length) {
-		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshbus: length must be finite, got %v", o.Length)
+		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh bus: length must be finite, got %v", o.Length)
 	}
 	if o.Length == 0 {
 		o.Length = defLen
 	}
 	if o.Length < mbusMinLength || o.Length > mbusMaxLength {
-		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("meshbus: length must be in [%g, %g], got %v", mbusMinLength, mbusMaxLength, o.Length)
+		return math3d.Vec4{}, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh bus: length must be in [%g, %g], got %v", mbusMinLength, mbusMaxLength, o.Length)
 	}
 
 	if strings.TrimSpace(o.BodyColor) == "" {
@@ -1301,7 +1301,7 @@ func BuildMeshBus(opts MeshBusOptions) (*scenemodel.Built, MeshBusReport, error)
 // WriteMeshBusGLB generates a procedural bus and writes it atomically to outPath as a GLB file.
 func WriteMeshBusGLB(outPath string, opts MeshBusOptions) (MeshBusReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBusReport{}, errors.New("meshbus: output path is required")
+		return MeshBusReport{}, errors.New("gen mesh bus: output path is required")
 	}
 	built, rep, err := BuildMeshBus(opts)
 	if err != nil {
@@ -1309,13 +1309,13 @@ func WriteMeshBusGLB(outPath string, opts MeshBusOptions) (MeshBusReport, error)
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBusReport{}, fmt.Errorf("meshbus: export glb: %w", err)
+		return MeshBusReport{}, fmt.Errorf("gen mesh bus: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBusReport{}, fmt.Errorf("meshbus: mkdir: %w", err)
+		return MeshBusReport{}, fmt.Errorf("gen mesh bus: mkdir: %w", err)
 	}
 	if err := mbusWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBusReport{}, fmt.Errorf("meshbus: write %s: %w", outPath, err)
+		return MeshBusReport{}, fmt.Errorf("gen mesh bus: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

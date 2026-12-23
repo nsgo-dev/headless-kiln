@@ -34,7 +34,7 @@ func TestTexWarningCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwarning exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex warning exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twrnResult
@@ -71,7 +71,7 @@ func TestTexWarningCLIOperations(t *testing.T) {
 		"-mode", "albedo",
 		"-o", outAirlock,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texwarning airlock exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex warning airlock exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAirlock) || !strings.Contains(stdout.String(), "style=airlock") {
 		t.Fatalf("unexpected text output: %q", stdout.String())

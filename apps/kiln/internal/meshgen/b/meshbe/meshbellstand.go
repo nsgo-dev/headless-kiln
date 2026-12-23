@@ -88,11 +88,11 @@ func mblstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbellstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bellstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbellstand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bellstand needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1360,7 +1360,7 @@ func mblstBuildNautical(ms *mblstMeshes, opts mblstOptions, rng *mblstRNG) {
 func mblstBuildScene(opts mblstOptions) (*scenemodel.Built, mblstReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mblstValidStyle(style) {
-		return nil, mblstReport{}, fmt.Errorf("meshbellstand: unsupported style %q", opts.Style)
+		return nil, mblstReport{}, fmt.Errorf("gen mesh bellstand: unsupported style %q", opts.Style)
 	}
 
 	rng := mblstNewRNG(opts.Seed)
@@ -1498,7 +1498,7 @@ func mblstBuildScene(opts mblstOptions) (*scenemodel.Built, mblstReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bellstand")
 	if err := root.AddChild(node); err != nil {
-		return nil, mblstReport{}, fmt.Errorf("meshbellstand: build scene graph: %w", err)
+		return nil, mblstReport{}, fmt.Errorf("gen mesh bellstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1566,7 +1566,7 @@ func mblstBuildScene(opts mblstOptions) (*scenemodel.Built, mblstReport, error) 
 
 func mblstWriteGLB(outPath string, opts mblstOptions) (mblstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mblstReport{}, errors.New("meshbellstand: output path is required")
+		return mblstReport{}, errors.New("gen mesh bellstand: output path is required")
 	}
 	built, rep, err := mblstBuildScene(opts)
 	if err != nil {
@@ -1574,13 +1574,13 @@ func mblstWriteGLB(outPath string, opts mblstOptions) (mblstReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mblstReport{}, fmt.Errorf("meshbellstand: export glb: %w", err)
+		return mblstReport{}, fmt.Errorf("gen mesh bellstand: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mblstReport{}, fmt.Errorf("meshbellstand: mkdir: %w", err)
+		return mblstReport{}, fmt.Errorf("gen mesh bellstand: mkdir: %w", err)
 	}
 	if err := mblstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mblstReport{}, fmt.Errorf("meshbellstand: write %s: %w", outPath, err)
+		return mblstReport{}, fmt.Errorf("gen mesh bellstand: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

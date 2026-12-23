@@ -62,7 +62,7 @@ func TestTexCircuitGoldCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "circuitgold",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "96",
 				"-repeat", "3",
@@ -264,7 +264,7 @@ func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "circuitgold",
-			"-out", outDir,
+			"-o", outDir,
 			"-style", style,
 			"-size", "64",
 			"-repeat", "2",
@@ -301,7 +301,7 @@ func TestTexCircuitGoldPlainTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "circuitgold",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "cyber",
 		"-size", "32",
 		"-repeat", "2",
@@ -321,16 +321,16 @@ func TestTexCircuitGoldCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "tex", "circuitgold"}},
-		{"positional_arg", []string{"gen", "tex", "circuitgold", "-out", dir, "extra"}},
-		{"bad_style", []string{"gen", "tex", "circuitgold", "-out", dir, "-style", "wood"}},
-		{"size_too_small", []string{"gen", "tex", "circuitgold", "-out", dir, "-size", "8"}},
-		{"size_too_large", []string{"gen", "tex", "circuitgold", "-out", dir, "-size", "8192"}},
-		{"repeat_too_small", []string{"gen", "tex", "circuitgold", "-out", dir, "-repeat", "0"}},
-		{"repeat_too_large", []string{"gen", "tex", "circuitgold", "-out", dir, "-repeat", "64"}},
-		{"wear_negative", []string{"gen", "tex", "circuitgold", "-out", dir, "-wear", "-0.1"}},
-		{"wear_above_one", []string{"gen", "tex", "circuitgold", "-out", dir, "-wear", "1.5"}},
-		{"bad_tint_short", []string{"gen", "tex", "circuitgold", "-out", dir, "-tint", "#fff"}},
-		{"bad_tint_chars", []string{"gen", "tex", "circuitgold", "-out", dir, "-tint", "#zzzzzz"}},
+		{"positional_arg", []string{"gen", "tex", "circuitgold", "-o", dir, "extra"}},
+		{"bad_style", []string{"gen", "tex", "circuitgold", "-o", dir, "-style", "wood"}},
+		{"size_too_small", []string{"gen", "tex", "circuitgold", "-o", dir, "-size", "8"}},
+		{"size_too_large", []string{"gen", "tex", "circuitgold", "-o", dir, "-size", "8192"}},
+		{"repeat_too_small", []string{"gen", "tex", "circuitgold", "-o", dir, "-repeat", "0"}},
+		{"repeat_too_large", []string{"gen", "tex", "circuitgold", "-o", dir, "-repeat", "64"}},
+		{"wear_negative", []string{"gen", "tex", "circuitgold", "-o", dir, "-wear", "-0.1"}},
+		{"wear_above_one", []string{"gen", "tex", "circuitgold", "-o", dir, "-wear", "1.5"}},
+		{"bad_tint_short", []string{"gen", "tex", "circuitgold", "-o", dir, "-tint", "#fff"}},
+		{"bad_tint_chars", []string{"gen", "tex", "circuitgold", "-o", dir, "-tint", "#zzzzzz"}},
 	}
 
 	for _, tc := range cases {

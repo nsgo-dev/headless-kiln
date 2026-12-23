@@ -206,14 +206,14 @@ func msvrNormalizeOptions(opts MeshServerrackOptions) (msvrNormalizedOpts, error
 	switch preset {
 	case "datacenter", "network", "retro", "tactical", "quantum":
 	default:
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: unsupported preset %q (want datacenter, network, retro, tactical, or quantum)", opts.Preset)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: unsupported preset %q (want datacenter, network, retro, tactical, or quantum)", opts.Preset)
 	}
 
 	spec := msvrPresetDefaults(preset)
 
 	width := opts.Width
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: width must be finite and >= 0, got %v", opts.Width)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -221,7 +221,7 @@ func msvrNormalizeOptions(opts MeshServerrackOptions) (msvrNormalizedOpts, error
 
 	depth := opts.Depth
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: depth must be finite and >= 0, got %v", opts.Depth)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if depth == 0 {
 		depth = spec.depth
@@ -229,7 +229,7 @@ func msvrNormalizeOptions(opts MeshServerrackOptions) (msvrNormalizedOpts, error
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: height must be finite and >= 0, got %v", opts.Height)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
@@ -240,12 +240,12 @@ func msvrNormalizeOptions(opts MeshServerrackOptions) (msvrNormalizedOpts, error
 		units = spec.units
 	}
 	if units < msvrMinUnits || units > msvrMaxUnits {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: units must be in [%d, %d], got %d", msvrMinUnits, msvrMaxUnits, opts.Units)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: units must be in [%d, %d], got %d", msvrMinUnits, msvrMaxUnits, opts.Units)
 	}
 
 	doorOpen := opts.DoorOpen
 	if math.IsNaN(doorOpen) || math.IsInf(doorOpen, 0) || doorOpen < 0 || doorOpen > msvrMaxDoorOpen {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: door-open must be in [0, %.0f], got %v", msvrMaxDoorOpen, opts.DoorOpen)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: door-open must be in [0, %.0f], got %v", msvrMaxDoorOpen, opts.DoorOpen)
 	}
 
 	segments := opts.Segments
@@ -253,7 +253,7 @@ func msvrNormalizeOptions(opts MeshServerrackOptions) (msvrNormalizedOpts, error
 		segments = msvrDefaultSegments
 	}
 	if segments < msvrMinSegments || segments > msvrMaxSegments {
-		return msvrNormalizedOpts{}, fmt.Errorf("meshserverrack: segments must be in [%d, %d], got %d", msvrMinSegments, msvrMaxSegments, opts.Segments)
+		return msvrNormalizedOpts{}, fmt.Errorf("gen mesh serverrack: segments must be in [%d, %d], got %d", msvrMinSegments, msvrMaxSegments, opts.Segments)
 	}
 
 	chassisLin, err := msvrParseHexColor("chassis-color", opts.ChassisColor, spec.chassisHex)
@@ -489,7 +489,7 @@ func BuildMeshServerrack(opts MeshServerrackOptions) (*scenemodel.Built, MeshSer
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshServerrackReport{}, fmt.Errorf("meshserverrack: build scene graph: %w", err)
+		return nil, MeshServerrackReport{}, fmt.Errorf("gen mesh serverrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -528,7 +528,7 @@ func BuildMeshServerrack(opts MeshServerrackOptions) (*scenemodel.Built, MeshSer
 // WriteMeshServerrackGLB generates a procedural server rack prop and writes it atomically to outPath.
 func WriteMeshServerrackGLB(outPath string, opts MeshServerrackOptions) (MeshServerrackReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshServerrackReport{}, errors.New("meshserverrack: output path is required")
+		return MeshServerrackReport{}, errors.New("gen mesh serverrack: output path is required")
 	}
 
 	built, rep, err := BuildMeshServerrack(opts)
@@ -538,14 +538,14 @@ func WriteMeshServerrackGLB(outPath string, opts MeshServerrackOptions) (MeshSer
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshServerrackReport{}, fmt.Errorf("meshserverrack: export glb: %w", err)
+		return MeshServerrackReport{}, fmt.Errorf("gen mesh serverrack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshServerrackReport{}, fmt.Errorf("meshserverrack: mkdir: %w", err)
+		return MeshServerrackReport{}, fmt.Errorf("gen mesh serverrack: mkdir: %w", err)
 	}
 	if err := msvrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshServerrackReport{}, fmt.Errorf("meshserverrack: write %s: %w", outPath, err)
+		return MeshServerrackReport{}, fmt.Errorf("gen mesh serverrack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -1738,11 +1738,11 @@ func msvrParseHexColor(label, raw, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshserverrack: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh serverrack: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshserverrack: invalid hex %s %q", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh serverrack: invalid hex %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

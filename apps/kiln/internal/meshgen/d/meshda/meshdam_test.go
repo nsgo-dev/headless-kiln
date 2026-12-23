@@ -35,7 +35,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outArch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdam arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh dam arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdamResult
@@ -73,7 +73,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 		"-spillways", "3",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdam scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dam scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "preset=scifi") || !strings.Contains(stdout.String(), "spillways=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -118,7 +118,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output directory or file `prefix` for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tobsnDefaultStyle, "obsidian volcanic glass `style` ("+strings.Join(tobsnValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tobsnDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tobsnMinSize, tobsnMaxSize))
 	fs.IntVar(&repeat, "repeat", tobsnDefaultRepeat, fmt.Sprintf("tileable pattern `repeat` density (%d..%d)", tobsnMinRepeat, tobsnMaxRepeat))
@@ -129,11 +129,11 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texobsidian takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex obsidian takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texobsidian requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex obsidian requires -o <dir-or-prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

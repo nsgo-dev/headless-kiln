@@ -173,11 +173,11 @@ func mblsParseHexColor(s, fallback, flagName string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshballista: %s %q must be #RRGGBB", flagName, s)
+		return [3]float32{}, fmt.Errorf("gen mesh ballista: %s %q must be #RRGGBB", flagName, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshballista: invalid %s %q", flagName, s)
+		return [3]float32{}, fmt.Errorf("gen mesh ballista: invalid %s %q", flagName, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -197,16 +197,16 @@ func mblsNormalizeOptions(opts MeshBallistaOptions) (mblsNormalizedOpts, error) 
 	switch style {
 	case MeshBallistaStyleSiege, MeshBallistaStyleScorpion, MeshBallistaStyleRampart, MeshBallistaStyleHarpoon, MeshBallistaStyleElven:
 	default:
-		return mblsNormalizedOpts{}, fmt.Errorf("meshballista: unknown style %q (want siege, scorpion, rampart, harpoon, or elven)", opts.Style)
+		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: unknown style %q (want siege, scorpion, rampart, harpoon, or elven)", opts.Style)
 	}
 	if !mblsIsFinite(opts.Length) || opts.Length < mblsMinLength || opts.Length > mblsMaxLength {
-		return mblsNormalizedOpts{}, fmt.Errorf("meshballista: length must be finite in [%g, %g], got %v", mblsMinLength, mblsMaxLength, opts.Length)
+		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: length must be finite in [%g, %g], got %v", mblsMinLength, mblsMaxLength, opts.Length)
 	}
 	if !mblsIsFinite(opts.Span) || opts.Span < mblsMinSpan || opts.Span > mblsMaxSpan {
-		return mblsNormalizedOpts{}, fmt.Errorf("meshballista: span must be finite in [%g, %g], got %v", mblsMinSpan, mblsMaxSpan, opts.Span)
+		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: span must be finite in [%g, %g], got %v", mblsMinSpan, mblsMaxSpan, opts.Span)
 	}
 	if !mblsIsFinite(opts.Elevation) || opts.Elevation < mblsMinElevation || opts.Elevation > mblsMaxElevation {
-		return mblsNormalizedOpts{}, fmt.Errorf("meshballista: elevation must be finite in [%g, %g], got %v", mblsMinElevation, mblsMaxElevation, opts.Elevation)
+		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: elevation must be finite in [%g, %g], got %v", mblsMinElevation, mblsMaxElevation, opts.Elevation)
 	}
 	woodLin, err := mblsParseHexColor(opts.WoodColor, mblsDefaultWoodColor, "wood-color")
 	if err != nil {
@@ -1175,7 +1175,7 @@ func BuildMeshBallista(opts MeshBallistaOptions) (*scenemodel.Built, MeshBallist
 		}
 	}
 	if math.IsInf(globalMinY, 1) {
-		return nil, MeshBallistaReport{}, fmt.Errorf("meshballista: generated empty geometry")
+		return nil, MeshBallistaReport{}, fmt.Errorf("gen mesh ballista: generated empty geometry")
 	}
 
 	shiftY := float32(globalMinY)
@@ -1259,7 +1259,7 @@ func BuildMeshBallista(opts MeshBallistaOptions) (*scenemodel.Built, MeshBallist
 func WriteMeshBallistaGLB(outPath string, opts MeshBallistaOptions) (MeshBallistaReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBallistaReport{}, fmt.Errorf("meshballista: output path is empty")
+		return MeshBallistaReport{}, fmt.Errorf("gen mesh ballista: output path is empty")
 	}
 	built, report, err := BuildMeshBallista(opts)
 	if err != nil {
@@ -1267,7 +1267,7 @@ func WriteMeshBallistaGLB(outPath string, opts MeshBallistaOptions) (MeshBallist
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBallistaReport{}, fmt.Errorf("meshballista: export GLB: %w", err)
+		return MeshBallistaReport{}, fmt.Errorf("gen mesh ballista: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBallistaReport{}, err

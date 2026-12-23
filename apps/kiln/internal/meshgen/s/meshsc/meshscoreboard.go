@@ -80,7 +80,7 @@ func mscbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mscbDefaultPreset, "scoreboard `preset`: stadium, jumbotron, baseball, gym, esports, or tabletop")
 	fs.Float64Var(&width, "width", 0, "scoreboard cabinet `width` in meters (0 uses preset default)")
 	fs.Float64Var(&boardHeight, "board-height", 0, "scoreboard cabinet `height` in meters (0 uses preset default)")
@@ -93,11 +93,11 @@ func mscbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshscoreboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh scoreboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshscoreboard needs -out <output.glb>")
+			return clikit.Usagef("gen mesh scoreboard needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1350,7 +1350,7 @@ func mscbBuildScene(opts mscbOptions) (*scenemodel.Built, mscbReport, error) {
 	case "tabletop":
 		mscbBuildTabletop(opts, rng, mats)
 	default:
-		return nil, mscbReport{}, fmt.Errorf("meshscoreboard: unknown preset %q", opts.Preset)
+		return nil, mscbReport{}, fmt.Errorf("gen mesh scoreboard: unknown preset %q", opts.Preset)
 	}
 
 	// Ground every preset cleanly on y = 0.
@@ -1464,7 +1464,7 @@ func mscbBuildScene(opts mscbOptions) (*scenemodel.Built, mscbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("scoreboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mscbReport{}, fmt.Errorf("meshscoreboard: build scene graph: %w", err)
+		return nil, mscbReport{}, fmt.Errorf("gen mesh scoreboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1542,7 +1542,7 @@ func mscbCleanVec3(v [3]float64) [3]float64 {
 
 func mscbWriteGLB(outPath string, opts mscbOptions) (mscbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mscbReport{}, errors.New("meshscoreboard: output path is required")
+		return mscbReport{}, errors.New("gen mesh scoreboard: output path is required")
 	}
 
 	built, rep, err := mscbBuildScene(opts)
@@ -1552,14 +1552,14 @@ func mscbWriteGLB(outPath string, opts mscbOptions) (mscbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mscbReport{}, fmt.Errorf("meshscoreboard: export glb: %w", err)
+		return mscbReport{}, fmt.Errorf("gen mesh scoreboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mscbReport{}, fmt.Errorf("meshscoreboard: mkdir: %w", err)
+		return mscbReport{}, fmt.Errorf("gen mesh scoreboard: mkdir: %w", err)
 	}
 	if err := mscbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mscbReport{}, fmt.Errorf("meshscoreboard: write %s: %w", outPath, err)
+		return mscbReport{}, fmt.Errorf("gen mesh scoreboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

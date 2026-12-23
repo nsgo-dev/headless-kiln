@@ -229,11 +229,11 @@ func mgrhParseHexColor(label, raw, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("meshgreenhouse: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh greenhouse: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshgreenhouse: invalid %s %q", label, raw)
+		return [3]float32{}, fmt.Errorf("gen mesh greenhouse: invalid %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -253,16 +253,16 @@ func mgrhNormalizeOptions(opts MeshGreenhouseOptions) (mgrhNormalizedOpts, error
 	switch style {
 	case MeshGreenhouseGarden, MeshGreenhouseVictorian, MeshGreenhouseBiodome, MeshGreenhouseHoop, MeshGreenhouseLeanto:
 	default:
-		return mgrhNormalizedOpts{}, fmt.Errorf("meshgreenhouse: unknown style %q (want garden, victorian, biodome, hoop, or leanto)", opts.Style)
+		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: unknown style %q (want garden, victorian, biodome, hoop, or leanto)", opts.Style)
 	}
 	if !mgrhIsFinite(opts.Width) || opts.Width <= 0 {
-		return mgrhNormalizedOpts{}, fmt.Errorf("meshgreenhouse: width must be finite and > 0, got %v", opts.Width)
+		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mgrhIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mgrhNormalizedOpts{}, fmt.Errorf("meshgreenhouse: depth must be finite and > 0, got %v", opts.Depth)
+		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mgrhIsFinite(opts.Height) || opts.Height <= 0 {
-		return mgrhNormalizedOpts{}, fmt.Errorf("meshgreenhouse: height must be finite and > 0, got %v", opts.Height)
+		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	pal := mgrhStylePalette(style)
@@ -1705,7 +1705,7 @@ func BuildMeshGreenhouse(opts MeshGreenhouseOptions) (*scenemodel.Built, MeshGre
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, MeshGreenhouseReport{}, fmt.Errorf("meshgreenhouse: style %q produced no geometry", cfg.style)
+		return nil, MeshGreenhouseReport{}, fmt.Errorf("gen mesh greenhouse: style %q produced no geometry", cfg.style)
 	}
 	if minY != 0 {
 		shift := float32(-minY)
@@ -1848,7 +1848,7 @@ func BuildMeshGreenhouse(opts MeshGreenhouseOptions) (*scenemodel.Built, MeshGre
 func WriteMeshGreenhouseGLB(outPath string, opts MeshGreenhouseOptions) (MeshGreenhouseReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshGreenhouseReport{}, fmt.Errorf("meshgreenhouse: output path is empty")
+		return MeshGreenhouseReport{}, fmt.Errorf("gen mesh greenhouse: output path is empty")
 	}
 	built, report, err := BuildMeshGreenhouse(opts)
 	if err != nil {
@@ -1856,7 +1856,7 @@ func WriteMeshGreenhouseGLB(outPath string, opts MeshGreenhouseOptions) (MeshGre
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGreenhouseReport{}, fmt.Errorf("meshgreenhouse: export GLB: %w", err)
+		return MeshGreenhouseReport{}, fmt.Errorf("gen mesh greenhouse: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshGreenhouseReport{}, err

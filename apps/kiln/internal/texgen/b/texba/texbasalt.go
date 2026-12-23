@@ -141,7 +141,7 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&style, "style", tbsltDefaultStyle, "volcanic basalt terrain `style` ("+strings.Join(tbsltValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbsltDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbsltMinSize, tbsltMaxSize))
 	fs.IntVar(&repeat, "repeat", tbsltDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tbsltMinRepeat, tbsltMaxRepeat))
@@ -152,11 +152,11 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbasalt takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex basalt takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texbasalt requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex basalt requires -o <dir-or-file.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

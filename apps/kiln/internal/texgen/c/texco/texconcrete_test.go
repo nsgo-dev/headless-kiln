@@ -28,7 +28,7 @@ func TestTexConcreteCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texconcrete exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex concrete exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcncResult
@@ -64,7 +64,7 @@ func TestTexConcreteCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texconcrete heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex concrete heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=asphalt") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

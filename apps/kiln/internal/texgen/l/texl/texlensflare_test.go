@@ -16,7 +16,7 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "lensflare",
-		"-out", outPath,
+		"-o", outPath,
 		"-size", "96",
 		"-preset", "sun",
 		"-color", "#FFC466",
@@ -26,7 +26,7 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 		"-chromatic", "0.45",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlensflare exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex lensflare exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tlflResult
@@ -58,13 +58,13 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "lensflare",
-		"-out", bokehOut,
+		"-o", bokehOut,
 		"-size", "64",
 		"-preset", "bokeh",
 		"-blades", "8",
 		"-transparent",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texlensflare text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex lensflare text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), bokehOut) || !strings.Contains(stdout.String(), "preset=bokeh") || !strings.Contains(stdout.String(), "transparent=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -81,20 +81,20 @@ func TestTexLensFlareCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "lensflare"},
-		{"gen", "tex", "lensflare", "extra-arg", "-out", outPath},
-		{"gen", "tex", "lensflare", "-size", "16", "-out", outPath},
-		{"gen", "tex", "lensflare", "-size", "4096", "-out", outPath},
-		{"gen", "tex", "lensflare", "-preset", "unknown", "-out", outPath},
-		{"gen", "tex", "lensflare", "-rays", "1", "-out", outPath},
-		{"gen", "tex", "lensflare", "-rays", "64", "-out", outPath},
-		{"gen", "tex", "lensflare", "-blades", "2", "-out", outPath},
-		{"gen", "tex", "lensflare", "-blades", "16", "-out", outPath},
-		{"gen", "tex", "lensflare", "-intensity", "0", "-out", outPath},
-		{"gen", "tex", "lensflare", "-intensity", "-1", "-out", outPath},
-		{"gen", "tex", "lensflare", "-chromatic", "-0.1", "-out", outPath},
-		{"gen", "tex", "lensflare", "-chromatic", "1.5", "-out", outPath},
-		{"gen", "tex", "lensflare", "-color", "badhex", "-out", outPath},
-		{"gen", "tex", "lensflare", "-color", "#12345", "-out", outPath},
+		{"gen", "tex", "lensflare", "extra-arg", "-o", outPath},
+		{"gen", "tex", "lensflare", "-size", "16", "-o", outPath},
+		{"gen", "tex", "lensflare", "-size", "4096", "-o", outPath},
+		{"gen", "tex", "lensflare", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "lensflare", "-rays", "1", "-o", outPath},
+		{"gen", "tex", "lensflare", "-rays", "64", "-o", outPath},
+		{"gen", "tex", "lensflare", "-blades", "2", "-o", outPath},
+		{"gen", "tex", "lensflare", "-blades", "16", "-o", outPath},
+		{"gen", "tex", "lensflare", "-intensity", "0", "-o", outPath},
+		{"gen", "tex", "lensflare", "-intensity", "-1", "-o", outPath},
+		{"gen", "tex", "lensflare", "-chromatic", "-0.1", "-o", outPath},
+		{"gen", "tex", "lensflare", "-chromatic", "1.5", "-o", outPath},
+		{"gen", "tex", "lensflare", "-color", "badhex", "-o", outPath},
+		{"gen", "tex", "lensflare", "-color", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

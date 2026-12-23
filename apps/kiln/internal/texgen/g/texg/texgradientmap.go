@@ -36,7 +36,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input grayscale or color image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatrimsheet.TexGradientMapPresetCustom, "built-in ramp `preset` (custom, fire, ice, thermal, terrain, gold, toxic or sunset)")
 	fs.StringVar(&stops, "stops", "", "custom ramp `stops` as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2)")
 	fs.StringVar(&interp, "interp", mediatrimsheet.TexGradientMapInterpLinear, "stop `interpolation` mode (linear, smooth or constant)")
@@ -54,7 +54,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgradientmap requires -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texgradientmap requires -out for the output file")
+			return clikit.Usagef("texgradientmap requires -o for the output file")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))

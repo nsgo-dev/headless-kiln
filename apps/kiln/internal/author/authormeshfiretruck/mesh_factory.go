@@ -243,29 +243,29 @@ func mfctNormalizeOptions(opts MeshFactoryOptions) (mfctNormalizedOpts, error) {
 	switch preset {
 	case "brick", "foundry", "assembly", "chemical", "steampunk":
 	default:
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: unsupported preset %q (want brick, foundry, assembly, chemical, or steampunk)", opts.Preset)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: unsupported preset %q (want brick, foundry, assembly, chemical, or steampunk)", opts.Preset)
 	}
 
 	if !mfctIsFinite(opts.Length) || opts.Length <= 0 {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: length must be finite and > 0, got %v", opts.Length)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mfctIsFinite(opts.Width) || opts.Width <= 0 {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: width must be finite and > 0, got %v", opts.Width)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mfctIsFinite(opts.Height) || opts.Height <= 0 {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: height must be finite and > 0, got %v", opts.Height)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Stacks < mfctMinStacks || opts.Stacks > mfctMaxStacks {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: stacks must be in [%d, %d], got %d", mfctMinStacks, mfctMaxStacks, opts.Stacks)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: stacks must be in [%d, %d], got %d", mfctMinStacks, mfctMaxStacks, opts.Stacks)
 	}
 	if !mfctIsFinite(opts.StackHeight) || opts.StackHeight <= 0 {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: stack-height must be finite and > 0, got %v", opts.StackHeight)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: stack-height must be finite and > 0, got %v", opts.StackHeight)
 	}
 	if opts.Bays < mfctMinBays || opts.Bays > mfctMaxBays {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: bays must be in [%d, %d], got %d", mfctMinBays, mfctMaxBays, opts.Bays)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: bays must be in [%d, %d], got %d", mfctMinBays, mfctMaxBays, opts.Bays)
 	}
 	if opts.Segments < mfctMinSegments || opts.Segments > mfctMaxSegments {
-		return mfctNormalizedOpts{}, fmt.Errorf("meshfactory: segments must be in [%d, %d], got %d", mfctMinSegments, mfctMaxSegments, opts.Segments)
+		return mfctNormalizedOpts{}, fmt.Errorf("gen mesh factory: segments must be in [%d, %d], got %d", mfctMinSegments, mfctMaxSegments, opts.Segments)
 	}
 
 	pal := mfctPresetPalette(preset)
@@ -276,7 +276,7 @@ func mfctNormalizeOptions(opts MeshFactoryOptions) (mfctNormalizedOpts, error) {
 		}
 		c, err := mfctParseHexRGBLinear(raw)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshfactory: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh factory: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -407,7 +407,7 @@ func BuildMeshFactory(opts MeshFactoryOptions) (*scenemodel.Built, MeshFactoryRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("factory")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFactoryReport{}, fmt.Errorf("meshfactory: build scene graph: %w", err)
+		return nil, MeshFactoryReport{}, fmt.Errorf("gen mesh factory: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -478,7 +478,7 @@ func BuildMeshFactory(opts MeshFactoryOptions) (*scenemodel.Built, MeshFactoryRe
 // WriteMeshFactoryGLB generates a procedural industrial factory landmark and writes it atomically to outPath.
 func WriteMeshFactoryGLB(outPath string, opts MeshFactoryOptions) (MeshFactoryReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFactoryReport{}, errors.New("meshfactory: output path is required")
+		return MeshFactoryReport{}, errors.New("gen mesh factory: output path is required")
 	}
 
 	built, rep, err := BuildMeshFactory(opts)
@@ -488,14 +488,14 @@ func WriteMeshFactoryGLB(outPath string, opts MeshFactoryOptions) (MeshFactoryRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFactoryReport{}, fmt.Errorf("meshfactory: export glb: %w", err)
+		return MeshFactoryReport{}, fmt.Errorf("gen mesh factory: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFactoryReport{}, fmt.Errorf("meshfactory: mkdir: %w", err)
+		return MeshFactoryReport{}, fmt.Errorf("gen mesh factory: mkdir: %w", err)
 	}
 	if err := mfctWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFactoryReport{}, fmt.Errorf("meshfactory: write %s: %w", outPath, err)
+		return MeshFactoryReport{}, fmt.Errorf("gen mesh factory: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

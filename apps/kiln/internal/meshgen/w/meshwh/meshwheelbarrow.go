@@ -76,7 +76,7 @@ func mwhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwhbDefaultPreset, "wheelbarrow `preset`: steel, medieval, garden, mining, concrete, or tipped")
 	fs.Float64Var(&scale, "scale", mwhbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.StringVar(&load, "load", "", "tray `load` fill: none, dirt, bricks, ore, logs, or concrete (empty uses preset default)")
@@ -87,11 +87,11 @@ func mwhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwheelbarrow takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wheelbarrow takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwheelbarrow needs -out <output.glb>")
+			return clikit.Usagef("gen mesh wheelbarrow needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -174,7 +174,7 @@ func mwhbNormalizeOptions(opts mwhbOptions) (mwhbConfig, error) {
 	switch preset {
 	case "steel", "medieval", "garden", "mining", "concrete", "tipped":
 	default:
-		return mwhbConfig{}, fmt.Errorf("meshwheelbarrow: unsupported preset %q", opts.Preset)
+		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: unsupported preset %q", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -182,7 +182,7 @@ func mwhbNormalizeOptions(opts mwhbOptions) (mwhbConfig, error) {
 		scale = mwhbDefaultScale
 	}
 	if !mwhbIsFinite(scale) || scale <= 0 {
-		return mwhbConfig{}, fmt.Errorf("meshwheelbarrow: scale must be finite and > 0, got %v", opts.Scale)
+		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	load := strings.ToLower(strings.TrimSpace(opts.Load))
@@ -205,7 +205,7 @@ func mwhbNormalizeOptions(opts mwhbOptions) (mwhbConfig, error) {
 	switch load {
 	case "none", "dirt", "bricks", "ore", "logs", "concrete":
 	default:
-		return mwhbConfig{}, fmt.Errorf("meshwheelbarrow: unsupported load %q", opts.Load)
+		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: unsupported load %q", opts.Load)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -228,7 +228,7 @@ func mwhbNormalizeOptions(opts mwhbOptions) (mwhbConfig, error) {
 	switch color {
 	case "blue", "red", "yellow", "wood", "rusted":
 	default:
-		return mwhbConfig{}, fmt.Errorf("meshwheelbarrow: unsupported color %q", opts.Color)
+		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: unsupported color %q", opts.Color)
 	}
 
 	shovel := preset == "concrete" || preset == "garden"
@@ -1436,7 +1436,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("wheelbarrow")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwhbReport{}, fmt.Errorf("meshwheelbarrow: build scene graph: %w", err)
+		return nil, mwhbReport{}, fmt.Errorf("gen mesh wheelbarrow: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1504,7 +1504,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 
 func mwhbWriteGLB(outPath string, opts mwhbOptions) (mwhbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwhbReport{}, errors.New("meshwheelbarrow: output path is required")
+		return mwhbReport{}, errors.New("gen mesh wheelbarrow: output path is required")
 	}
 	built, rep, err := mwhbBuildWheelbarrow(opts)
 	if err != nil {
@@ -1512,13 +1512,13 @@ func mwhbWriteGLB(outPath string, opts mwhbOptions) (mwhbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwhbReport{}, fmt.Errorf("meshwheelbarrow: export glb: %w", err)
+		return mwhbReport{}, fmt.Errorf("gen mesh wheelbarrow: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwhbReport{}, fmt.Errorf("meshwheelbarrow: mkdir: %w", err)
+		return mwhbReport{}, fmt.Errorf("gen mesh wheelbarrow: mkdir: %w", err)
 	}
 	if err := mwhbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwhbReport{}, fmt.Errorf("meshwheelbarrow: write %s: %w", outPath, err)
+		return mwhbReport{}, fmt.Errorf("gen mesh wheelbarrow: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

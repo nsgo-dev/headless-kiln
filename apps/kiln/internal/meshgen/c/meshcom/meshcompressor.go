@@ -92,7 +92,7 @@ func mcprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcprDefaultPreset, "compressor `preset`: garage, vertical, pancake, towable, screw, or twinstack")
 	fs.Float64Var(&scale, "scale", mcprDefaultScale, "overall uniform scale multiplier in [0.25, 4.0]")
 	fs.BoolVar(&hose, "hose", true, "include coiled pneumatic air hose and handheld blowgun")
@@ -103,11 +103,11 @@ func mcprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcompressor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh compressor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcompressor needs -out <output.glb>")
+			return clikit.Usagef("gen mesh compressor needs -o <output.glb>")
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mcprMinScale || scale > mcprMaxScale {
 			return clikit.Usagef("-scale must be finite and in [%g, %g], got %v", mcprMinScale, mcprMaxScale, scale)
@@ -1365,7 +1365,7 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcprReport{}, fmt.Errorf("meshcompressor: generated empty geometry for preset %q", cfg.Preset)
+		return nil, mcprReport{}, fmt.Errorf("gen mesh compressor: generated empty geometry for preset %q", cfg.Preset)
 	}
 	sc := float32(cfg.Scale)
 	yShift := float32(-minY)
@@ -1534,7 +1534,7 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 func mcprWriteGLB(outPath string, opts mcprOptions) (mcprReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mcprReport{}, fmt.Errorf("meshcompressor: output path is empty")
+		return mcprReport{}, fmt.Errorf("gen mesh compressor: output path is empty")
 	}
 	built, rep, err := mcprBuildScene(opts)
 	if err != nil {
@@ -1542,7 +1542,7 @@ func mcprWriteGLB(outPath string, opts mcprOptions) (mcprReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcprReport{}, fmt.Errorf("meshcompressor: export GLB: %w", err)
+		return mcprReport{}, fmt.Errorf("gen mesh compressor: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mcprReport{}, err

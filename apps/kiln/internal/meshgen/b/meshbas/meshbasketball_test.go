@@ -38,7 +38,7 @@ func TestMeshBasketballCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outArena,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbasketball arena exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh basketball arena exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbskResult
@@ -77,7 +77,7 @@ func TestMeshBasketballCLIOperations(t *testing.T) {
 		"-ball=false",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbasketball streetball exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh basketball streetball exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStreet) ||
 		!strings.Contains(stdout.String(), "preset=streetball") ||

@@ -92,11 +92,11 @@ func mhmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhammock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hammock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhammock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hammock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1342,7 +1342,7 @@ func mhmkBuildCamp(p *mhmkParts, opts mhmkOptions, rng *mhmkRNG) {
 
 func mhmkBuild(opts mhmkOptions) (*scenemodel.Built, mhmkReport, error) {
 	if !mhmkValidStyle(opts.Style) {
-		return nil, mhmkReport{}, fmt.Errorf("meshhammock: unsupported style %q", opts.Style)
+		return nil, mhmkReport{}, fmt.Errorf("gen mesh hammock: unsupported style %q", opts.Style)
 	}
 	rng := mhmkNewRNG(opts.Seed)
 	pal := mhmkPaletteForStyle(opts.Style)
@@ -1425,7 +1425,7 @@ func mhmkBuild(opts mhmkOptions) (*scenemodel.Built, mhmkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hammock")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhmkReport{}, fmt.Errorf("meshhammock: build scene graph: %w", err)
+		return nil, mhmkReport{}, fmt.Errorf("gen mesh hammock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1504,7 +1504,7 @@ func mhmkCleanVec3(v [3]float64) [3]float64 {
 
 func mhmkWriteGLB(outPath string, opts mhmkOptions) (mhmkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhmkReport{}, errors.New("meshhammock: output path is required")
+		return mhmkReport{}, errors.New("gen mesh hammock: output path is required")
 	}
 
 	built, rep, err := mhmkBuild(opts)
@@ -1514,14 +1514,14 @@ func mhmkWriteGLB(outPath string, opts mhmkOptions) (mhmkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhmkReport{}, fmt.Errorf("meshhammock: export glb: %w", err)
+		return mhmkReport{}, fmt.Errorf("gen mesh hammock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhmkReport{}, fmt.Errorf("meshhammock: mkdir: %w", err)
+		return mhmkReport{}, fmt.Errorf("gen mesh hammock: mkdir: %w", err)
 	}
 	if err := mhmkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhmkReport{}, fmt.Errorf("meshhammock: write %s: %w", outPath, err)
+		return mhmkReport{}, fmt.Errorf("gen mesh hammock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

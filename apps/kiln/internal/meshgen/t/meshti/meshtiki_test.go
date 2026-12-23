@@ -35,7 +35,7 @@ func TestMeshTikiAllStyles(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshtiki %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh tiki %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtkiResult
@@ -127,7 +127,7 @@ func TestMeshTikiDeterminismAndFlags(t *testing.T) {
 			"-seed", "42",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtiki idol exit %d, stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh tiki idol exit %d, stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=idol") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())

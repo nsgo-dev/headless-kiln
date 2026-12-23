@@ -240,7 +240,7 @@ func TestMeshTugboatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHarbor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtugboat harbor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tugboat harbor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtgbtResult
@@ -279,7 +279,7 @@ func TestMeshTugboatCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPush,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtugboat pushboat exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tugboat pushboat exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPush) ||
 		!strings.Contains(stdout.String(), "style=pushboat") ||

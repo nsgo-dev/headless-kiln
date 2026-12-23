@@ -228,9 +228,9 @@ func TestMeshFileCabinetCLIOperations(t *testing.T) {
 		"-material", "charcoal",
 		"-seed", "12",
 		"-json",
-		"-out", outSteel,
+		"-o", outSteel,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfilecabinet steel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh filecabinet steel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mflcbResult
@@ -267,9 +267,9 @@ func TestMeshFileCabinetCLIOperations(t *testing.T) {
 		"-style", "library",
 		"-drawers", "5",
 		"-open", "0.40",
-		"-out", outLib,
+		"-o", outLib,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfilecabinet library exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh filecabinet library exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLib) || !strings.Contains(stdout.String(), "style=library") || !strings.Contains(stdout.String(), "drawers=5") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -282,17 +282,17 @@ func TestMeshFileCabinetCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "filecabinet"},
-		{"gen", "mesh", "filecabinet", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-style", "unknown", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-material", "unknown", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-width", "0", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-width", "-0.5", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-depth", "0", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-height", "-1", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-drawers", "0", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-drawers", "7", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-open", "-0.1", "-out", outPath},
-		{"gen", "mesh", "filecabinet", "-open", "0.95", "-out", outPath},
+		{"gen", "mesh", "filecabinet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-drawers", "0", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-drawers", "7", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "filecabinet", "-open", "0.95", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -172,7 +172,7 @@ func TestGenRun(t *testing.T) {
 		out  string
 	}{
 		{[]string{"gen", "mesh", "crate", "-o", filepath.Join(dir, "crate.glb"), "-json"}, "mesh/crate", filepath.Join(dir, "crate.glb")},
-		{[]string{"gen", "tex", "redclay", "-out", filepath.Join(dir, "clay"), "-size", "32", "-json"}, "tex/redclay", filepath.Join(dir, "clay")},
+		{[]string{"gen", "tex", "redclay", "-o", filepath.Join(dir, "clay"), "-size", "32", "-json"}, "tex/redclay", filepath.Join(dir, "clay")},
 	}
 	for _, r := range runs {
 		code, stdout, stderr := clitest1.RunCapture(t, r.args...)

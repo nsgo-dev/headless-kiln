@@ -22,7 +22,7 @@ func TestTexPerforatedMetalCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "perforatedmetal",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -128,7 +128,7 @@ func TestTexPerforatedMetalTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "perforatedmetal",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "speaker",
 		"-size", "32",
 		"-repeat", "2",
@@ -193,7 +193,7 @@ func TestTexPerforatedMetalTintAndWearVariations(t *testing.T) {
 
 	var outBright, errBright bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "perforatedmetal", "-out", brightDir, "-style", "slotted",
+		"gen", "tex", "perforatedmetal", "-o", brightDir, "-style", "slotted",
 		"-size", "64", "-repeat", "2", "-tint", "#e08030", "-wear", "0.1", "-json",
 	}, strings.NewReader(""), &outBright, &errBright); code != ExitOK {
 		t.Fatalf("bright tint failed: exit=%d stderr=%s", code, errBright.String())
@@ -201,7 +201,7 @@ func TestTexPerforatedMetalTintAndWearVariations(t *testing.T) {
 
 	var outDark, errDark bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "perforatedmetal", "-out", darkDir, "-style", "slotted",
+		"gen", "tex", "perforatedmetal", "-o", darkDir, "-style", "slotted",
 		"-size", "64", "-repeat", "2", "-tint", "182030", "-wear", "0.1", "-json",
 	}, strings.NewReader(""), &outDark, &errDark); code != ExitOK {
 		t.Fatalf("dark tint failed: exit=%d stderr=%s", code, errDark.String())
@@ -285,17 +285,17 @@ func TestTexPerforatedMetalValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "perforatedmetal"}},
-		{"out is file", []string{"gen", "tex", "perforatedmetal", "-out", existingFile}},
-		{"positional arg", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-style", "hex"}},
-		{"bad tint short", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-tint", "#fff"}},
-		{"bad tint chars", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-tint", "#zzzzzz"}},
-		{"size too small", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-wear", "1.5"}},
+		{"out is file", []string{"gen", "tex", "perforatedmetal", "-o", existingFile}},
+		{"positional arg", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-style", "hex"}},
+		{"bad tint short", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-tint", "#fff"}},
+		{"bad tint chars", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-tint", "#zzzzzz"}},
+		{"size too small", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

@@ -185,7 +185,7 @@ func TestMeshIglooCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSnow,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshigloo snow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh igloo snow exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc miglResult
@@ -222,7 +222,7 @@ func TestMeshIglooCLIOperations(t *testing.T) {
 		"-style", "outpost",
 		"-o", outOutpost,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshigloo outpost exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh igloo outpost exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outOutpost) ||
 		!strings.Contains(stdout.String(), "style=outpost") {

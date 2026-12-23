@@ -61,7 +61,7 @@ func ParseTexLavaMode(raw string) (TexLavaMode, error) {
 	case TexLavaModeCracked, TexLavaModeFlowing, TexLavaModeEmbers, TexLavaModePlasma:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texlava mode %q (want %s)", raw, strings.Join(ListTexLavaModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex lava mode %q (want %s)", raw, strings.Join(ListTexLavaModes(), ", "))
 	}
 }
 

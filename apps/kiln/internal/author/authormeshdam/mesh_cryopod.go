@@ -117,26 +117,26 @@ func mcrypNormalizeOptions(opts MeshCryopodOptions) (mcrypNormalizedOpts, error)
 	switch preset {
 	case mcrypPresetStasis, mcrypPresetHypersleep, mcrypPresetMedtank, mcrypPresetSpecimen, mcrypPresetCapsule:
 	default:
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: unsupported preset %q (want stasis, hypersleep, medtank, specimen, or capsule)", opts.Preset)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: unsupported preset %q (want stasis, hypersleep, medtank, specimen, or capsule)", opts.Preset)
 	}
 
 	if !mcrypIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: radius must be finite and > 0, got %v", opts.Radius)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mcrypIsFinite(opts.Height) || opts.Height <= 0 {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: height must be finite and > 0, got %v", opts.Height)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mcrypIsFinite(opts.Length) || opts.Length <= 0 {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: length must be finite and > 0, got %v", opts.Length)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcrypIsFinite(opts.LidOpen) || opts.LidOpen < 0 || opts.LidOpen > 1 {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: lid-open must be in [0, 1], got %v", opts.LidOpen)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: lid-open must be in [0, 1], got %v", opts.LidOpen)
 	}
 	if opts.PipeCount < mcrypMinPipeCount || opts.PipeCount > mcrypMaxPipeCount {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: pipe-count must be in [%d, %d], got %d", mcrypMinPipeCount, mcrypMaxPipeCount, opts.PipeCount)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: pipe-count must be in [%d, %d], got %d", mcrypMinPipeCount, mcrypMaxPipeCount, opts.PipeCount)
 	}
 	if opts.Segments < mcrypMinSegments || opts.Segments > mcrypMaxSegments {
-		return mcrypNormalizedOpts{}, fmt.Errorf("meshcryopod: segments must be in [%d, %d], got %d", mcrypMinSegments, mcrypMaxSegments, opts.Segments)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: segments must be in [%d, %d], got %d", mcrypMinSegments, mcrypMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, def, label string) ([3]float64, error) {
@@ -146,7 +146,7 @@ func mcrypNormalizeOptions(opts MeshCryopodOptions) (mcrypNormalizedOpts, error)
 		}
 		rgb, err := mcrypParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcryopod: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh cryopod: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -384,7 +384,7 @@ func BuildMeshCryopod(opts MeshCryopodOptions) (*scenemodel.Built, MeshCryopodRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cryopod")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCryopodReport{}, fmt.Errorf("meshcryopod: build scene graph: %w", err)
+		return nil, MeshCryopodReport{}, fmt.Errorf("gen mesh cryopod: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -454,7 +454,7 @@ func BuildMeshCryopod(opts MeshCryopodOptions) (*scenemodel.Built, MeshCryopodRe
 // WriteMeshCryopodGLB generates a procedural sci-fi cryopod prop and writes it atomically to outPath.
 func WriteMeshCryopodGLB(outPath string, opts MeshCryopodOptions) (MeshCryopodReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCryopodReport{}, errors.New("meshcryopod: output path is required")
+		return MeshCryopodReport{}, errors.New("gen mesh cryopod: output path is required")
 	}
 
 	built, rep, err := BuildMeshCryopod(opts)
@@ -464,14 +464,14 @@ func WriteMeshCryopodGLB(outPath string, opts MeshCryopodOptions) (MeshCryopodRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCryopodReport{}, fmt.Errorf("meshcryopod: export glb: %w", err)
+		return MeshCryopodReport{}, fmt.Errorf("gen mesh cryopod: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCryopodReport{}, fmt.Errorf("meshcryopod: mkdir: %w", err)
+		return MeshCryopodReport{}, fmt.Errorf("gen mesh cryopod: mkdir: %w", err)
 	}
 	if err := mcrypWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCryopodReport{}, fmt.Errorf("meshcryopod: write %s: %w", outPath, err)
+		return MeshCryopodReport{}, fmt.Errorf("gen mesh cryopod: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

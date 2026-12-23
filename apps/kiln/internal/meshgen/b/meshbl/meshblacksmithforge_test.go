@@ -36,7 +36,7 @@ func TestMeshBlacksmithForgeStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -137,7 +137,7 @@ func TestMeshBlacksmithForgeDeterminismAndOptions(t *testing.T) {
 
 	run := func(out string, extra ...string) mblsfResult {
 		t.Helper()
-		args := append([]string{"gen", "mesh", "blacksmithforge", "-out", out, "-json"}, extra...)
+		args := append([]string{"gen", "mesh", "blacksmithforge", "-o", out, "-json"}, extra...)
 		var stdout, stderr bytes.Buffer
 		code := Run(args, nil, &stdout, &stderr)
 		if code != ExitOK {
@@ -207,13 +207,13 @@ func TestMeshBlacksmithForgeValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"gen", "mesh", "blacksmithforge"}, "-out"},
-		{"bad style", []string{"gen", "mesh", "blacksmithforge", "-out", out, "-style", "cyberpunk"}, "-style"},
-		{"bad material", []string{"gen", "mesh", "blacksmithforge", "-out", out, "-material", "mithril"}, "-material"},
-		{"width too small", []string{"gen", "mesh", "blacksmithforge", "-out", out, "-width", "0.2"}, "-width"},
-		{"depth too large", []string{"gen", "mesh", "blacksmithforge", "-out", out, "-depth", "9.0"}, "-depth"},
-		{"height too small", []string{"gen", "mesh", "blacksmithforge", "-out", out, "-height", "0.5"}, "-height"},
-		{"positional arg", []string{"gen", "mesh", "blacksmithforge", "-out", out, "extra"}, "positional"},
+		{"missing out", []string{"gen", "mesh", "blacksmithforge"}, "-o"},
+		{"bad style", []string{"gen", "mesh", "blacksmithforge", "-o", out, "-style", "cyberpunk"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "blacksmithforge", "-o", out, "-material", "mithril"}, "-material"},
+		{"width too small", []string{"gen", "mesh", "blacksmithforge", "-o", out, "-width", "0.2"}, "-width"},
+		{"depth too large", []string{"gen", "mesh", "blacksmithforge", "-o", out, "-depth", "9.0"}, "-depth"},
+		{"height too small", []string{"gen", "mesh", "blacksmithforge", "-o", out, "-height", "0.5"}, "-height"},
+		{"positional arg", []string{"gen", "mesh", "blacksmithforge", "-o", out, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

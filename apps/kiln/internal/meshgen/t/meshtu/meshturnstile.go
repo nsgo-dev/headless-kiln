@@ -97,7 +97,7 @@ func mtrnstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtrnstDefaultPreset, "turnstile `preset`: subway, speedgate, fullheight, vintage, stadium, or cyber")
 	fs.Float64Var(&scale, "scale", mtrnstDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.IntVar(&lanes, "lanes", mtrnstDefaultLanes, "number of side-by-side passage `lanes` (1..4)")
@@ -109,11 +109,11 @@ func mtrnstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshturnstile takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh turnstile takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshturnstile needs -out <output.glb>")
+			return clikit.Usagef("gen mesh turnstile needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1125,13 +1125,13 @@ func mtrnstBuildScene(opts mtrnstOptions) (*scenemodel.Built, mtrnstReport, erro
 		preset = mtrnstDefaultPreset
 	}
 	if !mtrnstValidPreset(preset) {
-		return nil, mtrnstReport{}, fmt.Errorf("meshturnstile: unsupported preset %q", opts.Preset)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: unsupported preset %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale < mtrnstMinScale || opts.Scale > mtrnstMaxScale {
-		return nil, mtrnstReport{}, fmt.Errorf("meshturnstile: scale must be in [0.1, 10.0], got %v", opts.Scale)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: scale must be in [0.1, 10.0], got %v", opts.Scale)
 	}
 	if opts.Lanes < mtrnstMinLanes || opts.Lanes > mtrnstMaxLanes {
-		return nil, mtrnstReport{}, fmt.Errorf("meshturnstile: lanes must be in [1, 4], got %d", opts.Lanes)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: lanes must be in [1, 4], got %d", opts.Lanes)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -1139,7 +1139,7 @@ func mtrnstBuildScene(opts mtrnstOptions) (*scenemodel.Built, mtrnstReport, erro
 		finish = mtrnstDefaultFinishForPreset(preset)
 	}
 	if !mtrnstValidFinish(finish) {
-		return nil, mtrnstReport{}, fmt.Errorf("meshturnstile: unsupported finish %q", opts.Finish)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: unsupported finish %q", opts.Finish)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -1233,7 +1233,7 @@ func mtrnstBuildScene(opts mtrnstOptions) (*scenemodel.Built, mtrnstReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("turnstile")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrnstReport{}, fmt.Errorf("meshturnstile: build scene graph: %w", err)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1302,7 +1302,7 @@ func mtrnstBuildScene(opts mtrnstOptions) (*scenemodel.Built, mtrnstReport, erro
 
 func mtrnstWriteGLB(outPath string, opts mtrnstOptions) (mtrnstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrnstReport{}, errors.New("meshturnstile: output path is required")
+		return mtrnstReport{}, errors.New("gen mesh turnstile: output path is required")
 	}
 
 	built, rep, err := mtrnstBuildScene(opts)
@@ -1312,14 +1312,14 @@ func mtrnstWriteGLB(outPath string, opts mtrnstOptions) (mtrnstReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrnstReport{}, fmt.Errorf("meshturnstile: export glb: %w", err)
+		return mtrnstReport{}, fmt.Errorf("gen mesh turnstile: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrnstReport{}, fmt.Errorf("meshturnstile: mkdir: %w", err)
+		return mtrnstReport{}, fmt.Errorf("gen mesh turnstile: mkdir: %w", err)
 	}
 	if err := mtrnstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrnstReport{}, fmt.Errorf("meshturnstile: write %s: %w", outPath, err)
+		return mtrnstReport{}, fmt.Errorf("gen mesh turnstile: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

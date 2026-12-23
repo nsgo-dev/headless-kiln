@@ -178,7 +178,7 @@ func TestMeshChandeliersCandlesLitCustomDimensionsAndDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(rawA, rawB) {
-		t.Fatalf("meshchandeliers output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
+		t.Fatalf("gen mesh chandeliers output is not deterministic (%d vs %d bytes)", len(rawA), len(rawB))
 	}
 }
 

@@ -132,7 +132,7 @@ func mwrhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mwrhbDefaultStyle, "warehouse bay `style`: pallet, cantilever, or mezzanine")
 	fs.StringVar(&material, "material", mwrhbDefaultMaterial, "material `preset`: industrial, galvanized, weathered, or logistics")
 	fs.Float64Var(&width, "width", 0, "overall bay `width` in meters (0 uses style default; range 1.2..16.0)")
@@ -146,11 +146,11 @@ func mwrhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwarehousebay takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh warehousebay takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwarehousebay needs -out <output.glb>")
+			return clikit.Usagef("gen mesh warehousebay needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1505,10 +1505,10 @@ func mwrhbCleanVec3(v [3]float64) [3]float64 {
 
 func mwrhbBuildScene(opts mwrhbOptions) (*scenemodel.Built, mwrhbReport, error) {
 	if !mwrhbValidStyle(opts.Style) {
-		return nil, mwrhbReport{}, fmt.Errorf("meshwarehousebay: unknown style %q", opts.Style)
+		return nil, mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: unknown style %q", opts.Style)
 	}
 	if !mwrhbValidMaterial(opts.Material) {
-		return nil, mwrhbReport{}, fmt.Errorf("meshwarehousebay: unknown material %q", opts.Material)
+		return nil, mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: unknown material %q", opts.Material)
 	}
 
 	b := mwrhbNewBuckets()
@@ -1573,7 +1573,7 @@ func mwrhbBuildScene(opts mwrhbOptions) (*scenemodel.Built, mwrhbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("warehouse_bay")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwrhbReport{}, fmt.Errorf("meshwarehousebay: build scene graph: %w", err)
+		return nil, mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1645,7 +1645,7 @@ func mwrhbBuildScene(opts mwrhbOptions) (*scenemodel.Built, mwrhbReport, error) 
 
 func mwrhbWriteGLB(outPath string, opts mwrhbOptions) (mwrhbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwrhbReport{}, errors.New("meshwarehousebay: output path is required")
+		return mwrhbReport{}, errors.New("gen mesh warehousebay: output path is required")
 	}
 	built, rep, err := mwrhbBuildScene(opts)
 	if err != nil {
@@ -1653,13 +1653,13 @@ func mwrhbWriteGLB(outPath string, opts mwrhbOptions) (mwrhbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwrhbReport{}, fmt.Errorf("meshwarehousebay: export glb: %w", err)
+		return mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwrhbReport{}, fmt.Errorf("meshwarehousebay: mkdir: %w", err)
+		return mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: mkdir: %w", err)
 	}
 	if err := mwrhbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwrhbReport{}, fmt.Errorf("meshwarehousebay: write %s: %w", outPath, err)
+		return mwrhbReport{}, fmt.Errorf("gen mesh warehousebay: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

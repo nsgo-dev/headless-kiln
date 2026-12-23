@@ -32,7 +32,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMossy,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh rock exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrckResult
@@ -70,7 +70,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 		"-detail", "1",
 		"-o", outLowpoly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrock lowpoly exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh rock lowpoly exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLowpoly) ||
 		!strings.Contains(stdout.String(), "style=lowpoly") ||
@@ -91,7 +91,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSmooth,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrock lowpoly smooth exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh rock lowpoly smooth exit %d, stderr=%s", code, stderr.String())
 	}
 	var smoothDoc mrckResult
 	if err := json.Unmarshal(stdout.Bytes(), &smoothDoc); err != nil {

@@ -36,7 +36,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outFootball,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstadium football exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stadium football exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstdResult
@@ -75,7 +75,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 		"-light-towers", "4",
 		"-o", outBaseball,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstadium baseball exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stadium baseball exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBaseball) || !strings.Contains(stdout.String(), "preset=baseball") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -234,7 +234,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpulpit cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pulpit cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mplptResult
@@ -270,7 +270,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpulpit gothic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pulpit gothic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGothic) ||
 		!strings.Contains(stdout.String(), "style=gothic") ||
@@ -288,7 +288,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 		"-style", "rostrum",
 		"-o", outRostrum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpulpit rostrum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pulpit rostrum exit %d, stderr=%s", code, stderr.String())
 	}
 	rostrumData, err := os.ReadFile(outRostrum)
 	if err != nil {

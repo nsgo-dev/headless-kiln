@@ -38,7 +38,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsewer victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sewer victorian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mswrResult
@@ -77,7 +77,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 		"-lamps=false",
 		"-o", outIndustrial,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsewer industrial exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sewer industrial exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outIndustrial) || !strings.Contains(stdout.String(), "preset=industrial") || !strings.Contains(stdout.String(), "lamps=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

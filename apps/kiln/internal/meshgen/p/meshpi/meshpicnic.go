@@ -78,7 +78,7 @@ func mpcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpcnDefaultPreset, "picnic `preset`: wood, umbrella, concrete, octagon, blanket, or steel")
 	fs.Float64Var(&scale, "scale", mpcnDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&umbrella, "umbrella", false, "include tall octagonal patio sun umbrella (enabled by default for umbrella preset)")
@@ -90,11 +90,11 @@ func mpcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpicnic takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh picnic takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpicnic needs -out <output.glb>")
+			return clikit.Usagef("gen mesh picnic needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -645,7 +645,7 @@ func mpcnBuild(opts mpcnOptions) (*scenemodel.Built, mpcnReport, error) {
 			mpcnBuildUmbrella(&parts, rng, -1.16, -0.72, 0.0, false)
 		}
 	default:
-		return nil, mpcnReport{}, fmt.Errorf("meshpicnic: unknown preset %q", opts.preset)
+		return nil, mpcnReport{}, fmt.Errorf("gen mesh picnic: unknown preset %q", opts.preset)
 	}
 
 	if opts.preset != "blanket" {
@@ -729,7 +729,7 @@ func mpcnBuild(opts mpcnOptions) (*scenemodel.Built, mpcnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("picnic")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpcnReport{}, fmt.Errorf("meshpicnic: build scene graph: %w", err)
+		return nil, mpcnReport{}, fmt.Errorf("gen mesh picnic: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -797,7 +797,7 @@ func mpcnBuild(opts mpcnOptions) (*scenemodel.Built, mpcnReport, error) {
 
 func mpcnWriteGLB(outPath string, opts mpcnOptions) (mpcnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpcnReport{}, errors.New("meshpicnic: output path is required")
+		return mpcnReport{}, errors.New("gen mesh picnic: output path is required")
 	}
 	built, rep, err := mpcnBuild(opts)
 	if err != nil {
@@ -805,13 +805,13 @@ func mpcnWriteGLB(outPath string, opts mpcnOptions) (mpcnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpcnReport{}, fmt.Errorf("meshpicnic: export glb: %w", err)
+		return mpcnReport{}, fmt.Errorf("gen mesh picnic: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpcnReport{}, fmt.Errorf("meshpicnic: mkdir: %w", err)
+		return mpcnReport{}, fmt.Errorf("gen mesh picnic: mkdir: %w", err)
 	}
 	if err := mpcnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpcnReport{}, fmt.Errorf("meshpicnic: write %s: %w", outPath, err)
+		return mpcnReport{}, fmt.Errorf("gen mesh picnic: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

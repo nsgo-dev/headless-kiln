@@ -68,7 +68,7 @@ func ParseTexLightningMode(raw string) (TexLightningMode, error) {
 		TexLightningModeWeb:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texlightning mode %q (want %s)", raw, strings.Join(ListTexLightningModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex lightning mode %q (want %s)", raw, strings.Join(ListTexLightningModes(), ", "))
 	}
 }
 

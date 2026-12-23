@@ -62,11 +62,11 @@ func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfactory takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh factory takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfactory needs -o <output.glb>")
+			return clikit.Usagef("gen mesh factory needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

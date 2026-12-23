@@ -28,7 +28,7 @@ func TestTexPlasterCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texplaster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex plaster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tplsResult
@@ -69,7 +69,7 @@ func TestTexPlasterCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texplaster text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex plaster text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) ||
 		!strings.Contains(stdout.String(), "mode=adobe") ||

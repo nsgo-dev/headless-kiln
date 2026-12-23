@@ -19,7 +19,7 @@ func TestTexChannelMixCLIOperations(t *testing.T) {
 	// Preset swap-rb with -json swaps R and B and preserves alpha.
 	swapOut := filepath.Join(dir, "swap.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texchannelmix", "-in", inPath, "-out", swapOut, "-preset", "swap-rb", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texchannelmix", "-in", inPath, "-o", swapOut, "-preset", "swap-rb", "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texchannelmix swap-rb exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tcmxResult
@@ -39,7 +39,7 @@ func TestTexChannelMixCLIOperations(t *testing.T) {
 	overrideOut := filepath.Join(dir, "override.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texchannelmix", "-in", inPath, "-out", overrideOut, "-preset", "swap-rb", "-red", "1,0,0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texchannelmix", "-in", inPath, "-o", overrideOut, "-preset", "swap-rb", "-red", "1,0,0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texchannelmix override exit %d, stderr=%s", code, stderr.String())
 	}
 	overImg := clikittest.ReadNRGBA(t, overrideOut)
@@ -55,7 +55,7 @@ func TestTexChannelMixCLIOperations(t *testing.T) {
 	args := []string{
 		"texchannelmix",
 		"-in", inPath,
-		"-out", customOut,
+		"-o", customOut,
 		"-red", "2,2,0",
 		"-green", "0,1,0",
 		"-blue", "0,0,1",
@@ -81,16 +81,16 @@ func TestTexChannelMixCLIUsageAndFailureErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texchannelmix"},
 		{"texchannelmix", "-in", inPath},
-		{"texchannelmix", "-out", outPath},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "extra"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-preset", "bogus"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-red", "1,0"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-green", "a,b,c"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-blue", "1,2,3,4"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-offset", "2,0,0"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-offset", "0,-1.5,0"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-mix", "-0.1"},
-		{"texchannelmix", "-in", inPath, "-out", outPath, "-mix", "1.5"},
+		{"texchannelmix", "-o", outPath},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "extra"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-preset", "bogus"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-red", "1,0"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-green", "a,b,c"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-blue", "1,2,3,4"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-offset", "2,0,0"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-offset", "0,-1.5,0"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-mix", "-0.1"},
+		{"texchannelmix", "-in", inPath, "-o", outPath, "-mix", "1.5"},
 	}
 
 	for _, args := range usageCases {
@@ -102,7 +102,7 @@ func TestTexChannelMixCLIUsageAndFailureErrors(t *testing.T) {
 
 	// Missing input file returns ExitFailed with valid -json error envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texchannelmix", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texchannelmix", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

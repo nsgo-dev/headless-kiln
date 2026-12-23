@@ -92,7 +92,7 @@ func mrdcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mrdcnDefaultStyle, "console `style`: naval, atc, or scifi")
 	fs.StringVar(&material, "material", "", "material `preset`: navy, charcoal, olive, titanium, or ivory (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall console `width` in meters (0 uses style default)")
@@ -107,11 +107,11 @@ func mrdcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshradarconsole takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh radarconsole takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshradarconsole needs -out <output.glb>")
+			return clikit.Usagef("gen mesh radarconsole needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -225,7 +225,7 @@ func mrdcnNormalizeOptions(opts mrdcnOptions) (mrdcnNormalizedOpts, error) {
 		style = mrdcnDefaultStyle
 	}
 	if !mrdcnValidStyle(style) {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: unsupported style %q", opts.Style)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH, defMat := mrdcnStyleDefaults(style)
@@ -234,18 +234,18 @@ func mrdcnNormalizeOptions(opts mrdcnOptions) (mrdcnNormalizedOpts, error) {
 		mat = defMat
 	}
 	if !mrdcnValidMaterial(mat) {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: unsupported material %q", opts.Material)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: unsupported material %q", opts.Material)
 	}
 
 	w, d, h := opts.Width, opts.Depth, opts.Height
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > mrdcnMaxWidth {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: invalid width %v", opts.Width)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 || d > mrdcnMaxDepth {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: invalid depth %v", opts.Depth)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h > mrdcnMaxHeight {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: invalid height %v", opts.Height)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: invalid height %v", opts.Height)
 	}
 	if w == 0 {
 		w = defW
@@ -257,10 +257,10 @@ func mrdcnNormalizeOptions(opts mrdcnOptions) (mrdcnNormalizedOpts, error) {
 		h = defH
 	}
 	if opts.Blips < mrdcnMinBlips || opts.Blips > mrdcnMaxBlips {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: blips must be in [%d, %d], got %d", mrdcnMinBlips, mrdcnMaxBlips, opts.Blips)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: blips must be in [%d, %d], got %d", mrdcnMinBlips, mrdcnMaxBlips, opts.Blips)
 	}
 	if math.IsNaN(opts.Sweep) || math.IsInf(opts.Sweep, 0) || opts.Sweep < 0 || opts.Sweep > 360 {
-		return mrdcnNormalizedOpts{}, fmt.Errorf("meshradarconsole: sweep must be in [0, 360], got %v", opts.Sweep)
+		return mrdcnNormalizedOpts{}, fmt.Errorf("gen mesh radarconsole: sweep must be in [0, 360], got %v", opts.Sweep)
 	}
 
 	return mrdcnNormalizedOpts{
@@ -489,7 +489,7 @@ func mrdcnBuild(opts mrdcnOptions) (*scenemodel.Built, mrdcnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("radarconsole")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrdcnReport{}, fmt.Errorf("meshradarconsole: build scene graph: %w", err)
+		return nil, mrdcnReport{}, fmt.Errorf("gen mesh radarconsole: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -561,7 +561,7 @@ func mrdcnBuild(opts mrdcnOptions) (*scenemodel.Built, mrdcnReport, error) {
 
 func mrdcnWriteGLB(outPath string, opts mrdcnOptions) (mrdcnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrdcnReport{}, errors.New("meshradarconsole: output path is required")
+		return mrdcnReport{}, errors.New("gen mesh radarconsole: output path is required")
 	}
 
 	built, rep, err := mrdcnBuild(opts)
@@ -571,14 +571,14 @@ func mrdcnWriteGLB(outPath string, opts mrdcnOptions) (mrdcnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrdcnReport{}, fmt.Errorf("meshradarconsole: export glb: %w", err)
+		return mrdcnReport{}, fmt.Errorf("gen mesh radarconsole: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrdcnReport{}, fmt.Errorf("meshradarconsole: mkdir: %w", err)
+		return mrdcnReport{}, fmt.Errorf("gen mesh radarconsole: mkdir: %w", err)
 	}
 	if err := mrdcnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrdcnReport{}, fmt.Errorf("meshradarconsole: write %s: %w", outPath, err)
+		return mrdcnReport{}, fmt.Errorf("gen mesh radarconsole: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

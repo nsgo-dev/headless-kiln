@@ -35,9 +35,9 @@ func TestMeshWrestlingPresetsAndValidity(t *testing.T) {
 				"gen", "mesh", "wrestling",
 				"-preset", tc.name,
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshwrestling %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh wrestling %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwrsResult
@@ -126,7 +126,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 		"-chairs", "8",
 		"-seed", "42",
 		"-json",
-		"-out", outA,
+		"-o", outA,
 	}
 	argsB := []string{
 		"gen", "mesh", "wrestling",
@@ -139,7 +139,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 		"-chairs", "8",
 		"-seed", "42",
 		"-json",
-		"-out", outB,
+		"-o", outB,
 	}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
@@ -179,7 +179,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 		"-preset", "indie",
 		"-steps=false",
 		"-chairs", "0",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdoutP, &stderrP); code != ExitOK {
 		t.Fatalf("plain run exit %d: %s", code, stderrP.String())
 	}
@@ -194,16 +194,16 @@ func TestMeshWrestlingUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "wrestling"},
-		{"gen", "mesh", "wrestling", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-size", "1.0", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-size", "25.0", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-deck-height", "0.1", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-deck-height", "5.0", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-ropes", "2", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-ropes", "5", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-chairs", "-1", "-out", outPath},
-		{"gen", "mesh", "wrestling", "-chairs", "20", "-out", outPath},
+		{"gen", "mesh", "wrestling", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-size", "1.0", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-size", "25.0", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-deck-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-deck-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-ropes", "2", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-ropes", "5", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-chairs", "-1", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-chairs", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -221,12 +221,12 @@ func mpcrNormalizeOptions(opts MeshPolicecarOptions) (mpcrNormalizedOpts, error)
 	}
 	spec, ok := mpcrPresetDefaults(preset)
 	if !ok {
-		return mpcrNormalizedOpts{}, fmt.Errorf("meshpolicecar: unsupported preset %q (want cruiser, suv, swat, pursuit, or spinner)", opts.Preset)
+		return mpcrNormalizedOpts{}, fmt.Errorf("gen mesh policecar: unsupported preset %q (want cruiser, suv, swat, pursuit, or spinner)", opts.Preset)
 	}
 
 	resolveDim := func(name string, val, def float64) (float64, error) {
 		if !mpcrIsFinite(val) || val < 0 {
-			return 0, fmt.Errorf("meshpolicecar: %s must be finite and >= 0, got %v", name, val)
+			return 0, fmt.Errorf("gen mesh policecar: %s must be finite and >= 0, got %v", name, val)
 		}
 		if val == 0 {
 			return def, nil
@@ -251,14 +251,14 @@ func mpcrNormalizeOptions(opts MeshPolicecarOptions) (mpcrNormalizedOpts, error)
 		return mpcrNormalizedOpts{}, err
 	}
 	if wheelRadius >= height*0.55 {
-		return mpcrNormalizedOpts{}, fmt.Errorf("meshpolicecar: wheel-radius (%v) must be < 55%% of height (%v)", wheelRadius, height)
+		return mpcrNormalizedOpts{}, fmt.Errorf("gen mesh policecar: wheel-radius (%v) must be < 55%% of height (%v)", wheelRadius, height)
 	}
 
 	if opts.Antennas < mpcrMinAntennas || opts.Antennas > mpcrMaxAntennas {
-		return mpcrNormalizedOpts{}, fmt.Errorf("meshpolicecar: antennas must be in [%d, %d], got %d", mpcrMinAntennas, mpcrMaxAntennas, opts.Antennas)
+		return mpcrNormalizedOpts{}, fmt.Errorf("gen mesh policecar: antennas must be in [%d, %d], got %d", mpcrMinAntennas, mpcrMaxAntennas, opts.Antennas)
 	}
 	if opts.Segments < mpcrMinSegments || opts.Segments > mpcrMaxSegments {
-		return mpcrNormalizedOpts{}, fmt.Errorf("meshpolicecar: segments must be in [%d, %d], got %d", mpcrMinSegments, mpcrMaxSegments, opts.Segments)
+		return mpcrNormalizedOpts{}, fmt.Errorf("gen mesh policecar: segments must be in [%d, %d], got %d", mpcrMinSegments, mpcrMaxSegments, opts.Segments)
 	}
 
 	resolveColor := func(name, raw, def string) ([3]float64, error) {
@@ -268,7 +268,7 @@ func mpcrNormalizeOptions(opts MeshPolicecarOptions) (mpcrNormalizedOpts, error)
 		}
 		c, err := mpcrParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshpolicecar: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh policecar: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -381,7 +381,7 @@ func BuildMeshPolicecar(opts MeshPolicecarOptions) (*scenemodel.Built, MeshPolic
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshPolicecarReport{}, fmt.Errorf("meshpolicecar: preset %q produced no geometry", cfg.preset)
+		return nil, MeshPolicecarReport{}, fmt.Errorf("gen mesh policecar: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -590,7 +590,7 @@ func BuildMeshPolicecar(opts MeshPolicecarOptions) (*scenemodel.Built, MeshPolic
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("policecar")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPolicecarReport{}, fmt.Errorf("meshpolicecar: build scene graph: %w", err)
+		return nil, MeshPolicecarReport{}, fmt.Errorf("gen mesh policecar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -627,7 +627,7 @@ func BuildMeshPolicecar(opts MeshPolicecarOptions) (*scenemodel.Built, MeshPolic
 // WriteMeshPolicecarGLB generates a procedural police vehicle GLB and writes it atomically to outPath.
 func WriteMeshPolicecarGLB(outPath string, opts MeshPolicecarOptions) (MeshPolicecarReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPolicecarReport{}, errors.New("meshpolicecar: output path is required")
+		return MeshPolicecarReport{}, errors.New("gen mesh policecar: output path is required")
 	}
 
 	built, rep, err := BuildMeshPolicecar(opts)
@@ -637,14 +637,14 @@ func WriteMeshPolicecarGLB(outPath string, opts MeshPolicecarOptions) (MeshPolic
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPolicecarReport{}, fmt.Errorf("meshpolicecar: export glb: %w", err)
+		return MeshPolicecarReport{}, fmt.Errorf("gen mesh policecar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPolicecarReport{}, fmt.Errorf("meshpolicecar: mkdir: %w", err)
+		return MeshPolicecarReport{}, fmt.Errorf("gen mesh policecar: mkdir: %w", err)
 	}
 	if err := mpcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPolicecarReport{}, fmt.Errorf("meshpolicecar: write %s: %w", outPath, err)
+		return MeshPolicecarReport{}, fmt.Errorf("gen mesh policecar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

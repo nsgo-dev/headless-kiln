@@ -30,7 +30,7 @@ func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshfireengine %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh fireengine %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfengResult
@@ -125,7 +125,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "99", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshfireengine determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh fireengine determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -146,7 +146,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "100", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
-		t.Fatalf("meshfireengine seed 100 run exit %d: %s", code, stderrC.String())
+		t.Fatalf("gen mesh fireengine seed 100 run exit %d: %s", code, stderrC.String())
 	}
 	bytesC, err := os.ReadFile(outC)
 	if err != nil {
@@ -236,7 +236,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "fireengine", "-style", "pumper", "-lit=false", "-elev", "10", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfireengine plain run exit %d: %s", code, stderr.String())
+		t.Fatalf("gen mesh fireengine plain run exit %d: %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=pumper") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

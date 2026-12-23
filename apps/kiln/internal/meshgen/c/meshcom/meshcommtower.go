@@ -82,11 +82,11 @@ func mctwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcommtower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh commtower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcommtower needs -o <output.glb>")
+			return clikit.Usagef("gen mesh commtower needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -168,7 +168,7 @@ func mctwrResolveConfig(opts mctwrOptions) (mctwrConfig, error) {
 		style = mctwrDefaultStyle
 	}
 	if !mctwrValidStyle(style) {
-		return mctwrConfig{}, fmt.Errorf("meshcommtower: unknown style %q", style)
+		return mctwrConfig{}, fmt.Errorf("gen mesh commtower: unknown style %q", style)
 	}
 	dw, dd, dh, dn := mctwrDefaultsForStyle(style)
 	w, d, h, n := opts.Width, opts.Depth, opts.Height, opts.Dishes
@@ -185,16 +185,16 @@ func mctwrResolveConfig(opts mctwrOptions) (mctwrConfig, error) {
 		n = dn
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mctwrConfig{}, fmt.Errorf("meshcommtower: invalid width %v", w)
+		return mctwrConfig{}, fmt.Errorf("gen mesh commtower: invalid width %v", w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d <= 0 {
-		return mctwrConfig{}, fmt.Errorf("meshcommtower: invalid depth %v", d)
+		return mctwrConfig{}, fmt.Errorf("gen mesh commtower: invalid depth %v", d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mctwrConfig{}, fmt.Errorf("meshcommtower: invalid height %v", h)
+		return mctwrConfig{}, fmt.Errorf("gen mesh commtower: invalid height %v", h)
 	}
 	if n < 1 || n > 6 {
-		return mctwrConfig{}, fmt.Errorf("meshcommtower: dishes must be in [1, 6], got %d", n)
+		return mctwrConfig{}, fmt.Errorf("gen mesh commtower: dishes must be in [1, 6], got %d", n)
 	}
 	return mctwrConfig{
 		style:  style,
@@ -1435,7 +1435,7 @@ func mctwrBuild(opts mctwrOptions) (*scenemodel.Built, mctwrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("commtower")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctwrReport{}, fmt.Errorf("meshcommtower: build scene graph: %w", err)
+		return nil, mctwrReport{}, fmt.Errorf("gen mesh commtower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1542,7 +1542,7 @@ func mctwrWriteFileAtomic(path string, data []byte) error {
 
 func mctwrWriteGLB(outPath string, opts mctwrOptions) (mctwrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mctwrReport{}, errors.New("meshcommtower: output path is required")
+		return mctwrReport{}, errors.New("gen mesh commtower: output path is required")
 	}
 
 	built, rep, err := mctwrBuild(opts)
@@ -1552,14 +1552,14 @@ func mctwrWriteGLB(outPath string, opts mctwrOptions) (mctwrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mctwrReport{}, fmt.Errorf("meshcommtower: export glb: %w", err)
+		return mctwrReport{}, fmt.Errorf("gen mesh commtower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mctwrReport{}, fmt.Errorf("meshcommtower: mkdir: %w", err)
+		return mctwrReport{}, fmt.Errorf("gen mesh commtower: mkdir: %w", err)
 	}
 	if err := mctwrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mctwrReport{}, fmt.Errorf("meshcommtower: write %s: %w", outPath, err)
+		return mctwrReport{}, fmt.Errorf("gen mesh commtower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

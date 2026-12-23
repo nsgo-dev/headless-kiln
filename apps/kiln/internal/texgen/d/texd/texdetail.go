@@ -33,7 +33,7 @@ func tdtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 	fs.StringVar(&inPath, "in", "", "input texture image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediacore.TexDetailModeOverlay, "extraction `mode`: overlay, enhance, lowpass, or normal")
 	fs.Float64Var(&radius, "radius", 4.0, "Gaussian low-pass blur `radius` in pixels (>0)")
 	fs.Float64Var(&strength, "strength", 1.0, "high-pass detail residual `strength` multiplier (>0)")
@@ -49,7 +49,7 @@ func tdtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdetail needs -in for the input image")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texdetail needs -out for the output file")
+			return clikit.Usagef("texdetail needs -o for the output file")
 		}
 
 		normMode, err := mediacore.ParseTexDetailMode(mode)

@@ -124,11 +124,11 @@ func mhpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhoopball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hoopball takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhoopball needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hoopball needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -400,7 +400,7 @@ func mhpblMaterialSlots(rig *mhpblRig, style string) []struct {
 
 func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 	if !mhpblValidStyle(opts.Style) {
-		return nil, mhpblReport{}, fmt.Errorf("meshhoopball: unknown style %q", opts.Style)
+		return nil, mhpblReport{}, fmt.Errorf("gen mesh hoopball: unknown style %q", opts.Style)
 	}
 	defW, defD, defH := mhpblStyleDefaults(opts.Style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
@@ -444,7 +444,7 @@ func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, mhpblReport{}, errors.New("meshhoopball: generated empty mesh")
+		return nil, mhpblReport{}, errors.New("gen mesh hoopball: generated empty mesh")
 	}
 
 	shiftY := -minY
@@ -527,7 +527,7 @@ func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mhpblReport{}, fmt.Errorf("meshhoopball: attach node: %w", err)
+		return nil, mhpblReport{}, fmt.Errorf("gen mesh hoopball: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -562,7 +562,7 @@ func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 
 func mhpblWriteGLB(outPath string, opts mhpblOptions) (mhpblReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhpblReport{}, errors.New("meshhoopball: output path is required")
+		return mhpblReport{}, errors.New("gen mesh hoopball: output path is required")
 	}
 	built, rep, err := mhpblBuild(opts)
 	if err != nil {
@@ -570,13 +570,13 @@ func mhpblWriteGLB(outPath string, opts mhpblOptions) (mhpblReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhpblReport{}, fmt.Errorf("meshhoopball: export glb: %w", err)
+		return mhpblReport{}, fmt.Errorf("gen mesh hoopball: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhpblReport{}, fmt.Errorf("meshhoopball: mkdir: %w", err)
+		return mhpblReport{}, fmt.Errorf("gen mesh hoopball: mkdir: %w", err)
 	}
 	if err := mhpblWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhpblReport{}, fmt.Errorf("meshhoopball: write %s: %w", outPath, err)
+		return mhpblReport{}, fmt.Errorf("gen mesh hoopball: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -80,7 +80,7 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", malcDefaultPreset, "airlock `preset`: bulkhead, iris, chamber, vault, submarine, or breached")
 	fs.Float64Var(&scale, "scale", malcDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&open, "open", malcDefaultOpen, "door leaf opening `fraction` (0.0..1.0)")
@@ -92,11 +92,11 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairlock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airlock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairlock needs -out <output.glb>")
+			return clikit.Usagef("gen mesh airlock needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1368,7 +1368,7 @@ func malcBuildScene(opts malcOptions) (*scenemodel.Built, malcReport, error) {
 	case "breached":
 		malcBuildBreached(mats, opts, rng)
 	default:
-		return nil, malcReport{}, fmt.Errorf("meshairlock: unsupported preset %q", opts.preset)
+		return nil, malcReport{}, fmt.Errorf("gen mesh airlock: unsupported preset %q", opts.preset)
 	}
 
 	hullCol, doorCol, hullRough, hullMetal, doorRough, doorMetal := malcFinishColors(opts.finish)
@@ -1522,7 +1522,7 @@ func malcBuildScene(opts malcOptions) (*scenemodel.Built, malcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("airlock_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, malcReport{}, fmt.Errorf("meshairlock: build scene graph: %w", err)
+		return nil, malcReport{}, fmt.Errorf("gen mesh airlock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1630,7 +1630,7 @@ func malcWriteFileAtomic(path string, data []byte) error {
 
 func malcWriteGLB(outPath string, opts malcOptions) (malcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return malcReport{}, errors.New("meshairlock: output path is required")
+		return malcReport{}, errors.New("gen mesh airlock: output path is required")
 	}
 	built, rep, err := malcBuildScene(opts)
 	if err != nil {
@@ -1638,13 +1638,13 @@ func malcWriteGLB(outPath string, opts malcOptions) (malcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return malcReport{}, fmt.Errorf("meshairlock: export glb: %w", err)
+		return malcReport{}, fmt.Errorf("gen mesh airlock: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return malcReport{}, fmt.Errorf("meshairlock: mkdir: %w", err)
+		return malcReport{}, fmt.Errorf("gen mesh airlock: mkdir: %w", err)
 	}
 	if err := malcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return malcReport{}, fmt.Errorf("meshairlock: write %s: %w", outPath, err)
+		return malcReport{}, fmt.Errorf("gen mesh airlock: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

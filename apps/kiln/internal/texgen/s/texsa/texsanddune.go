@@ -115,7 +115,7 @@ func tsndnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tsndnDefaultStyle, "sand terrain `style` ("+strings.Join(tsndnStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndnDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsndnMinSize, tsndnMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndnDefaultRepeat, fmt.Sprintf("primary ripple wave `repeats` per tile (%d..%d)", tsndnMinRepeat, tsndnMaxRepeat))
@@ -126,11 +126,11 @@ func tsndnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texsanddune takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sanddune takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texsanddune requires -out <prefix>")
+			return clikit.Usagef("gen tex sanddune requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

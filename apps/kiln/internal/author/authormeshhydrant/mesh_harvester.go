@@ -242,29 +242,29 @@ func mhrvNormalizeOptions(opts MeshHarvesterOptions) (mhrvNormalizedOpts, error)
 	switch preset {
 	case "combine", "corn", "forestry", "spice", "scifi":
 	default:
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: unsupported preset %q (want combine, corn, forestry, spice, or scifi)", opts.Preset)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: unsupported preset %q (want combine, corn, forestry, spice, or scifi)", opts.Preset)
 	}
 
 	if !mhrvIsFinite(opts.Length) || opts.Length <= 0 {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: length must be finite and > 0, got %v", opts.Length)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mhrvIsFinite(opts.Width) || opts.Width <= 0 {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: width must be finite and > 0, got %v", opts.Width)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mhrvIsFinite(opts.Height) || opts.Height <= 0 {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: height must be finite and > 0, got %v", opts.Height)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mhrvIsFinite(opts.HeaderWidth) || opts.HeaderWidth <= 0 {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: header-width must be finite and > 0, got %v", opts.HeaderWidth)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: header-width must be finite and > 0, got %v", opts.HeaderWidth)
 	}
 	if !mhrvIsFinite(opts.AugerAngle) {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: auger-angle must be finite, got %v", opts.AugerAngle)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: auger-angle must be finite, got %v", opts.AugerAngle)
 	}
 	if !mhrvIsFinite(opts.ReelAngle) {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: reel-angle must be finite, got %v", opts.ReelAngle)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: reel-angle must be finite, got %v", opts.ReelAngle)
 	}
 	if opts.Segments < mhrvMinSegments || opts.Segments > mhrvMaxSegments {
-		return mhrvNormalizedOpts{}, fmt.Errorf("meshharvester: segments must be in [%d, %d], got %d", mhrvMinSegments, mhrvMaxSegments, opts.Segments)
+		return mhrvNormalizedOpts{}, fmt.Errorf("gen mesh harvester: segments must be in [%d, %d], got %d", mhrvMinSegments, mhrvMaxSegments, opts.Segments)
 	}
 
 	pal := mhrvPaletteForPreset(preset)
@@ -275,7 +275,7 @@ func mhrvNormalizeOptions(opts MeshHarvesterOptions) (mhrvNormalizedOpts, error)
 		}
 		c, err := mhrvParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshharvester: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh harvester: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -377,7 +377,7 @@ func BuildMeshHarvester(opts MeshHarvesterOptions) (*scenemodel.Built, MeshHarve
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshHarvesterReport{}, fmt.Errorf("meshharvester: preset %q produced no geometry", cfg.preset)
+		return nil, MeshHarvesterReport{}, fmt.Errorf("gen mesh harvester: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -486,7 +486,7 @@ func BuildMeshHarvester(opts MeshHarvesterOptions) (*scenemodel.Built, MeshHarve
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("harvester")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHarvesterReport{}, fmt.Errorf("meshharvester: build scene graph: %w", err)
+		return nil, MeshHarvesterReport{}, fmt.Errorf("gen mesh harvester: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -558,7 +558,7 @@ func BuildMeshHarvester(opts MeshHarvesterOptions) (*scenemodel.Built, MeshHarve
 // WriteMeshHarvesterGLB generates a procedural heavy harvester and writes it atomically to outPath.
 func WriteMeshHarvesterGLB(outPath string, opts MeshHarvesterOptions) (MeshHarvesterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHarvesterReport{}, errors.New("meshharvester: output path is required")
+		return MeshHarvesterReport{}, errors.New("gen mesh harvester: output path is required")
 	}
 
 	built, rep, err := BuildMeshHarvester(opts)
@@ -568,14 +568,14 @@ func WriteMeshHarvesterGLB(outPath string, opts MeshHarvesterOptions) (MeshHarve
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHarvesterReport{}, fmt.Errorf("meshharvester: export glb: %w", err)
+		return MeshHarvesterReport{}, fmt.Errorf("gen mesh harvester: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHarvesterReport{}, fmt.Errorf("meshharvester: mkdir: %w", err)
+		return MeshHarvesterReport{}, fmt.Errorf("gen mesh harvester: mkdir: %w", err)
 	}
 	if err := mhrvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHarvesterReport{}, fmt.Errorf("meshharvester: write glb: %w", err)
+		return MeshHarvesterReport{}, fmt.Errorf("gen mesh harvester: write glb: %w", err)
 	}
 
 	rep.Output = outPath

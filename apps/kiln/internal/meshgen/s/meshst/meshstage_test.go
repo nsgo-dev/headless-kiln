@@ -29,7 +29,7 @@ func TestMeshStageCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outConcert,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stage exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstgResult
@@ -76,7 +76,7 @@ func TestMeshStageCLIOperations(t *testing.T) {
 			"-lit=" + tc.lit,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshstage %s exit %d, stderr=%s", tc.style, code, stderr.String())
+			t.Fatalf("gen mesh stage %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style="+tc.style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", tc.style, stdout.String())

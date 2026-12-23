@@ -114,11 +114,11 @@ func mtrlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrellis takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trellis takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrellis needs -o <output.glb>")
+			return clikit.Usagef("gen mesh trellis needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1343,7 +1343,7 @@ func mtrlsBuild(opts mtrlsOptions) (*scenemodel.Built, mtrlsReport, error) {
 		style = mtrlsDefaultStyle
 	}
 	if !mtrlsValidStyle(style) {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: unsupported style %q", opts.Style)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mtrlsStyleDefaults(style)
@@ -1358,13 +1358,13 @@ func mtrlsBuild(opts mtrlsOptions) (*scenemodel.Built, mtrlsReport, error) {
 		h = defH
 	}
 	if !mtrlsIsFinite(w) || w < mtrlsMinWidth || w > mtrlsMaxWidth {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: width must be in [%.1f, %.1f], got %v", mtrlsMinWidth, mtrlsMaxWidth, w)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: width must be in [%.1f, %.1f], got %v", mtrlsMinWidth, mtrlsMaxWidth, w)
 	}
 	if !mtrlsIsFinite(d) || d < mtrlsMinDepth || d > mtrlsMaxDepth {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: depth must be in [%.1f, %.1f], got %v", mtrlsMinDepth, mtrlsMaxDepth, d)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: depth must be in [%.1f, %.1f], got %v", mtrlsMinDepth, mtrlsMaxDepth, d)
 	}
 	if !mtrlsIsFinite(h) || h < mtrlsMinHeight || h > mtrlsMaxHeight {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: height must be in [%.1f, %.1f], got %v", mtrlsMinHeight, mtrlsMaxHeight, h)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: height must be in [%.1f, %.1f], got %v", mtrlsMinHeight, mtrlsMaxHeight, h)
 	}
 
 	bufs := &mtrlsBuffers{}
@@ -1451,13 +1451,13 @@ func mtrlsBuild(opts mtrlsOptions) (*scenemodel.Built, mtrlsReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: style %q produced no geometry", style)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: style %q produced no geometry", style)
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trellis")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrlsReport{}, fmt.Errorf("meshtrellis: build scene graph: %w", err)
+		return nil, mtrlsReport{}, fmt.Errorf("gen mesh trellis: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1548,7 +1548,7 @@ func mtrlsWriteFileAtomic(path string, data []byte) error {
 
 func mtrlsWriteGLB(outPath string, opts mtrlsOptions) (mtrlsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrlsReport{}, errors.New("meshtrellis: output path is required")
+		return mtrlsReport{}, errors.New("gen mesh trellis: output path is required")
 	}
 	built, rep, err := mtrlsBuild(opts)
 	if err != nil {
@@ -1556,13 +1556,13 @@ func mtrlsWriteGLB(outPath string, opts mtrlsOptions) (mtrlsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrlsReport{}, fmt.Errorf("meshtrellis: export glb: %w", err)
+		return mtrlsReport{}, fmt.Errorf("gen mesh trellis: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrlsReport{}, fmt.Errorf("meshtrellis: mkdir: %w", err)
+		return mtrlsReport{}, fmt.Errorf("gen mesh trellis: mkdir: %w", err)
 	}
 	if err := mtrlsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrlsReport{}, fmt.Errorf("meshtrellis: write %s: %w", outPath, err)
+		return mtrlsReport{}, fmt.Errorf("gen mesh trellis: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

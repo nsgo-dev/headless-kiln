@@ -103,11 +103,11 @@ func mgrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgravitywell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gravitywell takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgravitywell needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gravitywell needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -219,34 +219,34 @@ func mgrwNormalizeOptions(opts mgrwOptions) (mgrwNormalizedOpts, error) {
 		style = mgrwDefaultStyle
 	}
 	if !mgrwValidStyle(style) {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: unsupported style %q", opts.Style)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: unsupported style %q", opts.Style)
 	}
 	if !mgrwIsFinite(opts.Width) || opts.Width < 0 {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: width must be finite and >= 0, got %v", opts.Width)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mgrwIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: depth must be finite and >= 0, got %v", opts.Depth)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mgrwIsFinite(opts.Height) || opts.Height < 0 {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: height must be finite and >= 0, got %v", opts.Height)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: height must be finite and >= 0, got %v", opts.Height)
 	}
 	rings := opts.Rings
 	if rings == 0 {
 		rings = mgrwDefaultRings
 	}
 	if rings < mgrwMinRings || rings > mgrwMaxRings {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: rings must be in [%d, %d], got %d", mgrwMinRings, mgrwMaxRings, rings)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: rings must be in [%d, %d], got %d", mgrwMinRings, mgrwMaxRings, rings)
 	}
 	pylons := opts.Pylons
 	if pylons == 0 {
 		pylons = mgrwDefaultPylons
 	}
 	if pylons < mgrwMinPylons || pylons > mgrwMaxPylons {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: pylons must be in [%d, %d], got %d", mgrwMinPylons, mgrwMaxPylons, pylons)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: pylons must be in [%d, %d], got %d", mgrwMinPylons, mgrwMaxPylons, pylons)
 	}
 	fieldHex, err := mgrwResolveFieldColor(opts.FieldColor, style)
 	if err != nil {
-		return mgrwNormalizedOpts{}, fmt.Errorf("meshgravitywell: field-color: %w", err)
+		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: field-color: %w", err)
 	}
 
 	return mgrwNormalizedOpts{
@@ -523,7 +523,7 @@ func mgrwBuild(opts mgrwOptions) (*scenemodel.Built, mgrwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gravitywell")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrwReport{}, fmt.Errorf("meshgravitywell: build scene graph: %w", err)
+		return nil, mgrwReport{}, fmt.Errorf("gen mesh gravitywell: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -596,7 +596,7 @@ func mgrwBuild(opts mgrwOptions) (*scenemodel.Built, mgrwReport, error) {
 
 func mgrwWriteGLB(outPath string, opts mgrwOptions) (mgrwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgrwReport{}, errors.New("meshgravitywell: output path is required")
+		return mgrwReport{}, errors.New("gen mesh gravitywell: output path is required")
 	}
 	built, rep, err := mgrwBuild(opts)
 	if err != nil {
@@ -604,13 +604,13 @@ func mgrwWriteGLB(outPath string, opts mgrwOptions) (mgrwReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrwReport{}, fmt.Errorf("meshgravitywell: export glb: %w", err)
+		return mgrwReport{}, fmt.Errorf("gen mesh gravitywell: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrwReport{}, fmt.Errorf("meshgravitywell: mkdir: %w", err)
+		return mgrwReport{}, fmt.Errorf("gen mesh gravitywell: mkdir: %w", err)
 	}
 	if err := mgrwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrwReport{}, fmt.Errorf("meshgravitywell: write %s: %w", outPath, err)
+		return mgrwReport{}, fmt.Errorf("gen mesh gravitywell: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -96,7 +96,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&style, "style", tgldlDefaultStyle, "gold-leaf gilding `style` ("+strings.Join(tgldlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tgldlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgldlMinSize, tgldlMaxSize))
 	fs.IntVar(&repeat, "repeat", tgldlDefaultRepeat, fmt.Sprintf("tileable pattern `repeats` across each axis (%d..%d)", tgldlMinRepeat, tgldlMaxRepeat))
@@ -107,11 +107,11 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texgoldleaf takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex goldleaf takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texgoldleaf requires -out <directory>")
+			return clikit.Usagef("gen tex goldleaf requires -o <directory>")
 		}
 
 		styleNorm, err := tgldlParseStyle(style)

@@ -87,7 +87,7 @@ func mchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mchkpDefaultStyle, "checkpoint `style`: military, quarantine, or scifi")
 	fs.StringVar(&preset, "preset", mchkpDefaultPreset, "material `preset`: auto, olive, desert, hazmat, titanium, or weathered")
 	fs.Float64Var(&width, "width", mchkpDefaultWidth, "checkpoint overall `width` in meters (> 0)")
@@ -101,11 +101,11 @@ func mchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcheckpoint takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh checkpoint takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcheckpoint needs -out <output.glb>")
+			return clikit.Usagef("gen mesh checkpoint needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -172,7 +172,7 @@ func mchkpNormalizeOptions(opts mchkpOptions) (mchkpOptions, error) {
 	switch opts.Style {
 	case "military", "quarantine", "scifi":
 	default:
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: unsupported style %q", opts.Style)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: unsupported style %q", opts.Style)
 	}
 
 	opts.Preset = strings.ToLower(strings.TrimSpace(opts.Preset))
@@ -182,7 +182,7 @@ func mchkpNormalizeOptions(opts mchkpOptions) (mchkpOptions, error) {
 	switch opts.Preset {
 	case "auto", "olive", "desert", "hazmat", "titanium", "weathered":
 	default:
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: unsupported preset %q", opts.Preset)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: unsupported preset %q", opts.Preset)
 	}
 
 	if opts.Width == 0 {
@@ -195,16 +195,16 @@ func mchkpNormalizeOptions(opts mchkpOptions) (mchkpOptions, error) {
 		opts.Height = mchkpDefaultHeight
 	}
 	if !mchkpIsFinite(opts.Width) || opts.Width <= 0 {
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: width must be finite and > 0, got %v", opts.Width)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mchkpIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: depth must be finite and > 0, got %v", opts.Depth)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mchkpIsFinite(opts.Height) || opts.Height <= 0 {
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: height must be finite and > 0, got %v", opts.Height)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mchkpIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return mchkpOptions{}, fmt.Errorf("meshcheckpoint: open must be finite and in [0, 1], got %v", opts.Open)
+		return mchkpOptions{}, fmt.Errorf("gen mesh checkpoint: open must be finite and in [0, 1], got %v", opts.Open)
 	}
 	return opts, nil
 }
@@ -577,14 +577,14 @@ func mchkpBuild(opts mchkpOptions) (*scenemodel.Built, mchkpReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mchkpReport{}, fmt.Errorf("meshcheckpoint: style %q produced no geometry", cfg.Style)
+		return nil, mchkpReport{}, fmt.Errorf("gen mesh checkpoint: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "checkpoint_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mchkpReport{}, fmt.Errorf("meshcheckpoint: build scene graph: %w", err)
+		return nil, mchkpReport{}, fmt.Errorf("gen mesh checkpoint: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -621,7 +621,7 @@ func mchkpBuild(opts mchkpOptions) (*scenemodel.Built, mchkpReport, error) {
 
 func mchkpWriteGLB(outPath string, opts mchkpOptions) (mchkpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mchkpReport{}, errors.New("meshcheckpoint: output path is required")
+		return mchkpReport{}, errors.New("gen mesh checkpoint: output path is required")
 	}
 
 	built, rep, err := mchkpBuild(opts)
@@ -631,14 +631,14 @@ func mchkpWriteGLB(outPath string, opts mchkpOptions) (mchkpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mchkpReport{}, fmt.Errorf("meshcheckpoint: export glb: %w", err)
+		return mchkpReport{}, fmt.Errorf("gen mesh checkpoint: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mchkpReport{}, fmt.Errorf("meshcheckpoint: create output dir: %w", err)
+		return mchkpReport{}, fmt.Errorf("gen mesh checkpoint: create output dir: %w", err)
 	}
 	if err := mchkpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mchkpReport{}, fmt.Errorf("meshcheckpoint: write output: %w", err)
+		return mchkpReport{}, fmt.Errorf("gen mesh checkpoint: write output: %w", err)
 	}
 
 	rep.Output = outPath

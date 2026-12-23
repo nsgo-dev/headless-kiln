@@ -127,7 +127,7 @@ func tcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output directory or file `prefix` for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", tcnvsDefaultStyle, "canvas material `style` ("+strings.Join(tcnvsValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcnvsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnvsMinSize, tcnvsMaxSize))
 	fs.IntVar(&repeat, "repeat", tcnvsDefaultRepeat, fmt.Sprintf("weave thread repeat `density` per tile (%d..%d)", tcnvsMinRepeat, tcnvsMaxRepeat))
@@ -138,11 +138,11 @@ func tcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcanvas takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex canvas takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcanvas requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex canvas requires -o <dir-or-prefix>")
 		}
 
 		style := strings.ToLower(strings.TrimSpace(styleStr))

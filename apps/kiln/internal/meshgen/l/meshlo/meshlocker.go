@@ -77,7 +77,7 @@ func mlckrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlckrDefaultPreset, "locker `preset`: school, gym, station, military, parcel, or horror")
 	fs.Float64Var(&scale, "scale", mlckrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&bays, "bays", mlckrDefaultBays, "number of side-by-side locker `bays` (2..6)")
@@ -89,11 +89,11 @@ func mlckrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlocker takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh locker takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlocker needs -out <output.glb>")
+			return clikit.Usagef("gen mesh locker needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -236,7 +236,7 @@ func mlckrBuild(opts mlckrOptions) (*scenemodel.Built, mlckrReport, error) {
 	case "horror":
 		totalW, totalD = mlckrBuildHorror(opts, rng, &parts)
 	default:
-		return nil, mlckrReport{}, fmt.Errorf("meshlocker: unknown preset %q", opts.preset)
+		return nil, mlckrReport{}, fmt.Errorf("gen mesh locker: unknown preset %q", opts.preset)
 	}
 
 	if opts.bench {
@@ -419,7 +419,7 @@ func mlckrBuild(opts mlckrOptions) (*scenemodel.Built, mlckrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mlckrReport{}, fmt.Errorf("meshlocker: build scene graph: %w", err)
+		return nil, mlckrReport{}, fmt.Errorf("gen mesh locker: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -459,13 +459,13 @@ func mlckrWriteGLB(outPath string, opts mlckrOptions) (mlckrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlckrReport{}, fmt.Errorf("meshlocker: export glb: %w", err)
+		return mlckrReport{}, fmt.Errorf("gen mesh locker: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlckrReport{}, fmt.Errorf("meshlocker: mkdir: %w", err)
+		return mlckrReport{}, fmt.Errorf("gen mesh locker: mkdir: %w", err)
 	}
 	if err := mlckrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlckrReport{}, fmt.Errorf("meshlocker: write %s: %w", outPath, err)
+		return mlckrReport{}, fmt.Errorf("gen mesh locker: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

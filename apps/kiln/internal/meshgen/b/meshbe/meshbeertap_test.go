@@ -195,9 +195,9 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 		"-finish", "brass",
 		"-seed", "7",
 		"-json",
-		"-out", outTBar,
+		"-o", outTBar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeertap tbar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh beertap tbar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbtpResult
@@ -235,9 +235,9 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 		"-taps", "4",
 		"-pints", "2",
 		"-finish", "cyber",
-		"-out", outCyber,
+		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeertap cyber exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh beertap cyber exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCyber) ||
 		!strings.Contains(stdout.String(), "preset=cyber") ||
@@ -252,15 +252,15 @@ func TestMeshBeerTapCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "beertap"},
-		{"gen", "mesh", "beertap", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "beertap", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "beertap", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "beertap", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "beertap", "-taps", "1", "-out", outPath},
-		{"gen", "mesh", "beertap", "-taps", "7", "-out", outPath},
-		{"gen", "mesh", "beertap", "-pints", "-1", "-out", outPath},
-		{"gen", "mesh", "beertap", "-pints", "5", "-out", outPath},
-		{"gen", "mesh", "beertap", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "beertap", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "beertap", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "beertap", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "beertap", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "beertap", "-taps", "1", "-o", outPath},
+		{"gen", "mesh", "beertap", "-taps", "7", "-o", outPath},
+		{"gen", "mesh", "beertap", "-pints", "-1", "-o", outPath},
+		{"gen", "mesh", "beertap", "-pints", "5", "-o", outPath},
+		{"gen", "mesh", "beertap", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

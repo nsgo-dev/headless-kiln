@@ -34,7 +34,7 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output transparent RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output transparent RGBA PNG `file` (required)")
 	fs.IntVar(&size, "size", defaults.Size, fmt.Sprintf("square decal `size` in pixels (%d..%d)", mediatexdelight.MinTexDamageSize, mediatexdelight.MaxTexDamageSize))
 	fs.StringVar(&style, "style", defaults.Style, "damage decal `style` ("+strings.Join(mediatexdelight.ListTexDamageStyles(), ", ")+")")
 	fs.Float64Var(&intensity, "intensity", defaults.Intensity, fmt.Sprintf("opacity and density `multiplier` in (0..%g]", mediatexdelight.MaxTexDamageIntensity))
@@ -45,10 +45,10 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdamage takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex damage takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texdamage requires -out <output.png>")
+			return clikit.Usagef("gen tex damage requires -o <output.png>")
 		}
 		if size < mediatexdelight.MinTexDamageSize || size > mediatexdelight.MaxTexDamageSize {
 			return clikit.Usagef("-size must be in [%d, %d], got %d", mediatexdelight.MinTexDamageSize, mediatexdelight.MaxTexDamageSize, size)

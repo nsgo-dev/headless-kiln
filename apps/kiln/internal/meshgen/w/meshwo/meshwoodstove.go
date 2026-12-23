@@ -99,11 +99,11 @@ func mwdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwoodstove takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh woodstove takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwoodstove needs -o <output.glb>")
+			return clikit.Usagef("gen mesh woodstove needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1490,7 +1490,7 @@ func mwdsBuild(opts mwdsOptions) (*scenemodel.Built, mwdsReport, error) {
 	case "nordic":
 		mwdsBuildNordic(pal, rng, opts.Lit)
 	default:
-		return nil, mwdsReport{}, fmt.Errorf("meshwoodstove: unknown style %q", opts.Style)
+		return nil, mwdsReport{}, fmt.Errorf("gen mesh woodstove: unknown style %q", opts.Style)
 	}
 
 	// Compute raw bounds to derive exact scaling and grounding.
@@ -1663,7 +1663,7 @@ func mwdsWriteGLB(outPath string, opts mwdsOptions) (mwdsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwdsReport{}, fmt.Errorf("meshwoodstove: export glb: %w", err)
+		return mwdsReport{}, fmt.Errorf("gen mesh woodstove: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mwdsReport{}, err

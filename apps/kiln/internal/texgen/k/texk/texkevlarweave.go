@@ -115,7 +115,7 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output `directory` or file prefix for 5-map PBR PNG output (required)")
+	fs.StringVar(&outPrefix, "o", "", "output `directory` or file prefix for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "ballistic", "tactical fabric weave `style` ("+strings.Join(tkvlwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tkvlwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tkvlwMinSize, tkvlwMaxSize))
 	fs.IntVar(&repeat, "repeat", tkvlwDefaultRepeat, fmt.Sprintf("periodic weave pattern `repeats` per tile (%d..%d)", tkvlwMinRepeat, tkvlwMaxRepeat))
@@ -126,11 +126,11 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texkevlarweave takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex kevlarweave takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texkevlarweave requires -out <dir|prefix>")
+			return clikit.Usagef("gen tex kevlarweave requires -o <dir|prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

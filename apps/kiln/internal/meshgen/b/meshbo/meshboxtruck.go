@@ -102,11 +102,11 @@ func mbxtkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboxtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boxtruck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboxtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boxtruck needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -381,10 +381,10 @@ func mbxtkComputeLayout(opts mbxtkOptions) mbxtkLayout {
 func mbxtkBuild(opts mbxtkOptions) (*scenemodel.Built, mbxtkReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mbxtkValidStyle(style) {
-		return nil, mbxtkReport{}, fmt.Errorf("meshboxtruck: unsupported style %q", opts.Style)
+		return nil, mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: unsupported style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mbxtkReport{}, fmt.Errorf("meshboxtruck: dimensions must be > 0")
+		return nil, mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: dimensions must be > 0")
 	}
 
 	opts.Style = style
@@ -466,7 +466,7 @@ func mbxtkBuild(opts mbxtkOptions) (*scenemodel.Built, mbxtkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boxtruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbxtkReport{}, fmt.Errorf("meshboxtruck: build scene graph: %w", err)
+		return nil, mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -535,7 +535,7 @@ func mbxtkBuild(opts mbxtkOptions) (*scenemodel.Built, mbxtkReport, error) {
 
 func mbxtkWriteGLB(outPath string, opts mbxtkOptions) (mbxtkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbxtkReport{}, errors.New("meshboxtruck: output path is required")
+		return mbxtkReport{}, errors.New("gen mesh boxtruck: output path is required")
 	}
 	built, rep, err := mbxtkBuild(opts)
 	if err != nil {
@@ -543,13 +543,13 @@ func mbxtkWriteGLB(outPath string, opts mbxtkOptions) (mbxtkReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbxtkReport{}, fmt.Errorf("meshboxtruck: export glb: %w", err)
+		return mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbxtkReport{}, fmt.Errorf("meshboxtruck: mkdir: %w", err)
+		return mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: mkdir: %w", err)
 	}
 	if err := mbxtkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbxtkReport{}, fmt.Errorf("meshboxtruck: write %s: %w", outPath, err)
+		return mbxtkReport{}, fmt.Errorf("gen mesh boxtruck: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

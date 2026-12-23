@@ -101,7 +101,7 @@ func mspldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "supply drop `style`: military, carepackage, or orbital")
 	fs.StringVar(&material, "material", defaults.Material, "material `preset`: default, olive, desert, arctic, crimson, cobalt, or titanium")
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 0.6..4.0)")
@@ -114,11 +114,11 @@ func mspldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsupplydrop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh supplydrop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsupplydrop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh supplydrop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1363,7 +1363,7 @@ func mspldBuild(opts mspldOptions) (*scenemodel.Built, mspldReport, error) {
 	case "orbital":
 		mspldBuildOrbital(mats, opts, rng)
 	default:
-		return nil, mspldReport{}, fmt.Errorf("meshsupplydrop: unknown style %q", opts.Style)
+		return nil, mspldReport{}, fmt.Errorf("gen mesh supplydrop: unknown style %q", opts.Style)
 	}
 
 	mspldFitAndGround(mats, opts)
@@ -1426,7 +1426,7 @@ func mspldBuild(opts mspldOptions) (*scenemodel.Built, mspldReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mspldReport{}, fmt.Errorf("meshsupplydrop: build scene graph: %w", err)
+		return nil, mspldReport{}, fmt.Errorf("gen mesh supplydrop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1479,15 +1479,15 @@ func mspldWriteGLB(outPath string, opts mspldOptions) (mspldReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspldReport{}, fmt.Errorf("meshsupplydrop: export glb: %w", err)
+		return mspldReport{}, fmt.Errorf("gen mesh supplydrop: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mspldReport{}, fmt.Errorf("meshsupplydrop: mkdir: %w", err)
+		return mspldReport{}, fmt.Errorf("gen mesh supplydrop: mkdir: %w", err)
 	}
 	if err := mspldWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspldReport{}, fmt.Errorf("meshsupplydrop: write %s: %w", outPath, err)
+		return mspldReport{}, fmt.Errorf("gen mesh supplydrop: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -34,10 +34,10 @@ func TestMeshTrafficConeAllStylesAndValidity(t *testing.T) {
 				"-base-width", "0.38",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtrafficcone %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh trafficcone %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtrfcResult
@@ -296,46 +296,46 @@ func TestMeshTrafficConeValidationErrors(t *testing.T) {
 		{
 			name: "missing_output",
 			args: []string{"gen", "mesh", "trafficcone"},
-			want: "-out",
+			want: "-o",
 		},
 		{
 			name: "bad_style",
-			args: []string{"gen", "mesh", "trafficcone", "-style", "pylon", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-style", "pylon", "-o", out},
 			want: "-style",
 		},
 		{
 			name: "bad_height",
-			args: []string{"gen", "mesh", "trafficcone", "-height", "0.10", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-height", "0.10", "-o", out},
 			want: "-height",
 		},
 		{
 			name: "bad_base_width",
-			args: []string{"gen", "mesh", "trafficcone", "-base-width", "1.50", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-base-width", "1.50", "-o", out},
 			want: "-base-width",
 		},
 		{
 			name: "bad_base_shape",
-			args: []string{"gen", "mesh", "trafficcone", "-base", "hexagonal", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-base", "hexagonal", "-o", out},
 			want: "-base",
 		},
 		{
 			name: "bad_stack_range",
-			args: []string{"gen", "mesh", "trafficcone", "-stack", "7", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-stack", "7", "-o", out},
 			want: "-stack",
 		},
 		{
 			name: "stack_not_allowed_on_drum",
-			args: []string{"gen", "mesh", "trafficcone", "-style", "drum", "-stack", "2", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-style", "drum", "-stack", "2", "-o", out},
 			want: "-stack",
 		},
 		{
 			name: "bad_material",
-			args: []string{"gen", "mesh", "trafficcone", "-material", "neonpink", "-out", out},
+			args: []string{"gen", "mesh", "trafficcone", "-material", "neonpink", "-o", out},
 			want: "-material",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"gen", "mesh", "trafficcone", "-out", out, "extra"},
+			args: []string{"gen", "mesh", "trafficcone", "-o", out, "extra"},
 			want: "positional",
 		},
 	}

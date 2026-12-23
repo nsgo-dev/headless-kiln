@@ -100,11 +100,11 @@ func mhtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhitchingpost takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hitchingpost takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhitchingpost needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hitchingpost needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -305,7 +305,7 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 		style = mhtpDefaultStyle
 	}
 	if !mhtpValidStyle(style) {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: unsupported style %q", opts.Style)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mhtpStyleDefaults(style)
@@ -322,13 +322,13 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 		height = defH
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mhtpMinWidth || width > mhtpMaxWidth {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: width out of range [%v, %v]: %v", mhtpMinWidth, mhtpMaxWidth, width)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: width out of range [%v, %v]: %v", mhtpMinWidth, mhtpMaxWidth, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mhtpMinDepth || depth > mhtpMaxDepth {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: depth out of range [%v, %v]: %v", mhtpMinDepth, mhtpMaxDepth, depth)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: depth out of range [%v, %v]: %v", mhtpMinDepth, mhtpMaxDepth, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mhtpMinHeight || height > mhtpMaxHeight {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: height out of range [%v, %v]: %v", mhtpMinHeight, mhtpMaxHeight, height)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: height out of range [%v, %v]: %v", mhtpMinHeight, mhtpMaxHeight, height)
 	}
 
 	b := mhtpNewBuckets()
@@ -353,7 +353,7 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: style %q produced no geometry", style)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: style %q produced no geometry", style)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -507,7 +507,7 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hitchingpost")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhtpReport{}, fmt.Errorf("meshhitchingpost: build scene graph: %w", err)
+		return nil, mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -543,7 +543,7 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 
 func mhtpWriteGLB(outPath string, opts mhtpOptions) (mhtpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhtpReport{}, errors.New("meshhitchingpost: output path is required")
+		return mhtpReport{}, errors.New("gen mesh hitchingpost: output path is required")
 	}
 
 	built, rep, err := mhtpBuildModel(opts)
@@ -553,14 +553,14 @@ func mhtpWriteGLB(outPath string, opts mhtpOptions) (mhtpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhtpReport{}, fmt.Errorf("meshhitchingpost: export glb: %w", err)
+		return mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhtpReport{}, fmt.Errorf("meshhitchingpost: mkdir: %w", err)
+		return mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: mkdir: %w", err)
 	}
 	if err := mhtpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhtpReport{}, fmt.Errorf("meshhitchingpost: write %s: %w", outPath, err)
+		return mhtpReport{}, fmt.Errorf("gen mesh hitchingpost: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

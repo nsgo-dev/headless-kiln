@@ -156,25 +156,25 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 	switch style {
 	case "wood", "steel", "caged", "rope", "step":
 	default:
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: unsupported style %q (want wood, steel, caged, rope, or step)", opts.Style)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: unsupported style %q (want wood, steel, caged, rope, or step)", opts.Style)
 	}
 
 	if !mldrIsFinite(opts.Height) || opts.Height < mldrMinHeight || opts.Height > mldrMaxHeight {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: height must be in [%.1f, %.1f], got %v", mldrMinHeight, mldrMaxHeight, opts.Height)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: height must be in [%.1f, %.1f], got %v", mldrMinHeight, mldrMaxHeight, opts.Height)
 	}
 	if !mldrIsFinite(opts.Width) || opts.Width < mldrMinWidth || opts.Width > mldrMaxWidth {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: width must be in [%.2f, %.2f], got %v", mldrMinWidth, mldrMaxWidth, opts.Width)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: width must be in [%.2f, %.2f], got %v", mldrMinWidth, mldrMaxWidth, opts.Width)
 	}
 	if !mldrIsFinite(opts.Lean) || opts.Lean < mldrMinLeanDeg || opts.Lean > mldrMaxLeanDeg {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: lean must be in [%.0f, %.0f], got %v", mldrMinLeanDeg, mldrMaxLeanDeg, opts.Lean)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: lean must be in [%.0f, %.0f], got %v", mldrMinLeanDeg, mldrMaxLeanDeg, opts.Lean)
 	}
 	if opts.Lean > 0 && style != "wood" && style != "steel" {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: lean angle is only supported for wood and steel styles, got style %q with lean %v", style, opts.Lean)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: lean angle is only supported for wood and steel styles, got style %q with lean %v", style, opts.Lean)
 	}
 
 	rungs := opts.Rungs
 	if rungs < 0 {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: rungs must be >= 0, got %d", rungs)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rungs must be >= 0, got %d", rungs)
 	}
 	if rungs == 0 {
 		auto := int(math.Round(opts.Height / mldrDefaultRungSpacing))
@@ -189,7 +189,7 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 		}
 		rungs = auto
 	} else if rungs < mldrMinRungs || rungs > mldrMaxRungs {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: rungs must be in [%d, %d], got %d", mldrMinRungs, mldrMaxRungs, rungs)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rungs must be in [%d, %d], got %d", mldrMinRungs, mldrMaxRungs, rungs)
 	}
 
 	pal := mldrPaletteForStyle(style)
@@ -199,7 +199,7 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 	}
 	railCol, err := mldrParseHexRGBLinear(railHex)
 	if err != nil {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: rail-color: %w", err)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rail-color: %w", err)
 	}
 
 	rungHex := strings.TrimSpace(opts.RungColor)
@@ -208,7 +208,7 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 	}
 	rungCol, err := mldrParseHexRGBLinear(rungHex)
 	if err != nil {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("meshladder: rung-color: %w", err)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rung-color: %w", err)
 	}
 
 	brackets := opts.Brackets && (style == "steel" || style == "caged")
@@ -368,7 +368,7 @@ func BuildMeshLadder(opts MeshLadderOptions) (*scenemodel.Built, MeshLadderRepor
 	nodeName := "ladder_" + cfg.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshLadderReport{}, fmt.Errorf("meshladder: build scene graph: %w", err)
+		return nil, MeshLadderReport{}, fmt.Errorf("gen mesh ladder: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -404,7 +404,7 @@ func BuildMeshLadder(opts MeshLadderOptions) (*scenemodel.Built, MeshLadderRepor
 // WriteMeshLadderGLB generates a procedural ladder mesh and writes it atomically to outPath.
 func WriteMeshLadderGLB(outPath string, opts MeshLadderOptions) (MeshLadderReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshLadderReport{}, errors.New("meshladder: output path is required")
+		return MeshLadderReport{}, errors.New("gen mesh ladder: output path is required")
 	}
 
 	built, rep, err := BuildMeshLadder(opts)
@@ -414,14 +414,14 @@ func WriteMeshLadderGLB(outPath string, opts MeshLadderOptions) (MeshLadderRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshLadderReport{}, fmt.Errorf("meshladder: export glb: %w", err)
+		return MeshLadderReport{}, fmt.Errorf("gen mesh ladder: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshLadderReport{}, fmt.Errorf("meshladder: mkdir: %w", err)
+		return MeshLadderReport{}, fmt.Errorf("gen mesh ladder: mkdir: %w", err)
 	}
 	if err := mldrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshLadderReport{}, fmt.Errorf("meshladder: write %s: %w", outPath, err)
+		return MeshLadderReport{}, fmt.Errorf("gen mesh ladder: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

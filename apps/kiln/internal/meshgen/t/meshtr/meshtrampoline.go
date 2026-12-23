@@ -92,7 +92,7 @@ func mtrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtrpDefaultPreset, "trampoline `preset`: backyard, olympic, park, rebounder, water, or octagon")
 	fs.Float64Var(&radius, "radius", 0, "mat/frame `radius` in meters (0 uses preset default, valid range 0.35..8.0)")
 	fs.BoolVar(&net, "net", true, "include safety enclosure net and poles")
@@ -104,11 +104,11 @@ func mtrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrampoline takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trampoline takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrampoline needs -out <output.glb>")
+			return clikit.Usagef("gen mesh trampoline needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -255,19 +255,19 @@ func mtrpNormalizeOptions(opts mtrpOptions) (mtrpConfig, error) {
 		preset = mtrpDefaultPreset
 	}
 	if !mtrpValidPreset(preset) {
-		return mtrpConfig{}, fmt.Errorf("meshtrampoline: unsupported preset %q", opts.Preset)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: unsupported preset %q", opts.Preset)
 	}
 
 	def := mtrpDefaultsForPreset(preset)
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
-		return mtrpConfig{}, fmt.Errorf("meshtrampoline: radius must be finite and >= 0, got %v", opts.Radius)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = def.radius
 	}
 	if radius < mtrpMinRadius || radius > mtrpMaxRadius {
-		return mtrpConfig{}, fmt.Errorf("meshtrampoline: radius must be in [%.2f, %.1f], got %v", mtrpMinRadius, mtrpMaxRadius, radius)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: radius must be in [%.2f, %.1f], got %v", mtrpMinRadius, mtrpMaxRadius, radius)
 	}
 
 	springs := opts.Springs
@@ -275,7 +275,7 @@ func mtrpNormalizeOptions(opts mtrpOptions) (mtrpConfig, error) {
 		springs = def.springs
 	}
 	if springs < mtrpMinSprings || springs > mtrpMaxSprings {
-		return mtrpConfig{}, fmt.Errorf("meshtrampoline: springs must be in [%d, %d], got %d", mtrpMinSprings, mtrpMaxSprings, springs)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: springs must be in [%d, %d], got %d", mtrpMinSprings, mtrpMaxSprings, springs)
 	}
 
 	padColor := strings.ToLower(strings.TrimSpace(opts.PadColor))
@@ -283,7 +283,7 @@ func mtrpNormalizeOptions(opts mtrpOptions) (mtrpConfig, error) {
 		padColor = mtrpDefaultPadColor
 	}
 	if !mtrpValidPadColor(padColor) {
-		return mtrpConfig{}, fmt.Errorf("meshtrampoline: unsupported pad-color %q", opts.PadColor)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: unsupported pad-color %q", opts.PadColor)
 	}
 
 	return mtrpConfig{
@@ -435,7 +435,7 @@ func mtrpBuildScene(opts mtrpOptions) (*scenemodel.Built, mtrpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("trampoline")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrpReport{}, fmt.Errorf("meshtrampoline: build scene graph: %w", err)
+		return nil, mtrpReport{}, fmt.Errorf("gen mesh trampoline: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -503,7 +503,7 @@ func mtrpBuildScene(opts mtrpOptions) (*scenemodel.Built, mtrpReport, error) {
 
 func mtrpWriteGLB(outPath string, opts mtrpOptions) (mtrpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrpReport{}, errors.New("meshtrampoline: output path is required")
+		return mtrpReport{}, errors.New("gen mesh trampoline: output path is required")
 	}
 
 	built, rep, err := mtrpBuildScene(opts)
@@ -513,14 +513,14 @@ func mtrpWriteGLB(outPath string, opts mtrpOptions) (mtrpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrpReport{}, fmt.Errorf("meshtrampoline: export glb: %w", err)
+		return mtrpReport{}, fmt.Errorf("gen mesh trampoline: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrpReport{}, fmt.Errorf("meshtrampoline: mkdir: %w", err)
+		return mtrpReport{}, fmt.Errorf("gen mesh trampoline: mkdir: %w", err)
 	}
 	if err := mtrpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrpReport{}, fmt.Errorf("meshtrampoline: write %s: %w", outPath, err)
+		return mtrpReport{}, fmt.Errorf("gen mesh trampoline: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

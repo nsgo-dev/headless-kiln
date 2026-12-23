@@ -12,7 +12,7 @@ import (
 func TestTexGridModes(t *testing.T) {
 	modes := ListTexGridModes()
 	if len(modes) != 5 {
-		t.Fatalf("expected 5 texgrid modes, got %d (%v)", len(modes), modes)
+		t.Fatalf("expected 5 gen tex grid modes, got %d (%v)", len(modes), modes)
 	}
 
 	for _, name := range modes {

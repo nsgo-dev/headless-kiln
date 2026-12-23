@@ -108,11 +108,11 @@ func mstmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsteamship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh steamship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsteamship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh steamship needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1462,7 +1462,7 @@ func mstmsBuildScene(opts mstmsOptions) (*scenemodel.Built, mstmsResult, error) 
 	case "launch":
 		mstmsBuildSteamLaunch(ms, opts, rng)
 	default:
-		return nil, mstmsResult{}, fmt.Errorf("meshsteamship: unknown style %q", opts.style)
+		return nil, mstmsResult{}, fmt.Errorf("gen mesh steamship: unknown style %q", opts.style)
 	}
 
 	// Ground the entire vessel accurately at y = 0.
@@ -1629,7 +1629,7 @@ func mstmsBuildScene(opts mstmsOptions) (*scenemodel.Built, mstmsResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("steamship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstmsResult{}, fmt.Errorf("meshsteamship: build scene graph: %w", err)
+		return nil, mstmsResult{}, fmt.Errorf("gen mesh steamship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1734,14 +1734,14 @@ func mstmsWriteGLB(outPath string, opts mstmsOptions) (mstmsResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstmsResult{}, fmt.Errorf("meshsteamship: export glb: %w", err)
+		return mstmsResult{}, fmt.Errorf("gen mesh steamship: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstmsResult{}, fmt.Errorf("meshsteamship: mkdir: %w", err)
+		return mstmsResult{}, fmt.Errorf("gen mesh steamship: mkdir: %w", err)
 	}
 	if err := mstmsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstmsResult{}, fmt.Errorf("meshsteamship: write %s: %w", outPath, err)
+		return mstmsResult{}, fmt.Errorf("gen mesh steamship: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -176,9 +176,9 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 		"-glow=true",
 		"-seed", "9",
 		"-json",
-		"-out", outPath,
+		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetpack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh jetpack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mjtpResult
@@ -213,9 +213,9 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "jetpack",
 		"-preset", "steampunk",
-		"-out", outSteam,
+		"-o", outSteam,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjetpack steampunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh jetpack steampunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSteam) || !strings.Contains(stdout.String(), "preset=steampunk") || !strings.Contains(stdout.String(), "finish=brass") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -228,11 +228,11 @@ func TestMeshJetpackCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "jetpack"},
-		{"gen", "mesh", "jetpack", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "jetpack", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "jetpack", "-finish", "wood", "-out", outPath},
-		{"gen", "mesh", "jetpack", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "jetpack", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "jetpack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jetpack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetpack", "-finish", "wood", "-o", outPath},
+		{"gen", "mesh", "jetpack", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "jetpack", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

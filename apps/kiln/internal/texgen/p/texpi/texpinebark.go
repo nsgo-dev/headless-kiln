@@ -101,7 +101,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tpnbkDefaultStyle, "conifer bark `style` ("+strings.Join(tpnbkValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tpnbkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tpnbkMinSize, tpnbkMaxSize))
 	fs.IntVar(&repeat, "repeat", tpnbkDefaultRepeat, fmt.Sprintf("periodic bark plate or ridge `repeat` frequency (%d..%d)", tpnbkMinRepeat, tpnbkMaxRepeat))
@@ -112,11 +112,11 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpinebark takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex pinebark takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texpinebark requires -out <prefix>")
+			return clikit.Usagef("gen tex pinebark requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

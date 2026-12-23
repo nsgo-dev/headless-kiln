@@ -224,7 +224,7 @@ func TestMeshGolfCartCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCourse,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgolfcart course exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh golfcart course exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mglfcResult
@@ -262,7 +262,7 @@ func TestMeshGolfCartCLIOperations(t *testing.T) {
 		"-roof=false",
 		"-o", outUtility,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgolfcart utility exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh golfcart utility exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outUtility) || !strings.Contains(stdout.String(), "style=utility") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

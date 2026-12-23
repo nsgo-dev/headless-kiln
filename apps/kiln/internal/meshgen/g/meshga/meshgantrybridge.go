@@ -76,7 +76,7 @@ func mgntbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mgntbDefaultStyle, "gantry bridge `style`: catwalk, highway, or hangar")
 	fs.Float64Var(&span, "span", 0, "bridge clear `span` along X in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "bridge deck `width` along Z in meters (0 uses style default)")
@@ -88,11 +88,11 @@ func mgntbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgantrybridge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gantrybridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgantrybridge needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gantrybridge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -187,7 +187,7 @@ func mgntbResolveConfig(opts mgntbOptions) (mgntbConfig, error) {
 		style = mgntbDefaultStyle
 	}
 	if !mgntbValidStyle(style) {
-		return mgntbConfig{}, fmt.Errorf("meshgantrybridge: unknown style %q", style)
+		return mgntbConfig{}, fmt.Errorf("gen mesh gantrybridge: unknown style %q", style)
 	}
 
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -195,7 +195,7 @@ func mgntbResolveConfig(opts mgntbOptions) (mgntbConfig, error) {
 		mat = mgntbDefaultMaterial
 	}
 	if !mgntbValidMaterial(mat) {
-		return mgntbConfig{}, fmt.Errorf("meshgantrybridge: unknown material preset %q", mat)
+		return mgntbConfig{}, fmt.Errorf("gen mesh gantrybridge: unknown material preset %q", mat)
 	}
 
 	ds, dw, dh := mgntbDefaultDims(style)
@@ -213,13 +213,13 @@ func mgntbResolveConfig(opts mgntbOptions) (mgntbConfig, error) {
 	}
 
 	if math.IsNaN(s) || math.IsInf(s, 0) || s <= 0 {
-		return mgntbConfig{}, fmt.Errorf("meshgantrybridge: invalid span %v", s)
+		return mgntbConfig{}, fmt.Errorf("gen mesh gantrybridge: invalid span %v", s)
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w <= 0 {
-		return mgntbConfig{}, fmt.Errorf("meshgantrybridge: invalid width %v", w)
+		return mgntbConfig{}, fmt.Errorf("gen mesh gantrybridge: invalid width %v", w)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h <= 0 {
-		return mgntbConfig{}, fmt.Errorf("meshgantrybridge: invalid height %v", h)
+		return mgntbConfig{}, fmt.Errorf("gen mesh gantrybridge: invalid height %v", h)
 	}
 
 	// Clamp practical lower bounds so truss bays, ladder cage, and towers remain well-formed.
@@ -873,7 +873,7 @@ func mgntbBuild(opts mgntbOptions) (*scenemodel.Built, mgntbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gantrybridge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgntbReport{}, fmt.Errorf("meshgantrybridge: build scene graph: %w", err)
+		return nil, mgntbReport{}, fmt.Errorf("gen mesh gantrybridge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1806,7 +1806,7 @@ func mgntbWriteFileAtomic(path string, data []byte) error {
 
 func mgntbWriteGLB(outPath string, opts mgntbOptions) (mgntbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgntbReport{}, errors.New("meshgantrybridge: output path is required")
+		return mgntbReport{}, errors.New("gen mesh gantrybridge: output path is required")
 	}
 
 	built, rep, err := mgntbBuild(opts)
@@ -1816,14 +1816,14 @@ func mgntbWriteGLB(outPath string, opts mgntbOptions) (mgntbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgntbReport{}, fmt.Errorf("meshgantrybridge: export glb: %w", err)
+		return mgntbReport{}, fmt.Errorf("gen mesh gantrybridge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgntbReport{}, fmt.Errorf("meshgantrybridge: mkdir: %w", err)
+		return mgntbReport{}, fmt.Errorf("gen mesh gantrybridge: mkdir: %w", err)
 	}
 	if err := mgntbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgntbReport{}, fmt.Errorf("meshgantrybridge: write %s: %w", outPath, err)
+		return mgntbReport{}, fmt.Errorf("gen mesh gantrybridge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

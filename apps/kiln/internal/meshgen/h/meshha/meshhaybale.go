@@ -77,7 +77,7 @@ func mhybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhybDefaultPreset, "hay bale `preset`: round, rectangular, stack, haystack, silage, or wagon")
 	fs.Float64Var(&scale, "scale", mhybDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&count, "count", mhybDefaultCount, "number of bales in stack/cluster `count` (1..9; defaults per preset when omitted)")
@@ -89,11 +89,11 @@ func mhybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhaybale takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh haybale takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhaybale needs -out <output.glb>")
+			return clikit.Usagef("gen mesh haybale needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -246,10 +246,10 @@ func mhybPaletteForFinish(finish string) mhybPalette {
 
 func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 	if opts.Scale <= 0 || math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) {
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: invalid scale %v", opts.Scale)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: invalid scale %v", opts.Scale)
 	}
 	if opts.Count < 1 || opts.Count > 9 {
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: count must be in [1, 9], got %d", opts.Count)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: count must be in [1, 9], got %d", opts.Count)
 	}
 
 	rng := mhybNewRNG(opts.Seed)
@@ -275,7 +275,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 	case "wagon":
 		mhybBuildWagonPreset(straw, twine, wood, iron, pumpkin, glow, opts, rng)
 	default:
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: unknown preset %q", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: unknown preset %q", opts.Preset)
 	}
 
 	pal := mhybPaletteForFinish(opts.Finish)
@@ -305,13 +305,13 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 		}
 	}
 	if len(activeBuilders) == 0 {
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: preset %q produced no geometry", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: preset %q produced no geometry", opts.Preset)
 	}
 
 	// Ground cleanly at Y = 0 and apply uniform scale.
 	bMin, bMax := mhybCombinedBounds(activeBuilders...)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: degenerate geometry for preset %q", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: degenerate geometry for preset %q", opts.Preset)
 	}
 	shiftY := -bMin[1]
 	for _, b := range activeBuilders {
@@ -368,7 +368,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mhybReport{}, fmt.Errorf("meshhaybale: attach node: %w", err)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -402,7 +402,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 
 func mhybWriteGLB(outPath string, opts mhybOptions) (mhybReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhybReport{}, errors.New("meshhaybale: output path is required")
+		return mhybReport{}, errors.New("gen mesh haybale: output path is required")
 	}
 	built, rep, err := mhybBuild(opts)
 	if err != nil {
@@ -410,13 +410,13 @@ func mhybWriteGLB(outPath string, opts mhybOptions) (mhybReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhybReport{}, fmt.Errorf("meshhaybale: export glb: %w", err)
+		return mhybReport{}, fmt.Errorf("gen mesh haybale: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhybReport{}, fmt.Errorf("meshhaybale: mkdir: %w", err)
+		return mhybReport{}, fmt.Errorf("gen mesh haybale: mkdir: %w", err)
 	}
 	if err := mhybWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhybReport{}, fmt.Errorf("meshhaybale: write %s: %w", outPath, err)
+		return mhybReport{}, fmt.Errorf("gen mesh haybale: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

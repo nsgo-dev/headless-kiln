@@ -81,10 +81,10 @@ func TestMeshBridgeCraneAllStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshbridgecrane %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh bridgecrane %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbrgcResult
@@ -170,7 +170,7 @@ func TestMeshBridgeCraneAllStylesAndValidity(t *testing.T) {
 	// Plain-text CLI summary output check.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "bridgecrane", "-style", "factory", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "bridgecrane", "-style", "factory", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=factory") {
@@ -331,14 +331,14 @@ func TestMeshBridgeCraneValidationAndHelp(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "bridgecrane"}},
-		{"positional_arg", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-style", "tower"}},
-		{"bad_material", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-material", "wood"}},
-		{"span_low", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-span", "2.0"}},
-		{"width_high", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-width", "50.0"}},
-		{"height_low", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-height", "1.0"}},
-		{"trolley_oob", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-trolley", "1.5"}},
-		{"drop_oob", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-drop", "-0.1"}},
+		{"positional_arg", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-style", "tower"}},
+		{"bad_material", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-material", "wood"}},
+		{"span_low", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-span", "2.0"}},
+		{"width_high", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-width", "50.0"}},
+		{"height_low", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-height", "1.0"}},
+		{"trolley_oob", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-trolley", "1.5"}},
+		{"drop_oob", []string{"gen", "mesh", "bridgecrane", "-o", validOut, "-drop", "-0.1"}},
 	}
 
 	for _, tc := range cases {

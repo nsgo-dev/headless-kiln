@@ -110,7 +110,7 @@ func mtlpzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtlpzDefaultStyle, "teleporter pad `style`: starship, quantum, or arcane")
 	fs.StringVar(&material, "material", mtlpzDefaultMaterial, "surface `material` preset: default, titanium, obsidian, brass, marble, or rust")
 	fs.Float64Var(&diameter, "diameter", mtlpzDefaultDiameter, "overall platform `diameter` in meters (2.0..14.0)")
@@ -121,11 +121,11 @@ func mtlpzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshteleporterpad takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh teleporterpad takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshteleporterpad needs -out <output.glb>")
+			return clikit.Usagef("gen mesh teleporterpad needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1337,7 +1337,7 @@ func mtlpzBuildScene(opts mtlpzOptions) (*scenemodel.Built, mtlpzReport, error) 
 	case mtlpzStyleArcane:
 		mtlpzBuildArcane(b, opts, rng)
 	default:
-		return nil, mtlpzReport{}, fmt.Errorf("meshteleporterpad: unknown style %q", opts.Style)
+		return nil, mtlpzReport{}, fmt.Errorf("gen mesh teleporterpad: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1412,7 +1412,7 @@ func mtlpzBuildScene(opts mtlpzOptions) (*scenemodel.Built, mtlpzReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("teleporter_pad")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtlpzReport{}, fmt.Errorf("meshteleporterpad: build scene graph: %w", err)
+		return nil, mtlpzReport{}, fmt.Errorf("gen mesh teleporterpad: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1481,7 +1481,7 @@ func mtlpzBuildScene(opts mtlpzOptions) (*scenemodel.Built, mtlpzReport, error) 
 
 func mtlpzWriteGLB(outPath string, opts mtlpzOptions) (mtlpzReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtlpzReport{}, errors.New("meshteleporterpad: output path is required")
+		return mtlpzReport{}, errors.New("gen mesh teleporterpad: output path is required")
 	}
 	built, rep, err := mtlpzBuildScene(opts)
 	if err != nil {
@@ -1489,13 +1489,13 @@ func mtlpzWriteGLB(outPath string, opts mtlpzOptions) (mtlpzReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtlpzReport{}, fmt.Errorf("meshteleporterpad: export glb: %w", err)
+		return mtlpzReport{}, fmt.Errorf("gen mesh teleporterpad: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtlpzReport{}, fmt.Errorf("meshteleporterpad: mkdir: %w", err)
+		return mtlpzReport{}, fmt.Errorf("gen mesh teleporterpad: mkdir: %w", err)
 	}
 	if err := mtlpzWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtlpzReport{}, fmt.Errorf("meshteleporterpad: write %s: %w", outPath, err)
+		return mtlpzReport{}, fmt.Errorf("gen mesh teleporterpad: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

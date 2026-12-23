@@ -77,7 +77,7 @@ func mpljkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output `.glb` file (required)")
+	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
 	fs.StringVar(&style, "style", mpljkDefaultStyle, "pallet jack `style`: manual, electric, or scissor")
 	fs.StringVar(&material, "material", mpljkDefaultMaterial, "paint material `preset`: default, yellow, orange, blue, red, or galvanized")
 	fs.Float64Var(&length, "length", 0, "overall length in `metres` (0 uses style default)")
@@ -90,14 +90,14 @@ func mpljkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpalletjack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh palletjack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpalletjack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh palletjack needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -160,13 +160,13 @@ func mpljkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshpalletjack: export glb: %w", err)
+			return fmt.Errorf("gen mesh palletjack: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshpalletjack: mkdir: %w", err)
+			return fmt.Errorf("gen mesh palletjack: mkdir: %w", err)
 		}
 		if err := mpljkWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshpalletjack: write glb: %w", err)
+			return fmt.Errorf("gen mesh palletjack: write glb: %w", err)
 		}
 
 		hasEmissive := opts.style == "electric" && opts.lit
@@ -475,7 +475,7 @@ func mpljkBuild(opts mpljkOptions) (*scenemodel.Built, mpljkStats, error) {
 	nodeName := "palletjack_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mpljkStats{}, fmt.Errorf("meshpalletjack: scene graph: %w", err)
+		return nil, mpljkStats{}, fmt.Errorf("gen mesh palletjack: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

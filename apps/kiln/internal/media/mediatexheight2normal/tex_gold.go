@@ -69,7 +69,7 @@ func ParseTexGoldMode(raw string) (TexGoldMode, error) {
 	case TexGoldHammered, TexGoldFiligree, TexGoldCoins, TexGoldDamascus:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texgold mode %q (want %s)", raw, strings.Join(ListTexGoldModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex gold mode %q (want %s)", raw, strings.Join(ListTexGoldModes(), ", "))
 	}
 }
 
@@ -93,7 +93,7 @@ func ParseTexGoldPreset(raw string) (TexGoldPreset, error) {
 		TexGoldPresetSterlingSilver, TexGoldPresetDamascusSteel, TexGoldPresetEldoradoJade:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texgold preset %q (want %s)", raw, strings.Join(ListTexGoldPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex gold preset %q (want %s)", raw, strings.Join(ListTexGoldPresets(), ", "))
 	}
 }
 

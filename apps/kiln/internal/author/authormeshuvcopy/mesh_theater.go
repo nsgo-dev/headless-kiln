@@ -121,29 +121,29 @@ func mthtNormalizeOptions(opts MeshTheaterOptions) (mthtNormalizedOpts, error) {
 	switch preset {
 	case "opera", "globe", "proscenium", "broadway", "concert":
 	default:
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: unsupported preset %q (want opera, globe, proscenium, broadway, or concert)", opts.Preset)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: unsupported preset %q (want opera, globe, proscenium, broadway, or concert)", opts.Preset)
 	}
 
 	if !mthtIsFinite(opts.Length) || opts.Length <= 0 {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: length must be finite and > 0, got %v", opts.Length)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mthtIsFinite(opts.Width) || opts.Width <= 0 {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: width must be finite and > 0, got %v", opts.Width)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mthtIsFinite(opts.Height) || opts.Height <= 0 {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: height must be finite and > 0, got %v", opts.Height)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Tiers < mthtMinTiers || opts.Tiers > mthtMaxTiers {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: tiers must be in [%d, %d], got %d", mthtMinTiers, mthtMaxTiers, opts.Tiers)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: tiers must be in [%d, %d], got %d", mthtMinTiers, mthtMaxTiers, opts.Tiers)
 	}
 	if opts.Columns < mthtMinColumns || opts.Columns > mthtMaxColumns {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: columns must be in [%d, %d], got %d", mthtMinColumns, mthtMaxColumns, opts.Columns)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: columns must be in [%d, %d], got %d", mthtMinColumns, mthtMaxColumns, opts.Columns)
 	}
 	if !mthtIsFinite(opts.CurtainOpen) || opts.CurtainOpen < 0 || opts.CurtainOpen > 1 {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: curtain-open must be in [0, 1], got %v", opts.CurtainOpen)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: curtain-open must be in [0, 1], got %v", opts.CurtainOpen)
 	}
 	if opts.Segments < mthtMinSegments || opts.Segments > mthtMaxSegments {
-		return mthtNormalizedOpts{}, fmt.Errorf("meshtheater: segments must be in [%d, %d], got %d", mthtMinSegments, mthtMaxSegments, opts.Segments)
+		return mthtNormalizedOpts{}, fmt.Errorf("gen mesh theater: segments must be in [%d, %d], got %d", mthtMinSegments, mthtMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -153,7 +153,7 @@ func mthtNormalizeOptions(opts MeshTheaterOptions) (mthtNormalizedOpts, error) {
 		}
 		rgb, err := mthtParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshtheater: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh theater: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -366,7 +366,7 @@ func BuildMeshTheater(opts MeshTheaterOptions) (*scenemodel.Built, MeshTheaterRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("theater")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTheaterReport{}, fmt.Errorf("meshtheater: build scene graph: %w", err)
+		return nil, MeshTheaterReport{}, fmt.Errorf("gen mesh theater: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func BuildMeshTheater(opts MeshTheaterOptions) (*scenemodel.Built, MeshTheaterRe
 // WriteMeshTheaterGLB generates a procedural theater landmark and writes it atomically to outPath.
 func WriteMeshTheaterGLB(outPath string, opts MeshTheaterOptions) (MeshTheaterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTheaterReport{}, errors.New("meshtheater: output path is required")
+		return MeshTheaterReport{}, errors.New("gen mesh theater: output path is required")
 	}
 
 	built, rep, err := BuildMeshTheater(opts)
@@ -446,14 +446,14 @@ func WriteMeshTheaterGLB(outPath string, opts MeshTheaterOptions) (MeshTheaterRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTheaterReport{}, fmt.Errorf("meshtheater: export glb: %w", err)
+		return MeshTheaterReport{}, fmt.Errorf("gen mesh theater: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTheaterReport{}, fmt.Errorf("meshtheater: mkdir: %w", err)
+		return MeshTheaterReport{}, fmt.Errorf("gen mesh theater: mkdir: %w", err)
 	}
 	if err := mthtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTheaterReport{}, fmt.Errorf("meshtheater: write %s: %w", outPath, err)
+		return MeshTheaterReport{}, fmt.Errorf("gen mesh theater: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

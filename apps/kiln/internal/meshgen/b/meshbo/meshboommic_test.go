@@ -225,7 +225,7 @@ func TestMeshBoomMicCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCart,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboommic soundcart exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boommic soundcart exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbmmcResult
@@ -251,7 +251,7 @@ func TestMeshBoomMicCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outField,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboommic field exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boommic field exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	if !strings.Contains(stdout.String(), outField) || !strings.Contains(stdout.String(), "style=field") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

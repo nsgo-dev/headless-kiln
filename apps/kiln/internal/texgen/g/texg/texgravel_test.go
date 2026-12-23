@@ -35,7 +35,7 @@ func TestTexGravelCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgravel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex gravel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tgrvResult
@@ -81,7 +81,7 @@ func TestTexGravelCLIOperations(t *testing.T) {
 		"-mode", "height",
 		"-o", outScree,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgravel scree exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex gravel scree exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outScree) || !strings.Contains(stdout.String(), "style=scree") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

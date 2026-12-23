@@ -32,7 +32,7 @@ func TestTexPremulCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpremul",
 		"-in", inPath,
-		"-out", premulOut,
+		"-o", premulOut,
 		"-mode", "premultiply",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -60,7 +60,7 @@ func TestTexPremulCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpremul",
 		"-in", premulOut,
-		"-out", unpremulOut,
+		"-o", unpremulOut,
 		"-mode", "unpremultiply",
 		"-bleed", "2",
 		"-json",
@@ -89,7 +89,7 @@ func TestTexPremulCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpremul",
 		"-in", inPath,
-		"-out", bleedOut,
+		"-o", bleedOut,
 		"-mode", "bleed",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texpremul bleed exit %d, stderr=%s", code, stderr.String())
@@ -107,7 +107,7 @@ func TestTexPremulCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texpremul",
 		"-in", inPath,
-		"-out", flatOut,
+		"-o", flatOut,
 		"-mode", "flatten",
 		"-bg-color", "#ffffff",
 		"-json",
@@ -136,11 +136,11 @@ func TestTexPremulCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texpremul"},
 		{"texpremul", "-in", inPath},
-		{"texpremul", "-out", outPath},
-		{"texpremul", "-in", inPath, "-out", outPath, "extra"},
-		{"texpremul", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texpremul", "-in", inPath, "-out", outPath, "-bleed", "-1"},
-		{"texpremul", "-in", inPath, "-out", outPath, "-mode", "flatten", "-bg-color", "bad"},
+		{"texpremul", "-o", outPath},
+		{"texpremul", "-in", inPath, "-o", outPath, "extra"},
+		{"texpremul", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texpremul", "-in", inPath, "-o", outPath, "-bleed", "-1"},
+		{"texpremul", "-in", inPath, "-o", outPath, "-mode", "flatten", "-bg-color", "bad"},
 	}
 
 	for _, args := range cases {
@@ -154,7 +154,7 @@ func TestTexPremulCLIUsageErrors(t *testing.T) {
 	// A bleed has nothing to fill once premultiply zeroes transparent pixels or flatten leaves none, so asking for one is an error rather than a no-op.
 	for _, mode := range []string{"premultiply", "flatten"} {
 		var stdout, stderr bytes.Buffer
-		args := []string{"texpremul", "-in", inPath, "-out", outPath, "-mode", mode, "-bleed", "4"}
+		args := []string{"texpremul", "-in", inPath, "-o", outPath, "-mode", mode, "-bleed", "4"}
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "-bleed applies to -mode bleed and unpremultiply only") {
 			t.Fatalf("args %v: exit %d, stderr %q, want a usage error about -bleed", args, code, stderr.String())
 		}

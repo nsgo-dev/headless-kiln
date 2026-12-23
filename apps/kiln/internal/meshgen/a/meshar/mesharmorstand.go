@@ -98,11 +98,11 @@ func marmstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharmorstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh armorstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharmorstand needs -o <output.glb>")
+			return clikit.Usagef("gen mesh armorstand needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1192,7 +1192,7 @@ func marmstBuild(opts marmstOptions) (*scenemodel.Built, marmstReport, error) {
 	case "viking":
 		marmstBuildViking(rig, opts, rng)
 	default:
-		return nil, marmstReport{}, fmt.Errorf("mesharmorstand: unknown style %q", opts.Style)
+		return nil, marmstReport{}, fmt.Errorf("gen mesh armorstand: unknown style %q", opts.Style)
 	}
 
 	// Ground cleanly at y=0 and scale to requested width/depth/height proportions.
@@ -1205,7 +1205,7 @@ func marmstBuild(opts marmstOptions) (*scenemodel.Built, marmstReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, marmstReport{}, errors.New("mesharmorstand: generated empty mesh")
+		return nil, marmstReport{}, errors.New("gen mesh armorstand: generated empty mesh")
 	}
 
 	sx := opts.Width / marmstDefaultWidth
@@ -1270,7 +1270,7 @@ func marmstBuild(opts marmstOptions) (*scenemodel.Built, marmstReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, marmstReport{}, fmt.Errorf("mesharmorstand: build scene graph: %w", err)
+		return nil, marmstReport{}, fmt.Errorf("gen mesh armorstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1358,7 +1358,7 @@ func marmstWriteFileAtomic(path string, data []byte) error {
 
 func marmstWriteGLB(outPath string, opts marmstOptions) (marmstReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marmstReport{}, errors.New("mesharmorstand: output path is required")
+		return marmstReport{}, errors.New("gen mesh armorstand: output path is required")
 	}
 
 	built, rep, err := marmstBuild(opts)
@@ -1368,14 +1368,14 @@ func marmstWriteGLB(outPath string, opts marmstOptions) (marmstReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marmstReport{}, fmt.Errorf("mesharmorstand: export glb: %w", err)
+		return marmstReport{}, fmt.Errorf("gen mesh armorstand: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marmstReport{}, fmt.Errorf("mesharmorstand: mkdir: %w", err)
+		return marmstReport{}, fmt.Errorf("gen mesh armorstand: mkdir: %w", err)
 	}
 	if err := marmstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marmstReport{}, fmt.Errorf("mesharmorstand: write %s: %w", outPath, err)
+		return marmstReport{}, fmt.Errorf("gen mesh armorstand: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

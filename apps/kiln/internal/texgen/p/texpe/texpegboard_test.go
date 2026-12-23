@@ -23,7 +23,7 @@ func TestTexPegboardCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "pegboard",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -243,7 +243,7 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "pegboard",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "hex",
 		"-size", "32",
 		"-repeat", "4",
@@ -267,7 +267,7 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "pegboard",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -289,15 +289,15 @@ func TestTexPegboardCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "pegboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "pegboard", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "pegboard", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "pegboard", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "pegboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "pegboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "pegboard", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "pegboard", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "pegboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "pegboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "pegboard", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "pegboard", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "pegboard", "-o", out, "-tint", "not-a-color", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "pegboard", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "pegboard", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "pegboard", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "pegboard", "-o", out, "-repeat", "128", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "pegboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "pegboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

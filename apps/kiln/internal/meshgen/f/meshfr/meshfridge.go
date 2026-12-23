@@ -77,7 +77,7 @@ func mfrgFridgeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfrgDefaultPreset, "refrigerator `preset`: retro, modern, store, commercial, mini, or abandoned")
 	fs.Float64Var(&scale, "scale", mfrgDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&open, "open", false, "swing door open to reveal interior shelves and stocked drinks/food")
@@ -88,11 +88,11 @@ func mfrgFridgeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfridge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfridge needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fridge needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1441,7 +1441,7 @@ func mfrgBuild(opts mfrgOptions) (*scenemodel.Built, mfrgReport, error) {
 	case "abandoned":
 		mfrgBuildAbandoned(opts, rng, b)
 	default:
-		return nil, mfrgReport{}, fmt.Errorf("meshfridge: unknown preset %q", opts.Preset)
+		return nil, mfrgReport{}, fmt.Errorf("gen mesh fridge: unknown preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.
@@ -1576,7 +1576,7 @@ func mfrgBuild(opts mfrgOptions) (*scenemodel.Built, mfrgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fridge")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfrgReport{}, fmt.Errorf("meshfridge: build scene graph: %w", err)
+		return nil, mfrgReport{}, fmt.Errorf("gen mesh fridge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1656,7 +1656,7 @@ func mfrgCleanVec3(v [3]float64) [3]float64 {
 
 func mfrgWriteGLB(outPath string, opts mfrgOptions) (mfrgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfrgReport{}, errors.New("meshfridge: output path is required")
+		return mfrgReport{}, errors.New("gen mesh fridge: output path is required")
 	}
 	built, rep, err := mfrgBuild(opts)
 	if err != nil {
@@ -1664,14 +1664,14 @@ func mfrgWriteGLB(outPath string, opts mfrgOptions) (mfrgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfrgReport{}, fmt.Errorf("meshfridge: export glb: %w", err)
+		return mfrgReport{}, fmt.Errorf("gen mesh fridge: export glb: %w", err)
 	}
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mfrgReport{}, fmt.Errorf("meshfridge: mkdir: %w", err)
+		return mfrgReport{}, fmt.Errorf("gen mesh fridge: mkdir: %w", err)
 	}
 	if err := mfrgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfrgReport{}, fmt.Errorf("meshfridge: write %s: %w", outPath, err)
+		return mfrgReport{}, fmt.Errorf("gen mesh fridge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

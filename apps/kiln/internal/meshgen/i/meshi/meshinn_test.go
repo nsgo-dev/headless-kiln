@@ -38,7 +38,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCoaching,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshinn coaching exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh inn coaching exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc minnResult
@@ -79,7 +79,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 		"-chimney=false",
 		"-o", outMotel,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshinn motel exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh inn motel exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMotel) ||
 		!strings.Contains(stdout.String(), "preset=motel") ||

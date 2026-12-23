@@ -25,9 +25,9 @@ func TestMeshRunestoneAllPresets(t *testing.T) {
 				"-preset", preset,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshrunestone %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh runestone %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrnsResult
@@ -168,7 +168,7 @@ func TestMeshRunestoneFlagsAndDeterminism(t *testing.T) {
 			"-rune-color", "violet",
 			"-scale", "1.25",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s exit %d: %s", out, code, stderr.String())
 		}
@@ -195,12 +195,12 @@ func TestMeshRunestoneCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "runestone"},
-		{"gen", "mesh", "runestone", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "runestone", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "runestone", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "runestone", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "runestone", "-rune-color", "magenta", "-out", outPath},
-		{"gen", "mesh", "runestone", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "runestone", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "runestone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "runestone", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "runestone", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "runestone", "-rune-color", "magenta", "-o", outPath},
+		{"gen", "mesh", "runestone", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

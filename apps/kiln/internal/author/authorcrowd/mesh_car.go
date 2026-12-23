@@ -186,11 +186,11 @@ func mcarParseHexColor(raw, fallback, field string) (string, [3]float32, error) 
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshcar: %s %q must be #RRGGBB", field, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh car: %s %q must be #RRGGBB", field, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshcar: invalid hex %s %q", field, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh car: invalid hex %s %q", field, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -210,18 +210,18 @@ func mcarNormalizeOptions(opts MeshCarOptions) (mcarNormalizedOpts, error) {
 	}
 	pal, ok := mcarPaletteForStyle(style)
 	if !ok {
-		return mcarNormalizedOpts{}, fmt.Errorf("meshcar: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshCarStyleNames(), ", "))
+		return mcarNormalizedOpts{}, fmt.Errorf("gen mesh car: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshCarStyleNames(), ", "))
 	}
 
 	length := opts.Length
 	if !mcarIsFinite(length) {
-		return mcarNormalizedOpts{}, fmt.Errorf("meshcar: length must be finite, got %v", opts.Length)
+		return mcarNormalizedOpts{}, fmt.Errorf("gen mesh car: length must be finite, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = MeshCarDefaultLength(style)
 	}
 	if length < mcarMinLength || length > mcarMaxLength {
-		return mcarNormalizedOpts{}, fmt.Errorf("meshcar: length must be 0 or in [%g, %g], got %v", mcarMinLength, mcarMaxLength, opts.Length)
+		return mcarNormalizedOpts{}, fmt.Errorf("gen mesh car: length must be 0 or in [%g, %g], got %v", mcarMinLength, mcarMaxLength, opts.Length)
 	}
 
 	bodyHex, bodyLin, err := mcarParseHexColor(opts.BodyColor, pal.bodyHex, "body-color")
@@ -1206,7 +1206,7 @@ func BuildMeshCar(opts MeshCarOptions) (*scenemodel.Built, MeshCarReport, error)
 		}
 	}
 	if !mcarIsFinite(minY) || !mcarIsFinite(maxZ) || maxZ <= minZ {
-		return nil, MeshCarReport{}, fmt.Errorf("meshcar: generated empty geometry for style %q", cfg.style)
+		return nil, MeshCarReport{}, fmt.Errorf("gen mesh car: generated empty geometry for style %q", cfg.style)
 	}
 
 	cx := 0.5 * (minX + maxX)
@@ -1411,7 +1411,7 @@ func BuildMeshCar(opts MeshCarOptions) (*scenemodel.Built, MeshCarReport, error)
 func WriteMeshCarGLB(outPath string, opts MeshCarOptions) (MeshCarReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshCarReport{}, fmt.Errorf("meshcar: output path is empty")
+		return MeshCarReport{}, fmt.Errorf("gen mesh car: output path is empty")
 	}
 	built, report, err := BuildMeshCar(opts)
 	if err != nil {
@@ -1419,7 +1419,7 @@ func WriteMeshCarGLB(outPath string, opts MeshCarOptions) (MeshCarReport, error)
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCarReport{}, fmt.Errorf("meshcar: export GLB: %w", err)
+		return MeshCarReport{}, fmt.Errorf("gen mesh car: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshCarReport{}, err

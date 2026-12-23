@@ -186,9 +186,9 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 		"-reels", "gold",
 		"-seed", "7",
 		"-json",
-		"-out", outStudio,
+		"-o", outStudio,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtapereel studio exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tapereel studio exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtprTapeReelResult
@@ -226,9 +226,9 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 		"-stand=false",
 		"-lit=false",
 		"-reels", "red",
-		"-out", outWiretap,
+		"-o", outWiretap,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtapereel wiretap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tapereel wiretap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWiretap) || !strings.Contains(stdout.String(), "preset=wiretap") || !strings.Contains(stdout.String(), "reels=red") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -241,11 +241,11 @@ func TestMeshTapeReelCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "tapereel"},
-		{"gen", "mesh", "tapereel", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "tapereel", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "tapereel", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "tapereel", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "tapereel", "-reels", "chrome", "-out", outPath},
+		{"gen", "mesh", "tapereel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tapereel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tapereel", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "tapereel", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "tapereel", "-reels", "chrome", "-o", outPath},
 	}
 
 	for _, args := range cases {

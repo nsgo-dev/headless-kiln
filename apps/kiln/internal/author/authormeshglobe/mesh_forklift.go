@@ -199,12 +199,12 @@ func mfrkNormalizeOptions(opts MeshForkliftOptions) (mfrkNormalizedOpts, error) 
 	}
 	spec, ok := mfrkPresetDefaults(preset)
 	if !ok {
-		return mfrkNormalizedOpts{}, fmt.Errorf("meshforklift: unsupported preset %q (want warehouse, reach, terrain, container, or pallet)", opts.Preset)
+		return mfrkNormalizedOpts{}, fmt.Errorf("gen mesh forklift: unsupported preset %q (want warehouse, reach, terrain, container, or pallet)", opts.Preset)
 	}
 
 	resolvePos := func(name string, v, def float64) (float64, error) {
 		if !mfrkIsFinite(v) || v < 0 {
-			return 0, fmt.Errorf("meshforklift: %s must be finite and >= 0, got %v", name, v)
+			return 0, fmt.Errorf("gen mesh forklift: %s must be finite and >= 0, got %v", name, v)
 		}
 		if v == 0 {
 			return def, nil
@@ -247,7 +247,7 @@ func mfrkNormalizeOptions(opts MeshForkliftOptions) (mfrkNormalizedOpts, error) 
 	}
 
 	if !mfrkIsFinite(opts.TiltAngle) || opts.TiltAngle < mfrkMinTiltDeg || opts.TiltAngle > mfrkMaxTiltDeg {
-		return mfrkNormalizedOpts{}, fmt.Errorf("meshforklift: tilt-angle must be in [%.0f, %.0f], got %v", mfrkMinTiltDeg, mfrkMaxTiltDeg, opts.TiltAngle)
+		return mfrkNormalizedOpts{}, fmt.Errorf("gen mesh forklift: tilt-angle must be in [%.0f, %.0f], got %v", mfrkMinTiltDeg, mfrkMaxTiltDeg, opts.TiltAngle)
 	}
 
 	segments := opts.Segments
@@ -255,7 +255,7 @@ func mfrkNormalizeOptions(opts MeshForkliftOptions) (mfrkNormalizedOpts, error) 
 		segments = mfrkDefaultSegments
 	}
 	if segments < mfrkMinSegments || segments > mfrkMaxSegments {
-		return mfrkNormalizedOpts{}, fmt.Errorf("meshforklift: segments must be in [%d, %d], got %d", mfrkMinSegments, mfrkMaxSegments, segments)
+		return mfrkNormalizedOpts{}, fmt.Errorf("gen mesh forklift: segments must be in [%d, %d], got %d", mfrkMinSegments, mfrkMaxSegments, segments)
 	}
 
 	resolveColor := func(name, raw, def string) ([3]float64, error) {
@@ -265,7 +265,7 @@ func mfrkNormalizeOptions(opts MeshForkliftOptions) (mfrkNormalizedOpts, error) 
 		}
 		c, err := mfrkParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshforklift: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh forklift: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -474,7 +474,7 @@ func BuildMeshForklift(opts MeshForkliftOptions) (*scenemodel.Built, MeshForklif
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forklift")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshForkliftReport{}, fmt.Errorf("meshforklift: build scene graph: %w", err)
+		return nil, MeshForkliftReport{}, fmt.Errorf("gen mesh forklift: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -546,7 +546,7 @@ func BuildMeshForklift(opts MeshForkliftOptions) (*scenemodel.Built, MeshForklif
 // WriteMeshForkliftGLB generates a procedural forklift prop and writes it atomically to outPath.
 func WriteMeshForkliftGLB(outPath string, opts MeshForkliftOptions) (MeshForkliftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshForkliftReport{}, errors.New("meshforklift: output path is required")
+		return MeshForkliftReport{}, errors.New("gen mesh forklift: output path is required")
 	}
 
 	built, rep, err := BuildMeshForklift(opts)
@@ -556,14 +556,14 @@ func WriteMeshForkliftGLB(outPath string, opts MeshForkliftOptions) (MeshForklif
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshForkliftReport{}, fmt.Errorf("meshforklift: export glb: %w", err)
+		return MeshForkliftReport{}, fmt.Errorf("gen mesh forklift: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshForkliftReport{}, fmt.Errorf("meshforklift: mkdir: %w", err)
+		return MeshForkliftReport{}, fmt.Errorf("gen mesh forklift: mkdir: %w", err)
 	}
 	if err := mfrkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshForkliftReport{}, fmt.Errorf("meshforklift: write %s: %w", outPath, err)
+		return MeshForkliftReport{}, fmt.Errorf("gen mesh forklift: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

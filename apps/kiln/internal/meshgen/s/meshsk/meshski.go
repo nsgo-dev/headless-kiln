@@ -86,7 +86,7 @@ func mskiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mskiDefaultPreset, "ski prop `preset`: alpine, vintage, chairlift, rack, slalom, or jumpramp")
 	fs.Float64Var(&scale, "scale", mskiDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&poles, "poles", mskiDefaultPoles, "include ski poles, twin slalom gate poles, or jump guide flags")
@@ -98,11 +98,11 @@ func mskiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshski takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ski takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshski needs -out <output.glb>")
+			return clikit.Usagef("gen mesh ski needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -333,7 +333,7 @@ func mskiBuild(opts mskiOptions) (*scenemodel.Built, mskiReport, error) {
 	case "jumpramp":
 		mskiBuildJumpRamp(&subs, opts, rng)
 	default:
-		return nil, mskiReport{}, fmt.Errorf("meshski: unsupported preset %q", opts.Preset)
+		return nil, mskiReport{}, fmt.Errorf("gen mesh ski: unsupported preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -346,7 +346,7 @@ func mskiBuild(opts mskiOptions) (*scenemodel.Built, mskiReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mskiReport{}, errors.New("meshski: generated empty geometry")
+		return nil, mskiReport{}, errors.New("gen mesh ski: generated empty geometry")
 	}
 
 	s32 := float32(opts.Scale)
@@ -408,7 +408,7 @@ func mskiBuild(opts mskiOptions) (*scenemodel.Built, mskiReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ski_" + opts.Preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mskiReport{}, fmt.Errorf("meshski: build scene graph: %w", err)
+		return nil, mskiReport{}, fmt.Errorf("gen mesh ski: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -443,7 +443,7 @@ func mskiBuild(opts mskiOptions) (*scenemodel.Built, mskiReport, error) {
 
 func mskiWriteGLB(outPath string, opts mskiOptions) (mskiReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mskiReport{}, errors.New("meshski: output path is required")
+		return mskiReport{}, errors.New("gen mesh ski: output path is required")
 	}
 
 	built, rep, err := mskiBuild(opts)
@@ -453,14 +453,14 @@ func mskiWriteGLB(outPath string, opts mskiOptions) (mskiReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mskiReport{}, fmt.Errorf("meshski: export glb: %w", err)
+		return mskiReport{}, fmt.Errorf("gen mesh ski: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mskiReport{}, fmt.Errorf("meshski: mkdir: %w", err)
+		return mskiReport{}, fmt.Errorf("gen mesh ski: mkdir: %w", err)
 	}
 	if err := mskiWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mskiReport{}, fmt.Errorf("meshski: write %s: %w", outPath, err)
+		return mskiReport{}, fmt.Errorf("gen mesh ski: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -87,7 +87,7 @@ func ParseTexShinglePreset(raw string) (TexShinglePreset, error) {
 		TexShinglePresetDiamond:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texshingle preset %q (want %s)", raw, strings.Join(ListTexShinglePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex shingle preset %q (want %s)", raw, strings.Join(ListTexShinglePresets(), ", "))
 	}
 }
 
@@ -116,7 +116,7 @@ func ParseTexShingleMode(raw string) (TexShingleMode, error) {
 		TexShingleModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texshingle mode %q (want %s)", raw, strings.Join(ListTexShingleModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex shingle mode %q (want %s)", raw, strings.Join(ListTexShingleModes(), ", "))
 	}
 }
 

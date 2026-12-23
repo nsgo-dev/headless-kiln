@@ -105,7 +105,7 @@ func TestTexSlateCliffCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "slatecliff",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -325,7 +325,7 @@ func TestTexSlateCliffOutputModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "slatecliff",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "canyon",
 		"-size", "32",
 		"-repeat", "2",
@@ -350,7 +350,7 @@ func TestTexSlateCliffOutputModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "slatecliff",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "shale",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -372,15 +372,15 @@ func TestTexSlateCliffCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "slatecliff", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "slatecliff", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "slatecliff", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "slatecliff", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "slatecliff", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "slatecliff", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "slatecliff", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "slatecliff", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "slatecliff", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "slatecliff", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "slatecliff", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "slatecliff", "-o", out, "-style", "marble", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "slatecliff", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "slatecliff", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "slatecliff", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "slatecliff", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "slatecliff", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "slatecliff", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "slatecliff", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

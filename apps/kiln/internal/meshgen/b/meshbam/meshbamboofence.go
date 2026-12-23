@@ -89,7 +89,7 @@ func mbmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbmfDefaultPreset, "bamboo fence `preset`: kenninji, yotsume, gate, palisade, corner, or roof")
 	fs.Float64Var(&scale, "scale", mbmfDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", 0, "fence panel `length` in meters (0 uses preset default, otherwise 0.6..12.0)")
@@ -101,11 +101,11 @@ func mbmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbamboofence takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bamboofence takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbamboofence needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bamboofence needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1026,7 +1026,7 @@ func mbmfBuildScene(opts mbmfOptions) (*scenemodel.Built, mbmfResult, error) {
 	case mbmfPresetRoof:
 		b.buildRoof(length, fenceH)
 	default:
-		return nil, mbmfResult{}, fmt.Errorf("meshbamboofence: unknown preset %q", opts.preset)
+		return nil, mbmfResult{}, fmt.Errorf("gen mesh bamboofence: unknown preset %q", opts.preset)
 	}
 
 	pal := mbmfPaletteForFinish(opts.finish)
@@ -1130,13 +1130,13 @@ func mbmfBuildScene(opts mbmfOptions) (*scenemodel.Built, mbmfResult, error) {
 	}
 
 	if totalVerts == 0 {
-		return nil, mbmfResult{}, errors.New("meshbamboofence: generated empty mesh")
+		return nil, mbmfResult{}, errors.New("gen mesh bamboofence: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bamboo_fence")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbmfResult{}, fmt.Errorf("meshbamboofence: build scene graph: %w", err)
+		return nil, mbmfResult{}, fmt.Errorf("gen mesh bamboofence: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1180,7 +1180,7 @@ func mbmfCleanVec3(v [3]float64) [3]float64 {
 
 func mbmfWriteGLB(outPath string, opts mbmfOptions) (mbmfResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbmfResult{}, errors.New("meshbamboofence: output path is required")
+		return mbmfResult{}, errors.New("gen mesh bamboofence: output path is required")
 	}
 	built, rep, err := mbmfBuildScene(opts)
 	if err != nil {
@@ -1188,13 +1188,13 @@ func mbmfWriteGLB(outPath string, opts mbmfOptions) (mbmfResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbmfResult{}, fmt.Errorf("meshbamboofence: export glb: %w", err)
+		return mbmfResult{}, fmt.Errorf("gen mesh bamboofence: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbmfResult{}, fmt.Errorf("meshbamboofence: mkdir: %w", err)
+		return mbmfResult{}, fmt.Errorf("gen mesh bamboofence: mkdir: %w", err)
 	}
 	if err := mbmfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbmfResult{}, fmt.Errorf("meshbamboofence: write %s: %w", outPath, err)
+		return mbmfResult{}, fmt.Errorf("gen mesh bamboofence: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

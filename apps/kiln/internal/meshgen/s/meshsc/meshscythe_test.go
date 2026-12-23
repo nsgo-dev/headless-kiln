@@ -36,7 +36,7 @@ func TestMeshScytheAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("preset %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -123,7 +123,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 			"-preset", "reaper",
 			"-finish", finish,
 			"-json",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit=%d stderr=%s", finish, code, stderr.String())
 		}
@@ -152,7 +152,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		"-finish", "obsidian",
 		"-seed", "9",
 		"-json",
-		"-out", outCustom,
+		"-o", outCustom,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("custom flags failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -179,7 +179,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		"gen", "mesh", "scythe",
 		"-preset", "bone",
 		"-glow=false",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("bone noglow failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -201,7 +201,7 @@ func TestMeshScytheDeterminism(t *testing.T) {
 			"gen", "mesh", "scythe",
 			"-preset", "bone",
 			"-seed", seed,
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("seed %s failed: exit=%d stderr=%s", seed, code, stderr.String())
 		}
@@ -230,12 +230,12 @@ func TestMeshScytheCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "scythe"},
-		{"gen", "mesh", "scythe", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "scythe", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "scythe", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "scythe", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "scythe", "-blade-len", "-0.5", "-out", outPath},
-		{"gen", "mesh", "scythe", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "scythe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "scythe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "scythe", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "scythe", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "scythe", "-blade-len", "-0.5", "-o", outPath},
+		{"gen", "mesh", "scythe", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

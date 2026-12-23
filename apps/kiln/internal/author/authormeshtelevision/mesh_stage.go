@@ -168,17 +168,17 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	spec, ok := mstgStyleDefaults(style)
 	if !ok {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: unsupported style %q (want concert, ring, medieval, podium, or dj)", opts.Style)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: unsupported style %q (want concert, ring, medieval, podium, or dj)", opts.Style)
 	}
 
 	if !mstgIsFinite(opts.Width) || opts.Width < 0 {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: width must be finite and >= 0, got %v", opts.Width)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if !mstgIsFinite(opts.Depth) || opts.Depth < 0 {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: depth must be finite and >= 0, got %v", opts.Depth)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: depth must be finite and >= 0, got %v", opts.Depth)
 	}
 	if !mstgIsFinite(opts.Height) || opts.Height < 0 {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: height must be finite and >= 0, got %v", opts.Height)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: height must be finite and >= 0, got %v", opts.Height)
 	}
 
 	w := opts.Width
@@ -200,7 +200,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	deckColor, err := mstgParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: deck-color: %w", err)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: deck-color: %w", err)
 	}
 
 	trussHex := strings.TrimSpace(opts.TrussColor)
@@ -209,7 +209,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	trussColor, err := mstgParseHexRGBLinear(trussHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: truss-color: %w", err)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: truss-color: %w", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -218,7 +218,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	glowColor, err := mstgParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("meshstage: glow-color: %w", err)
+		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: glow-color: %w", err)
 	}
 
 	return mstgNormalizedOpts{
@@ -382,7 +382,7 @@ func BuildMeshStage(opts MeshStageOptions) (*scenemodel.Built, MeshStageReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stage")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshStageReport{}, fmt.Errorf("meshstage: build scene graph: %w", err)
+		return nil, MeshStageReport{}, fmt.Errorf("gen mesh stage: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -415,7 +415,7 @@ func BuildMeshStage(opts MeshStageOptions) (*scenemodel.Built, MeshStageReport, 
 // WriteMeshStageGLB generates a procedural stage mesh and writes it atomically to outPath.
 func WriteMeshStageGLB(outPath string, opts MeshStageOptions) (MeshStageReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshStageReport{}, errors.New("meshstage: output path is required")
+		return MeshStageReport{}, errors.New("gen mesh stage: output path is required")
 	}
 
 	built, rep, err := BuildMeshStage(opts)
@@ -425,14 +425,14 @@ func WriteMeshStageGLB(outPath string, opts MeshStageOptions) (MeshStageReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshStageReport{}, fmt.Errorf("meshstage: export glb: %w", err)
+		return MeshStageReport{}, fmt.Errorf("gen mesh stage: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshStageReport{}, fmt.Errorf("meshstage: mkdir: %w", err)
+		return MeshStageReport{}, fmt.Errorf("gen mesh stage: mkdir: %w", err)
 	}
 	if err := mstgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshStageReport{}, fmt.Errorf("meshstage: write %s: %w", outPath, err)
+		return MeshStageReport{}, fmt.Errorf("gen mesh stage: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

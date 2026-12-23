@@ -36,7 +36,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStaunton,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchessboard staunton exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chessboard staunton exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchbResult
@@ -74,7 +74,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 		"-clock=false",
 		"-o", outHolo,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchessboard holo exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chessboard holo exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHolo) || !strings.Contains(stdout.String(), "preset=holo") || !strings.Contains(stdout.String(), "clock=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

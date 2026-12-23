@@ -54,7 +54,7 @@ func TestMeshHitchingPostStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshhitchingpost %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hitchingpost %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhtpResult
@@ -242,7 +242,7 @@ func TestMeshHitchingPostDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(aBytes, bBytes) {
-		t.Fatalf("meshhitchingpost output is not byte-for-byte deterministic")
+		t.Fatalf("gen mesh hitchingpost output is not byte-for-byte deterministic")
 	}
 }
 

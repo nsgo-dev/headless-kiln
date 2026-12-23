@@ -1,8 +1,8 @@
 {
   "fixtures": {
-    "humanoid.glb": [{"kiln": ["gen", "mesh", "mannequin", "-out", "humanoid.glb", "-pose", "neutral", "-stand=false"]}],
+    "humanoid.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "humanoid.glb", "-pose", "neutral", "-stand=false"]}],
     "mystery.glb": [
-      {"kiln": ["gen", "mesh", "mannequin", "-out", "mystery_src.glb", "-pose", "neutral", "-stand=false", "-preset", "crashtest"]},
+      {"kiln": ["gen", "mesh", "mannequin", "-o", "mystery_src.glb", "-pose", "neutral", "-stand=false", "-preset", "crashtest"]},
       {"kiln": ["rig", "mystery_src.glb", "-o", "mystery_rig.glb"]},
       {"kiln": ["clip", "walk", "mystery_rig.glb"]},
       {"move": ["mystery_rig.clips.glb", "mystery.glb"]}

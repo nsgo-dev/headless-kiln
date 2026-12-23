@@ -100,7 +100,7 @@ func mflkcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "flak cannon `style`: wwii, naval, or scifi")
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "target overall `depth` in meters (0 uses style default)")
@@ -113,11 +113,11 @@ func mflkcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshflakcannon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh flakcannon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshflakcannon needs -out <output.glb>")
+			return clikit.Usagef("gen mesh flakcannon needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -333,7 +333,7 @@ func mflkcBuild(opts mflkcOptions) (*scenemodel.Built, mflkcReport, error) {
 	switch style {
 	case "wwii", "naval", "scifi":
 	default:
-		return nil, mflkcReport{}, fmt.Errorf("meshflakcannon: unknown style %q", opts.Style)
+		return nil, mflkcReport{}, fmt.Errorf("gen mesh flakcannon: unknown style %q", opts.Style)
 	}
 
 	rawMat := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -343,24 +343,24 @@ func mflkcBuild(opts mflkcOptions) (*scenemodel.Built, mflkcReport, error) {
 	switch rawMat {
 	case "auto", "feldgrau", "olive", "navalgray", "desert", "arctic", "stealth", "orbital":
 	default:
-		return nil, mflkcReport{}, fmt.Errorf("meshflakcannon: unknown material preset %q", opts.Material)
+		return nil, mflkcReport{}, fmt.Errorf("gen mesh flakcannon: unknown material preset %q", opts.Material)
 	}
 	resolvedMat := mflkcResolveMaterialPreset(style, rawMat)
 
 	if !mflkcIsFinite(opts.Width) || opts.Width < 0 {
-		return nil, mflkcReport{}, errors.New("meshflakcannon: width must be finite and >= 0")
+		return nil, mflkcReport{}, errors.New("gen mesh flakcannon: width must be finite and >= 0")
 	}
 	if !mflkcIsFinite(opts.Depth) || opts.Depth < 0 {
-		return nil, mflkcReport{}, errors.New("meshflakcannon: depth must be finite and >= 0")
+		return nil, mflkcReport{}, errors.New("gen mesh flakcannon: depth must be finite and >= 0")
 	}
 	if !mflkcIsFinite(opts.Height) || opts.Height < 0 {
-		return nil, mflkcReport{}, errors.New("meshflakcannon: height must be finite and >= 0")
+		return nil, mflkcReport{}, errors.New("gen mesh flakcannon: height must be finite and >= 0")
 	}
 	if !mflkcIsFinite(opts.Elev) || opts.Elev < mflkcMinElev || opts.Elev > mflkcMaxElev {
-		return nil, mflkcReport{}, fmt.Errorf("meshflakcannon: elev must be in [%.0f, %.0f], got %v", mflkcMinElev, mflkcMaxElev, opts.Elev)
+		return nil, mflkcReport{}, fmt.Errorf("gen mesh flakcannon: elev must be in [%.0f, %.0f], got %v", mflkcMinElev, mflkcMaxElev, opts.Elev)
 	}
 	if !mflkcIsFinite(opts.Yaw) || opts.Yaw < mflkcMinYaw || opts.Yaw > mflkcMaxYaw {
-		return nil, mflkcReport{}, fmt.Errorf("meshflakcannon: yaw must be in [%.0f, %.0f], got %v", mflkcMinYaw, mflkcMaxYaw, opts.Yaw)
+		return nil, mflkcReport{}, fmt.Errorf("gen mesh flakcannon: yaw must be in [%.0f, %.0f], got %v", mflkcMinYaw, mflkcMaxYaw, opts.Yaw)
 	}
 
 	rng := mflkcNewRNG(opts.Seed)
@@ -557,7 +557,7 @@ func mflkcBuild(opts mflkcOptions) (*scenemodel.Built, mflkcReport, error) {
 	nodeName := "flakcannon_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mflkcReport{}, fmt.Errorf("meshflakcannon: build scene graph: %w", err)
+		return nil, mflkcReport{}, fmt.Errorf("gen mesh flakcannon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -614,14 +614,14 @@ func mflkcWriteGLB(outPath string, opts mflkcOptions) (mflkcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflkcReport{}, fmt.Errorf("meshflakcannon: export glb: %w", err)
+		return mflkcReport{}, fmt.Errorf("gen mesh flakcannon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflkcReport{}, fmt.Errorf("meshflakcannon: mkdir: %w", err)
+		return mflkcReport{}, fmt.Errorf("gen mesh flakcannon: mkdir: %w", err)
 	}
 	if err := mflkcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflkcReport{}, fmt.Errorf("meshflakcannon: write %s: %w", outPath, err)
+		return mflkcReport{}, fmt.Errorf("gen mesh flakcannon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

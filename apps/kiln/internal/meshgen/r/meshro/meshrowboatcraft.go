@@ -98,11 +98,11 @@ func mrwbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrowboatcraft takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh rowboatcraft takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrowboatcraft needs -o <output.glb>")
+			return clikit.Usagef("gen mesh rowboatcraft needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -149,13 +149,13 @@ func mrwbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshrowboatcraft: export glb: %w", err)
+			return fmt.Errorf("gen mesh rowboatcraft: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshrowboatcraft: mkdir: %w", err)
+			return fmt.Errorf("gen mesh rowboatcraft: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshrowboatcraft: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh rowboatcraft: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -986,7 +986,7 @@ func mrwbtBuild(opts mrwbtOptions) (*scenemodel.Built, mrwbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("rowboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mrwbtReport{}, fmt.Errorf("meshrowboatcraft: build scene graph: %w", err)
+		return nil, mrwbtReport{}, fmt.Errorf("gen mesh rowboatcraft: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

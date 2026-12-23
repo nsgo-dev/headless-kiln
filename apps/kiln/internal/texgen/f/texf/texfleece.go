@@ -141,7 +141,7 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output directory, file prefix, or PNG `path` for synthesized PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output directory, file prefix, or PNG `path` for synthesized PBR maps (required)")
 	fs.StringVar(&style, "style", tflceStyleSherpa, "fleece and wool fabric `style` ("+strings.Join(tflceStyles, ", ")+")")
 	fs.IntVar(&size, "size", tflceDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tflceMinSize, tflceMaxSize))
 	fs.IntVar(&repeat, "repeat", tflceDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tflceMinRepeat, tflceMaxRepeat))
@@ -152,11 +152,11 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texfleece takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex fleece takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texfleece requires -out <prefix>")
+			return clikit.Usagef("gen tex fleece requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

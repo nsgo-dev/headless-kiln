@@ -27,7 +27,7 @@ func TestTexCobbleCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcobble exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex cobble exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcblResult
@@ -64,7 +64,7 @@ func TestTexCobbleCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcobble heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex cobble heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "pattern=ashlar") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

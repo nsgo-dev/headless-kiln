@@ -114,7 +114,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output directory, prefix, or primary albedo PNG `path` for seamless PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output directory, prefix, or primary albedo PNG `path` for seamless PBR maps (required)")
 	fs.StringVar(&style, "style", tlnenDefaultStyle, "linen fabric `style` ("+strings.Join(tlnenStyles, ", ")+")")
 	fs.IntVar(&size, "size", tlnenDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tlnenMinSize, tlnenMaxSize))
 	fs.IntVar(&repeat, "repeat", tlnenDefaultRepeat, fmt.Sprintf("weave `repeat` count per tile (%d..%d)", tlnenMinRepeat, tlnenMaxRepeat))
@@ -125,11 +125,11 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texlinen takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex linen takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texlinen requires -out <path>")
+			return clikit.Usagef("gen tex linen requires -o <path>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -122,29 +122,29 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	switch preset {
 	case "victorian", "cylinder", "victrola", "portable", "steampunk":
 	default:
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: unsupported preset %q (want victorian, cylinder, victrola, portable, or steampunk)", opts.Preset)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: unsupported preset %q (want victorian, cylinder, victrola, portable, or steampunk)", opts.Preset)
 	}
 
 	if !mgrmIsFinite(opts.BaseWidth) || opts.BaseWidth <= 0 {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: base-width must be finite and > 0, got %v", opts.BaseWidth)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: base-width must be finite and > 0, got %v", opts.BaseWidth)
 	}
 	if !mgrmIsFinite(opts.BaseHeight) || opts.BaseHeight <= 0 {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: base-height must be finite and > 0, got %v", opts.BaseHeight)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: base-height must be finite and > 0, got %v", opts.BaseHeight)
 	}
 	if !mgrmIsFinite(opts.HornLength) || opts.HornLength <= 0 {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: horn-length must be finite and > 0, got %v", opts.HornLength)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: horn-length must be finite and > 0, got %v", opts.HornLength)
 	}
 	if !mgrmIsFinite(opts.HornRadius) || opts.HornRadius <= 0 {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: horn-radius must be finite and > 0, got %v", opts.HornRadius)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: horn-radius must be finite and > 0, got %v", opts.HornRadius)
 	}
 	if opts.HornFlutes < mgrmMinFlutes || opts.HornFlutes > mgrmMaxFlutes {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: horn-flutes must be in [%d, %d], got %d", mgrmMinFlutes, mgrmMaxFlutes, opts.HornFlutes)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: horn-flutes must be in [%d, %d], got %d", mgrmMinFlutes, mgrmMaxFlutes, opts.HornFlutes)
 	}
 	if !mgrmIsFinite(opts.CrankAngle) {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: crank-angle must be finite, got %v", opts.CrankAngle)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: crank-angle must be finite, got %v", opts.CrankAngle)
 	}
 	if opts.Segments < mgrmMinSegments || opts.Segments > mgrmMaxSegments {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: segments must be in [%d, %d], got %d", mgrmMinSegments, mgrmMaxSegments, opts.Segments)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: segments must be in [%d, %d], got %d", mgrmMinSegments, mgrmMaxSegments, opts.Segments)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -153,7 +153,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	woodColor, err := mgrmParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: wood-color: %w", err)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: wood-color: %w", err)
 	}
 
 	brassHex := strings.TrimSpace(opts.BrassColor)
@@ -162,7 +162,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	brassColor, err := mgrmParseHexRGBLinear(brassHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: brass-color: %w", err)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: brass-color: %w", err)
 	}
 
 	vinylHex := strings.TrimSpace(opts.VinylColor)
@@ -171,7 +171,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	vinylColor, err := mgrmParseHexRGBLinear(vinylHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: vinyl-color: %w", err)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: vinyl-color: %w", err)
 	}
 
 	feltHex := strings.TrimSpace(opts.FeltColor)
@@ -180,7 +180,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	feltColor, err := mgrmParseHexRGBLinear(feltHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: felt-color: %w", err)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: felt-color: %w", err)
 	}
 
 	labelHex := strings.TrimSpace(opts.LabelColor)
@@ -189,7 +189,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	labelColor, err := mgrmParseHexRGBLinear(labelHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("meshgramophone: label-color: %w", err)
+		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: label-color: %w", err)
 	}
 
 	return mgrmNormalizedOpts{
@@ -422,7 +422,7 @@ func BuildMeshGramophone(opts MeshGramophoneOptions) (*scenemodel.Built, MeshGra
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gramophone")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGramophoneReport{}, fmt.Errorf("meshgramophone: build scene graph: %w", err)
+		return nil, MeshGramophoneReport{}, fmt.Errorf("gen mesh gramophone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -495,7 +495,7 @@ func BuildMeshGramophone(opts MeshGramophoneOptions) (*scenemodel.Built, MeshGra
 // WriteMeshGramophoneGLB generates a procedural gramophone prop and writes it atomically to outPath.
 func WriteMeshGramophoneGLB(outPath string, opts MeshGramophoneOptions) (MeshGramophoneReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGramophoneReport{}, errors.New("meshgramophone: output path is required")
+		return MeshGramophoneReport{}, errors.New("gen mesh gramophone: output path is required")
 	}
 
 	built, rep, err := BuildMeshGramophone(opts)
@@ -505,14 +505,14 @@ func WriteMeshGramophoneGLB(outPath string, opts MeshGramophoneOptions) (MeshGra
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGramophoneReport{}, fmt.Errorf("meshgramophone: export glb: %w", err)
+		return MeshGramophoneReport{}, fmt.Errorf("gen mesh gramophone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGramophoneReport{}, fmt.Errorf("meshgramophone: mkdir: %w", err)
+		return MeshGramophoneReport{}, fmt.Errorf("gen mesh gramophone: mkdir: %w", err)
 	}
 	if err := mgrmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGramophoneReport{}, fmt.Errorf("meshgramophone: write %s: %w", outPath, err)
+		return MeshGramophoneReport{}, fmt.Errorf("gen mesh gramophone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

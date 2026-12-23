@@ -134,11 +134,11 @@ func mgnrParseHexColor(raw, fallback, label string) (string, [3]float32, error) 
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshgenerator: %s %q must be #RRGGBB", label, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh generator: %s %q must be #RRGGBB", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshgenerator: invalid hex %s %q", label, raw)
+		return "", [3]float32{}, fmt.Errorf("gen mesh generator: invalid hex %s %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -159,18 +159,18 @@ func mgnrNormalizeOptions(opts MeshGeneratorOptions) (mgnrNormalizedOpts, error)
 	switch style {
 	case MeshGeneratorDiesel, MeshGeneratorPortable, MeshGeneratorTransformer, MeshGeneratorSteam, MeshGeneratorFusion:
 	default:
-		return mgnrNormalizedOpts{}, fmt.Errorf("meshgenerator: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshGeneratorStyleNames(), ", "))
+		return mgnrNormalizedOpts{}, fmt.Errorf("gen mesh generator: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshGeneratorStyleNames(), ", "))
 	}
 
 	sc := opts.Scale
 	if math.IsNaN(sc) || math.IsInf(sc, 0) {
-		return mgnrNormalizedOpts{}, fmt.Errorf("meshgenerator: scale must be finite, got %v", opts.Scale)
+		return mgnrNormalizedOpts{}, fmt.Errorf("gen mesh generator: scale must be finite, got %v", opts.Scale)
 	}
 	if sc == 0 {
 		sc = mgnrDefaultScale
 	}
 	if sc < mgnrMinScale || sc > mgnrMaxScale {
-		return mgnrNormalizedOpts{}, fmt.Errorf("meshgenerator: scale must be in [%g, %g], got %v", mgnrMinScale, mgnrMaxScale, opts.Scale)
+		return mgnrNormalizedOpts{}, fmt.Errorf("gen mesh generator: scale must be in [%g, %g], got %v", mgnrMinScale, mgnrMaxScale, opts.Scale)
 	}
 
 	defBody, defFrame, defGlow := mgnrDefaultColors(style)
@@ -1212,7 +1212,7 @@ func BuildMeshGenerator(opts MeshGeneratorOptions) (*scenemodel.Built, MeshGener
 	minY, maxY := mgnrSetBoundsY(&bs)
 	rawH := maxY - minY
 	if math.IsInf(rawH, 0) || rawH <= 1e-9 {
-		return nil, MeshGeneratorReport{}, fmt.Errorf("meshgenerator: style %q produced degenerate geometry", cfg.style)
+		return nil, MeshGeneratorReport{}, fmt.Errorf("gen mesh generator: style %q produced degenerate geometry", cfg.style)
 	}
 	shiftY := -minY
 	for _, b := range bs.AllBuilders() {
@@ -1429,7 +1429,7 @@ func BuildMeshGenerator(opts MeshGeneratorOptions) (*scenemodel.Built, MeshGener
 func WriteMeshGeneratorGLB(outPath string, opts MeshGeneratorOptions) (MeshGeneratorReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshGeneratorReport{}, fmt.Errorf("meshgenerator: output path is empty")
+		return MeshGeneratorReport{}, fmt.Errorf("gen mesh generator: output path is empty")
 	}
 	built, report, err := BuildMeshGenerator(opts)
 	if err != nil {
@@ -1437,7 +1437,7 @@ func WriteMeshGeneratorGLB(outPath string, opts MeshGeneratorOptions) (MeshGener
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGeneratorReport{}, fmt.Errorf("meshgenerator: export GLB: %w", err)
+		return MeshGeneratorReport{}, fmt.Errorf("gen mesh generator: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshGeneratorReport{}, err

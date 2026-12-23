@@ -36,7 +36,7 @@ func TestMeshLibraryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outClassical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlibrary classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh library classical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlibResult
@@ -74,7 +74,7 @@ func TestMeshLibraryCLIOperations(t *testing.T) {
 		"-shelves", "6",
 		"-o", outReading,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlibrary readingroom exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh library readingroom exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outReading) || !strings.Contains(stdout.String(), "preset=readingroom") || !strings.Contains(stdout.String(), "shelves=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

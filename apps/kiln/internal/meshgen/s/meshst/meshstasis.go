@@ -114,11 +114,11 @@ func mstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstasis takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stasis takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstasis needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stasis needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1008,7 +1008,7 @@ func mstsBuild(opts mstsOptions) (*scenemodel.Built, mstsReport, error) {
 	case "containment":
 		mstsBuildContainment(&subs, opts, rng)
 	default:
-		return nil, mstsReport{}, fmt.Errorf("meshstasis: unsupported style %q", opts.Style)
+		return nil, mstsReport{}, fmt.Errorf("gen mesh stasis: unsupported style %q", opts.Style)
 	}
 
 	// Compute raw bounds to scale cleanly to targetW/targetD/targetH and ground minY = 0.
@@ -1096,7 +1096,7 @@ func mstsBuild(opts mstsOptions) (*scenemodel.Built, mstsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("stasis_" + opts.Style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mstsReport{}, fmt.Errorf("meshstasis: build scene graph: %w", err)
+		return nil, mstsReport{}, fmt.Errorf("gen mesh stasis: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1168,7 +1168,7 @@ func mstsBuild(opts mstsOptions) (*scenemodel.Built, mstsReport, error) {
 
 func mstsWriteGLB(outPath string, opts mstsOptions) (mstsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstsReport{}, errors.New("meshstasis: output path is required")
+		return mstsReport{}, errors.New("gen mesh stasis: output path is required")
 	}
 	built, rep, err := mstsBuild(opts)
 	if err != nil {
@@ -1176,13 +1176,13 @@ func mstsWriteGLB(outPath string, opts mstsOptions) (mstsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstsReport{}, fmt.Errorf("meshstasis: export glb: %w", err)
+		return mstsReport{}, fmt.Errorf("gen mesh stasis: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstsReport{}, fmt.Errorf("meshstasis: mkdir: %w", err)
+		return mstsReport{}, fmt.Errorf("gen mesh stasis: mkdir: %w", err)
 	}
 	if err := mstsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstsReport{}, fmt.Errorf("meshstasis: write %s: %w", outPath, err)
+		return mstsReport{}, fmt.Errorf("gen mesh stasis: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -1216,15 +1216,15 @@ func mstsBuildMaterials(opts mstsOptions) ([mstsSlotCount]scenemodel.Material, e
 
 	hullLin, err := mstsParseHexLinear(hullHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("meshstasis: invalid -hull-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -hull-color: %w", err)
 	}
 	glassLin, err := mstsParseHexLinear(glassHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("meshstasis: invalid -glass-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -glass-color: %w", err)
 	}
 	glowLin, err := mstsParseHexLinear(glowHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("meshstasis: invalid -glow-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -glow-color: %w", err)
 	}
 	amberLin, _ := mstsParseHexLinear(amberHex)
 	darkLin, _ := mstsParseHexLinear("#333a44")

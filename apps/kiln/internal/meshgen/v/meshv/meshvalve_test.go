@@ -28,7 +28,7 @@ func TestMeshValveAllPresetsAndValidity(t *testing.T) {
 				"-flanges=true",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s: exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -125,7 +125,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 			"-flanges=true",
 			"-color", "blue",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -167,7 +167,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 			"gen", "mesh", "valve",
 			"-preset", "gate",
 			"-color", color,
-			"-out", outColor,
+			"-o", outColor,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s: exit %d, stderr=%s", color, code, stderr.String())
 		}
@@ -183,13 +183,13 @@ func TestMeshValveCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "valve"},
-		{"gen", "mesh", "valve", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "valve", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "valve", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "valve", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "valve", "-spokes", "3", "-out", outPath},
-		{"gen", "mesh", "valve", "-spokes", "7", "-out", outPath},
-		{"gen", "mesh", "valve", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "valve", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "valve", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "valve", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "valve", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "valve", "-spokes", "3", "-o", outPath},
+		{"gen", "mesh", "valve", "-spokes", "7", "-o", outPath},
+		{"gen", "mesh", "valve", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

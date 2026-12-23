@@ -126,26 +126,26 @@ func msmtNormalizeOptions(opts MeshSmithOptions) (msmtNormalizedOpts, error) {
 	switch preset {
 	case "medieval", "dwarven", "japanese", "frontier", "arcane":
 	default:
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: unsupported preset %q (want medieval, dwarven, japanese, frontier, or arcane)", opts.Preset)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: unsupported preset %q (want medieval, dwarven, japanese, frontier, or arcane)", opts.Preset)
 	}
 
 	if !msmtIsFinite(opts.Length) || opts.Length <= 0 {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: length must be finite and > 0, got %v", opts.Length)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !msmtIsFinite(opts.Width) || opts.Width <= 0 {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: width must be finite and > 0, got %v", opts.Width)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !msmtIsFinite(opts.Height) || opts.Height <= 0 {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: height must be finite and > 0, got %v", opts.Height)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !msmtIsFinite(opts.RoofPitch) || opts.RoofPitch < msmtMinRoofPitch || opts.RoofPitch > msmtMaxRoofPitch {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: roof-pitch must be in [%g, %g], got %v", msmtMinRoofPitch, msmtMaxRoofPitch, opts.RoofPitch)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: roof-pitch must be in [%g, %g], got %v", msmtMinRoofPitch, msmtMaxRoofPitch, opts.RoofPitch)
 	}
 	if !msmtIsFinite(opts.ChimneyHeight) || opts.ChimneyHeight <= 0 {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: chimney-height must be finite and > 0, got %v", opts.ChimneyHeight)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: chimney-height must be finite and > 0, got %v", opts.ChimneyHeight)
 	}
 	if opts.Segments < msmtMinSegments || opts.Segments > msmtMaxSegments {
-		return msmtNormalizedOpts{}, fmt.Errorf("meshsmith: segments must be in [%d, %d], got %d", msmtMinSegments, msmtMaxSegments, opts.Segments)
+		return msmtNormalizedOpts{}, fmt.Errorf("gen mesh smith: segments must be in [%d, %d], got %d", msmtMinSegments, msmtMaxSegments, opts.Segments)
 	}
 
 	defStone, defWood, defRoof, defIron, defGlow := msmtDefaultPresetColors(preset)
@@ -157,7 +157,7 @@ func msmtNormalizeOptions(opts MeshSmithOptions) (msmtNormalizedOpts, error) {
 		}
 		c, err := msmtParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsmith: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh smith: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -365,14 +365,14 @@ func BuildMeshSmith(opts MeshSmithOptions) (*scenemodel.Built, MeshSmithReport, 
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshSmithReport{}, fmt.Errorf("meshsmith: preset %q produced no geometry", cfg.preset)
+		return nil, MeshSmithReport{}, fmt.Errorf("gen mesh smith: preset %q produced no geometry", cfg.preset)
 	}
 
 	nodeName := "smith_" + cfg.preset
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSmithReport{}, fmt.Errorf("meshsmith: build scene graph: %w", err)
+		return nil, MeshSmithReport{}, fmt.Errorf("gen mesh smith: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -410,7 +410,7 @@ func BuildMeshSmith(opts MeshSmithOptions) (*scenemodel.Built, MeshSmithReport, 
 // WriteMeshSmithGLB generates a procedural blacksmith smithy building and writes it atomically to outPath.
 func WriteMeshSmithGLB(outPath string, opts MeshSmithOptions) (MeshSmithReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSmithReport{}, errors.New("meshsmith: output path is required")
+		return MeshSmithReport{}, errors.New("gen mesh smith: output path is required")
 	}
 
 	built, rep, err := BuildMeshSmith(opts)
@@ -420,14 +420,14 @@ func WriteMeshSmithGLB(outPath string, opts MeshSmithOptions) (MeshSmithReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSmithReport{}, fmt.Errorf("meshsmith: export glb: %w", err)
+		return MeshSmithReport{}, fmt.Errorf("gen mesh smith: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSmithReport{}, fmt.Errorf("meshsmith: mkdir: %w", err)
+		return MeshSmithReport{}, fmt.Errorf("gen mesh smith: mkdir: %w", err)
 	}
 	if err := msmtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSmithReport{}, fmt.Errorf("meshsmith: write %s: %w", outPath, err)
+		return MeshSmithReport{}, fmt.Errorf("gen mesh smith: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

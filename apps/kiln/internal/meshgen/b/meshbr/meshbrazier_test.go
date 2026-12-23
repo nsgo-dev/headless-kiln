@@ -208,9 +208,9 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 		"-finish", "iron",
 		"-seed", "11",
 		"-json",
-		"-out", outGothic,
+		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbrazier gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh brazier gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrzResult
@@ -242,9 +242,9 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "brazier",
 		"-preset", "temple",
-		"-out", outTemple,
+		"-o", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbrazier temple exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh brazier temple exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTemple) ||
 		!strings.Contains(stdout.String(), "preset=temple") ||
@@ -259,13 +259,13 @@ func TestMeshBrazierCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "brazier"},
-		{"gen", "mesh", "brazier", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "brazier", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "brazier", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "brazier", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "brazier", "-scale", "999", "-out", outPath},
-		{"gen", "mesh", "brazier", "-flame-color", "plasma", "-out", outPath},
-		{"gen", "mesh", "brazier", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "brazier", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "brazier", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "brazier", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "brazier", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "brazier", "-scale", "999", "-o", outPath},
+		{"gen", "mesh", "brazier", "-flame-color", "plasma", "-o", outPath},
+		{"gen", "mesh", "brazier", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {

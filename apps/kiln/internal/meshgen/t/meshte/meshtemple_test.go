@@ -37,7 +37,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGreek,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtemple greek exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh temple greek exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtmpResult
@@ -75,7 +75,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 		"-steps", "4",
 		"-o", outAsian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtemple asian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh temple asian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAsian) || !strings.Contains(stdout.String(), "preset=asian") || !strings.Contains(stdout.String(), "steps=4") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -144,11 +144,11 @@ func ParseMeshTableColor(s string) (math3d.Vec4, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("meshtable: color %q must be #RRGGBB", s)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh table: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshtable: invalid hex color %q", s)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh table: invalid hex color %q", s)
 	}
 	return math3d.Vec4{
 		X: mtblSRGBToLinear(uint8(v >> 16)),
@@ -228,20 +228,20 @@ func mtblNormalizeOptions(opts *MeshTableOptions) (mtblMatPalette, error) {
 	switch opts.Style {
 	case MeshTableStyleTavern, MeshTableStyleRound, MeshTableStyleWorkbench, MeshTableStyleBanquet, MeshTableStyleSciFi:
 	default:
-		return mtblMatPalette{}, fmt.Errorf("meshtable: unsupported style %q (want one of: %s)", opts.Style, strings.Join(ValidMeshTableStyles(), ", "))
+		return mtblMatPalette{}, fmt.Errorf("gen mesh table: unsupported style %q (want one of: %s)", opts.Style, strings.Join(ValidMeshTableStyles(), ", "))
 	}
 
 	if !mtblIsFinite(opts.Length) || opts.Length < mtblMinDim || opts.Length > mtblMaxDim {
-		return mtblMatPalette{}, fmt.Errorf("meshtable: length must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Length)
+		return mtblMatPalette{}, fmt.Errorf("gen mesh table: length must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Length)
 	}
 	if !mtblIsFinite(opts.Width) || opts.Width < mtblMinDim || opts.Width > mtblMaxDim {
-		return mtblMatPalette{}, fmt.Errorf("meshtable: width must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Width)
+		return mtblMatPalette{}, fmt.Errorf("gen mesh table: width must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Width)
 	}
 	if !mtblIsFinite(opts.Height) || opts.Height < mtblMinDim || opts.Height > mtblMaxDim {
-		return mtblMatPalette{}, fmt.Errorf("meshtable: height must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Height)
+		return mtblMatPalette{}, fmt.Errorf("gen mesh table: height must be in [%.2f, %.2f], got %v", mtblMinDim, mtblMaxDim, opts.Height)
 	}
 	if opts.Planks < MinMeshTablePlanks || opts.Planks > MaxMeshTablePlanks {
-		return mtblMatPalette{}, fmt.Errorf("meshtable: planks must be in [%d, %d], got %d", MinMeshTablePlanks, MaxMeshTablePlanks, opts.Planks)
+		return mtblMatPalette{}, fmt.Errorf("gen mesh table: planks must be in [%d, %d], got %d", MinMeshTablePlanks, MaxMeshTablePlanks, opts.Planks)
 	}
 
 	var topHex, legHex, accentHex string
@@ -1541,7 +1541,7 @@ func BuildMeshTableBuilt(opts MeshTableOptions) (*scenemodel.Built, MeshTableRep
 	root := scene3d.NewNode("main")
 	tableNode := scene3d.NewNode("table")
 	if err := root.AddChild(tableNode); err != nil {
-		return nil, MeshTableReport{}, fmt.Errorf("meshtable: build scene graph: %w", err)
+		return nil, MeshTableReport{}, fmt.Errorf("gen mesh table: build scene graph: %w", err)
 	}
 
 	var (
@@ -1606,7 +1606,7 @@ func BuildMeshTableBuilt(opts MeshTableOptions) (*scenemodel.Built, MeshTableRep
 // BuildMeshTableGLB generates a procedural table and writes the resulting GLB atomically to outPath.
 func BuildMeshTableGLB(outPath string, opts MeshTableOptions) (MeshTableReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTableReport{}, errors.New("meshtable: output path is required")
+		return MeshTableReport{}, errors.New("gen mesh table: output path is required")
 	}
 
 	built, rep, err := BuildMeshTableBuilt(opts)
@@ -1616,30 +1616,30 @@ func BuildMeshTableGLB(outPath string, opts MeshTableOptions) (MeshTableReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTableReport{}, fmt.Errorf("meshtable: export glb: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return MeshTableReport{}, fmt.Errorf("meshtable: mkdir: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: mkdir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".meshtable-*.glb.tmp")
 	if err != nil {
-		return MeshTableReport{}, fmt.Errorf("meshtable: create temp file: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: create temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return MeshTableReport{}, fmt.Errorf("meshtable: write temp file: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: write temp file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return MeshTableReport{}, fmt.Errorf("meshtable: close temp file: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: close temp file: %w", err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return MeshTableReport{}, fmt.Errorf("meshtable: rename output: %w", err)
+		return MeshTableReport{}, fmt.Errorf("gen mesh table: rename output: %w", err)
 	}
 
 	rep.Output = outPath

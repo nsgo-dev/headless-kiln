@@ -90,7 +90,7 @@ func mcbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcbltDefaultStyle, "cable tray `style`: ladder, basket, or scifi")
 	fs.Float64Var(&length, "length", mcbltDefaultLength, "overall cable tray run `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", mcbltDefaultWidth, "overall cable tray `width` along X in meters (> 0)")
@@ -104,11 +104,11 @@ func mcbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcabletray takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cabletray takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcabletray needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cabletray needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1492,7 +1492,7 @@ func mcbltFinalizeScene(m *mcbltMeshes, opts mcbltOptions) (*scenemodel.Built, m
 	nodeName := "cabletray_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcbltReport{}, fmt.Errorf("meshcabletray: build scene graph: %w", err)
+		return nil, mcbltReport{}, fmt.Errorf("gen mesh cabletray: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1569,13 +1569,13 @@ func mcbltWriteGLB(outPath string, opts mcbltOptions) (mcbltReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcbltReport{}, fmt.Errorf("meshcabletray: export glb: %w", err)
+		return mcbltReport{}, fmt.Errorf("gen mesh cabletray: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcbltReport{}, fmt.Errorf("meshcabletray: mkdir: %w", err)
+		return mcbltReport{}, fmt.Errorf("gen mesh cabletray: mkdir: %w", err)
 	}
 	if err := mcbltWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcbltReport{}, fmt.Errorf("meshcabletray: write %s: %w", outPath, err)
+		return mcbltReport{}, fmt.Errorf("gen mesh cabletray: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

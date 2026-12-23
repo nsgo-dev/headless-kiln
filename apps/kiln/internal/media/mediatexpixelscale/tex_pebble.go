@@ -79,7 +79,7 @@ func ParseTexPebblePreset(raw string) (TexPebblePreset, error) {
 	case TexPebblePresetRiver, TexPebblePresetZen, TexPebblePresetMosaic, TexPebblePresetBeach, TexPebblePresetStream:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texpebble preset %q (want %s)", raw, strings.Join(ListTexPebblePresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex pebble preset %q (want %s)", raw, strings.Join(ListTexPebblePresets(), ", "))
 	}
 }
 
@@ -101,7 +101,7 @@ func ParseTexPebbleMode(raw string) (TexPebbleMode, error) {
 	case TexPebbleModeAlbedo, TexPebbleModeNormal, TexPebbleModeRoughness, TexPebbleModeHeight, TexPebbleModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texpebble mode %q (want %s)", raw, strings.Join(ListTexPebbleModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex pebble mode %q (want %s)", raw, strings.Join(ListTexPebbleModes(), ", "))
 	}
 }
 

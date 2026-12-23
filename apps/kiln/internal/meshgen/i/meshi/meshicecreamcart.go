@@ -107,11 +107,11 @@ func miccDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshicecreamcart takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh icecreamcart takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshicecreamcart needs -o <output.glb>")
+			return clikit.Usagef("gen mesh icecreamcart needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -394,7 +394,7 @@ func miccBuildScene(opts miccOptions) (*scenemodel.Built, miccReport, error) {
 	case "tricycle":
 		miccBuildTricycle(opts, rng, mp)
 	default:
-		return nil, miccReport{}, fmt.Errorf("meshicecreamcart: unsupported style %q", opts.Style)
+		return nil, miccReport{}, fmt.Errorf("gen mesh icecreamcart: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -588,7 +588,7 @@ func miccBuildScene(opts miccOptions) (*scenemodel.Built, miccReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ice_cream_cart")
 	if err := root.AddChild(node); err != nil {
-		return nil, miccReport{}, fmt.Errorf("meshicecreamcart: build scene graph: %w", err)
+		return nil, miccReport{}, fmt.Errorf("gen mesh icecreamcart: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -659,7 +659,7 @@ func miccBuildScene(opts miccOptions) (*scenemodel.Built, miccReport, error) {
 
 func miccWriteGLB(outPath string, opts miccOptions) (miccReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return miccReport{}, errors.New("meshicecreamcart: output path is required")
+		return miccReport{}, errors.New("gen mesh icecreamcart: output path is required")
 	}
 
 	built, rep, err := miccBuildScene(opts)
@@ -669,14 +669,14 @@ func miccWriteGLB(outPath string, opts miccOptions) (miccReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return miccReport{}, fmt.Errorf("meshicecreamcart: export glb: %w", err)
+		return miccReport{}, fmt.Errorf("gen mesh icecreamcart: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return miccReport{}, fmt.Errorf("meshicecreamcart: mkdir: %w", err)
+		return miccReport{}, fmt.Errorf("gen mesh icecreamcart: mkdir: %w", err)
 	}
 	if err := miccWriteFileAtomic(outPath, glbBytes); err != nil {
-		return miccReport{}, fmt.Errorf("meshicecreamcart: write %s: %w", outPath, err)
+		return miccReport{}, fmt.Errorf("gen mesh icecreamcart: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

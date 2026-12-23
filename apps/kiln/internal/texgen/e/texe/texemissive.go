@@ -40,7 +40,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input albedo image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output opaque RGBA PNG emissive map `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output opaque RGBA PNG emissive map `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexfoam.TexEmissiveModeLuma, "extraction `mode` (luma, chroma or color)")
 	fs.Float64Var(&threshold, "threshold", 0.75, "Rec.709 luminance `threshold` in [0, 1] for luma and chroma modes")
 	fs.Float64Var(&softness, "softness", 0.1, "smooth knee feather `width` in [0, 1]")
@@ -62,7 +62,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texemissive requires -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texemissive requires -out for the output file")
+			return clikit.Usagef("texemissive requires -o for the output file")
 		}
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))

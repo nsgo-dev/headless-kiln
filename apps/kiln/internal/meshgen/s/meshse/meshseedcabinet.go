@@ -96,11 +96,11 @@ func msdcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshseedcabinet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh seedcabinet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshseedcabinet needs -o <output.glb>")
+			return clikit.Usagef("gen mesh seedcabinet needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1284,7 +1284,7 @@ func msdcbBuildScene(opts msdcbOptions) (*scenemodel.Built, msdcbResult, error) 
 	case "generalstore":
 		msdcbBuildGeneralStore(mp, opts, rng)
 	default:
-		return nil, msdcbResult{}, fmt.Errorf("meshseedcabinet: unsupported style %q", opts.Style)
+		return nil, msdcbResult{}, fmt.Errorf("gen mesh seedcabinet: unsupported style %q", opts.Style)
 	}
 
 	mats := msdcbMaterialsForStyle(opts.Style)
@@ -1327,7 +1327,7 @@ func msdcbBuildScene(opts msdcbOptions) (*scenemodel.Built, msdcbResult, error) 
 	objName := "seedcabinet_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msdcbResult{}, fmt.Errorf("meshseedcabinet: build scene graph: %w", err)
+		return nil, msdcbResult{}, fmt.Errorf("gen mesh seedcabinet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1425,7 +1425,7 @@ func msdcbWriteFileAtomic(path string, data []byte) error {
 
 func msdcbWriteGLB(outPath string, opts msdcbOptions) (msdcbResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msdcbResult{}, errors.New("meshseedcabinet: output path is required")
+		return msdcbResult{}, errors.New("gen mesh seedcabinet: output path is required")
 	}
 	built, rep, err := msdcbBuildScene(opts)
 	if err != nil {
@@ -1433,13 +1433,13 @@ func msdcbWriteGLB(outPath string, opts msdcbOptions) (msdcbResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msdcbResult{}, fmt.Errorf("meshseedcabinet: export glb: %w", err)
+		return msdcbResult{}, fmt.Errorf("gen mesh seedcabinet: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msdcbResult{}, fmt.Errorf("meshseedcabinet: mkdir: %w", err)
+		return msdcbResult{}, fmt.Errorf("gen mesh seedcabinet: mkdir: %w", err)
 	}
 	if err := msdcbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msdcbResult{}, fmt.Errorf("meshseedcabinet: write %s: %w", outPath, err)
+		return msdcbResult{}, fmt.Errorf("gen mesh seedcabinet: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

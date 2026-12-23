@@ -36,7 +36,7 @@ func TestMeshLaserTurretStylesAndValidity(t *testing.T) {
 				"-material", "military",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -148,7 +148,7 @@ func TestMeshLaserTurretDeterminismAndVariations(t *testing.T) {
 			"-elev", "30",
 			"-material", "orbital",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("orbital run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -250,15 +250,15 @@ func TestMeshLaserTurretUsageErrorsAndHelp(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "laserturret"}},
-		{"bad_style", []string{"gen", "mesh", "laserturret", "-out", out, "-style", "unknown"}},
-		{"bad_material", []string{"gen", "mesh", "laserturret", "-out", out, "-material", "wood"}},
-		{"width_low", []string{"gen", "mesh", "laserturret", "-out", out, "-width", "0.1"}},
-		{"depth_high", []string{"gen", "mesh", "laserturret", "-out", out, "-depth", "99"}},
-		{"height_zero", []string{"gen", "mesh", "laserturret", "-out", out, "-height", "0"}},
-		{"yaw_out_of_range", []string{"gen", "mesh", "laserturret", "-out", out, "-yaw", "200"}},
-		{"elev_too_low", []string{"gen", "mesh", "laserturret", "-out", out, "-elev", "-60"}},
-		{"elev_too_high", []string{"gen", "mesh", "laserturret", "-out", out, "-elev", "85"}},
-		{"extra_positional", []string{"gen", "mesh", "laserturret", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "laserturret", "-o", out, "-style", "unknown"}},
+		{"bad_material", []string{"gen", "mesh", "laserturret", "-o", out, "-material", "wood"}},
+		{"width_low", []string{"gen", "mesh", "laserturret", "-o", out, "-width", "0.1"}},
+		{"depth_high", []string{"gen", "mesh", "laserturret", "-o", out, "-depth", "99"}},
+		{"height_zero", []string{"gen", "mesh", "laserturret", "-o", out, "-height", "0"}},
+		{"yaw_out_of_range", []string{"gen", "mesh", "laserturret", "-o", out, "-yaw", "200"}},
+		{"elev_too_low", []string{"gen", "mesh", "laserturret", "-o", out, "-elev", "-60"}},
+		{"elev_too_high", []string{"gen", "mesh", "laserturret", "-o", out, "-elev", "85"}},
+		{"extra_positional", []string{"gen", "mesh", "laserturret", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

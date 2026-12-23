@@ -97,11 +97,11 @@ func mglpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgoalpost takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh goalpost takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgoalpost needs -o <output.glb>")
+			return clikit.Usagef("gen mesh goalpost needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -175,7 +175,7 @@ func mglpsNormalizeOptions(opts mglpsOptions) (mglpsConfig, error) {
 	switch style {
 	case mglpsStyleSoccer, mglpsStyleFootball, mglpsStyleHockey:
 	default:
-		return mglpsConfig{}, fmt.Errorf("meshgoalpost: unsupported style %q", opts.Style)
+		return mglpsConfig{}, fmt.Errorf("gen mesh goalpost: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mglpsStyleDefaults(style)
@@ -184,21 +184,21 @@ func mglpsNormalizeOptions(opts mglpsOptions) (mglpsConfig, error) {
 		w = defW
 	}
 	if !mglpsIsFinite(w) || w < mglpsMinWidth || w > mglpsMaxWidth {
-		return mglpsConfig{}, fmt.Errorf("meshgoalpost: width must be in [%.1f, %.1f], got %v", mglpsMinWidth, mglpsMaxWidth, opts.Width)
+		return mglpsConfig{}, fmt.Errorf("gen mesh goalpost: width must be in [%.1f, %.1f], got %v", mglpsMinWidth, mglpsMaxWidth, opts.Width)
 	}
 	d := opts.Depth
 	if d == 0 {
 		d = defD
 	}
 	if !mglpsIsFinite(d) || d < mglpsMinDepth || d > mglpsMaxDepth {
-		return mglpsConfig{}, fmt.Errorf("meshgoalpost: depth must be in [%.1f, %.1f], got %v", mglpsMinDepth, mglpsMaxDepth, opts.Depth)
+		return mglpsConfig{}, fmt.Errorf("gen mesh goalpost: depth must be in [%.1f, %.1f], got %v", mglpsMinDepth, mglpsMaxDepth, opts.Depth)
 	}
 	h := opts.Height
 	if h == 0 {
 		h = defH
 	}
 	if !mglpsIsFinite(h) || h < mglpsMinHeight || h > mglpsMaxHeight {
-		return mglpsConfig{}, fmt.Errorf("meshgoalpost: height must be in [%.1f, %.1f], got %v", mglpsMinHeight, mglpsMaxHeight, opts.Height)
+		return mglpsConfig{}, fmt.Errorf("gen mesh goalpost: height must be in [%.1f, %.1f], got %v", mglpsMinHeight, mglpsMaxHeight, opts.Height)
 	}
 
 	return mglpsConfig{
@@ -1522,7 +1522,7 @@ func mglpsBuildGoalpost(opts mglpsOptions) (*scenemodel.Built, mglpsReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("goalpost")
 	if err := root.AddChild(node); err != nil {
-		return nil, mglpsReport{}, fmt.Errorf("meshgoalpost: build scene graph: %w", err)
+		return nil, mglpsReport{}, fmt.Errorf("gen mesh goalpost: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1590,7 +1590,7 @@ func mglpsBuildGoalpost(opts mglpsOptions) (*scenemodel.Built, mglpsReport, erro
 
 func mglpsWriteGLB(outPath string, opts mglpsOptions) (mglpsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mglpsReport{}, errors.New("meshgoalpost: output path is required")
+		return mglpsReport{}, errors.New("gen mesh goalpost: output path is required")
 	}
 	built, rep, err := mglpsBuildGoalpost(opts)
 	if err != nil {
@@ -1598,13 +1598,13 @@ func mglpsWriteGLB(outPath string, opts mglpsOptions) (mglpsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mglpsReport{}, fmt.Errorf("meshgoalpost: export glb: %w", err)
+		return mglpsReport{}, fmt.Errorf("gen mesh goalpost: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mglpsReport{}, fmt.Errorf("meshgoalpost: mkdir: %w", err)
+		return mglpsReport{}, fmt.Errorf("gen mesh goalpost: mkdir: %w", err)
 	}
 	if err := mglpsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mglpsReport{}, fmt.Errorf("meshgoalpost: write %s: %w", outPath, err)
+		return mglpsReport{}, fmt.Errorf("gen mesh goalpost: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

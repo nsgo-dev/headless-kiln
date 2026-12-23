@@ -23,7 +23,7 @@ func TestTexCrackedAsphaltCLIAndStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "crackedasphalt",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -111,7 +111,7 @@ func TestTexCrackedAsphaltCLIAndStyles(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "crackedasphalt",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "tarseal",
 		"-size", "32",
 		"-repeat", "2",
@@ -162,9 +162,9 @@ func TestTexCrackedAsphaltSeamlessAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b")
 	outC := filepath.Join(dir, "c")
 
-	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outA, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outB, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outC, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "100"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-o", outA, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-o", outB, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-o", outC, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "100"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		aBytes, err := os.ReadFile(outA + suffix)
@@ -231,15 +231,15 @@ func TestTexCrackedAsphaltCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "crackedasphalt"},
-		{"gen", "tex", "crackedasphalt", "extra-arg", "-out", outPrefix},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-style", "unknown"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-size", "8"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-size", "8192"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-repeat", "0"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-repeat", "128"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-tint", "magenta-invalid"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-wear", "-0.1"},
-		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "crackedasphalt", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-size", "8"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-size", "8192"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-repeat", "0"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-repeat", "128"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-tint", "magenta-invalid"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "crackedasphalt", "-o", outPrefix, "-wear", "1.5"},
 	}
 
 	for _, args := range cases {

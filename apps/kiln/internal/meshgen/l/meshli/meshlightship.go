@@ -102,11 +102,11 @@ func mlshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlightship takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lightship takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlightship needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lightship needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -145,13 +145,13 @@ func mlshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshlightship: export glb: %w", err)
+			return fmt.Errorf("gen mesh lightship: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshlightship: mkdir: %w", err)
+			return fmt.Errorf("gen mesh lightship: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshlightship: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh lightship: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1474,7 +1474,7 @@ func mlshMaterialsForStyle(style string, lit bool) (hullPrimary, hullLower, supe
 func mlshBuildScene(opts mlshOptions) (*scenemodel.Built, mlshReport, error) {
 	spec, ok := mlshStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, mlshReport{}, fmt.Errorf("meshlightship: unknown style %q", opts.Style)
+		return nil, mlshReport{}, fmt.Errorf("gen mesh lightship: unknown style %q", opts.Style)
 	}
 
 	rng := mlshNewRNG(opts.Seed)
@@ -1520,7 +1520,7 @@ func mlshBuildScene(opts mlshOptions) (*scenemodel.Built, mlshReport, error) {
 	rawH := maxY - minY
 	rawD := maxZ - minZ
 	if rawW <= 0 || rawH <= 0 || rawD <= 0 {
-		return nil, mlshReport{}, fmt.Errorf("meshlightship: generated empty geometry")
+		return nil, mlshReport{}, fmt.Errorf("gen mesh lightship: generated empty geometry")
 	}
 
 	// Compute target dimensions and axis scales.
@@ -1635,7 +1635,7 @@ func mlshBuildScene(opts mlshOptions) (*scenemodel.Built, mlshReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lightship")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlshReport{}, fmt.Errorf("meshlightship: build scene graph: %w", err)
+		return nil, mlshReport{}, fmt.Errorf("gen mesh lightship: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

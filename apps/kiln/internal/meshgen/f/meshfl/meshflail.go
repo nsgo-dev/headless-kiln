@@ -90,7 +90,7 @@ func mflxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mflxDefaultPreset, "flail `preset`: knight, triple, twohand, gothic, meteor, or display")
 	fs.Float64Var(&scale, "scale", mflxDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.IntVar(&heads, "heads", mflxDefaultHeads, "number of chained `heads` (1..3; defaults per preset when unset)")
@@ -102,11 +102,11 @@ func mflxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshflail takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh flail takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshflail needs -out <output.glb>")
+			return clikit.Usagef("gen mesh flail needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1341,7 +1341,7 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 	case "display":
 		mflxBuildDisplay(slots, opts, rng)
 	default:
-		return nil, mflxReport{}, fmt.Errorf("meshflail: unsupported preset %q", opts.Preset)
+		return nil, mflxReport{}, fmt.Errorf("gen mesh flail: unsupported preset %q", opts.Preset)
 	}
 
 	// Scale and ground cleanly on y = 0.
@@ -1419,7 +1419,7 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("flail")
 	if err := root.AddChild(node); err != nil {
-		return nil, mflxReport{}, fmt.Errorf("meshflail: build scene graph: %w", err)
+		return nil, mflxReport{}, fmt.Errorf("gen mesh flail: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1461,14 +1461,14 @@ func mflxWriteGLB(outPath string, opts mflxOptions) (mflxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflxReport{}, fmt.Errorf("meshflail: export glb: %w", err)
+		return mflxReport{}, fmt.Errorf("gen mesh flail: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflxReport{}, fmt.Errorf("meshflail: mkdir: %w", err)
+		return mflxReport{}, fmt.Errorf("gen mesh flail: mkdir: %w", err)
 	}
 	if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-		return mflxReport{}, fmt.Errorf("meshflail: write glb: %w", err)
+		return mflxReport{}, fmt.Errorf("gen mesh flail: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -25,10 +25,10 @@ func TestMeshPeriscopePresetsAndValidity(t *testing.T) {
 				"-preset", preset,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshperiscope %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh periscope %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mprscResult
@@ -118,7 +118,7 @@ func TestMeshPeriscopeFlagsAndDeterminism(t *testing.T) {
 			"-scale", "1.25",
 			"-handles=true",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -135,7 +135,7 @@ func TestMeshPeriscopeFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read outB: %v", err)
 	}
 	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("meshperiscope output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
+		t.Fatalf("gen mesh periscope output is not deterministic (%d vs %d bytes)", len(bytesA), len(bytesB))
 	}
 
 	// Handles toggle must change vertex/triangle count.
@@ -172,7 +172,7 @@ func TestMeshPeriscopeFlagsAndDeterminism(t *testing.T) {
 			"-preset", "submarine",
 			"-finish", fin,
 			"-json",
-			"-out", outFin,
+			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit=%d stderr=%s", fin, code, stderr.String())
 		}
@@ -192,13 +192,13 @@ func TestMeshPeriscopeUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "periscope"},
-		{"gen", "mesh", "periscope", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "periscope", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "periscope", "-finish", "chrome", "-out", outPath},
-		{"gen", "mesh", "periscope", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "periscope", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "periscope", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "periscope", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "periscope", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "periscope", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "periscope", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "periscope", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "periscope", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "periscope", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "periscope", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

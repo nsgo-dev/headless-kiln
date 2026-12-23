@@ -36,7 +36,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output grayscale heightmap PNG or JPEG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output grayscale heightmap PNG or JPEG `file` (required)")
 	fs.IntVar(&iterations, "iterations", defaults.Iterations, "Gauss-Seidel relaxation `iterations` per pyramid level (1..1024)")
 	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "invert normal green channel for DirectX (-Y) normal maps")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "use seamless toroidal boundary conditions")
@@ -53,7 +53,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texnormal2height requires -in <normal.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texnormal2height requires -out <height.png>")
+			return clikit.Usagef("texnormal2height requires -o <height.png>")
 		}
 		if iterations < 1 || iterations > 1024 {
 			return clikit.Usagef("-iterations must be between 1 and 1024, got %d", iterations)

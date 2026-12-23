@@ -34,7 +34,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSLR,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcamera slr exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh camera slr exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcamResult
@@ -68,7 +68,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 		"-preset", "bellows",
 		"-o", outBellows,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcamera bellows exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh camera bellows exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBellows) ||
 		!strings.Contains(stdout.String(), "preset=bellows") ||
@@ -86,7 +86,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 		"-tripod=false",
 		"-o", outCinema,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcamera cinema exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh camera cinema exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "tripod=false") {
 		t.Fatalf("expected tripod=false in stdout: %q", stdout.String())

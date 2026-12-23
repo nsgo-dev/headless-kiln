@@ -142,32 +142,32 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	switch preset {
 	case "mbt", "ww2", "heavy", "hover", "ifv":
 	default:
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: unsupported preset %q (want mbt, ww2, heavy, hover, or ifv)", opts.Preset)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: unsupported preset %q (want mbt, ww2, heavy, hover, or ifv)", opts.Preset)
 	}
 
 	if !mtnkIsFinite(opts.Length) || opts.Length <= 0 {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: length must be finite and > 0, got %v", opts.Length)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mtnkIsFinite(opts.Width) || opts.Width <= 0 {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: width must be finite and > 0, got %v", opts.Width)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mtnkIsFinite(opts.Height) || opts.Height <= 0 {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: height must be finite and > 0, got %v", opts.Height)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mtnkIsFinite(opts.BarrelLength) || opts.BarrelLength <= 0 {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: barrel-length must be finite and > 0, got %v", opts.BarrelLength)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: barrel-length must be finite and > 0, got %v", opts.BarrelLength)
 	}
 	if !mtnkIsFinite(opts.TurretYaw) {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: turret-yaw must be finite, got %v", opts.TurretYaw)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: turret-yaw must be finite, got %v", opts.TurretYaw)
 	}
 	if !mtnkIsFinite(opts.BarrelPitch) || opts.BarrelPitch < mtnkMinBarrelPitch || opts.BarrelPitch > mtnkMaxBarrelPitch {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: barrel-pitch must be in [%v, %v], got %v", mtnkMinBarrelPitch, mtnkMaxBarrelPitch, opts.BarrelPitch)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: barrel-pitch must be in [%v, %v], got %v", mtnkMinBarrelPitch, mtnkMaxBarrelPitch, opts.BarrelPitch)
 	}
 	if opts.WheelCount < mtnkMinWheelCount || opts.WheelCount > mtnkMaxWheelCount {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: wheel-count must be in [%d, %d], got %d", mtnkMinWheelCount, mtnkMaxWheelCount, opts.WheelCount)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: wheel-count must be in [%d, %d], got %d", mtnkMinWheelCount, mtnkMaxWheelCount, opts.WheelCount)
 	}
 	if opts.Segments < mtnkMinSegments || opts.Segments > mtnkMaxSegments {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: segments must be in [%d, %d], got %d", mtnkMinSegments, mtnkMaxSegments, opts.Segments)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: segments must be in [%d, %d], got %d", mtnkMinSegments, mtnkMaxSegments, opts.Segments)
 	}
 
 	rawArmor := strings.TrimSpace(opts.ArmorColor)
@@ -176,7 +176,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	armorColor, err := mtnkParseHexRGBLinear(rawArmor)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: armor-color: %w", err)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: armor-color: %w", err)
 	}
 
 	rawTrack := strings.TrimSpace(opts.TrackColor)
@@ -185,7 +185,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	trackColor, err := mtnkParseHexRGBLinear(rawTrack)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: track-color: %w", err)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: track-color: %w", err)
 	}
 
 	rawGun := strings.TrimSpace(opts.GunColor)
@@ -194,7 +194,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	gunColor, err := mtnkParseHexRGBLinear(rawGun)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: gun-color: %w", err)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: gun-color: %w", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -203,7 +203,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	accentColor, err := mtnkParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("meshtank: accent-color: %w", err)
+		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: accent-color: %w", err)
 	}
 
 	return mtnkNormalizedOpts{
@@ -350,7 +350,7 @@ func BuildMeshTank(opts MeshTankOptions) (*scenemodel.Built, MeshTankReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tank")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTankReport{}, fmt.Errorf("meshtank: build scene graph: %w", err)
+		return nil, MeshTankReport{}, fmt.Errorf("gen mesh tank: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -421,7 +421,7 @@ func BuildMeshTank(opts MeshTankOptions) (*scenemodel.Built, MeshTankReport, err
 // WriteMeshTankGLB generates a procedural armored vehicle and writes it atomically to outPath.
 func WriteMeshTankGLB(outPath string, opts MeshTankOptions) (MeshTankReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTankReport{}, errors.New("meshtank: output path is required")
+		return MeshTankReport{}, errors.New("gen mesh tank: output path is required")
 	}
 
 	built, rep, err := BuildMeshTank(opts)
@@ -431,14 +431,14 @@ func WriteMeshTankGLB(outPath string, opts MeshTankOptions) (MeshTankReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTankReport{}, fmt.Errorf("meshtank: export glb: %w", err)
+		return MeshTankReport{}, fmt.Errorf("gen mesh tank: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTankReport{}, fmt.Errorf("meshtank: mkdir: %w", err)
+		return MeshTankReport{}, fmt.Errorf("gen mesh tank: mkdir: %w", err)
 	}
 	if err := mtnkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTankReport{}, fmt.Errorf("meshtank: write %s: %w", outPath, err)
+		return MeshTankReport{}, fmt.Errorf("gen mesh tank: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

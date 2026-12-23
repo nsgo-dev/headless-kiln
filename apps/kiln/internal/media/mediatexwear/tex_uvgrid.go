@@ -56,7 +56,7 @@ func ParseTexUVGridStyle(raw string) (string, error) {
 	case tuvgStyleColor, tuvgStyleMono, tuvgStyleTexel:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texuvgrid style %q (want %s)", raw, strings.Join(ListTexUVGridStyles(), ", "))
+		return "", fmt.Errorf("unknown gen tex uvgrid style %q (want %s)", raw, strings.Join(ListTexUVGridStyles(), ", "))
 	}
 }
 
@@ -105,13 +105,13 @@ type tuvgRGB struct {
 // TexUVGrid generates an opaque square UV unwrapping and texel-density calibration texture.
 func TexUVGrid(opts TexUVGridOptions) (*image.NRGBA, TexUVGridReport, error) {
 	if opts.Size < MinTexUVGridSize || opts.Size > MaxTexUVGridSize {
-		return nil, TexUVGridReport{}, fmt.Errorf("texuvgrid: size must be between %d and %d, got %d", MinTexUVGridSize, MaxTexUVGridSize, opts.Size)
+		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: size must be between %d and %d, got %d", MinTexUVGridSize, MaxTexUVGridSize, opts.Size)
 	}
 	if opts.Tiles < MinTexUVGridTiles || opts.Tiles > MaxTexUVGridTiles {
-		return nil, TexUVGridReport{}, fmt.Errorf("texuvgrid: tiles must be between %d and %d, got %d", MinTexUVGridTiles, MaxTexUVGridTiles, opts.Tiles)
+		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: tiles must be between %d and %d, got %d", MinTexUVGridTiles, MaxTexUVGridTiles, opts.Tiles)
 	}
 	if opts.SubDiv < MinTexUVGridSubDiv || opts.SubDiv > MaxTexUVGridSubDiv {
-		return nil, TexUVGridReport{}, fmt.Errorf("texuvgrid: subdiv must be between %d and %d, got %d", MinTexUVGridSubDiv, MaxTexUVGridSubDiv, opts.SubDiv)
+		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: subdiv must be between %d and %d, got %d", MinTexUVGridSubDiv, MaxTexUVGridSubDiv, opts.SubDiv)
 	}
 
 	styleStr := strings.TrimSpace(opts.Style)
@@ -120,7 +120,7 @@ func TexUVGrid(opts TexUVGridOptions) (*image.NRGBA, TexUVGridReport, error) {
 	}
 	style, err := ParseTexUVGridStyle(styleStr)
 	if err != nil {
-		return nil, TexUVGridReport{}, fmt.Errorf("texuvgrid: %w", err)
+		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: %w", err)
 	}
 
 	size := opts.Size
@@ -167,7 +167,7 @@ func TexUVGrid(opts TexUVGridOptions) (*image.NRGBA, TexUVGridReport, error) {
 // TexUVGridFile generates a UV calibration grid texture and writes it atomically as PNG.
 func TexUVGridFile(outPath string, opts TexUVGridOptions) (TexUVGridReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return TexUVGridReport{}, fmt.Errorf("texuvgrid: output path is required")
+		return TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: output path is required")
 	}
 	img, report, err := TexUVGrid(opts)
 	if err != nil {
@@ -176,7 +176,7 @@ func TexUVGridFile(outPath string, opts TexUVGridOptions) (TexUVGridReport, erro
 	dir := filepath.Dir(outPath)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexUVGridReport{}, fmt.Errorf("texuvgrid: create output directory %s: %w", dir, err)
+			return TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: create output directory %s: %w", dir, err)
 		}
 	}
 	if err := mediaexr.WritePNG(outPath, img); err != nil {

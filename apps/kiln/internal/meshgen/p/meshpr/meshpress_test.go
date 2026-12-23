@@ -161,9 +161,9 @@ func TestMeshPressCLIOperations(t *testing.T) {
 		"-color", "yellow",
 		"-seed", "7",
 		"-json",
-		"-out", outHydraulic,
+		"-o", outHydraulic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpress hydraulic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh press hydraulic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mhydPressResult
@@ -211,9 +211,9 @@ func TestMeshPressCLIOperations(t *testing.T) {
 			"-preset", tc.preset,
 			"-color", tc.color,
 			"-workpiece=false",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshpress %s exit %d, stderr=%s", tc.preset, code, stderr.String())
+			t.Fatalf("gen mesh press %s exit %d, stderr=%s", tc.preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset="+tc.preset) {
 			t.Fatalf("unexpected plain stdout for %s: %q", tc.preset, stdout.String())
@@ -234,13 +234,13 @@ func TestMeshPressCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "press"},
-		{"gen", "mesh", "press", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "press", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "press", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "press", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "press", "-stroke", "-0.1", "-out", outPath},
-		{"gen", "mesh", "press", "-stroke", "1.2", "-out", outPath},
-		{"gen", "mesh", "press", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "press", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "press", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "press", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "press", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "press", "-stroke", "-0.1", "-o", outPath},
+		{"gen", "mesh", "press", "-stroke", "1.2", "-o", outPath},
+		{"gen", "mesh", "press", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

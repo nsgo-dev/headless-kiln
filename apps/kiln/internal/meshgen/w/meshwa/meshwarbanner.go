@@ -98,11 +98,11 @@ func mwbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwarbanner takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh warbanner takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwarbanner needs -o <output.glb>")
+			return clikit.Usagef("gen mesh warbanner needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -250,10 +250,10 @@ func (b *mwbnBuilder) sub(slot mwbnSlot) *mwbnSubmesh {
 func mwbnBuild(opts mwbnOptions) (*scenemodel.Built, mwbnReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mwbnValidStyle(style) {
-		return nil, mwbnReport{}, fmt.Errorf("meshwarbanner: unsupported style %q", opts.Style)
+		return nil, mwbnReport{}, fmt.Errorf("gen mesh warbanner: unsupported style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mwbnReport{}, fmt.Errorf("meshwarbanner: dimensions must be > 0")
+		return nil, mwbnReport{}, fmt.Errorf("gen mesh warbanner: dimensions must be > 0")
 	}
 
 	b := mwbnNewBuilder(opts.Seed)
@@ -317,7 +317,7 @@ func mwbnBuild(opts mwbnOptions) (*scenemodel.Built, mwbnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("warbanner")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwbnReport{}, fmt.Errorf("meshwarbanner: build scene graph: %w", err)
+		return nil, mwbnReport{}, fmt.Errorf("gen mesh warbanner: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -385,7 +385,7 @@ func mwbnBuild(opts mwbnOptions) (*scenemodel.Built, mwbnReport, error) {
 
 func mwbnWriteGLB(outPath string, opts mwbnOptions) (mwbnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwbnReport{}, errors.New("meshwarbanner: output path is required")
+		return mwbnReport{}, errors.New("gen mesh warbanner: output path is required")
 	}
 	built, rep, err := mwbnBuild(opts)
 	if err != nil {
@@ -393,13 +393,13 @@ func mwbnWriteGLB(outPath string, opts mwbnOptions) (mwbnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwbnReport{}, fmt.Errorf("meshwarbanner: export glb: %w", err)
+		return mwbnReport{}, fmt.Errorf("gen mesh warbanner: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwbnReport{}, fmt.Errorf("meshwarbanner: mkdir: %w", err)
+		return mwbnReport{}, fmt.Errorf("gen mesh warbanner: mkdir: %w", err)
 	}
 	if err := mwbnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwbnReport{}, fmt.Errorf("meshwarbanner: write %s: %w", outPath, err)
+		return mwbnReport{}, fmt.Errorf("gen mesh warbanner: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

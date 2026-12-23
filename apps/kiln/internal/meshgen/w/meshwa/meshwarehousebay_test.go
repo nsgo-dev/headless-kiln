@@ -36,7 +36,7 @@ func TestMeshWarehouseBayStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -148,7 +148,7 @@ func TestMeshWarehouseBayDeterminismAndVariations(t *testing.T) {
 			"-levels", "4",
 			"-fill", "0.75",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("pallet run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -251,16 +251,16 @@ func TestMeshWarehouseBayValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "warehousebay"}},
-		{"bad_style", []string{"gen", "mesh", "warehousebay", "-out", out, "-style", "unknown"}},
-		{"bad_material", []string{"gen", "mesh", "warehousebay", "-out", out, "-material", "chrome"}},
-		{"levels_low", []string{"gen", "mesh", "warehousebay", "-out", out, "-levels", "1"}},
-		{"levels_high", []string{"gen", "mesh", "warehousebay", "-out", out, "-levels", "6"}},
-		{"fill_low", []string{"gen", "mesh", "warehousebay", "-out", out, "-fill", "-0.1"}},
-		{"fill_high", []string{"gen", "mesh", "warehousebay", "-out", out, "-fill", "1.5"}},
-		{"width_low", []string{"gen", "mesh", "warehousebay", "-out", out, "-width", "0.5"}},
-		{"depth_high", []string{"gen", "mesh", "warehousebay", "-out", out, "-depth", "99"}},
-		{"height_low", []string{"gen", "mesh", "warehousebay", "-out", out, "-height", "1.0"}},
-		{"positional_arg", []string{"gen", "mesh", "warehousebay", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "warehousebay", "-o", out, "-style", "unknown"}},
+		{"bad_material", []string{"gen", "mesh", "warehousebay", "-o", out, "-material", "chrome"}},
+		{"levels_low", []string{"gen", "mesh", "warehousebay", "-o", out, "-levels", "1"}},
+		{"levels_high", []string{"gen", "mesh", "warehousebay", "-o", out, "-levels", "6"}},
+		{"fill_low", []string{"gen", "mesh", "warehousebay", "-o", out, "-fill", "-0.1"}},
+		{"fill_high", []string{"gen", "mesh", "warehousebay", "-o", out, "-fill", "1.5"}},
+		{"width_low", []string{"gen", "mesh", "warehousebay", "-o", out, "-width", "0.5"}},
+		{"depth_high", []string{"gen", "mesh", "warehousebay", "-o", out, "-depth", "99"}},
+		{"height_low", []string{"gen", "mesh", "warehousebay", "-o", out, "-height", "1.0"}},
+		{"positional_arg", []string{"gen", "mesh", "warehousebay", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

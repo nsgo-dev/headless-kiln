@@ -202,14 +202,14 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 	switch preset {
 	case "offshore", "pumpjack", "semisub", "jackup", "fortress":
 	default:
-		return moilConfig{}, fmt.Errorf("meshoilrig: unsupported preset %q (want offshore, pumpjack, semisub, jackup, or fortress)", opts.Preset)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: unsupported preset %q (want offshore, pumpjack, semisub, jackup, or fortress)", opts.Preset)
 	}
 
 	def := moilDefaultsForPreset(preset)
 
 	length := opts.Length
 	if !moilIsFinite(length) || length < 0 {
-		return moilConfig{}, fmt.Errorf("meshoilrig: length must be finite and >= 0, got %v", opts.Length)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = def.length
@@ -217,7 +217,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 
 	width := opts.Width
 	if !moilIsFinite(width) || width < 0 {
-		return moilConfig{}, fmt.Errorf("meshoilrig: width must be finite and >= 0, got %v", opts.Width)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: width must be finite and >= 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = def.width
@@ -225,7 +225,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 
 	deckHeight := opts.DeckHeight
 	if !moilIsFinite(deckHeight) || deckHeight < 0 {
-		return moilConfig{}, fmt.Errorf("meshoilrig: deck-height must be finite and >= 0, got %v", opts.DeckHeight)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: deck-height must be finite and >= 0, got %v", opts.DeckHeight)
 	}
 	if deckHeight == 0 {
 		deckHeight = def.deckHeight
@@ -233,7 +233,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 
 	derrickHeight := opts.DerrickHeight
 	if !moilIsFinite(derrickHeight) || derrickHeight < 0 {
-		return moilConfig{}, fmt.Errorf("meshoilrig: derrick-height must be finite and >= 0, got %v", opts.DerrickHeight)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: derrick-height must be finite and >= 0, got %v", opts.DerrickHeight)
 	}
 	if derrickHeight == 0 {
 		derrickHeight = def.derrickHeight
@@ -244,7 +244,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 		legs = def.legs
 	}
 	if legs < moilMinLegs || legs > moilMaxLegs {
-		return moilConfig{}, fmt.Errorf("meshoilrig: legs must be 0 or in [%d, %d], got %d", moilMinLegs, moilMaxLegs, opts.Legs)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: legs must be 0 or in [%d, %d], got %d", moilMinLegs, moilMaxLegs, opts.Legs)
 	}
 
 	segments := opts.Segments
@@ -252,7 +252,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 		segments = moilDefaultSegments
 	}
 	if segments < moilMinSegments || segments > moilMaxSegments {
-		return moilConfig{}, fmt.Errorf("meshoilrig: segments must be in [%d, %d], got %d", moilMinSegments, moilMaxSegments, opts.Segments)
+		return moilConfig{}, fmt.Errorf("gen mesh oilrig: segments must be in [%d, %d], got %d", moilMinSegments, moilMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(name, raw, fallback string) ([3]float64, error) {
@@ -262,7 +262,7 @@ func moilNormalizeOptions(opts MeshOilrigOptions) (moilConfig, error) {
 		}
 		c, err := moilParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshoilrig: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh oilrig: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -462,7 +462,7 @@ func BuildMeshOilrig(opts MeshOilrigOptions) (*scenemodel.Built, MeshOilrigRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("oilrig")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshOilrigReport{}, fmt.Errorf("meshoilrig: build scene graph: %w", err)
+		return nil, MeshOilrigReport{}, fmt.Errorf("gen mesh oilrig: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -535,7 +535,7 @@ func BuildMeshOilrig(opts MeshOilrigOptions) (*scenemodel.Built, MeshOilrigRepor
 // WriteMeshOilrigGLB generates a procedural oil rig model and writes it atomically to outPath.
 func WriteMeshOilrigGLB(outPath string, opts MeshOilrigOptions) (MeshOilrigReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshOilrigReport{}, errors.New("meshoilrig: output path is required")
+		return MeshOilrigReport{}, errors.New("gen mesh oilrig: output path is required")
 	}
 
 	built, rep, err := BuildMeshOilrig(opts)
@@ -545,14 +545,14 @@ func WriteMeshOilrigGLB(outPath string, opts MeshOilrigOptions) (MeshOilrigRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshOilrigReport{}, fmt.Errorf("meshoilrig: export glb: %w", err)
+		return MeshOilrigReport{}, fmt.Errorf("gen mesh oilrig: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshOilrigReport{}, fmt.Errorf("meshoilrig: mkdir: %w", err)
+		return MeshOilrigReport{}, fmt.Errorf("gen mesh oilrig: mkdir: %w", err)
 	}
 	if err := moilWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshOilrigReport{}, fmt.Errorf("meshoilrig: write %s: %w", outPath, err)
+		return MeshOilrigReport{}, fmt.Errorf("gen mesh oilrig: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

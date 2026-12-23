@@ -176,7 +176,7 @@ func TestMeshBoxingRingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboxingring championship exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh boxingring championship exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbxrgResult
@@ -215,7 +215,7 @@ func TestMeshBoxingRingCLIOperations(t *testing.T) {
 		"-steps=false",
 		"-o", outVintage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshboxingring vintage exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh boxingring vintage exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVintage) ||
 		!strings.Contains(stdout.String(), "style=vintage") ||

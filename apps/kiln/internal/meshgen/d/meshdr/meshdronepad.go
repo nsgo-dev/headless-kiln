@@ -92,11 +92,11 @@ func mdrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdronepad takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dronepad takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdronepad needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dronepad needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1189,7 +1189,7 @@ func mdrpBuild(opts mdrpOptions) (*scenemodel.Built, mdrpReport, error) {
 	case "cargo":
 		mdrpBuildCargo(slots, opts, rng)
 	default:
-		return nil, mdrpReport{}, fmt.Errorf("meshdronepad: unsupported style %q", opts.Style)
+		return nil, mdrpReport{}, fmt.Errorf("gen mesh dronepad: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on y = 0.
@@ -1267,7 +1267,7 @@ func mdrpBuild(opts mdrpOptions) (*scenemodel.Built, mdrpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dronepad")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrpReport{}, fmt.Errorf("meshdronepad: build scene graph: %w", err)
+		return nil, mdrpReport{}, fmt.Errorf("gen mesh dronepad: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1310,14 +1310,14 @@ func mdrpWriteGLB(outPath string, opts mdrpOptions) (mdrpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrpReport{}, fmt.Errorf("meshdronepad: export glb: %w", err)
+		return mdrpReport{}, fmt.Errorf("gen mesh dronepad: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdrpReport{}, fmt.Errorf("meshdronepad: mkdir: %w", err)
+		return mdrpReport{}, fmt.Errorf("gen mesh dronepad: mkdir: %w", err)
 	}
 	if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-		return mdrpReport{}, fmt.Errorf("meshdronepad: write glb: %w", err)
+		return mdrpReport{}, fmt.Errorf("gen mesh dronepad: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

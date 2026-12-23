@@ -132,7 +132,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output albedo PNG `file` or base path prefix for 5-map PBR set (required)")
+	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for 5-map PBR set (required)")
 	fs.StringVar(&styleStr, "style", tptnaDefaultStyle, "patina surface `style` ("+strings.Join(tptnaStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tptnaDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tptnaMinSize, tptnaMaxSize))
 	fs.IntVar(&repeat, "repeat", tptnaDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tptnaMinRepeat, tptnaMaxRepeat))
@@ -143,11 +143,11 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpatina takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex patina takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("texpatina requires -out <path>")
+			return clikit.Usagef("gen tex patina requires -o <path>")
 		}
 
 		cfg, ok := tptnaLookupStyle(styleStr)

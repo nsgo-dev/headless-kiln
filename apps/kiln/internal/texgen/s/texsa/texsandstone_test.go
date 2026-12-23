@@ -34,7 +34,7 @@ func TestTexSandstoneCLIOperations(t *testing.T) {
 		"-out-mask", maskPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsandstone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex sandstone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsndsResult
@@ -76,7 +76,7 @@ func TestTexSandstoneCLIOperations(t *testing.T) {
 		"-erosion", "0.35",
 		"-o", heightOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsandstone text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex sandstone text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOnly) || !strings.Contains(stdout.String(), "style=blocks") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

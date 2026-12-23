@@ -23,7 +23,7 @@ func TestTexObsidianCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "obsidian",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -179,7 +179,7 @@ func TestTexObsidianDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "obsidian",
-			"-out", prefix,
+			"-o", prefix,
 			"-style", "monolith",
 			"-size", "48",
 			"-repeat", "3",
@@ -263,7 +263,7 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "obsidian",
-		"-out", pngOut,
+		"-o", pngOut,
 		"-style", "snowflake",
 		"-size", "32",
 		"-repeat", "3",
@@ -290,15 +290,15 @@ func TestTexObsidianCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out", []string{"gen", "tex", "obsidian", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "obsidian", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "obsidian", "-out", out, "-style", "basalt", "-json"}},
-		{"bad-tint", []string{"gen", "tex", "obsidian", "-out", out, "-tint", "crimson", "-json"}},
-		{"small-size", []string{"gen", "tex", "obsidian", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "obsidian", "-out", out, "-size", "8192", "-json"}},
-		{"small-repeat", []string{"gen", "tex", "obsidian", "-out", out, "-repeat", "0", "-json"}},
-		{"large-repeat", []string{"gen", "tex", "obsidian", "-out", out, "-repeat", "64", "-json"}},
-		{"negative-wear", []string{"gen", "tex", "obsidian", "-out", out, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"gen", "tex", "obsidian", "-out", out, "-wear", "1.5", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "obsidian", "-o", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "obsidian", "-o", out, "-style", "basalt", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "obsidian", "-o", out, "-tint", "crimson", "-json"}},
+		{"small-size", []string{"gen", "tex", "obsidian", "-o", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "obsidian", "-o", out, "-size", "8192", "-json"}},
+		{"small-repeat", []string{"gen", "tex", "obsidian", "-o", out, "-repeat", "0", "-json"}},
+		{"large-repeat", []string{"gen", "tex", "obsidian", "-o", out, "-repeat", "64", "-json"}},
+		{"negative-wear", []string{"gen", "tex", "obsidian", "-o", out, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "obsidian", "-o", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {

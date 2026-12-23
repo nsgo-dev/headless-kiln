@@ -124,29 +124,29 @@ func mprsNormalizeOptions(opts MeshPrisonOptions) (mprsNormalizedOpts, error) {
 	switch preset {
 	case "compound", "cellblock", "alcatraz", "sheriff", "scifi":
 	default:
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: unsupported preset %q (want compound, cellblock, alcatraz, sheriff, or scifi)", opts.Preset)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: unsupported preset %q (want compound, cellblock, alcatraz, sheriff, or scifi)", opts.Preset)
 	}
 
 	if !mprsIsFinite(opts.Length) || opts.Length <= 0 {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: length must be finite and > 0, got %v", opts.Length)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mprsIsFinite(opts.Width) || opts.Width <= 0 {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: width must be finite and > 0, got %v", opts.Width)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mprsIsFinite(opts.Height) || opts.Height <= 0 {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: height must be finite and > 0, got %v", opts.Height)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Cells < mprsMinCells || opts.Cells > mprsMaxCells {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: cells must be in [%d, %d], got %d", mprsMinCells, mprsMaxCells, opts.Cells)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: cells must be in [%d, %d], got %d", mprsMinCells, mprsMaxCells, opts.Cells)
 	}
 	if opts.Tiers < mprsMinTiers || opts.Tiers > mprsMaxTiers {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: tiers must be in [%d, %d], got %d", mprsMinTiers, mprsMaxTiers, opts.Tiers)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: tiers must be in [%d, %d], got %d", mprsMinTiers, mprsMaxTiers, opts.Tiers)
 	}
 	if opts.Towers < mprsMinTowers || opts.Towers > mprsMaxTowers {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: towers must be in [%d, %d], got %d", mprsMinTowers, mprsMaxTowers, opts.Towers)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: towers must be in [%d, %d], got %d", mprsMinTowers, mprsMaxTowers, opts.Towers)
 	}
 	if opts.Segments < mprsMinSegments || opts.Segments > mprsMaxSegments {
-		return mprsNormalizedOpts{}, fmt.Errorf("meshprison: segments must be in [%d, %d], got %d", mprsMinSegments, mprsMaxSegments, opts.Segments)
+		return mprsNormalizedOpts{}, fmt.Errorf("gen mesh prison: segments must be in [%d, %d], got %d", mprsMinSegments, mprsMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -156,7 +156,7 @@ func mprsNormalizeOptions(opts MeshPrisonOptions) (mprsNormalizedOpts, error) {
 		}
 		c, err := mprsParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshprison: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh prison: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -242,7 +242,7 @@ func BuildMeshPrison(opts MeshPrisonOptions) (*scenemodel.Built, MeshPrisonRepor
 	bMin, bMax := mprsCombinedBounds(all...)
 	rawH := bMax[1] - bMin[1]
 	if rawH <= 1e-9 {
-		return nil, MeshPrisonReport{}, fmt.Errorf("meshprison: preset %q produced degenerate geometry", cfg.preset)
+		return nil, MeshPrisonReport{}, fmt.Errorf("gen mesh prison: preset %q produced degenerate geometry", cfg.preset)
 	}
 	shiftY := -bMin[1]
 	scaleY := cfg.height / rawH
@@ -273,7 +273,7 @@ func BuildMeshPrison(opts MeshPrisonOptions) (*scenemodel.Built, MeshPrisonRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("prison")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPrisonReport{}, fmt.Errorf("meshprison: build scene graph: %w", err)
+		return nil, MeshPrisonReport{}, fmt.Errorf("gen mesh prison: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -322,7 +322,7 @@ func BuildMeshPrison(opts MeshPrisonOptions) (*scenemodel.Built, MeshPrisonRepor
 // WriteMeshPrisonGLB generates a procedural prison/detention model and writes it atomically to outPath.
 func WriteMeshPrisonGLB(outPath string, opts MeshPrisonOptions) (MeshPrisonReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPrisonReport{}, errors.New("meshprison: output path is required")
+		return MeshPrisonReport{}, errors.New("gen mesh prison: output path is required")
 	}
 
 	built, rep, err := BuildMeshPrison(opts)
@@ -332,14 +332,14 @@ func WriteMeshPrisonGLB(outPath string, opts MeshPrisonOptions) (MeshPrisonRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPrisonReport{}, fmt.Errorf("meshprison: export glb: %w", err)
+		return MeshPrisonReport{}, fmt.Errorf("gen mesh prison: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPrisonReport{}, fmt.Errorf("meshprison: mkdir: %w", err)
+		return MeshPrisonReport{}, fmt.Errorf("gen mesh prison: mkdir: %w", err)
 	}
 	if err := mprsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPrisonReport{}, fmt.Errorf("meshprison: write %s: %w", outPath, err)
+		return MeshPrisonReport{}, fmt.Errorf("gen mesh prison: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

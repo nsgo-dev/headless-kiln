@@ -72,7 +72,7 @@ func ParseTexRoofMode(raw string) (TexRoofMode, error) {
 	case TexRoofModeTerracotta, TexRoofModeSlate, TexRoofModeThatch, TexRoofModeStandingSeam:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texroof mode %q (want %s)", raw, strings.Join(ListTexRoofModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex roof mode %q (want %s)", raw, strings.Join(ListTexRoofModes(), ", "))
 	}
 }
 
@@ -100,7 +100,7 @@ func ParseTexRoofPreset(raw string) (TexRoofPreset, error) {
 		TexRoofPresetJapaneseKawara:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texroof preset %q (want %s)", raw, strings.Join(ListTexRoofPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex roof preset %q (want %s)", raw, strings.Join(ListTexRoofPresets(), ", "))
 	}
 }
 

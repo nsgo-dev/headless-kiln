@@ -98,17 +98,17 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	switch style {
 	case "drink", "snack", "retro", "kiosk", "scifi":
 	default:
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: unsupported style %q (want drink, snack, retro, kiosk, or scifi)", opts.Style)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: unsupported style %q (want drink, snack, retro, kiosk, or scifi)", opts.Style)
 	}
 
 	if !mvndIsFinite(opts.Width) || opts.Width <= 0 {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: width must be finite and > 0, got %v", opts.Width)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mvndIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: depth must be finite and > 0, got %v", opts.Depth)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mvndIsFinite(opts.Height) || opts.Height <= 0 {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: height must be finite and > 0, got %v", opts.Height)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	rawBody := strings.TrimSpace(opts.BodyColor)
@@ -117,7 +117,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	bodyColor, err := mvndParseHexRGBLinear(rawBody)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: body-color: %w", err)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: body-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -126,7 +126,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	trimColor, err := mvndParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: trim-color: %w", err)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: trim-color: %w", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -135,7 +135,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	glowColor, err := mvndParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("meshvending: glow-color: %w", err)
+		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: glow-color: %w", err)
 	}
 
 	return mvndNormalizedOpts{
@@ -293,7 +293,7 @@ func BuildMeshVending(opts MeshVendingOptions) (*scenemodel.Built, MeshVendingRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("vending_machine")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshVendingReport{}, fmt.Errorf("meshvending: build scene graph: %w", err)
+		return nil, MeshVendingReport{}, fmt.Errorf("gen mesh vending: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -361,7 +361,7 @@ func BuildMeshVending(opts MeshVendingOptions) (*scenemodel.Built, MeshVendingRe
 // WriteMeshVendingGLB generates a procedural vending machine or kiosk and writes it atomically to outPath.
 func WriteMeshVendingGLB(outPath string, opts MeshVendingOptions) (MeshVendingReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshVendingReport{}, errors.New("meshvending: output path is required")
+		return MeshVendingReport{}, errors.New("gen mesh vending: output path is required")
 	}
 
 	built, rep, err := BuildMeshVending(opts)
@@ -371,14 +371,14 @@ func WriteMeshVendingGLB(outPath string, opts MeshVendingOptions) (MeshVendingRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshVendingReport{}, fmt.Errorf("meshvending: export glb: %w", err)
+		return MeshVendingReport{}, fmt.Errorf("gen mesh vending: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshVendingReport{}, fmt.Errorf("meshvending: mkdir: %w", err)
+		return MeshVendingReport{}, fmt.Errorf("gen mesh vending: mkdir: %w", err)
 	}
 	if err := mvndWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshVendingReport{}, fmt.Errorf("meshvending: write %s: %w", outPath, err)
+		return MeshVendingReport{}, fmt.Errorf("gen mesh vending: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

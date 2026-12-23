@@ -82,7 +82,7 @@ func ParseTexWoodPlankPattern(raw string) (TexWoodPlankPattern, error) {
 	case TexWoodPlankStaggered, TexWoodPlankDecking, TexWoodPlankParquet, TexWoodPlankChevron, TexWoodPlankShipdeck:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texwoodplank pattern %q (want %s)", raw, strings.Join(ListTexWoodPlankPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex woodplank pattern %q (want %s)", raw, strings.Join(ListTexWoodPlankPatterns(), ", "))
 	}
 }
 
@@ -103,7 +103,7 @@ func ParseTexWoodPlankMode(raw string) (TexWoodPlankMode, error) {
 	case TexWoodPlankModeAlbedo, TexWoodPlankModeHeight, TexWoodPlankModeRoughness, TexWoodPlankModeMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texwoodplank mode %q (want %s)", raw, strings.Join(ListTexWoodPlankModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex woodplank mode %q (want %s)", raw, strings.Join(ListTexWoodPlankModes(), ", "))
 	}
 }
 

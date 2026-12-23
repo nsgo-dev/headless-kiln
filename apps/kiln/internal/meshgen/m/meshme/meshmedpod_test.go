@@ -187,7 +187,7 @@ func TestMeshMedPodCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSurgery,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmedpod surgery exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh medpod surgery exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmpdResult
@@ -209,7 +209,7 @@ func TestMeshMedPodCLIOperations(t *testing.T) {
 		"-style", "field",
 		"-o", outField,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmedpod field exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh medpod field exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outField) || !strings.Contains(stdout.String(), "style=field") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

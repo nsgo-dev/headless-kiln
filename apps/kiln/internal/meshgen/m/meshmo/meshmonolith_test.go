@@ -226,9 +226,9 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 		"-color", "titanium",
 		"-seed", "17",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmonolith precursor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh monolith precursor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmnlResult
@@ -266,9 +266,9 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 		"-height", "5.5",
 		"-glow=false",
 		"-color", "granite",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmonolith stonehenge exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh monolith stonehenge exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=stonehenge") || !strings.Contains(stdout.String(), "color=granite") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -281,13 +281,13 @@ func TestMeshMonolithCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "monolith"},
-		{"gen", "mesh", "monolith", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "monolith", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "monolith", "-color", "marble", "-out", outPath},
-		{"gen", "mesh", "monolith", "-height", "0", "-out", outPath},
-		{"gen", "mesh", "monolith", "-height", "-3", "-out", outPath},
-		{"gen", "mesh", "monolith", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "monolith", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "monolith", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "monolith", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "monolith", "-color", "marble", "-o", outPath},
+		{"gen", "mesh", "monolith", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "monolith", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "monolith", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "monolith", "-scale", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {

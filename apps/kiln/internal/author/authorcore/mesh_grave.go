@@ -62,7 +62,7 @@ func ParseMeshGraveStyle(s string) (string, error) {
 			return valid, nil
 		}
 	}
-	return "", fmt.Errorf("meshgrave: unknown style %q (want one of: %s)", s, strings.Join(mgrvValidStyles, ", "))
+	return "", fmt.Errorf("gen mesh grave: unknown style %q (want one of: %s)", s, strings.Join(mgrvValidStyles, ", "))
 }
 
 // ParseMeshGraveColor parses an sRGB #RRGGBB (or RRGGBB) hex string into linear RGB [0, 1].
@@ -70,11 +70,11 @@ func ParseMeshGraveColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshgrave: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh grave: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshgrave: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh grave: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -159,30 +159,30 @@ func mgrvNormalizeOptions(o *MeshGraveOptions) (stoneLin, moundLin [3]float32, e
 	o.Style = style
 
 	if math.IsNaN(o.Height) || math.IsInf(o.Height, 0) || o.Height < 0 {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: height must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Height)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: height must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Height)
 	}
 	if o.Height == 0 {
 		o.Height = DefaultMeshGraveHeight
 	}
 	if o.Height < mgrvMinDim || o.Height > mgrvMaxDim {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: height must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Height)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: height must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Height)
 	}
 
 	if math.IsNaN(o.Width) || math.IsInf(o.Width, 0) || o.Width < 0 {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: width must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Width)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: width must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Width)
 	}
 	if o.Width == 0 {
 		o.Width = DefaultMeshGraveWidth
 	}
 	if o.Width < mgrvMinDim || o.Width > mgrvMaxDim {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: width must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Width)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: width must be in [%.1f, %.1f], got %v", mgrvMinDim, mgrvMaxDim, o.Width)
 	}
 
 	if math.IsNaN(o.Tilt) || math.IsInf(o.Tilt, 0) || o.Tilt < MinMeshGraveTilt || o.Tilt > MaxMeshGraveTilt {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: tilt must be in [%.0f, %.0f] degrees, got %v", MinMeshGraveTilt, MaxMeshGraveTilt, o.Tilt)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: tilt must be in [%.0f, %.0f] degrees, got %v", MinMeshGraveTilt, MaxMeshGraveTilt, o.Tilt)
 	}
 	if math.IsNaN(o.Wear) || math.IsInf(o.Wear, 0) || o.Wear < 0 || o.Wear > 1 {
-		return [3]float32{}, [3]float32{}, fmt.Errorf("meshgrave: wear must be in [0, 1], got %v", o.Wear)
+		return [3]float32{}, [3]float32{}, fmt.Errorf("gen mesh grave: wear must be in [0, 1], got %v", o.Wear)
 	}
 
 	if strings.TrimSpace(o.StoneColor) == "" {
@@ -207,7 +207,7 @@ func mgrvNormalizeOptions(o *MeshGraveOptions) (stoneLin, moundLin [3]float32, e
 // BuildMeshGraveGLB generates a procedural Gothic cemetery monument and writes a deterministic GLB atomically to outPath.
 func BuildMeshGraveGLB(outPath string, opts MeshGraveOptions) (MeshGraveReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGraveReport{}, errors.New("meshgrave: output path is required")
+		return MeshGraveReport{}, errors.New("gen mesh grave: output path is required")
 	}
 	built, rep, err := BuildMeshGraveBuilt(opts)
 	if err != nil {
@@ -215,13 +215,13 @@ func BuildMeshGraveGLB(outPath string, opts MeshGraveOptions) (MeshGraveReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGraveReport{}, fmt.Errorf("meshgrave: export glb: %w", err)
+		return MeshGraveReport{}, fmt.Errorf("gen mesh grave: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGraveReport{}, fmt.Errorf("meshgrave: mkdir: %w", err)
+		return MeshGraveReport{}, fmt.Errorf("gen mesh grave: mkdir: %w", err)
 	}
 	if err := mgrvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGraveReport{}, fmt.Errorf("meshgrave: write %s: %w", outPath, err)
+		return MeshGraveReport{}, fmt.Errorf("gen mesh grave: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

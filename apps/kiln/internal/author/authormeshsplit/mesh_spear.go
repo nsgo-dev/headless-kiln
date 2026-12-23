@@ -76,11 +76,11 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	switch style {
 	case "spear", "lance", "trident", "glaive", "scifi":
 	default:
-		return msprNormalizedOpts{}, fmt.Errorf("meshspear: unsupported style %q (want spear, lance, trident, glaive, or scifi)", opts.Style)
+		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: unsupported style %q (want spear, lance, trident, glaive, or scifi)", opts.Style)
 	}
 
 	if !msprIsFinite(opts.Length) || opts.Length <= 0 {
-		return msprNormalizedOpts{}, fmt.Errorf("meshspear: length must be finite and > 0, got %v", opts.Length)
+		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: length must be finite and > 0, got %v", opts.Length)
 	}
 
 	rawBlade := strings.TrimSpace(opts.BladeColor)
@@ -89,7 +89,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	bladeColor, err := msprParseHexRGBLinear(rawBlade)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("meshspear: blade-color: %w", err)
+		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: blade-color: %w", err)
 	}
 
 	rawShaft := strings.TrimSpace(opts.ShaftColor)
@@ -98,7 +98,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	shaftColor, err := msprParseHexRGBLinear(rawShaft)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("meshspear: shaft-color: %w", err)
+		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: shaft-color: %w", err)
 	}
 
 	rawGrip := strings.TrimSpace(opts.GripColor)
@@ -107,7 +107,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	gripColor, err := msprParseHexRGBLinear(rawGrip)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("meshspear: grip-color: %w", err)
+		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: grip-color: %w", err)
 	}
 
 	return msprNormalizedOpts{
@@ -224,7 +224,7 @@ func BuildMeshSpear(opts MeshSpearOptions) (*scenemodel.Built, MeshSpearReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spear")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSpearReport{}, fmt.Errorf("meshspear: build scene graph: %w", err)
+		return nil, MeshSpearReport{}, fmt.Errorf("gen mesh spear: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -288,7 +288,7 @@ func BuildMeshSpear(opts MeshSpearOptions) (*scenemodel.Built, MeshSpearReport, 
 // WriteMeshSpearGLB generates a procedural polearm model and writes it atomically to outPath.
 func WriteMeshSpearGLB(outPath string, opts MeshSpearOptions) (MeshSpearReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSpearReport{}, errors.New("meshspear: output path is required")
+		return MeshSpearReport{}, errors.New("gen mesh spear: output path is required")
 	}
 
 	built, rep, err := BuildMeshSpear(opts)
@@ -298,14 +298,14 @@ func WriteMeshSpearGLB(outPath string, opts MeshSpearOptions) (MeshSpearReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSpearReport{}, fmt.Errorf("meshspear: export glb: %w", err)
+		return MeshSpearReport{}, fmt.Errorf("gen mesh spear: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSpearReport{}, fmt.Errorf("meshspear: mkdir: %w", err)
+		return MeshSpearReport{}, fmt.Errorf("gen mesh spear: mkdir: %w", err)
 	}
 	if err := msprWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSpearReport{}, fmt.Errorf("meshspear: write %s: %w", outPath, err)
+		return MeshSpearReport{}, fmt.Errorf("gen mesh spear: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

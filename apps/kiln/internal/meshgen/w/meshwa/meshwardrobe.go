@@ -97,11 +97,11 @@ func mwdrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwardrobe takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wardrobe takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwardrobe needs -o <output.glb>")
+			return clikit.Usagef("gen mesh wardrobe needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1456,7 +1456,7 @@ type mwdrbSlot struct {
 
 func mwdrbBuild(opts mwdrbOptions) (*scenemodel.Built, mwdrbReport, error) {
 	if !mwdrbValidStyle(opts.Style) {
-		return nil, mwdrbReport{}, fmt.Errorf("meshwardrobe: invalid style %q", opts.Style)
+		return nil, mwdrbReport{}, fmt.Errorf("gen mesh wardrobe: invalid style %q", opts.Style)
 	}
 
 	rng := mwdrbNewRNG(opts.Seed)
@@ -1510,7 +1510,7 @@ func mwdrbBuild(opts mwdrbOptions) (*scenemodel.Built, mwdrbReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mwdrbReport{}, errors.New("meshwardrobe: empty geometry")
+		return nil, mwdrbReport{}, errors.New("gen mesh wardrobe: empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -1598,7 +1598,7 @@ func mwdrbBuild(opts mwdrbOptions) (*scenemodel.Built, mwdrbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwdrbReport{}, fmt.Errorf("meshwardrobe: build scene graph: %w", err)
+		return nil, mwdrbReport{}, fmt.Errorf("gen mesh wardrobe: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1673,7 +1673,7 @@ func mwdrbCleanVec3(v [3]float64) [3]float64 {
 
 func mwdrbWriteGLB(outPath string, opts mwdrbOptions) (mwdrbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwdrbReport{}, errors.New("meshwardrobe: output path is required")
+		return mwdrbReport{}, errors.New("gen mesh wardrobe: output path is required")
 	}
 
 	built, rep, err := mwdrbBuild(opts)
@@ -1683,14 +1683,14 @@ func mwdrbWriteGLB(outPath string, opts mwdrbOptions) (mwdrbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwdrbReport{}, fmt.Errorf("meshwardrobe: export glb: %w", err)
+		return mwdrbReport{}, fmt.Errorf("gen mesh wardrobe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwdrbReport{}, fmt.Errorf("meshwardrobe: mkdir: %w", err)
+		return mwdrbReport{}, fmt.Errorf("gen mesh wardrobe: mkdir: %w", err)
 	}
 	if err := mwdrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwdrbReport{}, fmt.Errorf("meshwardrobe: write %s: %w", outPath, err)
+		return mwdrbReport{}, fmt.Errorf("gen mesh wardrobe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

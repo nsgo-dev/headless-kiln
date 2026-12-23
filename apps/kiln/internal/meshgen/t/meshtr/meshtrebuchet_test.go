@@ -34,7 +34,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCW,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrebuchet counterweight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh trebuchet counterweight exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrebResult
@@ -72,7 +72,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 		"-arm-angle", "40",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrebuchet arcane exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh trebuchet arcane exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArcane) || !strings.Contains(stdout.String(), "preset=arcane") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

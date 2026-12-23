@@ -259,11 +259,11 @@ func mmcrParseHexColor(input, fallback, field string) (string, [3]float32, error
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshmicroscope: %s %q must be #RRGGBB", field, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh microscope: %s %q must be #RRGGBB", field, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshmicroscope: invalid hex %s %q", field, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh microscope: invalid hex %s %q", field, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -282,7 +282,7 @@ func mmcrNormalizeOptions(opts MeshMicroscopeOptions) (mmcrNormalizedOpts, error
 	}
 	spec, ok := mmcrSpecForPreset(preset)
 	if !ok {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: unsupported preset %q (want lab, antique, stereo, electron, or scifi)", opts.Preset)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: unsupported preset %q (want lab, antique, stereo, electron, or scifi)", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -290,12 +290,12 @@ func mmcrNormalizeOptions(opts MeshMicroscopeOptions) (mmcrNormalizedOpts, error
 		scale = mmcrDefaultScale
 	}
 	if !mmcrIsFinite(scale) || scale <= 0 {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: scale must be finite and > 0, got %v", opts.Scale)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	height := opts.Height
 	if !mmcrIsFinite(height) || height < 0 {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: height must be finite and >= 0 (0 = preset default), got %v", opts.Height)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: height must be finite and >= 0 (0 = preset default), got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.defaultHeight
@@ -306,11 +306,11 @@ func mmcrNormalizeOptions(opts MeshMicroscopeOptions) (mmcrNormalizedOpts, error
 		objectives = spec.defaultObjectives
 	}
 	if objectives < mmcrMinObjectives || objectives > mmcrMaxObjectives {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: objectives must be 0 (preset default) or in [%d, %d], got %d", mmcrMinObjectives, mmcrMaxObjectives, opts.Objectives)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: objectives must be 0 (preset default) or in [%d, %d], got %d", mmcrMinObjectives, mmcrMaxObjectives, opts.Objectives)
 	}
 
 	if !mmcrIsFinite(opts.ArmAngle) || opts.ArmAngle < mmcrMinArmAngle || opts.ArmAngle > mmcrMaxArmAngle {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: arm-angle must be in [%.0f, %.0f], got %v", mmcrMinArmAngle, mmcrMaxArmAngle, opts.ArmAngle)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: arm-angle must be in [%.0f, %.0f], got %v", mmcrMinArmAngle, mmcrMaxArmAngle, opts.ArmAngle)
 	}
 
 	segments := opts.Segments
@@ -318,7 +318,7 @@ func mmcrNormalizeOptions(opts MeshMicroscopeOptions) (mmcrNormalizedOpts, error
 		segments = mmcrDefaultSegments
 	}
 	if segments < mmcrMinSegments || segments > mmcrMaxSegments {
-		return mmcrNormalizedOpts{}, fmt.Errorf("meshmicroscope: segments must be in [%d, %d], got %d", mmcrMinSegments, mmcrMaxSegments, opts.Segments)
+		return mmcrNormalizedOpts{}, fmt.Errorf("gen mesh microscope: segments must be in [%d, %d], got %d", mmcrMinSegments, mmcrMaxSegments, opts.Segments)
 	}
 
 	bodyHex, bodyLin, err := mmcrParseHexColor(opts.BodyColor, spec.bodyHex, "body-color")
@@ -396,7 +396,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 	bMin, bMax := mmcrCombinedBounds(all)
 	rawH := bMax[1] - bMin[1]
 	if rawH <= 1e-9 {
-		return nil, MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: preset %q produced degenerate geometry", cfg.preset)
+		return nil, MeshMicroscopeReport{}, fmt.Errorf("gen mesh microscope: preset %q produced degenerate geometry", cfg.preset)
 	}
 
 	targetHeight := cfg.height * cfg.scale
@@ -504,7 +504,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: build scene graph: %w", err)
+		return nil, MeshMicroscopeReport{}, fmt.Errorf("gen mesh microscope: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -547,7 +547,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 func WriteMeshMicroscopeGLB(outPath string, opts MeshMicroscopeOptions) (MeshMicroscopeReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshMicroscopeReport{}, errors.New("meshmicroscope: output path is required")
+		return MeshMicroscopeReport{}, errors.New("gen mesh microscope: output path is required")
 	}
 
 	built, rep, err := BuildMeshMicroscope(opts)
@@ -557,14 +557,14 @@ func WriteMeshMicroscopeGLB(outPath string, opts MeshMicroscopeOptions) (MeshMic
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: export glb: %w", err)
+		return MeshMicroscopeReport{}, fmt.Errorf("gen mesh microscope: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: mkdir: %w", err)
+		return MeshMicroscopeReport{}, fmt.Errorf("gen mesh microscope: mkdir: %w", err)
 	}
 	if err := mmcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: write %s: %w", outPath, err)
+		return MeshMicroscopeReport{}, fmt.Errorf("gen mesh microscope: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

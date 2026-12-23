@@ -56,10 +56,10 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texhologram takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex hologram takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texhologram requires -o <output.png>")
+			return clikit.Usagef("gen tex hologram requires -o <output.png>")
 		}
 
 		style, err := mediatexmagic.ParseTexHologramStyle(styleStr)

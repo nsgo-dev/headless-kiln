@@ -98,11 +98,11 @@ func mpgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshportalgate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh portalgate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshportalgate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh portalgate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -354,7 +354,7 @@ func mpgtBuild(opts mpgtOptions) (*scenemodel.Built, mpgtReport, error) {
 	case "waygate":
 		mpgtBuildWaygate(opts, rng, b)
 	default:
-		return nil, mpgtReport{}, fmt.Errorf("meshportalgate: unsupported style %q", opts.Style)
+		return nil, mpgtReport{}, fmt.Errorf("gen mesh portalgate: unsupported style %q", opts.Style)
 	}
 
 	allBuckets := []*mpgtSubmesh{b.stone, b.dais, b.trim, b.rune, b.vortex, b.accent}
@@ -413,7 +413,7 @@ func mpgtBuild(opts mpgtOptions) (*scenemodel.Built, mpgtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("portalgate")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpgtReport{}, fmt.Errorf("meshportalgate: build scene graph: %w", err)
+		return nil, mpgtReport{}, fmt.Errorf("gen mesh portalgate: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -488,10 +488,10 @@ func mpgtWriteGLB(outPath string, opts mpgtOptions) (mpgtReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpgtReport{}, fmt.Errorf("meshportalgate: export glb: %w", err)
+		return mpgtReport{}, fmt.Errorf("gen mesh portalgate: export glb: %w", err)
 	}
 	if err := mpgtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpgtReport{}, fmt.Errorf("meshportalgate: write %s: %w", outPath, err)
+		return mpgtReport{}, fmt.Errorf("gen mesh portalgate: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

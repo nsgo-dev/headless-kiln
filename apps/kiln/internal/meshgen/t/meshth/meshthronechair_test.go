@@ -215,7 +215,7 @@ func TestMeshThroneChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outIron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshthronechair iron exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh thronechair iron exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mthrcResult
@@ -250,7 +250,7 @@ func TestMeshThroneChairCLIOperations(t *testing.T) {
 		"-dais=false",
 		"-o", outRoyal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshthronechair royal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh thronechair royal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRoyal) ||
 		!strings.Contains(stdout.String(), "style=royal") ||

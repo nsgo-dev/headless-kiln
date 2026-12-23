@@ -94,11 +94,11 @@ func mtkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshticketmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ticketmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshticketmachine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ticketmachine needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -336,7 +336,7 @@ func mtkmBuildScene(opts mtkmOptions) (*scenemodel.Built, mtkmResult, error) {
 	case "vintage":
 		mtkmBuildVintage(mats, opts, rng)
 	default:
-		return nil, mtkmResult{}, fmt.Errorf("meshticketmachine: unsupported style %q", opts.Style)
+		return nil, mtkmResult{}, fmt.Errorf("gen mesh ticketmachine: unsupported style %q", opts.Style)
 	}
 
 	// Compute raw bounds to ground cleanly at y = 0 and optionally match requested dimensions.
@@ -490,7 +490,7 @@ func mtkmBuildScene(opts mtkmOptions) (*scenemodel.Built, mtkmResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ticket_machine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtkmResult{}, fmt.Errorf("meshticketmachine: build scene graph: %w", err)
+		return nil, mtkmResult{}, fmt.Errorf("gen mesh ticketmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -536,7 +536,7 @@ func mtkmBuildScene(opts mtkmOptions) (*scenemodel.Built, mtkmResult, error) {
 
 func mtkmWriteGLB(outPath string, opts mtkmOptions) (mtkmResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtkmResult{}, errors.New("meshticketmachine: output path is required")
+		return mtkmResult{}, errors.New("gen mesh ticketmachine: output path is required")
 	}
 
 	built, res, err := mtkmBuildScene(opts)
@@ -546,14 +546,14 @@ func mtkmWriteGLB(outPath string, opts mtkmOptions) (mtkmResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtkmResult{}, fmt.Errorf("meshticketmachine: export glb: %w", err)
+		return mtkmResult{}, fmt.Errorf("gen mesh ticketmachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtkmResult{}, fmt.Errorf("meshticketmachine: mkdir: %w", err)
+		return mtkmResult{}, fmt.Errorf("gen mesh ticketmachine: mkdir: %w", err)
 	}
 	if err := mtkmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtkmResult{}, fmt.Errorf("meshticketmachine: write %s: %w", outPath, err)
+		return mtkmResult{}, fmt.Errorf("gen mesh ticketmachine: write %s: %w", outPath, err)
 	}
 
 	res.Output = outPath

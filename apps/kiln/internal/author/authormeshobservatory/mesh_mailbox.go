@@ -120,12 +120,12 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	switch style {
 	case "suburban", "pillar", "street", "japanese", "wall":
 	default:
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: unsupported style %q (want suburban, pillar, street, japanese, or wall)", opts.Style)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: unsupported style %q (want suburban, pillar, street, japanese, or wall)", opts.Style)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: height must be finite and > 0, got %v", opts.Height)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: height must be finite and > 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mmlbDefaultHeight
@@ -133,7 +133,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 
 	openAngle := opts.OpenAngle
 	if math.IsNaN(openAngle) || math.IsInf(openAngle, 0) || openAngle < 0 || openAngle > 110 {
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: open-angle must be in [0, 110], got %v", opts.OpenAngle)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: open-angle must be in [0, 110], got %v", opts.OpenAngle)
 	}
 
 	defBody, defPost, defFlag := mmlbDefaultColorsForStyle(style)
@@ -144,7 +144,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	bodyColor, bodyCanon, err := mmlbParseHexColor(bodyHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: invalid body-color %q: %w", opts.BodyColor, err)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid body-color %q: %w", opts.BodyColor, err)
 	}
 
 	postHex := strings.TrimSpace(opts.PostColor)
@@ -153,7 +153,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	postColor, postCanon, err := mmlbParseHexColor(postHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: invalid post-color %q: %w", opts.PostColor, err)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid post-color %q: %w", opts.PostColor, err)
 	}
 
 	flagHex := strings.TrimSpace(opts.FlagColor)
@@ -162,7 +162,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	flagColor, flagCanon, err := mmlbParseHexColor(flagHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("meshmailbox: invalid flag-color %q: %w", opts.FlagColor, err)
+		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid flag-color %q: %w", opts.FlagColor, err)
 	}
 
 	return mmlbNormalizedOpts{
@@ -206,14 +206,14 @@ func BuildMeshMailbox(opts MeshMailboxOptions) (*scenemodel.Built, MeshMailboxRe
 	}
 
 	if len(body.pos) == 0 || len(post.pos) == 0 || len(flag.pos) == 0 {
-		return nil, MeshMailboxReport{}, fmt.Errorf("meshmailbox: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly to target height.
 	bMin, bMax := mmlbCombinedBounds(body, post, flag)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshMailboxReport{}, fmt.Errorf("meshmailbox: degenerate height for style %q", cfg.style)
+		return nil, MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -253,7 +253,7 @@ func BuildMeshMailbox(opts MeshMailboxOptions) (*scenemodel.Built, MeshMailboxRe
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshMailboxReport{}, fmt.Errorf("meshmailbox: attach node: %w", err)
+		return nil, MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -289,7 +289,7 @@ func BuildMeshMailbox(opts MeshMailboxOptions) (*scenemodel.Built, MeshMailboxRe
 // WriteMeshMailboxGLB generates a procedural mailbox prop and writes it atomically to outPath.
 func WriteMeshMailboxGLB(outPath string, opts MeshMailboxOptions) (MeshMailboxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshMailboxReport{}, errors.New("meshmailbox: output path is required")
+		return MeshMailboxReport{}, errors.New("gen mesh mailbox: output path is required")
 	}
 
 	built, rep, err := BuildMeshMailbox(opts)
@@ -299,14 +299,14 @@ func WriteMeshMailboxGLB(outPath string, opts MeshMailboxOptions) (MeshMailboxRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshMailboxReport{}, fmt.Errorf("meshmailbox: export glb: %w", err)
+		return MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshMailboxReport{}, fmt.Errorf("meshmailbox: mkdir: %w", err)
+		return MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: mkdir: %w", err)
 	}
 	if err := mmlbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshMailboxReport{}, fmt.Errorf("meshmailbox: write %s: %w", outPath, err)
+		return MeshMailboxReport{}, fmt.Errorf("gen mesh mailbox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

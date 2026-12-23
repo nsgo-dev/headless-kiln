@@ -87,11 +87,11 @@ func martlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshartillery takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh artillery takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshartillery needs -o <output.glb>")
+			return clikit.Usagef("gen mesh artillery needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -134,13 +134,13 @@ func martlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshartillery: export glb: %w", err)
+			return fmt.Errorf("gen mesh artillery: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshartillery: mkdir: %w", err)
+			return fmt.Errorf("gen mesh artillery: mkdir: %w", err)
 		}
 		if err := martlWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshartillery: write glb: %w", err)
+			return fmt.Errorf("gen mesh artillery: write glb: %w", err)
 		}
 
 		doc := martlResult{
@@ -285,7 +285,7 @@ func martlBuild(opts martlOptions) (*scenemodel.Built, martlStats, error) {
 	case "mortar":
 		martlBuildMortar(rng, mats, elevRad, opts.shells)
 	default:
-		return nil, martlStats{}, fmt.Errorf("meshartillery: unsupported style %q", opts.style)
+		return nil, martlStats{}, fmt.Errorf("gen mesh artillery: unsupported style %q", opts.style)
 	}
 
 	// Ground cleanly at y=0, center X/Z, and scale to requested width/height/depth
@@ -397,7 +397,7 @@ func martlBuild(opts martlOptions) (*scenemodel.Built, martlStats, error) {
 	nodeName := "artillery_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, martlStats{}, fmt.Errorf("meshartillery: scene graph: %w", err)
+		return nil, martlStats{}, fmt.Errorf("gen mesh artillery: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

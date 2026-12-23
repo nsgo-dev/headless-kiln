@@ -231,26 +231,26 @@ func mpwpNormalizeOptions(opts MeshPowerplantOptions) (mpwpNormalizedOpts, error
 	switch preset {
 	case "nuclear", "thermal", "geothermal", "solar", "fusion":
 	default:
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: unsupported preset %q (want nuclear, thermal, geothermal, solar, or fusion)", opts.Preset)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: unsupported preset %q (want nuclear, thermal, geothermal, solar, or fusion)", opts.Preset)
 	}
 
 	if !mpwpIsFinite(opts.Length) || opts.Length <= 0 {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: length must be finite and > 0, got %v", opts.Length)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mpwpIsFinite(opts.Width) || opts.Width <= 0 {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: width must be finite and > 0, got %v", opts.Width)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mpwpIsFinite(opts.TowerHeight) || opts.TowerHeight <= 0 {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: tower-height must be finite and > 0, got %v", opts.TowerHeight)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: tower-height must be finite and > 0, got %v", opts.TowerHeight)
 	}
 	if opts.Towers < mpwpMinTowers || opts.Towers > mpwpMaxTowers {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: towers must be in [%d, %d], got %d", mpwpMinTowers, mpwpMaxTowers, opts.Towers)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: towers must be in [%d, %d], got %d", mpwpMinTowers, mpwpMaxTowers, opts.Towers)
 	}
 	if opts.Stacks < mpwpMinStacks || opts.Stacks > mpwpMaxStacks {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: stacks must be in [%d, %d], got %d", mpwpMinStacks, mpwpMaxStacks, opts.Stacks)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: stacks must be in [%d, %d], got %d", mpwpMinStacks, mpwpMaxStacks, opts.Stacks)
 	}
 	if opts.Segments < mpwpMinSegments || opts.Segments > mpwpMaxSegments {
-		return mpwpNormalizedOpts{}, fmt.Errorf("meshpowerplant: segments must be in [%d, %d], got %d", mpwpMinSegments, mpwpMaxSegments, opts.Segments)
+		return mpwpNormalizedOpts{}, fmt.Errorf("gen mesh powerplant: segments must be in [%d, %d], got %d", mpwpMinSegments, mpwpMaxSegments, opts.Segments)
 	}
 
 	pal := mpwpPresetPalette(preset)
@@ -262,7 +262,7 @@ func mpwpNormalizeOptions(opts MeshPowerplantOptions) (mpwpNormalizedOpts, error
 		}
 		lin, err := mpwpParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float32{}, fmt.Errorf("meshpowerplant: %s: %w", label, err)
+			return [3]float32{}, fmt.Errorf("gen mesh powerplant: %s: %w", label, err)
 		}
 		return [3]float32{float32(lin[0]), float32(lin[1]), float32(lin[2])}, nil
 	}
@@ -358,7 +358,7 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 		}
 	}
 	if !hasVerts {
-		return nil, MeshPowerplantReport{}, fmt.Errorf("meshpowerplant: preset %q produced no geometry", cfg.preset)
+		return nil, MeshPowerplantReport{}, fmt.Errorf("gen mesh powerplant: preset %q produced no geometry", cfg.preset)
 	}
 	if math.Abs(bMin[1]) > 1e-9 {
 		shift := float32(-bMin[1])
@@ -454,7 +454,7 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("powerplant")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPowerplantReport{}, fmt.Errorf("meshpowerplant: build scene graph: %w", err)
+		return nil, MeshPowerplantReport{}, fmt.Errorf("gen mesh powerplant: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -491,7 +491,7 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 // WriteMeshPowerplantGLB generates a procedural power plant GLB and writes it atomically to outPath.
 func WriteMeshPowerplantGLB(outPath string, opts MeshPowerplantOptions) (MeshPowerplantReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPowerplantReport{}, errors.New("meshpowerplant: output path is required")
+		return MeshPowerplantReport{}, errors.New("gen mesh powerplant: output path is required")
 	}
 
 	built, rep, err := BuildPowerplant(opts)
@@ -501,14 +501,14 @@ func WriteMeshPowerplantGLB(outPath string, opts MeshPowerplantOptions) (MeshPow
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPowerplantReport{}, fmt.Errorf("meshpowerplant: export glb: %w", err)
+		return MeshPowerplantReport{}, fmt.Errorf("gen mesh powerplant: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPowerplantReport{}, fmt.Errorf("meshpowerplant: mkdir: %w", err)
+		return MeshPowerplantReport{}, fmt.Errorf("gen mesh powerplant: mkdir: %w", err)
 	}
 	if err := mpwpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPowerplantReport{}, fmt.Errorf("meshpowerplant: write %s: %w", outPath, err)
+		return MeshPowerplantReport{}, fmt.Errorf("gen mesh powerplant: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

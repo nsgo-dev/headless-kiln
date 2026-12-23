@@ -37,7 +37,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsmith medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh smith medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msmtResult
@@ -75,7 +75,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 		"-porch=false",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsmith arcane exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh smith arcane exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArcane) || !strings.Contains(stdout.String(), "preset=arcane") || !strings.Contains(stdout.String(), "porch=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

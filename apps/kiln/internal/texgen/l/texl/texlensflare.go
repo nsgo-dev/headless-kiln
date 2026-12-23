@@ -35,7 +35,7 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&out, "out", "", "output lens-flare PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output lens-flare PNG `file` (required)")
 	fs.IntVar(&size, "size", mediatexmagic.DefaultTexLensFlareSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize))
 	fs.StringVar(&presetStr, "preset", mediatexmagic.DefaultTexLensFlarePreset, "optical flare `preset` ("+strings.Join(mediatexmagic.ListTexLensFlarePresets(), ", ")+")")
 	fs.StringVar(&colorHex, "color", "", "optional `#RRGGBB` primary tint override")
@@ -48,10 +48,10 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texlensflare takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex lensflare takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texlensflare requires -out <output.png>")
+			return clikit.Usagef("gen tex lensflare requires -o <output.png>")
 		}
 		if size < mediatexmagic.MinTexLensFlareSize || size > mediatexmagic.MaxTexLensFlareSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize, size)

@@ -86,7 +86,7 @@ func mrbtaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mrbtaDefaultStyle, "robot arm `style`: welding, cleanroom, or cargo")
 	fs.StringVar(&material, "material", mrbtaDefaultMaterial, "arm housing `material`: auto, orange, white, gunmetal, yellow, or titanium")
 	fs.Float64Var(&height, "height", 0, "target overall `height` in meters (0 = style default)")
@@ -99,14 +99,14 @@ func mrbtaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshrobotarm takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh robotarm takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshrobotarm needs -out <output.glb>")
+			return clikit.Usagef("gen mesh robotarm needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1254,7 +1254,7 @@ func mrbtaBuildModel(opts mrbtaOptions) (*scenemodel.Built, mrbtaReport, error) 
 	nodeName := "robotarm_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrbtaReport{}, fmt.Errorf("meshrobotarm: build scene graph: %w", err)
+		return nil, mrbtaReport{}, fmt.Errorf("gen mesh robotarm: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1330,7 +1330,7 @@ func mrbtaBuildModel(opts mrbtaOptions) (*scenemodel.Built, mrbtaReport, error) 
 
 func mrbtaWriteGLB(outPath string, opts mrbtaOptions) (mrbtaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrbtaReport{}, errors.New("meshrobotarm: output path is required")
+		return mrbtaReport{}, errors.New("gen mesh robotarm: output path is required")
 	}
 	built, rep, err := mrbtaBuildModel(opts)
 	if err != nil {
@@ -1338,13 +1338,13 @@ func mrbtaWriteGLB(outPath string, opts mrbtaOptions) (mrbtaReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrbtaReport{}, fmt.Errorf("meshrobotarm: export glb: %w", err)
+		return mrbtaReport{}, fmt.Errorf("gen mesh robotarm: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrbtaReport{}, fmt.Errorf("meshrobotarm: mkdir: %w", err)
+		return mrbtaReport{}, fmt.Errorf("gen mesh robotarm: mkdir: %w", err)
 	}
 	if err := mrbtaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrbtaReport{}, fmt.Errorf("meshrobotarm: write %s: %w", outPath, err)
+		return mrbtaReport{}, fmt.Errorf("gen mesh robotarm: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

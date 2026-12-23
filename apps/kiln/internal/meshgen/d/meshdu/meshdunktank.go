@@ -102,11 +102,11 @@ func mdktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdunktank takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dunktank takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdunktank needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dunktank needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -154,7 +154,7 @@ func mdktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mdktWriteGLB(outPath string, opts mdktOptions) (mdktReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdktReport{}, errors.New("meshdunktank: output path is required")
+		return mdktReport{}, errors.New("gen mesh dunktank: output path is required")
 	}
 	built, rep, err := mdktBuildScene(opts)
 	if err != nil {
@@ -162,13 +162,13 @@ func mdktWriteGLB(outPath string, opts mdktOptions) (mdktReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdktReport{}, fmt.Errorf("meshdunktank: export glb: %w", err)
+		return mdktReport{}, fmt.Errorf("gen mesh dunktank: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdktReport{}, fmt.Errorf("meshdunktank: mkdir: %w", err)
+		return mdktReport{}, fmt.Errorf("gen mesh dunktank: mkdir: %w", err)
 	}
 	if err := mdktWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdktReport{}, fmt.Errorf("meshdunktank: write %s: %w", outPath, err)
+		return mdktReport{}, fmt.Errorf("gen mesh dunktank: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -723,7 +723,7 @@ func mdktBuildScene(opts mdktOptions) (*scenemodel.Built, mdktReport, error) {
 	case mdktStyleBoardwalk:
 		mdktBuildBoardwalk(b, opts)
 	default:
-		return nil, mdktReport{}, fmt.Errorf("meshdunktank: unsupported style %q", opts.Style)
+		return nil, mdktReport{}, fmt.Errorf("gen mesh dunktank: unsupported style %q", opts.Style)
 	}
 
 	slots := []mdktSlotDef{
@@ -803,7 +803,7 @@ func mdktBuildScene(opts mdktOptions) (*scenemodel.Built, mdktReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dunktank")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdktReport{}, fmt.Errorf("meshdunktank: build scene graph: %w", err)
+		return nil, mdktReport{}, fmt.Errorf("gen mesh dunktank: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

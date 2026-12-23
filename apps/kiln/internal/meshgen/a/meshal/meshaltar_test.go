@@ -63,7 +63,7 @@ func TestMeshAltarCLIAllStyles(t *testing.T) {
 			"gen", "mesh", "altar", "-style", string(style), "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("meshaltar -style %s: exit=%d stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh altar -style %s: exit=%d stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), string(style)) {
 			t.Errorf("stdout missing style %q: %q", style, stdout.String())

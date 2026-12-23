@@ -94,20 +94,20 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	switch style {
 	case "picket", "iron", "rail", "stone", "barrier":
 	default:
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: unsupported style %q (want picket, iron, rail, stone, or barrier)", opts.Style)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: unsupported style %q (want picket, iron, rail, stone, or barrier)", opts.Style)
 	}
 
 	if !mfncIsFinite(opts.Length) || opts.Length <= 0 {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: length must be finite and > 0, got %v", opts.Length)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mfncIsFinite(opts.Height) || opts.Height <= 0 {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: height must be finite and > 0, got %v", opts.Height)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Segments < mfncMinSegments || opts.Segments > mfncMaxSegments {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: segments must be in [%d, %d], got %d", mfncMinSegments, mfncMaxSegments, opts.Segments)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: segments must be in [%d, %d], got %d", mfncMinSegments, mfncMaxSegments, opts.Segments)
 	}
 	if opts.Pickets < mfncMinPickets || opts.Pickets > mfncMaxPickets {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: pickets must be in [%d, %d], got %d", mfncMinPickets, mfncMaxPickets, opts.Pickets)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: pickets must be in [%d, %d], got %d", mfncMinPickets, mfncMaxPickets, opts.Pickets)
 	}
 
 	rails := opts.Rails
@@ -115,7 +115,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 		rails = mfncDefaultRails
 	}
 	if rails < mfncMinRails || rails > mfncMaxRails {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: rails must be in [%d, %d], got %d", mfncMinRails, mfncMaxRails, rails)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: rails must be in [%d, %d], got %d", mfncMinRails, mfncMaxRails, rails)
 	}
 
 	rawColor := strings.TrimSpace(opts.Color)
@@ -124,7 +124,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	}
 	panelColor, err := mfncParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: color: %w", err)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: color: %w", err)
 	}
 
 	rawPostColor := strings.TrimSpace(opts.PostColor)
@@ -133,7 +133,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	}
 	postColor, err := mfncParseHexRGBLinear(rawPostColor)
 	if err != nil {
-		return mfncNormalizedOpts{}, fmt.Errorf("meshfence: post-color: %w", err)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: post-color: %w", err)
 	}
 
 	return mfncNormalizedOpts{
@@ -230,7 +230,7 @@ func BuildMeshFence(opts MeshFenceOptions) (*scenemodel.Built, MeshFenceReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fence_" + cfg.style)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFenceReport{}, fmt.Errorf("meshfence: build scene graph: %w", err)
+		return nil, MeshFenceReport{}, fmt.Errorf("gen mesh fence: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -264,7 +264,7 @@ func BuildMeshFence(opts MeshFenceOptions) (*scenemodel.Built, MeshFenceReport, 
 // WriteMeshFenceGLB generates a modular fence mesh and writes it atomically to outPath.
 func WriteMeshFenceGLB(outPath string, opts MeshFenceOptions) (MeshFenceReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFenceReport{}, errors.New("meshfence: output path is required")
+		return MeshFenceReport{}, errors.New("gen mesh fence: output path is required")
 	}
 
 	built, rep, err := BuildMeshFence(opts)
@@ -274,14 +274,14 @@ func WriteMeshFenceGLB(outPath string, opts MeshFenceOptions) (MeshFenceReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFenceReport{}, fmt.Errorf("meshfence: export glb: %w", err)
+		return MeshFenceReport{}, fmt.Errorf("gen mesh fence: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFenceReport{}, fmt.Errorf("meshfence: mkdir: %w", err)
+		return MeshFenceReport{}, fmt.Errorf("gen mesh fence: mkdir: %w", err)
 	}
 	if err := mfncWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFenceReport{}, fmt.Errorf("meshfence: write %s: %w", outPath, err)
+		return MeshFenceReport{}, fmt.Errorf("gen mesh fence: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

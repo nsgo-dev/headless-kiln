@@ -81,7 +81,7 @@ func msloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msloDefaultPreset, "silo `preset`: grain, concrete, hopper, chemical, missile, or weathered")
 	fs.Float64Var(&scale, "scale", msloDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&towers, "towers", msloDefaultTowers, "number of linked silo `towers` (1..3; concrete defaults to 2 unless set)")
@@ -93,14 +93,14 @@ func msloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsilo takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh silo takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsilo needs -out <output.glb>")
+			return clikit.Usagef("gen mesh silo needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -308,10 +308,10 @@ func (m *msloMats) all() []*msloSubmesh {
 
 func msloBuildModel(opts msloOptions) (*scenemodel.Built, msloReport, error) {
 	if opts.scale <= 0 || math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) {
-		return nil, msloReport{}, fmt.Errorf("meshsilo: invalid scale %v", opts.scale)
+		return nil, msloReport{}, fmt.Errorf("gen mesh silo: invalid scale %v", opts.scale)
 	}
 	if opts.towers < msloMinTowers || opts.towers > msloMaxTowers {
-		return nil, msloReport{}, fmt.Errorf("meshsilo: invalid towers %d", opts.towers)
+		return nil, msloReport{}, fmt.Errorf("gen mesh silo: invalid towers %d", opts.towers)
 	}
 
 	m := msloNewMats()
@@ -331,7 +331,7 @@ func msloBuildModel(opts msloOptions) (*scenemodel.Built, msloReport, error) {
 	case "weathered":
 		msloBuildWeathered(opts, rng, m)
 	default:
-		return nil, msloReport{}, fmt.Errorf("meshsilo: unsupported preset %q", opts.preset)
+		return nil, msloReport{}, fmt.Errorf("gen mesh silo: unsupported preset %q", opts.preset)
 	}
 
 	// Apply uniform scale and ensure clean grounding at y=0.
@@ -423,7 +423,7 @@ func msloBuildModel(opts msloOptions) (*scenemodel.Built, msloReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("silo_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, msloReport{}, fmt.Errorf("meshsilo: build scene graph: %w", err)
+		return nil, msloReport{}, fmt.Errorf("gen mesh silo: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -492,7 +492,7 @@ func msloBuildModel(opts msloOptions) (*scenemodel.Built, msloReport, error) {
 
 func msloWriteGLB(outPath string, opts msloOptions) (msloReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msloReport{}, errors.New("meshsilo: output path is required")
+		return msloReport{}, errors.New("gen mesh silo: output path is required")
 	}
 	built, rep, err := msloBuildModel(opts)
 	if err != nil {
@@ -501,13 +501,13 @@ func msloWriteGLB(outPath string, opts msloOptions) (msloReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msloReport{}, fmt.Errorf("meshsilo: export glb: %w", err)
+		return msloReport{}, fmt.Errorf("gen mesh silo: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msloReport{}, fmt.Errorf("meshsilo: mkdir: %w", err)
+		return msloReport{}, fmt.Errorf("gen mesh silo: mkdir: %w", err)
 	}
 	if err := msloWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msloReport{}, fmt.Errorf("meshsilo: write %s: %w", outPath, err)
+		return msloReport{}, fmt.Errorf("gen mesh silo: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

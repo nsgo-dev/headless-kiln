@@ -89,7 +89,7 @@ func msynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msynDefaultPreset, "synthesizer `preset`: analog, modular, stage, keytar, groovebox, or cyber")
 	fs.Float64Var(&scale, "scale", msynDefaultScale, "overall uniform `scale` multiplier (> 0)")
 	fs.IntVar(&octaves, "octaves", msynDefaultOctaves, "keyboard `octaves` (2..5)")
@@ -102,11 +102,11 @@ func msynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsynth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh synth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsynth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh synth needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1450,7 +1450,7 @@ func msynBuild(opts msynOptions) (*scenemodel.Built, msynReport, error) {
 	case "cyber":
 		msynBuildCyber(opts, rng, b)
 	default:
-		return nil, msynReport{}, fmt.Errorf("meshsynth: unknown preset %q", opts.Preset)
+		return nil, msynReport{}, fmt.Errorf("gen mesh synth: unknown preset %q", opts.Preset)
 	}
 
 	msynScaleAndGround(b, opts.Scale)
@@ -1575,7 +1575,7 @@ func msynBuild(opts msynOptions) (*scenemodel.Built, msynReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("synth")
 	if err := root.AddChild(node); err != nil {
-		return nil, msynReport{}, fmt.Errorf("meshsynth: build scene graph: %w", err)
+		return nil, msynReport{}, fmt.Errorf("gen mesh synth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1644,7 +1644,7 @@ func msynBuild(opts msynOptions) (*scenemodel.Built, msynReport, error) {
 
 func msynWriteGLB(outPath string, opts msynOptions) (msynReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msynReport{}, errors.New("meshsynth: output path is required")
+		return msynReport{}, errors.New("gen mesh synth: output path is required")
 	}
 
 	built, rep, err := msynBuild(opts)
@@ -1654,14 +1654,14 @@ func msynWriteGLB(outPath string, opts msynOptions) (msynReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msynReport{}, fmt.Errorf("meshsynth: export glb: %w", err)
+		return msynReport{}, fmt.Errorf("gen mesh synth: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msynReport{}, fmt.Errorf("meshsynth: mkdir: %w", err)
+		return msynReport{}, fmt.Errorf("gen mesh synth: mkdir: %w", err)
 	}
 	if err := msynWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msynReport{}, fmt.Errorf("meshsynth: write %s: %w", outPath, err)
+		return msynReport{}, fmt.Errorf("gen mesh synth: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

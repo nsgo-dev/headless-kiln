@@ -98,11 +98,11 @@ func mlndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlander takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lander takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlander needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lander needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -194,17 +194,17 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 	switch style {
 	case "lunar", "cargo", "colony":
 	default:
-		return nil, mlndReport{}, fmt.Errorf("meshlander: unsupported style %q", opts.Style)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: unsupported style %q", opts.Style)
 	}
 
 	if !mlndIsFinite(opts.Width) || opts.Width < mlndMinDim || opts.Width > mlndMaxDim {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: width out of range: %v", opts.Width)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: width out of range: %v", opts.Width)
 	}
 	if !mlndIsFinite(opts.Depth) || opts.Depth < mlndMinDim || opts.Depth > mlndMaxDim {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: depth out of range: %v", opts.Depth)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: depth out of range: %v", opts.Depth)
 	}
 	if !mlndIsFinite(opts.Height) || opts.Height < mlndMinDim || opts.Height > mlndMaxDim {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: height out of range: %v", opts.Height)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: height out of range: %v", opts.Height)
 	}
 
 	legs := opts.Legs
@@ -212,7 +212,7 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 		legs = mlndDefaultLegCount(style)
 	}
 	if legs < mlndMinLegs || legs > mlndMaxLegs {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: legs out of range: %d", legs)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: legs out of range: %d", legs)
 	}
 
 	segs := opts.Segments
@@ -220,7 +220,7 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 		segs = mlndDefaultSegments
 	}
 	if segs < mlndMinSegments || segs > mlndMaxSegments {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: segments out of range: %d", segs)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: segments out of range: %d", segs)
 	}
 
 	mats := &mlndMaterials{
@@ -340,7 +340,7 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lander")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlndReport{}, fmt.Errorf("meshlander: build scene graph: %w", err)
+		return nil, mlndReport{}, fmt.Errorf("gen mesh lander: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -409,7 +409,7 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 
 func mlndWriteGLB(outPath string, opts mlndOptions) (mlndReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlndReport{}, errors.New("meshlander: output path is required")
+		return mlndReport{}, errors.New("gen mesh lander: output path is required")
 	}
 	built, rep, err := mlndBuild(opts)
 	if err != nil {
@@ -417,13 +417,13 @@ func mlndWriteGLB(outPath string, opts mlndOptions) (mlndReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlndReport{}, fmt.Errorf("meshlander: export glb: %w", err)
+		return mlndReport{}, fmt.Errorf("gen mesh lander: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlndReport{}, fmt.Errorf("meshlander: mkdir: %w", err)
+		return mlndReport{}, fmt.Errorf("gen mesh lander: mkdir: %w", err)
 	}
 	if err := mlndWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlndReport{}, fmt.Errorf("meshlander: write %s: %w", outPath, err)
+		return mlndReport{}, fmt.Errorf("gen mesh lander: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

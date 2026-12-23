@@ -299,7 +299,7 @@ func TestMeshJunkShipCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjunkship war exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh junkship war exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mjnksResult
@@ -326,7 +326,7 @@ func TestMeshJunkShipCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjunkship river exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh junkship river exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "style=river") ||

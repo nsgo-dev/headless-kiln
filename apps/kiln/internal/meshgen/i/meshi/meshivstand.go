@@ -297,7 +297,7 @@ func mivsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mivsPresetHospital, "IV stand `preset`: hospital, icu, blood, field, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.IntVar(&bags, "bags", 2, "hanging IV drip bags or bottles `count` (1..4; defaults to preset count if omitted)")
@@ -309,11 +309,11 @@ func mivsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshivstand takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ivstand takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshivstand needs -out <output.glb>")
+			return clikit.Usagef("gen mesh ivstand needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -601,7 +601,7 @@ func mivsBuild(opts mivsOptions) (*scenemodel.Built, mivsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ivstand")
 	if err := root.AddChild(node); err != nil {
-		return nil, mivsReport{}, fmt.Errorf("meshivstand: build scene graph: %w", err)
+		return nil, mivsReport{}, fmt.Errorf("gen mesh ivstand: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -670,7 +670,7 @@ func mivsBuild(opts mivsOptions) (*scenemodel.Built, mivsReport, error) {
 
 func mivsWriteGLB(outPath string, opts mivsOptions) (mivsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mivsReport{}, errors.New("meshivstand: output path is required")
+		return mivsReport{}, errors.New("gen mesh ivstand: output path is required")
 	}
 	built, rep, err := mivsBuild(opts)
 	if err != nil {
@@ -678,13 +678,13 @@ func mivsWriteGLB(outPath string, opts mivsOptions) (mivsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mivsReport{}, fmt.Errorf("meshivstand: export glb: %w", err)
+		return mivsReport{}, fmt.Errorf("gen mesh ivstand: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mivsReport{}, fmt.Errorf("meshivstand: mkdir: %w", err)
+		return mivsReport{}, fmt.Errorf("gen mesh ivstand: mkdir: %w", err)
 	}
 	if err := mivsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mivsReport{}, fmt.Errorf("meshivstand: write %s: %w", outPath, err)
+		return mivsReport{}, fmt.Errorf("gen mesh ivstand: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

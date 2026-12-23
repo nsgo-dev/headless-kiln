@@ -54,7 +54,7 @@ func ParseTexDamageStyle(raw string) (string, error) {
 		TexDamageStyleSplatter:
 		return s, nil
 	default:
-		return "", fmt.Errorf("media: unknown texdamage style %q (want %s)", raw, strings.Join(ListTexDamageStyles(), ", "))
+		return "", fmt.Errorf("media: unknown gen tex damage style %q (want %s)", raw, strings.Join(ListTexDamageStyles(), ", "))
 	}
 }
 

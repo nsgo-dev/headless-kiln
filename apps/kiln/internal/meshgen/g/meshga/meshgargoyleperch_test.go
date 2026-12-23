@@ -210,7 +210,7 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHorned,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgargoyleperch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gargoyleperch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrgpResult
@@ -249,7 +249,7 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 		"-lit=0",
 		"-o", outMossy,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgargoyleperch mossy exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gargoyleperch mossy exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMossy) || !strings.Contains(stdout.String(), "style=mossy") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

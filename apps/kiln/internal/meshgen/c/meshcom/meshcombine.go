@@ -89,11 +89,11 @@ func mcmbnCombineDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcombine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh combine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcombine needs -o <output.glb>")
+			return clikit.Usagef("gen mesh combine needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1322,7 +1322,7 @@ func mcmbnBuildScene(opts mcmbnOptions) (*scenemodel.Built, mcmbnReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("combine_harvester")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcmbnReport{}, fmt.Errorf("meshcombine: build scene graph: %w", err)
+		return nil, mcmbnReport{}, fmt.Errorf("gen mesh combine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1411,14 +1411,14 @@ func mcmbnWriteGLB(outPath string, opts mcmbnOptions) (mcmbnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcmbnReport{}, fmt.Errorf("meshcombine: export glb: %w", err)
+		return mcmbnReport{}, fmt.Errorf("gen mesh combine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcmbnReport{}, fmt.Errorf("meshcombine: mkdir: %w", err)
+		return mcmbnReport{}, fmt.Errorf("gen mesh combine: mkdir: %w", err)
 	}
 	if err := mcmbnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcmbnReport{}, fmt.Errorf("meshcombine: write %s: %w", outPath, err)
+		return mcmbnReport{}, fmt.Errorf("gen mesh combine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

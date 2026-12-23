@@ -201,9 +201,9 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 		"-color", "yellow",
 		"-seed", "11",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgunpowder json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gunpowder json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgpwResult
@@ -228,9 +228,9 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 		"-preset", "horn",
 		"-color", "naval",
 		"-lit=false",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgunpowder plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gunpowder plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "preset=horn") ||
@@ -245,13 +245,13 @@ func TestMeshGunpowderCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "gunpowder"},
-		{"gen", "mesh", "gunpowder", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-hoops", "3", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-hoops", "5", "-out", outPath},
-		{"gen", "mesh", "gunpowder", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-hoops", "3", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-hoops", "5", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

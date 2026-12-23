@@ -28,9 +28,9 @@ func TestMeshClawMachineAllPresets(t *testing.T) {
 				"-claw-drop", "0.4",
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshclawmachine %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh clawmachine %s exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mclwmResult
@@ -119,7 +119,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "clawmachine", "-preset", "arcade", "-prizes", "14", "-color", "blue", "-claw-drop", "0.65", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string{}, argsBase...), "-out", out)
+		args := append(append([]string{}, argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run exit %d: %s", code, stderr.String())
 		}
@@ -197,7 +197,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 		"-preset", "ufo",
 		"-color", "yellow",
 		"-prizes", "12",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: %s", code, stderr.String())
 	}
@@ -213,15 +213,15 @@ func TestMeshClawMachineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "clawmachine"},
-		{"gen", "mesh", "clawmachine", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-prizes", "3", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-prizes", "19", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-claw-drop", "-0.1", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-claw-drop", "1.1", "-out", outPath},
-		{"gen", "mesh", "clawmachine", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-prizes", "3", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-prizes", "19", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-claw-drop", "-0.1", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-claw-drop", "1.1", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

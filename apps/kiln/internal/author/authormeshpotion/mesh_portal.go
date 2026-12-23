@@ -172,16 +172,16 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	switch style {
 	case "stargate", "arcane", "obsidian", "scifi", "telepad":
 	default:
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: unsupported style %q (want stargate, arcane, obsidian, scifi, or telepad)", opts.Style)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: unsupported style %q (want stargate, arcane, obsidian, scifi, or telepad)", opts.Style)
 	}
 
 	if !mprtIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: radius must be finite and > 0, got %v", opts.Radius)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: radius must be finite and > 0, got %v", opts.Radius)
 	}
 
 	chevrons := opts.Chevrons
 	if chevrons < mprtMinChevrons || chevrons > mprtMaxChevrons {
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: chevrons must be in [%d, %d], got %d", mprtMinChevrons, mprtMaxChevrons, chevrons)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: chevrons must be in [%d, %d], got %d", mprtMinChevrons, mprtMaxChevrons, chevrons)
 	}
 
 	pal := mprtPaletteForStyle(style)
@@ -192,7 +192,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	frameCol, err := mprtParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: frame-color: %w", err)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: frame-color: %w", err)
 	}
 
 	vortexHex := strings.TrimSpace(opts.VortexColor)
@@ -201,7 +201,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	vortexCol, err := mprtParseHexRGBLinear(vortexHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: vortex-color: %w", err)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: vortex-color: %w", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -210,7 +210,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	accentCol, err := mprtParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("meshportal: accent-color: %w", err)
+		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: accent-color: %w", err)
 	}
 
 	return mprtNormalizedOpts{
@@ -263,7 +263,7 @@ func BuildMeshPortal(opts MeshPortalOptions) (*scenemodel.Built, MeshPortalRepor
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshPortalReport{}, fmt.Errorf("meshportal: style %q produced no geometry", cfg.style)
+		return nil, MeshPortalReport{}, fmt.Errorf("gen mesh portal: style %q produced no geometry", cfg.style)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -394,7 +394,7 @@ func BuildMeshPortal(opts MeshPortalOptions) (*scenemodel.Built, MeshPortalRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPortalReport{}, fmt.Errorf("meshportal: build scene graph: %w", err)
+		return nil, MeshPortalReport{}, fmt.Errorf("gen mesh portal: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -429,7 +429,7 @@ func BuildMeshPortal(opts MeshPortalOptions) (*scenemodel.Built, MeshPortalRepor
 // WriteMeshPortalGLB generates a procedural portal mesh and writes it atomically to outPath.
 func WriteMeshPortalGLB(outPath string, opts MeshPortalOptions) (MeshPortalReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPortalReport{}, errors.New("meshportal: output path is required")
+		return MeshPortalReport{}, errors.New("gen mesh portal: output path is required")
 	}
 
 	built, rep, err := BuildMeshPortal(opts)
@@ -439,14 +439,14 @@ func WriteMeshPortalGLB(outPath string, opts MeshPortalOptions) (MeshPortalRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPortalReport{}, fmt.Errorf("meshportal: export glb: %w", err)
+		return MeshPortalReport{}, fmt.Errorf("gen mesh portal: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPortalReport{}, fmt.Errorf("meshportal: mkdir: %w", err)
+		return MeshPortalReport{}, fmt.Errorf("gen mesh portal: mkdir: %w", err)
 	}
 	if err := mprtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPortalReport{}, fmt.Errorf("meshportal: write %s: %w", outPath, err)
+		return MeshPortalReport{}, fmt.Errorf("gen mesh portal: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

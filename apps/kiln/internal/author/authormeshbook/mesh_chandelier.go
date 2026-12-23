@@ -107,19 +107,19 @@ func mchdCleanZero(v float64) float64 {
 func mchdParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshchandelier: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh chandelier: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshchandelier: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh chandelier: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshchandelier: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh chandelier: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshchandelier: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh chandelier: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -167,20 +167,20 @@ func mchdResolveOptions(opts MeshChandelierOptions) (mchdResolvedOpts, error) {
 	switch style {
 	case "wheel", "gothic", "crystal", "candelabra", "industrial":
 	default:
-		return mchdResolvedOpts{}, fmt.Errorf("meshchandelier: unknown style %q (want wheel, gothic, crystal, candelabra, or industrial)", opts.Style)
+		return mchdResolvedOpts{}, fmt.Errorf("gen mesh chandelier: unknown style %q (want wheel, gothic, crystal, candelabra, or industrial)", opts.Style)
 	}
 
 	if !mchdIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mchdResolvedOpts{}, fmt.Errorf("meshchandelier: radius must be finite and > 0, got %v", opts.Radius)
+		return mchdResolvedOpts{}, fmt.Errorf("gen mesh chandelier: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mchdIsFinite(opts.Drop) || opts.Drop <= 0 {
-		return mchdResolvedOpts{}, fmt.Errorf("meshchandelier: drop must be finite and > 0, got %v", opts.Drop)
+		return mchdResolvedOpts{}, fmt.Errorf("gen mesh chandelier: drop must be finite and > 0, got %v", opts.Drop)
 	}
 	if opts.Lights < mchdMinLights || opts.Lights > mchdMaxLights {
-		return mchdResolvedOpts{}, fmt.Errorf("meshchandelier: lights must be in %d..%d, got %d", mchdMinLights, mchdMaxLights, opts.Lights)
+		return mchdResolvedOpts{}, fmt.Errorf("gen mesh chandelier: lights must be in %d..%d, got %d", mchdMinLights, mchdMaxLights, opts.Lights)
 	}
 	if opts.Tiers < mchdMinTiers || opts.Tiers > mchdMaxTiers {
-		return mchdResolvedOpts{}, fmt.Errorf("meshchandelier: tiers must be in %d..%d, got %d", mchdMinTiers, mchdMaxTiers, opts.Tiers)
+		return mchdResolvedOpts{}, fmt.Errorf("gen mesh chandelier: tiers must be in %d..%d, got %d", mchdMinTiers, mchdMaxTiers, opts.Tiers)
 	}
 
 	frameRaw := strings.TrimSpace(opts.FrameColor)
@@ -1602,7 +1602,7 @@ func BuildMeshChandelier(opts MeshChandelierOptions) (*scenemodel.Built, MeshCha
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshChandelierReport{}, fmt.Errorf("meshchandelier: style %q produced no geometry", o.style)
+		return nil, MeshChandelierReport{}, fmt.Errorf("gen mesh chandelier: style %q produced no geometry", o.style)
 	}
 
 	for axis := range 3 {
@@ -1651,7 +1651,7 @@ func BuildMeshChandelier(opts MeshChandelierOptions) (*scenemodel.Built, MeshCha
 func WriteMeshChandelierGLB(outPath string, opts MeshChandelierOptions) (MeshChandelierReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshChandelierReport{}, fmt.Errorf("meshchandelier: output path is required")
+		return MeshChandelierReport{}, fmt.Errorf("gen mesh chandelier: output path is required")
 	}
 	built, report, err := BuildMeshChandelier(opts)
 	if err != nil {
@@ -1659,7 +1659,7 @@ func WriteMeshChandelierGLB(outPath string, opts MeshChandelierOptions) (MeshCha
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChandelierReport{}, fmt.Errorf("meshchandelier: export glb: %w", err)
+		return MeshChandelierReport{}, fmt.Errorf("gen mesh chandelier: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshChandelierReport{}, err

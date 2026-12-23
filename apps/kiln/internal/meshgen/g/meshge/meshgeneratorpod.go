@@ -84,7 +84,7 @@ func mgnpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mgnpdDefaultStyle, "generator pod `style`: diesel, fusion, or portable")
 	fs.StringVar(&material, "material", "", "material `preset`: olive, desert, safety, scifi, or weathered (empty uses style default)")
 	fs.Float64Var(&width, "width", mgnpdDefaultWidth, "overall generator pod `width` in meters (> 0)")
@@ -96,11 +96,11 @@ func mgnpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgeneratorpod takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh generatorpod takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgeneratorpod needs -out <output.glb>")
+			return clikit.Usagef("gen mesh generatorpod needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -424,7 +424,7 @@ func mgnpdBuildScene(opts mgnpdOptions) (*scenemodel.Built, mgnpdReport, error) 
 	case "portable":
 		mgnpdBuildPortable(ms, rng)
 	default:
-		return nil, mgnpdReport{}, fmt.Errorf("meshgeneratorpod: unsupported style %q", opts.style)
+		return nil, mgnpdReport{}, fmt.Errorf("gen mesh generatorpod: unsupported style %q", opts.style)
 	}
 
 	mgnpdFitAndGroundAll(ms, opts.width, opts.depth, opts.height)
@@ -453,14 +453,14 @@ func mgnpdBuildScene(opts mgnpdOptions) (*scenemodel.Built, mgnpdReport, error) 
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mgnpdReport{}, errors.New("meshgeneratorpod: generated empty scene")
+		return nil, mgnpdReport{}, errors.New("gen mesh generatorpod: generated empty scene")
 	}
 
 	root := scene3d.NewNode("main")
 	nodeName := "generator_pod_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgnpdReport{}, fmt.Errorf("meshgeneratorpod: build scene graph: %w", err)
+		return nil, mgnpdReport{}, fmt.Errorf("gen mesh generatorpod: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -533,15 +533,15 @@ func mgnpdWriteGLB(outPath string, opts mgnpdOptions) (mgnpdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgnpdReport{}, fmt.Errorf("meshgeneratorpod: export glb: %w", err)
+		return mgnpdReport{}, fmt.Errorf("gen mesh generatorpod: export glb: %w", err)
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return mgnpdReport{}, fmt.Errorf("meshgeneratorpod: mkdir %s: %w", dir, err)
+			return mgnpdReport{}, fmt.Errorf("gen mesh generatorpod: mkdir %s: %w", dir, err)
 		}
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mgnpdReport{}, fmt.Errorf("meshgeneratorpod: write %s: %w", outPath, err)
+		return mgnpdReport{}, fmt.Errorf("gen mesh generatorpod: write %s: %w", outPath, err)
 	}
 	return rep, nil
 }

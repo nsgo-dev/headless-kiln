@@ -134,11 +134,11 @@ func mplnParseColor(s, fallback, field string) (string, [3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshplane: %s %q must be #RRGGBB", field, s)
+		return "", [3]float32{}, fmt.Errorf("gen mesh plane: %s %q must be #RRGGBB", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshplane: invalid hex %s %q", field, s)
+		return "", [3]float32{}, fmt.Errorf("gen mesh plane: invalid hex %s %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -164,11 +164,11 @@ func mplnNormalizeOptions(opts MeshPlaneOptions) (mplnNormalizedOpts, error) {
 		}
 	}
 	if !valid {
-		return mplnNormalizedOpts{}, fmt.Errorf("meshplane: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshPlaneStyles, ", "))
+		return mplnNormalizedOpts{}, fmt.Errorf("gen mesh plane: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshPlaneStyles, ", "))
 	}
 
 	if !mplnIsFinite(opts.Wingspan) || opts.Wingspan < 0 {
-		return mplnNormalizedOpts{}, fmt.Errorf("meshplane: wingspan must be finite and >= 0, got %v", opts.Wingspan)
+		return mplnNormalizedOpts{}, fmt.Errorf("gen mesh plane: wingspan must be finite and >= 0, got %v", opts.Wingspan)
 	}
 	span := opts.Wingspan
 	if span == 0 {
@@ -1456,7 +1456,7 @@ func BuildMeshPlane(opts MeshPlaneOptions) (*scenemodel.Built, MeshPlaneReport, 
 		}
 	}
 	if math.IsInf(rawMin[0], 1) {
-		return nil, MeshPlaneReport{}, fmt.Errorf("meshplane: style %q produced no geometry", cfg.style)
+		return nil, MeshPlaneReport{}, fmt.Errorf("gen mesh plane: style %q produced no geometry", cfg.style)
 	}
 
 	shiftX := float32(-0.5 * (rawMin[0] + rawMax[0]))
@@ -1560,7 +1560,7 @@ func BuildMeshPlane(opts MeshPlaneOptions) (*scenemodel.Built, MeshPlaneReport, 
 func WriteMeshPlaneGLB(outPath string, opts MeshPlaneOptions) (MeshPlaneReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshPlaneReport{}, fmt.Errorf("meshplane: output path is empty")
+		return MeshPlaneReport{}, fmt.Errorf("gen mesh plane: output path is empty")
 	}
 	built, report, err := BuildMeshPlane(opts)
 	if err != nil {
@@ -1568,7 +1568,7 @@ func WriteMeshPlaneGLB(outPath string, opts MeshPlaneOptions) (MeshPlaneReport, 
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPlaneReport{}, fmt.Errorf("meshplane: export GLB: %w", err)
+		return MeshPlaneReport{}, fmt.Errorf("gen mesh plane: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshPlaneReport{}, err

@@ -92,11 +92,11 @@ func mpntbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpontoonboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pontoonboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpontoonboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pontoonboat needs -o <output.glb>")
 		}
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
@@ -1384,7 +1384,7 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 	case "fishing":
 		b.buildFishingDetails(lay)
 	default:
-		return nil, mpntbReport{}, fmt.Errorf("meshpontoonboat: unknown style %q", opts.Style)
+		return nil, mpntbReport{}, fmt.Errorf("gen mesh pontoonboat: unknown style %q", opts.Style)
 	}
 
 	// Ground mesh cleanly at y = 0 and compute bounds.
@@ -1397,7 +1397,7 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mpntbReport{}, fmt.Errorf("meshpontoonboat: generated empty geometry")
+		return nil, mpntbReport{}, fmt.Errorf("gen mesh pontoonboat: generated empty geometry")
 	}
 	shiftY := float32(-minY)
 	if math.Abs(minY) > 1e-7 {
@@ -1512,7 +1512,7 @@ func mpntbWriteGLB(outPath string, opts mpntbOptions) (mpntbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpntbReport{}, fmt.Errorf("meshpontoonboat: export glb: %w", err)
+		return mpntbReport{}, fmt.Errorf("gen mesh pontoonboat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mpntbReport{}, err

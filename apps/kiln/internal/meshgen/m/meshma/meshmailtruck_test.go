@@ -174,7 +174,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRoyal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmailtruck royal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mailtruck royal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmltkResult
@@ -209,7 +209,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 		"-style", "vintage",
 		"-o", outVintage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmailtruck vintage exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mailtruck vintage exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=vintage") {
 		t.Fatalf("expected text summary to mention style=vintage, got %q", stdout.String())

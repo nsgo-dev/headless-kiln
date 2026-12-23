@@ -137,7 +137,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output albedo PNG `file` or base path prefix for PBR maps (required)")
+	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txcpDefaultPresetName, "copper material `preset` ("+strings.Join(txcpPresetNames, ", ")+")")
 	fs.IntVar(&size, "size", txcpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", txcpMinSize, txcpMaxSize))
 	fs.Float64Var(&patina, "patina", txcpDefaultPatina, "verdigris oxidation `coverage` in [0..1] (uses preset default when omitted)")
@@ -148,10 +148,10 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcopper takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex copper takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcopper requires -out <path>")
+			return clikit.Usagef("gen tex copper requires -o <path>")
 		}
 
 		cfg, ok := txcpLookupPreset(presetStr)

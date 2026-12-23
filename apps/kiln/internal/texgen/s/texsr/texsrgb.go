@@ -33,7 +33,7 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input texture image `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexthatch.TexSRGBModeToLinear, "conversion `mode` (to-linear, to-srgb, gamma, aces or reinhard)")
 	fs.Float64Var(&gamma, "gamma", 2.2, "power-curve `exponent` (> 0, out = c^gamma) for gamma mode")
 	fs.Float64Var(&exposure, "exposure", 0, "linear exposure `stops` in [-6, 6] (scaled by 2^exposure) for aces and reinhard modes")
@@ -48,7 +48,7 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texsrgb requires -in for the input file")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texsrgb requires -out for the output file")
+			return clikit.Usagef("texsrgb requires -o for the output file")
 		}
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))

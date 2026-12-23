@@ -205,23 +205,23 @@ func mcamNormalizeOptions(opts MeshCameraOptions) (mcamNormalizedOpts, error) {
 	switch preset {
 	case "slr", "cinema", "cctv", "bellows", "rig":
 	default:
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: unsupported preset %q (want slr, cinema, cctv, bellows, or rig)", opts.Preset)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: unsupported preset %q (want slr, cinema, cctv, bellows, or rig)", opts.Preset)
 	}
 
 	if !mcamIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: scale must be finite and > 0, got %v", opts.Scale)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mcamIsFinite(opts.LensLength) || opts.LensLength < mcamMinLensLength || opts.LensLength > mcamMaxLensLength {
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: lens-length must be in [%.1f, %.1f], got %v", mcamMinLensLength, mcamMaxLensLength, opts.LensLength)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: lens-length must be in [%.1f, %.1f], got %v", mcamMinLensLength, mcamMaxLensLength, opts.LensLength)
 	}
 	if !mcamIsFinite(opts.LensRadius) || opts.LensRadius < mcamMinLensRadius || opts.LensRadius > mcamMaxLensRadius {
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: lens-radius must be in [%.1f, %.1f], got %v", mcamMinLensRadius, mcamMaxLensRadius, opts.LensRadius)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: lens-radius must be in [%.1f, %.1f], got %v", mcamMinLensRadius, mcamMaxLensRadius, opts.LensRadius)
 	}
 	if !mcamIsFinite(opts.TiltAngle) || opts.TiltAngle < mcamMinTiltAngle || opts.TiltAngle > mcamMaxTiltAngle {
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: tilt must be in [%.0f, %.0f], got %v", mcamMinTiltAngle, mcamMaxTiltAngle, opts.TiltAngle)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: tilt must be in [%.0f, %.0f], got %v", mcamMinTiltAngle, mcamMaxTiltAngle, opts.TiltAngle)
 	}
 	if opts.Segments < mcamMinSegments || opts.Segments > mcamMaxSegments {
-		return mcamNormalizedOpts{}, fmt.Errorf("meshcamera: segments must be in [%d, %d], got %d", mcamMinSegments, mcamMaxSegments, opts.Segments)
+		return mcamNormalizedOpts{}, fmt.Errorf("gen mesh camera: segments must be in [%d, %d], got %d", mcamMinSegments, mcamMaxSegments, opts.Segments)
 	}
 
 	tripod := preset == "cinema" || preset == "bellows"
@@ -238,7 +238,7 @@ func mcamNormalizeOptions(opts MeshCameraOptions) (mcamNormalizedOpts, error) {
 		}
 		rgb, err := mcamParseHexRGBLinear(c)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcamera: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh camera: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -520,7 +520,7 @@ func BuildCamera(opts MeshCameraOptions) (*scenemodel.Built, MeshCameraReport, e
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("camera")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCameraReport{}, fmt.Errorf("meshcamera: build scene graph: %w", err)
+		return nil, MeshCameraReport{}, fmt.Errorf("gen mesh camera: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -566,7 +566,7 @@ func BuildCamera(opts MeshCameraOptions) (*scenemodel.Built, MeshCameraReport, e
 // WriteMeshCameraGLB generates a procedural camera prop and writes it atomically to outPath.
 func WriteMeshCameraGLB(outPath string, opts MeshCameraOptions) (MeshCameraReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCameraReport{}, errors.New("meshcamera: output path is required")
+		return MeshCameraReport{}, errors.New("gen mesh camera: output path is required")
 	}
 
 	built, rep, err := BuildCamera(opts)
@@ -576,14 +576,14 @@ func WriteMeshCameraGLB(outPath string, opts MeshCameraOptions) (MeshCameraRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCameraReport{}, fmt.Errorf("meshcamera: export glb: %w", err)
+		return MeshCameraReport{}, fmt.Errorf("gen mesh camera: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCameraReport{}, fmt.Errorf("meshcamera: mkdir: %w", err)
+		return MeshCameraReport{}, fmt.Errorf("gen mesh camera: mkdir: %w", err)
 	}
 	if err := mcamWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCameraReport{}, fmt.Errorf("meshcamera: write %s: %w", outPath, err)
+		return MeshCameraReport{}, fmt.Errorf("gen mesh camera: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

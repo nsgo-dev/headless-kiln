@@ -39,7 +39,7 @@ func TestTexBrickWallCLIJSONAndMultiMaps(t *testing.T) {
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != 0 {
-		t.Fatalf("texbrickwall failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex brickwall failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tbkwResult
@@ -77,7 +77,7 @@ func TestTexBrickWallCLIModesAndValidation(t *testing.T) {
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != 0 {
-		t.Fatalf("texbrickwall text output failed (code=%d): stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex brickwall text output failed (code=%d): stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "bond=running") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected stdout summary: %q", stdout.String())

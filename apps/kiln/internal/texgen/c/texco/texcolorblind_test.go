@@ -41,7 +41,7 @@ func TestTexColorBlindCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texcolorblind",
 		"-in", inPath,
-		"-out", simOut,
+		"-o", simOut,
 		"-type", "deuteranopia",
 		"-mode", "simulate",
 		"-severity", "1.0",
@@ -76,7 +76,7 @@ func TestTexColorBlindCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texcolorblind",
 		"-in", inPath,
-		"-out", dalOut,
+		"-o", dalOut,
 		"-type", "protanopia",
 		"-mode", "daltonize",
 		"-severity", "0.8",
@@ -96,7 +96,7 @@ func TestTexColorBlindCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"texcolorblind",
 		"-in", inPath,
-		"-out", achromOut,
+		"-o", achromOut,
 		"-type", "achromatopsia",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -122,12 +122,12 @@ func TestTexColorBlindCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texcolorblind"},
 		{"texcolorblind", "-in", inPath},
-		{"texcolorblind", "-out", outPath},
-		{"texcolorblind", "extra.png", "-in", inPath, "-out", outPath},
-		{"texcolorblind", "-in", inPath, "-out", outPath, "-type", "invalid"},
-		{"texcolorblind", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texcolorblind", "-in", inPath, "-out", outPath, "-severity", "-0.1"},
-		{"texcolorblind", "-in", inPath, "-out", outPath, "-severity", "1.5"},
+		{"texcolorblind", "-o", outPath},
+		{"texcolorblind", "extra.png", "-in", inPath, "-o", outPath},
+		{"texcolorblind", "-in", inPath, "-o", outPath, "-type", "invalid"},
+		{"texcolorblind", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texcolorblind", "-in", inPath, "-o", outPath, "-severity", "-0.1"},
+		{"texcolorblind", "-in", inPath, "-o", outPath, "-severity", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -139,7 +139,7 @@ func TestTexColorBlindCLIUsageErrors(t *testing.T) {
 
 	// Failure with -json emits a valid JSON error envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texcolorblind", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texcolorblind", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

@@ -28,7 +28,7 @@ func TestMeshBikeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCycle,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbike lightcycle exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bike lightcycle exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbikResult
@@ -67,7 +67,7 @@ func TestMeshBikeCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outBike,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbike bicycle exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bike bicycle exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBike) || !strings.Contains(stdout.String(), "style=bicycle") || !strings.Contains(stdout.String(), "basket=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

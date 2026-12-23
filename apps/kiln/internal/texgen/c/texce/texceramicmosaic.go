@@ -110,7 +110,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrmcDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrmcMinSize, tcrmcMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrmcDefaultRepeat, fmt.Sprintf("mosaic pattern `repeat` count per tile axis (%d..%d)", tcrmcMinRepeat, tcrmcMaxRepeat))
@@ -121,11 +121,11 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texceramicmosaic takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ceramicmosaic takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texceramicmosaic requires -out <directory>")
+			return clikit.Usagef("gen tex ceramicmosaic requires -o <directory>")
 		}
 
 		style, err := tcrmcParseStyle(styleStr)

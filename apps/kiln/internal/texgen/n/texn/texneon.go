@@ -54,10 +54,10 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texneon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex neon takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texneon requires -o <output.png>")
+			return clikit.Usagef("gen tex neon requires -o <output.png>")
 		}
 
 		mode, err := mediatexnormal2height.ParseTexNeonMode(modeStr)

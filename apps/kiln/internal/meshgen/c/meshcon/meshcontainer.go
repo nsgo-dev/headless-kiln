@@ -50,11 +50,11 @@ func mcntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcontainer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh container takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcontainer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh container needs -o <output.glb>")
 		}
 
 		doorAngleSet := false
@@ -79,7 +79,7 @@ func mcntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshdam.WriteMeshContainerGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshcontainer:") {
+			if strings.HasPrefix(err.Error(), "gen mesh container:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

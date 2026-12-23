@@ -39,7 +39,7 @@ func TestMeshLaunchRampStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -144,7 +144,7 @@ func TestMeshLaunchRampDeterminismAndVariations(t *testing.T) {
 			"-style", "motocross",
 			"-curve", "0.75",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("motocross run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -256,13 +256,13 @@ func TestMeshLaunchRampValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "launchramp", "-style", "stunt"}},
-		{"bad_style", []string{"gen", "mesh", "launchramp", "-out", out, "-style", "unknown"}},
-		{"bad_material", []string{"gen", "mesh", "launchramp", "-out", out, "-material", "glass"}},
-		{"bad_length", []string{"gen", "mesh", "launchramp", "-out", out, "-length", "2.0"}},
-		{"bad_width", []string{"gen", "mesh", "launchramp", "-out", out, "-width", "30.0"}},
-		{"bad_height", []string{"gen", "mesh", "launchramp", "-out", out, "-height", "0.2"}},
-		{"bad_curve", []string{"gen", "mesh", "launchramp", "-out", out, "-curve", "1.5"}},
-		{"extra_arg", []string{"gen", "mesh", "launchramp", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "launchramp", "-o", out, "-style", "unknown"}},
+		{"bad_material", []string{"gen", "mesh", "launchramp", "-o", out, "-material", "glass"}},
+		{"bad_length", []string{"gen", "mesh", "launchramp", "-o", out, "-length", "2.0"}},
+		{"bad_width", []string{"gen", "mesh", "launchramp", "-o", out, "-width", "30.0"}},
+		{"bad_height", []string{"gen", "mesh", "launchramp", "-o", out, "-height", "0.2"}},
+		{"bad_curve", []string{"gen", "mesh", "launchramp", "-o", out, "-curve", "1.5"}},
+		{"extra_arg", []string{"gen", "mesh", "launchramp", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

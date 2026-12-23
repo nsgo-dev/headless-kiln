@@ -98,17 +98,17 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	switch style {
 	case "inn", "canopy", "bunk", "bedroll", "scifi":
 	default:
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: unsupported style %q (want inn, canopy, bunk, bedroll, or scifi)", opts.Style)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: unsupported style %q (want inn, canopy, bunk, bedroll, or scifi)", opts.Style)
 	}
 
 	if !mbedIsFinite(opts.Length) || opts.Length < mbedMinLength || opts.Length > mbedMaxLength {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: length must be in [%g, %g], got %v", mbedMinLength, mbedMaxLength, opts.Length)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: length must be in [%g, %g], got %v", mbedMinLength, mbedMaxLength, opts.Length)
 	}
 	if !mbedIsFinite(opts.Width) || opts.Width < mbedMinWidth || opts.Width > mbedMaxWidth {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: width must be in [%g, %g], got %v", mbedMinWidth, mbedMaxWidth, opts.Width)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: width must be in [%g, %g], got %v", mbedMinWidth, mbedMaxWidth, opts.Width)
 	}
 	if opts.Pillows < mbedMinPillows || opts.Pillows > mbedMaxPillows {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: pillows must be in [%d, %d], got %d", mbedMinPillows, mbedMaxPillows, opts.Pillows)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: pillows must be in [%d, %d], got %d", mbedMinPillows, mbedMaxPillows, opts.Pillows)
 	}
 
 	frameRaw := strings.TrimSpace(opts.FrameColor)
@@ -117,7 +117,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	frameCol, err := mbedParseHexRGBLinear(frameRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: frame-color: %w", err)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: frame-color: %w", err)
 	}
 
 	sheetRaw := strings.TrimSpace(opts.SheetColor)
@@ -126,7 +126,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	sheetCol, err := mbedParseHexRGBLinear(sheetRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: sheet-color: %w", err)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: sheet-color: %w", err)
 	}
 
 	blanketRaw := strings.TrimSpace(opts.BlanketColor)
@@ -135,7 +135,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	blanketCol, err := mbedParseHexRGBLinear(blanketRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("meshbed: blanket-color: %w", err)
+		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: blanket-color: %w", err)
 	}
 
 	return mbedNormalizedOpts{
@@ -258,14 +258,14 @@ func BuildMeshBed(opts MeshBedOptions) (*scenemodel.Built, MeshBedReport, error)
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBedReport{}, fmt.Errorf("meshbed: style %q produced no geometry", cfg.style)
+		return nil, MeshBedReport{}, fmt.Errorf("gen mesh bed: style %q produced no geometry", cfg.style)
 	}
 
 	nodeName := "bed_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBedReport{}, fmt.Errorf("meshbed: build scene graph: %w", err)
+		return nil, MeshBedReport{}, fmt.Errorf("gen mesh bed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -299,7 +299,7 @@ func BuildMeshBed(opts MeshBedOptions) (*scenemodel.Built, MeshBedReport, error)
 // WriteMeshBedGLB generates a procedural bed mesh and writes it atomically to outPath.
 func WriteMeshBedGLB(outPath string, opts MeshBedOptions) (MeshBedReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBedReport{}, errors.New("meshbed: output path is required")
+		return MeshBedReport{}, errors.New("gen mesh bed: output path is required")
 	}
 
 	built, rep, err := BuildMeshBed(opts)
@@ -309,14 +309,14 @@ func WriteMeshBedGLB(outPath string, opts MeshBedOptions) (MeshBedReport, error)
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBedReport{}, fmt.Errorf("meshbed: export glb: %w", err)
+		return MeshBedReport{}, fmt.Errorf("gen mesh bed: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBedReport{}, fmt.Errorf("meshbed: mkdir: %w", err)
+		return MeshBedReport{}, fmt.Errorf("gen mesh bed: mkdir: %w", err)
 	}
 	if err := mbedWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBedReport{}, fmt.Errorf("meshbed: write %s: %w", outPath, err)
+		return MeshBedReport{}, fmt.Errorf("gen mesh bed: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

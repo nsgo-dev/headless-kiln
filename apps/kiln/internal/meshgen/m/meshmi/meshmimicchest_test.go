@@ -198,7 +198,7 @@ func TestMeshMimicChestCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outEldritch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmimicchest eldritch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh mimicchest eldritch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mmmcResult
@@ -233,7 +233,7 @@ func TestMeshMimicChestCLIOperations(t *testing.T) {
 		"-mouth", "0.55",
 		"-o", outIron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshmimicchest ironbound exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh mimicchest ironbound exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outIron) ||
 		!strings.Contains(stdout.String(), "style=ironbound") ||

@@ -83,7 +83,7 @@ func ParseTexBrickWallBond(raw string) (TexBrickWallBond, error) {
 		TexBrickWallHerringbone, TexBrickWallBasketweave, TexBrickWallAshlar:
 		return b, nil
 	default:
-		return "", fmt.Errorf("unknown texbrickwall bond %q (want %s)", raw, strings.Join(ListTexBrickWallBonds(), ", "))
+		return "", fmt.Errorf("unknown gen tex brickwall bond %q (want %s)", raw, strings.Join(ListTexBrickWallBonds(), ", "))
 	}
 }
 
@@ -104,7 +104,7 @@ func ParseTexBrickWallMode(raw string) (TexBrickWallMode, error) {
 	case TexBrickWallAlbedo, TexBrickWallHeight, TexBrickWallRoughness, TexBrickWallMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texbrickwall mode %q (want %s)", raw, strings.Join(ListTexBrickWallModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex brickwall mode %q (want %s)", raw, strings.Join(ListTexBrickWallModes(), ", "))
 	}
 }
 

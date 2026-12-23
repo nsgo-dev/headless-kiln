@@ -37,7 +37,7 @@ func TestMeshDivingBoardAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s failed with exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -134,7 +134,7 @@ func TestMeshDivingBoardFlagsAndDeterminism(t *testing.T) {
 			"-scale", "1.2",
 			"-material", "steel",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -225,14 +225,14 @@ func TestMeshDivingBoardCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "divingboard"},
-		{"gen", "mesh", "divingboard", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-platform-height", "-0.5", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-tiers", "0", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-tiers", "4", "-out", outPath},
-		{"gen", "mesh", "divingboard", "-material", "plastic", "-out", outPath},
+		{"gen", "mesh", "divingboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-platform-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-tiers", "4", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-material", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

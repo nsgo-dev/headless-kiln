@@ -98,11 +98,11 @@ func mrpbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshropebridge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ropebridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshropebridge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ropebridge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -164,19 +164,19 @@ func mrpbNormalizeOptions(opts mrpbOptions) (mrpbOptions, error) {
 		opts.Style = mrpbDefaultStyle
 	}
 	if !mrpbValidStyle(opts.Style) {
-		return mrpbOptions{}, fmt.Errorf("meshropebridge: unsupported style %q", opts.Style)
+		return mrpbOptions{}, fmt.Errorf("gen mesh ropebridge: unsupported style %q", opts.Style)
 	}
 	if !mrpbIsFinite(opts.Width) || opts.Width < mrpbMinWidth || opts.Width > mrpbMaxWidth {
-		return mrpbOptions{}, fmt.Errorf("meshropebridge: width must be in [%v, %v], got %v", mrpbMinWidth, mrpbMaxWidth, opts.Width)
+		return mrpbOptions{}, fmt.Errorf("gen mesh ropebridge: width must be in [%v, %v], got %v", mrpbMinWidth, mrpbMaxWidth, opts.Width)
 	}
 	if !mrpbIsFinite(opts.Depth) || opts.Depth < mrpbMinDepth || opts.Depth > mrpbMaxDepth {
-		return mrpbOptions{}, fmt.Errorf("meshropebridge: depth must be in [%v, %v], got %v", mrpbMinDepth, mrpbMaxDepth, opts.Depth)
+		return mrpbOptions{}, fmt.Errorf("gen mesh ropebridge: depth must be in [%v, %v], got %v", mrpbMinDepth, mrpbMaxDepth, opts.Depth)
 	}
 	if !mrpbIsFinite(opts.Height) || opts.Height < mrpbMinHeight || opts.Height > mrpbMaxHeight {
-		return mrpbOptions{}, fmt.Errorf("meshropebridge: height must be in [%v, %v], got %v", mrpbMinHeight, mrpbMaxHeight, opts.Height)
+		return mrpbOptions{}, fmt.Errorf("gen mesh ropebridge: height must be in [%v, %v], got %v", mrpbMinHeight, mrpbMaxHeight, opts.Height)
 	}
 	if !mrpbIsFinite(opts.Sag) || opts.Sag < 0 || opts.Sag > 1 {
-		return mrpbOptions{}, fmt.Errorf("meshropebridge: sag must be in [0, 1], got %v", opts.Sag)
+		return mrpbOptions{}, fmt.Errorf("gen mesh ropebridge: sag must be in [0, 1], got %v", opts.Sag)
 	}
 	return opts, nil
 }
@@ -494,14 +494,14 @@ func mrpbBuild(opts mrpbOptions) (*scenemodel.Built, mrpbReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mrpbReport{}, fmt.Errorf("meshropebridge: style %q produced no geometry", cfg.Style)
+		return nil, mrpbReport{}, fmt.Errorf("gen mesh ropebridge: style %q produced no geometry", cfg.Style)
 	}
 
 	nodeName := "ropebridge_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mrpbReport{}, fmt.Errorf("meshropebridge: build scene graph: %w", err)
+		return nil, mrpbReport{}, fmt.Errorf("gen mesh ropebridge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -537,7 +537,7 @@ func mrpbBuild(opts mrpbOptions) (*scenemodel.Built, mrpbReport, error) {
 
 func mrpbWriteGLB(outPath string, opts mrpbOptions) (mrpbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mrpbReport{}, errors.New("meshropebridge: output path is required")
+		return mrpbReport{}, errors.New("gen mesh ropebridge: output path is required")
 	}
 
 	built, rep, err := mrpbBuild(opts)
@@ -547,14 +547,14 @@ func mrpbWriteGLB(outPath string, opts mrpbOptions) (mrpbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrpbReport{}, fmt.Errorf("meshropebridge: export glb: %w", err)
+		return mrpbReport{}, fmt.Errorf("gen mesh ropebridge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mrpbReport{}, fmt.Errorf("meshropebridge: mkdir: %w", err)
+		return mrpbReport{}, fmt.Errorf("gen mesh ropebridge: mkdir: %w", err)
 	}
 	if err := mrpbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mrpbReport{}, fmt.Errorf("meshropebridge: write %s: %w", outPath, err)
+		return mrpbReport{}, fmt.Errorf("gen mesh ropebridge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

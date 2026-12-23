@@ -123,7 +123,7 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+")")
 	fs.IntVar(&size, "size", ttrctDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrctMinSize, ttrctMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrctDefaultRepeat, fmt.Sprintf("tile pattern `repeats` per axis (%d..%d)", ttrctMinRepeat, ttrctMaxRepeat))
@@ -134,11 +134,11 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texterracotta takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex terracotta takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texterracotta requires -out <prefix>")
+			return clikit.Usagef("gen tex terracotta requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -122,7 +122,7 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output directory or file `prefix` for 5-map PBR PNG output (required)")
+	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "hvac", "louver vent architectural `style` ("+strings.Join(tvntlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tvntlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tvntlMinSize, tvntlMaxSize))
 	fs.IntVar(&repeat, "repeat", tvntlDefaultRepeat, fmt.Sprintf("periodic louver bay `repeats` per tile (%d..%d)", tvntlMinRepeat, tvntlMaxRepeat))
@@ -133,11 +133,11 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texventlouver takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ventlouver takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texventlouver requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex ventlouver requires -o <dir-or-prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

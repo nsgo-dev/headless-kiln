@@ -195,9 +195,9 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 		"-color", "chrome",
 		"-seed", "9",
 		"-json",
-		"-out", outStudio,
+		"-o", outStudio,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspotlight studio exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh spotlight studio exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msplResult
@@ -232,9 +232,9 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 		"-tilt", "45",
 		"-lit=false",
 		"-barndoors=false",
-		"-out", outSearch,
+		"-o", outSearch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspotlight searchlight exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh spotlight searchlight exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSearch) || !strings.Contains(stdout.String(), "preset=searchlight") || !strings.Contains(stdout.String(), "color=olive") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -247,13 +247,13 @@ func TestMeshSpotlightCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "spotlight"},
-		{"gen", "mesh", "spotlight", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-tilt", "-46", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-tilt", "76", "-out", outPath},
-		{"gen", "mesh", "spotlight", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "spotlight", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-tilt", "-46", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-tilt", "76", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-color", "neonpink", "-o", outPath},
 	}
 
 	for _, args := range cases {

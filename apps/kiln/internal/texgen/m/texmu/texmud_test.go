@@ -28,7 +28,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmud exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex mud exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmudResult
@@ -71,7 +71,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 		"-roughness-map",
 		"-o", roughOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmud roughness mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex mud roughness mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), roughOut) ||
 		!strings.Contains(stdout.String(), "mode=red-clay") ||
@@ -102,7 +102,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmud heightmap mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex mud heightmap mode exit %d, stderr=%s", code, stderr.String())
 	}
 	gotHeight := clikittest.ReadNRGBA(t, heightOut)
 	for i := 0; i < len(gotHeight.Pix); i += 4 {

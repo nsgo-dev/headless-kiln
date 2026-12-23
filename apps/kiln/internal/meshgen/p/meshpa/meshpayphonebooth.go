@@ -118,7 +118,7 @@ func mpypbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mpypbDefaultStyle, "booth `style`: british, nyc, or japanese")
 	fs.StringVar(&material, "material", mpypbDefaultMaterial, "material `preset`: default, weathered, chrome, or night")
 	fs.Float64Var(&width, "width", mpypbDefaultWidth, "overall booth `width` in meters (0.75..2.20)")
@@ -131,11 +131,11 @@ func mpypbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpayphonebooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh payphonebooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpayphonebooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh payphonebooth needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1296,10 +1296,10 @@ func mpypbBuildJapanese(b *mpypbBuilder, opts mpypbOptions, rng *mpypbRNG) {
 
 func mpypbBuildScene(opts mpypbOptions) (*scenemodel.Built, mpypbReport, error) {
 	if !mpypbValidStyle(opts.Style) {
-		return nil, mpypbReport{}, fmt.Errorf("meshpayphonebooth: unsupported style %q", opts.Style)
+		return nil, mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: unsupported style %q", opts.Style)
 	}
 	if !mpypbValidMaterial(opts.Material) {
-		return nil, mpypbReport{}, fmt.Errorf("meshpayphonebooth: unsupported material %q", opts.Material)
+		return nil, mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: unsupported material %q", opts.Material)
 	}
 
 	rng := mpypbNewRNG(opts.Seed)
@@ -1377,7 +1377,7 @@ func mpypbBuildScene(opts mpypbOptions) (*scenemodel.Built, mpypbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("payphone_booth")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpypbReport{}, fmt.Errorf("meshpayphonebooth: build scene graph: %w", err)
+		return nil, mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1448,7 +1448,7 @@ func mpypbBuildScene(opts mpypbOptions) (*scenemodel.Built, mpypbReport, error) 
 
 func mpypbWriteGLB(outPath string, opts mpypbOptions) (mpypbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpypbReport{}, errors.New("meshpayphonebooth: output path is required")
+		return mpypbReport{}, errors.New("gen mesh payphonebooth: output path is required")
 	}
 	built, rep, err := mpypbBuildScene(opts)
 	if err != nil {
@@ -1456,13 +1456,13 @@ func mpypbWriteGLB(outPath string, opts mpypbOptions) (mpypbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpypbReport{}, fmt.Errorf("meshpayphonebooth: export glb: %w", err)
+		return mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpypbReport{}, fmt.Errorf("meshpayphonebooth: mkdir: %w", err)
+		return mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: mkdir: %w", err)
 	}
 	if err := mpypbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpypbReport{}, fmt.Errorf("meshpayphonebooth: write %s: %w", outPath, err)
+		return mpypbReport{}, fmt.Errorf("gen mesh payphonebooth: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

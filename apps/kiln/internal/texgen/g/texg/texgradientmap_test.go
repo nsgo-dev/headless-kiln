@@ -31,7 +31,7 @@ func TestTexGradientMapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texgradientmap",
 		"-in", inPath,
-		"-out", customOut,
+		"-o", customOut,
 		"-stops", "0:#000000,0.5:#ff0000,1:#ffffff",
 		"-interp", "linear",
 		"-source", "luma",
@@ -65,7 +65,7 @@ func TestTexGradientMapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texgradientmap",
 		"-in", inPath,
-		"-out", presetOut,
+		"-o", presetOut,
 		"-preset", "fire",
 		"-interp", "smooth",
 		"-invert",
@@ -94,14 +94,14 @@ func TestTexGradientMapCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texgradientmap"},
 		{"texgradientmap", "-in", inPath},
-		{"texgradientmap", "-out", outPath},
-		{"texgradientmap", "extra.png", "-in", inPath, "-out", outPath, "-preset", "fire"},
-		{"texgradientmap", "-in", inPath, "-out", outPath},
-		{"texgradientmap", "-in", inPath, "-out", outPath, "-preset", "unknown"},
-		{"texgradientmap", "-in", inPath, "-out", outPath, "-preset", "fire", "-interp", "cubic"},
-		{"texgradientmap", "-in", inPath, "-out", outPath, "-preset", "fire", "-source", "hsv"},
-		{"texgradientmap", "-in", inPath, "-out", outPath, "-preset", "fire", "-mix", "-0.1"},
-		{"texgradientmap", "-in", inPath, "-out", outPath, "-preset", "fire", "-mix", "1.5"},
+		{"texgradientmap", "-o", outPath},
+		{"texgradientmap", "extra.png", "-in", inPath, "-o", outPath, "-preset", "fire"},
+		{"texgradientmap", "-in", inPath, "-o", outPath},
+		{"texgradientmap", "-in", inPath, "-o", outPath, "-preset", "unknown"},
+		{"texgradientmap", "-in", inPath, "-o", outPath, "-preset", "fire", "-interp", "cubic"},
+		{"texgradientmap", "-in", inPath, "-o", outPath, "-preset", "fire", "-source", "hsv"},
+		{"texgradientmap", "-in", inPath, "-o", outPath, "-preset", "fire", "-mix", "-0.1"},
+		{"texgradientmap", "-in", inPath, "-o", outPath, "-preset", "fire", "-mix", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -116,7 +116,7 @@ func TestTexGradientMapCLIUsageErrors(t *testing.T) {
 	if code := Run([]string{
 		"texgradientmap",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-stops", "#000000",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {

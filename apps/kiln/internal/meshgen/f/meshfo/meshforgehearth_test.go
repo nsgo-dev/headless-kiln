@@ -227,7 +227,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforgehearth medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh forgehearth medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfghtResult
@@ -266,7 +266,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPortable,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforgehearth portable exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh forgehearth portable exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPortable) ||
 		!strings.Contains(stdout.String(), "style=portable") ||

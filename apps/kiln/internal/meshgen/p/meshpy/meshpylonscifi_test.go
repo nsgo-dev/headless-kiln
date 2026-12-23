@@ -38,7 +38,7 @@ func TestMeshPylonSciFiStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshpylonscifi %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh pylonscifi %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpylsResult
@@ -243,7 +243,7 @@ func TestMeshPylonSciFiDeterminism(t *testing.T) {
 		t.Fatalf("read B: %v", err)
 	}
 	if !bytes.Equal(aBytes, bBytes) {
-		t.Fatalf("meshpylonscifi output is not byte-for-byte deterministic")
+		t.Fatalf("gen mesh pylonscifi output is not byte-for-byte deterministic")
 	}
 }
 

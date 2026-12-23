@@ -29,7 +29,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWaypost,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsign exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh sign exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msgnResult
@@ -64,7 +64,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 		"-style", "billboard",
 		"-o", outBillboard,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsign billboard exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh sign billboard exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBillboard) || !strings.Contains(stdout.String(), "style=billboard") || !strings.Contains(stdout.String(), "submeshes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

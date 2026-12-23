@@ -104,11 +104,11 @@ func mhmwvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhumvee takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh humvee takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhumvee needs -o <output.glb>")
+			return clikit.Usagef("gen mesh humvee needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1315,7 +1315,7 @@ func mhmwvBuild(opts mhmwvOptions) (*scenemodel.Built, mhmwvReport, error) {
 	case "cargo":
 		mhmwvBuildCargoDetails(ms, lay, rng)
 	default:
-		return nil, mhmwvReport{}, fmt.Errorf("meshhumvee: unsupported style %q", opts.Style)
+		return nil, mhmwvReport{}, fmt.Errorf("gen mesh humvee: unsupported style %q", opts.Style)
 	}
 
 	// Style-appropriate armor & canvas color palettes
@@ -1468,7 +1468,7 @@ func mhmwvBuild(opts mhmwvOptions) (*scenemodel.Built, mhmwvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("humvee")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhmwvReport{}, fmt.Errorf("meshhumvee: build scene graph: %w", err)
+		return nil, mhmwvReport{}, fmt.Errorf("gen mesh humvee: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1537,7 +1537,7 @@ func mhmwvBuild(opts mhmwvOptions) (*scenemodel.Built, mhmwvReport, error) {
 
 func mhmwvWriteGLB(outPath string, opts mhmwvOptions) (mhmwvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhmwvReport{}, errors.New("meshhumvee: output path is required")
+		return mhmwvReport{}, errors.New("gen mesh humvee: output path is required")
 	}
 	built, rep, err := mhmwvBuild(opts)
 	if err != nil {
@@ -1545,13 +1545,13 @@ func mhmwvWriteGLB(outPath string, opts mhmwvOptions) (mhmwvReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhmwvReport{}, fmt.Errorf("meshhumvee: export glb: %w", err)
+		return mhmwvReport{}, fmt.Errorf("gen mesh humvee: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhmwvReport{}, fmt.Errorf("meshhumvee: mkdir: %w", err)
+		return mhmwvReport{}, fmt.Errorf("gen mesh humvee: mkdir: %w", err)
 	}
 	if err := mhmwvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhmwvReport{}, fmt.Errorf("meshhumvee: write %s: %w", outPath, err)
+		return mhmwvReport{}, fmt.Errorf("gen mesh humvee: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

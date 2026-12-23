@@ -76,7 +76,7 @@ func mmnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmnqDefaultPreset, "mannequin `preset`: fashion, tailor, artist, crashtest, horror, or cyber")
 	fs.Float64Var(&scale, "scale", mmnqDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.StringVar(&pose, "pose", "", "mannequin `pose`: neutral, contrapposto, action, or seated (empty uses preset default)")
@@ -87,11 +87,11 @@ func mmnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmannequin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mannequin takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmannequin needs -out <output.glb>")
+			return clikit.Usagef("gen mesh mannequin needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -281,7 +281,7 @@ func mmnqNormalize(opts mmnqOptions) (mmnqNormalized, error) {
 	switch preset {
 	case "fashion", "tailor", "artist", "crashtest", "horror", "cyber":
 	default:
-		return mmnqNormalized{}, fmt.Errorf("meshmannequin: unsupported preset %q", opts.Preset)
+		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: unsupported preset %q", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -289,7 +289,7 @@ func mmnqNormalize(opts mmnqOptions) (mmnqNormalized, error) {
 		scale = mmnqDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mmnqNormalized{}, fmt.Errorf("meshmannequin: scale must be finite and > 0, got %v", opts.Scale)
+		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	spec := mmnqPresetDefaults(preset)
@@ -300,7 +300,7 @@ func mmnqNormalize(opts mmnqOptions) (mmnqNormalized, error) {
 	switch pose {
 	case "neutral", "contrapposto", "action", "seated":
 	default:
-		return mmnqNormalized{}, fmt.Errorf("meshmannequin: unsupported pose %q", opts.Pose)
+		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: unsupported pose %q", opts.Pose)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -310,7 +310,7 @@ func mmnqNormalize(opts mmnqOptions) (mmnqNormalized, error) {
 	switch finish {
 	case "white", "linen", "wood", "yellow", "chrome", "weathered":
 	default:
-		return mmnqNormalized{}, fmt.Errorf("meshmannequin: unsupported finish %q", opts.Finish)
+		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: unsupported finish %q", opts.Finish)
 	}
 
 	return mmnqNormalized{
@@ -544,7 +544,7 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mmnqReport{}, fmt.Errorf("meshmannequin: build scene graph: %w", err)
+		return nil, mmnqReport{}, fmt.Errorf("gen mesh mannequin: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -579,7 +579,7 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 
 func mmnqWriteGLB(outPath string, opts mmnqOptions) (mmnqReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmnqReport{}, errors.New("meshmannequin: output path is required")
+		return mmnqReport{}, errors.New("gen mesh mannequin: output path is required")
 	}
 
 	built, rep, err := mmnqBuild(opts)
@@ -589,14 +589,14 @@ func mmnqWriteGLB(outPath string, opts mmnqOptions) (mmnqReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmnqReport{}, fmt.Errorf("meshmannequin: export glb: %w", err)
+		return mmnqReport{}, fmt.Errorf("gen mesh mannequin: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmnqReport{}, fmt.Errorf("meshmannequin: mkdir: %w", err)
+		return mmnqReport{}, fmt.Errorf("gen mesh mannequin: mkdir: %w", err)
 	}
 	if err := mmnqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmnqReport{}, fmt.Errorf("meshmannequin: write %s: %w", outPath, err)
+		return mmnqReport{}, fmt.Errorf("gen mesh mannequin: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

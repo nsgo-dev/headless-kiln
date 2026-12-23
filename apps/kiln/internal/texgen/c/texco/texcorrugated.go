@@ -149,11 +149,11 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcorrugated takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex corrugated takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texcorrugated requires -o <output.png>")
+			return clikit.Usagef("gen tex corrugated requires -o <output.png>")
 		}
 
 		style, err := txcrParseStyle(styleStr)

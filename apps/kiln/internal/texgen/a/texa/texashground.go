@@ -97,7 +97,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tashgDefaultStyle, "ash ground `style` ("+strings.Join(tashgStyles, ", ")+")")
 	fs.IntVar(&size, "size", tashgDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tashgMinSize, tashgMaxSize))
 	fs.IntVar(&repeat, "repeat", tashgDefaultRepeat, fmt.Sprintf("tiling pattern `repeat` frequency per tile (%d..%d)", tashgMinRepeat, tashgMaxRepeat))
@@ -108,11 +108,11 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texashground takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex ashground takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texashground requires -out <directory>")
+			return clikit.Usagef("gen tex ashground requires -o <directory>")
 		}
 
 		style, err := tashgParseStyle(styleStr)

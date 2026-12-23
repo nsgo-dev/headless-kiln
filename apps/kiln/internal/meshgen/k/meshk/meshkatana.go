@@ -96,7 +96,7 @@ func mktnKatanaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mktnDefaultPreset, "weapon `preset`: katana, daisho, nodachi, tanto, cyber, or naginata")
 	fs.Float64Var(&scale, "scale", mktnDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&curve, "curve", mktnDefaultCurve, "blade sori curvature `factor` (0..2)")
@@ -109,11 +109,11 @@ func mktnKatanaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshkatana takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh katana takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshkatana needs -out <output.glb>")
+			return clikit.Usagef("gen mesh katana needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -240,7 +240,7 @@ func mktnBuildScene(opts mktnOptions) (*scenemodel.Built, mktnKatanaResult, erro
 		spec := mktnNaginataSpec()
 		asm.buildNaginataProp(spec)
 	default:
-		return nil, mktnKatanaResult{}, fmt.Errorf("meshkatana: unsupported preset %q", opts.Preset)
+		return nil, mktnKatanaResult{}, fmt.Errorf("gen mesh katana: unsupported preset %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly on Y=0.
@@ -321,7 +321,7 @@ func mktnBuildScene(opts mktnOptions) (*scenemodel.Built, mktnKatanaResult, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("katana")
 	if err := root.AddChild(node); err != nil {
-		return nil, mktnKatanaResult{}, fmt.Errorf("meshkatana: build scene graph: %w", err)
+		return nil, mktnKatanaResult{}, fmt.Errorf("gen mesh katana: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -362,13 +362,13 @@ func mktnWriteGLB(outPath string, opts mktnOptions) (mktnKatanaResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mktnKatanaResult{}, fmt.Errorf("meshkatana: export glb: %w", err)
+		return mktnKatanaResult{}, fmt.Errorf("gen mesh katana: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mktnKatanaResult{}, fmt.Errorf("meshkatana: mkdir: %w", err)
+		return mktnKatanaResult{}, fmt.Errorf("gen mesh katana: mkdir: %w", err)
 	}
 	if err := mktnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mktnKatanaResult{}, fmt.Errorf("meshkatana: write %s: %w", outPath, err)
+		return mktnKatanaResult{}, fmt.Errorf("gen mesh katana: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

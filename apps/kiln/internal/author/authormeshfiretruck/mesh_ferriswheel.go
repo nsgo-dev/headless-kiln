@@ -221,24 +221,24 @@ func mfrwNormalizeOptions(opts MeshFerrisWheelOptions) (mfrwNormalizedOpts, erro
 	switch preset {
 	case "carnival", "observation", "vintage", "abandoned", "cyberpunk":
 	default:
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: unsupported preset %q (want carnival, observation, vintage, abandoned, or cyberpunk)", opts.Preset)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: unsupported preset %q (want carnival, observation, vintage, abandoned, or cyberpunk)", opts.Preset)
 	}
 
 	defR, defH, defG, defS := MeshFerrisWheelPresetDefaults(preset)
 
 	radius := opts.Radius
 	if !mfrwIsFinite(radius) {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: radius must be finite, got %v", opts.Radius)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: radius must be finite, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = defR
 	} else if radius < mfrwMinRadius || radius > mfrwMaxRadius {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: radius must be 0 or in [%.1f, %.1f], got %v", mfrwMinRadius, mfrwMaxRadius, opts.Radius)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: radius must be 0 or in [%.1f, %.1f], got %v", mfrwMinRadius, mfrwMaxRadius, opts.Radius)
 	}
 
 	hubHeight := opts.HubHeight
 	if !mfrwIsFinite(hubHeight) {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: hub-height must be finite, got %v", opts.HubHeight)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: hub-height must be finite, got %v", opts.HubHeight)
 	}
 	if hubHeight == 0 {
 		if opts.Radius == 0 {
@@ -251,25 +251,25 @@ func mfrwNormalizeOptions(opts MeshFerrisWheelOptions) (mfrwNormalizedOpts, erro
 		}
 	}
 	if hubHeight < radius+mfrwMinHubClear || hubHeight > mfrwMaxHubHeight {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: hub-height must be in [radius+%.1f, %.1f], got %v (radius=%v)", mfrwMinHubClear, mfrwMaxHubHeight, hubHeight, radius)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: hub-height must be in [radius+%.1f, %.1f], got %v (radius=%v)", mfrwMinHubClear, mfrwMaxHubHeight, hubHeight, radius)
 	}
 
 	gondolas := opts.Gondolas
 	if gondolas == 0 {
 		gondolas = defG
 	} else if gondolas < mfrwMinGondolas || gondolas > mfrwMaxGondolas {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: gondolas must be 0 or in [%d, %d], got %d", mfrwMinGondolas, mfrwMaxGondolas, opts.Gondolas)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: gondolas must be 0 or in [%d, %d], got %d", mfrwMinGondolas, mfrwMaxGondolas, opts.Gondolas)
 	}
 
 	if !mfrwIsFinite(opts.WheelAngle) {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: wheel-angle must be finite, got %v", opts.WheelAngle)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: wheel-angle must be finite, got %v", opts.WheelAngle)
 	}
 
 	spokes := opts.Spokes
 	if spokes == 0 {
 		spokes = defS
 	} else if spokes < mfrwMinSpokes || spokes > mfrwMaxSpokes {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: spokes must be 0 or in [%d, %d], got %d", mfrwMinSpokes, mfrwMaxSpokes, opts.Spokes)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: spokes must be 0 or in [%d, %d], got %d", mfrwMinSpokes, mfrwMaxSpokes, opts.Spokes)
 	}
 
 	segments := opts.Segments
@@ -277,7 +277,7 @@ func mfrwNormalizeOptions(opts MeshFerrisWheelOptions) (mfrwNormalizedOpts, erro
 		segments = mfrwDefaultSegments
 	}
 	if segments < mfrwMinSegments || segments > mfrwMaxSegments {
-		return mfrwNormalizedOpts{}, fmt.Errorf("meshferriswheel: segments must be in [%d, %d], got %d", mfrwMinSegments, mfrwMaxSegments, segments)
+		return mfrwNormalizedOpts{}, fmt.Errorf("gen mesh ferriswheel: segments must be in [%d, %d], got %d", mfrwMinSegments, mfrwMaxSegments, segments)
 	}
 
 	pal := mfrwPaletteForPreset(preset)
@@ -288,7 +288,7 @@ func mfrwNormalizeOptions(opts MeshFerrisWheelOptions) (mfrwNormalizedOpts, erro
 		}
 		c, err := mfrwParseHexRGBLinear(raw)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshferriswheel: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh ferriswheel: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -467,7 +467,7 @@ func BuildMeshFerrisWheel(opts MeshFerrisWheelOptions) (*scenemodel.Built, MeshF
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ferris_wheel")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFerrisWheelReport{}, fmt.Errorf("meshferriswheel: build scene graph: %w", err)
+		return nil, MeshFerrisWheelReport{}, fmt.Errorf("gen mesh ferriswheel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -504,7 +504,7 @@ func BuildMeshFerrisWheel(opts MeshFerrisWheelOptions) (*scenemodel.Built, MeshF
 // WriteMeshFerrisWheelGLB generates a procedural Ferris wheel landmark and writes it atomically to outPath.
 func WriteMeshFerrisWheelGLB(outPath string, opts MeshFerrisWheelOptions) (MeshFerrisWheelReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFerrisWheelReport{}, errors.New("meshferriswheel: output path is required")
+		return MeshFerrisWheelReport{}, errors.New("gen mesh ferriswheel: output path is required")
 	}
 
 	built, rep, err := BuildMeshFerrisWheel(opts)
@@ -514,14 +514,14 @@ func WriteMeshFerrisWheelGLB(outPath string, opts MeshFerrisWheelOptions) (MeshF
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFerrisWheelReport{}, fmt.Errorf("meshferriswheel: export glb: %w", err)
+		return MeshFerrisWheelReport{}, fmt.Errorf("gen mesh ferriswheel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFerrisWheelReport{}, fmt.Errorf("meshferriswheel: mkdir: %w", err)
+		return MeshFerrisWheelReport{}, fmt.Errorf("gen mesh ferriswheel: mkdir: %w", err)
 	}
 	if err := mfrwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFerrisWheelReport{}, fmt.Errorf("meshferriswheel: write %s: %w", outPath, err)
+		return MeshFerrisWheelReport{}, fmt.Errorf("gen mesh ferriswheel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

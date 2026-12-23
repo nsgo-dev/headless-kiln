@@ -36,7 +36,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outEgyptian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobelisk egyptian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh obelisk egyptian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc moblResult
@@ -75,7 +75,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 		"-rune-bands", "3",
 		"-o", outPylon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshobelisk pylon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh obelisk pylon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPylon) || !strings.Contains(stdout.String(), "preset=pylon") || !strings.Contains(stdout.String(), "runeBands=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

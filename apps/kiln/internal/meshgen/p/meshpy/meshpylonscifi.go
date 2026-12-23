@@ -93,11 +93,11 @@ func mpylsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpylonscifi takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pylonscifi takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpylonscifi needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pylonscifi needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -310,7 +310,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 		style = mpylsDefaultStyle
 	}
 	if !mpylsValidStyle(style) {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: unsupported style %q", opts.Style)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mpylsStyleDefaults(style)
@@ -327,13 +327,13 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 		height = defH
 	}
 	if !mpylsIsFinite(width) || width < mpylsMinWidth || width > mpylsMaxWidth {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: width out of range [%v, %v]: %v", mpylsMinWidth, mpylsMaxWidth, width)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: width out of range [%v, %v]: %v", mpylsMinWidth, mpylsMaxWidth, width)
 	}
 	if !mpylsIsFinite(depth) || depth < mpylsMinDepth || depth > mpylsMaxDepth {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: depth out of range [%v, %v]: %v", mpylsMinDepth, mpylsMaxDepth, depth)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: depth out of range [%v, %v]: %v", mpylsMinDepth, mpylsMaxDepth, depth)
 	}
 	if !mpylsIsFinite(height) || height < mpylsMinHeight || height > mpylsMaxHeight {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: height out of range [%v, %v]: %v", mpylsMinHeight, mpylsMaxHeight, height)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: height out of range [%v, %v]: %v", mpylsMinHeight, mpylsMaxHeight, height)
 	}
 
 	b := mpylsNewBuckets()
@@ -358,7 +358,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: style %q produced no geometry", style)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: style %q produced no geometry", style)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -522,7 +522,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pylonscifi")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpylsReport{}, fmt.Errorf("meshpylonscifi: build scene graph: %w", err)
+		return nil, mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -556,7 +556,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 
 func mpylsWriteGLB(outPath string, opts mpylsOptions) (mpylsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpylsReport{}, errors.New("meshpylonscifi: output path is required")
+		return mpylsReport{}, errors.New("gen mesh pylonscifi: output path is required")
 	}
 
 	built, rep, err := mpylsBuildModel(opts)
@@ -566,14 +566,14 @@ func mpylsWriteGLB(outPath string, opts mpylsOptions) (mpylsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpylsReport{}, fmt.Errorf("meshpylonscifi: export glb: %w", err)
+		return mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpylsReport{}, fmt.Errorf("meshpylonscifi: mkdir: %w", err)
+		return mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: mkdir: %w", err)
 	}
 	if err := mpylsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpylsReport{}, fmt.Errorf("meshpylonscifi: write %s: %w", outPath, err)
+		return mpylsReport{}, fmt.Errorf("gen mesh pylonscifi: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

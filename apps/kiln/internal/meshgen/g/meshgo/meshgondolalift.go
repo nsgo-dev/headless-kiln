@@ -94,11 +94,11 @@ func mgdlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgondolalift takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gondolalift takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgondolalift needs -o <output.glb>")
+			return clikit.Usagef("gen mesh gondolalift needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -418,7 +418,7 @@ func mgdlfBuildScene(opts mgdlfOptions) (*scenemodel.Built, mgdlfReport, error) 
 	case "urban":
 		b.buildUrban(canonW, canonD, canonH, cfg.open)
 	default:
-		return nil, mgdlfReport{}, fmt.Errorf("meshgondolalift: unsupported style %q", cfg.style)
+		return nil, mgdlfReport{}, fmt.Errorf("gen mesh gondolalift: unsupported style %q", cfg.style)
 	}
 
 	pal := mgdlfMaterialsForStyle(cfg.style, cfg.lit)
@@ -499,7 +499,7 @@ func mgdlfBuildScene(opts mgdlfOptions) (*scenemodel.Built, mgdlfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gondolalift")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgdlfReport{}, fmt.Errorf("meshgondolalift: build scene graph: %w", err)
+		return nil, mgdlfReport{}, fmt.Errorf("gen mesh gondolalift: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -573,13 +573,13 @@ func mgdlfWriteGLB(outPath string, opts mgdlfOptions) (mgdlfReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgdlfReport{}, fmt.Errorf("meshgondolalift: export glb: %w", err)
+		return mgdlfReport{}, fmt.Errorf("gen mesh gondolalift: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgdlfReport{}, fmt.Errorf("meshgondolalift: mkdir: %w", err)
+		return mgdlfReport{}, fmt.Errorf("gen mesh gondolalift: mkdir: %w", err)
 	}
 	if err := mgdlfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgdlfReport{}, fmt.Errorf("meshgondolalift: write %s: %w", outPath, err)
+		return mgdlfReport{}, fmt.Errorf("gen mesh gondolalift: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

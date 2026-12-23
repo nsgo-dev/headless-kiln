@@ -87,11 +87,11 @@ func mskpqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshskatepark takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh skatepark takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshskatepark needs -o <output.glb>")
+			return clikit.Usagef("gen mesh skatepark needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -179,19 +179,19 @@ func mskpqBuildModel(opts mskpqOptions) (*scenemodel.Built, mskpqResult, error) 
 	switch style {
 	case "quarterpipe", "funbox", "plaza":
 	default:
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: unsupported style %q", opts.Style)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: unsupported style %q", opts.Style)
 	}
 	if !mskpqIsFinite(opts.Width) || opts.Width <= 0 {
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: width must be finite and > 0, got %v", opts.Width)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mskpqIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: depth must be finite and > 0, got %v", opts.Depth)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mskpqIsFinite(opts.Height) || opts.Height <= 0 {
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: height must be finite and > 0, got %v", opts.Height)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Segments < 6 || opts.Segments > 48 {
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: segments must be in [6, 48], got %d", opts.Segments)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: segments must be in [6, 48], got %d", opts.Segments)
 	}
 
 	ms := mskpqNewMeshSet()
@@ -279,7 +279,7 @@ func mskpqBuildModel(opts mskpqOptions) (*scenemodel.Built, mskpqResult, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("skatepark_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mskpqResult{}, fmt.Errorf("meshskatepark: build scene graph: %w", err)
+		return nil, mskpqResult{}, fmt.Errorf("gen mesh skatepark: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -347,7 +347,7 @@ func mskpqBuildModel(opts mskpqOptions) (*scenemodel.Built, mskpqResult, error) 
 
 func mskpqWriteGLB(outPath string, opts mskpqOptions) (mskpqResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mskpqResult{}, errors.New("meshskatepark: output path is required")
+		return mskpqResult{}, errors.New("gen mesh skatepark: output path is required")
 	}
 
 	built, rep, err := mskpqBuildModel(opts)
@@ -357,14 +357,14 @@ func mskpqWriteGLB(outPath string, opts mskpqOptions) (mskpqResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mskpqResult{}, fmt.Errorf("meshskatepark: export glb: %w", err)
+		return mskpqResult{}, fmt.Errorf("gen mesh skatepark: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mskpqResult{}, fmt.Errorf("meshskatepark: mkdir: %w", err)
+		return mskpqResult{}, fmt.Errorf("gen mesh skatepark: mkdir: %w", err)
 	}
 	if err := mskpqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mskpqResult{}, fmt.Errorf("meshskatepark: write %s: %w", outPath, err)
+		return mskpqResult{}, fmt.Errorf("gen mesh skatepark: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

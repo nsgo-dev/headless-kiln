@@ -127,19 +127,19 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	switch style {
 	case "grandfather", "street", "wall", "mantel", "alarm":
 	default:
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: unsupported style %q (want grandfather, street, wall, mantel, or alarm)", opts.Style)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: unsupported style %q (want grandfather, street, wall, mantel, or alarm)", opts.Style)
 	}
 
 	if math.IsNaN(opts.Hour) || math.IsInf(opts.Hour, 0) || opts.Hour < 0 || opts.Hour > 12 {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: hour must be finite and in [0, 12], got %v", opts.Hour)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: hour must be finite and in [0, 12], got %v", opts.Hour)
 	}
 	if math.IsNaN(opts.Minute) || math.IsInf(opts.Minute, 0) || opts.Minute < 0 || opts.Minute > 60 {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: minute must be finite and in [0, 60], got %v", opts.Minute)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: minute must be finite and in [0, 60], got %v", opts.Minute)
 	}
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: height must be finite and >= 0, got %v", opts.Height)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: height must be finite and >= 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = mclkDefaultHeightForStyle(style)
@@ -156,7 +156,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	caseColor, caseCanon, err := mclkParseHexColor(caseHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: invalid case-color %q: %w", opts.CaseColor, err)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid case-color %q: %w", opts.CaseColor, err)
 	}
 
 	dialHex := strings.TrimSpace(opts.DialColor)
@@ -165,7 +165,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	dialColor, dialCanon, err := mclkParseHexColor(dialHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: invalid dial-color %q: %w", opts.DialColor, err)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid dial-color %q: %w", opts.DialColor, err)
 	}
 
 	handHex := strings.TrimSpace(opts.HandColor)
@@ -174,7 +174,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	handColor, handCanon, err := mclkParseHexColor(handHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("meshclock: invalid hand-color %q: %w", opts.HandColor, err)
+		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid hand-color %q: %w", opts.HandColor, err)
 	}
 
 	return mclkNormalizedOpts{
@@ -217,14 +217,14 @@ func BuildMeshClock(opts MeshClockOptions) (*scenemodel.Built, MeshClockReport, 
 	}
 
 	if len(caseB.pos) == 0 || len(dialB.pos) == 0 || len(handB.pos) == 0 {
-		return nil, MeshClockReport{}, fmt.Errorf("meshclock: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshClockReport{}, fmt.Errorf("gen mesh clock: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground at Y = 0 and scale uniformly to target height.
 	bMin, bMax := mclkCombinedBounds(caseB, dialB, handB)
 	rawHeight := bMax[1] - bMin[1]
 	if rawHeight <= 1e-9 {
-		return nil, MeshClockReport{}, fmt.Errorf("meshclock: degenerate height for style %q", cfg.style)
+		return nil, MeshClockReport{}, fmt.Errorf("gen mesh clock: degenerate height for style %q", cfg.style)
 	}
 	scale := cfg.height / rawHeight
 	shiftY := -bMin[1]
@@ -320,7 +320,7 @@ func BuildMeshClock(opts MeshClockOptions) (*scenemodel.Built, MeshClockReport, 
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshClockReport{}, fmt.Errorf("meshclock: attach node: %w", err)
+		return nil, MeshClockReport{}, fmt.Errorf("gen mesh clock: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -356,7 +356,7 @@ func BuildMeshClock(opts MeshClockOptions) (*scenemodel.Built, MeshClockReport, 
 // WriteMeshClockGLB generates a clock prop mesh and writes it atomically to outPath.
 func WriteMeshClockGLB(outPath string, opts MeshClockOptions) (MeshClockReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshClockReport{}, errors.New("meshclock: output path is required")
+		return MeshClockReport{}, errors.New("gen mesh clock: output path is required")
 	}
 
 	built, rep, err := BuildMeshClock(opts)
@@ -366,14 +366,14 @@ func WriteMeshClockGLB(outPath string, opts MeshClockOptions) (MeshClockReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshClockReport{}, fmt.Errorf("meshclock: export glb: %w", err)
+		return MeshClockReport{}, fmt.Errorf("gen mesh clock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshClockReport{}, fmt.Errorf("meshclock: mkdir: %w", err)
+		return MeshClockReport{}, fmt.Errorf("gen mesh clock: mkdir: %w", err)
 	}
 	if err := mclkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshClockReport{}, fmt.Errorf("meshclock: write %s: %w", outPath, err)
+		return MeshClockReport{}, fmt.Errorf("gen mesh clock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

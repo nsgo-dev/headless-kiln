@@ -215,11 +215,11 @@ func mrktParseHexColor(input, fallback, fieldName string) (string, [3]float32, e
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("meshrocket: %s %q must be #RRGGBB", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh rocket: %s %q must be #RRGGBB", fieldName, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("meshrocket: invalid hex %s %q", fieldName, input)
+		return "", [3]float32{}, fmt.Errorf("gen mesh rocket: invalid hex %s %q", fieldName, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -239,11 +239,11 @@ func mrktNormalizeOptions(opts MeshRocketOptions) (mrktNormalizedOpts, error) {
 	}
 	spec, ok := mrktSpecForStyle(style)
 	if !ok {
-		return mrktNormalizedOpts{}, fmt.Errorf("meshrocket: unsupported style %q (want retro, orbital, booster, lander, or missile)", opts.Style)
+		return mrktNormalizedOpts{}, fmt.Errorf("gen mesh rocket: unsupported style %q (want retro, orbital, booster, lander, or missile)", opts.Style)
 	}
 	height := opts.Height
 	if !mrktIsFinite(height) || height < 0 {
-		return mrktNormalizedOpts{}, fmt.Errorf("meshrocket: height must be finite and >= 0 (0 = style default), got %v", opts.Height)
+		return mrktNormalizedOpts{}, fmt.Errorf("gen mesh rocket: height must be finite and >= 0 (0 = style default), got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.defaultHeight
@@ -253,7 +253,7 @@ func mrktNormalizeOptions(opts MeshRocketOptions) (mrktNormalizedOpts, error) {
 		fins = spec.defaultFins
 	}
 	if fins < mrktMinFins || fins > mrktMaxFins {
-		return mrktNormalizedOpts{}, fmt.Errorf("meshrocket: fins must be 0 (style default) or in [%d, %d], got %d", mrktMinFins, mrktMaxFins, opts.Fins)
+		return mrktNormalizedOpts{}, fmt.Errorf("gen mesh rocket: fins must be 0 (style default) or in [%d, %d], got %d", mrktMinFins, mrktMaxFins, opts.Fins)
 	}
 	hullHex, hullLin, err := mrktParseHexColor(opts.HullColor, spec.hullHex, "hull-color")
 	if err != nil {
@@ -1263,7 +1263,7 @@ func BuildMeshRocket(opts MeshRocketOptions) (*scenemodel.Built, MeshRocketRepor
 func WriteMeshRocketGLB(outPath string, opts MeshRocketOptions) (MeshRocketReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshRocketReport{}, fmt.Errorf("meshrocket: output path is empty")
+		return MeshRocketReport{}, fmt.Errorf("gen mesh rocket: output path is empty")
 	}
 	built, report, err := BuildMeshRocket(opts)
 	if err != nil {
@@ -1271,7 +1271,7 @@ func WriteMeshRocketGLB(outPath string, opts MeshRocketOptions) (MeshRocketRepor
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshRocketReport{}, fmt.Errorf("meshrocket: export GLB: %w", err)
+		return MeshRocketReport{}, fmt.Errorf("gen mesh rocket: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshRocketReport{}, err

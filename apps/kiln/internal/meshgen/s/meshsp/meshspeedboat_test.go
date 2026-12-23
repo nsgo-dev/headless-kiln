@@ -190,7 +190,7 @@ func TestMeshSpeedboatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRunabout,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspeedboat runabout exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh speedboat runabout exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mspbtResult
@@ -226,7 +226,7 @@ func TestMeshSpeedboatCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outPatrol,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspeedboat patrol exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh speedboat patrol exit %d, stderr=%s", code, stderr.String())
 	}
 	plain := stdout.String()
 	if !strings.Contains(plain, outPatrol) || !strings.Contains(plain, "style=patrol") ||

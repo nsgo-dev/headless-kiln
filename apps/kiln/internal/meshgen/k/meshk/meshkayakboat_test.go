@@ -163,7 +163,7 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTouring,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkayakboat touring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh kayakboat touring exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mkykbResult
@@ -200,7 +200,7 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 		"-paddle=false",
 		"-o", outWW,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshkayakboat whitewater exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh kayakboat whitewater exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWW) ||
 		!strings.Contains(stdout.String(), "style=whitewater") ||

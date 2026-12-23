@@ -117,7 +117,7 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tcrtmDefaultStyle, "maple court flooring `style` (pro, gym, vintage)")
 	fs.IntVar(&size, "size", tcrtmDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrtmMinSize, tcrtmMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrtmDefaultRepeat, fmt.Sprintf("maple strip tile `repeat` factor (%d..%d)", tcrtmMinRepeat, tcrtmMaxRepeat))
@@ -128,11 +128,11 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcourtmaple takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex courtmaple takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texcourtmaple requires -out <directory>")
+			return clikit.Usagef("gen tex courtmaple requires -o <directory>")
 		}
 
 		style, err := tcrtmParseStyle(styleStr)

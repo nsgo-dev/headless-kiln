@@ -62,7 +62,7 @@ func TestTexSequinCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "sequin",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "6",
@@ -269,7 +269,7 @@ func TestTexSequinOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "sequin",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "diamond",
 		"-size", "32",
 		"-repeat", "4",
@@ -294,7 +294,7 @@ func TestTexSequinOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "sequin",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -316,16 +316,16 @@ func TestTexSequinCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "sequin", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "sequin", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "sequin", "-out", out, "-style", "hex", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "sequin", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "sequin", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "sequin", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "sequin", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "sequin", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "sequin", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "sequin", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "sequin", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "sequin", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "sequin", "-o", out, "-style", "hex", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "sequin", "-o", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "sequin", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "sequin", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "sequin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "sequin", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "sequin", "-o", out, "-repeat", "128", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "sequin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "sequin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

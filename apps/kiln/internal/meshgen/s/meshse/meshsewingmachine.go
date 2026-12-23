@@ -76,7 +76,7 @@ func mswgSewDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mswgDefaultPreset, "sewing machine `preset`: treadle, vintage, modern, industrial, tailor, or serger")
 	fs.Float64Var(&scale, "scale", mswgDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&cloth, "cloth", mswgDefaultCloth, "include draped fabric swatch feeding under the presser foot")
@@ -87,11 +87,11 @@ func mswgSewDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsewingmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sewingmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsewingmachine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh sewingmachine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -237,7 +237,7 @@ func mswgNormalizeOptions(opts mswgOptions) (mswgOptions, error) {
 	switch preset {
 	case "treadle", "vintage", "modern", "industrial", "tailor", "serger":
 	default:
-		return mswgOptions{}, fmt.Errorf("meshsewingmachine: unknown preset %q", opts.Preset)
+		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: unknown preset %q", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -245,7 +245,7 @@ func mswgNormalizeOptions(opts mswgOptions) (mswgOptions, error) {
 		scale = mswgDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mswgOptions{}, fmt.Errorf("meshsewingmachine: scale must be finite and > 0, got %v", opts.Scale)
+		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	spools := opts.Spools
@@ -253,7 +253,7 @@ func mswgNormalizeOptions(opts mswgOptions) (mswgOptions, error) {
 		spools = mswgDefaultSpools
 	}
 	if spools < mswgMinSpools || spools > mswgMaxSpools {
-		return mswgOptions{}, fmt.Errorf("meshsewingmachine: spools must be in [%d, %d], got %d", mswgMinSpools, mswgMaxSpools, opts.Spools)
+		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: spools must be in [%d, %d], got %d", mswgMinSpools, mswgMaxSpools, opts.Spools)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -263,7 +263,7 @@ func mswgNormalizeOptions(opts mswgOptions) (mswgOptions, error) {
 	switch finish {
 	case "blackgold", "white", "mint", "industrial", "weathered":
 	default:
-		return mswgOptions{}, fmt.Errorf("meshsewingmachine: unknown finish %q", opts.Finish)
+		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: unknown finish %q", opts.Finish)
 	}
 
 	return mswgOptions{
@@ -544,7 +544,7 @@ func mswgBuild(opts mswgOptions) (*scenemodel.Built, mswgReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sewingmachine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mswgReport{}, fmt.Errorf("meshsewingmachine: build scene graph: %w", err)
+		return nil, mswgReport{}, fmt.Errorf("gen mesh sewingmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -611,7 +611,7 @@ func mswgBuild(opts mswgOptions) (*scenemodel.Built, mswgReport, error) {
 
 func mswgWriteGLB(outPath string, opts mswgOptions) (mswgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mswgReport{}, errors.New("meshsewingmachine: output path is required")
+		return mswgReport{}, errors.New("gen mesh sewingmachine: output path is required")
 	}
 	built, rep, err := mswgBuild(opts)
 	if err != nil {
@@ -619,13 +619,13 @@ func mswgWriteGLB(outPath string, opts mswgOptions) (mswgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mswgReport{}, fmt.Errorf("meshsewingmachine: export glb: %w", err)
+		return mswgReport{}, fmt.Errorf("gen mesh sewingmachine: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mswgReport{}, fmt.Errorf("meshsewingmachine: mkdir: %w", err)
+		return mswgReport{}, fmt.Errorf("gen mesh sewingmachine: mkdir: %w", err)
 	}
 	if err := mswgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mswgReport{}, fmt.Errorf("meshsewingmachine: write %s: %w", outPath, err)
+		return mswgReport{}, fmt.Errorf("gen mesh sewingmachine: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

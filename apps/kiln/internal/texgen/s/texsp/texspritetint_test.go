@@ -29,7 +29,7 @@ func TestTexSpriteTintCLIEndToEnd(t *testing.T) {
 	code := Run([]string{
 		"texspritetint",
 		"-in", inPath,
-		"-out", outFlash,
+		"-o", outFlash,
 		"-preset", "hit-flash",
 		"-json",
 	}, nil, &stdout, &stderr)
@@ -61,7 +61,7 @@ func TestTexSpriteTintCLIEndToEnd(t *testing.T) {
 	code = Run([]string{
 		"texspritetint",
 		"-in", inPath,
-		"-out", outSil,
+		"-o", outSil,
 		"-preset", "silhouette",
 		"-color", "#102030",
 		"-strength", "1.0",
@@ -90,15 +90,15 @@ func TestTexSpriteTintCLIErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texspritetint"},
 		{"texspritetint", "-in", inPath},
-		{"texspritetint", "-out", outPath},
-		{"texspritetint", "-in", inPath, "-out", outPath, "extra.png"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-preset", "bogus"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-blend", "bogus"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-color", "not-hex"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-strength", "1.5"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-strength", "-0.1"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-alpha-scale", "1.5"},
-		{"texspritetint", "-in", inPath, "-out", outPath, "-alpha-scale", "-0.1"},
+		{"texspritetint", "-o", outPath},
+		{"texspritetint", "-in", inPath, "-o", outPath, "extra.png"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-preset", "bogus"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-blend", "bogus"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-color", "not-hex"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-strength", "1.5"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-strength", "-0.1"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-alpha-scale", "1.5"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-alpha-scale", "-0.1"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -109,7 +109,7 @@ func TestTexSpriteTintCLIErrors(t *testing.T) {
 
 	// Missing input file returns non-zero runtime error and valid -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texspritetint", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texspritetint", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code == ExitOK {
 		t.Fatalf("expected non-zero exit for missing input file")
 	}

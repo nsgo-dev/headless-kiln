@@ -174,7 +174,7 @@ func tcrcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tcrcbDefaultStyle, "circuit board `style` ("+strings.Join(tcrcbStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrcbDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrcbMinSize, tcrcbMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrcbDefaultRepeat, fmt.Sprintf("periodic circuit tile `repeats` per axis (%d..%d)", tcrcbMinRepeat, tcrcbMaxRepeat))
@@ -185,11 +185,11 @@ func tcrcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcircuitboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex circuitboard takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcircuitboard requires -out <prefix>")
+			return clikit.Usagef("gen tex circuitboard requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

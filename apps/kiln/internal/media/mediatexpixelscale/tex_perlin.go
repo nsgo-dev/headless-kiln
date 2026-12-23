@@ -91,7 +91,7 @@ func ParseTexPerlinMode(raw string) (string, error) {
 	case tprlModeFBM, tprlModeRidged, tprlModeBillow, tprlModeWarped, tprlModeRGB:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texperlin mode %q (want %s)", raw, strings.Join(ListTexPerlinModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex perlin mode %q (want %s)", raw, strings.Join(ListTexPerlinModes(), ", "))
 	}
 }
 
@@ -165,10 +165,10 @@ var tprlGradTable = [16][2]float64{
 // TexPerlin synthesizes an opaque, strictly 2D-periodic tileable Perlin noise texture.
 func TexPerlin(opts TexPerlinOptions) (*image.NRGBA, TexPerlinReport, error) {
 	if opts.Width < MinTexPerlinDim || opts.Width > MaxTexPerlinDim {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: width must be between %d and %d, got %d", MinTexPerlinDim, MaxTexPerlinDim, opts.Width)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: width must be between %d and %d, got %d", MinTexPerlinDim, MaxTexPerlinDim, opts.Width)
 	}
 	if opts.Height < MinTexPerlinDim || opts.Height > MaxTexPerlinDim {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: height must be between %d and %d, got %d", MinTexPerlinDim, MaxTexPerlinDim, opts.Height)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: height must be between %d and %d, got %d", MinTexPerlinDim, MaxTexPerlinDim, opts.Height)
 	}
 	modeStr := opts.Mode
 	if strings.TrimSpace(modeStr) == "" {
@@ -176,22 +176,22 @@ func TexPerlin(opts TexPerlinOptions) (*image.NRGBA, TexPerlinReport, error) {
 	}
 	mode, err := ParseTexPerlinMode(modeStr)
 	if err != nil {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: %w", err)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: %w", err)
 	}
 	if opts.Scale < MinTexPerlinScale || opts.Scale > MaxTexPerlinScale {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: scale must be between %d and %d, got %d", MinTexPerlinScale, MaxTexPerlinScale, opts.Scale)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: scale must be between %d and %d, got %d", MinTexPerlinScale, MaxTexPerlinScale, opts.Scale)
 	}
 	if opts.Octaves < MinTexPerlinOctaves || opts.Octaves > MaxTexPerlinOctaves {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: octaves must be between %d and %d, got %d", MinTexPerlinOctaves, MaxTexPerlinOctaves, opts.Octaves)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: octaves must be between %d and %d, got %d", MinTexPerlinOctaves, MaxTexPerlinOctaves, opts.Octaves)
 	}
 	if math.IsNaN(opts.Persistence) || math.IsInf(opts.Persistence, 0) || opts.Persistence <= 0 || opts.Persistence > MaxTexPerlinPersistence {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: persistence must be in (0, %g], got %v", MaxTexPerlinPersistence, opts.Persistence)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: persistence must be in (0, %g], got %v", MaxTexPerlinPersistence, opts.Persistence)
 	}
 	if opts.Lacunarity < MinTexPerlinLacunarity || opts.Lacunarity > MaxTexPerlinLacunarity {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: lacunarity must be between %d and %d, got %d", MinTexPerlinLacunarity, MaxTexPerlinLacunarity, opts.Lacunarity)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: lacunarity must be between %d and %d, got %d", MinTexPerlinLacunarity, MaxTexPerlinLacunarity, opts.Lacunarity)
 	}
 	if math.IsNaN(opts.Warp) || math.IsInf(opts.Warp, 0) || opts.Warp < MinTexPerlinWarp || opts.Warp > MaxTexPerlinWarp {
-		return nil, TexPerlinReport{}, fmt.Errorf("texperlin: warp must be between %g and %g, got %v", MinTexPerlinWarp, MaxTexPerlinWarp, opts.Warp)
+		return nil, TexPerlinReport{}, fmt.Errorf("gen tex perlin: warp must be between %g and %g, got %v", MinTexPerlinWarp, MaxTexPerlinWarp, opts.Warp)
 	}
 
 	w, h := opts.Width, opts.Height
@@ -298,7 +298,7 @@ func TexPerlin(opts TexPerlinOptions) (*image.NRGBA, TexPerlinReport, error) {
 // TexPerlinFile synthesizes a seamless periodic Perlin noise texture and writes it atomically as PNG.
 func TexPerlinFile(outPath string, opts TexPerlinOptions) (TexPerlinReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return TexPerlinReport{}, fmt.Errorf("texperlin: output path is required")
+		return TexPerlinReport{}, fmt.Errorf("gen tex perlin: output path is required")
 	}
 	img, report, err := TexPerlin(opts)
 	if err != nil {
@@ -307,7 +307,7 @@ func TexPerlinFile(outPath string, opts TexPerlinOptions) (TexPerlinReport, erro
 	dir := filepath.Dir(outPath)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexPerlinReport{}, fmt.Errorf("texperlin: create output directory %s: %w", dir, err)
+			return TexPerlinReport{}, fmt.Errorf("gen tex perlin: create output directory %s: %w", dir, err)
 		}
 	}
 	if err := mediaexr.WritePNG(outPath, img); err != nil {

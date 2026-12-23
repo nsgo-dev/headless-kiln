@@ -49,7 +49,7 @@ func TestMeshCoffinAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshcoffin %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh coffin %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mcffnResult
@@ -237,7 +237,7 @@ func TestMeshCoffinDeterminism(t *testing.T) {
 			t.Fatalf("read %s: %v", outB, err)
 		}
 		if !bytes.Equal(bytesA, bytesB) {
-			t.Fatalf("meshcoffin %s output not byte-for-byte deterministic (lenA=%d lenB=%d)", style, len(bytesA), len(bytesB))
+			t.Fatalf("gen mesh coffin %s output not byte-for-byte deterministic (lenA=%d lenB=%d)", style, len(bytesA), len(bytesB))
 		}
 	}
 }

@@ -96,11 +96,11 @@ func mmcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmechbay takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mechbay takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmechbay needs -o <output.glb>")
+			return clikit.Usagef("gen mesh mechbay needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -193,7 +193,7 @@ func mmcbBuildModel(opts mmcbOptions) (*scenemodel.Built, mmcbReport, error) {
 	case "repair":
 		mmcbBuildRepairBay(opts, rng, ms)
 	default:
-		return nil, mmcbReport{}, fmt.Errorf("meshmechbay: unknown style %q", opts.Style)
+		return nil, mmcbReport{}, fmt.Errorf("gen mesh mechbay: unknown style %q", opts.Style)
 	}
 
 	allSubs := []*mmcbSubmesh{
@@ -344,7 +344,7 @@ func mmcbBuildModel(opts mmcbOptions) (*scenemodel.Built, mmcbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("mech_bay")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmcbReport{}, fmt.Errorf("meshmechbay: build scene graph: %w", err)
+		return nil, mmcbReport{}, fmt.Errorf("gen mesh mechbay: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -411,7 +411,7 @@ func mmcbBuildModel(opts mmcbOptions) (*scenemodel.Built, mmcbReport, error) {
 
 func mmcbWriteGLB(outPath string, opts mmcbOptions) (mmcbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmcbReport{}, errors.New("meshmechbay: output path is required")
+		return mmcbReport{}, errors.New("gen mesh mechbay: output path is required")
 	}
 	built, rep, err := mmcbBuildModel(opts)
 	if err != nil {
@@ -420,14 +420,14 @@ func mmcbWriteGLB(outPath string, opts mmcbOptions) (mmcbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmcbReport{}, fmt.Errorf("meshmechbay: export glb: %w", err)
+		return mmcbReport{}, fmt.Errorf("gen mesh mechbay: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmcbReport{}, fmt.Errorf("meshmechbay: mkdir: %w", err)
+		return mmcbReport{}, fmt.Errorf("gen mesh mechbay: mkdir: %w", err)
 	}
 	if err := mmcbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmcbReport{}, fmt.Errorf("meshmechbay: write %s: %w", outPath, err)
+		return mmcbReport{}, fmt.Errorf("gen mesh mechbay: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

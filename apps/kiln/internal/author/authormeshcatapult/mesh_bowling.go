@@ -124,23 +124,23 @@ func mbwlNormalizeOptions(opts MeshBowlingOptions) (mbwlNormalizedOpts, error) {
 	switch preset {
 	case "lane", "cosmic", "pinset", "ballrack", "skittles":
 	default:
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: unsupported preset %q (want lane, cosmic, pinset, ballrack, or skittles)", opts.Preset)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: unsupported preset %q (want lane, cosmic, pinset, ballrack, or skittles)", opts.Preset)
 	}
 
 	if !mbwlIsFinite(opts.Length) || opts.Length <= 0 {
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: length must be finite and > 0, got %v", opts.Length)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mbwlIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: width must be finite and > 0, got %v", opts.Width)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: width must be finite and > 0, got %v", opts.Width)
 	}
 	if opts.Pins < mbwlMinPins || opts.Pins > mbwlMaxPins {
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: pins must be in [%d, %d], got %d", mbwlMinPins, mbwlMaxPins, opts.Pins)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: pins must be in [%d, %d], got %d", mbwlMinPins, mbwlMaxPins, opts.Pins)
 	}
 	if opts.Balls < mbwlMinBalls || opts.Balls > mbwlMaxBalls {
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: balls must be in [%d, %d], got %d", mbwlMinBalls, mbwlMaxBalls, opts.Balls)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: balls must be in [%d, %d], got %d", mbwlMinBalls, mbwlMaxBalls, opts.Balls)
 	}
 	if opts.Segments < mbwlMinSegments || opts.Segments > mbwlMaxSegments {
-		return mbwlNormalizedOpts{}, fmt.Errorf("meshbowling: segments must be in [%d, %d], got %d", mbwlMinSegments, mbwlMaxSegments, opts.Segments)
+		return mbwlNormalizedOpts{}, fmt.Errorf("gen mesh bowling: segments must be in [%d, %d], got %d", mbwlMinSegments, mbwlMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(raw, def, label string) ([3]float64, error) {
@@ -150,7 +150,7 @@ func mbwlNormalizeOptions(opts MeshBowlingOptions) (mbwlNormalizedOpts, error) {
 		}
 		c, err := mbwlParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshbowling: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh bowling: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -277,7 +277,7 @@ func BuildMeshBowling(opts MeshBowlingOptions) (*scenemodel.Built, MeshBowlingRe
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bowling")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBowlingReport{}, fmt.Errorf("meshbowling: build scene graph: %w", err)
+		return nil, MeshBowlingReport{}, fmt.Errorf("gen mesh bowling: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -346,7 +346,7 @@ func BuildMeshBowling(opts MeshBowlingOptions) (*scenemodel.Built, MeshBowlingRe
 // WriteMeshBowlingGLB generates a procedural bowling alley/prop GLB and writes it atomically to outPath.
 func WriteMeshBowlingGLB(outPath string, opts MeshBowlingOptions) (MeshBowlingReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBowlingReport{}, errors.New("meshbowling: output path is required")
+		return MeshBowlingReport{}, errors.New("gen mesh bowling: output path is required")
 	}
 
 	built, rep, err := BuildMeshBowling(opts)
@@ -356,14 +356,14 @@ func WriteMeshBowlingGLB(outPath string, opts MeshBowlingOptions) (MeshBowlingRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBowlingReport{}, fmt.Errorf("meshbowling: export glb: %w", err)
+		return MeshBowlingReport{}, fmt.Errorf("gen mesh bowling: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBowlingReport{}, fmt.Errorf("meshbowling: mkdir: %w", err)
+		return MeshBowlingReport{}, fmt.Errorf("gen mesh bowling: mkdir: %w", err)
 	}
 	if err := mbwlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBowlingReport{}, fmt.Errorf("meshbowling: write %s: %w", outPath, err)
+		return MeshBowlingReport{}, fmt.Errorf("gen mesh bowling: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -82,7 +82,7 @@ func mxryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mxryDefaultPreset, "X-ray prop `preset`: radiology, lightbox, mobile, airport, dental, or vintage")
 	fs.Float64Var(&scale, "scale", mxryDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mxryDefaultLit, "include emissive glowing lightbox, collimator lamp, and monitor screens")
@@ -93,11 +93,11 @@ func mxryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshxray takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh xray takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshxray needs -out <output.glb>")
+			return clikit.Usagef("gen mesh xray needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1139,7 +1139,7 @@ func mxryBuild(opts mxryOptions) (*scenemodel.Built, mxryReport, error) {
 	case "vintage":
 		mxryBuildVintage(&b, opts, rng)
 	default:
-		return nil, mxryReport{}, fmt.Errorf("meshxray: unknown preset %q", opts.Preset)
+		return nil, mxryReport{}, fmt.Errorf("gen mesh xray: unknown preset %q", opts.Preset)
 	}
 
 	// Uniformly scale all vertices and ground cleanly on y=0.
@@ -1217,7 +1217,7 @@ func mxryBuild(opts mxryOptions) (*scenemodel.Built, mxryReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mxryReport{}, fmt.Errorf("meshxray: build scene graph: %w", err)
+		return nil, mxryReport{}, fmt.Errorf("gen mesh xray: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1292,15 +1292,15 @@ func mxryWriteGLB(outPath string, opts mxryOptions) (mxryReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mxryReport{}, fmt.Errorf("meshxray: export glb: %w", err)
+		return mxryReport{}, fmt.Errorf("gen mesh xray: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mxryReport{}, fmt.Errorf("meshxray: mkdir: %w", err)
+		return mxryReport{}, fmt.Errorf("gen mesh xray: mkdir: %w", err)
 	}
 	if err := mxryWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mxryReport{}, fmt.Errorf("meshxray: write %s: %w", outPath, err)
+		return mxryReport{}, fmt.Errorf("gen mesh xray: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -80,7 +80,7 @@ func TestMeshFuelPumpAllStylesAndGeometry(t *testing.T) {
 
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", style, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI style %s failed (exit %d): stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 			var doc mflpmResult
@@ -114,7 +114,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 		t.Run("material_"+preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, "mat_"+preset+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-material", preset, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-material", preset, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("material %s failed: %s", preset, stderr.String())
 			}
 			var doc mflpmResult
@@ -177,7 +177,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "fuelpump", "-style", "ev",
 		"-width", "1.4", "-depth", "0.8", "-height", "2.5",
-		"-out", dimOut, "-json",
+		"-o", dimOut, "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scaled ev failed: %s", stderr.String())
 	}
@@ -195,7 +195,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	plainOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "retro", "-lit=false", "-base=false", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "retro", "-lit=false", "-base=false", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=retro") || !strings.Contains(stdout.String(), "lit=false") || !strings.Contains(stdout.String(), "base=false") {
@@ -218,7 +218,7 @@ func TestMeshFuelPumpDeterminism(t *testing.T) {
 		{outC, "102"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-seed", pair.seed, "-out", pair.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-seed", pair.seed, "-o", pair.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
 	}
@@ -248,12 +248,12 @@ func TestMeshFuelPumpCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "fuelpump"},
-		{"gen", "mesh", "fuelpump", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "fuelpump", "-style", "diesel", "-out", outPath},
-		{"gen", "mesh", "fuelpump", "-material", "wood", "-out", outPath},
-		{"gen", "mesh", "fuelpump", "-width", "-1", "-out", outPath},
-		{"gen", "mesh", "fuelpump", "-depth", "-0.5", "-out", outPath},
-		{"gen", "mesh", "fuelpump", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fuelpump", "-style", "diesel", "-o", outPath},
+		{"gen", "mesh", "fuelpump", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "fuelpump", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "fuelpump", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "fuelpump", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

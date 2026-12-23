@@ -52,13 +52,13 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texglass takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex glass takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texglass requires -o <output.png>")
+			return clikit.Usagef("gen tex glass requires -o <output.png>")
 		}
 		if normalMap && heightMap {
-			return clikit.Usagef("texglass cannot combine -normal-map and -heightmap")
+			return clikit.Usagef("gen tex glass cannot combine -normal-map and -heightmap")
 		}
 
 		mode, err := mediatexheight2normal.ParseTexGlassMode(modeStr)

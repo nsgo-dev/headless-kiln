@@ -112,12 +112,12 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	switch style {
 	case "desk", "floor", "armillary", "orrery", "holo":
 	default:
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: unsupported style %q (want desk, floor, armillary, orrery, or holo)", opts.Style)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: unsupported style %q (want desk, floor, armillary, orrery, or holo)", opts.Style)
 	}
 
 	radius := opts.Radius
 	if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: radius must be finite and >= 0, got %v", opts.Radius)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: radius must be finite and >= 0, got %v", opts.Radius)
 	}
 	if radius == 0 {
 		radius = mglbDefaultRadiusForStyle(style)
@@ -125,7 +125,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 
 	tilt := opts.Tilt
 	if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < mglbMinTilt || tilt > mglbMaxTilt {
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: tilt must be between %.0f and %.0f degrees, got %v", mglbMinTilt, mglbMaxTilt, opts.Tilt)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: tilt must be between %.0f and %.0f degrees, got %v", mglbMinTilt, mglbMaxTilt, opts.Tilt)
 	}
 
 	glow := opts.Glow
@@ -141,7 +141,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	globeColor, globeCanon, err := mglbParseHexColor(globeHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: invalid globe-color %q: %w", opts.GlobeColor, err)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid globe-color %q: %w", opts.GlobeColor, err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -150,7 +150,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	metalColor, metalCanon, err := mglbParseHexColor(metalHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: invalid metal-color %q: %w", opts.MetalColor, err)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid metal-color %q: %w", opts.MetalColor, err)
 	}
 
 	standHex := strings.TrimSpace(opts.StandColor)
@@ -159,7 +159,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	standColor, standCanon, err := mglbParseHexColor(standHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("meshglobe: invalid stand-color %q: %w", opts.StandColor, err)
+		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid stand-color %q: %w", opts.StandColor, err)
 	}
 
 	return mglbNormalizedOpts{
@@ -202,7 +202,7 @@ func BuildMeshGlobe(opts MeshGlobeOptions) (*scenemodel.Built, MeshGlobeReport, 
 	}
 
 	if len(globe.pos) == 0 || len(metal.pos) == 0 || len(stand.pos) == 0 {
-		return nil, MeshGlobeReport{}, fmt.Errorf("meshglobe: style %q produced incomplete geometry", cfg.style)
+		return nil, MeshGlobeReport{}, fmt.Errorf("gen mesh globe: style %q produced incomplete geometry", cfg.style)
 	}
 
 	// Ground combined prop strictly at Y = 0.
@@ -311,7 +311,7 @@ func BuildMeshGlobe(opts MeshGlobeOptions) (*scenemodel.Built, MeshGlobeReport, 
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshGlobeReport{}, fmt.Errorf("meshglobe: attach node: %w", err)
+		return nil, MeshGlobeReport{}, fmt.Errorf("gen mesh globe: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -346,7 +346,7 @@ func BuildMeshGlobe(opts MeshGlobeOptions) (*scenemodel.Built, MeshGlobeReport, 
 // WriteMeshGlobeGLB generates a globe prop mesh and writes it atomically to outPath.
 func WriteMeshGlobeGLB(outPath string, opts MeshGlobeOptions) (MeshGlobeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGlobeReport{}, errors.New("meshglobe: output path is required")
+		return MeshGlobeReport{}, errors.New("gen mesh globe: output path is required")
 	}
 
 	built, rep, err := BuildMeshGlobe(opts)
@@ -356,14 +356,14 @@ func WriteMeshGlobeGLB(outPath string, opts MeshGlobeOptions) (MeshGlobeReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGlobeReport{}, fmt.Errorf("meshglobe: export glb: %w", err)
+		return MeshGlobeReport{}, fmt.Errorf("gen mesh globe: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGlobeReport{}, fmt.Errorf("meshglobe: mkdir: %w", err)
+		return MeshGlobeReport{}, fmt.Errorf("gen mesh globe: mkdir: %w", err)
 	}
 	if err := mglbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGlobeReport{}, fmt.Errorf("meshglobe: write %s: %w", outPath, err)
+		return MeshGlobeReport{}, fmt.Errorf("gen mesh globe: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

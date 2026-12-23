@@ -34,7 +34,7 @@ func TestMeshMechLegsStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -140,7 +140,7 @@ func TestMeshMechLegsDeterminismAndVariations(t *testing.T) {
 			"-stride", "0.6",
 			"-material", "crimson",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("biped run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -226,16 +226,16 @@ func TestMeshMechLegsUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "mechlegs"},
-		{"gen", "mesh", "mechlegs", "extra.glb", "-out", out},
-		{"gen", "mesh", "mechlegs", "-style", "hexapod", "-out", out},
-		{"gen", "mesh", "mechlegs", "-material", "neonpink", "-out", out},
-		{"gen", "mesh", "mechlegs", "-width", "-1", "-out", out},
-		{"gen", "mesh", "mechlegs", "-width", "0.2", "-out", out},
-		{"gen", "mesh", "mechlegs", "-width", "100", "-out", out},
-		{"gen", "mesh", "mechlegs", "-depth", "0.1", "-out", out},
-		{"gen", "mesh", "mechlegs", "-height", "99", "-out", out},
-		{"gen", "mesh", "mechlegs", "-stride", "-0.1", "-out", out},
-		{"gen", "mesh", "mechlegs", "-stride", "1.5", "-out", out},
+		{"gen", "mesh", "mechlegs", "extra.glb", "-o", out},
+		{"gen", "mesh", "mechlegs", "-style", "hexapod", "-o", out},
+		{"gen", "mesh", "mechlegs", "-material", "neonpink", "-o", out},
+		{"gen", "mesh", "mechlegs", "-width", "-1", "-o", out},
+		{"gen", "mesh", "mechlegs", "-width", "0.2", "-o", out},
+		{"gen", "mesh", "mechlegs", "-width", "100", "-o", out},
+		{"gen", "mesh", "mechlegs", "-depth", "0.1", "-o", out},
+		{"gen", "mesh", "mechlegs", "-height", "99", "-o", out},
+		{"gen", "mesh", "mechlegs", "-stride", "-0.1", "-o", out},
+		{"gen", "mesh", "mechlegs", "-stride", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

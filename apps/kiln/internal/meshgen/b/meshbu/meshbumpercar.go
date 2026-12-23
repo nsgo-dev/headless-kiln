@@ -186,11 +186,11 @@ func mbpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbumpercar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bumpercar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbumpercar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bumpercar needs -o <output.glb>")
 		}
 		if strings.ToLower(filepath.Ext(outPath)) != ".glb" {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -452,7 +452,7 @@ func mbpcBuildBuilt(opts mbpcOptions) (*scenemodel.Built, mbpcReport, error) {
 	case mbpcStyleVintage:
 		mbpcBuildVintage(b, opts)
 	default:
-		return nil, mbpcReport{}, fmt.Errorf("meshbumpercar: unknown style %q", opts.Style)
+		return nil, mbpcReport{}, fmt.Errorf("gen mesh bumpercar: unknown style %q", opts.Style)
 	}
 
 	// Ground on Y = 0 and scale to requested dimensions.
@@ -465,7 +465,7 @@ func mbpcBuildBuilt(opts mbpcOptions) (*scenemodel.Built, mbpcReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mbpcReport{}, errors.New("meshbumpercar: generated empty mesh")
+		return nil, mbpcReport{}, errors.New("gen mesh bumpercar: generated empty mesh")
 	}
 
 	sx := targetW / baseW
@@ -580,7 +580,7 @@ func mbpcBuildBuilt(opts mbpcOptions) (*scenemodel.Built, mbpcReport, error) {
 	objName := "bumpercar_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbpcReport{}, fmt.Errorf("meshbumpercar: build scene graph: %w", err)
+		return nil, mbpcReport{}, fmt.Errorf("gen mesh bumpercar: build scene graph: %w", err)
 	}
 
 	var (
@@ -657,13 +657,13 @@ func mbpcWriteGLB(outPath string, opts mbpcOptions) (mbpcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbpcReport{}, fmt.Errorf("meshbumpercar: export GLB: %w", err)
+		return mbpcReport{}, fmt.Errorf("gen mesh bumpercar: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbpcReport{}, fmt.Errorf("meshbumpercar: create output directory: %w", err)
+		return mbpcReport{}, fmt.Errorf("gen mesh bumpercar: create output directory: %w", err)
 	}
 	if err := mbpcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbpcReport{}, fmt.Errorf("meshbumpercar: write %s: %w", outPath, err)
+		return mbpcReport{}, fmt.Errorf("gen mesh bumpercar: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

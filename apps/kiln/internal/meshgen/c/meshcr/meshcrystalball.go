@@ -79,7 +79,7 @@ func mcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcrbDefaultPreset, "crystal ball `preset`: oracle, pedestal, fortune, gothic, conduit, or tripod")
 	fs.Float64Var(&scale, "scale", mcrbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&glow, "glow", mcrbDefaultGlow, "include emissive inner swirling arcane core and rune accents")
@@ -91,11 +91,11 @@ func mcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcrystalball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh crystalball takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcrystalball needs -out <output.glb>")
+			return clikit.Usagef("gen mesh crystalball needs -o <output.glb>")
 		}
 
 		ringsSet := false
@@ -610,7 +610,7 @@ func mcrbBuild(opts mcrbOptions) (*scenemodel.Built, mcrbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("crystal_ball")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrbReport{}, fmt.Errorf("meshcrystalball: build scene graph: %w", err)
+		return nil, mcrbReport{}, fmt.Errorf("gen mesh crystalball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -679,7 +679,7 @@ func mcrbBuild(opts mcrbOptions) (*scenemodel.Built, mcrbReport, error) {
 
 func mcrbWriteGLB(outPath string, opts mcrbOptions) (mcrbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrbReport{}, errors.New("meshcrystalball: output path is required")
+		return mcrbReport{}, errors.New("gen mesh crystalball: output path is required")
 	}
 
 	built, rep, err := mcrbBuild(opts)
@@ -689,14 +689,14 @@ func mcrbWriteGLB(outPath string, opts mcrbOptions) (mcrbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrbReport{}, fmt.Errorf("meshcrystalball: export glb: %w", err)
+		return mcrbReport{}, fmt.Errorf("gen mesh crystalball: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrbReport{}, fmt.Errorf("meshcrystalball: mkdir: %w", err)
+		return mcrbReport{}, fmt.Errorf("gen mesh crystalball: mkdir: %w", err)
 	}
 	if err := mcrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrbReport{}, fmt.Errorf("meshcrystalball: write %s: %w", outPath, err)
+		return mcrbReport{}, fmt.Errorf("gen mesh crystalball: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

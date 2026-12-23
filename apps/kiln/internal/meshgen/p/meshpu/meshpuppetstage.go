@@ -130,11 +130,11 @@ func mppsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpuppetstage takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh puppetstage takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpuppetstage needs -o <output.glb>")
+			return clikit.Usagef("gen mesh puppetstage needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -375,7 +375,7 @@ func mppsMaterialSlots(rig *mppsRig, style string) []struct {
 
 func mppsBuild(opts mppsOptions) (*scenemodel.Built, mppsReport, error) {
 	if !mppsValidStyle(opts.Style) {
-		return nil, mppsReport{}, fmt.Errorf("meshpuppetstage: unknown style %q", opts.Style)
+		return nil, mppsReport{}, fmt.Errorf("gen mesh puppetstage: unknown style %q", opts.Style)
 	}
 	defW, defD, defH := mppsStyleDefaults(opts.Style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
@@ -419,7 +419,7 @@ func mppsBuild(opts mppsOptions) (*scenemodel.Built, mppsReport, error) {
 		}
 	}
 	if !hasVerts {
-		return nil, mppsReport{}, errors.New("meshpuppetstage: generated empty mesh")
+		return nil, mppsReport{}, errors.New("gen mesh puppetstage: generated empty mesh")
 	}
 
 	shiftY := -minY
@@ -492,7 +492,7 @@ func mppsBuild(opts mppsOptions) (*scenemodel.Built, mppsReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mppsReport{}, fmt.Errorf("meshpuppetstage: attach node: %w", err)
+		return nil, mppsReport{}, fmt.Errorf("gen mesh puppetstage: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -528,7 +528,7 @@ func mppsBuild(opts mppsOptions) (*scenemodel.Built, mppsReport, error) {
 
 func mppsWriteGLB(outPath string, opts mppsOptions) (mppsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mppsReport{}, errors.New("meshpuppetstage: output path is required")
+		return mppsReport{}, errors.New("gen mesh puppetstage: output path is required")
 	}
 	built, rep, err := mppsBuild(opts)
 	if err != nil {
@@ -536,13 +536,13 @@ func mppsWriteGLB(outPath string, opts mppsOptions) (mppsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mppsReport{}, fmt.Errorf("meshpuppetstage: export glb: %w", err)
+		return mppsReport{}, fmt.Errorf("gen mesh puppetstage: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mppsReport{}, fmt.Errorf("meshpuppetstage: mkdir: %w", err)
+		return mppsReport{}, fmt.Errorf("gen mesh puppetstage: mkdir: %w", err)
 	}
 	if err := mppsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mppsReport{}, fmt.Errorf("meshpuppetstage: write %s: %w", outPath, err)
+		return mppsReport{}, fmt.Errorf("gen mesh puppetstage: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

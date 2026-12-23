@@ -46,11 +46,11 @@ func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtruck takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh truck takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtruck needs -o <output.glb>")
+			return clikit.Usagef("gen mesh truck needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshTruckOptions{
@@ -65,7 +65,7 @@ func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshTruckGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshtruck: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh truck: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

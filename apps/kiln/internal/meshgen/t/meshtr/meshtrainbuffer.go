@@ -111,11 +111,11 @@ func mtbfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrainbuffer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trainbuffer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrainbuffer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh trainbuffer needs -o <output.glb>")
 		}
 
 		cfg, err := mtbfResolveOptions(mtbfOptions{
@@ -547,7 +547,7 @@ func mtbfBuildScene(cfg mtbfResolved) (*scenemodel.Built, mtbfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("train_buffer")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtbfReport{}, fmt.Errorf("meshtrainbuffer: build scene graph: %w", err)
+		return nil, mtbfReport{}, fmt.Errorf("gen mesh trainbuffer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1344,7 +1344,7 @@ func mtbfBuildTimberBuffer(m *mtbfMaterials, cfg mtbfResolved, railTopY float64,
 
 func mtbfWriteGLB(outPath string, cfg mtbfResolved) (mtbfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtbfReport{}, errors.New("meshtrainbuffer: output path is required")
+		return mtbfReport{}, errors.New("gen mesh trainbuffer: output path is required")
 	}
 
 	built, rep, err := mtbfBuildScene(cfg)
@@ -1354,14 +1354,14 @@ func mtbfWriteGLB(outPath string, cfg mtbfResolved) (mtbfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtbfReport{}, fmt.Errorf("meshtrainbuffer: export glb: %w", err)
+		return mtbfReport{}, fmt.Errorf("gen mesh trainbuffer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtbfReport{}, fmt.Errorf("meshtrainbuffer: mkdir: %w", err)
+		return mtbfReport{}, fmt.Errorf("gen mesh trainbuffer: mkdir: %w", err)
 	}
 	if err := mtbfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtbfReport{}, fmt.Errorf("meshtrainbuffer: write glb: %w", err)
+		return mtbfReport{}, fmt.Errorf("gen mesh trainbuffer: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

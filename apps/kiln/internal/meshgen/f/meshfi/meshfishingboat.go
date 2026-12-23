@@ -104,11 +104,11 @@ func mfshbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfishingboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fishingboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfishingboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh fishingboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -207,7 +207,7 @@ func mfshbBuild(opts mfshbOptions) (*scenemodel.Built, mfshbReport, error) {
 	switch style {
 	case "trawler", "lobster", "dory":
 	default:
-		return nil, mfshbReport{}, fmt.Errorf("meshfishingboat: unsupported style %q", opts.Style)
+		return nil, mfshbReport{}, fmt.Errorf("gen mesh fishingboat: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mfshbStyleDefaults(style)
@@ -224,13 +224,13 @@ func mfshbBuild(opts mfshbOptions) (*scenemodel.Built, mfshbReport, error) {
 		h = defH
 	}
 	if !mfshbIsFinite(w) || w < mfshbMinWidth || w > mfshbMaxWidth {
-		return nil, mfshbReport{}, fmt.Errorf("meshfishingboat: width out of range: %v", w)
+		return nil, mfshbReport{}, fmt.Errorf("gen mesh fishingboat: width out of range: %v", w)
 	}
 	if !mfshbIsFinite(d) || d < mfshbMinDepth || d > mfshbMaxDepth {
-		return nil, mfshbReport{}, fmt.Errorf("meshfishingboat: depth out of range: %v", d)
+		return nil, mfshbReport{}, fmt.Errorf("gen mesh fishingboat: depth out of range: %v", d)
 	}
 	if !mfshbIsFinite(h) || h < mfshbMinHeight || h > mfshbMaxHeight {
-		return nil, mfshbReport{}, fmt.Errorf("meshfishingboat: height out of range: %v", h)
+		return nil, mfshbReport{}, fmt.Errorf("gen mesh fishingboat: height out of range: %v", h)
 	}
 
 	mats := &mfshbMaterials{
@@ -430,7 +430,7 @@ func mfshbBuild(opts mfshbOptions) (*scenemodel.Built, mfshbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fishingboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfshbReport{}, fmt.Errorf("meshfishingboat: build scene graph: %w", err)
+		return nil, mfshbReport{}, fmt.Errorf("gen mesh fishingboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -499,7 +499,7 @@ func mfshbBuild(opts mfshbOptions) (*scenemodel.Built, mfshbReport, error) {
 
 func mfshbWriteGLB(outPath string, opts mfshbOptions) (mfshbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfshbReport{}, errors.New("meshfishingboat: output path is required")
+		return mfshbReport{}, errors.New("gen mesh fishingboat: output path is required")
 	}
 	built, rep, err := mfshbBuild(opts)
 	if err != nil {
@@ -507,13 +507,13 @@ func mfshbWriteGLB(outPath string, opts mfshbOptions) (mfshbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfshbReport{}, fmt.Errorf("meshfishingboat: export glb: %w", err)
+		return mfshbReport{}, fmt.Errorf("gen mesh fishingboat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfshbReport{}, fmt.Errorf("meshfishingboat: mkdir: %w", err)
+		return mfshbReport{}, fmt.Errorf("gen mesh fishingboat: mkdir: %w", err)
 	}
 	if err := mfshbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfshbReport{}, fmt.Errorf("meshfishingboat: write %s: %w", outPath, err)
+		return mfshbReport{}, fmt.Errorf("gen mesh fishingboat: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

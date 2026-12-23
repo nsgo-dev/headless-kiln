@@ -97,11 +97,11 @@ func mstbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh stable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh stable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -173,7 +173,7 @@ func mstbNormalize(opts mstbOptions) (mstbNormalized, error) {
 		style = mstbDefaultStyle
 	}
 	if !mstbValidStyle(style) {
-		return mstbNormalized{}, fmt.Errorf("meshstable: unsupported style %q", opts.Style)
+		return mstbNormalized{}, fmt.Errorf("gen mesh stable: unsupported style %q", opts.Style)
 	}
 
 	stalls := opts.Stalls
@@ -186,7 +186,7 @@ func mstbNormalize(opts mstbOptions) (mstbNormalized, error) {
 		}
 	}
 	if stalls < mstbMinStalls || stalls > mstbMaxStalls {
-		return mstbNormalized{}, fmt.Errorf("meshstable: stalls must be in [%d, %d], got %d", mstbMinStalls, mstbMaxStalls, stalls)
+		return mstbNormalized{}, fmt.Errorf("gen mesh stable: stalls must be in [%d, %d], got %d", mstbMinStalls, mstbMaxStalls, stalls)
 	}
 
 	var defW, defD, defH float64
@@ -207,7 +207,7 @@ func mstbNormalize(opts mstbOptions) (mstbNormalized, error) {
 
 	w := opts.Width
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || (w > 0 && (w < mstbMinSpan || w > mstbMaxSpan)) {
-		return mstbNormalized{}, fmt.Errorf("meshstable: width must be 0 or in [%v, %v], got %v", mstbMinSpan, mstbMaxSpan, opts.Width)
+		return mstbNormalized{}, fmt.Errorf("gen mesh stable: width must be 0 or in [%v, %v], got %v", mstbMinSpan, mstbMaxSpan, opts.Width)
 	}
 	if w == 0 {
 		w = defW
@@ -215,7 +215,7 @@ func mstbNormalize(opts mstbOptions) (mstbNormalized, error) {
 
 	d := opts.Depth
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 || (d > 0 && (d < mstbMinSpan || d > mstbMaxSpan)) {
-		return mstbNormalized{}, fmt.Errorf("meshstable: depth must be 0 or in [%v, %v], got %v", mstbMinSpan, mstbMaxSpan, opts.Depth)
+		return mstbNormalized{}, fmt.Errorf("gen mesh stable: depth must be 0 or in [%v, %v], got %v", mstbMinSpan, mstbMaxSpan, opts.Depth)
 	}
 	if d == 0 {
 		d = defD
@@ -223,7 +223,7 @@ func mstbNormalize(opts mstbOptions) (mstbNormalized, error) {
 
 	h := opts.Height
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || (h > 0 && (h < mstbMinHeight || h > mstbMaxHeight)) {
-		return mstbNormalized{}, fmt.Errorf("meshstable: height must be 0 or in [%v, %v], got %v", mstbMinHeight, mstbMaxHeight, opts.Height)
+		return mstbNormalized{}, fmt.Errorf("gen mesh stable: height must be 0 or in [%v, %v], got %v", mstbMinHeight, mstbMaxHeight, opts.Height)
 	}
 	if h == 0 {
 		h = defH
@@ -396,7 +396,7 @@ func mstbBuild(opts mstbOptions) (*scenemodel.Built, mstbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("horse_stable")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstbReport{}, fmt.Errorf("meshstable: build scene graph: %w", err)
+		return nil, mstbReport{}, fmt.Errorf("gen mesh stable: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -574,7 +574,7 @@ func mstbMaterialsForStyle(style string) mstbMaterialSet {
 
 func mstbWriteGLB(outPath string, opts mstbOptions) (mstbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mstbReport{}, errors.New("meshstable: output path is required")
+		return mstbReport{}, errors.New("gen mesh stable: output path is required")
 	}
 	built, rep, err := mstbBuild(opts)
 	if err != nil {
@@ -582,13 +582,13 @@ func mstbWriteGLB(outPath string, opts mstbOptions) (mstbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstbReport{}, fmt.Errorf("meshstable: export glb: %w", err)
+		return mstbReport{}, fmt.Errorf("gen mesh stable: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mstbReport{}, fmt.Errorf("meshstable: mkdir: %w", err)
+		return mstbReport{}, fmt.Errorf("gen mesh stable: mkdir: %w", err)
 	}
 	if err := mstbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstbReport{}, fmt.Errorf("meshstable: write %s: %w", outPath, err)
+		return mstbReport{}, fmt.Errorf("gen mesh stable: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

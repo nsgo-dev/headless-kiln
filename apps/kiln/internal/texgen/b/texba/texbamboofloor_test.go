@@ -22,7 +22,7 @@ func TestTexBambooFloorCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "bamboofloor",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "4",
@@ -239,7 +239,7 @@ func TestTexBambooFloorOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "bamboofloor",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "parquet",
 		"-size", "32",
 		"-repeat", "4",
@@ -263,7 +263,7 @@ func TestTexBambooFloorOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "bamboofloor",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -285,16 +285,16 @@ func TestTexBambooFloorCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "bamboofloor", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "bamboofloor", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "bamboofloor", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "bamboofloor", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "bamboofloor", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "bamboofloor", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "bamboofloor", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "bamboofloor", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "bamboofloor", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "bamboofloor", "-out", out, "-tint", "chartreuse-ish", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"gen", "tex", "bamboofloor", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "bamboofloor", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "bamboofloor", "-o", out, "-style", "marble", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "bamboofloor", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "bamboofloor", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "bamboofloor", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "bamboofloor", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "bamboofloor", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "bamboofloor", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "bamboofloor", "-o", out, "-tint", "chartreuse-ish", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "bamboofloor", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

@@ -35,7 +35,7 @@ func TestTexMossCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmoss exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex moss exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmssResult
@@ -82,7 +82,7 @@ func TestTexMossCLIOperations(t *testing.T) {
 		"-coverage", "0.5",
 		"-o", outRuin,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmoss ruin exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex moss ruin exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRuin) || !strings.Contains(stdout.String(), "style=ruin") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

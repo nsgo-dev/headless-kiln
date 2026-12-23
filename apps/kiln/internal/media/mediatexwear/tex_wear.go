@@ -121,7 +121,7 @@ func twrParseStyle(raw string) (string, error) {
 	case TexWearStyleChips, TexWearStyleScuffs, TexWearStyleScratches, TexWearStyleRustEdge:
 		return s, nil
 	default:
-		return "", fmt.Errorf("media: unknown texwear style %q (want chips, scuffs, scratches, or rust-edge)", raw)
+		return "", fmt.Errorf("media: unknown gen tex wear style %q (want chips, scuffs, scratches, or rust-edge)", raw)
 	}
 }
 

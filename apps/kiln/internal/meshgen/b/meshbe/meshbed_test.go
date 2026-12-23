@@ -31,7 +31,7 @@ func TestMeshBedCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbed scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bed scifi exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbedResult
@@ -67,7 +67,7 @@ func TestMeshBedCLIOperations(t *testing.T) {
 		"-blanket=false",
 		"-o", outBunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbed bunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bed bunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBunk) || !strings.Contains(stdout.String(), "style=bunk") || !strings.Contains(stdout.String(), "blanket=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

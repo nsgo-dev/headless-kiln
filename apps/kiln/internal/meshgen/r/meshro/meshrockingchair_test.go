@@ -327,7 +327,7 @@ func TestMeshRockingChairCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWicker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrockingchair wicker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh rockingchair wicker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrckcResult
@@ -363,7 +363,7 @@ func TestMeshRockingChairCLIOperations(t *testing.T) {
 		"-blanket=false",
 		"-o", outPorch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrockingchair porch exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh rockingchair porch exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPorch) ||
 		!strings.Contains(stdout.String(), "style=porch") ||

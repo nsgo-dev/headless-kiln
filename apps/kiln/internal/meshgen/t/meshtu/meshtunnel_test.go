@@ -30,7 +30,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtunnel mine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tunnel mine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtnlResult
@@ -65,7 +65,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outSewer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtunnel sewer exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tunnel sewer exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSewer) ||
 		!strings.Contains(stdout.String(), "style=sewer") ||
@@ -85,7 +85,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtunnel %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh tunnel %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mtnlResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

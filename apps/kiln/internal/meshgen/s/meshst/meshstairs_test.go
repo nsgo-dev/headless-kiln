@@ -30,7 +30,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstairs exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stairs exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mstrResult
@@ -67,7 +67,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 		"-solid=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstairs plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stairs plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "l-turn") ||

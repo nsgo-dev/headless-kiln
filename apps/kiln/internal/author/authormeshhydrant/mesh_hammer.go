@@ -96,7 +96,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	switch style {
 	case "warhammer", "maul", "mace", "sledge", "scifi":
 	default:
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: unsupported style %q (want warhammer, maul, mace, sledge, or scifi)", opts.Style)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: unsupported style %q (want warhammer, maul, mace, sledge, or scifi)", opts.Style)
 	}
 
 	length := opts.Length
@@ -104,7 +104,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 		length = MeshHammerDefaultLength(style)
 	}
 	if !mhmrIsFinite(length) || length <= 0 {
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: length must be finite and > 0, got %v", opts.Length)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: length must be finite and > 0, got %v", opts.Length)
 	}
 
 	headSize := opts.HeadSize
@@ -112,7 +112,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 		headSize = mhmrDefaultHeadSize
 	}
 	if !mhmrIsFinite(headSize) || headSize < mhmrMinHeadSize || headSize > mhmrMaxHeadSize {
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: head-size must be in [%.1f, %.1f], got %v", mhmrMinHeadSize, mhmrMaxHeadSize, opts.HeadSize)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: head-size must be in [%.1f, %.1f], got %v", mhmrMinHeadSize, mhmrMaxHeadSize, opts.HeadSize)
 	}
 
 	rawHead := strings.TrimSpace(opts.HeadColor)
@@ -121,7 +121,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	headColor, err := mhmrParseHexRGBLinear(rawHead)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: head-color: %w", err)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: head-color: %w", err)
 	}
 
 	rawShaft := strings.TrimSpace(opts.ShaftColor)
@@ -130,7 +130,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	shaftColor, err := mhmrParseHexRGBLinear(rawShaft)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: shaft-color: %w", err)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: shaft-color: %w", err)
 	}
 
 	rawGrip := strings.TrimSpace(opts.GripColor)
@@ -139,7 +139,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	gripColor, err := mhmrParseHexRGBLinear(rawGrip)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("meshhammer: grip-color: %w", err)
+		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: grip-color: %w", err)
 	}
 
 	return mhmrNormalizedOpts{
@@ -295,7 +295,7 @@ func BuildMeshHammer(opts MeshHammerOptions) (*scenemodel.Built, MeshHammerRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hammer")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHammerReport{}, fmt.Errorf("meshhammer: build scene graph: %w", err)
+		return nil, MeshHammerReport{}, fmt.Errorf("gen mesh hammer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -361,7 +361,7 @@ func BuildMeshHammer(opts MeshHammerOptions) (*scenemodel.Built, MeshHammerRepor
 // WriteMeshHammerGLB generates a procedural hammer/mace GLB and writes it atomically to outPath.
 func WriteMeshHammerGLB(outPath string, opts MeshHammerOptions) (MeshHammerReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHammerReport{}, errors.New("meshhammer: output path is required")
+		return MeshHammerReport{}, errors.New("gen mesh hammer: output path is required")
 	}
 
 	built, rep, err := BuildMeshHammer(opts)
@@ -371,14 +371,14 @@ func WriteMeshHammerGLB(outPath string, opts MeshHammerOptions) (MeshHammerRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHammerReport{}, fmt.Errorf("meshhammer: export glb: %w", err)
+		return MeshHammerReport{}, fmt.Errorf("gen mesh hammer: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHammerReport{}, fmt.Errorf("meshhammer: mkdir: %w", err)
+		return MeshHammerReport{}, fmt.Errorf("gen mesh hammer: mkdir: %w", err)
 	}
 	if err := mhmrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHammerReport{}, fmt.Errorf("meshhammer: write %s: %w", outPath, err)
+		return MeshHammerReport{}, fmt.Errorf("gen mesh hammer: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

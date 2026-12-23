@@ -86,7 +86,7 @@ func mgchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgchDefaultPreset, "dispenser `preset`: bank, single, gumball, triple, mini, or cyber")
 	fs.Float64Var(&scale, "scale", mgchDefaultScale, "uniform scale `multiplier` (0.05..20)")
 	fs.IntVar(&cols, "cols", mgchDefaultCols, "side-by-side gacha `columns` (1..4)")
@@ -97,11 +97,11 @@ func mgchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgachapon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gachapon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgachapon needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gachapon needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -346,7 +346,7 @@ func mgchBuildScene(opts mgchOptions) (*scenemodel.Built, mgchReport, error) {
 	case "cyber":
 		mgchBuildCyber(effCols, opts.Capsules, rng, p)
 	default:
-		return nil, mgchReport{}, fmt.Errorf("meshgachapon: unsupported preset %q", opts.Preset)
+		return nil, mgchReport{}, fmt.Errorf("gen mesh gachapon: unsupported preset %q", opts.Preset)
 	}
 
 	allSubs := []*mgchSubmesh{
@@ -544,7 +544,7 @@ func mgchBuildScene(opts mgchOptions) (*scenemodel.Built, mgchReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgchReport{}, fmt.Errorf("meshgachapon: build scene graph: %w", err)
+		return nil, mgchReport{}, fmt.Errorf("gen mesh gachapon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -578,7 +578,7 @@ func mgchBuildScene(opts mgchOptions) (*scenemodel.Built, mgchReport, error) {
 
 func mgchWriteGLB(outPath string, opts mgchOptions) (mgchReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgchReport{}, errors.New("meshgachapon: output path is required")
+		return mgchReport{}, errors.New("gen mesh gachapon: output path is required")
 	}
 
 	built, rep, err := mgchBuildScene(opts)
@@ -588,14 +588,14 @@ func mgchWriteGLB(outPath string, opts mgchOptions) (mgchReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgchReport{}, fmt.Errorf("meshgachapon: export glb: %w", err)
+		return mgchReport{}, fmt.Errorf("gen mesh gachapon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgchReport{}, fmt.Errorf("meshgachapon: mkdir: %w", err)
+		return mgchReport{}, fmt.Errorf("gen mesh gachapon: mkdir: %w", err)
 	}
 	if err := mgchWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgchReport{}, fmt.Errorf("meshgachapon: write %s: %w", outPath, err)
+		return mgchReport{}, fmt.Errorf("gen mesh gachapon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

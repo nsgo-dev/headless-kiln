@@ -105,11 +105,11 @@ func mpdkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpaddock takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh paddock takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpaddock needs -o <output.glb>")
+			return clikit.Usagef("gen mesh paddock needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1003,15 +1003,15 @@ func mpdkrBuildFeeder(b *mpdkrBuilder, opts mpdkrOptions, rng *rand.Rand) {
 func mpdkrBuildScene(opts mpdkrOptions) (*scenemodel.Built, mpdkrReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mpdkrValidStyle(style) {
-		return nil, mpdkrReport{}, fmt.Errorf("meshpaddock: invalid style %q", opts.Style)
+		return nil, mpdkrReport{}, fmt.Errorf("gen mesh paddock: invalid style %q", opts.Style)
 	}
 	if opts.Width < mpdkrMinDim || opts.Width > mpdkrMaxDim ||
 		opts.Depth < mpdkrMinDim || opts.Depth > mpdkrMaxDim ||
 		opts.Height < mpdkrMinDim || opts.Height > mpdkrMaxDim {
-		return nil, mpdkrReport{}, fmt.Errorf("meshpaddock: dimensions out of range [1.2, 24.0]")
+		return nil, mpdkrReport{}, fmt.Errorf("gen mesh paddock: dimensions out of range [1.2, 24.0]")
 	}
 	if opts.Rails < mpdkrMinRails || opts.Rails > mpdkrMaxRails {
-		return nil, mpdkrReport{}, fmt.Errorf("meshpaddock: rails out of range [1, 6]")
+		return nil, mpdkrReport{}, fmt.Errorf("gen mesh paddock: rails out of range [1, 6]")
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -1081,7 +1081,7 @@ func mpdkrBuildScene(opts mpdkrOptions) (*scenemodel.Built, mpdkrReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("paddock")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpdkrReport{}, fmt.Errorf("meshpaddock: build scene graph: %w", err)
+		return nil, mpdkrReport{}, fmt.Errorf("gen mesh paddock: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1150,7 +1150,7 @@ func mpdkrBuildScene(opts mpdkrOptions) (*scenemodel.Built, mpdkrReport, error) 
 
 func mpdkrWriteGLB(outPath string, opts mpdkrOptions) (mpdkrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpdkrReport{}, errors.New("meshpaddock: output path is required")
+		return mpdkrReport{}, errors.New("gen mesh paddock: output path is required")
 	}
 
 	built, rep, err := mpdkrBuildScene(opts)
@@ -1160,14 +1160,14 @@ func mpdkrWriteGLB(outPath string, opts mpdkrOptions) (mpdkrReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpdkrReport{}, fmt.Errorf("meshpaddock: export glb: %w", err)
+		return mpdkrReport{}, fmt.Errorf("gen mesh paddock: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpdkrReport{}, fmt.Errorf("meshpaddock: mkdir: %w", err)
+		return mpdkrReport{}, fmt.Errorf("gen mesh paddock: mkdir: %w", err)
 	}
 	if err := mpdkrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpdkrReport{}, fmt.Errorf("meshpaddock: write %s: %w", outPath, err)
+		return mpdkrReport{}, fmt.Errorf("gen mesh paddock: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

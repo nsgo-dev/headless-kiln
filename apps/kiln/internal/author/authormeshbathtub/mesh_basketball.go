@@ -253,23 +253,23 @@ func mbskNormalizeOptions(opts MeshBasketballOptions) (mbskNormalizedOpts, error
 	switch preset {
 	case "arena", "streetball", "driveway", "court", "arcade":
 	default:
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: unsupported preset %q (want arena, streetball, driveway, court, or arcade)", opts.Preset)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: unsupported preset %q (want arena, streetball, driveway, court, or arcade)", opts.Preset)
 	}
 
 	if !mbskIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: height must be finite and > 0, got %v", opts.Height)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbskIsFinite(opts.BackboardWidth) || opts.BackboardWidth <= 0 {
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: backboard-width must be finite and > 0, got %v", opts.BackboardWidth)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: backboard-width must be finite and > 0, got %v", opts.BackboardWidth)
 	}
 	if !mbskIsFinite(opts.BackboardHeight) || opts.BackboardHeight <= 0 {
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: backboard-height must be finite and > 0, got %v", opts.BackboardHeight)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: backboard-height must be finite and > 0, got %v", opts.BackboardHeight)
 	}
 	if !mbskIsFinite(opts.RimRadius) || opts.RimRadius <= 0 {
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: rim-radius must be finite and > 0, got %v", opts.RimRadius)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: rim-radius must be finite and > 0, got %v", opts.RimRadius)
 	}
 	if opts.Segments < mbskMinSegments || opts.Segments > mbskMaxSegments {
-		return mbskNormalizedOpts{}, fmt.Errorf("meshbasketball: segments must be in [%d, %d], got %d", mbskMinSegments, mbskMaxSegments, opts.Segments)
+		return mbskNormalizedOpts{}, fmt.Errorf("gen mesh basketball: segments must be in [%d, %d], got %d", mbskMinSegments, mbskMaxSegments, opts.Segments)
 	}
 
 	pal := mbskPresetPalette(preset)
@@ -281,7 +281,7 @@ func mbskNormalizeOptions(opts MeshBasketballOptions) (mbskNormalizedOpts, error
 		}
 		c, err := mbskParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshbasketball: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh basketball: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -561,7 +561,7 @@ func BuildMeshBasketball(opts MeshBasketballOptions) (*scenemodel.Built, MeshBas
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("basketball")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBasketballReport{}, fmt.Errorf("meshbasketball: build scene graph: %w", err)
+		return nil, MeshBasketballReport{}, fmt.Errorf("gen mesh basketball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -633,7 +633,7 @@ func BuildMeshBasketball(opts MeshBasketballOptions) (*scenemodel.Built, MeshBas
 // WriteMeshBasketballGLB generates a procedural basketball prop/court model and writes it atomically to outPath.
 func WriteMeshBasketballGLB(outPath string, opts MeshBasketballOptions) (MeshBasketballReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBasketballReport{}, errors.New("meshbasketball: output path is required")
+		return MeshBasketballReport{}, errors.New("gen mesh basketball: output path is required")
 	}
 
 	built, rep, err := BuildMeshBasketball(opts)
@@ -643,14 +643,14 @@ func WriteMeshBasketballGLB(outPath string, opts MeshBasketballOptions) (MeshBas
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBasketballReport{}, fmt.Errorf("meshbasketball: export glb: %w", err)
+		return MeshBasketballReport{}, fmt.Errorf("gen mesh basketball: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBasketballReport{}, fmt.Errorf("meshbasketball: mkdir: %w", err)
+		return MeshBasketballReport{}, fmt.Errorf("gen mesh basketball: mkdir: %w", err)
 	}
 	if err := mbskWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBasketballReport{}, fmt.Errorf("meshbasketball: write %s: %w", outPath, err)
+		return MeshBasketballReport{}, fmt.Errorf("gen mesh basketball: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

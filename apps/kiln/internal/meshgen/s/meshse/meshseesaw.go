@@ -95,11 +95,11 @@ func mseswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshseesaw takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh seesaw takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshseesaw needs -o <output.glb>")
+			return clikit.Usagef("gen mesh seesaw needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -206,19 +206,19 @@ func mseswBuild(opts mseswOptions) (*scenemodel.Built, mseswReport, error) {
 	switch style {
 	case "classic", "spring", "quad":
 	default:
-		return nil, mseswReport{}, fmt.Errorf("meshseesaw: unknown style %q", opts.Style)
+		return nil, mseswReport{}, fmt.Errorf("gen mesh seesaw: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mseswReport{}, errors.New("meshseesaw: width must be finite and >= 0")
+		return nil, mseswReport{}, errors.New("gen mesh seesaw: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mseswReport{}, errors.New("meshseesaw: depth must be finite and >= 0")
+		return nil, mseswReport{}, errors.New("gen mesh seesaw: depth must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mseswReport{}, errors.New("meshseesaw: height must be finite and >= 0")
+		return nil, mseswReport{}, errors.New("gen mesh seesaw: height must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Tilt) || math.IsInf(opts.Tilt, 0) || opts.Tilt < -20 || opts.Tilt > 20 {
-		return nil, mseswReport{}, errors.New("meshseesaw: tilt must be in [-20, 20]")
+		return nil, mseswReport{}, errors.New("gen mesh seesaw: tilt must be in [-20, 20]")
 	}
 
 	rng := mseswNewRNG(opts.Seed)
@@ -393,7 +393,7 @@ func mseswBuild(opts mseswOptions) (*scenemodel.Built, mseswReport, error) {
 	nodeName := "seesaw_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mseswReport{}, fmt.Errorf("meshseesaw: build scene graph: %w", err)
+		return nil, mseswReport{}, fmt.Errorf("gen mesh seesaw: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -447,14 +447,14 @@ func mseswWriteGLB(outPath string, opts mseswOptions) (mseswReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mseswReport{}, fmt.Errorf("meshseesaw: export glb: %w", err)
+		return mseswReport{}, fmt.Errorf("gen mesh seesaw: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mseswReport{}, fmt.Errorf("meshseesaw: mkdir: %w", err)
+		return mseswReport{}, fmt.Errorf("gen mesh seesaw: mkdir: %w", err)
 	}
 	if err := mseswWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mseswReport{}, fmt.Errorf("meshseesaw: write %s: %w", outPath, err)
+		return mseswReport{}, fmt.Errorf("gen mesh seesaw: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -35,10 +35,10 @@ func TestMeshGrillAllPresets(t *testing.T) {
 				"-tools",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshgrill %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh grill %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgrlResult
@@ -182,7 +182,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 		"-scale", "1.1",
 		"-open",
 		"-seed", "99",
-		"-out", outA,
+		"-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
 	}
@@ -198,7 +198,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 		"-scale", "1.1",
 		"-open",
 		"-seed", "99",
-		"-out", outB,
+		"-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed (%d): %s", code, stderrB.String())
 	}
@@ -222,11 +222,11 @@ func TestMeshGrillCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "grill"},
-		{"gen", "mesh", "grill", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "grill", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "grill", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "grill", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "grill", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "grill", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grill", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grill", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "grill", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "grill", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -75,7 +75,7 @@ func mptwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mptwDefaultPreset, "pottery wheel `preset`: studio, kickwheel, japanese, workshop, tabletop, or ancient")
 	fs.Float64Var(&scale, "scale", mptwDefaultScale, "uniform model `scale` multiplier (> 0)")
 	fs.StringVar(&vessel, "vessel", mptwDefaultVessel, "wet clay `vessel` on the wheelhead: vase, bowl, amphora, teapot, or none")
@@ -86,11 +86,11 @@ func mptwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpotterywheel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh potterywheel takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpotterywheel needs -out <output.glb>")
+			return clikit.Usagef("gen mesh potterywheel needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -213,7 +213,7 @@ func mptwFrameMaterial(preset, finish string) ([3]float64, float32, float32) {
 
 func mptwBuild(opts mptwOptions) (*scenemodel.Built, mptwReport, error) {
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mptwReport{}, fmt.Errorf("meshpotterywheel: invalid scale %v", opts.Scale)
+		return nil, mptwReport{}, fmt.Errorf("gen mesh potterywheel: invalid scale %v", opts.Scale)
 	}
 
 	rng := mptwNewRNG(opts.Seed)
@@ -233,7 +233,7 @@ func mptwBuild(opts mptwOptions) (*scenemodel.Built, mptwReport, error) {
 	case "ancient":
 		mptwBuildAncient(opts, rng, b)
 	default:
-		return nil, mptwReport{}, fmt.Errorf("meshpotterywheel: unsupported preset %q", opts.Preset)
+		return nil, mptwReport{}, fmt.Errorf("gen mesh potterywheel: unsupported preset %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
@@ -292,7 +292,7 @@ func mptwBuild(opts mptwOptions) (*scenemodel.Built, mptwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("potterywheel")
 	if err := root.AddChild(node); err != nil {
-		return nil, mptwReport{}, fmt.Errorf("meshpotterywheel: build scene graph: %w", err)
+		return nil, mptwReport{}, fmt.Errorf("gen mesh potterywheel: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -360,7 +360,7 @@ func mptwBuild(opts mptwOptions) (*scenemodel.Built, mptwReport, error) {
 
 func mptwWriteGLB(outPath string, opts mptwOptions) (mptwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mptwReport{}, errors.New("meshpotterywheel: output path is required")
+		return mptwReport{}, errors.New("gen mesh potterywheel: output path is required")
 	}
 
 	built, rep, err := mptwBuild(opts)
@@ -370,14 +370,14 @@ func mptwWriteGLB(outPath string, opts mptwOptions) (mptwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mptwReport{}, fmt.Errorf("meshpotterywheel: export glb: %w", err)
+		return mptwReport{}, fmt.Errorf("gen mesh potterywheel: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mptwReport{}, fmt.Errorf("meshpotterywheel: mkdir: %w", err)
+		return mptwReport{}, fmt.Errorf("gen mesh potterywheel: mkdir: %w", err)
 	}
 	if err := mptwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mptwReport{}, fmt.Errorf("meshpotterywheel: write %s: %w", outPath, err)
+		return mptwReport{}, fmt.Errorf("gen mesh potterywheel: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

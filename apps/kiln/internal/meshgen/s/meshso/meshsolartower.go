@@ -82,7 +82,7 @@ func msltwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msltwDefaultPreset, "solar tower `preset`: csp, heliostat, colony, parabolic, beacon, or ruined")
 	fs.Float64Var(&scale, "scale", msltwDefaultScale, "uniform `scale` factor (> 0)")
 	fs.IntVar(&mirrors, "mirrors", msltwDefaultMirrors, "number of heliostat mirror `panels` (4..16)")
@@ -93,11 +93,11 @@ func msltwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsolartower takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh solartower takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsolartower needs -out <output.glb>")
+			return clikit.Usagef("gen mesh solartower needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1261,7 +1261,7 @@ func (b *msltwBuilder) finalize(opts msltwOptions) (*scenemodel.Built, msltwRepo
 		}
 	}
 	if !hasVerts {
-		return nil, msltwReport{}, errors.New("meshsolartower: generated empty geometry")
+		return nil, msltwReport{}, errors.New("gen mesh solartower: generated empty geometry")
 	}
 
 	// Ground cleanly on Y = 0
@@ -1330,7 +1330,7 @@ func (b *msltwBuilder) finalize(opts msltwOptions) (*scenemodel.Built, msltwRepo
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("solartower")
 	if err := root.AddChild(node); err != nil {
-		return nil, msltwReport{}, fmt.Errorf("meshsolartower: build scene graph: %w", err)
+		return nil, msltwReport{}, fmt.Errorf("gen mesh solartower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1381,7 +1381,7 @@ func msltwBuild(opts msltwOptions) (*scenemodel.Built, msltwReport, error) {
 	case "ruined":
 		msltwBuildRuined(b, opts, rng)
 	default:
-		return nil, msltwReport{}, fmt.Errorf("meshsolartower: unsupported preset %q", opts.Preset)
+		return nil, msltwReport{}, fmt.Errorf("gen mesh solartower: unsupported preset %q", opts.Preset)
 	}
 
 	return b.finalize(opts)
@@ -1395,31 +1395,31 @@ func msltwWriteGLB(outPath string, opts msltwOptions) (msltwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msltwReport{}, fmt.Errorf("meshsolartower: export glb: %w", err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return msltwReport{}, fmt.Errorf("meshsolartower: mkdir: %w", err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: mkdir: %w", err)
 	}
 
 	tmp, err := os.CreateTemp(dir, ".meshsolartower-*.tmp")
 	if err != nil {
-		return msltwReport{}, fmt.Errorf("meshsolartower: create temp: %w", err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: create temp: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(glbBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return msltwReport{}, fmt.Errorf("meshsolartower: write temp: %w", err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: write temp: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return msltwReport{}, fmt.Errorf("meshsolartower: close temp: %w", err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: close temp: %w", err)
 	}
 	if err := os.Rename(tmpName, outPath); err != nil {
 		_ = os.Remove(tmpName)
-		return msltwReport{}, fmt.Errorf("meshsolartower: rename %s: %w", outPath, err)
+		return msltwReport{}, fmt.Errorf("gen mesh solartower: rename %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

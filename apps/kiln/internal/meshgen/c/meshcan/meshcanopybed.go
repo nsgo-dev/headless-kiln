@@ -90,11 +90,11 @@ func mcnpbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcanopybed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh canopybed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcanopybed needs -o <output.glb>")
+			return clikit.Usagef("gen mesh canopybed needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1504,7 +1504,7 @@ func mcnpbAddCornerCurtainPanel(m *mcnpbMesh, px, pz, sx, sz, axisX, axisZ float
 
 func mcnpbBuild(opts mcnpbOptions) (*scenemodel.Built, mcnpbReport, error) {
 	if !mcnpbValidStyle(opts.Style) {
-		return nil, mcnpbReport{}, fmt.Errorf("meshcanopybed: invalid style %q", opts.Style)
+		return nil, mcnpbReport{}, fmt.Errorf("gen mesh canopybed: invalid style %q", opts.Style)
 	}
 
 	rng := mcnpbNewRNG(opts.Seed)
@@ -1563,7 +1563,7 @@ func mcnpbBuild(opts mcnpbOptions) (*scenemodel.Built, mcnpbReport, error) {
 		}
 	}
 	if math.IsInf(bMin[1], 1) {
-		return nil, mcnpbReport{}, errors.New("meshcanopybed: empty geometry")
+		return nil, mcnpbReport{}, errors.New("gen mesh canopybed: empty geometry")
 	}
 
 	natW := math.Max(bMax[0]-bMin[0], 1e-6)
@@ -1652,7 +1652,7 @@ func mcnpbBuild(opts mcnpbOptions) (*scenemodel.Built, mcnpbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnpbReport{}, fmt.Errorf("meshcanopybed: build scene graph: %w", err)
+		return nil, mcnpbReport{}, fmt.Errorf("gen mesh canopybed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1729,7 +1729,7 @@ func mcnpbCleanVec3(v [3]float64) [3]float64 {
 
 func mcnpbWriteGLB(outPath string, opts mcnpbOptions) (mcnpbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcnpbReport{}, errors.New("meshcanopybed: output path is required")
+		return mcnpbReport{}, errors.New("gen mesh canopybed: output path is required")
 	}
 
 	built, rep, err := mcnpbBuild(opts)
@@ -1739,14 +1739,14 @@ func mcnpbWriteGLB(outPath string, opts mcnpbOptions) (mcnpbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcnpbReport{}, fmt.Errorf("meshcanopybed: export glb: %w", err)
+		return mcnpbReport{}, fmt.Errorf("gen mesh canopybed: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcnpbReport{}, fmt.Errorf("meshcanopybed: mkdir: %w", err)
+		return mcnpbReport{}, fmt.Errorf("gen mesh canopybed: mkdir: %w", err)
 	}
 	if err := mcnpbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcnpbReport{}, fmt.Errorf("meshcanopybed: write %s: %w", outPath, err)
+		return mcnpbReport{}, fmt.Errorf("gen mesh canopybed: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

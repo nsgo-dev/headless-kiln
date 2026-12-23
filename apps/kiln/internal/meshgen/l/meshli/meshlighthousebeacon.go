@@ -121,11 +121,11 @@ func mlhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlighthousebeacon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh lighthousebeacon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlighthousebeacon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh lighthousebeacon needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -1479,7 +1479,7 @@ func mlhbBuildScene(opts mlhbOptions) (*scenemodel.Built, mlhbReport, error) {
 	case "firebeacon":
 		mlhbBuildFireBeacon(ms, opts, rng)
 	default:
-		return nil, mlhbReport{}, fmt.Errorf("meshlighthousebeacon: unsupported style %q", opts.Style)
+		return nil, mlhbReport{}, fmt.Errorf("gen mesh lighthousebeacon: unsupported style %q", opts.Style)
 	}
 
 	// Compute raw bounds to ground on y=0, center on X/Z, and match target dimensions.
@@ -1568,7 +1568,7 @@ func mlhbBuildScene(opts mlhbOptions) (*scenemodel.Built, mlhbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("lighthouse_beacon")
 	if err := root.AddChild(node); err != nil {
-		return nil, mlhbReport{}, fmt.Errorf("meshlighthousebeacon: build scene graph: %w", err)
+		return nil, mlhbReport{}, fmt.Errorf("gen mesh lighthousebeacon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1676,14 +1676,14 @@ func mlhbWriteGLB(outPath string, opts mlhbOptions) (mlhbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlhbReport{}, fmt.Errorf("meshlighthousebeacon: export glb: %w", err)
+		return mlhbReport{}, fmt.Errorf("gen mesh lighthousebeacon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlhbReport{}, fmt.Errorf("meshlighthousebeacon: mkdir: %w", err)
+		return mlhbReport{}, fmt.Errorf("gen mesh lighthousebeacon: mkdir: %w", err)
 	}
 	if err := mlhbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlhbReport{}, fmt.Errorf("meshlighthousebeacon: write %s: %w", outPath, err)
+		return mlhbReport{}, fmt.Errorf("gen mesh lighthousebeacon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

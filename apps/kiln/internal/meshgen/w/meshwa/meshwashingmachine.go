@@ -76,7 +76,7 @@ func mwsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwsmDefaultPreset, "washing machine `preset`: frontload, laundromat, stacked, topload, vintage, or abandoned")
 	fs.Float64Var(&scale, "scale", mwsmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", false, "open porthole door or top lid to reveal stainless inner drum")
@@ -88,11 +88,11 @@ func mwsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwashingmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh washingmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwashingmachine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh washingmachine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1221,7 +1221,7 @@ func mwsmBuildScene(opts mwsmOptions) (*scenemodel.Built, mwsmReport, error) {
 	case "abandoned":
 		mwsmBuildAbandoned(b, opts, rng)
 	default:
-		return nil, mwsmReport{}, fmt.Errorf("meshwashingmachine: unknown preset %q", opts.preset)
+		return nil, mwsmReport{}, fmt.Errorf("gen mesh washingmachine: unknown preset %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale across all submeshes.
@@ -1374,7 +1374,7 @@ func mwsmBuildScene(opts mwsmOptions) (*scenemodel.Built, mwsmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("washingmachine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwsmReport{}, fmt.Errorf("meshwashingmachine: build scene graph: %w", err)
+		return nil, mwsmReport{}, fmt.Errorf("gen mesh washingmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1478,7 +1478,7 @@ func mwsmWriteFileAtomic(path string, data []byte) error {
 
 func mwsmWriteGLB(outPath string, opts mwsmOptions) (mwsmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwsmReport{}, errors.New("meshwashingmachine: output path is required")
+		return mwsmReport{}, errors.New("gen mesh washingmachine: output path is required")
 	}
 	built, rep, err := mwsmBuildScene(opts)
 	if err != nil {
@@ -1486,13 +1486,13 @@ func mwsmWriteGLB(outPath string, opts mwsmOptions) (mwsmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwsmReport{}, fmt.Errorf("meshwashingmachine: export glb: %w", err)
+		return mwsmReport{}, fmt.Errorf("gen mesh washingmachine: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwsmReport{}, fmt.Errorf("meshwashingmachine: mkdir: %w", err)
+		return mwsmReport{}, fmt.Errorf("gen mesh washingmachine: mkdir: %w", err)
 	}
 	if err := mwsmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwsmReport{}, fmt.Errorf("meshwashingmachine: write %s: %w", outPath, err)
+		return mwsmReport{}, fmt.Errorf("gen mesh washingmachine: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

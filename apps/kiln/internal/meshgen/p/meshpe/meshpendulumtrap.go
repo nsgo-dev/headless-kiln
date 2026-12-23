@@ -93,11 +93,11 @@ func mpdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpendulumtrap takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pendulumtrap takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpendulumtrap needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pendulumtrap needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1246,7 +1246,7 @@ func mpdtBuildScene(opts mpdtOptions) (*scenemodel.Built, mpdtReport, error) {
 		stoneColor = math3d.Vec4{X: 0.31, Y: 0.32, Z: 0.33, W: 1}
 		mpdtBuildFlailTrap(&ms, opts, rng)
 	default:
-		return nil, mpdtReport{}, fmt.Errorf("meshpendulumtrap: unsupported style %q", opts.Style)
+		return nil, mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: unsupported style %q", opts.Style)
 	}
 
 	ms.groundToZero()
@@ -1327,7 +1327,7 @@ func mpdtBuildScene(opts mpdtOptions) (*scenemodel.Built, mpdtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pendulumtrap")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpdtReport{}, fmt.Errorf("meshpendulumtrap: build scene graph: %w", err)
+		return nil, mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1418,7 +1418,7 @@ func mpdtWriteFileAtomic(path string, data []byte) error {
 
 func mpdtWriteGLB(outPath string, opts mpdtOptions) (mpdtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpdtReport{}, errors.New("meshpendulumtrap: output path is required")
+		return mpdtReport{}, errors.New("gen mesh pendulumtrap: output path is required")
 	}
 
 	built, rep, err := mpdtBuildScene(opts)
@@ -1428,14 +1428,14 @@ func mpdtWriteGLB(outPath string, opts mpdtOptions) (mpdtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpdtReport{}, fmt.Errorf("meshpendulumtrap: export glb: %w", err)
+		return mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpdtReport{}, fmt.Errorf("meshpendulumtrap: mkdir: %w", err)
+		return mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: mkdir: %w", err)
 	}
 	if err := mpdtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpdtReport{}, fmt.Errorf("meshpendulumtrap: write %s: %w", outPath, err)
+		return mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

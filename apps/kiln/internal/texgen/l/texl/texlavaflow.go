@@ -97,7 +97,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tlvfvDefaultStyle, "volcanic lava flow `style` ("+strings.Join(tlvfvValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tlvfvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tlvfvMinSize, tlvfvMaxSize))
 	fs.IntVar(&repeat, "repeat", tlvfvDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per axis (%d..%d)", tlvfvMinRepeat, tlvfvMaxRepeat))
@@ -108,11 +108,11 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texlavaflow takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex lavaflow takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texlavaflow requires -out <directory>")
+			return clikit.Usagef("gen tex lavaflow requires -o <directory>")
 		}
 
 		style, err := tlvfvParseStyle(styleStr)

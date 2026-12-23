@@ -175,29 +175,29 @@ func mcstNormalizeOptions(opts MeshCastleOptions) (mcstNormalizedOpts, error) {
 	switch preset {
 	case "medieval", "fairytale", "ruined", "kasbah", "dread":
 	default:
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: unsupported preset %q (want medieval, fairytale, ruined, kasbah, or dread)", opts.Preset)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: unsupported preset %q (want medieval, fairytale, ruined, kasbah, or dread)", opts.Preset)
 	}
 
 	if !mcstIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: width must be finite and > 0, got %v", opts.Width)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcstIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: depth must be finite and > 0, got %v", opts.Depth)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcstIsFinite(opts.WallHeight) || opts.WallHeight <= 0 {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: wall-height must be finite and > 0, got %v", opts.WallHeight)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: wall-height must be finite and > 0, got %v", opts.WallHeight)
 	}
 	if !mcstIsFinite(opts.KeepHeight) || opts.KeepHeight <= 0 {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: keep-height must be finite and > 0, got %v", opts.KeepHeight)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: keep-height must be finite and > 0, got %v", opts.KeepHeight)
 	}
 	if !mcstIsFinite(opts.TowerRadius) || opts.TowerRadius <= 0 {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: tower-radius must be finite and > 0, got %v", opts.TowerRadius)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: tower-radius must be finite and > 0, got %v", opts.TowerRadius)
 	}
 	if opts.Towers < mcstMinTowers || opts.Towers > mcstMaxTowers {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: towers must be in [%d, %d], got %d", mcstMinTowers, mcstMaxTowers, opts.Towers)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: towers must be in [%d, %d], got %d", mcstMinTowers, mcstMaxTowers, opts.Towers)
 	}
 	if opts.Segments < mcstMinSegments || opts.Segments > mcstMaxSegments {
-		return mcstNormalizedOpts{}, fmt.Errorf("meshcastle: segments must be in [%d, %d], got %d", mcstMinSegments, mcstMaxSegments, opts.Segments)
+		return mcstNormalizedOpts{}, fmt.Errorf("gen mesh castle: segments must be in [%d, %d], got %d", mcstMinSegments, mcstMaxSegments, opts.Segments)
 	}
 
 	pal := mcstPresetPalette(preset)
@@ -209,7 +209,7 @@ func mcstNormalizeOptions(opts MeshCastleOptions) (mcstNormalizedOpts, error) {
 		}
 		c, err := mcstParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcastle: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh castle: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -422,7 +422,7 @@ func BuildMeshCastle(opts MeshCastleOptions) (*scenemodel.Built, MeshCastleRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("castle")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCastleReport{}, fmt.Errorf("meshcastle: build scene graph: %w", err)
+		return nil, MeshCastleReport{}, fmt.Errorf("gen mesh castle: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -494,7 +494,7 @@ func BuildMeshCastle(opts MeshCastleOptions) (*scenemodel.Built, MeshCastleRepor
 // WriteMeshCastleGLB generates a procedural castle landmark and writes it atomically to outPath.
 func WriteMeshCastleGLB(outPath string, opts MeshCastleOptions) (MeshCastleReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCastleReport{}, errors.New("meshcastle: output path is required")
+		return MeshCastleReport{}, errors.New("gen mesh castle: output path is required")
 	}
 
 	built, rep, err := BuildMeshCastle(opts)
@@ -504,14 +504,14 @@ func WriteMeshCastleGLB(outPath string, opts MeshCastleOptions) (MeshCastleRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCastleReport{}, fmt.Errorf("meshcastle: export glb: %w", err)
+		return MeshCastleReport{}, fmt.Errorf("gen mesh castle: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCastleReport{}, fmt.Errorf("meshcastle: mkdir: %w", err)
+		return MeshCastleReport{}, fmt.Errorf("gen mesh castle: mkdir: %w", err)
 	}
 	if err := mcstWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCastleReport{}, fmt.Errorf("meshcastle: write %s: %w", outPath, err)
+		return MeshCastleReport{}, fmt.Errorf("gen mesh castle: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

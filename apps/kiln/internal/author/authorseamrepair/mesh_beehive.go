@@ -152,11 +152,11 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	spec, ok := mbhvStyleDefaults(style)
 	if !ok {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("meshbeehive: unsupported style %q (want langstroth, skep, wild, log, or hotel)", opts.Style)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: unsupported style %q (want langstroth, skep, wild, log, or hotel)", opts.Style)
 	}
 
 	if opts.Boxes < mbhvMinBoxes || opts.Boxes > mbhvMaxBoxes {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("meshbeehive: boxes must be in [%d, %d], got %d", mbhvMinBoxes, mbhvMaxBoxes, opts.Boxes)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: boxes must be in [%d, %d], got %d", mbhvMinBoxes, mbhvMaxBoxes, opts.Boxes)
 	}
 
 	honey := true
@@ -170,7 +170,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	bodyColor, err := mbhvParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("meshbeehive: body-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: body-color: %w", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -179,7 +179,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	roofColor, err := mbhvParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("meshbeehive: roof-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: roof-color: %w", err)
 	}
 
 	honeyHex := strings.TrimSpace(opts.HoneyColor)
@@ -188,7 +188,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	honeyColor, err := mbhvParseHexRGBLinear(honeyHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("meshbeehive: honey-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: honey-color: %w", err)
 	}
 
 	return mbhvNormalizedOpts{
@@ -345,14 +345,14 @@ func BuildMeshBeehive(opts MeshBeehiveOptions) (*scenemodel.Built, MeshBeehiveRe
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBeehiveReport{}, errors.New("meshbeehive: generated empty mesh")
+		return nil, MeshBeehiveReport{}, errors.New("gen mesh beehive: generated empty mesh")
 	}
 
 	nodeName := "beehive_" + cfg.style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBeehiveReport{}, fmt.Errorf("meshbeehive: build scene graph: %w", err)
+		return nil, MeshBeehiveReport{}, fmt.Errorf("gen mesh beehive: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -384,7 +384,7 @@ func BuildMeshBeehive(opts MeshBeehiveOptions) (*scenemodel.Built, MeshBeehiveRe
 // WriteMeshBeehiveGLB generates a beehive GLB and writes it atomically to outPath.
 func WriteMeshBeehiveGLB(outPath string, opts MeshBeehiveOptions) (MeshBeehiveReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBeehiveReport{}, errors.New("meshbeehive: output path is required")
+		return MeshBeehiveReport{}, errors.New("gen mesh beehive: output path is required")
 	}
 
 	built, rep, err := BuildMeshBeehive(opts)
@@ -394,14 +394,14 @@ func WriteMeshBeehiveGLB(outPath string, opts MeshBeehiveOptions) (MeshBeehiveRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBeehiveReport{}, fmt.Errorf("meshbeehive: export glb: %w", err)
+		return MeshBeehiveReport{}, fmt.Errorf("gen mesh beehive: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBeehiveReport{}, fmt.Errorf("meshbeehive: mkdir: %w", err)
+		return MeshBeehiveReport{}, fmt.Errorf("gen mesh beehive: mkdir: %w", err)
 	}
 	if err := mbhvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBeehiveReport{}, fmt.Errorf("meshbeehive: write glb: %w", err)
+		return MeshBeehiveReport{}, fmt.Errorf("gen mesh beehive: write glb: %w", err)
 	}
 
 	rep.Output = outPath

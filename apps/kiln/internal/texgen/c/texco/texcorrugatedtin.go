@@ -118,7 +118,7 @@ func tcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tcrgtDefaultStyle, "corrugated sheet metal `style` ("+strings.Join(tcrgtStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrgtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrgtMinSize, tcrgtMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrgtDefaultRepeat, fmt.Sprintf("corrugation tile `repeats` per edge (%d..%d)", tcrgtMinRepeat, tcrgtMaxRepeat))
@@ -129,11 +129,11 @@ func tcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texcorrugatedtin takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex corrugatedtin takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texcorrugatedtin requires -out <prefix>")
+			return clikit.Usagef("gen tex corrugatedtin requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

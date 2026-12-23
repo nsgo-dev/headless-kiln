@@ -93,11 +93,11 @@ func mhlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhalftrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh halftrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhalftrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh halftrack needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1678,7 +1678,7 @@ func mhlftBuild(opts mhlftOptions) (*scenemodel.Built, mhlftReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("halftrack")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhlftReport{}, fmt.Errorf("meshhalftrack: build scene graph: %w", err)
+		return nil, mhlftReport{}, fmt.Errorf("gen mesh halftrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1756,7 +1756,7 @@ func mhlftCleanVec3(v [3]float64) [3]float64 {
 
 func mhlftWriteGLB(outPath string, opts mhlftOptions) (mhlftReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhlftReport{}, errors.New("meshhalftrack: output path is required")
+		return mhlftReport{}, errors.New("gen mesh halftrack: output path is required")
 	}
 
 	built, rep, err := mhlftBuild(opts)
@@ -1766,14 +1766,14 @@ func mhlftWriteGLB(outPath string, opts mhlftOptions) (mhlftReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhlftReport{}, fmt.Errorf("meshhalftrack: export glb: %w", err)
+		return mhlftReport{}, fmt.Errorf("gen mesh halftrack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhlftReport{}, fmt.Errorf("meshhalftrack: mkdir: %w", err)
+		return mhlftReport{}, fmt.Errorf("gen mesh halftrack: mkdir: %w", err)
 	}
 	if err := mhlftWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhlftReport{}, fmt.Errorf("meshhalftrack: write %s: %w", outPath, err)
+		return mhlftReport{}, fmt.Errorf("gen mesh halftrack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

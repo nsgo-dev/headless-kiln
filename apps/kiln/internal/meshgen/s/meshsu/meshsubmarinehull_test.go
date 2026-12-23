@@ -35,7 +35,7 @@ func TestMeshSubmarineHullStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -141,7 +141,7 @@ func TestMeshSubmarineHullDeterminismAndVariations(t *testing.T) {
 			"-beam", "4.5",
 			"-height", "8.0",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("wwii run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -229,12 +229,12 @@ func TestMeshSubmarineHullUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "submarinehull"},
-		{"gen", "mesh", "submarinehull", "extra.glb", "-out", out},
-		{"gen", "mesh", "submarinehull", "-style", "unknown", "-out", out},
-		{"gen", "mesh", "submarinehull", "-material", "unknown", "-out", out},
-		{"gen", "mesh", "submarinehull", "-length", "-5", "-out", out},
-		{"gen", "mesh", "submarinehull", "-beam", "-2", "-out", out},
-		{"gen", "mesh", "submarinehull", "-height", "-3", "-out", out},
+		{"gen", "mesh", "submarinehull", "extra.glb", "-o", out},
+		{"gen", "mesh", "submarinehull", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "submarinehull", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "submarinehull", "-length", "-5", "-o", out},
+		{"gen", "mesh", "submarinehull", "-beam", "-2", "-o", out},
+		{"gen", "mesh", "submarinehull", "-height", "-3", "-o", out},
 	}
 
 	for _, args := range cases {

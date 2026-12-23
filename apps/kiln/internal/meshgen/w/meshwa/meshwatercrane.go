@@ -91,11 +91,11 @@ func mwcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwatercrane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh watercrane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwatercrane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh watercrane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1328,19 +1328,19 @@ func mwcrBuildScene(opts mwcrOptions) (*scenemodel.Built, mwcrReport, error) {
 		style = mwcrDefaultStyle
 	}
 	if !mwcrValidStyle(style) {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: invalid style %q", opts.Style)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: invalid style %q", opts.Style)
 	}
 	if !mwcrIsFinite(opts.Width) || opts.Width <= 0 {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: width must be > 0, got %v", opts.Width)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: width must be > 0, got %v", opts.Width)
 	}
 	if !mwcrIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: depth must be > 0, got %v", opts.Depth)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: depth must be > 0, got %v", opts.Depth)
 	}
 	if !mwcrIsFinite(opts.Height) || opts.Height <= 0 {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: height must be > 0, got %v", opts.Height)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: height must be > 0, got %v", opts.Height)
 	}
 	if !mwcrIsFinite(opts.Swing) {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: swing must be finite, got %v", opts.Swing)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: swing must be finite, got %v", opts.Swing)
 	}
 
 	parts := mwcrNewParts()
@@ -1395,7 +1395,7 @@ func mwcrBuildScene(opts mwcrOptions) (*scenemodel.Built, mwcrReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("water_crane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwcrReport{}, fmt.Errorf("meshwatercrane: build scene graph: %w", err)
+		return nil, mwcrReport{}, fmt.Errorf("gen mesh watercrane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1464,7 +1464,7 @@ func mwcrBuildScene(opts mwcrOptions) (*scenemodel.Built, mwcrReport, error) {
 
 func mwcrWriteGLB(outPath string, opts mwcrOptions) (mwcrReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwcrReport{}, errors.New("meshwatercrane: output path is required")
+		return mwcrReport{}, errors.New("gen mesh watercrane: output path is required")
 	}
 	built, rep, err := mwcrBuildScene(opts)
 	if err != nil {
@@ -1472,13 +1472,13 @@ func mwcrWriteGLB(outPath string, opts mwcrOptions) (mwcrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwcrReport{}, fmt.Errorf("meshwatercrane: export glb: %w", err)
+		return mwcrReport{}, fmt.Errorf("gen mesh watercrane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwcrReport{}, fmt.Errorf("meshwatercrane: mkdir: %w", err)
+		return mwcrReport{}, fmt.Errorf("gen mesh watercrane: mkdir: %w", err)
 	}
 	if err := mwcrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwcrReport{}, fmt.Errorf("meshwatercrane: write %s: %w", outPath, err)
+		return mwcrReport{}, fmt.Errorf("gen mesh watercrane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

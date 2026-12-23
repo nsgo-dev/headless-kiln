@@ -94,7 +94,7 @@ func mflpmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mflpmDefaultStyle, "fuel pump `style`: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger)")
 	fs.StringVar(&material, "material", "", "material finish `preset`: enamel, industrial, cyber, weathered, or clean (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "optional target width along X in `meters` (0 uses style default)")
@@ -107,11 +107,11 @@ func mflpmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshfuelpump takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fuelpump takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshfuelpump needs -out <output.glb>")
+			return clikit.Usagef("gen mesh fuelpump needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1400,12 +1400,12 @@ func mflpmBuild(opts mflpmOptions) (*scenemodel.Built, mflpmReport, error) {
 	case mflpmStyleEV:
 		mflpmBuildEV(mats, opts, rng)
 	default:
-		return nil, mflpmReport{}, fmt.Errorf("meshfuelpump: unsupported style %q", opts.style)
+		return nil, mflpmReport{}, fmt.Errorf("gen mesh fuelpump: unsupported style %q", opts.style)
 	}
 
 	bMin, bMax, ok := mats.bounds()
 	if !ok {
-		return nil, mflpmReport{}, errors.New("meshfuelpump: generated empty geometry")
+		return nil, mflpmReport{}, errors.New("gen mesh fuelpump: generated empty geometry")
 	}
 
 	// Ground assembly strictly at Y = 0.
@@ -1588,7 +1588,7 @@ func mflpmBuild(opts mflpmOptions) (*scenemodel.Built, mflpmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fuelpump")
 	if err := root.AddChild(node); err != nil {
-		return nil, mflpmReport{}, fmt.Errorf("meshfuelpump: build scene graph: %w", err)
+		return nil, mflpmReport{}, fmt.Errorf("gen mesh fuelpump: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1638,7 +1638,7 @@ func mflpmCleanVec3(v [3]float64) [3]float64 {
 
 func mflpmWriteGLB(outPath string, opts mflpmOptions) (mflpmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mflpmReport{}, errors.New("meshfuelpump: output path is required")
+		return mflpmReport{}, errors.New("gen mesh fuelpump: output path is required")
 	}
 
 	built, rep, err := mflpmBuild(opts)
@@ -1648,14 +1648,14 @@ func mflpmWriteGLB(outPath string, opts mflpmOptions) (mflpmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflpmReport{}, fmt.Errorf("meshfuelpump: export glb: %w", err)
+		return mflpmReport{}, fmt.Errorf("gen mesh fuelpump: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflpmReport{}, fmt.Errorf("meshfuelpump: mkdir: %w", err)
+		return mflpmReport{}, fmt.Errorf("gen mesh fuelpump: mkdir: %w", err)
 	}
 	if err := mflpmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflpmReport{}, fmt.Errorf("meshfuelpump: write %s: %w", outPath, err)
+		return mflpmReport{}, fmt.Errorf("gen mesh fuelpump: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

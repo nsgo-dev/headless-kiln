@@ -134,9 +134,9 @@ func TestMeshLatheDeterminism(t *testing.T) {
 			"-color", "green",
 			"-scale", "1.25",
 			"-seed", seed,
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshlathe exit %d: stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh lathe exit %d: stderr=%s", code, stderr.String())
 		}
 		data, err := os.ReadFile(out)
 		if err != nil {
@@ -171,9 +171,9 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 		"-guard=true",
 		"-seed", "7",
 		"-json",
-		"-out", outCNC,
+		"-o", outCNC,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlathe cnc exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lathe cnc exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlthLatheResult
@@ -206,9 +206,9 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 		"gen", "mesh", "lathe",
 		"-preset", "wood",
 		"-color", "green",
-		"-out", outWood,
+		"-o", outWood,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshlathe wood exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lathe wood exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWood) || !strings.Contains(stdout.String(), "preset=wood") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -221,11 +221,11 @@ func TestMeshLatheCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "lathe"},
-		{"gen", "mesh", "lathe", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "lathe", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "lathe", "-color", "neon", "-out", outPath},
-		{"gen", "mesh", "lathe", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "lathe", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lathe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lathe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lathe", "-color", "neon", "-o", outPath},
+		{"gen", "mesh", "lathe", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "lathe", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

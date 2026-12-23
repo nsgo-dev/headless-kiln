@@ -31,7 +31,7 @@ func TestMeshAirlockAllPresets(t *testing.T) {
 				"-finish", "titanium",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s: exit %d, stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -124,7 +124,7 @@ func TestMeshAirlockFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := func(out string, seed string) []string {
-		return []string{"gen", "mesh", "airlock", "-preset", "bulkhead", "-open", "0.25", "-seed", seed, "-out", out}
+		return []string{"gen", "mesh", "airlock", "-preset", "bulkhead", "-open", "0.25", "-seed", seed, "-o", out}
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -264,13 +264,13 @@ func TestMeshAirlockUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "airlock"},
-		{"gen", "mesh", "airlock", "-out", out, "extra"},
-		{"gen", "mesh", "airlock", "-out", out, "-preset", "invalid"},
-		{"gen", "mesh", "airlock", "-out", out, "-scale", "0"},
-		{"gen", "mesh", "airlock", "-out", out, "-scale", "-1"},
-		{"gen", "mesh", "airlock", "-out", out, "-open", "-0.1"},
-		{"gen", "mesh", "airlock", "-out", out, "-open", "1.5"},
-		{"gen", "mesh", "airlock", "-out", out, "-finish", "chrome"},
+		{"gen", "mesh", "airlock", "-o", out, "extra"},
+		{"gen", "mesh", "airlock", "-o", out, "-preset", "invalid"},
+		{"gen", "mesh", "airlock", "-o", out, "-scale", "0"},
+		{"gen", "mesh", "airlock", "-o", out, "-scale", "-1"},
+		{"gen", "mesh", "airlock", "-o", out, "-open", "-0.1"},
+		{"gen", "mesh", "airlock", "-o", out, "-open", "1.5"},
+		{"gen", "mesh", "airlock", "-o", out, "-finish", "chrome"},
 	}
 
 	for _, args := range cases {

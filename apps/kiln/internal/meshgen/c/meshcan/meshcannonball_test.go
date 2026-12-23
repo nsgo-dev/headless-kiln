@@ -38,7 +38,7 @@ func TestMeshCannonballAllPresets(t *testing.T) {
 				"-layers", "3",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -137,7 +137,7 @@ func TestMeshCannonballFlagsAndDeterminism(t *testing.T) {
 			"-finish", "rusted",
 			"-scale", "1.25",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -205,13 +205,13 @@ func TestMeshCannonballCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "cannonball"},
-		{"gen", "mesh", "cannonball", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-finish", "gold", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-layers", "1", "-out", outPath},
-		{"gen", "mesh", "cannonball", "-layers", "5", "-out", outPath},
+		{"gen", "mesh", "cannonball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-finish", "gold", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-layers", "1", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-layers", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

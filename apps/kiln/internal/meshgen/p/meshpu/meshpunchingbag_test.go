@@ -23,7 +23,7 @@ func TestMeshPunchingBagPresetsAndValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "punchingbag",
 				"-preset", preset,
-				"-out", outPath,
+				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
@@ -178,7 +178,7 @@ func TestMeshPunchingBagFlagsAndOptions(t *testing.T) {
 			"-chains=false",
 			"-scale", "1.2",
 			"-seed", "42",
-			"-out", outPath,
+			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("color %s exit %d: stderr=%s", col, code, stderr.String())
@@ -202,7 +202,7 @@ func TestMeshPunchingBagDeterminism(t *testing.T) {
 			"-bags", "2",
 			"-color", "vintage",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -227,14 +227,14 @@ func TestMeshPunchingBagCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "punchingbag"},
-		{"gen", "mesh", "punchingbag", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-scale", "25", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-bags", "0", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-bags", "5", "-out", outPath},
-		{"gen", "mesh", "punchingbag", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "25", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-bags", "0", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-bags", "5", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

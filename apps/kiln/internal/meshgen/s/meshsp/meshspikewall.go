@@ -94,11 +94,11 @@ func mskwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspikewall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spikewall takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspikewall needs -o <output.glb>")
+			return clikit.Usagef("gen mesh spikewall needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -267,14 +267,14 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 		style = mskwDefaultStyle
 	}
 	if !mskwValidStyle(style) {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: invalid style %q", style)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: invalid style %q", style)
 	}
 
 	defW, defD, defH, defRows, defCols := mskwDefaultsForStyle(style)
 
 	width := opts.Width
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: width must be >= 0, got %v", width)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: width must be >= 0, got %v", width)
 	}
 	if width == 0 {
 		width = defW
@@ -282,7 +282,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 
 	depth := opts.Depth
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: depth must be >= 0, got %v", depth)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: depth must be >= 0, got %v", depth)
 	}
 	if depth == 0 {
 		depth = defD
@@ -290,7 +290,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 
 	height := opts.Height
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: height must be >= 0, got %v", height)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: height must be >= 0, got %v", height)
 	}
 	if height == 0 {
 		height = defH
@@ -298,7 +298,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 
 	extend := opts.Extend
 	if math.IsNaN(extend) || math.IsInf(extend, 0) || extend < 0 || extend > 1 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: extend must be in [0, 1], got %v", extend)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: extend must be in [0, 1], got %v", extend)
 	}
 
 	rows := opts.Rows
@@ -306,7 +306,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 		rows = defRows
 	}
 	if rows < 1 || rows > 16 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: rows must be in [1, 16], got %d", rows)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: rows must be in [1, 16], got %d", rows)
 	}
 
 	cols := opts.Cols
@@ -314,7 +314,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 		cols = defCols
 	}
 	if cols < 1 || cols > 24 {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: cols must be in [1, 24], got %d", cols)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: cols must be in [1, 24], got %d", cols)
 	}
 
 	mats := mskwNewMatSet()
@@ -433,7 +433,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spikewall_" + style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mskwReport{}, fmt.Errorf("meshspikewall: build scene graph: %w", err)
+		return nil, mskwReport{}, fmt.Errorf("gen mesh spikewall: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -503,7 +503,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 
 func mskwWriteGLB(outPath string, opts mskwOptions) (mskwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mskwReport{}, errors.New("meshspikewall: output path is required")
+		return mskwReport{}, errors.New("gen mesh spikewall: output path is required")
 	}
 
 	built, rep, err := mskwBuild(opts)
@@ -513,14 +513,14 @@ func mskwWriteGLB(outPath string, opts mskwOptions) (mskwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mskwReport{}, fmt.Errorf("meshspikewall: export glb: %w", err)
+		return mskwReport{}, fmt.Errorf("gen mesh spikewall: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mskwReport{}, fmt.Errorf("meshspikewall: mkdir: %w", err)
+		return mskwReport{}, fmt.Errorf("gen mesh spikewall: mkdir: %w", err)
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mskwReport{}, fmt.Errorf("meshspikewall: write glb: %w", err)
+		return mskwReport{}, fmt.Errorf("gen mesh spikewall: write glb: %w", err)
 	}
 
 	rep.Output = outPath

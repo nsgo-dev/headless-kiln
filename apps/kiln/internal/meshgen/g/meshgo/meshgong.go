@@ -81,7 +81,7 @@ func mgngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgngDefaultPreset, "gong `preset`: temple, dojo, symphonic, gamelan, tabletop, or war")
 	fs.Float64Var(&scale, "scale", mgngDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&mallet, "mallet", mgngDefaultMallet, "include padded felt and wood striking mallet")
@@ -93,11 +93,11 @@ func mgngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgong takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh gong takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgong needs -out <output.glb>")
+			return clikit.Usagef("gen mesh gong needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -349,7 +349,7 @@ func mgngPaletteFor(preset, finish string) mgngPalette {
 
 func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
-		return nil, mgngReport{}, fmt.Errorf("meshgong: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mgngReport{}, fmt.Errorf("gen mesh gong: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	preset := strings.ToLower(strings.TrimSpace(opts.Preset))
 	if preset == "" {
@@ -379,7 +379,7 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 	case "war":
 		mgngBuildWar(b, opts, rng)
 	default:
-		return nil, mgngReport{}, fmt.Errorf("meshgong: unknown preset %q", preset)
+		return nil, mgngReport{}, fmt.Errorf("gen mesh gong: unknown preset %q", preset)
 	}
 
 	// Apply uniform scale to all positions (unit normals are preserved under uniform scale).
@@ -456,7 +456,7 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gong")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgngReport{}, fmt.Errorf("meshgong: build scene graph: %w", err)
+		return nil, mgngReport{}, fmt.Errorf("gen mesh gong: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -526,7 +526,7 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 
 func mgngWriteGLB(outPath string, opts mgngOptions) (mgngReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgngReport{}, errors.New("meshgong: output path is required")
+		return mgngReport{}, errors.New("gen mesh gong: output path is required")
 	}
 
 	built, rep, err := mgngBuild(opts)
@@ -536,14 +536,14 @@ func mgngWriteGLB(outPath string, opts mgngOptions) (mgngReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgngReport{}, fmt.Errorf("meshgong: export glb: %w", err)
+		return mgngReport{}, fmt.Errorf("gen mesh gong: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgngReport{}, fmt.Errorf("meshgong: mkdir: %w", err)
+		return mgngReport{}, fmt.Errorf("gen mesh gong: mkdir: %w", err)
 	}
 	if err := mgngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgngReport{}, fmt.Errorf("meshgong: write %s: %w", outPath, err)
+		return mgngReport{}, fmt.Errorf("gen mesh gong: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

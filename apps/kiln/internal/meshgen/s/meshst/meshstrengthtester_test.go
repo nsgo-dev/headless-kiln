@@ -179,7 +179,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHighStriker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstrengthtester highstriker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh strengthtester highstriker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msttrResult
@@ -217,7 +217,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 		"-score", "0.82",
 		"-o", outBoxing,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstrengthtester boxing exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh strengthtester boxing exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBoxing) || !strings.Contains(stdout.String(), "style=boxing") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -234,7 +234,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outGrip,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshstrengthtester grip exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh strengthtester grip exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGrip) || !strings.Contains(stdout.String(), "style=grip") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

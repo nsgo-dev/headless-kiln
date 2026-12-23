@@ -69,7 +69,7 @@ func ParseTexFoliageType(raw string) (TexFoliageType, error) {
 		TexFoliageTypeIvy:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texfoliage type %q (want %s)", raw, strings.Join(ListTexFoliageTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex foliage type %q (want %s)", raw, strings.Join(ListTexFoliageTypes(), ", "))
 	}
 }
 
@@ -95,7 +95,7 @@ func ParseTexFoliageSeason(raw string) (TexFoliageSeason, error) {
 		TexFoliageSeasonAlien:
 		return s, nil
 	default:
-		return "", fmt.Errorf("unknown texfoliage season %q (want %s)", raw, strings.Join(ListTexFoliageSeasons(), ", "))
+		return "", fmt.Errorf("unknown gen tex foliage season %q (want %s)", raw, strings.Join(ListTexFoliageSeasons(), ", "))
 	}
 }
 

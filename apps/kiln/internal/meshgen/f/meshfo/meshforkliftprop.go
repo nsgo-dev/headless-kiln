@@ -87,7 +87,7 @@ func mflkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mflkpDefaultStyle, "forklift `style`: warehouse, yard, or scifi")
 	fs.Float64Var(&width, "width", 0, "overall chassis `width` in meters (0 uses style default, else 0.7..4.0)")
 	fs.Float64Var(&length, "length", 0, "overall forklift `length` in meters (0 uses style default, else 1.4..7.0)")
@@ -100,11 +100,11 @@ func mflkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshforkliftprop takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh forkliftprop takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshforkliftprop needs -out <output.glb>")
+			return clikit.Usagef("gen mesh forkliftprop needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -381,7 +381,7 @@ func mflkpBuild(opts mflkpOptions) (*scenemodel.Built, mflkpReport, error) {
 	switch style {
 	case "warehouse", "yard", "scifi":
 	default:
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: unsupported style %q", opts.Style)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: unsupported style %q", opts.Style)
 	}
 
 	defs := mflkpDefaultsForStyle(style)
@@ -402,20 +402,20 @@ func mflkpBuild(opts mflkpOptions) (*scenemodel.Built, mflkpReport, error) {
 		matPreset = defs.material
 	}
 	if _, ok := mflkpMaterialPreset(matPreset); !ok {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: unsupported material preset %q", opts.Material)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: unsupported material preset %q", opts.Material)
 	}
 
 	if !mflkpIsFinite(width) || width < mflkpMinWidth || width > mflkpMaxWidth {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: width out of range: %v", width)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: width out of range: %v", width)
 	}
 	if !mflkpIsFinite(length) || length < mflkpMinLength || length > mflkpMaxLength {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: length out of range: %v", length)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: length out of range: %v", length)
 	}
 	if !mflkpIsFinite(height) || height < mflkpMinHeight || height > mflkpMaxHeight {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: height out of range: %v", height)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: height out of range: %v", height)
 	}
 	if !mflkpIsFinite(opts.Lift) || opts.Lift < 0 || opts.Lift > 1 {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: lift out of range: %v", opts.Lift)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: lift out of range: %v", opts.Lift)
 	}
 
 	resolved := mflkpOptions{
@@ -468,7 +468,7 @@ func mflkpBuild(opts mflkpOptions) (*scenemodel.Built, mflkpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forklift")
 	if err := root.AddChild(node); err != nil {
-		return nil, mflkpReport{}, fmt.Errorf("meshforkliftprop: build scene graph: %w", err)
+		return nil, mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -538,7 +538,7 @@ func mflkpBuild(opts mflkpOptions) (*scenemodel.Built, mflkpReport, error) {
 
 func mflkpWriteGLB(outPath string, opts mflkpOptions) (mflkpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mflkpReport{}, errors.New("meshforkliftprop: output path is required")
+		return mflkpReport{}, errors.New("gen mesh forkliftprop: output path is required")
 	}
 	built, rep, err := mflkpBuild(opts)
 	if err != nil {
@@ -546,13 +546,13 @@ func mflkpWriteGLB(outPath string, opts mflkpOptions) (mflkpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mflkpReport{}, fmt.Errorf("meshforkliftprop: export glb: %w", err)
+		return mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mflkpReport{}, fmt.Errorf("meshforkliftprop: mkdir: %w", err)
+		return mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: mkdir: %w", err)
 	}
 	if err := mflkpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mflkpReport{}, fmt.Errorf("meshforkliftprop: write %s: %w", outPath, err)
+		return mflkpReport{}, fmt.Errorf("gen mesh forkliftprop: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

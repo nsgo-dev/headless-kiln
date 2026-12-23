@@ -70,7 +70,7 @@ func ParseTexMudMode(raw string) (TexMudMode, error) {
 	case TexMudWetMud, TexMudTireRuts, TexMudForestSoil, TexMudRedClay:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texmud mode %q (want %s)", raw, strings.Join(ListTexMudModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex mud mode %q (want %s)", raw, strings.Join(ListTexMudModes(), ", "))
 	}
 }
 
@@ -96,7 +96,7 @@ func ParseTexMudPreset(raw string) (TexMudPreset, error) {
 		TexMudPresetPaleSilt:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texmud preset %q (want %s)", raw, strings.Join(ListTexMudPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex mud preset %q (want %s)", raw, strings.Join(ListTexMudPresets(), ", "))
 	}
 }
 

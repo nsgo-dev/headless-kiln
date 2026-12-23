@@ -196,9 +196,9 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 		"-finish", "rusted",
 		"-seed", "11",
 		"-json",
-		"-out", outYard,
+		"-o", outYard,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsubstation yard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh substation yard exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msbsResult
@@ -236,9 +236,9 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 		"-preset", "padmount",
 		"-finish", "green",
 		"-glow=false",
-		"-out", outPad,
+		"-o", outPad,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsubstation padmount exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh substation padmount exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPad) ||
 		!strings.Contains(stdout.String(), "preset=padmount") ||
@@ -254,12 +254,12 @@ func TestMeshSubstationCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "substation"},
-		{"gen", "mesh", "substation", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "substation", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "substation", "-finish", "neon", "-out", outPath},
-		{"gen", "mesh", "substation", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "substation", "-scale", "-2", "-out", outPath},
-		{"gen", "mesh", "substation", "-scale", "NaN", "-out", outPath},
+		{"gen", "mesh", "substation", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "substation", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "substation", "-finish", "neon", "-o", outPath},
+		{"gen", "mesh", "substation", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "substation", "-scale", "-2", "-o", outPath},
+		{"gen", "mesh", "substation", "-scale", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {

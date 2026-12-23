@@ -51,11 +51,11 @@ func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshballista takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ballista takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshballista needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ballista needs -o <output.glb>")
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0.4 || length > 20.0 {
 			return clikit.Usagef("-length must be finite in [0.4, 20], got %v", length)

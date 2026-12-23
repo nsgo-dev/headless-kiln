@@ -35,7 +35,7 @@ func TestTexMetalGridCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetalgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex metalgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmgrResult
@@ -93,7 +93,7 @@ func TestTexMetalGridCLIOperations(t *testing.T) {
 		"-transparent=false",
 		"-o", outHex,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetalgrid hexgrille exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex metalgrid hexgrille exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHex) || !strings.Contains(stdout.String(), "style=hexgrille") || !strings.Contains(stdout.String(), "mode=albedo") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

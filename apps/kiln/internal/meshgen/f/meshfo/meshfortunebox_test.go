@@ -174,7 +174,7 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAutomaton,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfortunebox automaton exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fortunebox automaton exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mftbResult
@@ -208,7 +208,7 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "fortunebox", "-style", "omikuji", "-lit=false", "-o", outOmikuji}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfortunebox omikuji exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fortunebox omikuji exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=omikuji") {
 		t.Fatalf("expected style=omikuji in stdout, got %q", stdout.String())

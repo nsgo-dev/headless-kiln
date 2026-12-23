@@ -37,7 +37,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mapSpec, "map", "", "comma-separated `src=dst` hex color pairs (e.g. #ff0000=#0066ff,#880000=#002288)")
 	fs.StringVar(&fromPalette, "from-palette", "", "comma-separated source `#RRGGBB` hex colors (paired with -to-palette)")
 	fs.StringVar(&toPalette, "to-palette", "", "comma-separated target `#RRGGBB` hex colors (paired with -from-palette)")
@@ -55,7 +55,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpaletteswap requires -in <input-image>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texpaletteswap requires -out <output.png>")
+			return clikit.Usagef("texpaletteswap requires -o <output.png>")
 		}
 
 		normMode, err := mediatexpixelscale.ParseTexPaletteSwapMode(mode)

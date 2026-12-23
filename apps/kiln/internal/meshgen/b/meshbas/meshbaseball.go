@@ -92,7 +92,7 @@ func mbsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbsbDefaultPreset, "baseball prop `preset`: backstop, dugout, battingcage, mound, batrack, or stadium")
 	fs.Float64Var(&width, "width", mbsbDefaultWidth, "overall prop `width` in meters (> 0)")
 	fs.Float64Var(&fenceHeight, "fence-height", mbsbDefaultFenceHeight, "backstop, cage, dugout, or netting `height` in meters (> 0)")
@@ -105,11 +105,11 @@ func mbsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbaseball takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh baseball takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbaseball needs -out <output.glb>")
+			return clikit.Usagef("gen mesh baseball needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1256,7 +1256,7 @@ func mbsbBuildScene(opts mbsbOptions) (*scenemodel.Built, mbsbReport, error) {
 	case "stadium":
 		mbsbBuildStadium(mats, opts, rng)
 	default:
-		return nil, mbsbReport{}, fmt.Errorf("meshbaseball: unsupported preset %q", opts.preset)
+		return nil, mbsbReport{}, fmt.Errorf("gen mesh baseball: unsupported preset %q", opts.preset)
 	}
 
 	matDefs := []struct {
@@ -1370,7 +1370,7 @@ func mbsbBuildScene(opts mbsbOptions) (*scenemodel.Built, mbsbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("baseball_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mbsbReport{}, fmt.Errorf("meshbaseball: build scene graph: %w", err)
+		return nil, mbsbReport{}, fmt.Errorf("gen mesh baseball: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1478,7 +1478,7 @@ func mbsbWriteFileAtomic(path string, data []byte) error {
 
 func mbsbWriteGLB(outPath string, opts mbsbOptions) (mbsbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbsbReport{}, errors.New("meshbaseball: output path is required")
+		return mbsbReport{}, errors.New("gen mesh baseball: output path is required")
 	}
 	built, rep, err := mbsbBuildScene(opts)
 	if err != nil {
@@ -1486,13 +1486,13 @@ func mbsbWriteGLB(outPath string, opts mbsbOptions) (mbsbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbsbReport{}, fmt.Errorf("meshbaseball: export glb: %w", err)
+		return mbsbReport{}, fmt.Errorf("gen mesh baseball: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbsbReport{}, fmt.Errorf("meshbaseball: mkdir: %w", err)
+		return mbsbReport{}, fmt.Errorf("gen mesh baseball: mkdir: %w", err)
 	}
 	if err := mbsbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbsbReport{}, fmt.Errorf("meshbaseball: write %s: %w", outPath, err)
+		return mbsbReport{}, fmt.Errorf("gen mesh baseball: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

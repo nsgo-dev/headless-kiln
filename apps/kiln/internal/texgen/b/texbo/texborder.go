@@ -35,7 +35,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&styleStr, "style", mediatexpack.TexBorderStyleBevel, "border `style`: solid, bevel, double, or glow")
 	fs.StringVar(&rarityStr, "rarity", mediatexpack.TexBorderRarityCustom, "rarity color `preset`: custom, common, uncommon, rare, epic, legendary, or mythic")
 	fs.StringVar(&colorStr, "color", "#d4af37", "border `#RRGGBB` color (overrides -rarity when explicitly set)")
@@ -53,7 +53,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texborder requires -in <input-image>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texborder requires -out <output.png>")
+			return clikit.Usagef("texborder requires -o <output.png>")
 		}
 		style, err := mediatexpack.ParseTexBorderStyle(styleStr)
 		if err != nil {

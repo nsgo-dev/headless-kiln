@@ -120,17 +120,17 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 	switch species {
 	case "pine", "oak", "palm", "birch", "deadwood":
 	default:
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: unsupported species %q (want pine, oak, palm, birch, or deadwood)", opts.Species)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: unsupported species %q (want pine, oak, palm, birch, or deadwood)", opts.Species)
 	}
 
 	if !mtreIsFinite(opts.Height) || opts.Height <= 0 {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: height must be finite and > 0, got %v", opts.Height)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mtreIsFinite(opts.TrunkRadius) || opts.TrunkRadius <= 0 {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: trunk-radius must be finite and > 0, got %v", opts.TrunkRadius)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: trunk-radius must be finite and > 0, got %v", opts.TrunkRadius)
 	}
 	if !mtreIsFinite(opts.CrownRadius) || opts.CrownRadius <= 0 {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: crown-radius must be finite and > 0, got %v", opts.CrownRadius)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: crown-radius must be finite and > 0, got %v", opts.CrownRadius)
 	}
 
 	tiers := opts.Tiers
@@ -138,7 +138,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 		tiers = mtreDefaultTiers
 	}
 	if tiers < mtreMinTiers || tiers > mtreMaxTiers {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: tiers must be in [%d, %d], got %d", mtreMinTiers, mtreMaxTiers, tiers)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: tiers must be in [%d, %d], got %d", mtreMinTiers, mtreMaxTiers, tiers)
 	}
 
 	branches := opts.Branches
@@ -146,7 +146,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 		branches = mtreDefaultBranches
 	}
 	if branches < mtreMinBranches || branches > mtreMaxBranches {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: branches must be in [%d, %d], got %d", mtreMinBranches, mtreMaxBranches, branches)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: branches must be in [%d, %d], got %d", mtreMinBranches, mtreMaxBranches, branches)
 	}
 
 	fronds := opts.Fronds
@@ -154,7 +154,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 		fronds = mtreDefaultFronds
 	}
 	if fronds < mtreMinFronds || fronds > mtreMaxFronds {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: fronds must be in [%d, %d], got %d", mtreMinFronds, mtreMaxFronds, fronds)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: fronds must be in [%d, %d], got %d", mtreMinFronds, mtreMaxFronds, fronds)
 	}
 
 	defBark, defLeaf := mtreDefaultColors(species)
@@ -164,7 +164,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 	}
 	barkLin, err := mtreParseHexRGBLinear(barkHex)
 	if err != nil {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: bark-color: %w", err)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: bark-color: %w", err)
 	}
 
 	leafHex := strings.TrimSpace(opts.LeafColor)
@@ -173,7 +173,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 	}
 	leafLin, err := mtreParseHexRGBLinear(leafHex)
 	if err != nil {
-		return mtreNormalizedOpts{}, fmt.Errorf("meshtree: leaf-color: %w", err)
+		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: leaf-color: %w", err)
 	}
 
 	return mtreNormalizedOpts{
@@ -325,7 +325,7 @@ func BuildMeshTree(opts MeshTreeOptions) (*scenemodel.Built, MeshTreeReport, err
 	nodeName := "tree_" + cfg.species
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTreeReport{}, fmt.Errorf("meshtree: build scene graph: %w", err)
+		return nil, MeshTreeReport{}, fmt.Errorf("gen mesh tree: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -357,7 +357,7 @@ func BuildMeshTree(opts MeshTreeOptions) (*scenemodel.Built, MeshTreeReport, err
 // WriteMeshTreeGLB generates a procedural tree mesh and writes it atomically to outPath.
 func WriteMeshTreeGLB(outPath string, opts MeshTreeOptions) (MeshTreeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTreeReport{}, errors.New("meshtree: output path is required")
+		return MeshTreeReport{}, errors.New("gen mesh tree: output path is required")
 	}
 
 	built, rep, err := BuildMeshTree(opts)
@@ -367,14 +367,14 @@ func WriteMeshTreeGLB(outPath string, opts MeshTreeOptions) (MeshTreeReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTreeReport{}, fmt.Errorf("meshtree: export glb: %w", err)
+		return MeshTreeReport{}, fmt.Errorf("gen mesh tree: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTreeReport{}, fmt.Errorf("meshtree: mkdir: %w", err)
+		return MeshTreeReport{}, fmt.Errorf("gen mesh tree: mkdir: %w", err)
 	}
 	if err := mtreWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTreeReport{}, fmt.Errorf("meshtree: write %s: %w", outPath, err)
+		return MeshTreeReport{}, fmt.Errorf("gen mesh tree: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

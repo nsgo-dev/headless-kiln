@@ -136,26 +136,26 @@ func mcnlNormalizeOptions(opts MeshCanalOptions) (mcnlNormalizedOpts, error) {
 	switch preset {
 	case "venetian", "amsterdam", "lock", "japanese", "scifi":
 	default:
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: unsupported preset %q (want venetian, amsterdam, lock, japanese, or scifi)", opts.Preset)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: unsupported preset %q (want venetian, amsterdam, lock, japanese, or scifi)", opts.Preset)
 	}
 
 	if !mcnlIsFinite(opts.Length) || opts.Length <= 0 {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: length must be finite and > 0, got %v", opts.Length)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcnlIsFinite(opts.ChannelWidth) || opts.ChannelWidth <= 0 {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: channel-width must be finite and > 0, got %v", opts.ChannelWidth)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: channel-width must be finite and > 0, got %v", opts.ChannelWidth)
 	}
 	if !mcnlIsFinite(opts.WallHeight) || opts.WallHeight <= 0 {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: wall-height must be finite and > 0, got %v", opts.WallHeight)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: wall-height must be finite and > 0, got %v", opts.WallHeight)
 	}
 	if !mcnlIsFinite(opts.QuayWidth) || opts.QuayWidth <= 0 {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: quay-width must be finite and > 0, got %v", opts.QuayWidth)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: quay-width must be finite and > 0, got %v", opts.QuayWidth)
 	}
 	if !mcnlIsFinite(opts.WaterLevel) || opts.WaterLevel < mcnlMinWater || opts.WaterLevel > mcnlMaxWater {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: water-level must be in [%.2f, %.2f], got %v", mcnlMinWater, mcnlMaxWater, opts.WaterLevel)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: water-level must be in [%.2f, %.2f], got %v", mcnlMinWater, mcnlMaxWater, opts.WaterLevel)
 	}
 	if opts.Segments < mcnlMinSegments || opts.Segments > mcnlMaxSegments {
-		return mcnlNormalizedOpts{}, fmt.Errorf("meshcanal: segments must be in [%d, %d], got %d", mcnlMinSegments, mcnlMaxSegments, opts.Segments)
+		return mcnlNormalizedOpts{}, fmt.Errorf("gen mesh canal: segments must be in [%d, %d], got %d", mcnlMinSegments, mcnlMaxSegments, opts.Segments)
 	}
 
 	defWall, defQuay, defWater, defTrim := mcnlDefaultColorsForPreset(preset)
@@ -167,7 +167,7 @@ func mcnlNormalizeOptions(opts MeshCanalOptions) (mcnlNormalizedOpts, error) {
 		}
 		rgb, canon, err := mcnlParseHexColor(s)
 		if err != nil {
-			return [3]float64{}, "", fmt.Errorf("meshcanal: %s: %w", label, err)
+			return [3]float64{}, "", fmt.Errorf("gen mesh canal: %s: %w", label, err)
 		}
 		return rgb, canon, nil
 	}
@@ -242,7 +242,7 @@ func BuildMeshCanal(opts MeshCanalOptions) (*scenemodel.Built, MeshCanalReport, 
 	submeshes := []*mcnlSubmesh{wall, quay, water, bridge, trim, glow}
 	bMin, bMax, ok := mcnlCombinedBounds(submeshes...)
 	if !ok {
-		return nil, MeshCanalReport{}, fmt.Errorf("meshcanal: preset %q produced empty geometry", cfg.preset)
+		return nil, MeshCanalReport{}, fmt.Errorf("gen mesh canal: preset %q produced empty geometry", cfg.preset)
 	}
 
 	// Ground strictly at Y = 0.
@@ -300,7 +300,7 @@ func BuildMeshCanal(opts MeshCanalOptions) (*scenemodel.Built, MeshCanalReport, 
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, MeshCanalReport{}, fmt.Errorf("meshcanal: build scene graph: %w", err)
+		return nil, MeshCanalReport{}, fmt.Errorf("gen mesh canal: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -342,7 +342,7 @@ func BuildMeshCanal(opts MeshCanalOptions) (*scenemodel.Built, MeshCanalReport, 
 // WriteMeshCanalGLB generates a procedural canal environment model and writes it atomically to outPath.
 func WriteMeshCanalGLB(outPath string, opts MeshCanalOptions) (MeshCanalReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCanalReport{}, errors.New("meshcanal: output path is required")
+		return MeshCanalReport{}, errors.New("gen mesh canal: output path is required")
 	}
 
 	built, rep, err := BuildMeshCanal(opts)
@@ -352,14 +352,14 @@ func WriteMeshCanalGLB(outPath string, opts MeshCanalOptions) (MeshCanalReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCanalReport{}, fmt.Errorf("meshcanal: export glb: %w", err)
+		return MeshCanalReport{}, fmt.Errorf("gen mesh canal: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCanalReport{}, fmt.Errorf("meshcanal: mkdir: %w", err)
+		return MeshCanalReport{}, fmt.Errorf("gen mesh canal: mkdir: %w", err)
 	}
 	if err := mcnlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCanalReport{}, fmt.Errorf("meshcanal: write %s: %w", outPath, err)
+		return MeshCanalReport{}, fmt.Errorf("gen mesh canal: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -146,7 +146,7 @@ func TestMeshChuckwagonCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWestern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchuckwagon western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chuckwagon western exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcwgResult
@@ -183,7 +183,7 @@ func TestMeshChuckwagonCLIOperations(t *testing.T) {
 		"-style", "caravan",
 		"-o", outCaravan,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchuckwagon caravan exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chuckwagon caravan exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCaravan) || !strings.Contains(stdout.String(), "style=caravan") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -105,7 +105,7 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "cane", "woven rattan `style` ("+strings.Join(trttnStyles, ", ")+")")
 	fs.IntVar(&size, "size", trttnDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trttnMinSize, trttnMaxSize))
 	fs.IntVar(&repeat, "repeat", trttnDefaultRepeat, fmt.Sprintf("weave pattern `repeats` per tile (%d..%d)", trttnMinRepeat, trttnMaxRepeat))
@@ -116,11 +116,11 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texrattan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rattan takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texrattan requires -out <prefix>")
+			return clikit.Usagef("gen tex rattan requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

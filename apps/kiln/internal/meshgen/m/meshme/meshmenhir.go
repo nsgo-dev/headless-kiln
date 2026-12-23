@@ -91,11 +91,11 @@ func mmnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshmenhir takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh menhir takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshmenhir needs -o <output.glb>")
+			return clikit.Usagef("gen mesh menhir needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -162,16 +162,16 @@ func mmnhNormalizeOptions(opts mmnhOptions) (mmnhNormalizedOpts, error) {
 		style = mmnhDefaultStyle
 	}
 	if !mmnhValidStyle(style) {
-		return mmnhNormalizedOpts{}, fmt.Errorf("meshmenhir: unsupported style %q", opts.Style)
+		return mmnhNormalizedOpts{}, fmt.Errorf("gen mesh menhir: unsupported style %q", opts.Style)
 	}
 	if !mmnhIsFinite(opts.Width) || opts.Width <= 0 {
-		return mmnhNormalizedOpts{}, fmt.Errorf("meshmenhir: width must be finite and > 0, got %v", opts.Width)
+		return mmnhNormalizedOpts{}, fmt.Errorf("gen mesh menhir: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mmnhIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mmnhNormalizedOpts{}, fmt.Errorf("meshmenhir: depth must be finite and > 0, got %v", opts.Depth)
+		return mmnhNormalizedOpts{}, fmt.Errorf("gen mesh menhir: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mmnhIsFinite(opts.Height) || opts.Height <= 0 {
-		return mmnhNormalizedOpts{}, fmt.Errorf("meshmenhir: height must be finite and > 0, got %v", opts.Height)
+		return mmnhNormalizedOpts{}, fmt.Errorf("gen mesh menhir: height must be finite and > 0, got %v", opts.Height)
 	}
 	return mmnhNormalizedOpts{
 		style:  style,
@@ -412,7 +412,7 @@ func mmnhBuildMenhir(opts mmnhOptions) (*scenemodel.Built, mmnhReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("menhir")
 	if err := root.AddChild(node); err != nil {
-		return nil, mmnhReport{}, fmt.Errorf("meshmenhir: build scene graph: %w", err)
+		return nil, mmnhReport{}, fmt.Errorf("gen mesh menhir: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -480,7 +480,7 @@ func mmnhBuildMenhir(opts mmnhOptions) (*scenemodel.Built, mmnhReport, error) {
 
 func mmnhWriteGLB(outPath string, opts mmnhOptions) (mmnhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mmnhReport{}, errors.New("meshmenhir: output path is required")
+		return mmnhReport{}, errors.New("gen mesh menhir: output path is required")
 	}
 	built, rep, err := mmnhBuildMenhir(opts)
 	if err != nil {
@@ -488,13 +488,13 @@ func mmnhWriteGLB(outPath string, opts mmnhOptions) (mmnhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mmnhReport{}, fmt.Errorf("meshmenhir: export glb: %w", err)
+		return mmnhReport{}, fmt.Errorf("gen mesh menhir: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mmnhReport{}, fmt.Errorf("meshmenhir: mkdir: %w", err)
+		return mmnhReport{}, fmt.Errorf("gen mesh menhir: mkdir: %w", err)
 	}
 	if err := mmnhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mmnhReport{}, fmt.Errorf("meshmenhir: write %s: %w", outPath, err)
+		return mmnhReport{}, fmt.Errorf("gen mesh menhir: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

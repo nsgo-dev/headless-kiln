@@ -69,7 +69,7 @@ func ParseTexCircuitPreset(raw string) (TexCircuitPreset, error) {
 		TexCircuitPresetBlueprint:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcircuit preset %q (want %s)", raw, strings.Join(ListTexCircuitPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex circuit preset %q (want %s)", raw, strings.Join(ListTexCircuitPresets(), ", "))
 	}
 }
 

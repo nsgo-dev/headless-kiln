@@ -98,7 +98,7 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tplscDefaultStyle, "plaster degradation `style` ("+strings.Join(tplscStyles, ", ")+")")
 	fs.IntVar(&size, "size", tplscDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tplscMinSize, tplscMaxSize))
 	fs.IntVar(&repeat, "repeat", tplscDefaultRepeat, fmt.Sprintf("base seamless tile pattern `repeat` frequency (%d..%d)", tplscMinRepeat, tplscMaxRepeat))
@@ -109,11 +109,11 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texplastercrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex plastercrack takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texplastercrack requires -out <directory>")
+			return clikit.Usagef("gen tex plastercrack requires -o <directory>")
 		}
 
 		style, err := tplscParseStyle(styleStr)

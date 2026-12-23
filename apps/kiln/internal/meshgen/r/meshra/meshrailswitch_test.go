@@ -195,7 +195,7 @@ func TestMeshRailSwitchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHarp,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrailswitch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh railswitch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrswResult
@@ -233,7 +233,7 @@ func TestMeshRailSwitchCLIOperations(t *testing.T) {
 		"-thrown=0",
 		"-o", outMine,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshrailswitch minecart exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh railswitch minecart exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMine) || !strings.Contains(stdout.String(), "style=minecart") || !strings.Contains(stdout.String(), "thrown=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

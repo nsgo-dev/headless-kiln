@@ -102,11 +102,11 @@ func msldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshslideset takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh slideset takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshslideset needs -o <output.glb>")
+			return clikit.Usagef("gen mesh slideset needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1582,7 +1582,7 @@ func msldsBuild(opts msldsOptions) (*scenemodel.Built, msldsReport, error) {
 	case "water":
 		msldsBuildWater(&parts, opts, rng)
 	default:
-		return nil, msldsReport{}, fmt.Errorf("meshslideset: unknown style %q", opts.Style)
+		return nil, msldsReport{}, fmt.Errorf("gen mesh slideset: unknown style %q", opts.Style)
 	}
 
 	meshes := []*msldsMesh{
@@ -1716,7 +1716,7 @@ func msldsBuild(opts msldsOptions) (*scenemodel.Built, msldsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("slideset")
 	if err := root.AddChild(node); err != nil {
-		return nil, msldsReport{}, fmt.Errorf("meshslideset: build scene graph: %w", err)
+		return nil, msldsReport{}, fmt.Errorf("gen mesh slideset: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1812,7 +1812,7 @@ func msldsWriteFileAtomic(path string, data []byte) error {
 
 func msldsWriteGLB(outPath string, opts msldsOptions) (msldsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msldsReport{}, errors.New("meshslideset: output path is required")
+		return msldsReport{}, errors.New("gen mesh slideset: output path is required")
 	}
 	built, rep, err := msldsBuild(opts)
 	if err != nil {
@@ -1820,13 +1820,13 @@ func msldsWriteGLB(outPath string, opts msldsOptions) (msldsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msldsReport{}, fmt.Errorf("meshslideset: export glb: %w", err)
+		return msldsReport{}, fmt.Errorf("gen mesh slideset: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msldsReport{}, fmt.Errorf("meshslideset: mkdir: %w", err)
+		return msldsReport{}, fmt.Errorf("gen mesh slideset: mkdir: %w", err)
 	}
 	if err := msldsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msldsReport{}, fmt.Errorf("meshslideset: write %s: %w", outPath, err)
+		return msldsReport{}, fmt.Errorf("gen mesh slideset: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

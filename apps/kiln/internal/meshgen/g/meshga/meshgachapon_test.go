@@ -140,9 +140,9 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 		"-scale", "1.2",
 		"-seed", "7",
 		"-json",
-		"-out", outBank,
+		"-o", outBank,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgachapon bank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gachapon bank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgchResult
@@ -178,9 +178,9 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 		"gen", "mesh", "gachapon",
 		"-preset", "gumball",
 		"-capsules", "20",
-		"-out", outGumball,
+		"-o", outGumball,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgachapon gumball exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gachapon gumball exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGumball) || !strings.Contains(stdout.String(), "preset=gumball") || !strings.Contains(stdout.String(), "color=red") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -196,9 +196,9 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 		"-cols", "2",
 		"-capsules", "8",
 		"-color", "cyber",
-		"-out", outCyber,
+		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgachapon cyber exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gachapon cyber exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "preset=cyber") || !strings.Contains(stdout.String(), "cols=2") {
 		t.Fatalf("unexpected cyber stdout: %q", stdout.String())
@@ -211,15 +211,15 @@ func TestMeshGachaponCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "gachapon"},
-		{"gen", "mesh", "gachapon", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-scale", "25", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-cols", "0", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-cols", "5", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-capsules", "5", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-capsules", "25", "-out", outPath},
-		{"gen", "mesh", "gachapon", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "gachapon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-scale", "25", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-cols", "0", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-cols", "5", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-capsules", "5", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-capsules", "25", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-color", "purple", "-o", outPath},
 	}
 
 	for _, args := range cases {

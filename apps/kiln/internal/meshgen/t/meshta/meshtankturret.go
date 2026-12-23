@@ -119,7 +119,7 @@ func mtnktxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mtnktxDefaultStyle, "turret `style`: mbt, wwii, or scifi")
 	fs.StringVar(&material, "material", mtnktxDefaultMaterial, "armor paint `preset`: auto, olive, desert, winter, urban, steel, or stealth")
 	fs.Float64Var(&width, "width", 0, "turret hull `width` in meters (0 = style default, or 1.5..8.0)")
@@ -133,11 +133,11 @@ func mtnktxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtankturret takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tankturret takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtankturret needs -out <output.glb>")
+			return clikit.Usagef("gen mesh tankturret needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -332,7 +332,7 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 	switch style {
 	case "mbt", "wwii", "scifi":
 	default:
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: unsupported style %q", opts.Style)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: unsupported style %q", opts.Style)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -342,7 +342,7 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 	switch matPreset {
 	case "auto", "olive", "desert", "winter", "urban", "steel", "stealth":
 	default:
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: unsupported material %q", opts.Material)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: unsupported material %q", opts.Material)
 	}
 	resolvedMat := mtnktxResolveMaterial(style, matPreset)
 
@@ -358,19 +358,19 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 		h = defH
 	}
 	if !mtnktxIsFinite(w) || w < mtnktxMinWidth || w > mtnktxMaxWidth {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: width out of range: %v", w)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: width out of range: %v", w)
 	}
 	if !mtnktxIsFinite(l) || l < mtnktxMinLength || l > mtnktxMaxLength {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: length out of range: %v", l)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: length out of range: %v", l)
 	}
 	if !mtnktxIsFinite(h) || h < mtnktxMinHeight || h > mtnktxMaxHeight {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: height out of range: %v", h)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: height out of range: %v", h)
 	}
 	if !mtnktxIsFinite(opts.Elev) || opts.Elev < mtnktxMinElev || opts.Elev > mtnktxMaxElev {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: elev out of range: %v", opts.Elev)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: elev out of range: %v", opts.Elev)
 	}
 	if !mtnktxIsFinite(opts.Open) || opts.Open < 0 || opts.Open > 1 {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: open out of range: %v", opts.Open)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: open out of range: %v", opts.Open)
 	}
 
 	opts.Style = style
@@ -506,7 +506,7 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tankturret")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtnktxReport{}, fmt.Errorf("meshtankturret: build scene graph: %w", err)
+		return nil, mtnktxReport{}, fmt.Errorf("gen mesh tankturret: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -578,7 +578,7 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 
 func mtnktxWriteGLB(outPath string, opts mtnktxOptions) (mtnktxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtnktxReport{}, errors.New("meshtankturret: output path is required")
+		return mtnktxReport{}, errors.New("gen mesh tankturret: output path is required")
 	}
 	built, rep, err := mtnktxBuild(opts)
 	if err != nil {
@@ -586,13 +586,13 @@ func mtnktxWriteGLB(outPath string, opts mtnktxOptions) (mtnktxReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtnktxReport{}, fmt.Errorf("meshtankturret: export glb: %w", err)
+		return mtnktxReport{}, fmt.Errorf("gen mesh tankturret: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtnktxReport{}, fmt.Errorf("meshtankturret: mkdir: %w", err)
+		return mtnktxReport{}, fmt.Errorf("gen mesh tankturret: mkdir: %w", err)
 	}
 	if err := mtnktxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtnktxReport{}, fmt.Errorf("meshtankturret: write %s: %w", outPath, err)
+		return mtnktxReport{}, fmt.Errorf("gen mesh tankturret: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

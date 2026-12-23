@@ -52,11 +52,11 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbook takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh book takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbook needs -o <output.glb>")
+			return clikit.Usagef("gen mesh book needs -o <output.glb>")
 		}
 
 		glowSet := false
@@ -85,7 +85,7 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshBookGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshbook:") {
+			if strings.HasPrefix(err.Error(), "gen mesh book:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

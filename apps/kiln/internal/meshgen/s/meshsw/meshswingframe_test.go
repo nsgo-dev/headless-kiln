@@ -205,7 +205,7 @@ func TestMeshSwingFrameCLIOperations(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshswingframe %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh swingframe %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mswfrResult

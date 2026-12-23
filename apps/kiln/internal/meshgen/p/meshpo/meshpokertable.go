@@ -108,11 +108,11 @@ func mpkrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpokertable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pokertable takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpokertable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh pokertable needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -207,13 +207,13 @@ func mpkrtBuild(opts mpkrtOptions) (*scenemodel.Built, mpkrtReport, error) {
 	}
 
 	if opts.Width < mpkrtMinWidth || opts.Width > mpkrtMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, mpkrtReport{}, fmt.Errorf("meshpokertable: width must be in [%.2f, %.2f]", mpkrtMinWidth, mpkrtMaxWidth)
+		return nil, mpkrtReport{}, fmt.Errorf("gen mesh pokertable: width must be in [%.2f, %.2f]", mpkrtMinWidth, mpkrtMaxWidth)
 	}
 	if opts.Depth < mpkrtMinDepth || opts.Depth > mpkrtMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, mpkrtReport{}, fmt.Errorf("meshpokertable: depth must be in [%.2f, %.2f]", mpkrtMinDepth, mpkrtMaxDepth)
+		return nil, mpkrtReport{}, fmt.Errorf("gen mesh pokertable: depth must be in [%.2f, %.2f]", mpkrtMinDepth, mpkrtMaxDepth)
 	}
 	if opts.Height < mpkrtMinHeight || opts.Height > mpkrtMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, mpkrtReport{}, fmt.Errorf("meshpokertable: height must be in [%.2f, %.2f]", mpkrtMinHeight, mpkrtMaxHeight)
+		return nil, mpkrtReport{}, fmt.Errorf("gen mesh pokertable: height must be in [%.2f, %.2f]", mpkrtMinHeight, mpkrtMaxHeight)
 	}
 
 	rng := rand.New(rand.NewSource(opts.Seed))
@@ -227,7 +227,7 @@ func mpkrtBuild(opts mpkrtOptions) (*scenemodel.Built, mpkrtReport, error) {
 	case "vip":
 		mpkrtBuildVIP(&s, opts, rng)
 	default:
-		return nil, mpkrtReport{}, fmt.Errorf("meshpokertable: unknown style %q", opts.Style)
+		return nil, mpkrtReport{}, fmt.Errorf("gen mesh pokertable: unknown style %q", opts.Style)
 	}
 
 	builders := []*mpkrtBuilder{
@@ -244,7 +244,7 @@ func mpkrtBuild(opts mpkrtOptions) (*scenemodel.Built, mpkrtReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mpkrtReport{}, errors.New("meshpokertable: generated empty geometry")
+		return nil, mpkrtReport{}, errors.New("gen mesh pokertable: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -308,7 +308,7 @@ func mpkrtBuild(opts mpkrtOptions) (*scenemodel.Built, mpkrtReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mpkrtReport{}, fmt.Errorf("meshpokertable: attach node: %w", err)
+		return nil, mpkrtReport{}, fmt.Errorf("gen mesh pokertable: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -344,7 +344,7 @@ func mpkrtBuild(opts mpkrtOptions) (*scenemodel.Built, mpkrtReport, error) {
 
 func mpkrtWriteGLB(outPath string, opts mpkrtOptions) (mpkrtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpkrtReport{}, errors.New("meshpokertable: output path is required")
+		return mpkrtReport{}, errors.New("gen mesh pokertable: output path is required")
 	}
 
 	built, rep, err := mpkrtBuild(opts)
@@ -354,14 +354,14 @@ func mpkrtWriteGLB(outPath string, opts mpkrtOptions) (mpkrtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpkrtReport{}, fmt.Errorf("meshpokertable: export glb: %w", err)
+		return mpkrtReport{}, fmt.Errorf("gen mesh pokertable: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpkrtReport{}, fmt.Errorf("meshpokertable: mkdir: %w", err)
+		return mpkrtReport{}, fmt.Errorf("gen mesh pokertable: mkdir: %w", err)
 	}
 	if err := mpkrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpkrtReport{}, fmt.Errorf("meshpokertable: write %s: %w", outPath, err)
+		return mpkrtReport{}, fmt.Errorf("gen mesh pokertable: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -86,11 +86,11 @@ func mbtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboattrailer takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boattrailer takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboattrailer needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boattrailer needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1124,7 +1124,7 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 		style = mbtlDefaultStyle
 	}
 	if !mbtlValidStyle(style) {
-		return nil, mbtlReport{}, fmt.Errorf("meshboattrailer: invalid style %q", style)
+		return nil, mbtlReport{}, fmt.Errorf("gen mesh boattrailer: invalid style %q", style)
 	}
 
 	defW, defD, defH := mbtlDefaultDims(style)
@@ -1133,21 +1133,21 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 		width = defW
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return nil, mbtlReport{}, fmt.Errorf("meshboattrailer: invalid width %v", width)
+		return nil, mbtlReport{}, fmt.Errorf("gen mesh boattrailer: invalid width %v", width)
 	}
 	depth := opts.Depth
 	if depth == 0 {
 		depth = defD
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return nil, mbtlReport{}, fmt.Errorf("meshboattrailer: invalid depth %v", depth)
+		return nil, mbtlReport{}, fmt.Errorf("gen mesh boattrailer: invalid depth %v", depth)
 	}
 	height := opts.Height
 	if height == 0 {
 		height = defH
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return nil, mbtlReport{}, fmt.Errorf("meshboattrailer: invalid height %v", height)
+		return nil, mbtlReport{}, fmt.Errorf("gen mesh boattrailer: invalid height %v", height)
 	}
 
 	spare := style == "tandem"
@@ -1293,7 +1293,7 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boattrailer")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbtlReport{}, fmt.Errorf("meshboattrailer: build scene graph: %w", err)
+		return nil, mbtlReport{}, fmt.Errorf("gen mesh boattrailer: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1362,7 +1362,7 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 
 func mbtlWriteGLB(outPath string, opts mbtlOptions) (mbtlReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbtlReport{}, errors.New("meshboattrailer: output path is required")
+		return mbtlReport{}, errors.New("gen mesh boattrailer: output path is required")
 	}
 	built, rep, err := mbtlBuildBoatTrailer(opts)
 	if err != nil {
@@ -1370,13 +1370,13 @@ func mbtlWriteGLB(outPath string, opts mbtlOptions) (mbtlReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbtlReport{}, fmt.Errorf("meshboattrailer: export glb: %w", err)
+		return mbtlReport{}, fmt.Errorf("gen mesh boattrailer: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbtlReport{}, fmt.Errorf("meshboattrailer: mkdir: %w", err)
+		return mbtlReport{}, fmt.Errorf("gen mesh boattrailer: mkdir: %w", err)
 	}
 	if err := mbtlWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbtlReport{}, fmt.Errorf("meshboattrailer: write %s: %w", outPath, err)
+		return mbtlReport{}, fmt.Errorf("gen mesh boattrailer: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -37,7 +37,7 @@ func TestMeshTrellisAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshtrellis %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh trellis %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtrlsResult
@@ -177,7 +177,7 @@ func TestMeshTrellisDeterminismAndErrors(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{"gen", "mesh", "trellis", "-style", "vineyard", "-seed", tc.seed, "-o", tc.path}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshtrellis seed %s failed: %s", tc.seed, stderr.String())
+			t.Fatalf("gen mesh trellis seed %s failed: %s", tc.seed, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tc.path) || !strings.Contains(stdout.String(), "style=vineyard") {
 			t.Fatalf("unexpected text output: %q", stdout.String())

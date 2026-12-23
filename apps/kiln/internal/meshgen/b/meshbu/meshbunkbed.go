@@ -102,11 +102,11 @@ func mbnkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbunkbed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bunkbed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbunkbed needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bunkbed needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -427,16 +427,16 @@ func mbnkbMaterialSlots(b *mbnkbBuckets, style string, lit bool) []mbnkbMatSlot 
 
 func mbnkbBuild(opts mbnkbOptions) (*scenemodel.Built, mbnkbReport, error) {
 	if !mbnkbValidStyle(opts.Style) {
-		return nil, mbnkbReport{}, fmt.Errorf("meshbunkbed: unknown style %q", opts.Style)
+		return nil, mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: unknown style %q", opts.Style)
 	}
 	if !mbnkbIsFinite(opts.Width) || opts.Width < mbnkbMinWidth || opts.Width > mbnkbMaxWidth {
-		return nil, mbnkbReport{}, fmt.Errorf("meshbunkbed: width must be in [%.2f, %.2f], got %v", mbnkbMinWidth, mbnkbMaxWidth, opts.Width)
+		return nil, mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: width must be in [%.2f, %.2f], got %v", mbnkbMinWidth, mbnkbMaxWidth, opts.Width)
 	}
 	if !mbnkbIsFinite(opts.Depth) || opts.Depth < mbnkbMinDepth || opts.Depth > mbnkbMaxDepth {
-		return nil, mbnkbReport{}, fmt.Errorf("meshbunkbed: depth must be in [%.2f, %.2f], got %v", mbnkbMinDepth, mbnkbMaxDepth, opts.Depth)
+		return nil, mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: depth must be in [%.2f, %.2f], got %v", mbnkbMinDepth, mbnkbMaxDepth, opts.Depth)
 	}
 	if !mbnkbIsFinite(opts.Height) || opts.Height < mbnkbMinHeight || opts.Height > mbnkbMaxHeight {
-		return nil, mbnkbReport{}, fmt.Errorf("meshbunkbed: height must be in [%.2f, %.2f], got %v", mbnkbMinHeight, mbnkbMaxHeight, opts.Height)
+		return nil, mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: height must be in [%.2f, %.2f], got %v", mbnkbMinHeight, mbnkbMaxHeight, opts.Height)
 	}
 
 	b := mbnkbNewBuckets()
@@ -506,7 +506,7 @@ func mbnkbBuild(opts mbnkbOptions) (*scenemodel.Built, mbnkbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bunkbed")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbnkbReport{}, fmt.Errorf("meshbunkbed: build scene graph: %w", err)
+		return nil, mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -575,7 +575,7 @@ func mbnkbBuild(opts mbnkbOptions) (*scenemodel.Built, mbnkbReport, error) {
 
 func mbnkbWriteGLB(outPath string, opts mbnkbOptions) (mbnkbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbnkbReport{}, errors.New("meshbunkbed: output path is required")
+		return mbnkbReport{}, errors.New("gen mesh bunkbed: output path is required")
 	}
 	built, rep, err := mbnkbBuild(opts)
 	if err != nil {
@@ -583,13 +583,13 @@ func mbnkbWriteGLB(outPath string, opts mbnkbOptions) (mbnkbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbnkbReport{}, fmt.Errorf("meshbunkbed: export glb: %w", err)
+		return mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbnkbReport{}, fmt.Errorf("meshbunkbed: mkdir: %w", err)
+		return mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: mkdir: %w", err)
 	}
 	if err := mbnkbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbnkbReport{}, fmt.Errorf("meshbunkbed: write %s: %w", outPath, err)
+		return mbnkbReport{}, fmt.Errorf("gen mesh bunkbed: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

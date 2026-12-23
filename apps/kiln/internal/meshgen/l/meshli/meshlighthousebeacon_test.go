@@ -38,7 +38,7 @@ func TestMeshLighthouseBeaconAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshlighthousebeacon %s exit %d, stderr=%s stdout=%s",
+				t.Fatalf("gen mesh lighthousebeacon %s exit %d, stderr=%s stdout=%s",
 					tc.style, code, stderr.String(), stdout.String())
 			}
 

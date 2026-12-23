@@ -296,7 +296,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		MeshCarriagePresetImperial,
 		MeshCarriagePresetNoble:
 	default:
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: unsupported preset %q (want landau, hansom, fairytale, imperial, or noble)", opts.Preset)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: unsupported preset %q (want landau, hansom, fairytale, imperial, or noble)", opts.Preset)
 	}
 
 	def := mcrgDefaultsForPreset(preset)
@@ -306,7 +306,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		length = def.length
 	}
 	if !mcrgIsFinite(length) || length < mcrgMinLength || length > mcrgMaxLength {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: length must be 0 or in [%.1f, %.1f], got %v", mcrgMinLength, mcrgMaxLength, opts.Length)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: length must be 0 or in [%.1f, %.1f], got %v", mcrgMinLength, mcrgMaxLength, opts.Length)
 	}
 
 	width := opts.Width
@@ -314,7 +314,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		width = def.width
 	}
 	if !mcrgIsFinite(width) || width < mcrgMinWidth || width > mcrgMaxWidth {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: width must be 0 or in [%.1f, %.1f], got %v", mcrgMinWidth, mcrgMaxWidth, opts.Width)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: width must be 0 or in [%.1f, %.1f], got %v", mcrgMinWidth, mcrgMaxWidth, opts.Width)
 	}
 
 	height := opts.Height
@@ -322,7 +322,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		height = def.height
 	}
 	if !mcrgIsFinite(height) || height < mcrgMinHeight || height > mcrgMaxHeight {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: height must be 0 or in [%.1f, %.1f], got %v", mcrgMinHeight, mcrgMaxHeight, opts.Height)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: height must be 0 or in [%.1f, %.1f], got %v", mcrgMinHeight, mcrgMaxHeight, opts.Height)
 	}
 
 	rearR := opts.RearWheelRadius
@@ -330,7 +330,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		rearR = def.rearWheelRadius
 	}
 	if !mcrgIsFinite(rearR) || rearR < mcrgMinRearWheelR || rearR > mcrgMaxRearWheelR {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: rear-wheel-radius must be 0 or in [%.2f, %.2f], got %v", mcrgMinRearWheelR, mcrgMaxRearWheelR, opts.RearWheelRadius)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: rear-wheel-radius must be 0 or in [%.2f, %.2f], got %v", mcrgMinRearWheelR, mcrgMaxRearWheelR, opts.RearWheelRadius)
 	}
 
 	frontR := opts.FrontWheelRadius
@@ -338,17 +338,17 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		frontR = def.frontWheelRadius
 	}
 	if !mcrgIsFinite(frontR) || frontR < mcrgMinFrontWheelR || frontR > mcrgMaxFrontWheelR {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: front-wheel-radius must be 0 or in [%.2f, %.2f], got %v", mcrgMinFrontWheelR, mcrgMaxFrontWheelR, opts.FrontWheelRadius)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: front-wheel-radius must be 0 or in [%.2f, %.2f], got %v", mcrgMinFrontWheelR, mcrgMaxFrontWheelR, opts.FrontWheelRadius)
 	}
 
 	if opts.Spokes < mcrgMinSpokes || opts.Spokes > mcrgMaxSpokes {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: spokes must be in [%d, %d], got %d", mcrgMinSpokes, mcrgMaxSpokes, opts.Spokes)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: spokes must be in [%d, %d], got %d", mcrgMinSpokes, mcrgMaxSpokes, opts.Spokes)
 	}
 	if !mcrgIsFinite(opts.HoodOpen) || opts.HoodOpen < 0 || opts.HoodOpen > 1 {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: hood-open must be in [0, 1], got %v", opts.HoodOpen)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: hood-open must be in [0, 1], got %v", opts.HoodOpen)
 	}
 	if opts.Segments < mcrgMinSegments || opts.Segments > mcrgMaxSegments {
-		return mcrgNormalizedOpts{}, fmt.Errorf("meshcarriage: segments must be in [%d, %d], got %d", mcrgMinSegments, mcrgMaxSegments, opts.Segments)
+		return mcrgNormalizedOpts{}, fmt.Errorf("gen mesh carriage: segments must be in [%d, %d], got %d", mcrgMinSegments, mcrgMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(name, raw, fallback string) ([3]float64, error) {
@@ -358,7 +358,7 @@ func mcrgNormalizeOptions(opts MeshCarriageOptions) (mcrgNormalizedOpts, error) 
 		}
 		c, err := mcrgParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcarriage: %s: %w", name, err)
+			return [3]float64{}, fmt.Errorf("gen mesh carriage: %s: %w", name, err)
 		}
 		return c, nil
 	}
@@ -565,7 +565,7 @@ func BuildMeshCarriage(opts MeshCarriageOptions) (*scenemodel.Built, MeshCarriag
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("carriage")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCarriageReport{}, fmt.Errorf("meshcarriage: build scene graph: %w", err)
+		return nil, MeshCarriageReport{}, fmt.Errorf("gen mesh carriage: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -639,7 +639,7 @@ func BuildMeshCarriage(opts MeshCarriageOptions) (*scenemodel.Built, MeshCarriag
 // WriteMeshCarriageGLB generates a procedural carriage and writes it atomically as a GLB to outPath.
 func WriteMeshCarriageGLB(outPath string, opts MeshCarriageOptions) (MeshCarriageReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCarriageReport{}, errors.New("meshcarriage: output path is required")
+		return MeshCarriageReport{}, errors.New("gen mesh carriage: output path is required")
 	}
 
 	built, rep, err := BuildMeshCarriage(opts)
@@ -649,14 +649,14 @@ func WriteMeshCarriageGLB(outPath string, opts MeshCarriageOptions) (MeshCarriag
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCarriageReport{}, fmt.Errorf("meshcarriage: export glb: %w", err)
+		return MeshCarriageReport{}, fmt.Errorf("gen mesh carriage: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCarriageReport{}, fmt.Errorf("meshcarriage: mkdir: %w", err)
+		return MeshCarriageReport{}, fmt.Errorf("gen mesh carriage: mkdir: %w", err)
 	}
 	if err := mcrgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCarriageReport{}, fmt.Errorf("meshcarriage: write %s: %w", outPath, err)
+		return MeshCarriageReport{}, fmt.Errorf("gen mesh carriage: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

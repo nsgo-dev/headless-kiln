@@ -126,41 +126,41 @@ func mfrtNormalizeOptions(opts MeshFortressOptions) (mfrtNormalizedOpts, error) 
 	switch preset {
 	case "starfort", "seafort", "stockade", "stronghold", "scifi":
 	default:
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: unsupported preset %q (want starfort, seafort, stockade, stronghold, or scifi)", opts.Preset)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: unsupported preset %q (want starfort, seafort, stockade, stronghold, or scifi)", opts.Preset)
 	}
 
 	if !mfrtIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: radius must be finite and > 0, got %v", opts.Radius)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mfrtIsFinite(opts.WallHeight) || opts.WallHeight <= 0 {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: wall-height must be finite and > 0, got %v", opts.WallHeight)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: wall-height must be finite and > 0, got %v", opts.WallHeight)
 	}
 	if opts.BastionCount < mfrtMinBastions || opts.BastionCount > mfrtMaxBastions {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: bastions must be in [%d, %d], got %d", mfrtMinBastions, mfrtMaxBastions, opts.BastionCount)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: bastions must be in [%d, %d], got %d", mfrtMinBastions, mfrtMaxBastions, opts.BastionCount)
 	}
 	if !mfrtIsFinite(opts.BastionDepth) || opts.BastionDepth <= 0 {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: bastion-depth must be finite and > 0, got %v", opts.BastionDepth)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: bastion-depth must be finite and > 0, got %v", opts.BastionDepth)
 	}
 	if opts.Segments < mfrtMinSegments || opts.Segments > mfrtMaxSegments {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: segments must be in [%d, %d], got %d", mfrtMinSegments, mfrtMaxSegments, opts.Segments)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: segments must be in [%d, %d], got %d", mfrtMinSegments, mfrtMaxSegments, opts.Segments)
 	}
 
 	defWall, defTrim, defRoof, defAccent := mfrtDefaultPalette(preset)
 	wallHex, wallLin, err := mfrtResolveColor(opts.WallColor, defWall)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: wall-color: %w", err)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: wall-color: %w", err)
 	}
 	trimHex, trimLin, err := mfrtResolveColor(opts.TrimColor, defTrim)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: trim-color: %w", err)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: trim-color: %w", err)
 	}
 	roofHex, roofLin, err := mfrtResolveColor(opts.RoofColor, defRoof)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: roof-color: %w", err)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: roof-color: %w", err)
 	}
 	accentHex, accentLin, err := mfrtResolveColor(opts.AccentColor, defAccent)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("meshfortress: accent-color: %w", err)
+		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: accent-color: %w", err)
 	}
 
 	return mfrtNormalizedOpts{
@@ -210,7 +210,7 @@ func BuildFortress(opts MeshFortressOptions) (*scenemodel.Built, MeshFortressRep
 	}
 
 	if len(wall.pos) == 0 || len(trim.pos) == 0 || len(roof.pos) == 0 || len(accent.pos) == 0 {
-		return nil, MeshFortressReport{}, fmt.Errorf("meshfortress: preset %q produced incomplete geometry", cfg.preset)
+		return nil, MeshFortressReport{}, fmt.Errorf("gen mesh fortress: preset %q produced incomplete geometry", cfg.preset)
 	}
 
 	wallMat, trimMat, roofMat, accentMat := mfrtBuildMaterials(cfg)
@@ -244,7 +244,7 @@ func BuildFortress(opts MeshFortressOptions) (*scenemodel.Built, MeshFortressRep
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fortress")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFortressReport{}, fmt.Errorf("meshfortress: build scene graph: %w", err)
+		return nil, MeshFortressReport{}, fmt.Errorf("gen mesh fortress: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -314,7 +314,7 @@ func BuildFortress(opts MeshFortressOptions) (*scenemodel.Built, MeshFortressRep
 // WriteFortressGLB generates a procedural fortress mesh and writes it atomically to outPath.
 func WriteFortressGLB(outPath string, opts MeshFortressOptions) (MeshFortressReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFortressReport{}, errors.New("meshfortress: output path is required")
+		return MeshFortressReport{}, errors.New("gen mesh fortress: output path is required")
 	}
 
 	built, rep, err := BuildFortress(opts)
@@ -324,14 +324,14 @@ func WriteFortressGLB(outPath string, opts MeshFortressOptions) (MeshFortressRep
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFortressReport{}, fmt.Errorf("meshfortress: export glb: %w", err)
+		return MeshFortressReport{}, fmt.Errorf("gen mesh fortress: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFortressReport{}, fmt.Errorf("meshfortress: mkdir: %w", err)
+		return MeshFortressReport{}, fmt.Errorf("gen mesh fortress: mkdir: %w", err)
 	}
 	if err := mfrtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFortressReport{}, fmt.Errorf("meshfortress: write %s: %w", outPath, err)
+		return MeshFortressReport{}, fmt.Errorf("gen mesh fortress: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

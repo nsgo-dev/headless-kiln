@@ -37,7 +37,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMBT,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtank mbt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tank mbt exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtnkResult
@@ -75,7 +75,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 		"-turret-yaw", "-15",
 		"-o", outHover,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtank hover exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tank hover exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHover) || !strings.Contains(stdout.String(), "preset=hover") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -94,11 +94,11 @@ func mwgbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshweightbench takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh weightbench takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshweightbench needs -o <output.glb>")
+			return clikit.Usagef("gen mesh weightbench needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -199,19 +199,19 @@ func mwgbnNormalizeOptions(opts mwgbnOptions) (mwgbnNormalizedOpts, error) {
 		style = mwgbnDefaultStyle
 	}
 	if !mwgbnValidStyle(style) {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: unsupported style %q", opts.Style)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mwgbnStyleDefaults(style)
 	w, d, h := opts.Width, opts.Depth, opts.Height
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > mwgbnMaxDim {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: invalid width %v", opts.Width)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: invalid width %v", opts.Width)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < 0 || d > mwgbnMaxDim {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: invalid depth %v", opts.Depth)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: invalid depth %v", opts.Depth)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h > mwgbnMaxDim {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: invalid height %v", opts.Height)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: invalid height %v", opts.Height)
 	}
 	if w == 0 {
 		w = defW
@@ -224,7 +224,7 @@ func mwgbnNormalizeOptions(opts mwgbnOptions) (mwgbnNormalizedOpts, error) {
 	}
 
 	if opts.Plates < mwgbnMinPlates || opts.Plates > mwgbnMaxPlates {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: plates must be in [%d, %d], got %d", mwgbnMinPlates, mwgbnMaxPlates, opts.Plates)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: plates must be in [%d, %d], got %d", mwgbnMinPlates, mwgbnMaxPlates, opts.Plates)
 	}
 
 	incline := opts.Incline
@@ -232,7 +232,7 @@ func mwgbnNormalizeOptions(opts mwgbnOptions) (mwgbnNormalizedOpts, error) {
 		incline = 35.0
 	}
 	if math.IsNaN(incline) || math.IsInf(incline, 0) || incline < mwgbnMinIncline || incline > mwgbnMaxIncline {
-		return mwgbnNormalizedOpts{}, fmt.Errorf("meshweightbench: incline must be in [%v, %v], got %v", mwgbnMinIncline, mwgbnMaxIncline, incline)
+		return mwgbnNormalizedOpts{}, fmt.Errorf("gen mesh weightbench: incline must be in [%v, %v], got %v", mwgbnMinIncline, mwgbnMaxIncline, incline)
 	}
 
 	return mwgbnNormalizedOpts{
@@ -361,7 +361,7 @@ func mwgbnBuild(opts mwgbnOptions) (*scenemodel.Built, mwgbnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("weightbench")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwgbnReport{}, fmt.Errorf("meshweightbench: build scene graph: %w", err)
+		return nil, mwgbnReport{}, fmt.Errorf("gen mesh weightbench: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -430,7 +430,7 @@ func mwgbnBuild(opts mwgbnOptions) (*scenemodel.Built, mwgbnReport, error) {
 
 func mwgbnWriteGLB(outPath string, opts mwgbnOptions) (mwgbnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwgbnReport{}, errors.New("meshweightbench: output path is required")
+		return mwgbnReport{}, errors.New("gen mesh weightbench: output path is required")
 	}
 
 	built, rep, err := mwgbnBuild(opts)
@@ -440,14 +440,14 @@ func mwgbnWriteGLB(outPath string, opts mwgbnOptions) (mwgbnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwgbnReport{}, fmt.Errorf("meshweightbench: export glb: %w", err)
+		return mwgbnReport{}, fmt.Errorf("gen mesh weightbench: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwgbnReport{}, fmt.Errorf("meshweightbench: mkdir: %w", err)
+		return mwgbnReport{}, fmt.Errorf("gen mesh weightbench: mkdir: %w", err)
 	}
 	if err := mwgbnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwgbnReport{}, fmt.Errorf("meshweightbench: write %s: %w", outPath, err)
+		return mwgbnReport{}, fmt.Errorf("gen mesh weightbench: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

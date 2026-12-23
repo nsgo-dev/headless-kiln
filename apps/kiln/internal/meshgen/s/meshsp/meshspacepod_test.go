@@ -162,7 +162,7 @@ func TestMeshSpacePodCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outEscape,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspacepod escape exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh spacepod escape exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mspdResult
@@ -200,7 +200,7 @@ func TestMeshSpacePodCLIOperations(t *testing.T) {
 		"-thrusters", "4",
 		"-o", outCapsule,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshspacepod capsule exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh spacepod capsule exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCapsule) ||
 		!strings.Contains(stdout.String(), "style=capsule") ||

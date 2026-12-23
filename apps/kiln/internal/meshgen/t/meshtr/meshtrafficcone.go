@@ -96,7 +96,7 @@ func mtrfcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "traffic cone `style`: cone, drum, or runway")
 	fs.Float64Var(&height, "height", defaults.Height, "overall cone or drum `height` in meters (0.35..1.50)")
 	fs.Float64Var(&baseWidth, "base-width", defaults.BaseWidth, "weighted base footprint `width` in meters (0.24..0.85)")
@@ -109,11 +109,11 @@ func mtrfcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtrafficcone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh trafficcone takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtrafficcone needs -out <output.glb>")
+			return clikit.Usagef("gen mesh trafficcone needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -319,29 +319,29 @@ func (b *mtrfcBuilder) sub(slot mtrfcSlot) *mtrfcSubmesh {
 func mtrfcBuild(opts mtrfcOptions) (*scenemodel.Built, mtrfcReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mtrfcValidStyle(style) {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: unsupported style %q", opts.Style)
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: unsupported style %q", opts.Style)
 	}
 	if opts.Height <= 0 || opts.BaseWidth <= 0 {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: dimensions must be > 0")
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: dimensions must be > 0")
 	}
 	stack := opts.Stack
 	if stack < mtrfcMinStack {
 		stack = mtrfcMinStack
 	}
 	if stack > mtrfcMaxStack {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: stack must be in [%d, %d], got %d", mtrfcMinStack, mtrfcMaxStack, stack)
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: stack must be in [%d, %d], got %d", mtrfcMinStack, mtrfcMaxStack, stack)
 	}
 	if stack > 1 && style != "cone" {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: stack > 1 is only supported for style cone")
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: stack > 1 is only supported for style cone")
 	}
 
 	baseShape := mtrfcResolveBaseShape(style, strings.ToLower(strings.TrimSpace(opts.BaseShape)))
 	if !mtrfcValidBaseShape(baseShape) {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: unsupported base shape %q", opts.BaseShape)
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: unsupported base shape %q", opts.BaseShape)
 	}
 	matPreset := mtrfcResolveMaterial(style, strings.ToLower(strings.TrimSpace(opts.Material)))
 	if !mtrfcValidMaterial(matPreset) {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: unsupported material preset %q", opts.Material)
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: unsupported material preset %q", opts.Material)
 	}
 
 	resolved := opts
@@ -416,7 +416,7 @@ func mtrfcBuild(opts mtrfcOptions) (*scenemodel.Built, mtrfcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("traffic_cone")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtrfcReport{}, fmt.Errorf("meshtrafficcone: build scene graph: %w", err)
+		return nil, mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +486,7 @@ func mtrfcBuild(opts mtrfcOptions) (*scenemodel.Built, mtrfcReport, error) {
 
 func mtrfcWriteGLB(outPath string, opts mtrfcOptions) (mtrfcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtrfcReport{}, errors.New("meshtrafficcone: output path is required")
+		return mtrfcReport{}, errors.New("gen mesh trafficcone: output path is required")
 	}
 	built, rep, err := mtrfcBuild(opts)
 	if err != nil {
@@ -494,13 +494,13 @@ func mtrfcWriteGLB(outPath string, opts mtrfcOptions) (mtrfcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtrfcReport{}, fmt.Errorf("meshtrafficcone: export glb: %w", err)
+		return mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtrfcReport{}, fmt.Errorf("meshtrafficcone: mkdir: %w", err)
+		return mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: mkdir: %w", err)
 	}
 	if err := mtrfcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtrfcReport{}, fmt.Errorf("meshtrafficcone: write glb: %w", err)
+		return mtrfcReport{}, fmt.Errorf("gen mesh trafficcone: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

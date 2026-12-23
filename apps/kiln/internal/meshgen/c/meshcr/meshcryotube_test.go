@@ -215,7 +215,7 @@ func TestMeshCryoTubeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSleeper,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryotube sleeper exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh cryotube sleeper exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrtbResult
@@ -249,7 +249,7 @@ func TestMeshCryoTubeCLIOperations(t *testing.T) {
 		"-style", "specimen",
 		"-o", outSpecimen,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcryotube specimen exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cryotube specimen exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSpecimen) || !strings.Contains(stdout.String(), "style=specimen") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

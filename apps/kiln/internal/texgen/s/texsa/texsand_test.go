@@ -28,7 +28,7 @@ func TestTexSandCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex sand exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsndResult
@@ -68,7 +68,7 @@ func TestTexSandCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texsand text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex sand text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) ||
 		!strings.Contains(stdout.String(), "mode=gravel") ||

@@ -16,7 +16,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 	fbmOut := filepath.Join(dir, "fbm.png")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"gen", "tex", "noise", "-width", "64", "-height", "64", "-scale", "4", "-octaves", "4", "-lacunarity", "2", "-gain", "0.5", "-contrast", "1.1", "-seed", "7", "-json", "-o", fbmOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texnoise fbm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex noise fbm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tnoiResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -39,7 +39,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "tex", "noise", "-type", "voronoi-edge", "-width", "32", "-height", "48", "-scale", "3", "-invert", "-color-a", "#112233", "-color-b", "#ddeeff", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texnoise voronoi-edge exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex noise voronoi-edge exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), edgeOut) {
 		t.Fatalf("expected output path in stdout, got %q", stdout.String())
@@ -55,7 +55,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "tex", "noise", "-type", typ, "-width", "32", "-height", "32", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texnoise %s exit %d, stderr=%s", typ, code, stderr.String())
+			t.Fatalf("gen tex noise %s exit %d, stderr=%s", typ, code, stderr.String())
 		}
 	}
 }

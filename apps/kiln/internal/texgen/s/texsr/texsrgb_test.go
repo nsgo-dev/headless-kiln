@@ -23,7 +23,7 @@ func TestTexSRGBCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texsrgb",
 		"-in", inPath,
-		"-out", linOut,
+		"-o", linOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texsrgb to-linear exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -52,7 +52,7 @@ func TestTexSRGBCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texsrgb",
 		"-in", linOut,
-		"-out", acesOut,
+		"-o", acesOut,
 		"-mode", "aces",
 		"-exposure", "1.0",
 		"-affect-alpha",
@@ -77,13 +77,13 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 	cases := [][]string{
 		{"texsrgb"},
 		{"texsrgb", "-in", inPath},
-		{"texsrgb", "-out", outPath},
-		{"texsrgb", "extra.png", "-in", inPath, "-out", outPath},
-		{"texsrgb", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"texsrgb", "-in", inPath, "-out", outPath, "-gamma", "0"},
-		{"texsrgb", "-in", inPath, "-out", outPath, "-gamma", "-2.2"},
-		{"texsrgb", "-in", inPath, "-out", outPath, "-exposure", "-7"},
-		{"texsrgb", "-in", inPath, "-out", outPath, "-exposure", "7"},
+		{"texsrgb", "-o", outPath},
+		{"texsrgb", "extra.png", "-in", inPath, "-o", outPath},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-gamma", "0"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-gamma", "-2.2"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "-7"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "7"},
 	}
 
 	for _, args := range cases {
@@ -96,7 +96,7 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 	// Non-PNG output extension returns ExitFailed with JSON error envelope.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsrgb", "-in", inPath, "-out", filepath.Join(dir, "out.jpg"), "-json",
+		"texsrgb", "-in", inPath, "-o", filepath.Join(dir, "out.jpg"), "-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad extension: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

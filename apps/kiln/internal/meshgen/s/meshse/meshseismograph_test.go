@@ -182,7 +182,7 @@ func TestMeshSeismographCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outField,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshseismograph field exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh seismograph field exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msmghResult
@@ -217,7 +217,7 @@ func TestMeshSeismographCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outCased,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshseismograph cased exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh seismograph cased exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCased) || !strings.Contains(stdout.String(), "style=cased") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

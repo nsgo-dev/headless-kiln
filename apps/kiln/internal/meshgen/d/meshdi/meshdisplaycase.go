@@ -76,7 +76,7 @@ func mdpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdpcDefaultPreset, "display case `preset`: museum, jewelry, trophy, bakery, broken, or scifi")
 	fs.Float64Var(&scale, "scale", mdpcDefaultScale, "uniform scale `factor` (0.05..25)")
 	fs.BoolVar(&lit, "lit", mdpcDefaultLit, "include interior spotlight, LED strip, alarm laser, or holographic emitter")
@@ -87,11 +87,11 @@ func mdpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdisplaycase takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh displaycase takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdisplaycase needs -out <output.glb>")
+			return clikit.Usagef("gen mesh displaycase needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -170,7 +170,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 	switch preset {
 	case "museum", "jewelry", "trophy", "bakery", "broken", "scifi":
 	default:
-		return mdpcResolvedConfig{}, fmt.Errorf("meshdisplaycase: unknown preset %q", preset)
+		return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: unknown preset %q", preset)
 	}
 
 	scale := opts.Scale
@@ -178,7 +178,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 		scale = mdpcDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mdpcMinScale || scale > mdpcMaxScale {
-		return mdpcResolvedConfig{}, fmt.Errorf("meshdisplaycase: invalid scale %v", scale)
+		return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: invalid scale %v", scale)
 	}
 
 	artifact := strings.ToLower(strings.TrimSpace(opts.Artifact))
@@ -201,7 +201,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 		switch artifact {
 		case "diamond", "crown", "vase", "trophies", "pastries":
 		default:
-			return mdpcResolvedConfig{}, fmt.Errorf("meshdisplaycase: unknown artifact %q", artifact)
+			return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: unknown artifact %q", artifact)
 		}
 	}
 
@@ -223,7 +223,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 		switch finish {
 		case "marble", "walnut", "brass", "steel", "scifi":
 		default:
-			return mdpcResolvedConfig{}, fmt.Errorf("meshdisplaycase: unknown finish %q", finish)
+			return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: unknown finish %q", finish)
 		}
 	}
 
@@ -239,7 +239,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 
 func mdpcWriteGLB(outPath string, opts mdpcOptions) (mdpcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdpcReport{}, errors.New("meshdisplaycase: output path is required")
+		return mdpcReport{}, errors.New("gen mesh displaycase: output path is required")
 	}
 	built, rep, err := mdpcBuild(opts)
 	if err != nil {
@@ -247,13 +247,13 @@ func mdpcWriteGLB(outPath string, opts mdpcOptions) (mdpcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdpcReport{}, fmt.Errorf("meshdisplaycase: export glb: %w", err)
+		return mdpcReport{}, fmt.Errorf("gen mesh displaycase: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdpcReport{}, fmt.Errorf("meshdisplaycase: mkdir: %w", err)
+		return mdpcReport{}, fmt.Errorf("gen mesh displaycase: mkdir: %w", err)
 	}
 	if err := mdpcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdpcReport{}, fmt.Errorf("meshdisplaycase: write %s: %w", outPath, err)
+		return mdpcReport{}, fmt.Errorf("gen mesh displaycase: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -400,7 +400,7 @@ func mdpcBuild(opts mdpcOptions) (*scenemodel.Built, mdpcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("displaycase")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdpcReport{}, fmt.Errorf("meshdisplaycase: build scene graph: %w", err)
+		return nil, mdpcReport{}, fmt.Errorf("gen mesh displaycase: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

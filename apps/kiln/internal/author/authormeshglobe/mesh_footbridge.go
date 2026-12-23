@@ -144,17 +144,17 @@ func mfbrNormalizeOptions(opts MeshFootbridgeOptions) (mfbrNormalizedOpts, error
 	}
 	preset, ok := mfbrStyleDefaults(style)
 	if !ok {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: unsupported style %q (want wood, stone, rope, catwalk, or japanese)", opts.Style)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: unsupported style %q (want wood, stone, rope, catwalk, or japanese)", opts.Style)
 	}
 
 	if !mfbrIsFinite(opts.Length) || opts.Length <= 0 {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: length must be finite and > 0, got %v", opts.Length)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mfbrIsFinite(opts.Width) || opts.Width <= 0 {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: width must be finite and > 0, got %v", opts.Width)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mfbrIsFinite(opts.ArchHeight) || opts.ArchHeight < mfbrMinArchHeight || opts.ArchHeight > mfbrMaxArchHeight {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: arch-height must be in [%.0f, %.0f], got %v", mfbrMinArchHeight, mfbrMaxArchHeight, opts.ArchHeight)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: arch-height must be in [%.0f, %.0f], got %v", mfbrMinArchHeight, mfbrMaxArchHeight, opts.ArchHeight)
 	}
 
 	deckHex := strings.TrimSpace(opts.DeckColor)
@@ -163,7 +163,7 @@ func mfbrNormalizeOptions(opts MeshFootbridgeOptions) (mfbrNormalizedOpts, error
 	}
 	deckColor, err := mfbrParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: deck-color: %w", err)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: deck-color: %w", err)
 	}
 
 	railHex := strings.TrimSpace(opts.RailColor)
@@ -172,7 +172,7 @@ func mfbrNormalizeOptions(opts MeshFootbridgeOptions) (mfbrNormalizedOpts, error
 	}
 	railColor, err := mfbrParseHexRGBLinear(railHex)
 	if err != nil {
-		return mfbrNormalizedOpts{}, fmt.Errorf("meshfootbridge: rail-color: %w", err)
+		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: rail-color: %w", err)
 	}
 
 	return mfbrNormalizedOpts{
@@ -286,7 +286,7 @@ func BuildMeshFootbridge(opts MeshFootbridgeOptions) (*scenemodel.Built, MeshFoo
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("footbridge")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshFootbridgeReport{}, fmt.Errorf("meshfootbridge: build scene graph: %w", err)
+		return nil, MeshFootbridgeReport{}, fmt.Errorf("gen mesh footbridge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -319,7 +319,7 @@ func BuildMeshFootbridge(opts MeshFootbridgeOptions) (*scenemodel.Built, MeshFoo
 // WriteMeshFootbridgeGLB generates a modular footbridge mesh and writes it atomically to outPath.
 func WriteMeshFootbridgeGLB(outPath string, opts MeshFootbridgeOptions) (MeshFootbridgeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshFootbridgeReport{}, errors.New("meshfootbridge: output path is required")
+		return MeshFootbridgeReport{}, errors.New("gen mesh footbridge: output path is required")
 	}
 
 	built, rep, err := BuildMeshFootbridge(opts)
@@ -329,14 +329,14 @@ func WriteMeshFootbridgeGLB(outPath string, opts MeshFootbridgeOptions) (MeshFoo
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshFootbridgeReport{}, fmt.Errorf("meshfootbridge: export glb: %w", err)
+		return MeshFootbridgeReport{}, fmt.Errorf("gen mesh footbridge: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshFootbridgeReport{}, fmt.Errorf("meshfootbridge: mkdir: %w", err)
+		return MeshFootbridgeReport{}, fmt.Errorf("gen mesh footbridge: mkdir: %w", err)
 	}
 	if err := mfbrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshFootbridgeReport{}, fmt.Errorf("meshfootbridge: write %s: %w", outPath, err)
+		return MeshFootbridgeReport{}, fmt.Errorf("gen mesh footbridge: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

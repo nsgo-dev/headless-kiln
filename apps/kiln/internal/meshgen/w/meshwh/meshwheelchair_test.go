@@ -189,9 +189,9 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 		"-finish", "black",
 		"-seed", "9",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwheelchair electric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh wheelchair electric exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mwchResult
@@ -227,9 +227,9 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 		"gen", "mesh", "wheelchair",
 		"-preset", "scifi",
 		"-footrests=false",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshwheelchair scifi exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh wheelchair scifi exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "preset=scifi") ||
@@ -245,13 +245,13 @@ func TestMeshWheelchairCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "wheelchair"},
-		{"gen", "mesh", "wheelchair", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-scale", "-1.5", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-spokes", "7", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-spokes", "21", "-out", outPath},
-		{"gen", "mesh", "wheelchair", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-spokes", "7", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-spokes", "21", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-finish", "gold", "-o", outPath},
 	}
 
 	for _, args := range cases {

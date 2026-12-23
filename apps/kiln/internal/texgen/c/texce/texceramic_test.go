@@ -38,7 +38,7 @@ func TestTexCeramicCLIJSONAndMultiMaps(t *testing.T) {
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != 0 {
-		t.Fatalf("texceramic failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex ceramic failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrmResult
@@ -75,7 +75,7 @@ func TestTexCeramicCLIModesAndValidation(t *testing.T) {
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != 0 {
-		t.Fatalf("texceramic text output failed (code=%d): stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ceramic text output failed (code=%d): stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=scallop") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected stdout summary: %q", stdout.String())

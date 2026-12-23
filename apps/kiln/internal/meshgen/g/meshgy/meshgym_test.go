@@ -36,7 +36,7 @@ func TestMeshGymCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgym powerrack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gym powerrack exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgymResult
@@ -74,7 +74,7 @@ func TestMeshGymCLIOperations(t *testing.T) {
 		"-bench=false",
 		"-o", outCardio,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgym cardio exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh gym cardio exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCardio) || !strings.Contains(stdout.String(), "preset=cardio") || !strings.Contains(stdout.String(), "bench=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

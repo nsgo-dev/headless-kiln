@@ -37,10 +37,10 @@ func TestMeshRoyalBedAllPresetsAndValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshroyalbed %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh royalbed %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrybResult
@@ -138,7 +138,7 @@ func TestMeshRoyalBedFlagsAndDeterminism(t *testing.T) {
 			"-dais=true",
 			"-color", "ivory",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -238,14 +238,14 @@ func TestMeshRoyalBedCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "royalbed"},
-		{"gen", "mesh", "royalbed", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-preset", "invalid", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-scale", "11", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-pillows", "1", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-pillows", "7", "-out", outPath},
-		{"gen", "mesh", "royalbed", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "royalbed", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "11", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-pillows", "1", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-pillows", "7", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-color", "neon", "-o", outPath},
 	}
 
 	for _, args := range cases {

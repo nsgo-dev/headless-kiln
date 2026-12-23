@@ -139,7 +139,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", tdryeDefaultStyle, "dry earth terrain `style` ("+strings.Join(tdryeStyles, ", ")+")")
 	fs.IntVar(&size, "size", tdryeDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdryeMinSize, tdryeMaxSize))
 	fs.IntVar(&repeat, "repeat", tdryeDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` multiplier per tile (%d..%d)", tdryeMinRepeat, tdryeMaxRepeat))
@@ -150,11 +150,11 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texdryearth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex dryearth takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texdryearth requires -out <prefix>")
+			return clikit.Usagef("gen tex dryearth requires -o <prefix>")
 		}
 
 		style, err := tdryeParseStyle(styleStr)

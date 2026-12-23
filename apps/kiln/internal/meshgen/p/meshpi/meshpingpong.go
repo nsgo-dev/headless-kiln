@@ -81,7 +81,7 @@ func mpgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mpgpDefaultPreset, "table `preset`: tournament, recroom, outdoor, folded, arena, or mini")
 	fs.Float64Var(&scale, "scale", mpgpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&paddles, "paddles", mpgpDefaultPaddles, "number of paddles placed on the table (0..4)")
@@ -93,11 +93,11 @@ func mpgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshpingpong takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh pingpong takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshpingpong needs -out <output.glb>")
+			return clikit.Usagef("gen mesh pingpong needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -449,16 +449,16 @@ func mpgpBuild(opts mpgpOptions) (*scenemodel.Built, mpgpReport, error) {
 	switch preset {
 	case "tournament", "recroom", "outdoor", "folded", "arena", "mini":
 	default:
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: unsupported preset %q", opts.preset)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: unsupported preset %q", opts.preset)
 	}
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale <= 0 {
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: scale must be finite and > 0, got %v", opts.scale)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: scale must be finite and > 0, got %v", opts.scale)
 	}
 	if opts.paddles < mpgpMinPaddles || opts.paddles > mpgpMaxPaddles {
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: paddles must be in [%d, %d], got %d", mpgpMinPaddles, mpgpMaxPaddles, opts.paddles)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: paddles must be in [%d, %d], got %d", mpgpMinPaddles, mpgpMaxPaddles, opts.paddles)
 	}
 	if opts.balls < mpgpMinBalls || opts.balls > mpgpMaxBalls {
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: balls must be in [%d, %d], got %d", mpgpMinBalls, mpgpMaxBalls, opts.balls)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: balls must be in [%d, %d], got %d", mpgpMinBalls, mpgpMaxBalls, opts.balls)
 	}
 
 	colorName := strings.ToLower(strings.TrimSpace(opts.color))
@@ -468,7 +468,7 @@ func mpgpBuild(opts mpgpOptions) (*scenemodel.Built, mpgpReport, error) {
 	switch colorName {
 	case "blue", "green", "charcoal", "concrete":
 	default:
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: unsupported color %q", opts.color)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: unsupported color %q", opts.color)
 	}
 
 	mats := mpgpNewMaterials()
@@ -666,7 +666,7 @@ func mpgpBuild(opts mpgpOptions) (*scenemodel.Built, mpgpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pingpong_table")
 	if err := root.AddChild(node); err != nil {
-		return nil, mpgpReport{}, fmt.Errorf("meshpingpong: build scene graph: %w", err)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -734,7 +734,7 @@ func mpgpBuild(opts mpgpOptions) (*scenemodel.Built, mpgpReport, error) {
 
 func mpgpWriteGLB(outPath string, opts mpgpOptions) (mpgpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mpgpReport{}, errors.New("meshpingpong: output path is required")
+		return mpgpReport{}, errors.New("gen mesh pingpong: output path is required")
 	}
 	built, rep, err := mpgpBuild(opts)
 	if err != nil {
@@ -742,13 +742,13 @@ func mpgpWriteGLB(outPath string, opts mpgpOptions) (mpgpReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mpgpReport{}, fmt.Errorf("meshpingpong: export glb: %w", err)
+		return mpgpReport{}, fmt.Errorf("gen mesh pingpong: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mpgpReport{}, fmt.Errorf("meshpingpong: mkdir: %w", err)
+		return mpgpReport{}, fmt.Errorf("gen mesh pingpong: mkdir: %w", err)
 	}
 	if err := mpgpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mpgpReport{}, fmt.Errorf("meshpingpong: write %s: %w", outPath, err)
+		return mpgpReport{}, fmt.Errorf("gen mesh pingpong: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

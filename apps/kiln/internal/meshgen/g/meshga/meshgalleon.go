@@ -94,11 +94,11 @@ func mgalnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgalleon takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh galleon takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgalleon needs -o <output.glb>")
+			return clikit.Usagef("gen mesh galleon needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -328,7 +328,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 		style = mgalnDefaultStyle
 	}
 	if !mgalnValidStyle(style) {
-		return nil, mgalnReport{}, fmt.Errorf("meshgalleon: unsupported style %q", opts.Style)
+		return nil, mgalnReport{}, fmt.Errorf("gen mesh galleon: unsupported style %q", opts.Style)
 	}
 	if err := mgalnValidateDim("width", opts.Width); err != nil {
 		return nil, mgalnReport{}, err
@@ -340,7 +340,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 		return nil, mgalnReport{}, err
 	}
 	if !mgalnIsFinite(opts.Sail) || opts.Sail < 0.0 || opts.Sail > 1.0 {
-		return nil, mgalnReport{}, fmt.Errorf("meshgalleon: sail must be finite and in [0.0, 1.0], got %v", opts.Sail)
+		return nil, mgalnReport{}, fmt.Errorf("gen mesh galleon: sail must be finite and in [0.0, 1.0], got %v", opts.Sail)
 	}
 
 	var bufs mgalnBuffers
@@ -417,7 +417,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("galleon")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgalnReport{}, fmt.Errorf("meshgalleon: build scene graph: %w", err)
+		return nil, mgalnReport{}, fmt.Errorf("gen mesh galleon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -457,7 +457,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 
 func mgalnWriteGLB(outPath string, opts mgalnOptions) (mgalnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgalnReport{}, errors.New("meshgalleon: output path is required")
+		return mgalnReport{}, errors.New("gen mesh galleon: output path is required")
 	}
 	built, rep, err := mgalnBuild(opts)
 	if err != nil {
@@ -465,13 +465,13 @@ func mgalnWriteGLB(outPath string, opts mgalnOptions) (mgalnReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgalnReport{}, fmt.Errorf("meshgalleon: export glb: %w", err)
+		return mgalnReport{}, fmt.Errorf("gen mesh galleon: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgalnReport{}, fmt.Errorf("meshgalleon: mkdir: %w", err)
+		return mgalnReport{}, fmt.Errorf("gen mesh galleon: mkdir: %w", err)
 	}
 	if err := mgalnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgalnReport{}, fmt.Errorf("meshgalleon: write %s: %w", outPath, err)
+		return mgalnReport{}, fmt.Errorf("gen mesh galleon: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

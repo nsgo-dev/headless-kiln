@@ -76,7 +76,7 @@ func ParseTexFoamPreset(raw string) (TexFoamPreset, error) {
 	case TexFoamAcoustic, TexFoamSeafoam, TexFoamStyrofoam, TexFoamSponge, TexFoamEVA:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texfoam preset %q (want %s)", raw, strings.Join(ListTexFoamPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex foam preset %q (want %s)", raw, strings.Join(ListTexFoamPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexFoamMode(raw string) (TexFoamMode, error) {
 	case TexFoamAlbedo, TexFoamNormal, TexFoamRoughness, TexFoamHeight, TexFoamAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texfoam mode %q (want %s)", raw, strings.Join(ListTexFoamModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex foam mode %q (want %s)", raw, strings.Join(ListTexFoamModes(), ", "))
 	}
 }
 

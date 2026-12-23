@@ -104,11 +104,11 @@ func mbxrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshboxingring takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boxingring takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshboxingring needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boxingring needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -345,19 +345,19 @@ func mbxrgComputeLayout(style string, w, d, deckY float64) mbxrgLayout {
 
 func mbxrgBuildScene(opts mbxrgOptions) (*scenemodel.Built, mbxrgReport, error) {
 	if !mbxrgValidStyle(opts.Style) {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: unsupported style %q", opts.Style)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: unsupported style %q", opts.Style)
 	}
 	if opts.Width != 0 && (math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < mbxrgMinWidth || opts.Width > mbxrgMaxWidth) {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: invalid width %v", opts.Width)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: invalid width %v", opts.Width)
 	}
 	if opts.Depth != 0 && (math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < mbxrgMinDepth || opts.Depth > mbxrgMaxDepth) {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: invalid depth %v", opts.Depth)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: invalid depth %v", opts.Depth)
 	}
 	if opts.Height != 0 && (math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < mbxrgMinHeight || opts.Height > mbxrgMaxHeight) {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: invalid height %v", opts.Height)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: invalid height %v", opts.Height)
 	}
 	if opts.Ropes < mbxrgMinRopes || opts.Ropes > mbxrgMaxRopes {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: invalid ropes %d", opts.Ropes)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: invalid ropes %d", opts.Ropes)
 	}
 
 	w, d, h := mbxrgResolveDims(opts)
@@ -414,7 +414,7 @@ func mbxrgBuildScene(opts mbxrgOptions) (*scenemodel.Built, mbxrgReport, error) 
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mbxrgReport{}, errors.New("meshboxingring: builder produced empty geometry")
+		return nil, mbxrgReport{}, errors.New("gen mesh boxingring: builder produced empty geometry")
 	}
 	shiftY := float32(minY)
 	if math.Abs(minY) > 1e-9 {
@@ -450,7 +450,7 @@ func mbxrgBuildScene(opts mbxrgOptions) (*scenemodel.Built, mbxrgReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("boxing_ring")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbxrgReport{}, fmt.Errorf("meshboxingring: build scene graph: %w", err)
+		return nil, mbxrgReport{}, fmt.Errorf("gen mesh boxingring: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -516,7 +516,7 @@ func mbxrgBuildScene(opts mbxrgOptions) (*scenemodel.Built, mbxrgReport, error) 
 
 func mbxrgWriteGLB(outPath string, opts mbxrgOptions) (mbxrgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbxrgReport{}, errors.New("meshboxingring: empty output path")
+		return mbxrgReport{}, errors.New("gen mesh boxingring: empty output path")
 	}
 	built, rep, err := mbxrgBuildScene(opts)
 	if err != nil {
@@ -524,13 +524,13 @@ func mbxrgWriteGLB(outPath string, opts mbxrgOptions) (mbxrgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbxrgReport{}, fmt.Errorf("meshboxingring: export glb: %w", err)
+		return mbxrgReport{}, fmt.Errorf("gen mesh boxingring: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbxrgReport{}, fmt.Errorf("meshboxingring: mkdir: %w", err)
+		return mbxrgReport{}, fmt.Errorf("gen mesh boxingring: mkdir: %w", err)
 	}
 	if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-		return mbxrgReport{}, fmt.Errorf("meshboxingring: write %s: %w", outPath, err)
+		return mbxrgReport{}, fmt.Errorf("gen mesh boxingring: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -37,7 +37,7 @@ func TestTexMinimapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texminimap",
 		"-in", inPath,
-		"-out", outPath,
+		"-o", outPath,
 		"-style", "topo",
 		"-water-level", "0.25",
 		"-contours", "10",
@@ -78,7 +78,7 @@ func TestTexMinimapCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texminimap",
 		"-in", inPath,
-		"-out", tacticalOut,
+		"-o", tacticalOut,
 		"-style", "tactical",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texminimap plain exit %d, stderr=%s", code, stderr.String())
@@ -97,16 +97,16 @@ func TestTexMinimapCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texminimap"},
 		{"texminimap", "-in", inPath},
-		{"texminimap", "-out", outPath},
-		{"texminimap", "extra.png", "-in", inPath, "-out", outPath},
-		{"texminimap", "-in", inPath, "-out", outPath, "-style", "blueprint"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-water-level", "-0.1"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-water-level", "1.2"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-contours", "-1"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-contours", "65"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-hillshade", "1.5"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-height-scale", "0"},
-		{"texminimap", "-in", inPath, "-out", outPath, "-grid", "33"},
+		{"texminimap", "-o", outPath},
+		{"texminimap", "extra.png", "-in", inPath, "-o", outPath},
+		{"texminimap", "-in", inPath, "-o", outPath, "-style", "blueprint"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-water-level", "-0.1"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-water-level", "1.2"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-contours", "-1"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-contours", "65"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-hillshade", "1.5"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-height-scale", "0"},
+		{"texminimap", "-in", inPath, "-o", outPath, "-grid", "33"},
 	}
 
 	for _, args := range cases {

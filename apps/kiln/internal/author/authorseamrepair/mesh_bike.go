@@ -105,17 +105,17 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	switch style {
 	case "bicycle", "sport", "chopper", "scooter", "lightcycle":
 	default:
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: unsupported style %q (want bicycle, sport, chopper, scooter, or lightcycle)", opts.Style)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: unsupported style %q (want bicycle, sport, chopper, scooter, or lightcycle)", opts.Style)
 	}
 
 	if !mbikIsFinite(opts.Length) || opts.Length < 0 {
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: length must be finite and >= 0, got %v", opts.Length)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: length must be finite and >= 0, got %v", opts.Length)
 	}
 	length := opts.Length
 	if length == 0 {
 		length = mbikDefaultLengthForStyle(style)
 	} else if length < mbikMinLength || length > mbikMaxLength {
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: length must be 0 or in [%.1f, %.1f], got %v", mbikMinLength, mbikMaxLength, opts.Length)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: length must be 0 or in [%.1f, %.1f], got %v", mbikMinLength, mbikMaxLength, opts.Length)
 	}
 
 	rawFrame := strings.TrimSpace(opts.FrameColor)
@@ -124,7 +124,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	frameColor, err := mbikParseHexLinearVec4(rawFrame)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: frame-color: %w", err)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: frame-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -133,7 +133,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	trimColor, err := mbikParseHexLinearVec4(rawTrim)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: trim-color: %w", err)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: trim-color: %w", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -142,7 +142,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	glowColor, err := mbikParseHexLinearVec4(rawGlow)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("meshbike: glow-color: %w", err)
+		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: glow-color: %w", err)
 	}
 
 	return mbikNormalizedOpts{
@@ -378,7 +378,7 @@ func BuildMeshBike(opts MeshBikeOptions) (*scenemodel.Built, MeshBikeReport, err
 func WriteMeshBikeGLB(outPath string, opts MeshBikeOptions) (MeshBikeReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshBikeReport{}, errors.New("meshbike: output path is required")
+		return MeshBikeReport{}, errors.New("gen mesh bike: output path is required")
 	}
 	built, report, err := BuildMeshBike(opts)
 	if err != nil {
@@ -386,7 +386,7 @@ func WriteMeshBikeGLB(outPath string, opts MeshBikeOptions) (MeshBikeReport, err
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBikeReport{}, fmt.Errorf("meshbike: export glb: %w", err)
+		return MeshBikeReport{}, fmt.Errorf("gen mesh bike: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshBikeReport{}, err

@@ -171,14 +171,14 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	switch style {
 	case "utility", "gunship", "civilian", "cargo", "vtol":
 	default:
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: unsupported style %q (want utility, gunship, civilian, cargo, or vtol)", opts.Style)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: unsupported style %q (want utility, gunship, civilian, cargo, or vtol)", opts.Style)
 	}
 
 	if !mhlcIsFinite(opts.Length) || opts.Length <= 0 {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: length must be finite and > 0, got %v", opts.Length)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mhlcIsFinite(opts.RotorAngle) {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: rotor-angle must be finite, got %v", opts.RotorAngle)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: rotor-angle must be finite, got %v", opts.RotorAngle)
 	}
 
 	pal := mhlcPaletteForStyle(style)
@@ -189,7 +189,7 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	hullCol, err := mhlcParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: hull-color: %w", err)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: hull-color: %w", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -198,7 +198,7 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	glassCol, err := mhlcParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: glass-color: %w", err)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: glass-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -207,12 +207,12 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	trimCol, err := mhlcParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: trim-color: %w", err)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: trim-color: %w", err)
 	}
 
 	glowCol, err := mhlcParseHexRGBLinear(pal.glowHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("meshhelicopter: glow-color: %w", err)
+		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: glow-color: %w", err)
 	}
 
 	return mhlcNormalizedOpts{
@@ -267,7 +267,7 @@ func BuildMeshHelicopter(opts MeshHelicopterOptions) (*scenemodel.Built, MeshHel
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, MeshHelicopterReport{}, fmt.Errorf("meshhelicopter: style %q produced no geometry", cfg.style)
+		return nil, MeshHelicopterReport{}, fmt.Errorf("gen mesh helicopter: style %q produced no geometry", cfg.style)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -420,7 +420,7 @@ func BuildMeshHelicopter(opts MeshHelicopterOptions) (*scenemodel.Built, MeshHel
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshHelicopterReport{}, fmt.Errorf("meshhelicopter: build scene graph: %w", err)
+		return nil, MeshHelicopterReport{}, fmt.Errorf("gen mesh helicopter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -453,7 +453,7 @@ func BuildMeshHelicopter(opts MeshHelicopterOptions) (*scenemodel.Built, MeshHel
 // WriteMeshHelicopterGLB generates a procedural helicopter mesh and writes it atomically to outPath.
 func WriteMeshHelicopterGLB(outPath string, opts MeshHelicopterOptions) (MeshHelicopterReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshHelicopterReport{}, errors.New("meshhelicopter: output path is required")
+		return MeshHelicopterReport{}, errors.New("gen mesh helicopter: output path is required")
 	}
 
 	built, rep, err := BuildMeshHelicopter(opts)
@@ -463,14 +463,14 @@ func WriteMeshHelicopterGLB(outPath string, opts MeshHelicopterOptions) (MeshHel
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshHelicopterReport{}, fmt.Errorf("meshhelicopter: export glb: %w", err)
+		return MeshHelicopterReport{}, fmt.Errorf("gen mesh helicopter: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshHelicopterReport{}, fmt.Errorf("meshhelicopter: mkdir: %w", err)
+		return MeshHelicopterReport{}, fmt.Errorf("gen mesh helicopter: mkdir: %w", err)
 	}
 	if err := mhlcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshHelicopterReport{}, fmt.Errorf("meshhelicopter: write %s: %w", outPath, err)
+		return MeshHelicopterReport{}, fmt.Errorf("gen mesh helicopter: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

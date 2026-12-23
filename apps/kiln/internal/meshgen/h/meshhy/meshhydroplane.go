@@ -106,11 +106,11 @@ func mhydplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhydroplane takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh hydroplane takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhydroplane needs -o <output.glb>")
+			return clikit.Usagef("gen mesh hydroplane needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -181,19 +181,19 @@ func mhydplBuild(opts mhydplOptions) (*scenemodel.Built, mhydplReport, error) {
 	switch style {
 	case mhydplStyleFloatplane, mhydplStyleRacer, mhydplStyleFlyingBoat:
 	default:
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: unsupported style %q", opts.Style)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: unsupported style %q", opts.Style)
 	}
 	if !mhydplIsFinite(opts.Width) || opts.Width < mhydplMinWidth || opts.Width > mhydplMaxWidth {
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: width out of range: %v", opts.Width)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: width out of range: %v", opts.Width)
 	}
 	if !mhydplIsFinite(opts.Depth) || opts.Depth < mhydplMinDepth || opts.Depth > mhydplMaxDepth {
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: depth out of range: %v", opts.Depth)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: depth out of range: %v", opts.Depth)
 	}
 	if !mhydplIsFinite(opts.Height) || opts.Height < mhydplMinHeight || opts.Height > mhydplMaxHeight {
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: height out of range: %v", opts.Height)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: height out of range: %v", opts.Height)
 	}
 	if !mhydplIsFinite(opts.Prop) {
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: prop angle must be finite: %v", opts.Prop)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: prop angle must be finite: %v", opts.Prop)
 	}
 
 	mats := &mhydplMaterials{
@@ -246,7 +246,7 @@ func mhydplBuild(opts mhydplOptions) (*scenemodel.Built, mhydplReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("hydroplane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhydplReport{}, fmt.Errorf("meshhydroplane: build scene graph: %w", err)
+		return nil, mhydplReport{}, fmt.Errorf("gen mesh hydroplane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -315,7 +315,7 @@ func mhydplBuild(opts mhydplOptions) (*scenemodel.Built, mhydplReport, error) {
 
 func mhydplWriteGLB(outPath string, opts mhydplOptions) (mhydplReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhydplReport{}, errors.New("meshhydroplane: output path is required")
+		return mhydplReport{}, errors.New("gen mesh hydroplane: output path is required")
 	}
 	built, rep, err := mhydplBuild(opts)
 	if err != nil {
@@ -323,13 +323,13 @@ func mhydplWriteGLB(outPath string, opts mhydplOptions) (mhydplReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhydplReport{}, fmt.Errorf("meshhydroplane: export glb: %w", err)
+		return mhydplReport{}, fmt.Errorf("gen mesh hydroplane: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhydplReport{}, fmt.Errorf("meshhydroplane: mkdir: %w", err)
+		return mhydplReport{}, fmt.Errorf("gen mesh hydroplane: mkdir: %w", err)
 	}
 	if err := mhydplWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhydplReport{}, fmt.Errorf("meshhydroplane: write %s: %w", outPath, err)
+		return mhydplReport{}, fmt.Errorf("gen mesh hydroplane: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

@@ -75,7 +75,7 @@ func ParseTexBambooPreset(raw string) (TexBambooPreset, error) {
 	case TexBambooStalks, TexBambooWoven, TexBambooGreen, TexBambooSmoked, TexBambooFence:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texbamboo preset %q (want %s)", raw, strings.Join(ListTexBambooPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex bamboo preset %q (want %s)", raw, strings.Join(ListTexBambooPresets(), ", "))
 	}
 }
 
@@ -97,7 +97,7 @@ func ParseTexBambooMode(raw string) (TexBambooMode, error) {
 	case TexBambooModeAlbedo, TexBambooModeNormal, TexBambooModeRoughness, TexBambooModeHeight, TexBambooModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texbamboo mode %q (want %s)", raw, strings.Join(ListTexBambooModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex bamboo mode %q (want %s)", raw, strings.Join(ListTexBambooModes(), ", "))
 	}
 }
 

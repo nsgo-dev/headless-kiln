@@ -52,10 +52,10 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texmud takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex mud takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texmud requires -o <output.png>")
+			return clikit.Usagef("gen tex mud requires -o <output.png>")
 		}
 		if heightMap && roughnessMap {
 			return clikit.Usagef("-heightmap and -roughness-map are mutually exclusive")

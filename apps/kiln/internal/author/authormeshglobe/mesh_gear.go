@@ -108,26 +108,26 @@ func mgerNormalizeOptions(opts MeshGearOptions) (mgerNormalizedOpts, error) {
 	switch style {
 	case "spur", "spoked", "helical", "bevel", "sprocket":
 	default:
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: style must be spur, spoked, helical, bevel, or sprocket, got %q", opts.Style)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: style must be spur, spoked, helical, bevel, or sprocket, got %q", opts.Style)
 	}
 
 	if opts.Teeth < mgerMinTeeth || opts.Teeth > mgerMaxTeeth {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: teeth must be in [%d, %d], got %d", mgerMinTeeth, mgerMaxTeeth, opts.Teeth)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: teeth must be in [%d, %d], got %d", mgerMinTeeth, mgerMaxTeeth, opts.Teeth)
 	}
 	if !mgerIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: radius must be finite and > 0, got %v", opts.Radius)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mgerIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if !mgerIsFinite(opts.Bore) || opts.Bore < mgerMinBore || opts.Bore > mgerMaxBore {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: bore must be in [%g, %g], got %v", mgerMinBore, mgerMaxBore, opts.Bore)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: bore must be in [%g, %g], got %v", mgerMinBore, mgerMaxBore, opts.Bore)
 	}
 	if opts.Spokes < mgerMinSpokes || opts.Spokes > mgerMaxSpokes {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: spokes must be in [%d, %d], got %d", mgerMinSpokes, mgerMaxSpokes, opts.Spokes)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: spokes must be in [%d, %d], got %d", mgerMinSpokes, mgerMaxSpokes, opts.Spokes)
 	}
 	if !mgerIsFinite(opts.Skew) || opts.Skew < mgerMinSkew || opts.Skew > mgerMaxSkew {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: skew must be in [%g, %g], got %v", mgerMinSkew, mgerMaxSkew, opts.Skew)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: skew must be in [%g, %g], got %v", mgerMinSkew, mgerMaxSkew, opts.Skew)
 	}
 
 	gearHex := strings.TrimSpace(opts.GearColor)
@@ -136,7 +136,7 @@ func mgerNormalizeOptions(opts MeshGearOptions) (mgerNormalizedOpts, error) {
 	}
 	gearColor, err := mgerParseHexRGBLinear(gearHex)
 	if err != nil {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: gear-color: %w", err)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: gear-color: %w", err)
 	}
 
 	hubHex := strings.TrimSpace(opts.HubColor)
@@ -145,7 +145,7 @@ func mgerNormalizeOptions(opts MeshGearOptions) (mgerNormalizedOpts, error) {
 	}
 	hubColor, err := mgerParseHexRGBLinear(hubHex)
 	if err != nil {
-		return mgerNormalizedOpts{}, fmt.Errorf("meshgear: hub-color: %w", err)
+		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: hub-color: %w", err)
 	}
 
 	return mgerNormalizedOpts{
@@ -819,7 +819,7 @@ func BuildMeshGear(opts MeshGearOptions) (*scenemodel.Built, MeshGearReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gear")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshGearReport{}, fmt.Errorf("meshgear: build scene graph: %w", err)
+		return nil, MeshGearReport{}, fmt.Errorf("gen mesh gear: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -859,7 +859,7 @@ func BuildMeshGear(opts MeshGearOptions) (*scenemodel.Built, MeshGearReport, err
 // WriteMeshGearGLB generates a mechanical gear GLB and writes it atomically to outPath.
 func WriteMeshGearGLB(outPath string, opts MeshGearOptions) (MeshGearReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshGearReport{}, errors.New("meshgear: output path is required")
+		return MeshGearReport{}, errors.New("gen mesh gear: output path is required")
 	}
 
 	built, rep, err := BuildMeshGear(opts)
@@ -869,14 +869,14 @@ func WriteMeshGearGLB(outPath string, opts MeshGearOptions) (MeshGearReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshGearReport{}, fmt.Errorf("meshgear: export glb: %w", err)
+		return MeshGearReport{}, fmt.Errorf("gen mesh gear: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshGearReport{}, fmt.Errorf("meshgear: mkdir: %w", err)
+		return MeshGearReport{}, fmt.Errorf("gen mesh gear: mkdir: %w", err)
 	}
 	if err := mgerWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshGearReport{}, fmt.Errorf("meshgear: write %s: %w", outPath, err)
+		return MeshGearReport{}, fmt.Errorf("gen mesh gear: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

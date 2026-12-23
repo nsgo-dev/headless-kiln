@@ -142,7 +142,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 		"-spools", "3",
 		"-seed", "99",
 		"-json",
-		"-out", outA,
+		"-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A exit %d: stderr=%s stdout=%s", code, stderrA.String(), stdoutA.String())
 	}
@@ -169,7 +169,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 		"-cloth=true",
 		"-spools", "3",
 		"-seed", "99",
-		"-out", outB,
+		"-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B exit %d: stderr=%s", code, stderrB.String())
 	}
@@ -204,13 +204,13 @@ func TestMeshSewingMachineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "sewingmachine"},
-		{"gen", "mesh", "sewingmachine", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-finish", "chrome", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-spools", "0", "-out", outPath},
-		{"gen", "mesh", "sewingmachine", "-spools", "7", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-spools", "0", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-spools", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

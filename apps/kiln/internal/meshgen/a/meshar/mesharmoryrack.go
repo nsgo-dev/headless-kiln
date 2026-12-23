@@ -78,7 +78,7 @@ func marmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", marmDefaultPreset, "armory rack `preset`: medieval, armorstand, tactical, samurai, wall, or scifi")
 	fs.Float64Var(&scale, "scale", marmDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.IntVar(&slots, "slots", marmDefaultSlots, "number of weapon display `slots` (3..8)")
@@ -89,11 +89,11 @@ func marmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("mesharmoryrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh armoryrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("mesharmoryrack needs -out <output.glb>")
+			return clikit.Usagef("gen mesh armoryrack needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -442,7 +442,7 @@ func marmBuildModel(opts marmOptions) (*scenemodel.Built, marmReport, error) {
 	case "scifi":
 		marmBuildSciFi(opts, rng, b)
 	default:
-		return nil, marmReport{}, fmt.Errorf("mesharmoryrack: unsupported preset %q", opts.preset)
+		return nil, marmReport{}, fmt.Errorf("gen mesh armoryrack: unsupported preset %q", opts.preset)
 	}
 
 	allBuckets := []*marmSubmesh{b.frame, b.steel, b.leather, b.shield, b.brass, b.glow}
@@ -518,7 +518,7 @@ func marmBuildModel(opts marmOptions) (*scenemodel.Built, marmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("armory_rack")
 	if err := root.AddChild(node); err != nil {
-		return nil, marmReport{}, fmt.Errorf("mesharmoryrack: build scene graph: %w", err)
+		return nil, marmReport{}, fmt.Errorf("gen mesh armoryrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -586,7 +586,7 @@ func marmBuildModel(opts marmOptions) (*scenemodel.Built, marmReport, error) {
 
 func marmWriteGLB(outPath string, opts marmOptions) (marmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return marmReport{}, errors.New("mesharmoryrack: output path is required")
+		return marmReport{}, errors.New("gen mesh armoryrack: output path is required")
 	}
 	built, rep, err := marmBuildModel(opts)
 	if err != nil {
@@ -594,13 +594,13 @@ func marmWriteGLB(outPath string, opts marmOptions) (marmReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return marmReport{}, fmt.Errorf("mesharmoryrack: export glb: %w", err)
+		return marmReport{}, fmt.Errorf("gen mesh armoryrack: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return marmReport{}, fmt.Errorf("mesharmoryrack: mkdir: %w", err)
+		return marmReport{}, fmt.Errorf("gen mesh armoryrack: mkdir: %w", err)
 	}
 	if err := marmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return marmReport{}, fmt.Errorf("mesharmoryrack: write %s: %w", outPath, err)
+		return marmReport{}, fmt.Errorf("gen mesh armoryrack: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

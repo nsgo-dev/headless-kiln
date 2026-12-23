@@ -33,7 +33,7 @@ func TestMeshArcadeBoxStylesAndValidity(t *testing.T) {
 				"-lit=true",
 				"-seed", "7",
 				"-json",
-				"-out", out,
+				"-o", out,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s failed: exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -141,7 +141,7 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 			"-depth", "0.86",
 			"-height", "1.82",
 			"-seed", "42",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("determinism run failed: exit=%d stderr=%s", code, stderr.String())
@@ -168,7 +168,7 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 		"-material", "neon",
 		"-lit=false",
 		"-json",
-		"-out", outUnlit,
+		"-o", outUnlit,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit run failed: exit=%d stderr=%s", code, stderr.String())
 	}
@@ -185,10 +185,10 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 
 	// Distinct styles produce distinct bounding heights.
 	var candyOut, cyberOut bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "candy", "-json", "-out", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "candy", "-json", "-o", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
 		t.Fatalf("candy run failed: %d", code)
 	}
-	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "cyber", "-json", "-out", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "cyber", "-json", "-o", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
 		t.Fatalf("cyber run failed: %d", code)
 	}
 	var candyDoc, cyberDoc marcbResult
@@ -208,13 +208,13 @@ func TestMeshArcadeBoxValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"gen", "mesh", "arcadebox"}, "-out"},
-		{"positional arg", []string{"gen", "mesh", "arcadebox", "-out", validOut, "extra"}, "positional"},
-		{"bad style", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-style", "pinball"}, "-style"},
-		{"bad material", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-material", "marble"}, "-material"},
-		{"width too small", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-width", "0.1"}, "-width"},
-		{"depth too large", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-depth", "5.0"}, "-depth"},
-		{"height too small", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-height", "0.4"}, "-height"},
+		{"missing out", []string{"gen", "mesh", "arcadebox"}, "-o"},
+		{"positional arg", []string{"gen", "mesh", "arcadebox", "-o", validOut, "extra"}, "positional"},
+		{"bad style", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-style", "pinball"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-material", "marble"}, "-material"},
+		{"width too small", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-width", "0.1"}, "-width"},
+		{"depth too large", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-depth", "5.0"}, "-depth"},
+		{"height too small", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-height", "0.4"}, "-height"},
 	}
 
 	for _, tc := range cases {

@@ -94,11 +94,11 @@ func mdgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdungeoncell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dungeoncell takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdungeoncell needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dungeoncell needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -137,13 +137,13 @@ func mdgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshdungeoncell: export glb: %w", err)
+			return fmt.Errorf("gen mesh dungeoncell: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshdungeoncell: mkdir: %w", err)
+			return fmt.Errorf("gen mesh dungeoncell: mkdir: %w", err)
 		}
 		if err := mdgcWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshdungeoncell: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh dungeoncell: write %s: %w", outPath, err)
 		}
 
 		doc := mdgcResult{
@@ -227,7 +227,7 @@ func mdgcBuild(opts mdgcOptions) (*scenemodel.Built, mdgcReport, error) {
 	case "scifi":
 		mdgcBuildSciFi(ms, opts, rng)
 	default:
-		return nil, mdgcReport{}, fmt.Errorf("meshdungeoncell: unknown style %q", opts.style)
+		return nil, mdgcReport{}, fmt.Errorf("gen mesh dungeoncell: unknown style %q", opts.style)
 	}
 
 	entries := []mdgcPartEntry{
@@ -397,7 +397,7 @@ func mdgcBuild(opts mdgcOptions) (*scenemodel.Built, mdgcReport, error) {
 	nodeName := "dungeon_cell_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdgcReport{}, fmt.Errorf("meshdungeoncell: build scene graph: %w", err)
+		return nil, mdgcReport{}, fmt.Errorf("gen mesh dungeoncell: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

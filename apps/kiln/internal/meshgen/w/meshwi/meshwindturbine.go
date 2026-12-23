@@ -85,7 +85,7 @@ func mwtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwtbDefaultPreset, "wind turbine `preset`: modern, offshore, vertical, prairie, micro, or scifi")
 	fs.Float64Var(&scale, "scale", mwtbDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.IntVar(&blades, "blades", mwtbDefaultBlades, "number of rotor `blades` (2..6)")
@@ -97,11 +97,11 @@ func mwtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshwindturbine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh windturbine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshwindturbine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh windturbine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -178,7 +178,7 @@ func mwtbNormalizeOptions(opts mwtbOptions) (mwtbOptions, error) {
 	switch preset {
 	case "modern", "offshore", "vertical", "prairie", "micro", "scifi":
 	default:
-		return mwtbOptions{}, fmt.Errorf("meshwindturbine: unsupported preset %q", opts.Preset)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: unsupported preset %q", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -186,7 +186,7 @@ func mwtbNormalizeOptions(opts mwtbOptions) (mwtbOptions, error) {
 		scale = mwtbDefaultScale
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return mwtbOptions{}, fmt.Errorf("meshwindturbine: scale must be finite and > 0, got %v", opts.Scale)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: scale must be finite and > 0, got %v", opts.Scale)
 	}
 
 	blades := opts.Blades
@@ -194,11 +194,11 @@ func mwtbNormalizeOptions(opts mwtbOptions) (mwtbOptions, error) {
 		blades = mwtbDefaultBlades
 	}
 	if blades < mwtbMinBlades || blades > mwtbMaxBlades {
-		return mwtbOptions{}, fmt.Errorf("meshwindturbine: blades must be in [%d, %d], got %d", mwtbMinBlades, mwtbMaxBlades, opts.Blades)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: blades must be in [%d, %d], got %d", mwtbMinBlades, mwtbMaxBlades, opts.Blades)
 	}
 
 	if math.IsNaN(opts.Angle) || math.IsInf(opts.Angle, 0) || opts.Angle < 0 || opts.Angle > 360 {
-		return mwtbOptions{}, fmt.Errorf("meshwindturbine: angle must be in [0, 360], got %v", opts.Angle)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: angle must be in [0, 360], got %v", opts.Angle)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
@@ -208,7 +208,7 @@ func mwtbNormalizeOptions(opts mwtbOptions) (mwtbOptions, error) {
 	switch finish {
 	case "white", "offshore", "weathered", "galvanized", "scifi":
 	default:
-		return mwtbOptions{}, fmt.Errorf("meshwindturbine: unsupported finish %q", opts.Finish)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: unsupported finish %q", opts.Finish)
 	}
 
 	return mwtbOptions{
@@ -1470,7 +1470,7 @@ func mwtbBuildModel(rawOpts mwtbOptions) (*scenemodel.Built, mwtbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("windturbine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mwtbReport{}, fmt.Errorf("meshwindturbine: build scene graph: %w", err)
+		return nil, mwtbReport{}, fmt.Errorf("gen mesh windturbine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1548,7 +1548,7 @@ func mwtbCleanVec3(v [3]float64) [3]float64 {
 
 func mwtbWriteGLB(outPath string, opts mwtbOptions) (mwtbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mwtbReport{}, errors.New("meshwindturbine: output path is required")
+		return mwtbReport{}, errors.New("gen mesh windturbine: output path is required")
 	}
 
 	built, rep, err := mwtbBuildModel(opts)
@@ -1558,14 +1558,14 @@ func mwtbWriteGLB(outPath string, opts mwtbOptions) (mwtbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwtbReport{}, fmt.Errorf("meshwindturbine: export glb: %w", err)
+		return mwtbReport{}, fmt.Errorf("gen mesh windturbine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwtbReport{}, fmt.Errorf("meshwindturbine: mkdir: %w", err)
+		return mwtbReport{}, fmt.Errorf("gen mesh windturbine: mkdir: %w", err)
 	}
 	if err := mwtbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwtbReport{}, fmt.Errorf("meshwindturbine: write %s: %w", outPath, err)
+		return mwtbReport{}, fmt.Errorf("gen mesh windturbine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

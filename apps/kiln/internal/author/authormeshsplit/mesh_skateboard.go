@@ -188,7 +188,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 	}
 	def, ok := mskbDefaultsForPreset(preset)
 	if !ok {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: unsupported preset %q (want street, longboard, retro, electric, or hoverboard)", opts.Preset)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: unsupported preset %q (want street, longboard, retro, electric, or hoverboard)", opts.Preset)
 	}
 
 	length := opts.Length
@@ -196,7 +196,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		length = def.length
 	}
 	if !mskbIsFinite(length) || length < 0.30 || length > 2.50 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: length must be finite and in [0.30, 2.50], got %v", opts.Length)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: length must be finite and in [0.30, 2.50], got %v", opts.Length)
 	}
 
 	width := opts.Width
@@ -204,7 +204,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		width = def.width
 	}
 	if !mskbIsFinite(width) || width < 0.10 || width > 0.60 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: width must be finite and in [0.10, 0.60], got %v", opts.Width)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: width must be finite and in [0.10, 0.60], got %v", opts.Width)
 	}
 
 	thickness := opts.Thickness
@@ -212,7 +212,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		thickness = def.thickness
 	}
 	if !mskbIsFinite(thickness) || thickness < 0.005 || thickness > 0.08 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: thickness must be finite and in [0.005, 0.08], got %v", opts.Thickness)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: thickness must be finite and in [0.005, 0.08], got %v", opts.Thickness)
 	}
 
 	kickAngle := opts.KickAngle
@@ -220,7 +220,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		kickAngle = def.kickAngle
 	}
 	if !mskbIsFinite(kickAngle) || kickAngle < 0 || kickAngle > 45 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: kick-angle must be finite and in [0, 45], got %v", opts.KickAngle)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: kick-angle must be finite and in [0, 45], got %v", opts.KickAngle)
 	}
 
 	wheelRadius := opts.WheelRadius
@@ -228,7 +228,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		wheelRadius = def.wheelRadius
 	}
 	if !mskbIsFinite(wheelRadius) || wheelRadius < 0.012 || wheelRadius > 0.15 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: wheel-radius must be finite and in [0.012, 0.15], got %v", opts.WheelRadius)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: wheel-radius must be finite and in [0.012, 0.15], got %v", opts.WheelRadius)
 	}
 
 	truckHeight := opts.TruckHeight
@@ -236,7 +236,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		truckHeight = def.truckHeight
 	}
 	if !mskbIsFinite(truckHeight) || truckHeight < 0.02 || truckHeight > 0.20 {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: truck-height must be finite and in [0.02, 0.20], got %v", opts.TruckHeight)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: truck-height must be finite and in [0.02, 0.20], got %v", opts.TruckHeight)
 	}
 
 	segments := opts.Segments
@@ -244,7 +244,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		segments = mskbDefaultSegments
 	}
 	if segments < mskbMinSegments || segments > mskbMaxSegments {
-		return mskbNormalizedOpts{}, fmt.Errorf("meshskateboard: segments must be in [%d, %d], got %d", mskbMinSegments, mskbMaxSegments, opts.Segments)
+		return mskbNormalizedOpts{}, fmt.Errorf("gen mesh skateboard: segments must be in [%d, %d], got %d", mskbMinSegments, mskbMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(label, raw, fallback string) ([3]float64, error) {
@@ -254,7 +254,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		}
 		rgb, err := mskbParseHexRGBLinear(c)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshskateboard: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh skateboard: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -463,7 +463,7 @@ func BuildMeshSkateboard(opts MeshSkateboardOptions) (*scenemodel.Built, MeshSka
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("skateboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSkateboardReport{}, fmt.Errorf("meshskateboard: build scene graph: %w", err)
+		return nil, MeshSkateboardReport{}, fmt.Errorf("gen mesh skateboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -535,7 +535,7 @@ func BuildMeshSkateboard(opts MeshSkateboardOptions) (*scenemodel.Built, MeshSka
 // WriteMeshSkateboardGLB generates a procedural skateboard/hoverboard prop and writes it atomically to outPath.
 func WriteMeshSkateboardGLB(outPath string, opts MeshSkateboardOptions) (MeshSkateboardReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSkateboardReport{}, errors.New("meshskateboard: output path is required")
+		return MeshSkateboardReport{}, errors.New("gen mesh skateboard: output path is required")
 	}
 
 	built, rep, err := BuildMeshSkateboard(opts)
@@ -545,14 +545,14 @@ func WriteMeshSkateboardGLB(outPath string, opts MeshSkateboardOptions) (MeshSka
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSkateboardReport{}, fmt.Errorf("meshskateboard: export glb: %w", err)
+		return MeshSkateboardReport{}, fmt.Errorf("gen mesh skateboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSkateboardReport{}, fmt.Errorf("meshskateboard: mkdir: %w", err)
+		return MeshSkateboardReport{}, fmt.Errorf("gen mesh skateboard: mkdir: %w", err)
 	}
 	if err := mskbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSkateboardReport{}, fmt.Errorf("meshskateboard: write %s: %w", outPath, err)
+		return MeshSkateboardReport{}, fmt.Errorf("gen mesh skateboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

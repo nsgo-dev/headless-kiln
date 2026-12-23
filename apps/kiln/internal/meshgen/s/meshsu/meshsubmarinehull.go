@@ -120,7 +120,7 @@ func msbmhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", msbmhDefaultStyle, "submarine `style`: nuclear, wwii, or research")
 	fs.Float64Var(&length, "length", 0, "overall Z-axis hull `length` in meters (0 uses style default)")
 	fs.Float64Var(&beam, "beam", 0, "overall X-axis hull `beam` in meters (0 uses style default)")
@@ -133,11 +133,11 @@ func msbmhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubmarinehull takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh submarinehull takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubmarinehull needs -out <output.glb>")
+			return clikit.Usagef("gen mesh submarinehull needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -203,23 +203,23 @@ func msbmhNormalizeOptions(opts msbmhOptions) (msbmhNormalizedOpts, error) {
 		style = msbmhDefaultStyle
 	}
 	if !msbmhValidStyle(style) {
-		return msbmhNormalizedOpts{}, fmt.Errorf("meshsubmarinehull: unsupported style %q", opts.Style)
+		return msbmhNormalizedOpts{}, fmt.Errorf("gen mesh submarinehull: unsupported style %q", opts.Style)
 	}
 	mat := strings.ToLower(strings.TrimSpace(opts.Material))
 	if mat == "" {
 		mat = msbmhDefaultMaterialForStyle(style)
 	}
 	if !msbmhValidMaterial(mat) {
-		return msbmhNormalizedOpts{}, fmt.Errorf("meshsubmarinehull: unsupported material %q", opts.Material)
+		return msbmhNormalizedOpts{}, fmt.Errorf("gen mesh submarinehull: unsupported material %q", opts.Material)
 	}
 	if !msbmhIsFinite(opts.Length) || opts.Length < 0 {
-		return msbmhNormalizedOpts{}, fmt.Errorf("meshsubmarinehull: length must be finite and >= 0, got %v", opts.Length)
+		return msbmhNormalizedOpts{}, fmt.Errorf("gen mesh submarinehull: length must be finite and >= 0, got %v", opts.Length)
 	}
 	if !msbmhIsFinite(opts.Beam) || opts.Beam < 0 {
-		return msbmhNormalizedOpts{}, fmt.Errorf("meshsubmarinehull: beam must be finite and >= 0, got %v", opts.Beam)
+		return msbmhNormalizedOpts{}, fmt.Errorf("gen mesh submarinehull: beam must be finite and >= 0, got %v", opts.Beam)
 	}
 	if !msbmhIsFinite(opts.Height) || opts.Height < 0 {
-		return msbmhNormalizedOpts{}, fmt.Errorf("meshsubmarinehull: height must be finite and >= 0, got %v", opts.Height)
+		return msbmhNormalizedOpts{}, fmt.Errorf("gen mesh submarinehull: height must be finite and >= 0, got %v", opts.Height)
 	}
 	return msbmhNormalizedOpts{
 		style:    style,
@@ -694,7 +694,7 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("submarine_hull")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbmhReport{}, fmt.Errorf("meshsubmarinehull: build scene graph: %w", err)
+		return nil, msbmhReport{}, fmt.Errorf("gen mesh submarinehull: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -767,7 +767,7 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 
 func msbmhWriteGLB(outPath string, opts msbmhOptions) (msbmhReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbmhReport{}, errors.New("meshsubmarinehull: output path is required")
+		return msbmhReport{}, errors.New("gen mesh submarinehull: output path is required")
 	}
 	built, rep, err := msbmhBuildScene(opts)
 	if err != nil {
@@ -775,13 +775,13 @@ func msbmhWriteGLB(outPath string, opts msbmhOptions) (msbmhReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbmhReport{}, fmt.Errorf("meshsubmarinehull: export glb: %w", err)
+		return msbmhReport{}, fmt.Errorf("gen mesh submarinehull: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msbmhReport{}, fmt.Errorf("meshsubmarinehull: mkdir: %w", err)
+		return msbmhReport{}, fmt.Errorf("gen mesh submarinehull: mkdir: %w", err)
 	}
 	if err := msbmhWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbmhReport{}, fmt.Errorf("meshsubmarinehull: write glb: %w", err)
+		return msbmhReport{}, fmt.Errorf("gen mesh submarinehull: write glb: %w", err)
 	}
 	rep.Output = outPath
 	return rep, nil

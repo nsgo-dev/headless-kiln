@@ -33,7 +33,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfireplace stone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fireplace stone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfplResult
@@ -70,7 +70,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 		"-chimney=false",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfireplace modern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fireplace modern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outModern) || !strings.Contains(stdout.String(), "style=modern") ||
 		!strings.Contains(stdout.String(), "lit=false") || !strings.Contains(stdout.String(), "chimney=false") {
@@ -87,7 +87,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outStove,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshfireplace stove exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fireplace stove exit %d, stderr=%s", code, stderr.String())
 	}
 	var stoveDoc mfplResult
 	if err := json.Unmarshal(stdout.Bytes(), &stoveDoc); err != nil {
@@ -103,7 +103,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{"gen", "mesh", "fireplace", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshfireplace %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh fireplace %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 	}
 }

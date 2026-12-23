@@ -110,17 +110,17 @@ func msaxNormalizeOptions(opts MeshSaxophoneOptions) (msaxNormalizedOpts, error)
 	switch preset {
 	case "alto", "tenor", "baritone", "soprano", "stage":
 	default:
-		return msaxNormalizedOpts{}, fmt.Errorf("meshsaxophone: unsupported preset %q (want alto, tenor, baritone, soprano, or stage)", opts.Preset)
+		return msaxNormalizedOpts{}, fmt.Errorf("gen mesh saxophone: unsupported preset %q (want alto, tenor, baritone, soprano, or stage)", opts.Preset)
 	}
 
 	if !msaxIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return msaxNormalizedOpts{}, fmt.Errorf("meshsaxophone: scale must be finite and > 0, got %v", opts.Scale)
+		return msaxNormalizedOpts{}, fmt.Errorf("gen mesh saxophone: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !msaxIsFinite(opts.BellRadius) || opts.BellRadius <= 0 {
-		return msaxNormalizedOpts{}, fmt.Errorf("meshsaxophone: bell-radius must be finite and > 0, got %v", opts.BellRadius)
+		return msaxNormalizedOpts{}, fmt.Errorf("gen mesh saxophone: bell-radius must be finite and > 0, got %v", opts.BellRadius)
 	}
 	if opts.Segments < msaxMinSegments || opts.Segments > msaxMaxSegments {
-		return msaxNormalizedOpts{}, fmt.Errorf("meshsaxophone: segments must be in [%d, %d], got %d", msaxMinSegments, msaxMaxSegments, opts.Segments)
+		return msaxNormalizedOpts{}, fmt.Errorf("gen mesh saxophone: segments must be in [%d, %d], got %d", msaxMinSegments, msaxMaxSegments, opts.Segments)
 	}
 
 	parseOrDefault := func(raw, def, label string) ([3]float64, error) {
@@ -130,7 +130,7 @@ func msaxNormalizeOptions(opts MeshSaxophoneOptions) (msaxNormalizedOpts, error)
 		}
 		rgb, err := msaxParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsaxophone: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh saxophone: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -354,7 +354,7 @@ func BuildMeshSaxophone(opts MeshSaxophoneOptions) (*scenemodel.Built, MeshSaxop
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("saxophone")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSaxophoneReport{}, fmt.Errorf("meshsaxophone: build scene graph: %w", err)
+		return nil, MeshSaxophoneReport{}, fmt.Errorf("gen mesh saxophone: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -422,7 +422,7 @@ func BuildMeshSaxophone(opts MeshSaxophoneOptions) (*scenemodel.Built, MeshSaxop
 // WriteMeshSaxophoneGLB generates a procedural saxophone GLB and writes it atomically to outPath.
 func WriteMeshSaxophoneGLB(outPath string, opts MeshSaxophoneOptions) (MeshSaxophoneReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSaxophoneReport{}, errors.New("meshsaxophone: output path is required")
+		return MeshSaxophoneReport{}, errors.New("gen mesh saxophone: output path is required")
 	}
 
 	built, rep, err := BuildMeshSaxophone(opts)
@@ -432,14 +432,14 @@ func WriteMeshSaxophoneGLB(outPath string, opts MeshSaxophoneOptions) (MeshSaxop
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSaxophoneReport{}, fmt.Errorf("meshsaxophone: export glb: %w", err)
+		return MeshSaxophoneReport{}, fmt.Errorf("gen mesh saxophone: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSaxophoneReport{}, fmt.Errorf("meshsaxophone: mkdir: %w", err)
+		return MeshSaxophoneReport{}, fmt.Errorf("gen mesh saxophone: mkdir: %w", err)
 	}
 	if err := msaxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSaxophoneReport{}, fmt.Errorf("meshsaxophone: write %s: %w", outPath, err)
+		return MeshSaxophoneReport{}, fmt.Errorf("gen mesh saxophone: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

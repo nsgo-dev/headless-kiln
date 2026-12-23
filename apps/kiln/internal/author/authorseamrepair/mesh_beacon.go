@@ -157,13 +157,13 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	pal, ok := mbcnStyleDefaults(style)
 	if !ok {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: unsupported style %q (want scifi, radio, buoy, pylon, or signal)", opts.Style)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: unsupported style %q (want scifi, radio, buoy, pylon, or signal)", opts.Style)
 	}
 	if !mbcnIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: height must be finite and > 0, got %v", opts.Height)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !mbcnIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: radius must be finite and > 0, got %v", opts.Radius)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: radius must be finite and > 0, got %v", opts.Radius)
 	}
 
 	bodyHex := strings.TrimSpace(opts.BodyColor)
@@ -172,7 +172,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	bodyColor, err := mbcnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: body-color: %w", err)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: body-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -181,7 +181,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	trimColor, err := mbcnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: trim-color: %w", err)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: trim-color: %w", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -190,7 +190,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	glowColor, err := mbcnParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("meshbeacon: glow-color: %w", err)
+		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: glow-color: %w", err)
 	}
 
 	return mbcnNormalizedOpts{
@@ -402,7 +402,7 @@ func BuildMeshBeacon(opts MeshBeaconOptions) (*scenemodel.Built, MeshBeaconRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("beacon")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBeaconReport{}, fmt.Errorf("meshbeacon: build scene graph: %w", err)
+		return nil, MeshBeaconReport{}, fmt.Errorf("gen mesh beacon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func BuildMeshBeacon(opts MeshBeaconOptions) (*scenemodel.Built, MeshBeaconRepor
 // WriteMeshBeaconGLB generates a procedural beacon mesh and writes it atomically to outPath.
 func WriteMeshBeaconGLB(outPath string, opts MeshBeaconOptions) (MeshBeaconReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBeaconReport{}, errors.New("meshbeacon: output path is required")
+		return MeshBeaconReport{}, errors.New("gen mesh beacon: output path is required")
 	}
 
 	built, rep, err := BuildMeshBeacon(opts)
@@ -446,14 +446,14 @@ func WriteMeshBeaconGLB(outPath string, opts MeshBeaconOptions) (MeshBeaconRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBeaconReport{}, fmt.Errorf("meshbeacon: export glb: %w", err)
+		return MeshBeaconReport{}, fmt.Errorf("gen mesh beacon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBeaconReport{}, fmt.Errorf("meshbeacon: mkdir: %w", err)
+		return MeshBeaconReport{}, fmt.Errorf("gen mesh beacon: mkdir: %w", err)
 	}
 	if err := mbcnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBeaconReport{}, fmt.Errorf("meshbeacon: write %s: %w", outPath, err)
+		return MeshBeaconReport{}, fmt.Errorf("gen mesh beacon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

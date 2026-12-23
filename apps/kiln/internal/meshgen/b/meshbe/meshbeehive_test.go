@@ -30,7 +30,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outLang,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeehive langstroth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh beehive langstroth exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbhvResult
@@ -70,7 +70,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshbeehive %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh beehive %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mbhvResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -101,7 +101,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 		"-honey=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshbeehive plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh beehive plain exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPlain) || !strings.Contains(outText, "style=skep") ||

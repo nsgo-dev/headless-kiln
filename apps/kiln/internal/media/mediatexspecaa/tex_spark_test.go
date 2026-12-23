@@ -12,7 +12,7 @@ import (
 func TestTexSparkParseAndList(t *testing.T) {
 	shapes := ListTexSparkShapes()
 	if len(shapes) != 8 {
-		t.Fatalf("expected 8 texspark shapes, got %d (%v)", len(shapes), shapes)
+		t.Fatalf("expected 8 gen tex spark shapes, got %d (%v)", len(shapes), shapes)
 	}
 	for _, name := range shapes {
 		got, err := ParseTexSparkShape("  " + name + " ")

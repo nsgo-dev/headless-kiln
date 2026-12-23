@@ -28,7 +28,7 @@ func TestMeshTrashcanCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDumpster,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrashcan dumpster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh trashcan dumpster exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrsResult
@@ -66,7 +66,7 @@ func TestMeshTrashcanCLIOperations(t *testing.T) {
 		"-lid=false",
 		"-o", outMetal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshtrashcan metal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh trashcan metal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outMetal) || !strings.Contains(stdout.String(), "style=metal") || !strings.Contains(stdout.String(), "lid=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

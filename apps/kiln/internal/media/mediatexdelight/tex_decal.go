@@ -63,7 +63,7 @@ func ParseTexDecalType(raw string) (TexDecalType, error) {
 		TexDecalGlassCrack:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown texdecal type %q (want %s)", raw, strings.Join(ListTexDecalTypes(), ", "))
+		return "", fmt.Errorf("unknown gen tex decal type %q (want %s)", raw, strings.Join(ListTexDecalTypes(), ", "))
 	}
 }
 

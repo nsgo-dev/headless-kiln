@@ -94,11 +94,11 @@ func mjskxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshjetskiboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh jetskiboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshjetskiboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh jetskiboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -172,7 +172,7 @@ func mjskxNormalizeOptions(opts mjskxOptions) (mjskxOptions, error) {
 		opts.Style = mjskxDefaultStyle
 	}
 	if !mjskxValidStyle(opts.Style) {
-		return mjskxOptions{}, fmt.Errorf("meshjetskiboat: unsupported style %q", opts.Style)
+		return mjskxOptions{}, fmt.Errorf("gen mesh jetskiboat: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mjskxDefaultDims(opts.Style)
@@ -186,16 +186,16 @@ func mjskxNormalizeOptions(opts mjskxOptions) (mjskxOptions, error) {
 		opts.Height = defH
 	}
 	if !mjskxIsFinite(opts.Width) || opts.Width < mjskxMinWidth || opts.Width > mjskxMaxWidth {
-		return mjskxOptions{}, fmt.Errorf("meshjetskiboat: width must be in [%v, %v], got %v", mjskxMinWidth, mjskxMaxWidth, opts.Width)
+		return mjskxOptions{}, fmt.Errorf("gen mesh jetskiboat: width must be in [%v, %v], got %v", mjskxMinWidth, mjskxMaxWidth, opts.Width)
 	}
 	if !mjskxIsFinite(opts.Depth) || opts.Depth < mjskxMinDepth || opts.Depth > mjskxMaxDepth {
-		return mjskxOptions{}, fmt.Errorf("meshjetskiboat: depth must be in [%v, %v], got %v", mjskxMinDepth, mjskxMaxDepth, opts.Depth)
+		return mjskxOptions{}, fmt.Errorf("gen mesh jetskiboat: depth must be in [%v, %v], got %v", mjskxMinDepth, mjskxMaxDepth, opts.Depth)
 	}
 	if !mjskxIsFinite(opts.Height) || opts.Height < mjskxMinHeight || opts.Height > mjskxMaxHeight {
-		return mjskxOptions{}, fmt.Errorf("meshjetskiboat: height must be in [%v, %v], got %v", mjskxMinHeight, mjskxMaxHeight, opts.Height)
+		return mjskxOptions{}, fmt.Errorf("gen mesh jetskiboat: height must be in [%v, %v], got %v", mjskxMinHeight, mjskxMaxHeight, opts.Height)
 	}
 	if !mjskxIsFinite(opts.Steer) || opts.Steer < mjskxMinSteer || opts.Steer > mjskxMaxSteer {
-		return mjskxOptions{}, fmt.Errorf("meshjetskiboat: steer must be in [%v, %v], got %v", mjskxMinSteer, mjskxMaxSteer, opts.Steer)
+		return mjskxOptions{}, fmt.Errorf("gen mesh jetskiboat: steer must be in [%v, %v], got %v", mjskxMinSteer, mjskxMaxSteer, opts.Steer)
 	}
 	return opts, nil
 }
@@ -417,7 +417,7 @@ func mjskxBuild(opts mjskxOptions) (*scenemodel.Built, mjskxReport, error) {
 		}
 	}
 	if math.IsInf(rawMin[0], 1) {
-		return nil, mjskxReport{}, fmt.Errorf("meshjetskiboat: style %q produced no geometry", cfg.Style)
+		return nil, mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: style %q produced no geometry", cfg.Style)
 	}
 
 	rawW := math.Max(rawMax[0]-rawMin[0], 1e-4)
@@ -498,14 +498,14 @@ func mjskxBuild(opts mjskxOptions) (*scenemodel.Built, mjskxReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mjskxReport{}, fmt.Errorf("meshjetskiboat: style %q produced no renderable submeshes", cfg.Style)
+		return nil, mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: style %q produced no renderable submeshes", cfg.Style)
 	}
 
 	nodeName := "jetskiboat_" + cfg.Style
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mjskxReport{}, fmt.Errorf("meshjetskiboat: build scene graph: %w", err)
+		return nil, mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -540,7 +540,7 @@ func mjskxBuild(opts mjskxOptions) (*scenemodel.Built, mjskxReport, error) {
 
 func mjskxWriteGLB(outPath string, opts mjskxOptions) (mjskxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mjskxReport{}, errors.New("meshjetskiboat: output path is required")
+		return mjskxReport{}, errors.New("gen mesh jetskiboat: output path is required")
 	}
 
 	built, rep, err := mjskxBuild(opts)
@@ -550,14 +550,14 @@ func mjskxWriteGLB(outPath string, opts mjskxOptions) (mjskxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mjskxReport{}, fmt.Errorf("meshjetskiboat: export glb: %w", err)
+		return mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mjskxReport{}, fmt.Errorf("meshjetskiboat: mkdir: %w", err)
+		return mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: mkdir: %w", err)
 	}
 	if err := mjskxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mjskxReport{}, fmt.Errorf("meshjetskiboat: write %s: %w", outPath, err)
+		return mjskxReport{}, fmt.Errorf("gen mesh jetskiboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

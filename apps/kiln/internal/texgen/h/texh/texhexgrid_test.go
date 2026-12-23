@@ -16,7 +16,7 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "hexgrid",
-		"-out", outPath,
+		"-o", outPath,
 		"-width", "128",
 		"-height", "96",
 		"-style", "shield",
@@ -30,7 +30,7 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhexgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex hexgrid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc thxgResult
@@ -57,14 +57,14 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "hexgrid",
-		"-out", heightOut,
+		"-o", heightOut,
 		"-width", "64",
 		"-height", "64",
 		"-style", "height",
 		"-cols", "4",
 		"-rows", "4",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texhexgrid height exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex hexgrid height exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "style=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -87,24 +87,24 @@ func TestTexHexGridCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "hexgrid"},
-		{"gen", "tex", "hexgrid", "extra-arg", "-out", outPath},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-style", "unknown"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-width", "16"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-width", "8192"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-height", "16"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-height", "8192"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-cols", "1"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-cols", "100"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-rows", "1"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-rows", "100"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-line-width", "0"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-line-width", "0.5"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-bevel", "-0.1"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-bevel", "0.6"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-variation", "-0.1"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-variation", "1.5"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-line-color", "nothex"},
-		{"gen", "tex", "hexgrid", "-out", outPath, "-cell-color", "#123"},
+		{"gen", "tex", "hexgrid", "extra-arg", "-o", outPath},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-style", "unknown"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-width", "16"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-width", "8192"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-height", "16"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-height", "8192"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-cols", "1"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-cols", "100"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-rows", "1"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-rows", "100"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-line-width", "0"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-line-width", "0.5"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-bevel", "-0.1"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-bevel", "0.6"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-variation", "-0.1"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-variation", "1.5"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-line-color", "nothex"},
+		{"gen", "tex", "hexgrid", "-o", outPath, "-cell-color", "#123"},
 	}
 
 	for _, args := range cases {

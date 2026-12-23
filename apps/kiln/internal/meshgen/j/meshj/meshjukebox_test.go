@@ -36,7 +36,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWurlitzer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjukebox wurlitzer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh jukebox wurlitzer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mjbkResult
@@ -73,7 +73,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshjukebox steampunk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh jukebox steampunk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSteampunk) || !strings.Contains(stdout.String(), "preset=steampunk") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

@@ -104,7 +104,7 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tpprwDefaultStyle, "wallpaper or paper `style` ("+strings.Join(tpprwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tpprwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tpprwMinSize, tpprwMaxSize))
 	fs.IntVar(&repeat, "repeat", tpprwDefaultRepeat, fmt.Sprintf("pattern `repeat` count across tile (%d..%d)", tpprwMinRepeat, tpprwMaxRepeat))
@@ -115,11 +115,11 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texpaperwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex paperwall takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texpaperwall requires -out <directory>")
+			return clikit.Usagef("gen tex paperwall requires -o <directory>")
 		}
 
 		style, err := tpprwParseStyle(styleStr)

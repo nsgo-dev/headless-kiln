@@ -135,7 +135,7 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 	switch style {
 	case "japanese", "chinese", "castle", "stone", "belltower":
 	default:
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: style must be japanese, chinese, castle, stone, or belltower, got %q", opts.Style)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: style must be japanese, chinese, castle, stone, or belltower, got %q", opts.Style)
 	}
 
 	tiers := opts.Tiers
@@ -143,7 +143,7 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 		tiers = MeshPagodaStyleDefaultTiers(style)
 	}
 	if tiers < mpgdMinTiers || tiers > mpgdMaxTiers {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: tiers must be in [%d, %d], got %d", mpgdMinTiers, mpgdMaxTiers, tiers)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: tiers must be in [%d, %d], got %d", mpgdMinTiers, mpgdMaxTiers, tiers)
 	}
 
 	defW, defH := MeshPagodaStyleDefaultDimensions(style)
@@ -152,7 +152,7 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 		width = defW
 	}
 	if !mpgdIsFinite(width) || width < mpgdMinWidth || width > mpgdMaxWidth {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: width must be finite and in [%v, %v], got %v", mpgdMinWidth, mpgdMaxWidth, width)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: width must be finite and in [%v, %v], got %v", mpgdMinWidth, mpgdMaxWidth, width)
 	}
 
 	height := opts.Height
@@ -160,7 +160,7 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 		height = defH
 	}
 	if !mpgdIsFinite(height) || height < mpgdMinHeight || height > mpgdMaxHeight {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: height must be finite and in [%v, %v], got %v", mpgdMinHeight, mpgdMaxHeight, height)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: height must be finite and in [%v, %v], got %v", mpgdMinHeight, mpgdMaxHeight, height)
 	}
 
 	defWall, defRoof, defTrim := mpgdStyleDefaultColors(style)
@@ -179,15 +179,15 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 
 	wallCol, err := mpgdParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: wall-color: %w", err)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: wall-color: %w", err)
 	}
 	roofCol, err := mpgdParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: roof-color: %w", err)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: roof-color: %w", err)
 	}
 	trimCol, err := mpgdParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("meshpagoda: trim-color: %w", err)
+		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: trim-color: %w", err)
 	}
 
 	return mpgdNormalizedOpts{
@@ -230,7 +230,7 @@ func BuildMeshPagoda(opts MeshPagodaOptions) (*scenemodel.Built, MeshPagodaRepor
 // WriteMeshPagodaGLB generates a procedural pagoda GLB and writes it atomically to outPath.
 func WriteMeshPagodaGLB(outPath string, opts MeshPagodaOptions) (MeshPagodaReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshPagodaReport{}, errors.New("meshpagoda: output path is required")
+		return MeshPagodaReport{}, errors.New("gen mesh pagoda: output path is required")
 	}
 
 	built, rep, err := BuildMeshPagoda(opts)
@@ -240,14 +240,14 @@ func WriteMeshPagodaGLB(outPath string, opts MeshPagodaOptions) (MeshPagodaRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshPagodaReport{}, fmt.Errorf("meshpagoda: export glb: %w", err)
+		return MeshPagodaReport{}, fmt.Errorf("gen mesh pagoda: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshPagodaReport{}, fmt.Errorf("meshpagoda: mkdir: %w", err)
+		return MeshPagodaReport{}, fmt.Errorf("gen mesh pagoda: mkdir: %w", err)
 	}
 	if err := mpgdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshPagodaReport{}, fmt.Errorf("meshpagoda: write %s: %w", outPath, err)
+		return MeshPagodaReport{}, fmt.Errorf("gen mesh pagoda: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -396,7 +396,7 @@ func (b *mpgdBuilder) Finalize(cfg mpgdNormalizedOpts) (*scenemodel.Built, MeshP
 		}
 	}
 	if !hasVerts {
-		return nil, MeshPagodaReport{}, errors.New("meshpagoda: generated empty geometry")
+		return nil, MeshPagodaReport{}, errors.New("gen mesh pagoda: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -459,7 +459,7 @@ func (b *mpgdBuilder) Finalize(cfg mpgdNormalizedOpts) (*scenemodel.Built, MeshP
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("pagoda")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshPagodaReport{}, fmt.Errorf("meshpagoda: build scene graph: %w", err)
+		return nil, MeshPagodaReport{}, fmt.Errorf("gen mesh pagoda: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

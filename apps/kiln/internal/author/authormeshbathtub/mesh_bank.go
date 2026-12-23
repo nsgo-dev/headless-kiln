@@ -178,29 +178,29 @@ func mbankNormalizeOptions(opts MeshBankOptions) (mbankNormalizedOpts, error) {
 	switch preset {
 	case "classical", "frontier", "artdeco", "vault", "cyberpunk":
 	default:
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: unsupported preset %q (want classical, frontier, artdeco, vault, or cyberpunk)", opts.Preset)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: unsupported preset %q (want classical, frontier, artdeco, vault, or cyberpunk)", opts.Preset)
 	}
 
 	if !mbankIsFinite(opts.Width) || opts.Width <= 0 {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: width must be finite and > 0, got %v", opts.Width)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mbankIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: depth must be finite and > 0, got %v", opts.Depth)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mbankIsFinite(opts.Height) || opts.Height <= 0 {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: height must be finite and > 0, got %v", opts.Height)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Columns < mbankMinColumns || opts.Columns > mbankMaxColumns {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: columns must be in [%d, %d], got %d", mbankMinColumns, mbankMaxColumns, opts.Columns)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: columns must be in [%d, %d], got %d", mbankMinColumns, mbankMaxColumns, opts.Columns)
 	}
 	if opts.Steps < mbankMinSteps || opts.Steps > mbankMaxSteps {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: steps must be in [%d, %d], got %d", mbankMinSteps, mbankMaxSteps, opts.Steps)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: steps must be in [%d, %d], got %d", mbankMinSteps, mbankMaxSteps, opts.Steps)
 	}
 	if !mbankIsFinite(opts.VaultOpen) || opts.VaultOpen < 0 || opts.VaultOpen > 1 {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: vault-open must be in [0, 1], got %v", opts.VaultOpen)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: vault-open must be in [0, 1], got %v", opts.VaultOpen)
 	}
 	if opts.Segments < mbankMinSegments || opts.Segments > mbankMaxSegments {
-		return mbankNormalizedOpts{}, fmt.Errorf("meshbank: segments must be in [%d, %d], got %d", mbankMinSegments, mbankMaxSegments, opts.Segments)
+		return mbankNormalizedOpts{}, fmt.Errorf("gen mesh bank: segments must be in [%d, %d], got %d", mbankMinSegments, mbankMaxSegments, opts.Segments)
 	}
 
 	pal := mbankPresetPalette(preset)
@@ -211,7 +211,7 @@ func mbankNormalizeOptions(opts MeshBankOptions) (mbankNormalizedOpts, error) {
 		}
 		c, err := mbankParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshbank: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh bank: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -336,14 +336,14 @@ func BuildMeshBank(opts MeshBankOptions) (*scenemodel.Built, MeshBankReport, err
 	}
 
 	if len(parts) == 0 {
-		return nil, MeshBankReport{}, fmt.Errorf("meshbank: preset %q produced no geometry", cfg.preset)
+		return nil, MeshBankReport{}, fmt.Errorf("gen mesh bank: preset %q produced no geometry", cfg.preset)
 	}
 
 	nodeName := "bank_" + cfg.preset
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshBankReport{}, fmt.Errorf("meshbank: build scene graph: %w", err)
+		return nil, MeshBankReport{}, fmt.Errorf("gen mesh bank: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -381,7 +381,7 @@ func BuildMeshBank(opts MeshBankOptions) (*scenemodel.Built, MeshBankReport, err
 // WriteMeshBankGLB generates a procedural bank building or vault model and writes it atomically to outPath.
 func WriteMeshBankGLB(outPath string, opts MeshBankOptions) (MeshBankReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshBankReport{}, errors.New("meshbank: output path is required")
+		return MeshBankReport{}, errors.New("gen mesh bank: output path is required")
 	}
 
 	built, rep, err := BuildMeshBank(opts)
@@ -391,14 +391,14 @@ func WriteMeshBankGLB(outPath string, opts MeshBankOptions) (MeshBankReport, err
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshBankReport{}, fmt.Errorf("meshbank: export glb: %w", err)
+		return MeshBankReport{}, fmt.Errorf("gen mesh bank: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshBankReport{}, fmt.Errorf("meshbank: mkdir: %w", err)
+		return MeshBankReport{}, fmt.Errorf("gen mesh bank: mkdir: %w", err)
 	}
 	if err := mbankWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshBankReport{}, fmt.Errorf("meshbank: write %s: %w", outPath, err)
+		return MeshBankReport{}, fmt.Errorf("gen mesh bank: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

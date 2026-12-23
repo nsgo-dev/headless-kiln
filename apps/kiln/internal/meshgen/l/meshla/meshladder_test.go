@@ -29,7 +29,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCaged,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ladder exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mldrResult
@@ -66,7 +66,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 		"-seed", "7",
 		"-o", outWood,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshladder wood exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ladder wood exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWood) || !strings.Contains(stdout.String(), "style=wood") || !strings.Contains(stdout.String(), "rungs=10") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -83,7 +83,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 		"-width", "0.52",
 		"-o", outStep,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshladder step exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ladder step exit %d, stderr=%s", code, stderr.String())
 	}
 	if _, err := os.Stat(outStep); err != nil {
 		t.Fatalf("expected step ladder glb: %v", err)

@@ -38,7 +38,7 @@ func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshgliderplane %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh gliderplane %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgldpResult
@@ -178,7 +178,7 @@ func TestMeshGliderPlaneBankDimsAndDeterminism(t *testing.T) {
 		t.Fatalf("read det2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("meshgliderplane output not byte-for-byte deterministic")
+		t.Fatalf("gen mesh gliderplane output not byte-for-byte deterministic")
 	}
 
 	// Verify plain text CLI output.

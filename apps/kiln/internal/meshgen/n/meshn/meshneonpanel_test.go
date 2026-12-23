@@ -163,7 +163,7 @@ func TestMeshNeonPanelCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMarquee,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshneonpanel marquee exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh neonpanel marquee exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mnnpResult
@@ -196,7 +196,7 @@ func TestMeshNeonPanelCLIOperations(t *testing.T) {
 		"gen", "mesh", "neonpanel",
 		"-o", outVert,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshneonpanel vertical exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh neonpanel vertical exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVert) || !strings.Contains(stdout.String(), "style=vertical") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

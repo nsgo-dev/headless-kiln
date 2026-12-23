@@ -86,11 +86,11 @@ func msnbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsunbed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sunbed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsunbed needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sunbed needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -1083,7 +1083,7 @@ func msnbtBuildScene(opts msnbtOptions) (*scenemodel.Built, msnbtResult, error) 
 	case "cabana":
 		msnbtBuildCabana(mp, opts, rng)
 	default:
-		return nil, msnbtResult{}, fmt.Errorf("meshsunbed: unsupported style %q", opts.Style)
+		return nil, msnbtResult{}, fmt.Errorf("gen mesh sunbed: unsupported style %q", opts.Style)
 	}
 
 	// Ground all geometry exactly to y = 0.
@@ -1209,7 +1209,7 @@ func msnbtBuildScene(opts msnbtOptions) (*scenemodel.Built, msnbtResult, error) 
 	objName := "sunbed_" + opts.Style
 	node := scene3d.NewNode(objName)
 	if err := root.AddChild(node); err != nil {
-		return nil, msnbtResult{}, fmt.Errorf("meshsunbed: build scene graph: %w", err)
+		return nil, msnbtResult{}, fmt.Errorf("gen mesh sunbed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1301,7 +1301,7 @@ func msnbtWriteFileAtomic(path string, data []byte) error {
 
 func msnbtWriteGLB(outPath string, opts msnbtOptions) (msnbtResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msnbtResult{}, errors.New("meshsunbed: output path is required")
+		return msnbtResult{}, errors.New("gen mesh sunbed: output path is required")
 	}
 	built, rep, err := msnbtBuildScene(opts)
 	if err != nil {
@@ -1309,13 +1309,13 @@ func msnbtWriteGLB(outPath string, opts msnbtOptions) (msnbtResult, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msnbtResult{}, fmt.Errorf("meshsunbed: export glb: %w", err)
+		return msnbtResult{}, fmt.Errorf("gen mesh sunbed: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msnbtResult{}, fmt.Errorf("meshsunbed: mkdir: %w", err)
+		return msnbtResult{}, fmt.Errorf("gen mesh sunbed: mkdir: %w", err)
 	}
 	if err := msnbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msnbtResult{}, fmt.Errorf("meshsunbed: write %s: %w", outPath, err)
+		return msnbtResult{}, fmt.Errorf("gen mesh sunbed: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

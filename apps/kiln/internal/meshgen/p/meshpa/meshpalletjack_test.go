@@ -31,7 +31,7 @@ func TestMeshPalletJackAllStylesJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "palletjack",
-				"-out", outPath,
+				"-o", outPath,
 				"-style", tc.style,
 				"-length", "1.75",
 				"-width", "0.72",
@@ -42,7 +42,7 @@ func TestMeshPalletJackAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshpalletjack %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh palletjack %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mpljkResult
@@ -94,7 +94,7 @@ func TestMeshPalletJackLiftLitAndMaterialVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "palletjack",
-		"-out", outLow,
+		"-o", outLow,
 		"-style", "scissor",
 		"-material", "galvanized",
 		"-lift", "0.0",
@@ -112,7 +112,7 @@ func TestMeshPalletJackLiftLitAndMaterialVariations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "palletjack",
-		"-out", outHigh,
+		"-o", outHigh,
 		"-style", "scissor",
 		"-material", "galvanized",
 		"-lift", "1.0",
@@ -172,9 +172,9 @@ func TestMeshPalletJackDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"gen", "mesh", "palletjack", "-out", outA, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
-	argsB := []string{"gen", "mesh", "palletjack", "-out", outB, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
-	argsC := []string{"gen", "mesh", "palletjack", "-out", outC, "-style", "manual", "-lift", "0.5", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "palletjack", "-o", outA, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "palletjack", "-o", outB, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "palletjack", "-o", outC, "-style", "manual", "-lift", "0.5", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -260,15 +260,15 @@ func TestMeshPalletJackValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing_out", []string{"gen", "mesh", "palletjack"}},
-		{"bad_ext", []string{"gen", "mesh", "palletjack", "-out", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"gen", "mesh", "palletjack", "-out", validOut, "-style", "forklift"}},
-		{"bad_material", []string{"gen", "mesh", "palletjack", "-out", validOut, "-material", "neon"}},
-		{"bad_length", []string{"gen", "mesh", "palletjack", "-out", validOut, "-length", "-1"}},
-		{"bad_width", []string{"gen", "mesh", "palletjack", "-out", validOut, "-width", "-0.5"}},
-		{"bad_height", []string{"gen", "mesh", "palletjack", "-out", validOut, "-height", "-0.2"}},
-		{"bad_lift_low", []string{"gen", "mesh", "palletjack", "-out", validOut, "-lift", "-0.1"}},
-		{"bad_lift_high", []string{"gen", "mesh", "palletjack", "-out", validOut, "-lift", "1.2"}},
-		{"extra_arg", []string{"gen", "mesh", "palletjack", "-out", validOut, "extra"}},
+		{"bad_ext", []string{"gen", "mesh", "palletjack", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "palletjack", "-o", validOut, "-style", "forklift"}},
+		{"bad_material", []string{"gen", "mesh", "palletjack", "-o", validOut, "-material", "neon"}},
+		{"bad_length", []string{"gen", "mesh", "palletjack", "-o", validOut, "-length", "-1"}},
+		{"bad_width", []string{"gen", "mesh", "palletjack", "-o", validOut, "-width", "-0.5"}},
+		{"bad_height", []string{"gen", "mesh", "palletjack", "-o", validOut, "-height", "-0.2"}},
+		{"bad_lift_low", []string{"gen", "mesh", "palletjack", "-o", validOut, "-lift", "-0.1"}},
+		{"bad_lift_high", []string{"gen", "mesh", "palletjack", "-o", validOut, "-lift", "1.2"}},
+		{"extra_arg", []string{"gen", "mesh", "palletjack", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

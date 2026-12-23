@@ -35,7 +35,7 @@ func TestMeshSignalsBoxStylesAndValidity(t *testing.T) {
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("meshsignalsbox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh signalsbox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msgbResult
@@ -186,7 +186,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 			"-seed", "99",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshsignalsbox run failed: code=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh signalsbox run failed: code=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=victorian") || !strings.Contains(stdout.String(), "lit=true") {
 			t.Fatalf("unexpected text output: %s", stdout.String())
@@ -217,7 +217,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 		"-seed", "100",
 		"-o", outSeed2,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsignalsbox seed 100 failed: code=%d stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh signalsbox seed 100 failed: code=%d stderr=%s", code, stderr.String())
 	}
 	bytesSeed2, err := os.ReadFile(outSeed2)
 	if err != nil {

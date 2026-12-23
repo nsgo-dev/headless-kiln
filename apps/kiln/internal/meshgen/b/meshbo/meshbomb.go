@@ -80,7 +80,7 @@ func mbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mbmbDefaultPreset, "bomb `preset`: cartoon, aerial, c4, dynamite, depthcharge, or scifi")
 	fs.Float64Var(&scale, "scale", mbmbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&spark, "spark", mbmbDefaultSpark, "include lit spark or emissive armed LED/countdown readout")
@@ -92,11 +92,11 @@ func mbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshbomb takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bomb takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshbomb needs -out <output.glb>")
+			return clikit.Usagef("gen mesh bomb needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -319,7 +319,7 @@ func mbmbBuild(opts mbmbOptions) (*scenemodel.Built, mbmbReport, error) {
 	case "scifi":
 		mbmbBuildSciFi(opts, rng, b)
 	default:
-		return nil, mbmbReport{}, fmt.Errorf("meshbomb: unsupported preset %q", opts.Preset)
+		return nil, mbmbReport{}, fmt.Errorf("gen mesh bomb: unsupported preset %q", opts.Preset)
 	}
 
 	allBuckets := []*mbmbSubmesh{b.casing, b.hazard, b.accent, b.tactical, b.emissive, b.stand}
@@ -399,7 +399,7 @@ func mbmbBuild(opts mbmbOptions) (*scenemodel.Built, mbmbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bomb")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbmbReport{}, fmt.Errorf("meshbomb: build scene graph: %w", err)
+		return nil, mbmbReport{}, fmt.Errorf("gen mesh bomb: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -473,10 +473,10 @@ func mbmbWriteGLB(outPath string, opts mbmbOptions) (mbmbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbmbReport{}, fmt.Errorf("meshbomb: export glb: %w", err)
+		return mbmbReport{}, fmt.Errorf("gen mesh bomb: export glb: %w", err)
 	}
 	if err := mbmbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbmbReport{}, fmt.Errorf("meshbomb: write %s: %w", outPath, err)
+		return mbmbReport{}, fmt.Errorf("gen mesh bomb: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

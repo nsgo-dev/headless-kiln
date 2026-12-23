@@ -102,11 +102,11 @@ func mimdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshironmaiden takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh ironmaiden takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshironmaiden needs -o <output.glb>")
+			return clikit.Usagef("gen mesh ironmaiden needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1332,7 +1332,7 @@ func mimdSampleRing(rings []mimdProfileRing, y float64) mimdProfileRing {
 
 func mimdBuild(opts mimdOptions) (*scenemodel.Built, mimdReport, error) {
 	if !mimdValidStyle(opts.Style) {
-		return nil, mimdReport{}, fmt.Errorf("meshironmaiden: invalid style %q", opts.Style)
+		return nil, mimdReport{}, fmt.Errorf("gen mesh ironmaiden: invalid style %q", opts.Style)
 	}
 
 	b := mimdNewBuilder()
@@ -1410,7 +1410,7 @@ func mimdBuild(opts mimdOptions) (*scenemodel.Built, mimdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("iron_maiden")
 	if err := root.AddChild(node); err != nil {
-		return nil, mimdReport{}, fmt.Errorf("meshironmaiden: build scene graph: %w", err)
+		return nil, mimdReport{}, fmt.Errorf("gen mesh ironmaiden: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1491,7 +1491,7 @@ func mimdCleanVec3(v [3]float64) [3]float64 {
 
 func mimdWriteGLB(outPath string, opts mimdOptions) (mimdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mimdReport{}, errors.New("meshironmaiden: output path is required")
+		return mimdReport{}, errors.New("gen mesh ironmaiden: output path is required")
 	}
 
 	built, rep, err := mimdBuild(opts)
@@ -1501,14 +1501,14 @@ func mimdWriteGLB(outPath string, opts mimdOptions) (mimdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mimdReport{}, fmt.Errorf("meshironmaiden: export glb: %w", err)
+		return mimdReport{}, fmt.Errorf("gen mesh ironmaiden: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mimdReport{}, fmt.Errorf("meshironmaiden: mkdir: %w", err)
+		return mimdReport{}, fmt.Errorf("gen mesh ironmaiden: mkdir: %w", err)
 	}
 	if err := mimdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mimdReport{}, fmt.Errorf("meshironmaiden: write %s: %w", outPath, err)
+		return mimdReport{}, fmt.Errorf("gen mesh ironmaiden: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

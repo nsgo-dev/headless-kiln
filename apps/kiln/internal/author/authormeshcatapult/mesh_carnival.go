@@ -126,29 +126,29 @@ func mcrvNormalizeOptions(opts MeshCarnivalOptions) (mcrvNormalizedOpts, error) 
 	switch preset {
 	case "booth", "ticket", "striker", "funhouse", "midway":
 	default:
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: unsupported preset %q (want booth, ticket, striker, funhouse, or midway)", opts.Preset)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: unsupported preset %q (want booth, ticket, striker, funhouse, or midway)", opts.Preset)
 	}
 
 	if !mcrvIsFinite(opts.Width) || opts.Width <= 0 {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: width must be finite and > 0, got %v", opts.Width)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mcrvIsFinite(opts.Depth) || opts.Depth <= 0 {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: depth must be finite and > 0, got %v", opts.Depth)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if !mcrvIsFinite(opts.Height) || opts.Height <= 0 {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: height must be finite and > 0, got %v", opts.Height)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: height must be finite and > 0, got %v", opts.Height)
 	}
 	if opts.Bulbs < mcrvMinBulbs || opts.Bulbs > mcrvMaxBulbs {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: bulbs must be in [%d, %d], got %d", mcrvMinBulbs, mcrvMaxBulbs, opts.Bulbs)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: bulbs must be in [%d, %d], got %d", mcrvMinBulbs, mcrvMaxBulbs, opts.Bulbs)
 	}
 	if opts.Stripes < mcrvMinStripes || opts.Stripes > mcrvMaxStripes {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: stripes must be in [%d, %d], got %d", mcrvMinStripes, mcrvMaxStripes, opts.Stripes)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: stripes must be in [%d, %d], got %d", mcrvMinStripes, mcrvMaxStripes, opts.Stripes)
 	}
 	if opts.Bays < mcrvMinBays || opts.Bays > mcrvMaxBays {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: bays must be in [%d, %d], got %d", mcrvMinBays, mcrvMaxBays, opts.Bays)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: bays must be in [%d, %d], got %d", mcrvMinBays, mcrvMaxBays, opts.Bays)
 	}
 	if opts.Segments < mcrvMinSegments || opts.Segments > mcrvMaxSegments {
-		return mcrvNormalizedOpts{}, fmt.Errorf("meshcarnival: segments must be in [%d, %d], got %d", mcrvMinSegments, mcrvMaxSegments, opts.Segments)
+		return mcrvNormalizedOpts{}, fmt.Errorf("gen mesh carnival: segments must be in [%d, %d], got %d", mcrvMinSegments, mcrvMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(field, raw, fallback string) ([3]float64, error) {
@@ -158,7 +158,7 @@ func mcrvNormalizeOptions(opts MeshCarnivalOptions) (mcrvNormalizedOpts, error) 
 		}
 		c, err := mcrvParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshcarnival: %s: %w", field, err)
+			return [3]float64{}, fmt.Errorf("gen mesh carnival: %s: %w", field, err)
 		}
 		return c, nil
 	}
@@ -356,7 +356,7 @@ func BuildMeshCarnival(opts MeshCarnivalOptions) (*scenemodel.Built, MeshCarniva
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("carnival")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshCarnivalReport{}, fmt.Errorf("meshcarnival: build scene graph: %w", err)
+		return nil, MeshCarnivalReport{}, fmt.Errorf("gen mesh carnival: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -428,7 +428,7 @@ func BuildMeshCarnival(opts MeshCarnivalOptions) (*scenemodel.Built, MeshCarniva
 // WriteMeshCarnivalGLB generates a procedural carnival prop and writes it atomically to outPath.
 func WriteMeshCarnivalGLB(outPath string, opts MeshCarnivalOptions) (MeshCarnivalReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshCarnivalReport{}, errors.New("meshcarnival: output path is required")
+		return MeshCarnivalReport{}, errors.New("gen mesh carnival: output path is required")
 	}
 
 	built, rep, err := BuildMeshCarnival(opts)
@@ -438,14 +438,14 @@ func WriteMeshCarnivalGLB(outPath string, opts MeshCarnivalOptions) (MeshCarniva
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshCarnivalReport{}, fmt.Errorf("meshcarnival: export glb: %w", err)
+		return MeshCarnivalReport{}, fmt.Errorf("gen mesh carnival: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshCarnivalReport{}, fmt.Errorf("meshcarnival: mkdir: %w", err)
+		return MeshCarnivalReport{}, fmt.Errorf("gen mesh carnival: mkdir: %w", err)
 	}
 	if err := mcrvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshCarnivalReport{}, fmt.Errorf("meshcarnival: write %s: %w", outPath, err)
+		return MeshCarnivalReport{}, fmt.Errorf("gen mesh carnival: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

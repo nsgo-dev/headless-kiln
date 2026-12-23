@@ -158,7 +158,7 @@ func ttrztDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", ttrztDefaultStyle, "terrazzo material `style` (venetian, modern, basalt)")
 	fs.IntVar(&size, "size", ttrztDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", ttrztMinSize, ttrztMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrztDefaultRepeat, fmt.Sprintf("tile bay `repeat` count per axis (%d..%d)", ttrztMinRepeat, ttrztMaxRepeat))
@@ -169,11 +169,11 @@ func ttrztDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("texterrazzotile takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex terrazzotile takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clicore.Usagef("texterrazzotile requires -out <directory>")
+			return clicore.Usagef("gen tex terrazzotile requires -o <directory>")
 		}
 
 		style, err := ttrztParseStyle(styleStr)

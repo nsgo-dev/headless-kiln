@@ -141,7 +141,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txswDefaultPreset, "stone wall material `preset` ("+strings.Join(txswValidPresets, ", ")+")")
 	fs.IntVar(&size, "size", txswDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txswMinSize, txswMaxSize))
 	fs.IntVar(&rows, "rows", txswDefaultRows, fmt.Sprintf("masonry `courses` per tile (%d..%d)", txswMinRows, txswMaxRows))
@@ -153,11 +153,11 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texstonewall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex stonewall takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texstonewall requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex stonewall requires -o <dir-or-file.png>")
 		}
 
 		spec, err := txswResolvePreset(presetStr)

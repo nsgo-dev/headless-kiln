@@ -37,7 +37,7 @@ func TestMeshGraveCLIAllStylesAndJSON(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshgrave %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh grave %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgrvResult
@@ -72,7 +72,7 @@ func TestMeshGraveCLITextOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "headstone.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"gen", "mesh", "grave", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgrave exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh grave exit %d: stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=headstone") || !strings.Contains(stdout.String(), "1 submeshes") {
 		t.Fatalf("unexpected text output: %q", stdout.String())

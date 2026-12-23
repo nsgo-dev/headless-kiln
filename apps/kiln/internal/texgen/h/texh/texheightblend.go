@@ -41,7 +41,7 @@ func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&heightAPath, "height-a", "", "optional heightmap image `file` for material A (defaults to material A luminance)")
 	fs.StringVar(&heightBPath, "height-b", "", "optional heightmap image `file` for material B (defaults to material B luminance)")
 	fs.StringVar(&maskPath, "mask", "", "optional grayscale spatial blend mask `file` modulated by -factor")
-	fs.StringVar(&outPath, "out", "", "output blended 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output blended 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&maskOutPath, "mask-out", "", "optional output PNG `file` for the computed grayscale height-blend mask")
 	fs.Float64Var(&factor, "factor", 0.5, "material B blend `factor` in [0, 1]")
 	fs.Float64Var(&contrast, "contrast", 0.2, "height transition `contrast` width in [0.001, 1.0] (smaller is sharper)")
@@ -51,7 +51,7 @@ func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texheightblend takes no positional arguments (use -a, -b, -out), got %d", len(args))
+			return clikit.Usagef("texheightblend takes no positional arguments (use -a, -b, -o), got %d", len(args))
 		}
 		if strings.TrimSpace(aPath) == "" {
 			return clikit.Usagef("texheightblend needs -a <material-a.png>")
@@ -60,7 +60,7 @@ func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texheightblend needs -b <material-b.png>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texheightblend needs -out <output.png>")
+			return clikit.Usagef("texheightblend needs -o <output.png>")
 		}
 		if err := thblCheckRange("factor", factor, 0.0, 1.0); err != nil {
 			return err

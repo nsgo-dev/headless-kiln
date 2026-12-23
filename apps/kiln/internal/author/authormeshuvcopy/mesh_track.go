@@ -148,7 +148,7 @@ func mtrkNormalizeOptions(opts MeshTrackOptions) (mtrkNormalizedOpts, error) {
 	switch style {
 	case "railroad", "minecart", "tram", "bumper", "monorail":
 	default:
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: unsupported style %q (want railroad, minecart, tram, bumper, or monorail)", opts.Style)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: unsupported style %q (want railroad, minecart, tram, bumper, or monorail)", opts.Style)
 	}
 
 	length := opts.Length
@@ -156,7 +156,7 @@ func mtrkNormalizeOptions(opts MeshTrackOptions) (mtrkNormalizedOpts, error) {
 		length = mtrkDefaultLength
 	}
 	if !mtrkIsFinite(length) || length < mtrkMinLength || length > mtrkMaxLength {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: length must be finite and in [%v, %v], got %v", mtrkMinLength, mtrkMaxLength, opts.Length)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: length must be finite and in [%v, %v], got %v", mtrkMinLength, mtrkMaxLength, opts.Length)
 	}
 
 	gauge := opts.Gauge
@@ -164,11 +164,11 @@ func mtrkNormalizeOptions(opts MeshTrackOptions) (mtrkNormalizedOpts, error) {
 		gauge = MeshTrackStyleDefaultGauge(style)
 	}
 	if !mtrkIsFinite(gauge) || gauge < mtrkMinGauge || gauge > mtrkMaxGauge {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: gauge must be 0 (style default) or finite in [%v, %v], got %v", mtrkMinGauge, mtrkMaxGauge, opts.Gauge)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: gauge must be 0 (style default) or finite in [%v, %v], got %v", mtrkMinGauge, mtrkMaxGauge, opts.Gauge)
 	}
 
 	if !mtrkIsFinite(opts.Curve) || opts.Curve < mtrkMinCurve || opts.Curve > mtrkMaxCurve {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: curve must be finite and in [%v, %v], got %v", mtrkMinCurve, mtrkMaxCurve, opts.Curve)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: curve must be finite and in [%v, %v], got %v", mtrkMinCurve, mtrkMaxCurve, opts.Curve)
 	}
 
 	ballast := MeshTrackStyleDefaultBallast(style)
@@ -197,15 +197,15 @@ func mtrkNormalizeOptions(opts MeshTrackOptions) (mtrkNormalizedOpts, error) {
 
 	railCol, err := mtrkParseHexRGBLinear(railHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: rail-color: %w", err)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: rail-color: %w", err)
 	}
 	tieCol, err := mtrkParseHexRGBLinear(tieHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: tie-color: %w", err)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: tie-color: %w", err)
 	}
 	ballastCol, err := mtrkParseHexRGBLinear(ballastHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("meshtrack: ballast-color: %w", err)
+		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: ballast-color: %w", err)
 	}
 
 	return mtrkNormalizedOpts{
@@ -248,7 +248,7 @@ func BuildMeshTrack(opts MeshTrackOptions) (*scenemodel.Built, MeshTrackReport, 
 // WriteMeshTrackGLB generates a procedural track segment and writes it atomically to outPath.
 func WriteMeshTrackGLB(outPath string, opts MeshTrackOptions) (MeshTrackReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshTrackReport{}, errors.New("meshtrack: output path is required")
+		return MeshTrackReport{}, errors.New("gen mesh track: output path is required")
 	}
 
 	built, rep, err := BuildMeshTrack(opts)
@@ -258,14 +258,14 @@ func WriteMeshTrackGLB(outPath string, opts MeshTrackOptions) (MeshTrackReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshTrackReport{}, fmt.Errorf("meshtrack: export glb: %w", err)
+		return MeshTrackReport{}, fmt.Errorf("gen mesh track: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTrackReport{}, fmt.Errorf("meshtrack: mkdir: %w", err)
+		return MeshTrackReport{}, fmt.Errorf("gen mesh track: mkdir: %w", err)
 	}
 	if err := mtrkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTrackReport{}, fmt.Errorf("meshtrack: write %s: %w", outPath, err)
+		return MeshTrackReport{}, fmt.Errorf("gen mesh track: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -391,7 +391,7 @@ func (b *mtrkBuilder) Finalize(cfg mtrkNormalizedOpts) (*scenemodel.Built, MeshT
 		}
 	}
 	if !hasVerts {
-		return nil, MeshTrackReport{}, errors.New("meshtrack: generated empty geometry")
+		return nil, MeshTrackReport{}, errors.New("gen mesh track: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -459,7 +459,7 @@ func (b *mtrkBuilder) Finalize(cfg mtrkNormalizedOpts) (*scenemodel.Built, MeshT
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("track")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshTrackReport{}, fmt.Errorf("meshtrack: build scene graph: %w", err)
+		return nil, MeshTrackReport{}, fmt.Errorf("gen mesh track: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

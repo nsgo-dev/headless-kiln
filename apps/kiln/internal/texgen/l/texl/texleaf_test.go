@@ -22,7 +22,7 @@ func TestTexLeafAllPresetsAndPBRMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "leaf",
-				"-out", outPrefix,
+				"-o", outPrefix,
 				"-preset", preset,
 				"-size", "64",
 				"-density", "80",
@@ -103,7 +103,7 @@ func TestTexLeafDeterminismAndSeedVariation(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "leaf",
-			"-out", out,
+			"-o", out,
 			"-preset", "autumn",
 			"-size", "64",
 			"-density", "90",
@@ -266,11 +266,11 @@ func TestTexLeafWetAndVeinsParameters(t *testing.T) {
 func TestTexLeafOutputPathModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
-	// Directory mode: -out <existing-dir>
+	// Directory mode: -o <existing-dir>
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "leaf",
-		"-out", dir,
+		"-o", dir,
 		"-preset", "tropical",
 		"-size", "32",
 		"-density", "40",
@@ -298,16 +298,16 @@ func TestTexLeafCLIValidationErrors(t *testing.T) {
 		wantCode int
 	}{
 		{"missing-out", []string{"gen", "tex", "leaf", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "leaf", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "leaf", "-out", out, "-preset", "cactus", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "leaf", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "leaf", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"density-too-small", []string{"gen", "tex", "leaf", "-out", out, "-density", "2", "-json"}, ExitUsage},
-		{"density-too-large", []string{"gen", "tex", "leaf", "-out", out, "-density", "5000", "-json"}, ExitUsage},
-		{"wet-negative", []string{"gen", "tex", "leaf", "-out", out, "-wet", "-0.1", "-json"}, ExitUsage},
-		{"wet-over-one", []string{"gen", "tex", "leaf", "-out", out, "-wet", "1.5", "-json"}, ExitUsage},
-		{"veins-negative", []string{"gen", "tex", "leaf", "-out", out, "-veins", "-0.2", "-json"}, ExitUsage},
-		{"veins-over-one", []string{"gen", "tex", "leaf", "-out", out, "-veins", "1.2", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "leaf", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "leaf", "-o", out, "-preset", "cactus", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "leaf", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "leaf", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"density-too-small", []string{"gen", "tex", "leaf", "-o", out, "-density", "2", "-json"}, ExitUsage},
+		{"density-too-large", []string{"gen", "tex", "leaf", "-o", out, "-density", "5000", "-json"}, ExitUsage},
+		{"wet-negative", []string{"gen", "tex", "leaf", "-o", out, "-wet", "-0.1", "-json"}, ExitUsage},
+		{"wet-over-one", []string{"gen", "tex", "leaf", "-o", out, "-wet", "1.5", "-json"}, ExitUsage},
+		{"veins-negative", []string{"gen", "tex", "leaf", "-o", out, "-veins", "-0.2", "-json"}, ExitUsage},
+		{"veins-over-one", []string{"gen", "tex", "leaf", "-o", out, "-veins", "1.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

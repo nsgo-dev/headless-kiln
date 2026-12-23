@@ -63,11 +63,11 @@ func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtractor takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tractor takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtractor needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tractor needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

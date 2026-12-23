@@ -28,7 +28,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texglass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex glass exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tglsResult
@@ -71,7 +71,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 		"-o", nmOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texglass normal-map exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex glass normal-map exit %d, stderr=%s", code, stderr.String())
 	}
 	var nmDoc tglsResult
 	if err := json.Unmarshal(stdout.Bytes(), &nmDoc); err != nil {
@@ -100,7 +100,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texglass text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex glass text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=shattered") || !strings.Contains(stdout.String(), "heightmap=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

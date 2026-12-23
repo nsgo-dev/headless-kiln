@@ -40,7 +40,7 @@ func TestMeshDaisStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshdais %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dais %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdaisResult
@@ -137,7 +137,7 @@ func TestMeshDaisStepsLitAndCustomDimensions(t *testing.T) {
 		"-lit=true",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdais plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dais plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=arcane") || !strings.Contains(stdout.String(), "steps=5") || !strings.Contains(stdout.String(), "lit=true") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -211,7 +211,7 @@ func TestMeshDaisStepsLitAndCustomDimensions(t *testing.T) {
 		"-lit=false",
 		"-o", outDark,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdais dark exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dais dark exit %d, stderr=%s", code, stderr.String())
 	}
 	if _, err := os.Stat(outDark); err != nil {
 		t.Fatalf("expected dark glb: %v", err)

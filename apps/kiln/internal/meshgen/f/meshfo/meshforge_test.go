@@ -28,7 +28,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAlchemy,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforge alchemy exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh forge alchemy exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrgResult
@@ -63,7 +63,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 		"-stocked=false",
 		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshforge weaponrack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh forge weaponrack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRack) ||
 		!strings.Contains(stdout.String(), "style=weaponrack") ||
@@ -82,7 +82,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 			"-json",
 			"-o", outSt,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshforge %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh forge %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mfrgResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {

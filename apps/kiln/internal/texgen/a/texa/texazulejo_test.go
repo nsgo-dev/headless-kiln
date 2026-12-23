@@ -62,7 +62,7 @@ func TestTexAzulejoCLIJSONAndAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "azulejo",
-				"-out", prefix,
+				"-o", prefix,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "2",
@@ -267,7 +267,7 @@ func TestTexAzulejoOutputPathModesAndTextOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "tex", "azulejo",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "moorish",
 		"-size", "32",
 		"-repeat", "2",
@@ -292,7 +292,7 @@ func TestTexAzulejoOutputPathModesAndTextOutput(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "tex", "azulejo",
-		"-out", pngPath,
+		"-o", pngPath,
 		"-style", "talavera",
 		"-size", "32",
 		"-repeat", "1",
@@ -314,16 +314,16 @@ func TestTexAzulejoCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "azulejo"},
-		{"gen", "tex", "azulejo", "extra", "-out", prefix},
-		{"gen", "tex", "azulejo", "-out", prefix, "-style", "unknown"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-size", "8"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-size", "8192"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-repeat", "0"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-repeat", "64"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-wear", "-0.1"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-wear", "1.5"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-tint", "not-a-color"},
-		{"gen", "tex", "azulejo", "-out", prefix, "-tint", "#123"},
+		{"gen", "tex", "azulejo", "extra", "-o", prefix},
+		{"gen", "tex", "azulejo", "-o", prefix, "-style", "unknown"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-size", "8"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-size", "8192"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-repeat", "0"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-repeat", "64"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-wear", "-0.1"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-wear", "1.5"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-tint", "not-a-color"},
+		{"gen", "tex", "azulejo", "-o", prefix, "-tint", "#123"},
 	}
 
 	for _, args := range cases {

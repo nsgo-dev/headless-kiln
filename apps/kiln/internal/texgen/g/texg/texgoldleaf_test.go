@@ -24,7 +24,7 @@ func TestTexGoldLeafCLIAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "goldleaf",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -111,7 +111,7 @@ func TestTexGoldLeafCLIAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "goldleaf",
-		"-out", textOut,
+		"-o", textOut,
 		"-style", "hammered",
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
@@ -248,16 +248,16 @@ func TestTexGoldLeafCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "goldleaf"},
-		{"gen", "tex", "goldleaf", "extra-pos", "-out", outDir},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-style", "rococo"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "goldleaf", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "goldleaf", "extra-pos", "-o", outDir},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-style", "rococo"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "goldleaf", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {
@@ -269,7 +269,7 @@ func TestTexGoldLeafCLIValidation(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "goldleaf", "-style", "invalid", "-out", outDir, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "goldleaf", "-style", "invalid", "-o", outDir, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style: got exit=%d want %d", code, ExitUsage)
 	}
 	var failDoc clikit.Result

@@ -114,7 +114,7 @@ func trstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&out, "o", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&style, "style", trstpDefaultStyle, "corroded steel plate `style` ("+strings.Join(trstpStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", trstpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", trstpMinSize, trstpMaxSize))
 	fs.IntVar(&repeat, "repeat", trstpDefaultRepeat, fmt.Sprintf("plate grid tile `repeat` count across U and V (%d..%d)", trstpMinRepeat, trstpMaxRepeat))
@@ -125,11 +125,11 @@ func trstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texrustplate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rustplate takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texrustplate requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex rustplate requires -o <dir-or-prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

@@ -88,7 +88,7 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mincDefaultPreset, "incubator `preset`: specimen, lab, hatchery, neonatal, farm, or broken")
 	fs.Float64Var(&scale, "scale", mincDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&glow, "glow", mincDefaultGlow, "include emissive nutrient fluid, heat lamp, or LED telemetry readout")
@@ -99,11 +99,11 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshincubator takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh incubator takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshincubator needs -out <output.glb>")
+			return clikit.Usagef("gen mesh incubator needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -1540,7 +1540,7 @@ func mincBuild(opts mincOptions) (*scenemodel.Built, mincReport, error) {
 	case mincPresetBroken:
 		mincBuildBroken(opts, rng, b)
 	default:
-		return nil, mincReport{}, fmt.Errorf("meshincubator: unknown preset %q", opts.preset)
+		return nil, mincReport{}, fmt.Errorf("gen mesh incubator: unknown preset %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y=0.
@@ -1662,7 +1662,7 @@ func mincBuild(opts mincOptions) (*scenemodel.Built, mincReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("incubator")
 	if err := root.AddChild(node); err != nil {
-		return nil, mincReport{}, fmt.Errorf("meshincubator: build scene graph: %w", err)
+		return nil, mincReport{}, fmt.Errorf("gen mesh incubator: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1761,13 +1761,13 @@ func mincWriteGLB(outPath string, opts mincOptions) (mincReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mincReport{}, fmt.Errorf("meshincubator: export glb: %w", err)
+		return mincReport{}, fmt.Errorf("gen mesh incubator: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mincReport{}, fmt.Errorf("meshincubator: mkdir: %w", err)
+		return mincReport{}, fmt.Errorf("gen mesh incubator: mkdir: %w", err)
 	}
 	if err := mincWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mincReport{}, fmt.Errorf("meshincubator: write %s: %w", outPath, err)
+		return mincReport{}, fmt.Errorf("gen mesh incubator: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

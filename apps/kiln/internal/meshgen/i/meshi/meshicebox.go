@@ -90,11 +90,11 @@ func mibxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshicebox takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh icebox takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshicebox needs -o <output.glb>")
+			return clikit.Usagef("gen mesh icebox needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1359,7 +1359,7 @@ func mibxBuild(opts mibxOptions) (*scenemodel.Built, mibxReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("icebox")
 	if err := root.AddChild(node); err != nil {
-		return nil, mibxReport{}, fmt.Errorf("meshicebox: build scene graph: %w", err)
+		return nil, mibxReport{}, fmt.Errorf("gen mesh icebox: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1438,7 +1438,7 @@ func mibxCleanVec3(v [3]float64) [3]float64 {
 
 func mibxWriteGLB(outPath string, opts mibxOptions) (mibxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mibxReport{}, errors.New("meshicebox: output path is required")
+		return mibxReport{}, errors.New("gen mesh icebox: output path is required")
 	}
 
 	built, rep, err := mibxBuild(opts)
@@ -1448,14 +1448,14 @@ func mibxWriteGLB(outPath string, opts mibxOptions) (mibxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mibxReport{}, fmt.Errorf("meshicebox: export glb: %w", err)
+		return mibxReport{}, fmt.Errorf("gen mesh icebox: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mibxReport{}, fmt.Errorf("meshicebox: mkdir: %w", err)
+		return mibxReport{}, fmt.Errorf("gen mesh icebox: mkdir: %w", err)
 	}
 	if err := mibxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mibxReport{}, fmt.Errorf("meshicebox: write %s: %w", outPath, err)
+		return mibxReport{}, fmt.Errorf("gen mesh icebox: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

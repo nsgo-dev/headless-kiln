@@ -90,7 +90,7 @@ func TestMeshPowerlineAllPresetsAndMeshValidity(t *testing.T) {
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("CLI %s exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
@@ -136,7 +136,7 @@ func TestMeshPowerlineFlagsAndDeterminism(t *testing.T) {
 	}
 
 	var stdoutA, stderrA bytes.Buffer
-	if code := Run(append(append([]string(nil), args...), "-out", outA), nil, &stdoutA, &stderrA); code != ExitOK {
+	if code := Run(append(append([]string(nil), args...), "-o", outA), nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed: %d stderr=%s", code, stderrA.String())
 	}
 	if !strings.Contains(stdoutA.String(), outA) || !strings.Contains(stdoutA.String(), "preset=woodpole") || !strings.Contains(stdoutA.String(), "finish=rusted") {
@@ -144,7 +144,7 @@ func TestMeshPowerlineFlagsAndDeterminism(t *testing.T) {
 	}
 
 	var stdoutB, stderrB bytes.Buffer
-	if code := Run(append(append([]string(nil), args...), "-out", outB), nil, &stdoutB, &stderrB); code != ExitOK {
+	if code := Run(append(append([]string(nil), args...), "-o", outB), nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed: %d stderr=%s", code, stderrB.String())
 	}
 
@@ -216,13 +216,13 @@ func TestMeshPowerlineCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "powerline"},
-		{"gen", "mesh", "powerline", "extra.glb", "-out", outPath},
-		{"gen", "mesh", "powerline", "-out", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "powerline", "-preset", "nuclear", "-out", outPath},
-		{"gen", "mesh", "powerline", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "powerline", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "powerline", "-tower-height", "-5", "-out", outPath},
-		{"gen", "mesh", "powerline", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "powerline", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "powerline", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "powerline", "-preset", "nuclear", "-o", outPath},
+		{"gen", "mesh", "powerline", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "powerline", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "powerline", "-tower-height", "-5", "-o", outPath},
+		{"gen", "mesh", "powerline", "-finish", "plastic", "-o", outPath},
 	}
 
 	for _, args := range cases {

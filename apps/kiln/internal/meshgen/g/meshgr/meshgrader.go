@@ -94,11 +94,11 @@ func mgrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshgrader takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh grader takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshgrader needs -o <output.glb>")
+			return clikit.Usagef("gen mesh grader needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1385,7 +1385,7 @@ func mgrdrBuildScene(opts mgrdrOptions) (*scenemodel.Built, mgrdrReport, error) 
 	switch opts.Style {
 	case "road", "mining", "snow":
 	default:
-		return nil, mgrdrReport{}, fmt.Errorf("meshgrader: unsupported style %q", opts.Style)
+		return nil, mgrdrReport{}, fmt.Errorf("gen mesh grader: unsupported style %q", opts.Style)
 	}
 
 	mats := mgrdrNewMats()
@@ -1564,7 +1564,7 @@ func mgrdrBuildScene(opts mgrdrOptions) (*scenemodel.Built, mgrdrReport, error) 
 	nodeName := "grader_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mgrdrReport{}, fmt.Errorf("meshgrader: build scene graph: %w", err)
+		return nil, mgrdrReport{}, fmt.Errorf("gen mesh grader: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1638,13 +1638,13 @@ func mgrdrWriteGLB(outPath string, opts mgrdrOptions) (mgrdrReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgrdrReport{}, fmt.Errorf("meshgrader: export glb: %w", err)
+		return mgrdrReport{}, fmt.Errorf("gen mesh grader: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgrdrReport{}, fmt.Errorf("meshgrader: mkdir: %w", err)
+		return mgrdrReport{}, fmt.Errorf("gen mesh grader: mkdir: %w", err)
 	}
 	if err := mgrdrWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgrdrReport{}, fmt.Errorf("meshgrader: write %s: %w", outPath, err)
+		return mgrdrReport{}, fmt.Errorf("gen mesh grader: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

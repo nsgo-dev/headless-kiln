@@ -71,7 +71,7 @@ func ParseTexSandMode(raw string) (TexSandMode, error) {
 	case TexSandRipples, TexSandBeach, TexSandCrackedMud, TexSandGravel:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texsand mode %q (want %s)", raw, strings.Join(ListTexSandModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex sand mode %q (want %s)", raw, strings.Join(ListTexSandModes(), ", "))
 	}
 }
 
@@ -99,7 +99,7 @@ func ParseTexSandPreset(raw string) (TexSandPreset, error) {
 		TexSandPresetRiverPebble:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texsand preset %q (want %s)", raw, strings.Join(ListTexSandPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex sand preset %q (want %s)", raw, strings.Join(ListTexSandPresets(), ", "))
 	}
 }
 

@@ -34,7 +34,7 @@ func TestMeshSnowmobileCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSport,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsnowmobile sport exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh snowmobile sport exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msnmResult
@@ -71,7 +71,7 @@ func TestMeshSnowmobileCLIOperations(t *testing.T) {
 		"-preset", "rescue",
 		"-o", outRescue,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsnowmobile rescue exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh snowmobile rescue exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRescue) || !strings.Contains(stdout.String(), "preset=rescue") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

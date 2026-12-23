@@ -18,7 +18,7 @@ func TestTexBakeCLIList(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "tex", "bake", "-list", "-json"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texbake -list -json exit %d; stderr:\n%s", code, stderr.String())
+		t.Fatalf("gen tex bake -list -json exit %d; stderr:\n%s", code, stderr.String())
 	}
 	var doc texbakeListResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -32,7 +32,7 @@ func TestTexBakeCLIList(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{"gen", "tex", "bake", "-list"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texbake -list exit %d; stderr:\n%s", code, stderr.String())
+		t.Fatalf("gen tex bake -list exit %d; stderr:\n%s", code, stderr.String())
 	}
 	for _, name := range mediasprite.PBRMaterials() {
 		if !strings.Contains(stdout.String(), name) {
@@ -58,7 +58,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 				"-json",
 			}, bytes.NewReader(nil), &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("texbake %s exit %d; stderr:\n%s\nstdout:\n%s", mat, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex bake %s exit %d; stderr:\n%s\nstdout:\n%s", mat, code, stderr.String(), stdout.String())
 			}
 
 			var doc texbakeResult
@@ -67,7 +67,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 			}
 			if !doc.OK || doc.Command != "gen" || string(doc.Material) != mat ||
 				doc.Size != 64 || doc.Scale != 1 || doc.Seed != 5 {
-				t.Fatalf("unexpected texbake result: %+v", doc)
+				t.Fatalf("unexpected gen tex bake result: %+v", doc)
 			}
 
 			for _, name := range []string{"albedo.png", "normal.png", "orm.png", "height.png"} {
@@ -107,7 +107,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 		"-out-dir", dir1,
 	}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texbake exit %d; stderr:\n%s", code, stderr.String())
+		t.Fatalf("gen tex bake exit %d; stderr:\n%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "baked metal-plate PBR material (64x64 px") {
 		t.Fatalf("unexpected human stdout: %q", stdout.String())
@@ -124,7 +124,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 		"-out-dir", dir2,
 	}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("texbake second run exit %d; stderr:\n%s", code, stderr.String())
+		t.Fatalf("gen tex bake second run exit %d; stderr:\n%s", code, stderr.String())
 	}
 
 	for _, name := range []string{"albedo.png", "normal.png", "orm.png", "height.png", "material.json"} {

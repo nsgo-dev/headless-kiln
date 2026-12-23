@@ -35,7 +35,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDistill,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchemistry distillation exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh chemistry distillation exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mchmResult
@@ -75,7 +75,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 		"-flasks", "3",
 		"-o", outAlch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshchemistry alchemist exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh chemistry alchemist exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAlch) || !strings.Contains(stdout.String(), "preset=alchemist") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

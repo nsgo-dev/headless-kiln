@@ -91,7 +91,7 @@ func mtnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtnsDefaultPreset, "tennis asset `preset`: court, umpire, ballmachine, racketset, clay, or grass")
 	fs.Float64Var(&width, "width", mtnsDefaultWidth, "court doubles `width` in meters (2..30)")
 	fs.Float64Var(&netHeight, "net-height", mtnsDefaultNetHeight, "net post `height` in meters (0.4..3.0)")
@@ -104,11 +104,11 @@ func mtnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtennis takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tennis takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtennis needs -out <output.glb>")
+			return clikit.Usagef("gen mesh tennis needs -o <output.glb>")
 		}
 
 		var (
@@ -205,7 +205,7 @@ func mtnsBuild(opts mtnsOptions) (*scenemodel.Built, mtnsReport, error) {
 	switch preset {
 	case "court", "umpire", "ballmachine", "racketset", "clay", "grass":
 	default:
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: unsupported preset %q", opts.Preset)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: unsupported preset %q", opts.Preset)
 	}
 
 	surface := strings.ToLower(strings.TrimSpace(opts.Surface))
@@ -222,17 +222,17 @@ func mtnsBuild(opts mtnsOptions) (*scenemodel.Built, mtnsReport, error) {
 	switch surface {
 	case "hard", "clay", "grass", "indoor":
 	default:
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: unsupported surface %q", opts.Surface)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: unsupported surface %q", opts.Surface)
 	}
 
 	if !mtnsIsFinite(opts.Width) || opts.Width < mtnsMinWidth || opts.Width > mtnsMaxWidth {
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: width out of range: %v", opts.Width)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: width out of range: %v", opts.Width)
 	}
 	if !mtnsIsFinite(opts.NetHeight) || opts.NetHeight < mtnsMinNetHeight || opts.NetHeight > mtnsMaxNetHeight {
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: net-height out of range: %v", opts.NetHeight)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: net-height out of range: %v", opts.NetHeight)
 	}
 	if opts.Balls < mtnsMinBalls || opts.Balls > mtnsMaxBalls {
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: balls out of range: %d", opts.Balls)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: balls out of range: %d", opts.Balls)
 	}
 
 	mats := &mtnsMaterials{
@@ -363,7 +363,7 @@ func mtnsBuild(opts mtnsOptions) (*scenemodel.Built, mtnsReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("tennis")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtnsReport{}, fmt.Errorf("meshtennis: build scene graph: %w", err)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -433,7 +433,7 @@ func mtnsBuild(opts mtnsOptions) (*scenemodel.Built, mtnsReport, error) {
 
 func mtnsWriteGLB(outPath string, opts mtnsOptions) (mtnsReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtnsReport{}, errors.New("meshtennis: output path is required")
+		return mtnsReport{}, errors.New("gen mesh tennis: output path is required")
 	}
 	built, rep, err := mtnsBuild(opts)
 	if err != nil {
@@ -441,13 +441,13 @@ func mtnsWriteGLB(outPath string, opts mtnsOptions) (mtnsReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtnsReport{}, fmt.Errorf("meshtennis: export glb: %w", err)
+		return mtnsReport{}, fmt.Errorf("gen mesh tennis: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtnsReport{}, fmt.Errorf("meshtennis: mkdir: %w", err)
+		return mtnsReport{}, fmt.Errorf("gen mesh tennis: mkdir: %w", err)
 	}
 	if err := mtnsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtnsReport{}, fmt.Errorf("meshtennis: write %s: %w", outPath, err)
+		return mtnsReport{}, fmt.Errorf("gen mesh tennis: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

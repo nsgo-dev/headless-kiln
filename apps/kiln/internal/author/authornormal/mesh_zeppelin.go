@@ -228,29 +228,29 @@ func mzplNormalizeOptions(opts MeshZeppelinOptions) (mzplNormalizedOpts, error) 
 	switch preset {
 	case "transatlantic", "military", "steampunk", "cyberpunk", "dreadnought":
 	default:
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: unsupported preset %q (want transatlantic, military, steampunk, cyberpunk, or dreadnought)", opts.Preset)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: unsupported preset %q (want transatlantic, military, steampunk, cyberpunk, or dreadnought)", opts.Preset)
 	}
 
 	if !mzplIsFinite(opts.Length) || opts.Length <= 0 {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: length must be finite and > 0, got %v", opts.Length)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mzplIsFinite(opts.Radius) || opts.Radius <= 0 {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: radius must be finite and > 0, got %v", opts.Radius)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: radius must be finite and > 0, got %v", opts.Radius)
 	}
 	if !mzplIsFinite(opts.FinSpan) || opts.FinSpan <= 0 {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: fin-span must be finite and > 0, got %v", opts.FinSpan)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: fin-span must be finite and > 0, got %v", opts.FinSpan)
 	}
 	if opts.Engines < mzplMinEngines || opts.Engines > mzplMaxEngines {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: engines must be in [%d, %d], got %d", mzplMinEngines, mzplMaxEngines, opts.Engines)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: engines must be in [%d, %d], got %d", mzplMinEngines, mzplMaxEngines, opts.Engines)
 	}
 	if opts.Ribs < mzplMinRibs || opts.Ribs > mzplMaxRibs {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: ribs must be in [%d, %d], got %d", mzplMinRibs, mzplMaxRibs, opts.Ribs)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: ribs must be in [%d, %d], got %d", mzplMinRibs, mzplMaxRibs, opts.Ribs)
 	}
 	if !mzplIsFinite(opts.PropAngle) {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: prop-angle must be finite, got %v", opts.PropAngle)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: prop-angle must be finite, got %v", opts.PropAngle)
 	}
 	if opts.Segments < mzplMinSegments || opts.Segments > mzplMaxSegments {
-		return mzplNormalizedOpts{}, fmt.Errorf("meshzeppelin: segments must be in [%d, %d], got %d", mzplMinSegments, mzplMaxSegments, opts.Segments)
+		return mzplNormalizedOpts{}, fmt.Errorf("gen mesh zeppelin: segments must be in [%d, %d], got %d", mzplMinSegments, mzplMaxSegments, opts.Segments)
 	}
 
 	pal := mzplPaletteForPreset(preset)
@@ -262,7 +262,7 @@ func mzplNormalizeOptions(opts MeshZeppelinOptions) (mzplNormalizedOpts, error) 
 		}
 		col, err := mzplParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshzeppelin: %s: %w", flagName, err)
+			return [3]float64{}, fmt.Errorf("gen mesh zeppelin: %s: %w", flagName, err)
 		}
 		return col, nil
 	}
@@ -481,7 +481,7 @@ func BuildMeshZeppelin(opts MeshZeppelinOptions) (*scenemodel.Built, MeshZeppeli
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("zeppelin")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshZeppelinReport{}, fmt.Errorf("meshzeppelin: build scene graph: %w", err)
+		return nil, MeshZeppelinReport{}, fmt.Errorf("gen mesh zeppelin: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -553,7 +553,7 @@ func BuildMeshZeppelin(opts MeshZeppelinOptions) (*scenemodel.Built, MeshZeppeli
 // WriteMeshZeppelinGLB generates a procedural zeppelin airship and writes it atomically to outPath.
 func WriteMeshZeppelinGLB(outPath string, opts MeshZeppelinOptions) (MeshZeppelinReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshZeppelinReport{}, errors.New("meshzeppelin: output path is required")
+		return MeshZeppelinReport{}, errors.New("gen mesh zeppelin: output path is required")
 	}
 
 	built, rep, err := BuildMeshZeppelin(opts)
@@ -563,14 +563,14 @@ func WriteMeshZeppelinGLB(outPath string, opts MeshZeppelinOptions) (MeshZeppeli
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshZeppelinReport{}, fmt.Errorf("meshzeppelin: export glb: %w", err)
+		return MeshZeppelinReport{}, fmt.Errorf("gen mesh zeppelin: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshZeppelinReport{}, fmt.Errorf("meshzeppelin: mkdir: %w", err)
+		return MeshZeppelinReport{}, fmt.Errorf("gen mesh zeppelin: mkdir: %w", err)
 	}
 	if err := mzplWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshZeppelinReport{}, fmt.Errorf("meshzeppelin: write %s: %w", outPath, err)
+		return MeshZeppelinReport{}, fmt.Errorf("gen mesh zeppelin: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

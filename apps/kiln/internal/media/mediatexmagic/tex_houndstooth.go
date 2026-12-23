@@ -76,7 +76,7 @@ func ParseTexHoundstoothPreset(raw string) (TexHoundstoothPreset, error) {
 	case TexHoundstoothClassic, TexHoundstoothTweed, TexHoundstoothPuppytooth, TexHoundstoothGlencheck, TexHoundstoothUpholstery:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texhoundstooth preset %q (want %s)", raw, strings.Join(ListTexHoundstoothPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex houndstooth preset %q (want %s)", raw, strings.Join(ListTexHoundstoothPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexHoundstoothMode(raw string) (TexHoundstoothMode, error) {
 	case TexHoundstoothAlbedo, TexHoundstoothNormal, TexHoundstoothRoughness, TexHoundstoothHeight, TexHoundstoothAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texhoundstooth mode %q (want %s)", raw, strings.Join(ListTexHoundstoothModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex houndstooth mode %q (want %s)", raw, strings.Join(ListTexHoundstoothModes(), ", "))
 	}
 }
 

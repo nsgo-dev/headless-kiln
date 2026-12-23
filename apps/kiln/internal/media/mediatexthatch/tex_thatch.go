@@ -76,7 +76,7 @@ func ParseTexThatchPreset(raw string) (TexThatchPreset, error) {
 	case TexThatchPresetStraw, TexThatchPresetPalm, TexThatchPresetMossy, TexThatchPresetKayabuki, TexThatchPresetWoven:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texthatch preset %q (want %s)", raw, strings.Join(ListTexThatchPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex thatch preset %q (want %s)", raw, strings.Join(ListTexThatchPresets(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexThatchMode(raw string) (TexThatchMode, error) {
 	case TexThatchModeAlbedo, TexThatchModeNormal, TexThatchModeRoughness, TexThatchModeHeight, TexThatchModeAO:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texthatch mode %q (want %s)", raw, strings.Join(ListTexThatchModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex thatch mode %q (want %s)", raw, strings.Join(ListTexThatchModes(), ", "))
 	}
 }
 

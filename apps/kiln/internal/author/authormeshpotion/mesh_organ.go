@@ -184,12 +184,12 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 	}
 	spec, ok := morgPresetDefaults(preset)
 	if !ok {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: unsupported preset %q (want cathedral, hammond, baroque, haunted, or theater)", opts.Preset)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: unsupported preset %q (want cathedral, hammond, baroque, haunted, or theater)", opts.Preset)
 	}
 
 	width := opts.Width
 	if !morgIsFinite(width) || width < 0 {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: width must be 0 or finite > 0, got %v", opts.Width)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: width must be 0 or finite > 0, got %v", opts.Width)
 	}
 	if width == 0 {
 		width = spec.width
@@ -197,7 +197,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 
 	depth := opts.Depth
 	if !morgIsFinite(depth) || depth < 0 {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: depth must be 0 or finite > 0, got %v", opts.Depth)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: depth must be 0 or finite > 0, got %v", opts.Depth)
 	}
 	if depth == 0 {
 		depth = spec.depth
@@ -205,7 +205,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 
 	height := opts.Height
 	if !morgIsFinite(height) || height < 0 {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: height must be 0 or finite > 0, got %v", opts.Height)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: height must be 0 or finite > 0, got %v", opts.Height)
 	}
 	if height == 0 {
 		height = spec.height
@@ -216,7 +216,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 		pipeCount = spec.pipeCount
 	}
 	if pipeCount < morgMinPipeCount || pipeCount > morgMaxPipeCount {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: pipe-count must be 0 or in [%d, %d], got %d", morgMinPipeCount, morgMaxPipeCount, opts.PipeCount)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: pipe-count must be 0 or in [%d, %d], got %d", morgMinPipeCount, morgMaxPipeCount, opts.PipeCount)
 	}
 
 	manuals := opts.Manuals
@@ -224,7 +224,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 		manuals = spec.manuals
 	}
 	if manuals < morgMinManuals || manuals > morgMaxManuals {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: manuals must be 0 or in [%d, %d], got %d", morgMinManuals, morgMaxManuals, opts.Manuals)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: manuals must be 0 or in [%d, %d], got %d", morgMinManuals, morgMaxManuals, opts.Manuals)
 	}
 
 	segments := opts.Segments
@@ -232,7 +232,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 		segments = morgDefaultSegments
 	}
 	if segments < morgMinSegments || segments > morgMaxSegments {
-		return morgNormalizedOpts{}, fmt.Errorf("meshorgan: segments must be in [%d, %d], got %d", morgMinSegments, morgMaxSegments, opts.Segments)
+		return morgNormalizedOpts{}, fmt.Errorf("gen mesh organ: segments must be in [%d, %d], got %d", morgMinSegments, morgMaxSegments, opts.Segments)
 	}
 
 	parseColor := func(override, fallback, label string) ([3]float64, error) {
@@ -242,7 +242,7 @@ func morgNormalizeOptions(opts MeshOrganOptions) (morgNormalizedOpts, error) {
 		}
 		c, err := morgParseHexRGBLinear(raw)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshorgan: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh organ: %s: %w", label, err)
 		}
 		return c, nil
 	}
@@ -451,7 +451,7 @@ func BuildMeshOrgan(opts MeshOrganOptions) (*scenemodel.Built, MeshOrganReport, 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("organ")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshOrganReport{}, fmt.Errorf("meshorgan: build scene graph: %w", err)
+		return nil, MeshOrganReport{}, fmt.Errorf("gen mesh organ: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -522,7 +522,7 @@ func BuildMeshOrgan(opts MeshOrganOptions) (*scenemodel.Built, MeshOrganReport, 
 // WriteMeshOrganGLB generates a procedural organ model and writes it atomically to outPath.
 func WriteMeshOrganGLB(outPath string, opts MeshOrganOptions) (MeshOrganReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshOrganReport{}, errors.New("meshorgan: output path is required")
+		return MeshOrganReport{}, errors.New("gen mesh organ: output path is required")
 	}
 
 	built, rep, err := BuildMeshOrgan(opts)
@@ -532,14 +532,14 @@ func WriteMeshOrganGLB(outPath string, opts MeshOrganOptions) (MeshOrganReport, 
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshOrganReport{}, fmt.Errorf("meshorgan: export glb: %w", err)
+		return MeshOrganReport{}, fmt.Errorf("gen mesh organ: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshOrganReport{}, fmt.Errorf("meshorgan: mkdir: %w", err)
+		return MeshOrganReport{}, fmt.Errorf("gen mesh organ: mkdir: %w", err)
 	}
 	if err := morgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshOrganReport{}, fmt.Errorf("meshorgan: write %s: %w", outPath, err)
+		return MeshOrganReport{}, fmt.Errorf("gen mesh organ: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

@@ -102,11 +102,11 @@ func mlvxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshlevelcrossing takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh levelcrossing takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshlevelcrossing needs -o <output.glb>")
+			return clikit.Usagef("gen mesh levelcrossing needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -340,13 +340,13 @@ func mlvxBuildScene(opts mlvxOptions) (*scenemodel.Built, mlvxReport, error) {
 	case "rural":
 		mlvxBuildRural(bk, opts, rng)
 	default:
-		return nil, mlvxReport{}, fmt.Errorf("meshlevelcrossing: unsupported style %q", opts.Style)
+		return nil, mlvxReport{}, fmt.Errorf("gen mesh levelcrossing: unsupported style %q", opts.Style)
 	}
 
 	allBuilders := bk.all()
 	bMin, _ := mlvxCombinedBounds(allBuilders...)
 	if math.IsInf(bMin[1], 0) {
-		return nil, mlvxReport{}, errors.New("meshlevelcrossing: generated empty mesh")
+		return nil, mlvxReport{}, errors.New("gen mesh levelcrossing: generated empty mesh")
 	}
 
 	// Ground cleanly on Y = 0.
@@ -401,7 +401,7 @@ func mlvxBuildScene(opts mlvxOptions) (*scenemodel.Built, mlvxReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, mlvxReport{}, fmt.Errorf("meshlevelcrossing: attach node: %w", err)
+		return nil, mlvxReport{}, fmt.Errorf("gen mesh levelcrossing: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -436,7 +436,7 @@ func mlvxBuildScene(opts mlvxOptions) (*scenemodel.Built, mlvxReport, error) {
 
 func mlvxWriteGLB(outPath string, opts mlvxOptions) (mlvxReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mlvxReport{}, errors.New("meshlevelcrossing: output path is required")
+		return mlvxReport{}, errors.New("gen mesh levelcrossing: output path is required")
 	}
 
 	built, rep, err := mlvxBuildScene(opts)
@@ -446,14 +446,14 @@ func mlvxWriteGLB(outPath string, opts mlvxOptions) (mlvxReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mlvxReport{}, fmt.Errorf("meshlevelcrossing: export glb: %w", err)
+		return mlvxReport{}, fmt.Errorf("gen mesh levelcrossing: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mlvxReport{}, fmt.Errorf("meshlevelcrossing: mkdir: %w", err)
+		return mlvxReport{}, fmt.Errorf("gen mesh levelcrossing: mkdir: %w", err)
 	}
 	if err := mlvxWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mlvxReport{}, fmt.Errorf("meshlevelcrossing: write %s: %w", outPath, err)
+		return mlvxReport{}, fmt.Errorf("gen mesh levelcrossing: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

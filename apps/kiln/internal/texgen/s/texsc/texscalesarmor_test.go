@@ -19,7 +19,7 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "scalesarmor",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "steel",
 		"-size", "64",
 		"-repeat", "3",
@@ -27,7 +27,7 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscalesarmor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex scalesarmor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsclaResult
@@ -85,13 +85,13 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "scalesarmor",
-		"-out", dragonDir,
+		"-o", dragonDir,
 		"-style", "dragon",
 		"-size", "64",
 		"-repeat", "4",
 		"-tint", "#7A1220",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texscalesarmor text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scalesarmor text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), dragonDir) ||
 		!strings.Contains(stdout.String(), "style=dragon") ||
@@ -167,7 +167,7 @@ func TestTexScalesArmorDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "scalesarmor",
-			"-out", tc.outDir,
+			"-o", tc.outDir,
 			"-style", "bronze",
 			"-size", "64",
 			"-repeat", "4",
@@ -289,16 +289,16 @@ func TestTexScalesArmorCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "scalesarmor"},
-		{"gen", "tex", "scalesarmor", "extra-arg", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-style", "unknown", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-size", "8", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-size", "8192", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-repeat", "0", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-repeat", "64", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-wear", "-0.1", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-wear", "1.5", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-tint", "not-a-color", "-out", outDir},
-		{"gen", "tex", "scalesarmor", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "scalesarmor", "extra-arg", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-size", "8", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-tint", "not-a-color", "-o", outDir},
+		{"gen", "tex", "scalesarmor", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {

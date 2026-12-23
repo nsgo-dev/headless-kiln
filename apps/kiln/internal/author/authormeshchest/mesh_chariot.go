@@ -152,18 +152,18 @@ func mchtNormalizeOptions(opts MeshChariotOptions) (mchtNormalizedOpts, error) {
 		MeshChariotStyleRickshaw:
 	default:
 		return mchtNormalizedOpts{}, fmt.Errorf(
-			"meshchariot: style must be roman, carriage, stagecoach, sled, or rickshaw, got %q", opts.Style)
+			"gen mesh chariot: style must be roman, carriage, stagecoach, sled, or rickshaw, got %q", opts.Style)
 	}
 
 	length := opts.Length
 	if !mchtIsFinite(length) {
-		return mchtNormalizedOpts{}, fmt.Errorf("meshchariot: length must be finite, got %v", opts.Length)
+		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: length must be finite, got %v", opts.Length)
 	}
 	if length == 0 {
 		length = MeshChariotStyleDefaultLength(style)
 	} else if length < mchtMinLength || length > mchtMaxLength {
 		return mchtNormalizedOpts{}, fmt.Errorf(
-			"meshchariot: length must be 0 or in [%v, %v], got %v", mchtMinLength, mchtMaxLength, opts.Length)
+			"gen mesh chariot: length must be 0 or in [%v, %v], got %v", mchtMinLength, mchtMaxLength, opts.Length)
 	}
 
 	spokes := opts.Spokes
@@ -172,7 +172,7 @@ func mchtNormalizeOptions(opts MeshChariotOptions) (mchtNormalizedOpts, error) {
 	}
 	if spokes < mchtMinSpokes || spokes > mchtMaxSpokes {
 		return mchtNormalizedOpts{}, fmt.Errorf(
-			"meshchariot: spokes must be in [%d, %d], got %d", mchtMinSpokes, mchtMaxSpokes, opts.Spokes)
+			"gen mesh chariot: spokes must be in [%d, %d], got %d", mchtMinSpokes, mchtMaxSpokes, opts.Spokes)
 	}
 
 	defBody, defTrim, defWheel := mchtStyleDefaultColors(style)
@@ -191,15 +191,15 @@ func mchtNormalizeOptions(opts MeshChariotOptions) (mchtNormalizedOpts, error) {
 
 	bodyCol, err := mchtParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("meshchariot: body-color: %w", err)
+		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: body-color: %w", err)
 	}
 	trimCol, err := mchtParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("meshchariot: trim-color: %w", err)
+		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: trim-color: %w", err)
 	}
 	wheelCol, err := mchtParseHexRGBLinear(wheelHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("meshchariot: wheel-color: %w", err)
+		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: wheel-color: %w", err)
 	}
 
 	return mchtNormalizedOpts{
@@ -243,7 +243,7 @@ func BuildMeshChariot(opts MeshChariotOptions) (*scenemodel.Built, MeshChariotRe
 // WriteMeshChariotGLB generates a procedural vehicle prop and writes it atomically to outPath.
 func WriteMeshChariotGLB(outPath string, opts MeshChariotOptions) (MeshChariotReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshChariotReport{}, errors.New("meshchariot: output path is required")
+		return MeshChariotReport{}, errors.New("gen mesh chariot: output path is required")
 	}
 
 	built, rep, err := BuildMeshChariot(opts)
@@ -253,14 +253,14 @@ func WriteMeshChariotGLB(outPath string, opts MeshChariotOptions) (MeshChariotRe
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshChariotReport{}, fmt.Errorf("meshchariot: export glb: %w", err)
+		return MeshChariotReport{}, fmt.Errorf("gen mesh chariot: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshChariotReport{}, fmt.Errorf("meshchariot: mkdir: %w", err)
+		return MeshChariotReport{}, fmt.Errorf("gen mesh chariot: mkdir: %w", err)
 	}
 	if err := mchtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshChariotReport{}, fmt.Errorf("meshchariot: write %s: %w", outPath, err)
+		return MeshChariotReport{}, fmt.Errorf("gen mesh chariot: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -378,7 +378,7 @@ func (b *mchtBuilder) Finalize(cfg mchtNormalizedOpts) (*scenemodel.Built, MeshC
 		}
 	}
 	if !hasVerts {
-		return nil, MeshChariotReport{}, errors.New("meshchariot: generated empty geometry")
+		return nil, MeshChariotReport{}, errors.New("gen mesh chariot: generated empty geometry")
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)
@@ -441,7 +441,7 @@ func (b *mchtBuilder) Finalize(cfg mchtNormalizedOpts) (*scenemodel.Built, MeshC
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("chariot")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshChariotReport{}, fmt.Errorf("meshchariot: build scene graph: %w", err)
+		return nil, MeshChariotReport{}, fmt.Errorf("gen mesh chariot: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

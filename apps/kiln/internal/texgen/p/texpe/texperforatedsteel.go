@@ -115,7 +115,7 @@ func tprfsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tprfsDefaultStyle, "perforated sheet `style` ("+strings.Join(tprfsStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprfsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfsMinSize, tprfsMaxSize))
 	fs.IntVar(&repeat, "repeat", tprfsDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tprfsMinRepeat, tprfsMaxRepeat))
@@ -126,11 +126,11 @@ func tprfsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texperforatedsteel takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex perforatedsteel takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texperforatedsteel requires -out <prefix>")
+			return clikit.Usagef("gen tex perforatedsteel requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

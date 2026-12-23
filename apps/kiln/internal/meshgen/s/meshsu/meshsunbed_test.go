@@ -30,7 +30,7 @@ func TestMeshSunbedAllStyles(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshsunbed %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh sunbed %s exit %d: stdout=%s stderr=%s", style, code, stdout.String(), stderr.String())
 			}
 
 			var doc msnbtResult

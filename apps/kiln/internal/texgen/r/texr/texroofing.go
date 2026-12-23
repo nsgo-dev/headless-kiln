@@ -62,10 +62,10 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texroofing takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex roofing takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texroofing requires -o <output.png>")
+			return clikit.Usagef("gen tex roofing requires -o <output.png>")
 		}
 
 		style, err := mediatexsandstone.ParseTexRoofingStyle(styleStr)

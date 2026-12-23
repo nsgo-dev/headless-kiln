@@ -105,7 +105,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", ticrkDefaultStyle, "cracked ice `style` ("+strings.Join(ticrkStyles, ", ")+")")
 	fs.IntVar(&size, "size", ticrkDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", ticrkMinSize, ticrkMaxSize))
 	fs.IntVar(&repeat, "repeat", ticrkDefaultRepeat, fmt.Sprintf("periodic fracture cell `repeat` count per tile (%d..%d)", ticrkMinRepeat, ticrkMaxRepeat))
@@ -116,11 +116,11 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texicecrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex icecrack takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texicecrack requires -out <directory>")
+			return clikit.Usagef("gen tex icecrack requires -o <directory>")
 		}
 
 		style, err := ticrkParseStyle(styleStr)

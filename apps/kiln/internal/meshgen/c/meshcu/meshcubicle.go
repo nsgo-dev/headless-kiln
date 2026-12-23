@@ -85,7 +85,7 @@ func mcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcblDefaultPreset, "cubicle `preset`: standard, quad, retro, modern, callcenter, or security")
 	fs.Float64Var(&scale, "scale", mcblDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&chair, "chair", mcblDefaultChair, "include ergonomic rolling office chair")
@@ -97,11 +97,11 @@ func mcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcubicle takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cubicle takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcubicle needs -out <output.glb>")
+			return clikit.Usagef("gen mesh cubicle needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -173,20 +173,20 @@ func mcblNormalizeOptions(opts mcblOptions) (mcblOptions, error) {
 		opts.Preset = mcblDefaultPreset
 	}
 	if !mcblValidPreset(opts.Preset) {
-		return mcblOptions{}, fmt.Errorf("meshcubicle: unknown preset %q", opts.Preset)
+		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: unknown preset %q", opts.Preset)
 	}
 	if !mcblIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return mcblOptions{}, fmt.Errorf("meshcubicle: scale must be finite and > 0, got %v", opts.Scale)
+		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if opts.Monitors < mcblMinMonitors || opts.Monitors > mcblMaxMonitors {
-		return mcblOptions{}, fmt.Errorf("meshcubicle: monitors must be in [%d, %d], got %d", mcblMinMonitors, mcblMaxMonitors, opts.Monitors)
+		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: monitors must be in [%d, %d], got %d", mcblMinMonitors, mcblMaxMonitors, opts.Monitors)
 	}
 	opts.Color = strings.ToLower(strings.TrimSpace(opts.Color))
 	if opts.Color == "" {
 		opts.Color = mcblDefaultColor
 	}
 	if !mcblValidColor(opts.Color) {
-		return mcblOptions{}, fmt.Errorf("meshcubicle: unknown color %q", opts.Color)
+		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: unknown color %q", opts.Color)
 	}
 	return opts, nil
 }
@@ -264,7 +264,7 @@ func mcblBuild(opts mcblOptions) (*scenemodel.Built, mcblReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cubicle")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcblReport{}, fmt.Errorf("meshcubicle: build scene graph: %w", err)
+		return nil, mcblReport{}, fmt.Errorf("gen mesh cubicle: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -332,7 +332,7 @@ func mcblBuild(opts mcblOptions) (*scenemodel.Built, mcblReport, error) {
 
 func mcblWriteGLB(outPath string, opts mcblOptions) (mcblReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcblReport{}, errors.New("meshcubicle: output path is required")
+		return mcblReport{}, errors.New("gen mesh cubicle: output path is required")
 	}
 
 	built, rep, err := mcblBuild(opts)
@@ -342,14 +342,14 @@ func mcblWriteGLB(outPath string, opts mcblOptions) (mcblReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcblReport{}, fmt.Errorf("meshcubicle: export glb: %w", err)
+		return mcblReport{}, fmt.Errorf("gen mesh cubicle: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcblReport{}, fmt.Errorf("meshcubicle: mkdir: %w", err)
+		return mcblReport{}, fmt.Errorf("gen mesh cubicle: mkdir: %w", err)
 	}
 	if err := mcblWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcblReport{}, fmt.Errorf("meshcubicle: write %s: %w", outPath, err)
+		return mcblReport{}, fmt.Errorf("gen mesh cubicle: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

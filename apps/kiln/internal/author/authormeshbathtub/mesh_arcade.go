@@ -98,7 +98,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	switch style {
 	case "upright", "candy", "cocktail", "pinball", "racing":
 	default:
-		return macdNormalizedOpts{}, fmt.Errorf("mesharcade: unsupported style %q (want upright, candy, cocktail, pinball, or racing)", opts.Style)
+		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: unsupported style %q (want upright, candy, cocktail, pinball, or racing)", opts.Style)
 	}
 
 	players := opts.Players
@@ -106,7 +106,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 		players = macdDefaultPlayers
 	}
 	if players < macdMinPlayers || players > macdMaxPlayers {
-		return macdNormalizedOpts{}, fmt.Errorf("mesharcade: players must be in [%d, %d], got %d", macdMinPlayers, macdMaxPlayers, players)
+		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: players must be in [%d, %d], got %d", macdMinPlayers, macdMaxPlayers, players)
 	}
 
 	rawBody := strings.TrimSpace(opts.BodyColor)
@@ -115,7 +115,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	bodyColor, err := macdParseHexRGBLinear(rawBody)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("mesharcade: body-color: %w", err)
+		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: body-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -124,7 +124,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	trimColor, err := macdParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("mesharcade: trim-color: %w", err)
+		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: trim-color: %w", err)
 	}
 
 	rawScreen := strings.TrimSpace(opts.ScreenColor)
@@ -133,7 +133,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	screenColor, err := macdParseHexRGBLinear(rawScreen)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("mesharcade: screen-color: %w", err)
+		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: screen-color: %w", err)
 	}
 
 	return macdNormalizedOpts{
@@ -356,7 +356,7 @@ func BuildMeshArcade(opts MeshArcadeOptions) (*scenemodel.Built, MeshArcadeRepor
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("arcade_" + cfg.style)
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshArcadeReport{}, fmt.Errorf("mesharcade: build scene graph: %w", err)
+		return nil, MeshArcadeReport{}, fmt.Errorf("gen mesh arcade: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -422,7 +422,7 @@ func BuildMeshArcade(opts MeshArcadeOptions) (*scenemodel.Built, MeshArcadeRepor
 // WriteMeshArcadeGLB generates a procedural arcade cabinet and writes it atomically to outPath.
 func WriteMeshArcadeGLB(outPath string, opts MeshArcadeOptions) (MeshArcadeReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshArcadeReport{}, errors.New("mesharcade: output path is required")
+		return MeshArcadeReport{}, errors.New("gen mesh arcade: output path is required")
 	}
 
 	built, rep, err := BuildMeshArcade(opts)
@@ -432,14 +432,14 @@ func WriteMeshArcadeGLB(outPath string, opts MeshArcadeOptions) (MeshArcadeRepor
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshArcadeReport{}, fmt.Errorf("mesharcade: export glb: %w", err)
+		return MeshArcadeReport{}, fmt.Errorf("gen mesh arcade: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshArcadeReport{}, fmt.Errorf("mesharcade: mkdir: %w", err)
+		return MeshArcadeReport{}, fmt.Errorf("gen mesh arcade: mkdir: %w", err)
 	}
 	if err := macdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshArcadeReport{}, fmt.Errorf("mesharcade: write %s: %w", outPath, err)
+		return MeshArcadeReport{}, fmt.Errorf("gen mesh arcade: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

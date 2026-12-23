@@ -145,19 +145,19 @@ func mkeyIsFinite(v float64) bool {
 func mkeyParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("meshkey: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh key: %s %q must be #RRGGBB", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkey: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh key: invalid %s %q: %w", label, raw, err)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkey: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh key: invalid %s %q: %w", label, raw, err)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("meshkey: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, fmt.Errorf("gen mesh key: invalid %s %q: %w", label, raw, err)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,
@@ -180,14 +180,14 @@ func mkeyResolveOptions(opts MeshKeyOptions) (mkeyResolvedOpts, error) {
 	switch style {
 	case "skeleton", "ornate", "modern", "arcane", "keycard":
 	default:
-		return mkeyResolvedOpts{}, fmt.Errorf("meshkey: unknown style %q (want skeleton, ornate, modern, arcane, or keycard)", opts.Style)
+		return mkeyResolvedOpts{}, fmt.Errorf("gen mesh key: unknown style %q (want skeleton, ornate, modern, arcane, or keycard)", opts.Style)
 	}
 
 	if !mkeyIsFinite(opts.Length) || opts.Length <= 0 {
-		return mkeyResolvedOpts{}, fmt.Errorf("meshkey: length must be finite and > 0, got %v", opts.Length)
+		return mkeyResolvedOpts{}, fmt.Errorf("gen mesh key: length must be finite and > 0, got %v", opts.Length)
 	}
 	if opts.Teeth < mkeyMinTeeth || opts.Teeth > mkeyMaxTeeth {
-		return mkeyResolvedOpts{}, fmt.Errorf("meshkey: teeth must be between %d and %d, got %d", mkeyMinTeeth, mkeyMaxTeeth, opts.Teeth)
+		return mkeyResolvedOpts{}, fmt.Errorf("gen mesh key: teeth must be between %d and %d, got %d", mkeyMinTeeth, mkeyMaxTeeth, opts.Teeth)
 	}
 
 	gem := opts.Gem
@@ -1360,7 +1360,7 @@ func BuildMeshKey(opts MeshKeyOptions) (*scenemodel.Built, MeshKeyReport, error)
 func WriteMeshKeyGLB(outPath string, opts MeshKeyOptions) (MeshKeyReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return MeshKeyReport{}, fmt.Errorf("meshkey: output path is required")
+		return MeshKeyReport{}, fmt.Errorf("gen mesh key: output path is required")
 	}
 	built, report, err := BuildMeshKey(opts)
 	if err != nil {
@@ -1368,7 +1368,7 @@ func WriteMeshKeyGLB(outPath string, opts MeshKeyOptions) (MeshKeyReport, error)
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshKeyReport{}, fmt.Errorf("meshkey: export glb: %w", err)
+		return MeshKeyReport{}, fmt.Errorf("gen mesh key: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshKeyReport{}, err

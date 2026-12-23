@@ -93,11 +93,11 @@ func mslbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsailboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sailboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsailboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh sailboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1650,7 +1650,7 @@ func mslbtBuildCutter(p *mslbtParts, opts mslbtOptions, rng *mslbtRNG) {
 
 func mslbtBuild(opts mslbtOptions) (*scenemodel.Built, mslbtReport, error) {
 	if !mslbtValidStyle(opts.Style) {
-		return nil, mslbtReport{}, fmt.Errorf("meshsailboat: unsupported style %q", opts.Style)
+		return nil, mslbtReport{}, fmt.Errorf("gen mesh sailboat: unsupported style %q", opts.Style)
 	}
 
 	rng := mslbtNewRNG(opts.Seed)
@@ -1767,7 +1767,7 @@ func mslbtBuild(opts mslbtOptions) (*scenemodel.Built, mslbtReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("sailboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mslbtReport{}, fmt.Errorf("meshsailboat: build scene graph: %w", err)
+		return nil, mslbtReport{}, fmt.Errorf("gen mesh sailboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1857,7 +1857,7 @@ func mslbtCleanVec3(v [3]float64) [3]float64 {
 
 func mslbtWriteGLB(outPath string, opts mslbtOptions) (mslbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mslbtReport{}, errors.New("meshsailboat: output path is required")
+		return mslbtReport{}, errors.New("gen mesh sailboat: output path is required")
 	}
 
 	built, rep, err := mslbtBuild(opts)
@@ -1867,14 +1867,14 @@ func mslbtWriteGLB(outPath string, opts mslbtOptions) (mslbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslbtReport{}, fmt.Errorf("meshsailboat: export glb: %w", err)
+		return mslbtReport{}, fmt.Errorf("gen mesh sailboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mslbtReport{}, fmt.Errorf("meshsailboat: mkdir: %w", err)
+		return mslbtReport{}, fmt.Errorf("gen mesh sailboat: mkdir: %w", err)
 	}
 	if err := mslbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mslbtReport{}, fmt.Errorf("meshsailboat: write %s: %w", outPath, err)
+		return mslbtReport{}, fmt.Errorf("gen mesh sailboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

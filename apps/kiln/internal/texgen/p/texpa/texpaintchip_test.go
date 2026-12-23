@@ -20,7 +20,7 @@ func TestTexPaintChipCLIOperationsAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "tex", "paintchip",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -28,7 +28,7 @@ func TestTexPaintChipCLIOperationsAndMaps(t *testing.T) {
 				"-seed", "17",
 				"-json",
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("texpaintchip (%s) exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex paintchip (%s) exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc tpntcResult
@@ -94,7 +94,7 @@ func TestTexPaintChipCLIOperationsAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "paintchip",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "military",
 		"-size", "64",
 		"-repeat", "2",
@@ -126,7 +126,7 @@ func TestTexPaintChipDeterminismAndSeamlessness(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "paintchip",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "industrial",
 			"-size", "64",
 			"-repeat", "3",
@@ -250,16 +250,16 @@ func TestTexPaintChipCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "paintchip"},
-		{"gen", "tex", "paintchip", "extra-arg", "-out", outDir},
-		{"gen", "tex", "paintchip", "-out", outDir, "-style", "unknown"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-repeat", "64"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-tint", "not-hex"},
-		{"gen", "tex", "paintchip", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "paintchip", "extra-arg", "-o", outDir},
+		{"gen", "tex", "paintchip", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "paintchip", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

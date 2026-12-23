@@ -90,11 +90,11 @@ func mrspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshroastspit takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh roastspit takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshroastspit needs -o <output.glb>")
+			return clikit.Usagef("gen mesh roastspit needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -168,7 +168,7 @@ func mrspNormalizeOptions(opts mrspOptions) (mrspNormOptions, error) {
 	switch style {
 	case "tavern", "camp", "viking":
 	default:
-		return mrspNormOptions{}, fmt.Errorf("meshroastspit: unsupported style %q", opts.Style)
+		return mrspNormOptions{}, fmt.Errorf("gen mesh roastspit: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mrspDefaultDims(style)
@@ -183,13 +183,13 @@ func mrspNormalizeOptions(opts mrspOptions) (mrspNormOptions, error) {
 		h = defH
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < mrspMinWidth || w > mrspMaxWidth {
-		return mrspNormOptions{}, fmt.Errorf("meshroastspit: width must be in [%g, %g], got %v", mrspMinWidth, mrspMaxWidth, w)
+		return mrspNormOptions{}, fmt.Errorf("gen mesh roastspit: width must be in [%g, %g], got %v", mrspMinWidth, mrspMaxWidth, w)
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < mrspMinDepth || d > mrspMaxDepth {
-		return mrspNormOptions{}, fmt.Errorf("meshroastspit: depth must be in [%g, %g], got %v", mrspMinDepth, mrspMaxDepth, d)
+		return mrspNormOptions{}, fmt.Errorf("gen mesh roastspit: depth must be in [%g, %g], got %v", mrspMinDepth, mrspMaxDepth, d)
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < mrspMinHeight || h > mrspMaxHeight {
-		return mrspNormOptions{}, fmt.Errorf("meshroastspit: height must be in [%g, %g], got %v", mrspMinHeight, mrspMaxHeight, h)
+		return mrspNormOptions{}, fmt.Errorf("gen mesh roastspit: height must be in [%g, %g], got %v", mrspMinHeight, mrspMaxHeight, h)
 	}
 	return mrspNormOptions{
 		style:  style,
@@ -1301,7 +1301,7 @@ func mrspWriteGLB(outPath string, opts mrspOptions) (mrspReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mrspReport{}, fmt.Errorf("meshroastspit: export glb: %w", err)
+		return mrspReport{}, fmt.Errorf("gen mesh roastspit: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mrspReport{}, err

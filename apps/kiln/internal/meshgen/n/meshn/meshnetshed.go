@@ -95,11 +95,11 @@ func mnshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshnetshed takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh netshed takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshnetshed needs -o <output.glb>")
+			return clikit.Usagef("gen mesh netshed needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1598,7 +1598,7 @@ func mnshBuildModel(opts mnshOptions) (*scenemodel.Built, mnshReport, error) {
 		style = mnshDefaultStyle
 	}
 	if !mnshValidStyle(style) {
-		return nil, mnshReport{}, fmt.Errorf("meshnetshed: invalid style %q", opts.Style)
+		return nil, mnshReport{}, fmt.Errorf("gen mesh netshed: invalid style %q", opts.Style)
 	}
 	opts.Style = style
 	w, d, h := mnshResolveDims(opts)
@@ -1698,13 +1698,13 @@ func mnshBuildModel(opts mnshOptions) (*scenemodel.Built, mnshReport, error) {
 		}
 	}
 	if totalVerts == 0 {
-		return nil, mnshReport{}, errors.New("meshnetshed: generated empty mesh")
+		return nil, mnshReport{}, errors.New("gen mesh netshed: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("netshed")
 	if err := root.AddChild(node); err != nil {
-		return nil, mnshReport{}, fmt.Errorf("meshnetshed: build scene graph: %w", err)
+		return nil, mnshReport{}, fmt.Errorf("gen mesh netshed: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1781,7 +1781,7 @@ func mnshWriteFileAtomic(path string, data []byte) error {
 
 func mnshWriteGLB(outPath string, opts mnshOptions) (mnshReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mnshReport{}, errors.New("meshnetshed: output path is required")
+		return mnshReport{}, errors.New("gen mesh netshed: output path is required")
 	}
 
 	built, rep, err := mnshBuildModel(opts)
@@ -1791,14 +1791,14 @@ func mnshWriteGLB(outPath string, opts mnshOptions) (mnshReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mnshReport{}, fmt.Errorf("meshnetshed: export glb: %w", err)
+		return mnshReport{}, fmt.Errorf("gen mesh netshed: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mnshReport{}, fmt.Errorf("meshnetshed: mkdir: %w", err)
+		return mnshReport{}, fmt.Errorf("gen mesh netshed: mkdir: %w", err)
 	}
 	if err := mnshWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mnshReport{}, fmt.Errorf("meshnetshed: write %s: %w", outPath, err)
+		return mnshReport{}, fmt.Errorf("gen mesh netshed: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

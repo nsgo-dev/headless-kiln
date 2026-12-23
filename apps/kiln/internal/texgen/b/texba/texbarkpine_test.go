@@ -18,7 +18,7 @@ func TestTexBarkPineCLIAllMapsAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "barkpine",
-		"-out", outDir,
+		"-o", outDir,
 		"-style", "ponderosa",
 		"-size", "64",
 		"-repeat", "3",
@@ -26,7 +26,7 @@ func TestTexBarkPineCLIAllMapsAndJSON(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbarkpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex barkpine exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tbrkpResult
@@ -91,12 +91,12 @@ func TestTexBarkPineCLIAllMapsAndJSON(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "tex", "barkpine",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "redwood",
 		"-size", "48",
 		"-repeat", "2",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texbarkpine text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex barkpine text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), textDir) ||
 		!strings.Contains(stdout.String(), "style=redwood") ||
@@ -162,7 +162,7 @@ func TestTexBarkPineDeterministicAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "barkpine",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "mossy",
 			"-size", "64",
 			"-repeat", "3",
@@ -285,16 +285,16 @@ func TestTexBarkPineCLIValidation(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "barkpine"},
-		{"gen", "tex", "barkpine", "extra-arg", "-out", outDir},
-		{"gen", "tex", "barkpine", "-out", outDir, "-style", "oak"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-size", "8"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-size", "8192"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-repeat", "0"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-repeat", "32"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-wear", "1.5"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "barkpine", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "barkpine", "extra-arg", "-o", outDir},
+		{"gen", "tex", "barkpine", "-o", outDir, "-style", "oak"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-repeat", "32"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "barkpine", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

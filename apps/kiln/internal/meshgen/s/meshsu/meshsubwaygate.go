@@ -92,11 +92,11 @@ func msbgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsubwaygate takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh subwaygate takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsubwaygate needs -o <output.glb>")
+			return clikit.Usagef("gen mesh subwaygate needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -303,7 +303,7 @@ func msbgBuildScene(opts msbgOptions) (*scenemodel.Built, msbgResult, error) {
 	case "cyber":
 		msbgBuildCyber(mats, opts, rng)
 	default:
-		return nil, msbgResult{}, fmt.Errorf("meshsubwaygate: unsupported style %q", opts.Style)
+		return nil, msbgResult{}, fmt.Errorf("gen mesh subwaygate: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly to y = 0 and center in X/Z.
@@ -486,7 +486,7 @@ func msbgBuildScene(opts msbgOptions) (*scenemodel.Built, msbgResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("subwaygate")
 	if err := root.AddChild(node); err != nil {
-		return nil, msbgResult{}, fmt.Errorf("meshsubwaygate: build scene graph: %w", err)
+		return nil, msbgResult{}, fmt.Errorf("gen mesh subwaygate: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -558,7 +558,7 @@ func msbgBuildScene(opts msbgOptions) (*scenemodel.Built, msbgResult, error) {
 
 func msbgWriteGLB(outPath string, opts msbgOptions) (msbgResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msbgResult{}, errors.New("meshsubwaygate: output path is required")
+		return msbgResult{}, errors.New("gen mesh subwaygate: output path is required")
 	}
 
 	built, res, err := msbgBuildScene(opts)
@@ -568,14 +568,14 @@ func msbgWriteGLB(outPath string, opts msbgOptions) (msbgResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msbgResult{}, fmt.Errorf("meshsubwaygate: export glb: %w", err)
+		return msbgResult{}, fmt.Errorf("gen mesh subwaygate: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msbgResult{}, fmt.Errorf("meshsubwaygate: mkdir: %w", err)
+		return msbgResult{}, fmt.Errorf("gen mesh subwaygate: mkdir: %w", err)
 	}
 	if err := msbgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msbgResult{}, fmt.Errorf("meshsubwaygate: write %s: %w", outPath, err)
+		return msbgResult{}, fmt.Errorf("gen mesh subwaygate: write %s: %w", outPath, err)
 	}
 
 	res.Output = outPath

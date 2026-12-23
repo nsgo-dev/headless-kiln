@@ -100,7 +100,7 @@ func mslraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mslraDefaultStyle, "solar array `style`: ground, orbital, or camp")
 	fs.Float64Var(&width, "width", mslraDefaultWidth, "overall array `width` in meters (0.6..40.0)")
 	fs.Float64Var(&depth, "depth", mslraDefaultDepth, "overall array `depth` in meters (0.4..25.0)")
@@ -113,11 +113,11 @@ func mslraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsolararray takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh solararray takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsolararray needs -out <output.glb>")
+			return clikit.Usagef("gen mesh solararray needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -220,7 +220,7 @@ func mslraBuild(opts mslraOptions) (*scenemodel.Built, mslraReport, error) {
 		style = mslraDefaultStyle
 	}
 	if !mslraValidStyle(style) {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: unsupported style %q", opts.Style)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: unsupported style %q", opts.Style)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -228,20 +228,20 @@ func mslraBuild(opts mslraOptions) (*scenemodel.Built, mslraReport, error) {
 		matPreset = mslraDefaultMaterialForStyle(style)
 	}
 	if !mslraValidMaterial(matPreset) {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: unsupported material preset %q", opts.Material)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: unsupported material preset %q", opts.Material)
 	}
 
 	if !mslraIsFinite(opts.Width) || opts.Width < mslraMinWidth || opts.Width > mslraMaxWidth {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: width out of range: %v", opts.Width)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: width out of range: %v", opts.Width)
 	}
 	if !mslraIsFinite(opts.Depth) || opts.Depth < mslraMinDepth || opts.Depth > mslraMaxDepth {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: depth out of range: %v", opts.Depth)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: depth out of range: %v", opts.Depth)
 	}
 	if !mslraIsFinite(opts.Height) || opts.Height < mslraMinHeight || opts.Height > mslraMaxHeight {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: height out of range: %v", opts.Height)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: height out of range: %v", opts.Height)
 	}
 	if !mslraIsFinite(opts.Tilt) || opts.Tilt < mslraMinTilt || opts.Tilt > mslraMaxTilt {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: tilt out of range: %v", opts.Tilt)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: tilt out of range: %v", opts.Tilt)
 	}
 
 	mats := &mslraMaterials{
@@ -293,7 +293,7 @@ func mslraBuild(opts mslraOptions) (*scenemodel.Built, mslraReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("solar_array")
 	if err := root.AddChild(node); err != nil {
-		return nil, mslraReport{}, fmt.Errorf("meshsolararray: build scene graph: %w", err)
+		return nil, mslraReport{}, fmt.Errorf("gen mesh solararray: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -363,7 +363,7 @@ func mslraBuild(opts mslraOptions) (*scenemodel.Built, mslraReport, error) {
 
 func mslraWriteGLB(outPath string, opts mslraOptions) (mslraReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mslraReport{}, errors.New("meshsolararray: output path is required")
+		return mslraReport{}, errors.New("gen mesh solararray: output path is required")
 	}
 	built, rep, err := mslraBuild(opts)
 	if err != nil {
@@ -371,13 +371,13 @@ func mslraWriteGLB(outPath string, opts mslraOptions) (mslraReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mslraReport{}, fmt.Errorf("meshsolararray: export glb: %w", err)
+		return mslraReport{}, fmt.Errorf("gen mesh solararray: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mslraReport{}, fmt.Errorf("meshsolararray: mkdir: %w", err)
+		return mslraReport{}, fmt.Errorf("gen mesh solararray: mkdir: %w", err)
 	}
 	if err := mslraWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mslraReport{}, fmt.Errorf("meshsolararray: write %s: %w", outPath, err)
+		return mslraReport{}, fmt.Errorf("gen mesh solararray: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

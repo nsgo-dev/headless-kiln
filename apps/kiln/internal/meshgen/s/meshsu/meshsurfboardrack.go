@@ -95,11 +95,11 @@ func msfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshsurfboardrack takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh surfboardrack takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshsurfboardrack needs -o <output.glb>")
+			return clikit.Usagef("gen mesh surfboardrack needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -169,7 +169,7 @@ func msfrkNormalizeOptions(opts msfrkOptions) (msfrkNormalizedOpts, error) {
 		style = msfrkDefaultStyle
 	}
 	if !msfrkValidStyle(style) {
-		return msfrkNormalizedOpts{}, fmt.Errorf("meshsurfboardrack: unsupported style %q", opts.Style)
+		return msfrkNormalizedOpts{}, fmt.Errorf("gen mesh surfboardrack: unsupported style %q", opts.Style)
 	}
 
 	w := opts.Width
@@ -177,7 +177,7 @@ func msfrkNormalizeOptions(opts msfrkOptions) (msfrkNormalizedOpts, error) {
 		w = msfrkDefaultWidth
 	}
 	if math.IsNaN(w) || math.IsInf(w, 0) || w < msfrkMinWidth || w > msfrkMaxWidth {
-		return msfrkNormalizedOpts{}, fmt.Errorf("meshsurfboardrack: width must be in [%v, %v], got %v", msfrkMinWidth, msfrkMaxWidth, w)
+		return msfrkNormalizedOpts{}, fmt.Errorf("gen mesh surfboardrack: width must be in [%v, %v], got %v", msfrkMinWidth, msfrkMaxWidth, w)
 	}
 
 	d := opts.Depth
@@ -185,7 +185,7 @@ func msfrkNormalizeOptions(opts msfrkOptions) (msfrkNormalizedOpts, error) {
 		d = msfrkDefaultDepth
 	}
 	if math.IsNaN(d) || math.IsInf(d, 0) || d < msfrkMinDepth || d > msfrkMaxDepth {
-		return msfrkNormalizedOpts{}, fmt.Errorf("meshsurfboardrack: depth must be in [%v, %v], got %v", msfrkMinDepth, msfrkMaxDepth, d)
+		return msfrkNormalizedOpts{}, fmt.Errorf("gen mesh surfboardrack: depth must be in [%v, %v], got %v", msfrkMinDepth, msfrkMaxDepth, d)
 	}
 
 	h := opts.Height
@@ -193,12 +193,12 @@ func msfrkNormalizeOptions(opts msfrkOptions) (msfrkNormalizedOpts, error) {
 		h = msfrkDefaultHeight
 	}
 	if math.IsNaN(h) || math.IsInf(h, 0) || h < msfrkMinHeight || h > msfrkMaxHeight {
-		return msfrkNormalizedOpts{}, fmt.Errorf("meshsurfboardrack: height must be in [%v, %v], got %v", msfrkMinHeight, msfrkMaxHeight, h)
+		return msfrkNormalizedOpts{}, fmt.Errorf("gen mesh surfboardrack: height must be in [%v, %v], got %v", msfrkMinHeight, msfrkMaxHeight, h)
 	}
 
 	boards := opts.Boards
 	if boards < msfrkMinBoards || boards > msfrkMaxBoards {
-		return msfrkNormalizedOpts{}, fmt.Errorf("meshsurfboardrack: boards must be in [%d, %d], got %d", msfrkMinBoards, msfrkMaxBoards, boards)
+		return msfrkNormalizedOpts{}, fmt.Errorf("gen mesh surfboardrack: boards must be in [%d, %d], got %d", msfrkMinBoards, msfrkMaxBoards, boards)
 	}
 
 	return msfrkNormalizedOpts{
@@ -339,7 +339,7 @@ func msfrkBuild(opts msfrkOptions) (*scenemodel.Built, msfrkReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("surfboardrack")
 	if err := root.AddChild(node); err != nil {
-		return nil, msfrkReport{}, fmt.Errorf("meshsurfboardrack: build scene graph: %w", err)
+		return nil, msfrkReport{}, fmt.Errorf("gen mesh surfboardrack: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -407,7 +407,7 @@ func msfrkBuild(opts msfrkOptions) (*scenemodel.Built, msfrkReport, error) {
 
 func msfrkWriteGLB(outPath string, opts msfrkOptions) (msfrkReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return msfrkReport{}, errors.New("meshsurfboardrack: output path is required")
+		return msfrkReport{}, errors.New("gen mesh surfboardrack: output path is required")
 	}
 
 	built, rep, err := msfrkBuild(opts)
@@ -417,14 +417,14 @@ func msfrkWriteGLB(outPath string, opts msfrkOptions) (msfrkReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return msfrkReport{}, fmt.Errorf("meshsurfboardrack: export glb: %w", err)
+		return msfrkReport{}, fmt.Errorf("gen mesh surfboardrack: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return msfrkReport{}, fmt.Errorf("meshsurfboardrack: mkdir: %w", err)
+		return msfrkReport{}, fmt.Errorf("gen mesh surfboardrack: mkdir: %w", err)
 	}
 	if err := msfrkWriteFileAtomic(outPath, glbBytes); err != nil {
-		return msfrkReport{}, fmt.Errorf("meshsurfboardrack: write %s: %w", outPath, err)
+		return msfrkReport{}, fmt.Errorf("gen mesh surfboardrack: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

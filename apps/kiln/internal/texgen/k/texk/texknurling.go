@@ -113,7 +113,7 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "diamond", "machined knurling pattern `style` ("+strings.Join(tknrlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tknrlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tknrlMinSize, tknrlMaxSize))
 	fs.IntVar(&repeat, "repeat", tknrlDefaultRepeat, fmt.Sprintf("periodic knurling pitch `repeats` per tile (%d..%d)", tknrlMinRepeat, tknrlMaxRepeat))
@@ -124,11 +124,11 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texknurling takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex knurling takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("texknurling requires -out <prefix>")
+			return clikit.Usagef("gen tex knurling requires -o <prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

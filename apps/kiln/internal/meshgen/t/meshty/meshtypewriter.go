@@ -78,7 +78,7 @@ func mtypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtypDefaultPreset, "typewriter `preset`: classic, portable, noir, electric, brass, or weathered")
 	fs.Float64Var(&scale, "scale", mtypDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&paper, "paper", mtypDefaultPaper, "include fed paper sheet curling out of the platen roller")
@@ -90,11 +90,11 @@ func mtypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshtypewriter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh typewriter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshtypewriter needs -out <output.glb>")
+			return clikit.Usagef("gen mesh typewriter needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -308,13 +308,13 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 	switch preset {
 	case "classic", "portable", "noir", "electric", "brass", "weathered":
 	default:
-		return nil, mtypResult{}, fmt.Errorf("meshtypewriter: unsupported preset %q", opts.Preset)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: unsupported preset %q", opts.Preset)
 	}
 	if !mtypIsFinite(opts.Scale) || opts.Scale <= 0 {
-		return nil, mtypResult{}, fmt.Errorf("meshtypewriter: scale must be finite and > 0, got %v", opts.Scale)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: scale must be finite and > 0, got %v", opts.Scale)
 	}
 	if !mtypIsFinite(opts.Carriage) || opts.Carriage < -1.0 || opts.Carriage > 1.0 {
-		return nil, mtypResult{}, fmt.Errorf("meshtypewriter: carriage must be in [-1.0, 1.0], got %v", opts.Carriage)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: carriage must be in [-1.0, 1.0], got %v", opts.Carriage)
 	}
 
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
@@ -324,7 +324,7 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 	switch color {
 	case "black", "mint", "red", "cream", "brass", "weathered":
 	default:
-		return nil, mtypResult{}, fmt.Errorf("meshtypewriter: unsupported color %q", opts.Color)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: unsupported color %q", opts.Color)
 	}
 
 	ms := mtypNewMeshSet()
@@ -428,7 +428,7 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("typewriter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mtypResult{}, fmt.Errorf("meshtypewriter: build scene graph: %w", err)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -496,7 +496,7 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 
 func mtypWriteGLB(outPath string, opts mtypOptions) (mtypResult, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mtypResult{}, errors.New("meshtypewriter: output path is required")
+		return mtypResult{}, errors.New("gen mesh typewriter: output path is required")
 	}
 
 	built, rep, err := mtypBuildModel(opts)
@@ -506,14 +506,14 @@ func mtypWriteGLB(outPath string, opts mtypOptions) (mtypResult, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtypResult{}, fmt.Errorf("meshtypewriter: export glb: %w", err)
+		return mtypResult{}, fmt.Errorf("gen mesh typewriter: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mtypResult{}, fmt.Errorf("meshtypewriter: mkdir: %w", err)
+		return mtypResult{}, fmt.Errorf("gen mesh typewriter: mkdir: %w", err)
 	}
 	if err := mtypWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mtypResult{}, fmt.Errorf("meshtypewriter: write %s: %w", outPath, err)
+		return mtypResult{}, fmt.Errorf("gen mesh typewriter: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

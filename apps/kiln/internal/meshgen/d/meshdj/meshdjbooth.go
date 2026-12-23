@@ -81,7 +81,7 @@ func mdjbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdjbDefaultPreset, "DJ booth `preset`: club, vinyl, festival, lounge, portable, or cyber")
 	fs.Float64Var(&scale, "scale", mdjbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include emissive LED facade, jog rings, and mixer meters")
@@ -93,11 +93,11 @@ func mdjbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdjbooth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh djbooth takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdjbooth needs -out <output.glb>")
+			return clikit.Usagef("gen mesh djbooth needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -135,14 +135,14 @@ func mdjbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshdjbooth: export glb: %w", err)
+			return fmt.Errorf("gen mesh djbooth: export glb: %w", err)
 		}
 
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshdjbooth: mkdir: %w", err)
+			return fmt.Errorf("gen mesh djbooth: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshdjbooth: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh djbooth: write %s: %w", outPath, err)
 		}
 		rep.Output = outPath
 
@@ -1431,7 +1431,7 @@ func mdjbBuildScene(opts mdjbOptions) (*scenemodel.Built, mdjbReport, error) {
 	case "cyber":
 		mdjbBuildCyber(mp, opts, rng)
 	default:
-		return nil, mdjbReport{}, fmt.Errorf("meshdjbooth: unsupported preset %q", opts.Preset)
+		return nil, mdjbReport{}, fmt.Errorf("gen mesh djbooth: unsupported preset %q", opts.Preset)
 	}
 
 	allSubs := []*mdjbSubmesh{mp.body, mp.trim, mp.ledMain, mp.ledAcc, mp.deck, mp.controls, mp.speaker}
@@ -1596,7 +1596,7 @@ func mdjbBuildScene(opts mdjbOptions) (*scenemodel.Built, mdjbReport, error) {
 	nodeName := "djbooth_" + opts.Preset
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdjbReport{}, fmt.Errorf("meshdjbooth: build scene graph: %w", err)
+		return nil, mdjbReport{}, fmt.Errorf("gen mesh djbooth: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

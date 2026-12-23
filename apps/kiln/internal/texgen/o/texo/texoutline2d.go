@@ -37,7 +37,7 @@ func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&modeStr, "mode", defaults.Mode, "outline `mode`: round (smooth Euclidean SDF), pixel4 (4-connected Manhattan), pixel8 (8-connected Chebyshev), or inner (interior rim)")
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "outline stroke width in `pixels` (>0)")
 	fs.StringVar(&colorHex, "color", defaults.Color, "outline stroke hex `color` (#RRGGBB or #RRGGBBAA)")
@@ -55,7 +55,7 @@ func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texoutline2d requires -in <input-image>")
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texoutline2d requires -out <output.png>")
+			return clikit.Usagef("texoutline2d requires -o <output.png>")
 		}
 		mode, err := mediatexpixelscale.ParseTexOutline2DMode(modeStr)
 		if err != nil {

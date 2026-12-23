@@ -98,11 +98,11 @@ func mspclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshspellcircle takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh spellcircle takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshspellcircle needs -o <output.glb>")
+			return clikit.Usagef("gen mesh spellcircle needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -244,13 +244,13 @@ func (ms *mspclMeshSet) all() []*mspclSubmesh {
 
 func mspclBuild(opts mspclOptions) (*scenemodel.Built, mspclReport, error) {
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 {
-		return nil, mspclReport{}, fmt.Errorf("meshspellcircle: width must be finite and > 0, got %v", opts.Width)
+		return nil, mspclReport{}, fmt.Errorf("gen mesh spellcircle: width must be finite and > 0, got %v", opts.Width)
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 {
-		return nil, mspclReport{}, fmt.Errorf("meshspellcircle: depth must be finite and > 0, got %v", opts.Depth)
+		return nil, mspclReport{}, fmt.Errorf("gen mesh spellcircle: depth must be finite and > 0, got %v", opts.Depth)
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, mspclReport{}, fmt.Errorf("meshspellcircle: height must be finite and > 0, got %v", opts.Height)
+		return nil, mspclReport{}, fmt.Errorf("gen mesh spellcircle: height must be finite and > 0, got %v", opts.Height)
 	}
 
 	ms := mspclNewMeshSet()
@@ -267,7 +267,7 @@ func mspclBuild(opts mspclOptions) (*scenemodel.Built, mspclReport, error) {
 	case "celestial":
 		mspclBuildCelestial(ms, rng, baseRadius, opts.Height, opts.Props)
 	default:
-		return nil, mspclReport{}, fmt.Errorf("meshspellcircle: unsupported style %q", opts.Style)
+		return nil, mspclReport{}, fmt.Errorf("gen mesh spellcircle: unsupported style %q", opts.Style)
 	}
 
 	// Ground cleanly on Y = 0 and scale X/Z to match requested width/depth.
@@ -299,7 +299,7 @@ func mspclBuild(opts mspclOptions) (*scenemodel.Built, mspclReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mspclReport{}, errors.New("meshspellcircle: generated empty mesh")
+		return nil, mspclReport{}, errors.New("gen mesh spellcircle: generated empty mesh")
 	}
 
 	spanX := maxX - minX
@@ -445,7 +445,7 @@ func mspclBuild(opts mspclOptions) (*scenemodel.Built, mspclReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("spellcircle")
 	if err := root.AddChild(node); err != nil {
-		return nil, mspclReport{}, fmt.Errorf("meshspellcircle: build scene graph: %w", err)
+		return nil, mspclReport{}, fmt.Errorf("gen mesh spellcircle: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -511,7 +511,7 @@ func mspclBuild(opts mspclOptions) (*scenemodel.Built, mspclReport, error) {
 
 func mspclWriteGLB(outPath string, opts mspclOptions) (mspclReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mspclReport{}, errors.New("meshspellcircle: output path is required")
+		return mspclReport{}, errors.New("gen mesh spellcircle: output path is required")
 	}
 	built, rep, err := mspclBuild(opts)
 	if err != nil {
@@ -519,13 +519,13 @@ func mspclWriteGLB(outPath string, opts mspclOptions) (mspclReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mspclReport{}, fmt.Errorf("meshspellcircle: export glb: %w", err)
+		return mspclReport{}, fmt.Errorf("gen mesh spellcircle: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mspclReport{}, fmt.Errorf("meshspellcircle: mkdir: %w", err)
+		return mspclReport{}, fmt.Errorf("gen mesh spellcircle: mkdir: %w", err)
 	}
 	if err := mspclWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mspclReport{}, fmt.Errorf("meshspellcircle: write %s: %w", outPath, err)
+		return mspclReport{}, fmt.Errorf("gen mesh spellcircle: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	rep.Bytes = len(glbBytes)

@@ -217,7 +217,7 @@ func TestMeshSlideSetCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outWater,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshslideset water exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh slideset water exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msldsResult
@@ -244,7 +244,7 @@ func TestMeshSlideSetCLIOperations(t *testing.T) {
 		"-waves", "2",
 		"-o", outClassic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshslideset classic exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh slideset classic exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outClassic) || !strings.Contains(stdout.String(), "style=classic") || !strings.Contains(stdout.String(), "steps=6") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

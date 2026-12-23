@@ -106,11 +106,11 @@ func mcmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcommandchair takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh commandchair takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcommandchair needs -o <output.glb>")
+			return clikit.Usagef("gen mesh commandchair needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -211,16 +211,16 @@ func mcmdBuild(opts mcmdOptions) (*scenemodel.Built, mcmdReport, error) {
 	switch style {
 	case "captain", "admiral", "tactical":
 	default:
-		return nil, mcmdReport{}, fmt.Errorf("meshcommandchair: unknown style %q", opts.Style)
+		return nil, mcmdReport{}, fmt.Errorf("gen mesh commandchair: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, mcmdReport{}, errors.New("meshcommandchair: width must be finite and >= 0")
+		return nil, mcmdReport{}, errors.New("gen mesh commandchair: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
-		return nil, mcmdReport{}, errors.New("meshcommandchair: depth must be finite and >= 0")
+		return nil, mcmdReport{}, errors.New("gen mesh commandchair: depth must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, mcmdReport{}, errors.New("meshcommandchair: height must be finite and >= 0")
+		return nil, mcmdReport{}, errors.New("gen mesh commandchair: height must be finite and >= 0")
 	}
 
 	rng := mcmdNewRNG(opts.Seed)
@@ -427,7 +427,7 @@ func mcmdBuild(opts mcmdOptions) (*scenemodel.Built, mcmdReport, error) {
 	nodeName := "commandchair_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mcmdReport{}, fmt.Errorf("meshcommandchair: build scene graph: %w", err)
+		return nil, mcmdReport{}, fmt.Errorf("gen mesh commandchair: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -484,14 +484,14 @@ func mcmdWriteGLB(outPath string, opts mcmdOptions) (mcmdReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcmdReport{}, fmt.Errorf("meshcommandchair: export glb: %w", err)
+		return mcmdReport{}, fmt.Errorf("gen mesh commandchair: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcmdReport{}, fmt.Errorf("meshcommandchair: mkdir: %w", err)
+		return mcmdReport{}, fmt.Errorf("gen mesh commandchair: mkdir: %w", err)
 	}
 	if err := mcmdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcmdReport{}, fmt.Errorf("meshcommandchair: write %s: %w", outPath, err)
+		return mcmdReport{}, fmt.Errorf("gen mesh commandchair: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

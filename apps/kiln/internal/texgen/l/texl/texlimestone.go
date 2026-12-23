@@ -143,7 +143,7 @@ func tlmstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tlmstDefaultStyle, "limestone material `style` ("+strings.Join(tlmstValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tlmstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tlmstMinSize, tlmstMaxSize))
 	fs.IntVar(&repeat, "repeat", tlmstDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tlmstMinRepeat, tlmstMaxRepeat))
@@ -154,11 +154,11 @@ func tlmstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texlimestone takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex limestone takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texlimestone requires -out <dir-or-file.png>")
+			return clikit.Usagef("gen tex limestone requires -o <dir-or-file.png>")
 		}
 
 		spec, err := tlmstResolveStyle(styleStr)

@@ -100,7 +100,7 @@ func mgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mgltDefaultPreset, "guillotine `preset`: classic, scaffold, dungeon, compact, halifax, or weathered")
 	fs.Float64Var(&scale, "scale", mgltDefaultScale, "uniform prop `scale` multiplier (0.1..10.0)")
 	fs.Float64Var(&bladePos, "blade-pos", mgltDefaultBladePos, "blade drop `position` along guide rails (0.0=rested at lunette, 1.0=raised to crossbeam)")
@@ -112,11 +112,11 @@ func mgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshguillotine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh guillotine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshguillotine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh guillotine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -178,14 +178,14 @@ func mgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshguillotine: export glb: %w", err)
+			return fmt.Errorf("gen mesh guillotine: export glb: %w", err)
 		}
 
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshguillotine: mkdir: %w", err)
+			return fmt.Errorf("gen mesh guillotine: mkdir: %w", err)
 		}
 		if err := mgltWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshguillotine: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh guillotine: write %s: %w", outPath, err)
 		}
 
 		doc.Output = outPath
@@ -455,7 +455,7 @@ func mgltBuild(opts mgltOptions) (*scenemodel.Built, mgltResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("guillotine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgltResult{}, fmt.Errorf("meshguillotine: build scene graph: %w", err)
+		return nil, mgltResult{}, fmt.Errorf("gen mesh guillotine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

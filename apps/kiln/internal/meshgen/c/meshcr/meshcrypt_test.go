@@ -36,7 +36,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCatacomb,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrypt catacomb exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh crypt catacomb exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrpResult
@@ -74,7 +74,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 		"-candles=false",
 		"-o", outBarrow,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrypt barrow exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh crypt barrow exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outBarrow) || !strings.Contains(stdout.String(), "preset=barrow") || !strings.Contains(stdout.String(), "candles=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

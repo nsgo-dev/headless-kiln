@@ -38,7 +38,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
-	fs.StringVar(&out, "out", "", "output PNG or JPEG `file` (required)")
+	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatexpack.TexChannelMixPresetCustom, "color-matrix `preset` ("+strings.Join(mediatexpack.ListTexChannelMixPresets(), ", ")+")")
 	fs.StringVar(&redStr, "red", "1,0,0", "output red row weights `r,g,b` (overrides preset)")
 	fs.StringVar(&greenStr, "green", "0,1,0", "output green row weights `r,g,b` (overrides preset)")
@@ -57,7 +57,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texchannelmix needs -in <input-image>")
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texchannelmix needs -out <output-image>")
+			return clikit.Usagef("texchannelmix needs -o <output-image>")
 		}
 
 		opts, err := mediatexpack.TexChannelMixPresetOptions(preset)

@@ -67,11 +67,11 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcarriage takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh carriage takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcarriage needs -o <output.glb>")
+			return clikit.Usagef("gen mesh carriage needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))

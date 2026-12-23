@@ -115,11 +115,11 @@ func ParseDroneColor(s string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	raw = strings.TrimPrefix(raw, "#")
 	if len(raw) != 6 {
-		return [3]float32{}, fmt.Errorf("meshdrone: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh drone: color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("meshdrone: invalid hex color %q", s)
+		return [3]float32{}, fmt.Errorf("gen mesh drone: invalid hex color %q", s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0
@@ -234,7 +234,7 @@ func mdrnNormalizeOptions(o DroneOptions) (mdrnNormOpts, mdrnPalette, error) {
 	switch style {
 	case DroneStyleQuad, DroneStyleOrb, DroneStyleHex, DroneStyleCombat, DroneStyleWing:
 	default:
-		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("meshdrone: unsupported style %q (want one of %s)",
+		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("gen mesh drone: unsupported style %q (want one of %s)",
 			o.Style, strings.Join(DroneStyleNames(), ", "))
 	}
 
@@ -243,12 +243,12 @@ func mdrnNormalizeOptions(o DroneOptions) (mdrnNormOpts, mdrnPalette, error) {
 		span = DefaultDroneSpan
 	}
 	if math.IsNaN(span) || math.IsInf(span, 0) || span < MinDroneSpan || span > MaxDroneSpan {
-		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("meshdrone: span %v out of range [%v, %v]",
+		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("gen mesh drone: span %v out of range [%v, %v]",
 			span, MinDroneSpan, MaxDroneSpan)
 	}
 
 	if math.IsNaN(o.RotorAngle) || math.IsInf(o.RotorAngle, 0) {
-		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("meshdrone: rotor-angle must be finite, got %v", o.RotorAngle)
+		return mdrnNormOpts{}, mdrnPalette{}, fmt.Errorf("gen mesh drone: rotor-angle must be finite, got %v", o.RotorAngle)
 	}
 
 	pal := mdrnStylePalette(style)
@@ -431,7 +431,7 @@ func BuildMeshDrone(opts DroneOptions) (*scenemodel.Built, DroneReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, DroneReport{}, fmt.Errorf("meshdrone: style %q produced no geometry", norm.style)
+		return nil, DroneReport{}, fmt.Errorf("gen mesh drone: style %q produced no geometry", norm.style)
 	}
 
 	nodeName := "drone_" + string(norm.style)
@@ -474,7 +474,7 @@ func BuildMeshDrone(opts DroneOptions) (*scenemodel.Built, DroneReport, error) {
 // WriteMeshDroneGLB builds the requested procedural drone and writes it as a binary glTF (.glb) file.
 func WriteMeshDroneGLB(path string, opts DroneOptions) (DroneReport, error) {
 	if strings.TrimSpace(path) == "" {
-		return DroneReport{}, fmt.Errorf("meshdrone: output path is empty")
+		return DroneReport{}, fmt.Errorf("gen mesh drone: output path is empty")
 	}
 	built, report, err := BuildMeshDrone(opts)
 	if err != nil {
@@ -482,7 +482,7 @@ func WriteMeshDroneGLB(path string, opts DroneOptions) (DroneReport, error) {
 	}
 	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return DroneReport{}, fmt.Errorf("meshdrone: export GLB: %w", err)
+		return DroneReport{}, fmt.Errorf("gen mesh drone: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return DroneReport{}, err

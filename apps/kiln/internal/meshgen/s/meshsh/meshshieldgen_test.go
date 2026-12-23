@@ -156,7 +156,7 @@ func TestMeshShieldGenCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outDome,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshieldgen dome exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh shieldgen dome exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msgnShieldResult
@@ -193,7 +193,7 @@ func TestMeshShieldGenCLIOperations(t *testing.T) {
 		"-style", "portable",
 		"-o", outPortable,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshshieldgen portable exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh shieldgen portable exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPortable) || !strings.Contains(stdout.String(), "style=portable") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

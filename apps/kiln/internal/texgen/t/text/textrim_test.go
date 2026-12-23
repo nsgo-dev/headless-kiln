@@ -31,7 +31,7 @@ func TestTexTrimCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"textrim",
 		"-in", inPath,
-		"-out", outPOT,
+		"-o", outPOT,
 		"-padding", "2",
 		"-square",
 		"-pot",
@@ -85,7 +85,7 @@ func TestTexTrimCLIEndToEnd(t *testing.T) {
 	if code := Run([]string{
 		"textrim",
 		"-in", bgPath,
-		"-out", outEven,
+		"-o", outEven,
 		"-mode", "color",
 		"-bg-color", "#ff00ff",
 		"-even",
@@ -110,14 +110,14 @@ func TestTexTrimCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"textrim"},
 		{"textrim", "-in", inPath},
-		{"textrim", "-out", outPath},
-		{"textrim", "-in", inPath, "-out", outPath, "extra"},
-		{"textrim", "-in", inPath, "-out", outPath, "-mode", "invalid"},
-		{"textrim", "-in", inPath, "-out", outPath, "-alpha-threshold", "-1"},
-		{"textrim", "-in", inPath, "-out", outPath, "-alpha-threshold", "255"},
-		{"textrim", "-in", inPath, "-out", outPath, "-tolerance", "-1"},
-		{"textrim", "-in", inPath, "-out", outPath, "-tolerance", "256"},
-		{"textrim", "-in", inPath, "-out", outPath, "-padding", "-2"},
+		{"textrim", "-o", outPath},
+		{"textrim", "-in", inPath, "-o", outPath, "extra"},
+		{"textrim", "-in", inPath, "-o", outPath, "-mode", "invalid"},
+		{"textrim", "-in", inPath, "-o", outPath, "-alpha-threshold", "-1"},
+		{"textrim", "-in", inPath, "-o", outPath, "-alpha-threshold", "255"},
+		{"textrim", "-in", inPath, "-o", outPath, "-tolerance", "-1"},
+		{"textrim", "-in", inPath, "-o", outPath, "-tolerance", "256"},
+		{"textrim", "-in", inPath, "-o", outPath, "-padding", "-2"},
 	}
 
 	for _, args := range cases {
@@ -132,7 +132,7 @@ func TestTexTrimCLIUsageErrors(t *testing.T) {
 	if code := Run([]string{
 		"textrim",
 		"-in", filepath.Join(dir, "missing.png"),
-		"-out", outPath,
+		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing file: got exit %d, want ExitFailed (%d)", code, ExitFailed)

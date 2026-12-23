@@ -88,11 +88,11 @@ func mhsbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhouseboat takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh houseboat takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhouseboat needs -o <output.glb>")
+			return clikit.Usagef("gen mesh houseboat needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -1791,7 +1791,7 @@ func mhsbtAddGlassRail(g *mhsbtGeom, x0, z0, x1, z1, yBase, height float64) {
 
 func mhsbtBuildModel(opts mhsbtOptions) (*scenemodel.Built, mhsbtReport, error) {
 	if !mhsbtValidStyle(opts.Style) {
-		return nil, mhsbtReport{}, fmt.Errorf("meshhouseboat: unsupported style %q", opts.Style)
+		return nil, mhsbtReport{}, fmt.Errorf("gen mesh houseboat: unsupported style %q", opts.Style)
 	}
 
 	rng := mhsbtNewRNG(opts.Seed)
@@ -1888,13 +1888,13 @@ func mhsbtBuildModel(opts mhsbtOptions) (*scenemodel.Built, mhsbtReport, error) 
 		}
 	}
 	if totalVerts == 0 {
-		return nil, mhsbtReport{}, errors.New("meshhouseboat: generated empty mesh")
+		return nil, mhsbtReport{}, errors.New("gen mesh houseboat: generated empty mesh")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("houseboat")
 	if err := root.AddChild(node); err != nil {
-		return nil, mhsbtReport{}, fmt.Errorf("meshhouseboat: build scene graph: %w", err)
+		return nil, mhsbtReport{}, fmt.Errorf("gen mesh houseboat: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1969,7 +1969,7 @@ func mhsbtWriteFileAtomic(path string, data []byte) error {
 
 func mhsbtWriteGLB(outPath string, opts mhsbtOptions) (mhsbtReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mhsbtReport{}, errors.New("meshhouseboat: output path is required")
+		return mhsbtReport{}, errors.New("gen mesh houseboat: output path is required")
 	}
 
 	built, rep, err := mhsbtBuildModel(opts)
@@ -1979,14 +1979,14 @@ func mhsbtWriteGLB(outPath string, opts mhsbtOptions) (mhsbtReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mhsbtReport{}, fmt.Errorf("meshhouseboat: export glb: %w", err)
+		return mhsbtReport{}, fmt.Errorf("gen mesh houseboat: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mhsbtReport{}, fmt.Errorf("meshhouseboat: mkdir: %w", err)
+		return mhsbtReport{}, fmt.Errorf("gen mesh houseboat: mkdir: %w", err)
 	}
 	if err := mhsbtWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mhsbtReport{}, fmt.Errorf("meshhouseboat: write %s: %w", outPath, err)
+		return mhsbtReport{}, fmt.Errorf("gen mesh houseboat: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

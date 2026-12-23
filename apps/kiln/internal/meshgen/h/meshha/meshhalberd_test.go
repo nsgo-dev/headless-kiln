@@ -29,10 +29,10 @@ func TestMeshHalberdAllPresetsAndGrounding(t *testing.T) {
 				"-finish", "steel",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshhalberd %s exit %d, stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
+				t.Fatalf("gen mesh halberd %s exit %d, stdout=%s stderr=%s", preset, code, stdout.String(), stderr.String())
 			}
 
 			var doc mhlbResult
@@ -132,7 +132,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "halberd", "-preset", "guandao", "-finish", "darkiron", "-length", "2.4", "-scale", "1.2", "-tassel=true", "-rack=true", "-seed", "99"}
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
-		args := append(append([]string(nil), argsBase...), "-out", out)
+		args := append(append([]string(nil), argsBase...), "-o", out)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%s): exit=%d stderr=%s", out, code, stderr.String())
 		}
@@ -181,7 +181,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	for _, fin := range finishes {
 		out := filepath.Join(dir, "fin-"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "halberd", "-preset", "ceremonial", "-finish", fin, "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "halberd", "-preset", "ceremonial", "-finish", fin, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit=%d stderr=%s", fin, code, stderr.String())
 		}
 	}
@@ -193,13 +193,13 @@ func TestMeshHalberdCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "halberd"},
-		{"gen", "mesh", "halberd", "extra", "-out", outPath},
-		{"gen", "mesh", "halberd", "-preset", "unknown", "-out", outPath},
-		{"gen", "mesh", "halberd", "-finish", "plastic", "-out", outPath},
-		{"gen", "mesh", "halberd", "-scale", "0", "-out", outPath},
-		{"gen", "mesh", "halberd", "-scale", "-1", "-out", outPath},
-		{"gen", "mesh", "halberd", "-length", "0", "-out", outPath},
-		{"gen", "mesh", "halberd", "-length", "-2.0", "-out", outPath},
+		{"gen", "mesh", "halberd", "extra", "-o", outPath},
+		{"gen", "mesh", "halberd", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "halberd", "-finish", "plastic", "-o", outPath},
+		{"gen", "mesh", "halberd", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "halberd", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "halberd", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "halberd", "-length", "-2.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

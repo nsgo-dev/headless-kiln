@@ -123,7 +123,7 @@ func maircDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", maircDefaultStyle, "air-conditioner `style`: split, rooftop, or window")
 	fs.Float64Var(&width, "width", 0, "cabinet `width` in meters (0 = style default)")
 	fs.Float64Var(&depth, "depth", 0, "cabinet `depth` in meters (0 = style default)")
@@ -135,11 +135,11 @@ func maircDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshairconditioner takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh airconditioner takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshairconditioner needs -out <output.glb>")
+			return clikit.Usagef("gen mesh airconditioner needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -223,16 +223,16 @@ type maircSlots struct {
 
 func maircBuild(opts maircOptions) (*scenemodel.Built, maircReport, error) {
 	if !maircValidStyle(opts.Style) {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: unknown style %q", opts.Style)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: unknown style %q", opts.Style)
 	}
 	if opts.Width < maircMinWidth || opts.Width > maircMaxWidth || math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: width must be in [%.2f, %.2f]", maircMinWidth, maircMaxWidth)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: width must be in [%.2f, %.2f]", maircMinWidth, maircMaxWidth)
 	}
 	if opts.Depth < maircMinDepth || opts.Depth > maircMaxDepth || math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: depth must be in [%.2f, %.2f]", maircMinDepth, maircMaxDepth)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: depth must be in [%.2f, %.2f]", maircMinDepth, maircMaxDepth)
 	}
 	if opts.Height < maircMinHeight || opts.Height > maircMaxHeight || math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: height must be in [%.2f, %.2f]", maircMinHeight, maircMaxHeight)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: height must be in [%.2f, %.2f]", maircMinHeight, maircMaxHeight)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -240,7 +240,7 @@ func maircBuild(opts maircOptions) (*scenemodel.Built, maircReport, error) {
 		matPreset = maircDefaultMaterialForStyle(opts.Style)
 	}
 	if !maircValidMaterial(matPreset) {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: unknown material %q", opts.Material)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: unknown material %q", opts.Material)
 	}
 	opts.Material = matPreset
 
@@ -276,7 +276,7 @@ func maircBuild(opts maircOptions) (*scenemodel.Built, maircReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, maircReport{}, errors.New("meshairconditioner: generated empty geometry")
+		return nil, maircReport{}, errors.New("gen mesh airconditioner: generated empty geometry")
 	}
 
 	for _, b := range builders {
@@ -335,7 +335,7 @@ func maircBuild(opts maircOptions) (*scenemodel.Built, maircReport, error) {
 	layerRoot := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode(nodeName)
 	if err := layerRoot.AddChild(meshNode); err != nil {
-		return nil, maircReport{}, fmt.Errorf("meshairconditioner: attach node: %w", err)
+		return nil, maircReport{}, fmt.Errorf("gen mesh airconditioner: attach node: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -370,7 +370,7 @@ func maircBuild(opts maircOptions) (*scenemodel.Built, maircReport, error) {
 
 func maircWriteGLB(outPath string, opts maircOptions) (maircReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return maircReport{}, errors.New("meshairconditioner: output path is required")
+		return maircReport{}, errors.New("gen mesh airconditioner: output path is required")
 	}
 
 	built, rep, err := maircBuild(opts)
@@ -380,14 +380,14 @@ func maircWriteGLB(outPath string, opts maircOptions) (maircReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return maircReport{}, fmt.Errorf("meshairconditioner: export glb: %w", err)
+		return maircReport{}, fmt.Errorf("gen mesh airconditioner: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return maircReport{}, fmt.Errorf("meshairconditioner: mkdir: %w", err)
+		return maircReport{}, fmt.Errorf("gen mesh airconditioner: mkdir: %w", err)
 	}
 	if err := maircWriteFileAtomic(outPath, glbBytes); err != nil {
-		return maircReport{}, fmt.Errorf("meshairconditioner: write %s: %w", outPath, err)
+		return maircReport{}, fmt.Errorf("gen mesh airconditioner: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

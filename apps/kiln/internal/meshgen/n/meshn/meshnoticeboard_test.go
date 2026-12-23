@@ -212,7 +212,7 @@ func TestMeshNoticeBoardCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVillage,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshnoticeboard village exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh noticeboard village exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mntbResult
@@ -250,7 +250,7 @@ func TestMeshNoticeBoardCLIOperations(t *testing.T) {
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshnoticeboard %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh noticeboard %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+st) {
 			t.Fatalf("unexpected plain stdout for %s: %q", st, stdout.String())

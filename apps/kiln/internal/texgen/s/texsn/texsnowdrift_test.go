@@ -45,7 +45,7 @@ func TestTexSnowDriftAllStylesAndMaps(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "tex", "snowdrift",
-				"-out", outDir,
+				"-o", outDir,
 				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
@@ -133,7 +133,7 @@ func TestTexSnowDriftAllStylesAndMaps(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "snowdrift",
-		"-out", textDir,
+		"-o", textDir,
 		"-style", "crust",
 		"-size", "32",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -161,7 +161,7 @@ func TestTexSnowDriftDeterminismAndSeamless(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "tex", "snowdrift",
-			"-out", tc.dir,
+			"-o", tc.dir,
 			"-style", "powder",
 			"-size", "64",
 			"-repeat", "3",
@@ -261,7 +261,7 @@ func TestTexSnowDriftWearAndTintVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "tex", "snowdrift",
-		"-out", warmDir,
+		"-o", warmDir,
 		"-style", "powder",
 		"-size", "32",
 		"-tint", "#f8a",
@@ -296,15 +296,15 @@ func TestTexSnowDriftCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "snowdrift"}},
-		{"positional arg", []string{"gen", "tex", "snowdrift", "-out", dir, "extra"}},
-		{"invalid style", []string{"gen", "tex", "snowdrift", "-out", dir, "-style", "lava"}},
-		{"size too small", []string{"gen", "tex", "snowdrift", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "snowdrift", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "snowdrift", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "snowdrift", "-out", dir, "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "snowdrift", "-out", dir, "-wear", "-0.1"}},
-		{"wear above one", []string{"gen", "tex", "snowdrift", "-out", dir, "-wear", "1.5"}},
-		{"invalid tint", []string{"gen", "tex", "snowdrift", "-out", dir, "-tint", "not-a-hex"}},
+		{"positional arg", []string{"gen", "tex", "snowdrift", "-o", dir, "extra"}},
+		{"invalid style", []string{"gen", "tex", "snowdrift", "-o", dir, "-style", "lava"}},
+		{"size too small", []string{"gen", "tex", "snowdrift", "-o", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "snowdrift", "-o", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "snowdrift", "-o", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "snowdrift", "-o", dir, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "snowdrift", "-o", dir, "-wear", "-0.1"}},
+		{"wear above one", []string{"gen", "tex", "snowdrift", "-o", dir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "snowdrift", "-o", dir, "-tint", "not-a-hex"}},
 	}
 
 	for _, tc := range cases {
@@ -319,7 +319,7 @@ func TestTexSnowDriftCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "tex", "snowdrift", "-out", dir, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "tex", "snowdrift", "-o", dir, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json usage error exit=%d, want %d", code, ExitUsage)
 	}

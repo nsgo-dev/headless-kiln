@@ -94,7 +94,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mtlpDefaultPreset, "teleporter `preset`: pad, chamber, arch, tesla, alien, or pod")
 	fs.Float64Var(&scale, "scale", mtlpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&active, "active", true, "include bright glowing energy rings and beam or portal field")
@@ -106,11 +106,11 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshteleporter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh teleporter takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshteleporter needs -out <output.glb>")
+			return clikit.Usagef("gen mesh teleporter needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -420,7 +420,7 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 	case "pod":
 		mtlpBuildPod(ms, opts, rng)
 	default:
-		return nil, mtlpReport{}, fmt.Errorf("meshteleporter: unsupported preset %q", opts.preset)
+		return nil, mtlpReport{}, fmt.Errorf("gen mesh teleporter: unsupported preset %q", opts.preset)
 	}
 
 	mtlpScaleAndGroundAll(ms, opts.scale)
@@ -550,14 +550,14 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mtlpReport{}, errors.New("meshteleporter: generated empty scene")
+		return nil, mtlpReport{}, errors.New("gen mesh teleporter: generated empty scene")
 	}
 
 	root := scene3d.NewNode("main")
 	nodeName := "teleporter_" + opts.preset
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mtlpReport{}, fmt.Errorf("meshteleporter: build scene graph: %w", err)
+		return nil, mtlpReport{}, fmt.Errorf("gen mesh teleporter: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -622,15 +622,15 @@ func mtlpWriteGLB(outPath string, opts mtlpOptions) (mtlpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mtlpReport{}, fmt.Errorf("meshteleporter: export glb: %w", err)
+		return mtlpReport{}, fmt.Errorf("gen mesh teleporter: export glb: %w", err)
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return mtlpReport{}, fmt.Errorf("meshteleporter: mkdir %s: %w", dir, err)
+			return mtlpReport{}, fmt.Errorf("gen mesh teleporter: mkdir %s: %w", dir, err)
 		}
 	}
 	if err := os.WriteFile(outPath, glbBytes, 0o644); err != nil {
-		return mtlpReport{}, fmt.Errorf("meshteleporter: write %s: %w", outPath, err)
+		return mtlpReport{}, fmt.Errorf("gen mesh teleporter: write %s: %w", outPath, err)
 	}
 	return rep, nil
 }

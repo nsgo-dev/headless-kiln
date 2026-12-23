@@ -35,7 +35,7 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAbductor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshufo abductor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh ufo abductor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mufoResult
@@ -70,7 +70,7 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 		"-leg-count", "3",
 		"-o", outTripod,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshufo tripod exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh ufo tripod exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTripod) || !strings.Contains(stdout.String(), "preset=tripod") || !strings.Contains(stdout.String(), "legs=3") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

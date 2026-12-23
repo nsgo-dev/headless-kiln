@@ -35,7 +35,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGothic,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgraveyard gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh graveyard gothic exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrvyResult
@@ -71,7 +71,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 		"-fence=false",
 		"-o", outJP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshgraveyard japanese exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh graveyard japanese exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outJP) || !strings.Contains(stdout.String(), "preset=japanese") || !strings.Contains(stdout.String(), "fence=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

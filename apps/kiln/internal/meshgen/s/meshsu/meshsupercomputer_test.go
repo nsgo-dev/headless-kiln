@@ -36,7 +36,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outCray,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsupercomputer cray exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh supercomputer cray exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mspcResult
@@ -76,7 +76,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 		"-cables", "20",
 		"-o", outQuantum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshsupercomputer quantum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh supercomputer quantum exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outQuantum) ||
 		!strings.Contains(stdout.String(), "preset=quantum") ||

@@ -41,7 +41,7 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output contact-sheet PNG `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output contact-sheet PNG `file` (required)")
 	fs.StringVar(&inDir, "in-dir", "", "input `directory` of PNG/JPEG frames sorted by filename")
 	fs.IntVar(&cols, "cols", defaults.Cols, "grid `columns` (0 = auto ceil(sqrt(N)), >=0)")
 	fs.IntVar(&cellWidth, "cell-width", defaults.CellWidth, "cell `width` in pixels (0 = auto max frame width, >=0)")
@@ -56,7 +56,7 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("texcontactsheet requires -out <sheet.png>")
+			return clikit.Usagef("texcontactsheet requires -o <sheet.png>")
 		}
 		if strings.TrimSpace(inDir) == "" && len(args) == 0 {
 			return clikit.Usagef("texcontactsheet requires -in-dir <dir> or at least one frame image argument")

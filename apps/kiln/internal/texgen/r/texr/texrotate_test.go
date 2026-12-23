@@ -35,7 +35,7 @@ func TestTexRotateCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texrotate",
 		"-in", inPath,
-		"-out", out90,
+		"-o", out90,
 		"-angle", "90",
 		"-filter", "bicubic",
 		"-border", "clamp",
@@ -68,7 +68,7 @@ func TestTexRotateCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texrotate",
 		"-in", normIn,
-		"-out", normOut,
+		"-o", normOut,
 		"-angle", "90",
 		"-normal-map",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -96,12 +96,12 @@ func TestTexRotateCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texrotate"},
 		{"texrotate", "-in", inPath},
-		{"texrotate", "-out", outPath},
-		{"texrotate", "-in", inPath, "-out", outPath, "extra"},
-		{"texrotate", "-in", inPath, "-out", outPath, "-filter", "lanczos"},
-		{"texrotate", "-in", inPath, "-out", outPath, "-border", "mirror"},
-		{"texrotate", "-in", inPath, "-out", outPath, "-pivot-x", "-0.1"},
-		{"texrotate", "-in", inPath, "-out", outPath, "-pivot-y", "1.5"},
+		{"texrotate", "-o", outPath},
+		{"texrotate", "-in", inPath, "-o", outPath, "extra"},
+		{"texrotate", "-in", inPath, "-o", outPath, "-filter", "lanczos"},
+		{"texrotate", "-in", inPath, "-o", outPath, "-border", "mirror"},
+		{"texrotate", "-in", inPath, "-o", outPath, "-pivot-x", "-0.1"},
+		{"texrotate", "-in", inPath, "-o", outPath, "-pivot-y", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestTexRotateCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure output.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texrotate", "-in", filepath.Join(dir, "missing.png"), "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texrotate", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want %d", code, ExitFailed)
 	}
 	var errDoc clikit.Result

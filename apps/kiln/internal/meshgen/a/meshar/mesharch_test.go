@@ -30,7 +30,7 @@ func TestMeshArchCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTorii,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marcResult
@@ -64,7 +64,7 @@ func TestMeshArchCLIOperations(t *testing.T) {
 		"gen", "mesh", "arch",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("mesharch roman exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh arch roman exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRoman) || !strings.Contains(stdout.String(), "style=roman") || !strings.Contains(stdout.String(), "submeshes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())

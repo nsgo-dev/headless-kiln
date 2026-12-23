@@ -246,29 +246,29 @@ func msnmNormalizeOptions(opts MeshSnowmobileOptions) (msnmNormalizedOpts, error
 	switch preset {
 	case "sport", "rescue", "military", "vintage", "scifi":
 	default:
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: unsupported preset %q (want sport, rescue, military, vintage, or scifi)", opts.Preset)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: unsupported preset %q (want sport, rescue, military, vintage, or scifi)", opts.Preset)
 	}
 
 	if !msnmIsFinite(opts.Length) || opts.Length <= 0 {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: length must be finite and > 0, got %v", opts.Length)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !msnmIsFinite(opts.Width) || opts.Width <= 0 {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: width must be finite and > 0, got %v", opts.Width)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !msnmIsFinite(opts.Height) || opts.Height <= 0 {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: height must be finite and > 0, got %v", opts.Height)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: height must be finite and > 0, got %v", opts.Height)
 	}
 	if !msnmIsFinite(opts.SkiLength) || opts.SkiLength <= 0 {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: ski-length must be finite and > 0, got %v", opts.SkiLength)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: ski-length must be finite and > 0, got %v", opts.SkiLength)
 	}
 	if !msnmIsFinite(opts.TrackLength) || opts.TrackLength <= 0 {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: track-length must be finite and > 0, got %v", opts.TrackLength)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: track-length must be finite and > 0, got %v", opts.TrackLength)
 	}
 	if !msnmIsFinite(opts.SteerAngle) || opts.SteerAngle < -msnmMaxSteerAngle || opts.SteerAngle > msnmMaxSteerAngle {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: steer-angle must be in [-%.0f, %.0f], got %v", msnmMaxSteerAngle, msnmMaxSteerAngle, opts.SteerAngle)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: steer-angle must be in [-%.0f, %.0f], got %v", msnmMaxSteerAngle, msnmMaxSteerAngle, opts.SteerAngle)
 	}
 	if opts.Segments < msnmMinSegments || opts.Segments > msnmMaxSegments {
-		return msnmNormalizedOpts{}, fmt.Errorf("meshsnowmobile: segments must be in [%d, %d], got %d", msnmMinSegments, msnmMaxSegments, opts.Segments)
+		return msnmNormalizedOpts{}, fmt.Errorf("gen mesh snowmobile: segments must be in [%d, %d], got %d", msnmMinSegments, msnmMaxSegments, opts.Segments)
 	}
 
 	pal := msnmPaletteForPreset(preset)
@@ -279,7 +279,7 @@ func msnmNormalizeOptions(opts MeshSnowmobileOptions) (msnmNormalizedOpts, error
 		}
 		rgb, err := msnmParseHexRGBLinear(c)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("meshsnowmobile: %s: %w", label, err)
+			return [3]float64{}, fmt.Errorf("gen mesh snowmobile: %s: %w", label, err)
 		}
 		return rgb, nil
 	}
@@ -489,7 +489,7 @@ func BuildMeshSnowmobile(opts MeshSnowmobileOptions) (*scenemodel.Built, MeshSno
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("snowmobile")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshSnowmobileReport{}, fmt.Errorf("meshsnowmobile: build scene graph: %w", err)
+		return nil, MeshSnowmobileReport{}, fmt.Errorf("gen mesh snowmobile: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -561,7 +561,7 @@ func BuildMeshSnowmobile(opts MeshSnowmobileOptions) (*scenemodel.Built, MeshSno
 // WriteMeshSnowmobileGLB generates a procedural snowmobile GLB and writes it atomically to outPath.
 func WriteMeshSnowmobileGLB(outPath string, opts MeshSnowmobileOptions) (MeshSnowmobileReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return MeshSnowmobileReport{}, errors.New("meshsnowmobile: output path is required")
+		return MeshSnowmobileReport{}, errors.New("gen mesh snowmobile: output path is required")
 	}
 
 	built, rep, err := BuildMeshSnowmobile(opts)
@@ -571,14 +571,14 @@ func WriteMeshSnowmobileGLB(outPath string, opts MeshSnowmobileOptions) (MeshSno
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return MeshSnowmobileReport{}, fmt.Errorf("meshsnowmobile: export glb: %w", err)
+		return MeshSnowmobileReport{}, fmt.Errorf("gen mesh snowmobile: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshSnowmobileReport{}, fmt.Errorf("meshsnowmobile: mkdir: %w", err)
+		return MeshSnowmobileReport{}, fmt.Errorf("gen mesh snowmobile: mkdir: %w", err)
 	}
 	if err := msnmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshSnowmobileReport{}, fmt.Errorf("meshsnowmobile: write %s: %w", outPath, err)
+		return MeshSnowmobileReport{}, fmt.Errorf("gen mesh snowmobile: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

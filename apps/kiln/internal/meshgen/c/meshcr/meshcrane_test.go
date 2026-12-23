@@ -30,7 +30,7 @@ func TestMeshCraneCLIEndToEnd(t *testing.T) {
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshcrane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh crane exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrnResult
@@ -67,7 +67,7 @@ func TestMeshCraneCLIEndToEnd(t *testing.T) {
 			"-style", style,
 			"-o", outStyle,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("meshcrane %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh crane %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outStyle) || !strings.Contains(stdout.String(), style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())

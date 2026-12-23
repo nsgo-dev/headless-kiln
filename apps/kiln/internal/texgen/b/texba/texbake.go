@@ -79,7 +79,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texbake takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex bake takes no positional arguments, got %d", len(args))
 		}
 
 		if list {
@@ -102,7 +102,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("texbake needs -out-dir <dir> (or -list)")
+			return clikit.Usagef("gen tex bake needs -out-dir <dir> (or -list)")
 		}
 		if size < mediasprite.MinPBRSize || size > mediasprite.MaxPBRSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", mediasprite.MinPBRSize, mediasprite.MaxPBRSize, size)

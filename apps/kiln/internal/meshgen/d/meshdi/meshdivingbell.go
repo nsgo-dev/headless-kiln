@@ -71,7 +71,7 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mdblDefaultPreset, "diving bell `preset`: bathysphere, saturation, victorian, artdeco, wrecked, or gantry")
 	fs.Float64Var(&scale, "scale", mdblDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include emissive interior cabin glow and exterior dive floodlights")
@@ -83,14 +83,14 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshdivingbell takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh divingbell takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshdivingbell needs -out <output.glb>")
+			return clikit.Usagef("gen mesh divingbell needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-out must end in .glb, got %q", outPath)
+			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -149,13 +149,13 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return fmt.Errorf("meshdivingbell: export glb: %w", err)
+			return fmt.Errorf("gen mesh divingbell: export glb: %w", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("meshdivingbell: mkdir: %w", err)
+			return fmt.Errorf("gen mesh divingbell: mkdir: %w", err)
 		}
 		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("meshdivingbell: write %s: %w", outPath, err)
+			return fmt.Errorf("gen mesh divingbell: write %s: %w", outPath, err)
 		}
 
 		rep.Output = outPath
@@ -1398,7 +1398,7 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 	case "gantry":
 		mdblBuildGantry(opts, parts)
 	default:
-		return nil, mdblBellResult{}, fmt.Errorf("meshdivingbell: unknown preset %q", opts.preset)
+		return nil, mdblBellResult{}, fmt.Errorf("gen mesh divingbell: unknown preset %q", opts.preset)
 	}
 
 	bMin, bMax := mdblGroundAndScale(parts.all(), opts.scale)
@@ -1446,7 +1446,7 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("diving_bell")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdblBellResult{}, fmt.Errorf("meshdivingbell: build scene graph: %w", err)
+		return nil, mdblBellResult{}, fmt.Errorf("gen mesh divingbell: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

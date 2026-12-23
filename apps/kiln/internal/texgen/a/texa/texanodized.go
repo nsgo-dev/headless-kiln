@@ -119,7 +119,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "out", "", "output `directory` where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required)")
+	fs.StringVar(&outDir, "o", "", "output `directory` where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required)")
 	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt)")
 	fs.IntVar(&size, "size", tandzDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tandzMinSize, tandzMaxSize))
 	fs.IntVar(&repeat, "repeat", tandzDefaultRepeat, fmt.Sprintf("machined panel or rib tiling `repeat` count (%d..%d)", tandzMinRepeat, tandzMaxRepeat))
@@ -130,11 +130,11 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texanodized takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex anodized takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("texanodized requires -out <directory>")
+			return clikit.Usagef("gen tex anodized requires -o <directory>")
 		}
 
 		style, err := tandzParseStyle(styleStr)

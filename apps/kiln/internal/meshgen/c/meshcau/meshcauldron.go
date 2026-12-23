@@ -89,10 +89,10 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("meshcauldron takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cauldron takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("meshcauldron needs -o <out.glb>")
+			return clikit.Usagef("gen mesh cauldron needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -123,7 +123,7 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		rep, err := authorcore.WriteMeshCauldronGLB(out, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshcauldron:") {
+			if strings.HasPrefix(err.Error(), "gen mesh cauldron:") {
 				return clikit.Usagef("%v", err)
 			}
 			return err

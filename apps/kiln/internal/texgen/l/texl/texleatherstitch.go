@@ -125,7 +125,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&out, "o", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&style, "style", tlthsDefaultStyle, "stitched leather `style` ("+strings.Join(tlthsStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tlthsDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tlthsMinSize, tlthsMaxSize))
 	fs.IntVar(&repeat, "repeat", tlthsDefaultRepeat, fmt.Sprintf("leather panel grid tile `repeat` count across U and V (%d..%d)", tlthsMinRepeat, tlthsMaxRepeat))
@@ -136,11 +136,11 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("texleatherstitch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex leatherstitch takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("texleatherstitch requires -out <dir-or-prefix>")
+			return clikit.Usagef("gen tex leatherstitch requires -o <dir-or-prefix>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

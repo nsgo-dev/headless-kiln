@@ -46,11 +46,11 @@ func mhlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshhelm takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh helm takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshhelm needs -o <output.glb>")
+			return clikit.Usagef("gen mesh helm needs -o <output.glb>")
 		}
 
 		opts := authormeshbook.MeshHelmOptions{
@@ -65,7 +65,7 @@ func mhlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		rep, err := authormeshbook.WriteMeshHelmGLB(outPath, opts)
 		if err != nil {
-			if strings.HasPrefix(err.Error(), "meshhelm: ") &&
+			if strings.HasPrefix(err.Error(), "gen mesh helm: ") &&
 				!strings.Contains(err.Error(), "export glb") &&
 				!strings.Contains(err.Error(), "mkdir") &&
 				!strings.Contains(err.Error(), "write ") {

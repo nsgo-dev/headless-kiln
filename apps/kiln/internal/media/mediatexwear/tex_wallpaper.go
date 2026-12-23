@@ -69,7 +69,7 @@ func ParseTexWallpaperPattern(raw string) (TexWallpaperPattern, error) {
 	case TexWallpaperDamask, TexWallpaperArtDeco, TexWallpaperStripes, TexWallpaperSeigaiha, TexWallpaperTrellis:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texwallpaper pattern %q (want %s)", raw, strings.Join(ListTexWallpaperPatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex wallpaper pattern %q (want %s)", raw, strings.Join(ListTexWallpaperPatterns(), ", "))
 	}
 }
 
@@ -90,7 +90,7 @@ func ParseTexWallpaperMode(raw string) (TexWallpaperMode, error) {
 	case TexWallpaperModeAlbedo, TexWallpaperModeHeight, TexWallpaperModeRoughness, TexWallpaperModeMetallic:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texwallpaper mode %q (want %s)", raw, strings.Join(ListTexWallpaperModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex wallpaper mode %q (want %s)", raw, strings.Join(ListTexWallpaperModes(), ", "))
 	}
 }
 

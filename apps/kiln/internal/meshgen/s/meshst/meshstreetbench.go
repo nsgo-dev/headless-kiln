@@ -129,7 +129,7 @@ func mstrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mstrbDefaultStyle, "street bench `style`: park, plaza, or transit")
 	fs.Float64Var(&length, "length", mstrbDefaultLength, "overall bench `length` along X in meters (1.0..4.0; auto-adjusted per style when unset)")
 	fs.Float64Var(&depth, "depth", mstrbDefaultDepth, "overall bench `depth` along Z in meters (0.40..1.20; auto-adjusted per style when unset)")
@@ -142,11 +142,11 @@ func mstrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshstreetbench takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh streetbench takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshstreetbench needs -out <output.glb>")
+			return clikit.Usagef("gen mesh streetbench needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -321,7 +321,7 @@ func mstrbBuildScene(opts mstrbOptions) (*scenemodel.Built, mstrbReport, error) 
 	case mstrbStyleTransit:
 		mstrbBuildTransit(opts, rng, b)
 	default:
-		return nil, mstrbReport{}, fmt.Errorf("meshstreetbench: unsupported style %q", opts.Style)
+		return nil, mstrbReport{}, fmt.Errorf("gen mesh streetbench: unsupported style %q", opts.Style)
 	}
 
 	allBuckets := []*mstrbSubmesh{
@@ -374,7 +374,7 @@ func mstrbBuildScene(opts mstrbOptions) (*scenemodel.Built, mstrbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("street_bench")
 	if err := root.AddChild(node); err != nil {
-		return nil, mstrbReport{}, fmt.Errorf("meshstreetbench: build scene graph: %w", err)
+		return nil, mstrbReport{}, fmt.Errorf("gen mesh streetbench: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -449,10 +449,10 @@ func mstrbWriteGLB(outPath string, opts mstrbOptions) (mstrbReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mstrbReport{}, fmt.Errorf("meshstreetbench: export glb: %w", err)
+		return mstrbReport{}, fmt.Errorf("gen mesh streetbench: export glb: %w", err)
 	}
 	if err := mstrbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mstrbReport{}, fmt.Errorf("meshstreetbench: write %s: %w", outPath, err)
+		return mstrbReport{}, fmt.Errorf("gen mesh streetbench: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

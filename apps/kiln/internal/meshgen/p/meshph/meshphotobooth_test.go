@@ -72,7 +72,7 @@ func TestMeshPhotoBoothPresetsAndMeshValidity(t *testing.T) {
 			if code := Run([]string{
 				"gen", "mesh", "photobooth",
 				"-preset", preset,
-				"-out", outPath,
+				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("cli %s exit %d: stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
@@ -102,7 +102,7 @@ func TestMeshPhotoBoothFlagsAndDeterminism(t *testing.T) {
 	argsBase := []string{"gen", "mesh", "photobooth", "-preset", "purikura", "-scale", "1.25", "-curtain", "0.65", "-lit=true", "-color", "pink", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(append(append([]string{}, argsBase...), "-out", out), nil, &stdout, &stderr); code != ExitOK {
+		if code := Run(append(append([]string{}, argsBase...), "-o", out), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %d stderr=%s", code, stderr.String())
 		}
 	}
@@ -197,9 +197,9 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 		"-color", "cream",
 		"-seed", "12",
 		"-json",
-		"-out", outJSON,
+		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshphotobooth json exit %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh photobooth json exit %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mphtResult
@@ -219,9 +219,9 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "photobooth",
 		"-preset", "cyber",
-		"-out", outPlain,
+		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshphotobooth plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh photobooth plain exit %d: stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=cyber") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -231,13 +231,13 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 	outErr := filepath.Join(dir, "err.glb")
 	cases := [][]string{
 		{"gen", "mesh", "photobooth"},
-		{"gen", "mesh", "photobooth", "extra.glb", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-preset", "unknown", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-scale", "0", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-scale", "100", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-curtain", "-0.1", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-curtain", "1.5", "-out", outErr},
-		{"gen", "mesh", "photobooth", "-color", "neonpurple", "-out", outErr},
+		{"gen", "mesh", "photobooth", "extra.glb", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-preset", "unknown", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-scale", "0", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-scale", "100", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-curtain", "-0.1", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-curtain", "1.5", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-color", "neonpurple", "-o", outErr},
 	}
 	for _, args := range cases {
 		stdout.Reset()

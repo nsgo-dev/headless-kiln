@@ -38,10 +38,10 @@ func TestMeshTicketGateAllStylesAndGLBValidity(t *testing.T) {
 				"-material", "transit",
 				"-seed", "42",
 				"-json",
-				"-out", outPath,
+				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("meshticketgate %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh ticketgate %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mtckgResult
@@ -257,7 +257,7 @@ func TestMeshTicketGateDeterminismAndPlainOutput(t *testing.T) {
 			"-lit=false",
 			"-material", "dark",
 			"-seed", "99",
-			"-out", out,
+			"-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
@@ -289,17 +289,17 @@ func TestMeshTicketGateValidationErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "mesh", "ticketgate"},
-		{"gen", "mesh", "ticketgate", "extra.glb", "-out", out},
-		{"gen", "mesh", "ticketgate", "-style", "tollbooth", "-out", out},
-		{"gen", "mesh", "ticketgate", "-lanes", "0", "-out", out},
-		{"gen", "mesh", "ticketgate", "-lanes", "5", "-out", out},
-		{"gen", "mesh", "ticketgate", "-open", "-0.1", "-out", out},
-		{"gen", "mesh", "ticketgate", "-open", "1.5", "-out", out},
-		{"gen", "mesh", "ticketgate", "-width", "0.2", "-out", out},
-		{"gen", "mesh", "ticketgate", "-width", "25", "-out", out},
-		{"gen", "mesh", "ticketgate", "-depth", "0.1", "-out", out},
-		{"gen", "mesh", "ticketgate", "-height", "8", "-out", out},
-		{"gen", "mesh", "ticketgate", "-material", "wood", "-out", out},
+		{"gen", "mesh", "ticketgate", "extra.glb", "-o", out},
+		{"gen", "mesh", "ticketgate", "-style", "tollbooth", "-o", out},
+		{"gen", "mesh", "ticketgate", "-lanes", "0", "-o", out},
+		{"gen", "mesh", "ticketgate", "-lanes", "5", "-o", out},
+		{"gen", "mesh", "ticketgate", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "ticketgate", "-open", "1.5", "-o", out},
+		{"gen", "mesh", "ticketgate", "-width", "0.2", "-o", out},
+		{"gen", "mesh", "ticketgate", "-width", "25", "-o", out},
+		{"gen", "mesh", "ticketgate", "-depth", "0.1", "-o", out},
+		{"gen", "mesh", "ticketgate", "-height", "8", "-o", out},
+		{"gen", "mesh", "ticketgate", "-material", "wood", "-o", out},
 	}
 
 	for _, args := range cases {

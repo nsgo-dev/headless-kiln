@@ -116,11 +116,11 @@ func mccdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshcottoncandy takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh cottoncandy takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshcottoncandy needs -o <output.glb>")
+			return clikit.Usagef("gen mesh cottoncandy needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -178,7 +178,7 @@ func mccdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mccdWriteGLB(outPath string, opts mccdOptions) (mccdReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mccdReport{}, errors.New("meshcottoncandy: output path is required")
+		return mccdReport{}, errors.New("gen mesh cottoncandy: output path is required")
 	}
 	built, rep, err := mccdBuildScene(opts)
 	if err != nil {
@@ -186,13 +186,13 @@ func mccdWriteGLB(outPath string, opts mccdOptions) (mccdReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mccdReport{}, fmt.Errorf("meshcottoncandy: export glb: %w", err)
+		return mccdReport{}, fmt.Errorf("gen mesh cottoncandy: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mccdReport{}, fmt.Errorf("meshcottoncandy: mkdir: %w", err)
+		return mccdReport{}, fmt.Errorf("gen mesh cottoncandy: mkdir: %w", err)
 	}
 	if err := mccdWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mccdReport{}, fmt.Errorf("meshcottoncandy: write %s: %w", outPath, err)
+		return mccdReport{}, fmt.Errorf("gen mesh cottoncandy: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -286,7 +286,7 @@ func mccdBuildScene(opts mccdOptions) (*scenemodel.Built, mccdReport, error) {
 	case mccdStyleTabletop:
 		mccdBuildTabletop(b, opts)
 	default:
-		return nil, mccdReport{}, fmt.Errorf("meshcottoncandy: unsupported style %q", opts.Style)
+		return nil, mccdReport{}, fmt.Errorf("gen mesh cottoncandy: unsupported style %q", opts.Style)
 	}
 
 	bulbColor := [4]float64{0.86, 0.82, 0.74, 1.0}
@@ -485,7 +485,7 @@ func mccdBuildScene(opts mccdOptions) (*scenemodel.Built, mccdReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cotton_candy_" + opts.Style)
 	if err := root.AddChild(node); err != nil {
-		return nil, mccdReport{}, fmt.Errorf("meshcottoncandy: build scene graph: %w", err)
+		return nil, mccdReport{}, fmt.Errorf("gen mesh cottoncandy: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

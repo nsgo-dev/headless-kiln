@@ -37,7 +37,7 @@ func TestTexMetalPlateCLIOperations(t *testing.T) {
 		"-out-metallic", outMetal,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetalplate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex metalplate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tmtpResult
@@ -75,7 +75,7 @@ func TestTexMetalPlateCLIOperations(t *testing.T) {
 		"-rivets=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmetalplate text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex metalplate text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSciFi) || !strings.Contains(stdout.String(), "pattern=scifi") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())

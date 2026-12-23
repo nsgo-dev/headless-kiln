@@ -81,7 +81,7 @@ func mclwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mclwmDefaultPreset, "claw machine `preset`: arcade, ufo, pastel, retro, mini, or cyber")
 	fs.Float64Var(&scale, "scale", mclwmDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.IntVar(&prizes, "prizes", mclwmDefaultPrizes, "number of plush toys and prize capsules piled inside (4..18)")
@@ -93,11 +93,11 @@ func mclwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("meshclawmachine takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh clawmachine takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshclawmachine needs -out <output.glb>")
+			return clikit.Usagef("gen mesh clawmachine needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -351,7 +351,7 @@ type mclwmParts struct {
 func mclwmBuild(opts mclwmOptions) (*scenemodel.Built, mclwmReport, error) {
 	spec, ok := mclwmSpecForPreset(opts.preset)
 	if !ok {
-		return nil, mclwmReport{}, fmt.Errorf("meshclawmachine: unsupported preset %q", opts.preset)
+		return nil, mclwmReport{}, fmt.Errorf("gen mesh clawmachine: unsupported preset %q", opts.preset)
 	}
 
 	colorTheme := opts.color
@@ -543,7 +543,7 @@ func mclwmBuild(opts mclwmOptions) (*scenemodel.Built, mclwmReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mclwmReport{}, fmt.Errorf("meshclawmachine: build scene graph: %w", err)
+		return nil, mclwmReport{}, fmt.Errorf("gen mesh clawmachine: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -612,7 +612,7 @@ func mclwmBuild(opts mclwmOptions) (*scenemodel.Built, mclwmReport, error) {
 
 func mclwmWriteGLB(outPath string, opts mclwmOptions) (mclwmReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mclwmReport{}, errors.New("meshclawmachine: output path is required")
+		return mclwmReport{}, errors.New("gen mesh clawmachine: output path is required")
 	}
 
 	built, rep, err := mclwmBuild(opts)
@@ -622,14 +622,14 @@ func mclwmWriteGLB(outPath string, opts mclwmOptions) (mclwmReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mclwmReport{}, fmt.Errorf("meshclawmachine: export glb: %w", err)
+		return mclwmReport{}, fmt.Errorf("gen mesh clawmachine: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mclwmReport{}, fmt.Errorf("meshclawmachine: mkdir: %w", err)
+		return mclwmReport{}, fmt.Errorf("gen mesh clawmachine: mkdir: %w", err)
 	}
 	if err := mclwmWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mclwmReport{}, fmt.Errorf("meshclawmachine: write %s: %w", outPath, err)
+		return mclwmReport{}, fmt.Errorf("gen mesh clawmachine: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

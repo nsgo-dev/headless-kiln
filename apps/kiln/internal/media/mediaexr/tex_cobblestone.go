@@ -77,7 +77,7 @@ func ParseTexCobblestonePattern(raw string) (TexCobblestonePattern, error) {
 	case TexCobblestoneCobble, TexCobblestoneFlagstone, TexCobblestoneFan, TexCobblestoneAshlar, TexCobblestoneRiverstone:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown texcobblestone pattern %q (want %s)", raw, strings.Join(ListTexCobblestonePatterns(), ", "))
+		return "", fmt.Errorf("unknown gen tex cobblestone pattern %q (want %s)", raw, strings.Join(ListTexCobblestonePatterns(), ", "))
 	}
 }
 
@@ -98,7 +98,7 @@ func ParseTexCobblestoneMode(raw string) (TexCobblestoneMode, error) {
 	case TexCobblestoneAlbedo, TexCobblestoneHeight, TexCobblestoneRoughness, TexCobblestoneMask:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown texcobblestone mode %q (want %s)", raw, strings.Join(ListTexCobblestoneModes(), ", "))
+		return "", fmt.Errorf("unknown gen tex cobblestone mode %q (want %s)", raw, strings.Join(ListTexCobblestoneModes(), ", "))
 	}
 }
 

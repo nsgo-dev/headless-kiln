@@ -264,7 +264,7 @@ func TestMeshPokerTableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outVIP,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpokertable vip exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh pokertable vip exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mpkrtResult
@@ -300,7 +300,7 @@ func TestMeshPokerTableCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outCasino,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshpokertable casino exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh pokertable casino exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCasino) ||
 		!strings.Contains(stdout.String(), "style=casino") ||

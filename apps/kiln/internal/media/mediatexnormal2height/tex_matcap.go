@@ -251,7 +251,7 @@ func ParseTexMatcapPreset(raw string) (string, error) {
 			return spec.name, nil
 		}
 	}
-	return "", fmt.Errorf("unknown texmatcap preset %q (want %s)", raw, strings.Join(ListTexMatcapPresets(), ", "))
+	return "", fmt.Errorf("unknown gen tex matcap preset %q (want %s)", raw, strings.Join(ListTexMatcapPresets(), ", "))
 }
 
 func tmcpLookupPreset(name string) (tmcpPresetSpec, error) {
@@ -264,29 +264,29 @@ func tmcpLookupPreset(name string) (tmcpPresetSpec, error) {
 			return spec, nil
 		}
 	}
-	return tmcpPresetSpec{}, fmt.Errorf("unknown texmatcap preset %q (want %s)", name, strings.Join(ListTexMatcapPresets(), ", "))
+	return tmcpPresetSpec{}, fmt.Errorf("unknown gen tex matcap preset %q (want %s)", name, strings.Join(ListTexMatcapPresets(), ", "))
 }
 
 // TexMatcap synthesizes an opaque square spherical MatCap texture.
 func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	if opts.Size < MinTexMatcapSize || opts.Size > MaxTexMatcapSize {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: size must be between %d and %d, got %d", MinTexMatcapSize, MaxTexMatcapSize, opts.Size)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: size must be between %d and %d, got %d", MinTexMatcapSize, MaxTexMatcapSize, opts.Size)
 	}
 	spec, err := tmcpLookupPreset(opts.Preset)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: %w", err)
 	}
 	if math.IsNaN(opts.KeyAzimuth) || math.IsInf(opts.KeyAzimuth, 0) {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: key-azimuth must be finite, got %v", opts.KeyAzimuth)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: key-azimuth must be finite, got %v", opts.KeyAzimuth)
 	}
 	if math.IsNaN(opts.KeyElevation) || math.IsInf(opts.KeyElevation, 0) {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: key-elevation must be finite, got %v", opts.KeyElevation)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: key-elevation must be finite, got %v", opts.KeyElevation)
 	}
 
 	roughness := spec.roughness
 	if opts.Roughness != -1 {
 		if math.IsNaN(opts.Roughness) || math.IsInf(opts.Roughness, 0) || opts.Roughness < MinTexMatcapRoughness || opts.Roughness > MaxTexMatcapRoughness {
-			return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: roughness must be -1 or in [%g, %g], got %v", MinTexMatcapRoughness, MaxTexMatcapRoughness, opts.Roughness)
+			return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: roughness must be -1 or in [%g, %g], got %v", MinTexMatcapRoughness, MaxTexMatcapRoughness, opts.Roughness)
 		}
 		roughness = opts.Roughness
 	}
@@ -294,7 +294,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	metallic := spec.metallic
 	if opts.Metallic != -1 {
 		if math.IsNaN(opts.Metallic) || math.IsInf(opts.Metallic, 0) || opts.Metallic < MinTexMatcapMetallic || opts.Metallic > MaxTexMatcapMetallic {
-			return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: metallic must be -1 or in [%g, %g], got %v", MinTexMatcapMetallic, MaxTexMatcapMetallic, opts.Metallic)
+			return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: metallic must be -1 or in [%g, %g], got %v", MinTexMatcapMetallic, MaxTexMatcapMetallic, opts.Metallic)
 		}
 		metallic = opts.Metallic
 	}
@@ -302,7 +302,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	rimStrength := spec.rimStrength
 	if opts.RimStrength != -1 {
 		if math.IsNaN(opts.RimStrength) || math.IsInf(opts.RimStrength, 0) || opts.RimStrength < MinTexMatcapRimStrength || opts.RimStrength > MaxTexMatcapRimStrength {
-			return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: rim-strength must be -1 or in [%g, %g], got %v", MinTexMatcapRimStrength, MaxTexMatcapRimStrength, opts.RimStrength)
+			return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: rim-strength must be -1 or in [%g, %g], got %v", MinTexMatcapRimStrength, MaxTexMatcapRimStrength, opts.RimStrength)
 		}
 		rimStrength = opts.RimStrength
 	}
@@ -310,7 +310,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	toonSteps := spec.toonSteps
 	if opts.ToonSteps != 0 {
 		if opts.ToonSteps < MinTexMatcapToonSteps || opts.ToonSteps > MaxTexMatcapToonSteps {
-			return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: toon-steps must be 0 or in [%d, %d], got %d", MinTexMatcapToonSteps, MaxTexMatcapToonSteps, opts.ToonSteps)
+			return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: toon-steps must be 0 or in [%d, %d], got %d", MinTexMatcapToonSteps, MaxTexMatcapToonSteps, opts.ToonSteps)
 		}
 		toonSteps = opts.ToonSteps
 	}
@@ -321,7 +321,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	}
 	baseColor, err := tmcpParseHexLinear(baseHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: base-color: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: base-color: %w", err)
 	}
 
 	rimHex := spec.rimHex
@@ -330,20 +330,20 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	}
 	rimColor, err := tmcpParseHexLinear(rimHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: rim-color: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: rim-color: %w", err)
 	}
 
 	fillColor, err := tmcpParseHexLinear(spec.fillHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: fill color: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: fill color: %w", err)
 	}
 	keyColor, err := tmcpParseHexLinear(spec.keyHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: key color: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: key color: %w", err)
 	}
 	ambientColor, err := tmcpParseHexLinear(spec.ambientHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("texmatcap: ambient color: %w", err)
+		return nil, TexMatcapReport{}, fmt.Errorf("gen tex matcap: ambient color: %w", err)
 	}
 
 	keyDir := tmcpDirectionFromAngles(opts.KeyAzimuth, opts.KeyElevation)
@@ -422,7 +422,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 // TexMatcapFile synthesizes a MatCap texture and writes it as a PNG to outPath.
 func TexMatcapFile(outPath string, opts TexMatcapOptions) (TexMatcapReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return TexMatcapReport{}, fmt.Errorf("texmatcap: output path is required")
+		return TexMatcapReport{}, fmt.Errorf("gen tex matcap: output path is required")
 	}
 	img, report, err := TexMatcap(opts)
 	if err != nil {
@@ -430,11 +430,11 @@ func TexMatcapFile(outPath string, opts TexMatcapOptions) (TexMatcapReport, erro
 	}
 	if dir := filepath.Dir(outPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexMatcapReport{}, fmt.Errorf("texmatcap: create output directory: %w", err)
+			return TexMatcapReport{}, fmt.Errorf("gen tex matcap: create output directory: %w", err)
 		}
 	}
 	if err := mediaexr.WritePNG(outPath, img); err != nil {
-		return TexMatcapReport{}, fmt.Errorf("texmatcap: %w", err)
+		return TexMatcapReport{}, fmt.Errorf("gen tex matcap: %w", err)
 	}
 	report.Output = outPath
 	return report, nil

@@ -29,7 +29,7 @@ func TestTexRustCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrust exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex rust exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trstResult
@@ -68,7 +68,7 @@ func TestTexRustCLIOperations(t *testing.T) {
 		"-mask",
 		"-o", maskOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrust text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex rust text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), maskOut) || !strings.Contains(stdout.String(), "mode=verdigris") || !strings.Contains(stdout.String(), "mask=true") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
