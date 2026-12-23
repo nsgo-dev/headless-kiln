@@ -7,7 +7,7 @@ import (
 	"math"
 )
 
-// Triangles returns the triangles Blender draws face f with, as corner indices into the mesh's corners: a triangle as it is; a quad split on its 0-2 diagonal unless the quad folds at corner 1 or 3, where that diagonal leaves it, when it is split on 1-3; a larger face by ear clipping in the face's plane (earClip).
+// Triangles returns the triangles Blender draws face f with, as corner indices into the mesh's corners: a triangle as it is; a quad split on its 0-2 diagonal unless the quad folds at corner 1 or 3, where that diagonal leaves it, when it is split on 1-3; a larger face by ear clipping in the face's plane (EarClip).
 func (m *Mesh) Triangles(f int) [][3]int32 {
 	a, b := m.Face(f)
 	n := b - a
@@ -28,14 +28,14 @@ func (m *Mesh) Triangles(f int) [][3]int32 {
 		pts = append(pts, m.pos(m.CornerVerts[c]))
 	}
 	var out [][3]int32
-	for _, t := range earClip(planar(pts, m.faceNormal(f))) {
+	for _, t := range EarClip(planar(pts, m.faceNormal(f))) {
 		out = append(out, [3]int32{int32(a + t[0]), int32(a + t[1]), int32(a + t[2])})
 	}
 	return out
 }
 
-// earClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. Each time the search had to pass over corners that were not ears before finding one, other than for the first ear, it turns round and goes on the other way from the corner before the previous one. This gives Blender's triangles for every convex polygon tried and for about nine in ten strongly concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway. Each ear is listed from the corner before it, and the last triangle from its lowest corner, as Blender lists them.
-func earClip(q [][2]float64) [][3]int {
+// EarClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. Each time the search had to pass over corners that were not ears before finding one, other than for the first ear, it turns round and goes on the other way from the corner before the previous one. This gives Blender's triangles for every convex polygon tried and for about nine in ten strongly concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway. Each ear is listed from the corner before it, and the last triangle from its lowest corner, as Blender lists them.
+func EarClip(q [][2]float64) [][3]int {
 	n := len(q)
 	next, prev := make([]int, n), make([]int, n)
 	for i := range n {

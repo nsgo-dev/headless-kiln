@@ -238,6 +238,10 @@ func compareAttributes(t *testing.T, at string, attrs *gn.Attributes, want map[s
 		if a == nil {
 			a = attrs.Get(n)
 		}
+		if a == nil && wa.Data == "" {
+			// An attribute on a domain with no elements holds nothing to compare.
+			continue
+		}
 		if a == nil {
 			t.Errorf("%s%s: missing", at, n)
 			continue
@@ -326,3 +330,5 @@ func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "meshop_b52") }
 
 // TestSplines holds Set Spline Type, the handle nodes, the curve inputs and the spline setters to Blender.
 func TestSplines(t *testing.T) { checkGeometryFixture(t, "spline_b52") }
+
+func TestSampling(t *testing.T) { checkGeometryFixture(t, "sample_b52") }

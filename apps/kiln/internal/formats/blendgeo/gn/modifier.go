@@ -265,9 +265,25 @@ func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]
 		}
 		g.Instances = in
 	}
-	// Blender stores the outputs domain by domain, points first.
+	// Blender evaluates every output on the geometry as it was before storing any of them, then stores them domain by domain, points first.
 	order := slices.Clone(t.Outputs)
 	slices.SortStableFunc(order, func(a, b *IfaceSocket) int { return int(a.Domain) - int(b.Domain) })
+	var mesh *Mesh
+	var points *PointCloud
+	var curves *Curves
+	var inst *Instances
+	var sets []func()
+	eval := func(comp Component, attrs *Attributes, name string, d Domain, f *Field) error {
+		a, err := NewContext(comp, d).EvalFull(f)
+		if err != nil {
+			return err
+		}
+		sets = append(sets, func() {
+			attrs.Remove(name)
+			attrs.Set(&Attribute{Name: name, Domain: d, DataType: DataTypeOf(f.Type), Data: a})
+		})
+		return nil
+	}
 	for _, is := range order {
 		if !is.Type.Data() || is.Type == TString || is.Type == TMenu {
 			continue
@@ -277,46 +293,49 @@ func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]
 		if name == "" || v.Field == nil {
 			continue
 		}
+		var err error
 		if g.Mesh != nil && is.Domain <= Corner {
-			mesh := g.Mesh.Copy()
-			if err := store(mesh, &mesh.Attributes, name, is.Domain, v.Field); err != nil {
-				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+			if mesh == nil {
+				mesh = g.Mesh.Copy()
 			}
-			g.Mesh = mesh
+			err = eval(g.Mesh, &mesh.Attributes, name, is.Domain, v.Field)
 		}
-		if g.Points != nil && is.Domain == Point {
-			pc := g.Points.Copy()
-			if err := store(pc, &pc.Attributes, name, is.Domain, v.Field); err != nil {
-				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+		if err == nil && g.Points != nil && is.Domain == Point {
+			if points == nil {
+				points = g.Points.Copy()
 			}
-			g.Points = pc
+			err = eval(g.Points, &points.Attributes, name, is.Domain, v.Field)
 		}
-		if g.Curves != nil && (is.Domain == Point || is.Domain == Curve) {
-			cv := g.Curves.Copy()
-			if err := store(cv, &cv.Attributes, name, is.Domain, v.Field); err != nil {
-				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+		if err == nil && g.Curves != nil && (is.Domain == Point || is.Domain == Curve) {
+			if curves == nil {
+				curves = g.Curves.Copy()
 			}
-			g.Curves = cv
+			err = eval(g.Curves, &curves.Attributes, name, is.Domain, v.Field)
 		}
-		if g.Instances != nil && is.Domain == Instance {
-			in := g.Instances.Copy()
-			if err := store(in, &in.Attributes, name, is.Domain, v.Field); err != nil {
-				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+		if err == nil && g.Instances != nil && is.Domain == Instance {
+			if inst == nil {
+				inst = g.Instances.Copy()
 			}
-			g.Instances = in
+			err = eval(g.Instances, &inst.Attributes, name, is.Domain, v.Field)
 		}
+		if err != nil {
+			return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+		}
+	}
+	for _, set := range sets {
+		set()
+	}
+	if mesh != nil {
+		g.Mesh = mesh
+	}
+	if points != nil {
+		g.Points = points
+	}
+	if curves != nil {
+		g.Curves = curves
+	}
+	if inst != nil {
+		g.Instances = inst
 	}
 	return g, nil
-}
-
-// store evaluates field f on domain d of comp and sets it as attribute name of attrs, in the data type a field of its type is stored as.
-func store(comp Component, attrs *Attributes, name string, d Domain, f *Field) error {
-	ctx := NewContext(comp, d)
-	a, err := ctx.EvalFull(f)
-	if err != nil {
-		return err
-	}
-	attrs.Remove(name)
-	attrs.Set(&Attribute{Name: name, Domain: d, DataType: DataTypeOf(f.Type), Data: a})
-	return nil
 }

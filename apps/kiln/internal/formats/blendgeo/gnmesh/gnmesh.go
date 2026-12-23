@@ -1,6 +1,6 @@
-// Package gnmesh evaluates the mesh operations, topology and sampling nodes of Blender's geometry nodes: the topology lookups (Corners of Vertex, Face and Edge, Edges of Vertex and Corner, Face of Corner, Vertex of Corner, Offset Corner in Face) and the mesh measures (Edge Angle, Edge Neighbors, Edge Vertices, Face Area, Is Face Planar, Face Neighbors, Vertex Neighbors, Mesh Island); the field statistics (Accumulate Field, Evaluate at Index, Evaluate on Domain, Field Average, Field Variance, Field Min & Max, Attribute Statistic, Sample Index); and the nodes that walk the mesh or its positions (Blur Attribute, Face Group Boundaries, Edges to Face Groups, Shortest Edge Paths, Edge Paths to Selection, Index of Nearest); and the mesh operations Flip Faces, Split Edges and Scale Elements, and Cluster by Connected and Cluster by Distance.
+// Package gnmesh evaluates the mesh operations, topology and sampling nodes of Blender's geometry nodes: the topology lookups (Corners of Vertex, Face and Edge, Edges of Vertex and Corner, Face of Corner, Vertex of Corner, Offset Corner in Face) and the mesh measures (Edge Angle, Edge Neighbors, Edge Vertices, Face Area, Is Face Planar, Face Neighbors, Vertex Neighbors, Mesh Island); the field statistics (Accumulate Field, Evaluate at Index, Evaluate on Domain, Field Average, Field Variance, Field Min & Max, Attribute Statistic, Sample Index); and the nodes that walk the mesh or its positions (Blur Attribute, Face Group Boundaries, Edges to Face Groups, Shortest Edge Paths, Edge Paths to Selection, Index of Nearest); the mesh operations Flip Faces, Split Edges and Scale Elements, and Cluster by Connected and Cluster by Distance; and the samplers Geometry Proximity, Sample Nearest, Sample Nearest Surface, Raycast and Sample UV Surface.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_topo_fixtures.py, make_field_fixtures.py and make_meshop_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_topo_fixtures.py, make_field_fixtures.py, make_meshop_fixtures.py and make_sample_fixtures.py, without reference to Blender's source code.
 package gnmesh
 
 import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -50,5 +50,10 @@ func Nodes() gn.Registry {
 		"GeometryNodeScaleElements":            {Exec: scaleElements, Implicit: map[string]gn.Implicit{"Center": gn.ImplicitPosition}},
 		"GeometryNodeClusterByConnected":       {Exec: clusterByConnected, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
 		"GeometryNodeClusterByDistance":        {Exec: clusterByDistance, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
+		"GeometryNodeProximity":                {Exec: proximity, Implicit: map[string]gn.Implicit{"Source Position": gn.ImplicitPosition}},
+		"GeometryNodeSampleNearest":            {Exec: sampleNearest, Implicit: map[string]gn.Implicit{"Sample Position": gn.ImplicitPosition}},
+		"GeometryNodeSampleNearestSurface":     {Exec: sampleNearestSurface, Implicit: map[string]gn.Implicit{"Sample Position": gn.ImplicitPosition}},
+		"GeometryNodeRaycast":                  {Exec: raycast, Implicit: map[string]gn.Implicit{"Source Position": gn.ImplicitPosition}},
+		"GeometryNodeSampleUVSurface":          {Exec: sampleUVSurface},
 	}
 }
