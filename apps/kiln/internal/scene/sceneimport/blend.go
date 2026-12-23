@@ -1047,6 +1047,17 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	if len(m.UVs) > 0 {
 		uv = m.UVs[0].Data
 	}
+	// Blender's exporter writes every UV map as a TEXCOORD set; kiln keeps the render one first, as TEXCOORD_0, which the materials are baked over, and the others follow in their order. A map without data, as one of a mesh without corners, is left out.
+	var uvSets [][][2]float32
+	if uv != nil {
+		for _, u := range m.UVs[1:] {
+			if len(u.Data) == len(m.CornerVerts) {
+				uvSets = append(uvSets, u.Data)
+			}
+		}
+	}
+	var uvTable customTable
+	uvRow := make([]float32, 0, 2*len(uvSets))
 	slots := bi.slots(o, m)
 	// The colour attribute a material draws as its base colour, the render one when it names none.
 	var col *blend.ColorAttribute
@@ -1070,6 +1081,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		v     int32
 		n     [3]float32
 		uv    [2]float32
+		uvs   int32
 		col   [4]float32
 		extra int32
 		keyN  int32
@@ -1100,6 +1112,13 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 				kv := key{v: m.CornerVerts[c], n: roundNormal(normals[c])}
 				if uv != nil {
 					kv.uv = [2]float32{uv[c][0] - tu, 1 - (uv[c][1] - tv)}
+				}
+				if uvSets != nil {
+					uvRow = uvRow[:0]
+					for _, set := range uvSets {
+						uvRow = append(uvRow, set[c][0], 1-set[c][1])
+					}
+					kv.uvs = uvTable.id(uvRow)
 				}
 				if col != nil {
 					if col.Corner {
@@ -1148,6 +1167,15 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		im.nrm = append(im.nrm, [3]float64{float64(k.n[0]), float64(k.n[1]), float64(k.n[2])})
 		if uv != nil {
 			im.uv = append(im.uv, [2]float64{float64(k.uv[0]), 1 - float64(k.uv[1])})
+		}
+		if uvSets != nil {
+			r := uvTable.rows[k.uvs]
+			for i := range uvSets {
+				if i == len(im.uvSets) {
+					im.uvSets = append(im.uvSets, make([][2]float64, 0, len(w.Keys)))
+				}
+				im.uvSets[i] = append(im.uvSets[i], [2]float64{float64(r[2*i]), 1 - float64(r[2*i+1])})
+			}
 		}
 		if col != nil {
 			im.col = append(im.col, [4]float64{float64(k.col[0]), float64(k.col[1]), float64(k.col[2]), float64(k.col[3])})
