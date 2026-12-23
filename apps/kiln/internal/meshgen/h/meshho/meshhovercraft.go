@@ -12,7 +12,7 @@ import (
 
 var MeshhovercraftCommand = &clikit.Command{
 	Name:    "meshhovercraft",
-	Summary: "Generate procedural amphibious hovercraft and repulsor skiff GLBs (military, rescue, swamp, ferry, scifi)",
+	Summary: "Generate procedural amphibious hovercraft and repulsor skiff GLBs (military, rescue, swamp, ferry, scifi, patrol, landing-craft, passenger-ferry)",
 	Define:  mhvcDefine,
 }
 
@@ -38,10 +38,11 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glassColor  string
 		accentColor string
 		asJSON      bool
+		own         mhvcrFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "hovercraft `preset`: military, rescue, swamp, ferry, or scifi")
+	fs.StringVar(&preset, "preset", defaults.Preset, "hovercraft `preset`: military, rescue, swamp, ferry, scifi, or one of "+strings.Join(mhvcrPresetNames, ", ")+", the coast-guard patrol hovercraft, the olive-drab assault landing craft and the civilian passenger ferry")
 	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall `width` in meters (0 uses preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 uses preset default)")
@@ -54,6 +55,7 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cabin glass `color` in #RRGGBB hex (default depends on preset)")
 	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "trim stripe and emissive accent `color` in #RRGGBB hex (default depends on preset)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -65,10 +67,20 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mhvcrPresets[preset]; ok {
+			return mhvcrRun(a, set, mhvcrArgs{preset: preset, width: width, length: length, height: height, seed: seed, out: outPath, asJSON: asJSON, own: own})
+		}
+		for _, name := range mhvcrOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(mhvcrPresetNames, ", "))
+			}
+		}
 		switch preset {
 		case "military", "rescue", "swamp", "ferry", "scifi":
 		default:
-			return clikit.Usagef("-preset must be military, rescue, swamp, ferry, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be military, rescue, swamp, ferry, scifi, or %s, got %q", strings.Join(mhvcrPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

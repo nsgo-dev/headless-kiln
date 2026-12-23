@@ -31,12 +31,6 @@ const (
 	mhvcrMaxRudder    = 30.0
 )
 
-var MeshhovercraftboatCommand = &clikit.Command{
-	Name:    "meshhovercraftboat",
-	Summary: "Generate procedural amphibious air-cushion hovercraft GLBs (patrol, military, ferry)",
-	Define:  mhvcrDefine,
-}
-
 type mhvcrOptions struct {
 	Style  string
 	Width  float64
@@ -69,81 +63,99 @@ type mhvcrResult struct {
 	mhvcrReport
 }
 
-func mhvcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		rudder  float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mhvcrPresets are the -preset values of gen mesh hovercraft that build the hovercraft kiln gen mesh hovercraftboat built before it was merged into hovercraft, each naming the hovercraftboat style it builds.
+var mhvcrPresets = map[string]string{
+	"patrol":          "patrol",
+	"landing-craft":   "military",
+	"passenger-ferry": "ferry",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhvcrDefaultStyle, "hovercraft `style`: patrol, military, or ferry")
-	fs.Float64Var(&width, "width", 0, "overall beam width along X in `metres` in [2.0, 28.0] (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall hull length along Z in `metres` in [3.0, 48.0] (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall craft height above Y=0 in `metres` in [1.5, 16.0] (0 uses style default)")
-	fs.Float64Var(&rudder, "rudder", 0, "vertical steering rudder deflection in `degrees` in [-30, 30]")
-	fs.BoolVar(&lit, "lit", true, "illuminate spotlight, navigation, and strobe lights")
-	fs.Int64Var(&seed, "seed", mhvcrDefaultSeed, "deterministic PRNG `seed` for rotor phase and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mhvcrPresetNames lists mhvcrPresets in help order.
+var mhvcrPresetNames = []string{"patrol", "landing-craft", "passenger-ferry"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh hovercraftboat takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh hovercraftboat needs -o <output.glb>")
-		}
+// mhvcrOnly are the flags that only the hovercraftboat presets read.
+var mhvcrOnly = []string{"rudder", "lit"}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mhvcrValidStyle(style) {
-			return clikit.Usagef("-style must be patrol, military, or ferry, got %q", style)
-		}
+// mhvcrFlags are the hovercraftboat presets' own flags.
+type mhvcrFlags struct {
+	rudder float64
+	lit    bool
+}
 
-		if !mhvcrIsFinite(width) || (width != 0 && (width < mhvcrMinWidth || width > mhvcrMaxWidth)) {
-			return clikit.Usagef("-width must be 0 or in [%v, %v], got %v", mhvcrMinWidth, mhvcrMaxWidth, width)
-		}
-		if !mhvcrIsFinite(depth) || (depth != 0 && (depth < mhvcrMinDepth || depth > mhvcrMaxDepth)) {
-			return clikit.Usagef("-depth must be 0 or in [%v, %v], got %v", mhvcrMinDepth, mhvcrMaxDepth, depth)
-		}
-		if !mhvcrIsFinite(height) || (height != 0 && (height < mhvcrMinHeight || height > mhvcrMaxHeight)) {
-			return clikit.Usagef("-height must be 0 or in [%v, %v], got %v", mhvcrMinHeight, mhvcrMaxHeight, height)
-		}
-		if !mhvcrIsFinite(rudder) || rudder < mhvcrMinRudder || rudder > mhvcrMaxRudder {
-			return clikit.Usagef("-rudder must be in [%v, %v], got %v", mhvcrMinRudder, mhvcrMaxRudder, rudder)
-		}
+func (f *mhvcrFlags) define(fs *flag.FlagSet) {
+	names := strings.Join(mhvcrPresetNames, ", ")
+	fs.Float64Var(&f.rudder, "rudder", 0, "with "+names+", vertical steering rudder deflection in `degrees` in [-30, 30]")
+	fs.BoolVar(&f.lit, "lit", true, "with "+names+", illuminate spotlight, navigation, and strobe lights")
+}
 
-		opts := mhvcrOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Rudder: rudder,
-			Lit:    lit,
-			Seed:   seed,
-		}
+// mhvcrArgs are the hovercraft flags the hovercraftboat presets read.
+type mhvcrArgs struct {
+	preset                string
+	width, length, height float64
+	seed                  int64
+	out                   string
+	asJSON                bool
+	own                   mhvcrFlags
+}
 
-		rep, err := mhvcrWriteGLB(outPath, opts)
-		if err != nil {
-			return err
+// mhvcrRun builds a hovercraftboat preset with its own builder: -length is its hull length, and -width, -height and -seed keep their names, each taking hovercraftboat's default when unset and its range when set.
+func mhvcrRun(a *clikit.IO, set map[string]bool, v mhvcrArgs) error {
+	for _, name := range []string{"skirt-height", "fan-count", "segments", "hull-color", "skirt-color", "glass-color", "accent-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		doc := mhvcrResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshhovercraftboat"},
-			mhvcrReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, rudder=%.1fdeg, lit=%t, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Rudder, rep.Lit, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	pickFloat := func(name string, flagValue float64) float64 {
+		if set[name] {
+			return flagValue
+		}
+		return 0
+	}
+	width := pickFloat("width", v.width)
+	depth := pickFloat("length", v.length)
+	height := pickFloat("height", v.height)
+	rudder := v.own.rudder
+	seed := mhvcrDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	if !mhvcrIsFinite(width) || (width != 0 && (width < mhvcrMinWidth || width > mhvcrMaxWidth)) {
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinWidth, mhvcrMaxWidth, v.preset, width)
+	}
+	if !mhvcrIsFinite(depth) || (depth != 0 && (depth < mhvcrMinDepth || depth > mhvcrMaxDepth)) {
+		return clikit.Usagef("-length must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinDepth, mhvcrMaxDepth, v.preset, depth)
+	}
+	if !mhvcrIsFinite(height) || (height != 0 && (height < mhvcrMinHeight || height > mhvcrMaxHeight)) {
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinHeight, mhvcrMaxHeight, v.preset, height)
+	}
+	if !mhvcrIsFinite(rudder) || rudder < mhvcrMinRudder || rudder > mhvcrMaxRudder {
+		return clikit.Usagef("-rudder must be in [%v, %v], got %v", mhvcrMinRudder, mhvcrMaxRudder, rudder)
+	}
+
+	opts := mhvcrOptions{
+		Style:  mhvcrPresets[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Rudder: rudder,
+		Lit:    v.own.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mhvcrWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mhvcrResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshhovercraft"},
+		mhvcrReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, rudder=%.1fdeg, lit=%t, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Width, rep.Depth, rep.Height, rep.Rudder, rep.Lit, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mhvcrValidStyle(style string) bool {
