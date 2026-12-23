@@ -44,7 +44,7 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&at, "time", 0, "edit the key at this time in `seconds` (excludes -from/-to; required by breakdown)")
 	fs.Float64Var(&from, "from", 0, "first `seconds` of the key range to edit, inclusive (with -to)")
 	fs.Float64Var(&to, "to", 0, "last `seconds` of the key range to edit, inclusive (with -from)")
-	fs.StringVar(&joints, "joints", "", "comma-separated node `names` to edit (all nodes when omitted)")
+	fs.StringVar(&joints, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted)")
 	fs.StringVar(&channels, "channels", "all", "comma-separated `paths` to edit: translation, rotation, scale, weights, or all")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

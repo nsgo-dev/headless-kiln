@@ -354,7 +354,7 @@ func TestAnimBlendMixMaskPrefix(t *testing.T) {
 	opts.ClipB = "walk"
 	opts.OutName = "upper_walk"
 	opts.Weight = 0.5
-	opts.MaskPrefixes = []string{"Arm"}
+	opts.MaskPrefixes = []string{"Arm*"}
 	opts.FPS = 30.0
 
 	rep, err := BlendAnimGLB(inPath, outPath, opts)

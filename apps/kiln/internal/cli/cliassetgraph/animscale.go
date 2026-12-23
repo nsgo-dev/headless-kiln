@@ -39,7 +39,7 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON       bool
 	)
 	fs.StringVar(&clip, "clip", "", "target animation clip `name` (empty processes all clips)")
-	fs.StringVar(&node, "node", "", "filter target nodes by case-insensitive substring or exact `name`")
+	fs.StringVar(&node, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted)")
 	fs.Float64Var(&posScale, "pos-scale", 1.0, "translation track scale `factor` (>= 0; 1.0 leaves unchanged)")
 	fs.Float64Var(&rotScale, "rot-scale", 1.0, "geodesic rotation amplitude `factor` around rest pose (>= 0; 0 freezes at rest)")
 	fs.Float64Var(&scaleAmp, "scale-amp", 1.0, "scale-channel deviation `factor` around rest scale (>= 0)")

@@ -44,7 +44,7 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&to, "to", 0, "mode to: last key time in `seconds`, inclusive")
 	fs.StringVar(&keys, "at", "", "mode keys: comma-separated key `times` in seconds, like Blender's selected keyframes or markers")
 	fs.BoolVar(&rest, "rest", false, "write the joints' rest transform and default morph weights instead of the pose at -time, on the key at -time and the selected keys")
-	fs.StringVar(&joints, "joints", "", "comma-separated node `names` to edit (all nodes when omitted)")
+	fs.StringVar(&joints, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted)")
 	fs.StringVar(&channels, "channels", "all", "comma-separated `paths` to edit: translation, rotation, scale, weights, or all")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

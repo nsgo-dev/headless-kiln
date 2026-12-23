@@ -35,7 +35,7 @@ type AnimBreakdownOptions struct {
 	Factor float64
 	// Start and End select the keys to edit, in seconds and inclusive; breakdown needs Start == End, the time of the new key.
 	Start, End float64
-	// Joints limits editing to channels that target nodes with these names; empty edits every node.
+	// Joints limits editing to channels that target nodes matching these joint globs (animcore.MatchJoint); empty edits every node.
 	Joints []string
 	// Channels is a comma-separated subset of translation, rotation, scale, weights, or all (the default).
 	Channels string
@@ -147,7 +147,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 		for _, j := range opts.Joints {
 			found := false
 			for ni, n := range doc.Nodes {
-				if n.Name == j {
+				if animcore.MatchJoint(j, n.Name) {
 					nodeSet[ni] = true
 					found = true
 				}
@@ -157,7 +157,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 			}
 		}
 		if len(missing) > 0 {
-			return rep, fmt.Errorf("animbreakdown: no node named %s", strings.Join(missing, ", "))
+			return rep, fmt.Errorf("animbreakdown: no node matches %s", strings.Join(missing, ", "))
 		}
 	}
 

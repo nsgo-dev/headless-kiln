@@ -141,7 +141,7 @@ func TestAnimStaggerCLIEndToEndJSON(t *testing.T) {
 		"-step", "0.1",
 		"-order", "hierarchy",
 		"-wrap", "loop",
-		"-mask", "tail",
+		"-joints", "tail*",
 		"-o", outPath,
 		"-json",
 		inPath,

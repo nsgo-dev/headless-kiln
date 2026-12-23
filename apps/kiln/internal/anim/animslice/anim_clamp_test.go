@@ -404,7 +404,7 @@ func TestAnimClampMaskAndClip(t *testing.T) {
 	inPath, outPath := aclpWriteTempGLB(t, true)
 	rep, err := ClampAnimGLB(inPath, outPath, AnimClampOptions{
 		Clip:    "walk",
-		Mask:    "foot,toe",
+		Mask:    "*foot*,*toe*",
 		MinY:    0.0,
 		UseMinY: true,
 	})

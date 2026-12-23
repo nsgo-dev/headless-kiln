@@ -23,7 +23,7 @@ const (
 type AnimScaleOptions struct {
 	// Clip names the target animation clip in the GLB; when empty, all clips are processed.
 	Clip string
-	// Node optionally filters target nodes by case-insensitive substring/exact node name match.
+	// Node optionally filters target nodes by comma-separated joint globs (animcore.MatchJoint).
 	Node string
 	// PosScale multiplies translation tracks (default 1.0; 0.0 zeroes translation or freezes at rest with AroundRest).
 	PosScale float64
@@ -133,8 +133,8 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 		}
 	}
 
-	nodeFilter := strings.ToLower(strings.TrimSpace(opts.Node))
-	if nodeFilter != "" {
+	nodeFilter := animcore.SplitJoints(opts.Node)
+	if len(nodeFilter) > 0 {
 		matchedAny := false
 		for ni := range doc.Nodes {
 			if asclNodeMatches(doc, ni, nodeFilter) {
@@ -200,14 +200,14 @@ func asclValidateScale(name string, v float64) error {
 	return nil
 }
 
-func asclNodeMatches(doc *gltf.Document, nodeIdx int, lowerFilter string) bool {
-	if lowerFilter == "" {
+func asclNodeMatches(doc *gltf.Document, nodeIdx int, patterns []string) bool {
+	if len(patterns) == 0 {
 		return true
 	}
 	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
 		return false
 	}
-	return strings.Contains(strings.ToLower(doc.Nodes[nodeIdx].Name), lowerFilter)
+	return animcore.MatchAnyJoint(patterns, doc.Nodes[nodeIdx].Name)
 }
 
 func asclExtractClip(a gltf.Animation) animcore.AsliceClip {
@@ -250,7 +250,7 @@ func asclExtractClip(a gltf.Animation) animcore.AsliceClip {
 	}
 }
 
-func asclProcessClip(doc *gltf.Document, clip *animcore.AsliceClip, nodeFilter string, opts AnimScaleOptions) AnimScaleClipReport {
+func asclProcessClip(doc *gltf.Document, clip *animcore.AsliceClip, nodeFilter []string, opts AnimScaleOptions) AnimScaleClipReport {
 	rep := AnimScaleClipReport{
 		Name:          clip.Name,
 		ChannelsTotal: len(clip.Channels),

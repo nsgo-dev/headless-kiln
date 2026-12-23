@@ -142,8 +142,8 @@ func TestAnimFilterCLIJSONAndText(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "animfilter", inPath,
 		"-clip", "run",
 		"-name", "run_upper",
-		"-include", "Spine",
-		"-include-descendants",
+		"-joints", "Spine",
+		"-joints-descendants",
 		"-append",
 		"-o", outJSON,
 		"-json",
@@ -198,8 +198,8 @@ func TestAnimFilterCLIJSONAndText(t *testing.T) {
 
 	// 2. Text mode with -paths rotation and -exclude.
 	code, stdout, stderr = clitest1.RunCapture(t, "animfilter", inPath,
-		"-exclude", "*leg*",
-		"-paths", "rotation",
+		"-joints-exclude", "*leg*",
+		"-channels", "rotation",
 		"-o", outText,
 	)
 	if code != clicore.ExitOK {
@@ -223,13 +223,13 @@ func TestAnimFilterCLIValidationErrors(t *testing.T) {
 	}
 
 	// Invalid -paths.
-	code, _, _ = clitest1.RunCapture(t, "animfilter", inPath, "-paths", "bogus", "-o", outPath)
+	code, _, _ = clitest1.RunCapture(t, "animfilter", inPath, "-channels", "bogus", "-o", outPath)
 	if code != clicore.ExitUsage {
 		t.Fatalf("invalid -paths exit=%d, want ExitUsage", code)
 	}
 
 	// Empty result without -allow-empty fails with ExitFailed and JSON envelope.
-	code, stdout, _ := clitest1.RunCapture(t, "animfilter", inPath, "-include", "NoSuchBone", "-o", outPath, "-json")
+	code, stdout, _ := clitest1.RunCapture(t, "animfilter", inPath, "-joints", "NoSuchBone", "-o", outPath, "-json")
 	if code != clicore.ExitFailed {
 		t.Fatalf("empty filter exit=%d, want ExitFailed", code)
 	}

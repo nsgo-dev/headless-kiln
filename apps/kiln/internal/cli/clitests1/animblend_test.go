@@ -187,7 +187,7 @@ func TestAnimBlendCLICrossfadeAndMix(t *testing.T) {
 	}
 
 	// Mix with mask-prefix and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animblend", inPath, "-mode", "mix", "-weight", "0.5", "-mask-prefix", "Arm", "-name", "upper_blend", "-o", outMix)
+	code, stdout, stderr = clitest1.RunCapture(t, "animblend", inPath, "-mode", "mix", "-weight", "0.5", "-joints", "Arm*", "-name", "upper_blend", "-o", outMix)
 	if code != clicore.ExitOK {
 		t.Fatalf("mix exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

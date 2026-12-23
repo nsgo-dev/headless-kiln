@@ -339,7 +339,7 @@ func TestAnimBreakdownErrors(t *testing.T) {
 		want string
 	}{
 		{AnimBreakdownOptions{Mode: "breakdown", Factor: 0.5, Start: 0.6, End: 0.6}, "name one with -clip"},
-		{AnimBreakdownOptions{Clip: "walk", Mode: "breakdown", Factor: 0.5, Start: 0.6, End: 0.6, Joints: []string{"Tail"}}, "no node named Tail"},
+		{AnimBreakdownOptions{Clip: "walk", Mode: "breakdown", Factor: 0.5, Start: 0.6, End: 0.6, Joints: []string{"Tail"}}, "no node matches Tail"},
 		{AnimBreakdownOptions{Clip: "walk", Mode: "breakdown", Factor: 0.5, Start: 2, End: 2}, "keys on both sides"},
 		{AnimBreakdownOptions{Clip: "walk", Mode: "relax", Factor: 0.5, Start: 0, End: 1}, "a key on each side"},
 		{AnimBreakdownOptions{Clip: "walk", Mode: "push", Factor: 1, Start: 0.5, End: 0.5}, "push factor"},

@@ -38,7 +38,7 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	)
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to evaluate (the only clip when omitted; required when the GLB has several)")
 	fs.Float64Var(&fps, "fps", animcore.DefaultAnimTrajFPS, "sampling `rate` in frames per second (1-240)")
-	fs.StringVar(&nodesFlag, "nodes", "", "comma-separated node `names` to track (default all animated or skin joint nodes)")
+	fs.StringVar(&nodesFlag, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes to track (default all animated or skin joint nodes)")
 	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "Y `threshold` in meters at or below which a tracked node is considered in ground contact")
 	fs.Float64Var(&contactSpeed, "contact-speed", animcore.DefaultAnimTrajContactSpeed, "maximum linear `speed` in m/s for ground-contact detection")
 	fs.StringVar(&format, "format", "json", "file export `format` used with -o (json or csv)")

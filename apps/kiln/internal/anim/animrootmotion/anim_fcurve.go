@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path"
 	"strconv"
 	"strings"
 
@@ -187,7 +186,7 @@ func (m FCurveModifier) Validate() error {
 type FCurveStackOptions struct {
 	// Clip names the clip to modify; empty modifies every clip.
 	Clip string
-	// Node is a path.Match glob over node names; empty matches every node.
+	// Node is comma-separated joint globs (animcore.MatchJoint) over node names; empty matches every node.
 	Node string
 	// Paths is a comma-separated subset of translation, rotation, scale and weights, or "all" (default).
 	Paths string
@@ -244,12 +243,9 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	if math.IsNaN(opts.End) || math.IsInf(opts.End, 0) || opts.End < 0 {
 		return rep, fmt.Errorf("fcurve: end must be a finite time >= 0, got %v", opts.End)
 	}
-	glob := strings.TrimSpace(opts.Node)
-	if glob == "" {
-		glob = "*"
-	}
-	if _, err := path.Match(glob, ""); err != nil {
-		return rep, fmt.Errorf("fcurve: bad node glob %q: %w", opts.Node, err)
+	globs := animcore.SplitJoints(opts.Node)
+	if len(globs) == 0 {
+		globs = []string{"*"}
 	}
 	paths, err := ParseFCurvePaths(opts.Paths)
 	if err != nil {
@@ -280,8 +276,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 		if ch.TargetNode < 0 || ch.TargetNode >= len(doc.Nodes) {
 			return false
 		}
-		ok, _ := path.Match(glob, doc.Nodes[ch.TargetNode].Name)
-		return ok
+		return animcore.MatchAnyJoint(globs, doc.Nodes[ch.TargetNode].Name)
 	}
 
 	rep.Input, rep.Output, rep.Modifiers = inPath, outPath, opts.Modifiers
@@ -331,7 +326,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &extracted})
 	}
 	if rep.ChannelsModified == 0 {
-		return rep, fmt.Errorf("fcurve: no %s channel of a node matching %q", afcvPathList(paths), glob)
+		return rep, fmt.Errorf("fcurve: no %s channel of a node matching %q", afcvPathList(paths), strings.Join(globs, ","))
 	}
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)

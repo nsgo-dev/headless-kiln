@@ -378,14 +378,14 @@ func TestAnimAddApplyHalfWeightMaskedAndReplace(t *testing.T) {
 		t.Fatalf("extract: %v", err)
 	}
 
-	// Apply with Weight=0.5 and MaskPrefixes=["Arm"].
+	// Apply with Weight=0.5 and MaskPrefixes=["Arm*"].
 	rep, err := ProcessAnimAddGLB(extPath, maskedPath, AnimAddOptions{
 		Mode:         AnimAddApply,
 		BaseClip:     "ref",
 		AddClip:      "flinch_delta",
 		OutName:      "ref_arm_half",
 		Weight:       0.5,
-		MaskPrefixes: []string{"Arm"},
+		MaskPrefixes: []string{"Arm*"},
 		FPS:          10.0,
 	})
 	if err != nil {

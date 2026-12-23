@@ -326,14 +326,14 @@ func afltBuildNodeMask(nodes []gltf.Node, includePatterns, excludePatterns []str
 		}
 	} else {
 		for i, nd := range nodes {
-			directInc[i] = afltMatchAny(includePatterns, nd.Name)
+			directInc[i] = animcore.MatchAnyJoint(includePatterns, nd.Name)
 		}
 	}
 
 	directExc := make([]bool, n)
 	if len(excludePatterns) > 0 {
 		for i, nd := range nodes {
-			directExc[i] = afltMatchAny(excludePatterns, nd.Name)
+			directExc[i] = animcore.MatchAnyJoint(excludePatterns, nd.Name)
 		}
 	}
 
@@ -384,45 +384,6 @@ func afltHasMatchingAncestor(idx int, parents []int, matched []bool) bool {
 		cur = parents[cur]
 	}
 	return false
-}
-
-func afltMatchAny(patterns []string, name string) bool {
-	for _, p := range patterns {
-		if afltMatchGlob(p, name) {
-			return true
-		}
-	}
-	return false
-}
-
-// afltMatchGlob matches name against pattern case-insensitively where '*' matches zero or more
-// runes and '?' matches any single rune. Runs in O(len(pattern)*len(name)) worst case without
-// backtracking blowup and treats path separators and brackets as literal characters.
-func afltMatchGlob(pattern, name string) bool {
-	p := []rune(strings.ToLower(pattern))
-	s := []rune(strings.ToLower(name))
-	pi, si := 0, 0
-	starIdx, matchIdx := -1, 0
-	for si < len(s) {
-		if pi < len(p) && (p[pi] == '?' || p[pi] == s[si]) {
-			pi++
-			si++
-		} else if pi < len(p) && p[pi] == '*' {
-			starIdx = pi
-			matchIdx = si
-			pi++
-		} else if starIdx != -1 {
-			pi = starIdx + 1
-			matchIdx++
-			si = matchIdx
-		} else {
-			return false
-		}
-	}
-	for pi < len(p) && p[pi] == '*' {
-		pi++
-	}
-	return pi == len(p)
 }
 
 func afltFilterAnimation(

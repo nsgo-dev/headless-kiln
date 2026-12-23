@@ -170,7 +170,7 @@ func TestAnimScaleCLIJSONAndText(t *testing.T) {
 	}
 
 	// Text mode with -around-rest and -node.
-	code, stdout, stderr = clitest1.RunCapture(t, "animscale", inPath, "-node", "Root", "-pos-scale", "2.0", "-around-rest", "-o", outText)
+	code, stdout, stderr = clitest1.RunCapture(t, "animscale", inPath, "-joints", "Root", "-pos-scale", "2.0", "-around-rest", "-o", outText)
 	if code != clicore.ExitOK {
 		t.Fatalf("animscale text exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

@@ -67,8 +67,7 @@ type AnimAddOptions struct {
 	OutName string
 	// Weight is the additive layer strength in 0..2 for apply mode (DefaultAnimAddOptions sets 1.0).
 	Weight float64
-	// MaskPrefixes optionally restricts apply-mode layering to nodes whose name starts with one of the prefixes;
-	// non-matching nodes keep 100% of BaseClip.
+	// MaskPrefixes optionally restricts apply-mode layering to nodes whose name matches one of these joint globs (animcore.MatchJoint); non-matching nodes keep 100% of BaseClip.
 	MaskPrefixes []string
 	// FPS is the uniform sampling rate for the baked output clip (0 defaults to 30.0).
 	FPS float64
@@ -578,13 +577,7 @@ func aaddNodeMatchesPrefixes(doc *gltf.Document, nodeIdx int, lowerPrefixes []st
 	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
 		return false
 	}
-	nameLower := strings.ToLower(doc.Nodes[nodeIdx].Name)
-	for _, prefix := range lowerPrefixes {
-		if strings.HasPrefix(nameLower, prefix) {
-			return true
-		}
-	}
-	return false
+	return animcore.MatchAnyJoint(lowerPrefixes, doc.Nodes[nodeIdx].Name)
 }
 
 func aaddRestValue(doc *gltf.Document, nodeIdx int, path gltf.TargetPath, stride int) []float32 {

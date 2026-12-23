@@ -7875,8 +7875,8 @@ kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-around-rest` |  | scale translation displacement around each node's rest translation |
 | `-clamp-weights` |  | clamp scaled morph-target weights to \[0, 1\] |
 | `-clip name` |  | target animation clip name (empty processes all clips) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-node name` |  | filter target nodes by case-insensitive substring or exact name |
 | `-o file` |  | output file (.glb), required |
 | `-pos-scale factor` | `1` | translation track scale factor (>= 0; 1.0 leaves unchanged) |
 | `-rot-scale factor` | `1` | geodesic rotation amplitude factor around rest pose (>= 0; 0 freezes at rest) |
@@ -8534,16 +8534,16 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | --- | --- | --- |
 | `-allow-empty` |  | allow producing a 0-channel filtered clip |
 | `-append` |  | keep original clip(s) and append filtered clip(s) |
+| `-channels paths` | `translation,rotation,scale,weights` | comma-separated paths to keep: translation, rotation, scale, weights, or all |
 | `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-drop-others` |  | drop every other animation clip (needs -clip) |
-| `-exclude patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to remove |
-| `-exclude-descendants` |  | exclude descendants of nodes matching -exclude |
-| `-include patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to keep |
-| `-include-descendants` |  | include descendants of nodes matching -include |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes to keep |
+| `-joints-descendants` |  | keep the descendants of nodes matching -joints too |
+| `-joints-exclude globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes to remove |
+| `-joints-exclude-descendants` |  | remove the descendants of nodes matching -joints-exclude too |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | output clip name (single-clip mode; default \<clip>\_filtered with -append) |
 | `-o file` |  | output file (.glb), required |
-| `-paths paths` | `translation,rotation,scale,weights` | comma-separated target paths to keep: translation,rotation,scale,weights, or all |
 | `-strip-meshes` |  | strip meshes, materials, textures and images while keeping nodes, skins and animations |
 | `-zero-start` |  | shift each filtered clip so its earliest keyframe is at t=0 |
 
@@ -9168,8 +9168,8 @@ kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated paths to stagger: translation, rotation, scale, weights, or all |
 | `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask substrings` |  | comma-separated case-insensitive substrings filtering target node names |
 | `-o file` |  | output file (.glb), required |
 | `-order mode` | `hierarchy` | node ordering mode: hierarchy, name, or index |
 | `-reverse` |  | reverse the selected node ordering (e.g. tip-to-base wave) |
@@ -9207,8 +9207,8 @@ kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask substrings` |  | comma-separated case-insensitive node substrings (all nodes when omitted) |
 | `-o file` |  | output file (.glb), required |
 | `-rotate-order order` | `pre` | rotation composition order: pre (parent/world) or post (local) |
 | `-rx degrees` |  | XYZ Euler X rotation bias in degrees |
@@ -9234,8 +9234,8 @@ kiln animclamp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | --- | --- | --- |
 | `-clamp-weights` |  | clamp morph target weights to \[0, 1\] |
 | `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask substrings` |  | comma-separated case-insensitive substrings filtering target node names |
 | `-max-rot degrees` |  | maximum bone rotation angle from identity in degrees (> 0) |
 | `-max-scale bound` |  | maximum scale component bound (> 0) |
 | `-max-x bound` |  | maximum translation X bound |
@@ -9406,16 +9406,16 @@ kiln fcurve [flags] <input.glb> | -export nsgo -key <curve>...
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-channels paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
 | `-clip name` |  | animation clip name to modify (all clips when omitted) |
 | `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end |
 | `-export engine` |  | write the -key curves for this engine instead of editing a .glb: nsgo, an NSGo Game curve resource \<name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps |
 | `-fps rate` |  | bake rate in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30) |
+| `-joints globs` | `*` | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes whose channels to modify |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key curve` |  | with -export, a keyed scalar curve (repeatable): '\<name> = \<t>:\<value>\[@\<ease>\]; ... \[\| \<modifier>\]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 \| cycles'; -mod modifiers follow each curve's own |
 | `-mod spec` |  | modifier spec kind\[:key=value,...\], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat\|offset\|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout= |
-| `-node glob` | `*` | node name glob selecting the channels to modify |
 | `-o file` |  | output file (.glb), or with -export the directory the curve files go in, required |
-| `-path paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
 | `-seed seed` |  | noise seed |
 
 ## kiln driver
@@ -10520,7 +10520,7 @@ kiln animbreakdown [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 | `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
 | `-factor value` | `0.5` | slider value: breakdown \[0,1\] from previous to next key; push \[0,1) and relax \[0,1\], where push undoes relax by the same factor; neighbor and ease \[-1,1\], negative leans left or eases out |
 | `-from seconds` |  | first seconds of the key range to edit, inclusive (with -to) |
-| `-joints names` |  | comma-separated node names to edit (all nodes when omitted) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `breakdown` | mode: breakdown (insert or replace the key at -time), push, relax, neighbor or ease |
 | `-o file` |  | output file (.glb), required |
@@ -10674,7 +10674,7 @@ kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 | `-at times` |  | mode keys: comma-separated key times in seconds, like Blender's selected keyframes or markers |
 | `-channels paths` | `all` | comma-separated paths to edit: translation, rotation, scale, weights, or all |
 | `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
-| `-joints names` |  | comma-separated node names to edit (all nodes when omitted) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode string` | `held` | keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at) |
 | `-o file` |  | output file (.glb), required |
@@ -11919,8 +11919,8 @@ kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-add-clip name` |  | additive delta clip name to layer in apply mode |
 | `-base-clip name` |  | target clip in extract mode or base locomotion clip name in apply mode (defaults to animation 0) |
 | `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive the additive layer in apply mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive the additive layer in apply mode |
 | `-mode mode` | `extract` | additive mode: extract or apply |
 | `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
 | `-o file` |  | output file (.glb), required |
@@ -11962,8 +11962,8 @@ kiln animblend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-clip-a name` |  | first animation clip name (defaults to animation 0) |
 | `-clip-b name` |  | second animation clip name (defaults to animation 1) |
 | `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B in mix mode (non-matching nodes keep 100% clip A) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive clip B in mix mode (non-matching nodes keep 100% clip A) |
 | `-mode mode` | `crossfade` | blend mode: crossfade or mix |
 | `-name name` |  | output clip name (defaults to \<clipA>\_to\_\<clipB> for crossfade or \<clipA>\_mix\_\<clipB> for mix) |
 | `-o file` |  | output file (.glb), required |
@@ -12069,8 +12069,8 @@ kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
 | `-format format` | `json` | file export format used with -o (json or csv) |
 | `-fps rate` | `30` | sampling rate in frames per second (1-240) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to track (default all animated or skin joint nodes) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-nodes names` |  | comma-separated node names to track (default all animated or skin joint nodes) |
 | `-o file` |  | optional output file path for trajectory export (.json or .csv) |
 
 ## kiln aquarium

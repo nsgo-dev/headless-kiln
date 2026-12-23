@@ -25,7 +25,7 @@ const (
 type AnimClampOptions struct {
 	// Clip names a single animation clip to clamp; empty processes all clips in the GLB.
 	Clip string
-	// Mask is an optional comma-separated case-insensitive substring filter on target node names.
+	// Mask is an optional comma-separated list of joint globs (animcore.MatchJoint) filtering target node names.
 	Mask string
 
 	// Per-axis translation bounds. Each bound is applied when its corresponding Use* flag is true.
@@ -309,13 +309,7 @@ func aclpNodeMatchesMask(doc *gltf.Document, nodeIdx int, tokens []string) bool 
 	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
 		return false
 	}
-	lower := strings.ToLower(doc.Nodes[nodeIdx].Name)
-	for _, tok := range tokens {
-		if strings.Contains(lower, tok) {
-			return true
-		}
-	}
-	return false
+	return animcore.MatchAnyJoint(tokens, doc.Nodes[nodeIdx].Name)
 }
 
 func aclpInterpString(interp gltf.Interpolation) string {

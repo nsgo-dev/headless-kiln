@@ -156,7 +156,7 @@ func TestAnimFilterCLIPortedFromAnimextract(t *testing.T) {
 	afppWriteCLITestGLB(t, inPath)
 
 	// Clip 0 is walk, keyed on 0.25..1.25: keep only its Spine rotation, drop idle, start it at 0 and strip the mesh.
-	code, stdout, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "0", "-include", "*Spine*", "-paths", "rotation", "-drop-others", "-zero-start", "-strip-meshes", "-name", "walk_upper", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "0", "-joints", "*Spine*", "-channels", "rotation", "-drop-others", "-zero-start", "-strip-meshes", "-name", "walk_upper", "-o", out, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -188,7 +188,7 @@ func TestAnimFilterCLIPortedFromAnimextract(t *testing.T) {
 
 	// Without -drop-others or -strip-meshes the other clip and the mesh stay.
 	kept := filepath.Join(dir, "kept.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "walk", "-paths", "all", "-zero-start", "-o", kept); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "walk", "-channels", "all", "-zero-start", "-o", kept); code != clicore.ExitOK {
 		t.Fatalf("-zero-start: exit=%d stderr=%s", code, stderr)
 	}
 	raw, err = os.ReadFile(kept)

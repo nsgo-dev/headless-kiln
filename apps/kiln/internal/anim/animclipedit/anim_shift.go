@@ -26,8 +26,7 @@ const (
 type AnimShiftOptions struct {
 	// Clip names a single animation clip to shift; empty shifts all clips in the GLB.
 	Clip string
-	// Mask is a comma-separated list of case-insensitive substrings matched against
-	// target node names (empty matches all animated nodes).
+	// Mask is a comma-separated list of joint globs (animcore.MatchJoint) matched against target node names; empty matches all animated nodes.
 	Mask string
 	// Translate is the additive (dx, dy, dz) offset in meters applied to matching
 	// translation tracks.
@@ -315,13 +314,7 @@ func ashfNodeMatchesMask(nodeName string, tokens []string) bool {
 	if len(tokens) == 0 {
 		return true
 	}
-	lower := strings.ToLower(nodeName)
-	for _, tok := range tokens {
-		if strings.Contains(lower, tok) {
-			return true
-		}
-	}
-	return false
+	return animcore.MatchAnyJoint(tokens, nodeName)
 }
 
 // ashfEulerXYZToQuat converts XYZ Euler angles in degrees to a unit quaternion

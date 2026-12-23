@@ -38,7 +38,7 @@ func ashfDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON           bool
 	)
 	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
-	fs.StringVar(&mask, "mask", "", "comma-separated case-insensitive node `substrings` (all nodes when omitted)")
+	fs.StringVar(&mask, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted)")
 	fs.Float64Var(&tx, "tx", 0, "additive X translation `offset` in meters")
 	fs.Float64Var(&ty, "ty", 0, "additive Y translation `offset` in meters")
 	fs.Float64Var(&tz, "tz", 0, "additive Z translation `offset` in meters")
