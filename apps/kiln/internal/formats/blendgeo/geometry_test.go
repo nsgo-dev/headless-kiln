@@ -82,7 +82,7 @@ func checkGeometryFixture(t *testing.T, name string) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	sc, err := blend.Read(data)
+	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside(name), FileName: filepath.Base(name) + ".blend"})
 	if err != nil {
 		t.Fatal(err)
 	}

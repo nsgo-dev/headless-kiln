@@ -1,6 +1,6 @@
-# Builds testdata/sim_b52.blend, grids whose Geometry Nodes modifiers run simulation zones (falling points with a velocity field, counters, the delta time, a sum of the scene frame, a Skip input, a zone inside a node group) and Bake nodes, some baked into the .blend or to disk (testdata/blendcache_sim_b52) and then changed so only their bakes give Blender's values; and sim_b52.json, the attributes Blender evaluates at frame 24 after playing frames 1 to 24.
+# Builds testdata/sim/sim_b52.blend, grids whose Geometry Nodes modifiers run simulation zones (falling points with a velocity field, counters, the delta time, a sum of the scene frame, a Skip input, a zone inside a node group) and Bake nodes, some baked into the .blend or to disk (testdata/sim/blendcache_sim_b52) and then changed so only their bakes give Blender's values; and sim_b52.json, the attributes Blender evaluates at frame 24 after playing frames 1 to 24.
 #
-#   timeout 300 Blender -b --factory-startup --python make_sim_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_sim_fixtures.py -- <testdata dir>/sim
 import os
 import sys
 

@@ -219,6 +219,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	e := *env
 	e.Object = o
 	e.Evaluate = md.Evaluate
+	e.Open = md.Open
 	if sc := md.Scene; sc != nil {
 		e.Scene = sc
 		e.Frame = sc.Frame

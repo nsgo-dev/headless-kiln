@@ -57,6 +57,8 @@ type Env struct {
 	Evaluate func(o *blend.Object) *blend.Mesh
 	// Frame is the scene frame, Time the scene time in seconds.
 	Frame, Time float64
+	// Open reads a file a node names by its path, // standing for the .blend's directory, as blend.Modifier.Open does; nil when files cannot be read.
+	Open func(path string) ([]byte, error)
 	// sim holds the simulation zones' states and the modifier's bakes across the frames a modifier is evaluated at.
 	sim *simRun
 }

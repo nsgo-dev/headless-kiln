@@ -1,6 +1,6 @@
-# Builds testdata/string_b52.blend, grids whose Geometry Nodes modifiers run the string nodes (Value to String, String to Value, Format String, Join Strings, String Length, Slice, Reverse, Find, Match, Replace, Trim, Split, Set Case, Special Characters, String and Tag Filter) on strings that vary per point, made from point attributes f0 and i0, and on constant strings; and string_b52.json, the attributes Blender evaluates. Strings are stored as their Hash Value and their length.
+# Builds testdata/strings/string_b52.blend, grids whose Geometry Nodes modifiers run the string nodes (Value to String, String to Value, Format String, Join Strings, String Length, Slice, Reverse, Find, Match, Replace, Trim, Split, Set Case, Special Characters, String and Tag Filter) on strings that vary per point, made from point attributes f0 and i0, and on constant strings; and string_b52.json, the attributes Blender evaluates. Strings are stored as their Hash Value and their length.
 #
-#   timeout 300 Blender -b --factory-startup --python make_string_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_string_fixtures.py -- <testdata dir>/strings
 import os
 import sys
 
