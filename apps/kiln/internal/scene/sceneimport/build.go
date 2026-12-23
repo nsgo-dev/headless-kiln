@@ -224,6 +224,9 @@ type builder struct {
 	points []builtPoints
 	// steps records, for each node channel the clips write, whether it holds its values from one time to the next (setStepChannels).
 	steps []glbStep
+	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, recording it in nests for nestSkins.
+	skinsInPlace bool
+	nests        []skinNest
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -758,9 +761,18 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 		bd.drop("skin_unweighted", sk.name, fmt.Sprintf("%d vertices no joint weighs on follow the mesh's own node", unweighted))
 	}
 	dr.Skin = skin
-	node := scene3d.NewNode(n.name + "_skin")
-	_ = bd.b.Layers["main"].AddChild(node)
-	dr.Node = node
+	if bd.skinsInPlace && len(n.draws) == 1 {
+		// The mesh stays on its object's node, which glTF's skinning ignores the transform of, so that nestSkins can write it under the object's name and parent.
+		var parents []string
+		for p := n.node.Parent(); p != nil; p = p.Parent() {
+			parents = append(parents, p.Name)
+		}
+		bd.nests = append(bd.nests, skinNest{name: n.node.Name, parents: parents})
+	} else {
+		node := scene3d.NewNode(n.name + "_skin")
+		_ = bd.b.Layers["main"].AddChild(node)
+		dr.Node = node
+	}
 	if !shared {
 		bd.rep.Skins++
 		bd.rep.Joints += len(sk.joints)

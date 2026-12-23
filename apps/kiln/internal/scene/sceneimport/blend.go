@@ -97,6 +97,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	}
 	read := len(sc.Warnings)
 	bd := newBuilder(&rep)
+	bd.skinsInPlace = true
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
 		tex:            &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
@@ -175,8 +176,11 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
 		return nil, rep, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
-	glb, err := keepSourceImages(buf.Bytes(), sources)
+	glb, err := nestSkins(buf.Bytes(), bi.bd.nests)
 	if err != nil {
+		return nil, rep, fmt.Errorf("scene: place the .blend's skinned meshes: %w", err)
+	}
+	if glb, err = keepSourceImages(glb, sources); err != nil {
 		return nil, rep, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
 	}
 	glb, drops, err := addPointPrimitives(glb, bi.bd.points, bi.bd.point)
