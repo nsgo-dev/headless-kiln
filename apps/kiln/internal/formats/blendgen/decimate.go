@@ -1,7 +1,6 @@
 package blendgen
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -47,10 +46,7 @@ func Decimate(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, e
 	case decimateUnsubdiv:
 		return unsubdivide(m, int(v.Int("iter"))), nil
 	case decimatePlanar:
-		if flag&decimateAllBoundaries != 0 {
-			return nil, errors.New("its planar All Boundaries is not evaluated")
-		}
-		return planarDissolve(m, v.Float("angle"), int(v.Int("delimit"))), nil
+		return planarDissolve(m, v.Float("angle"), int(v.Int("delimit")), flag&decimateAllBoundaries != 0)
 	default:
 		return nil, fmt.Errorf("its mode %d is not one kiln knows", mode)
 	}

@@ -17,9 +17,8 @@ var decimateClose = map[string]struct {
 	faces int
 	dist  float64
 }{
-	// Planar: Blender keeps some vertices between two faces, or on a curved face's boundary, that kiln dissolves (Suzanne keeps 446 vertices to kiln's 467 on the same faces), and breaks ties between equal angles its own way.
-	"PlanarMonkey":     {faces: 0, dist: 0.02},
-	"PlanarSphereTies": {faces: 2, dist: 0.001},
+	// Planar: Blender breaks ties between equal angles its own way, and on the faces it leaves other vertices are on two edges, so kiln dissolves two of the sphere's vertices that Blender keeps.
+	"PlanarSphereTies": {faces: 2, dist: 0.14},
 	// Un-Subdivide: Blender finds grids in meshes that were not subdivided, splitting their vertices in two its own way.
 	"UnsubMonkey": {faces: 11, dist: 0.12},
 	// Collapse: kiln's quadric collapses leave Blender's triangle count but pick their own edges and places, and pair fewer triangles into quads than Blender.
@@ -89,7 +88,7 @@ func TestDecimateMatchesBlender(t *testing.T) {
 	}
 }
 
-// TestDecimateUnsupported holds the Decimate settings kiln does not evaluate, Planar's All Boundaries, to errors the importer reports.
+// TestDecimateUnsupported holds the Decimate settings kiln does not evaluate, Planar's All Boundaries dissolving a face away, to errors the importer reports.
 func TestDecimateUnsupported(t *testing.T) {
 	data, err := os.ReadFile("testdata/decimate_b52.blend")
 	if err != nil {

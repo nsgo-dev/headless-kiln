@@ -2,7 +2,9 @@ package blendgen
 
 import (
 	"container/heap"
+	"errors"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -90,7 +92,9 @@ type dissolver struct {
 	m       *blend.Mesh
 	limit   float64
 	delimit int
-	faces   []dissolveFace
+	// all is All Boundaries, which dissolves every vertex on two edges whatever its angle.
+	all   bool
+	faces []dissolveFace
 	// edgeFaces are the faces around each edge, loose edges with none.
 	edgeFaces map[[2]int32][]int32
 	// edgeSrc is each edge's source edge, edgeOrder the order of the edges made by dissolving vertices.
@@ -98,10 +102,10 @@ type dissolver struct {
 	edgeOrder [][2]int32
 }
 
-// planarDissolve is Planar decimation: edges between two faces whose normals are less than limit radians apart are dissolved, the smallest angle first and each joined face's normal taken again, unless delimit keeps them; then vertices on exactly two edges bent less than limit are dissolved the same way, joining their edges.
-func planarDissolve(m *blend.Mesh, limit float64, delimit int) *blend.Mesh {
+// planarDissolve is Planar decimation: edges between two faces whose normals are less than limit radians apart are dissolved, the smallest angle first and each joined face's normal taken again, unless delimit keeps them; then vertices on exactly two edges whose angle, as vertAngle measures it, is below limit, or every such vertex with all, are dissolved the same way, joining their edges.
+func planarDissolve(m *blend.Mesh, limit float64, delimit int, all bool) (*blend.Mesh, error) {
 	edges := meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
-	d := &dissolver{m: m, limit: limit, delimit: delimit, edgeFaces: map[[2]int32][]int32{}, edgeSrc: map[[2]int32]int32{}}
+	d := &dissolver{m: m, limit: limit, delimit: delimit, all: all, edgeFaces: map[[2]int32][]int32{}, edgeSrc: map[[2]int32]int32{}}
 	for i, e := range edges {
 		k := blend.EdgeKey(e[0], e[1])
 		if _, ok := d.edgeSrc[k]; !ok {
@@ -125,8 +129,10 @@ func planarDissolve(m *blend.Mesh, limit float64, delimit int) *blend.Mesh {
 		}
 	}
 	d.dissolveEdges(edges)
-	d.dissolveVerts()
-	return d.mesh(edges)
+	if !d.dissolveVerts() {
+		return nil, errors.New("its planar All Boundaries would dissolve a face away, which is not evaluated")
+	}
+	return d.mesh(edges), nil
 }
 
 // edgeAngle is the angle between the normals of the two faces around edge k, and whether k may be dissolved at all.
@@ -308,11 +314,14 @@ func (d *dissolver) vertEdges() map[int32][][2]int32 {
 	return out
 }
 
-// vertAngle is how far the two edges at v bend from a straight line, and whether v is on exactly two edges.
+// vertAngle is how far the two edges at v bend from a straight line, scaled by the angle between the two faces around them over a right angle when the edge step could have joined those faces but for their angle, and whether v is on exactly two edges; with All Boundaries every such vertex measures zero. Blender 5.2's meshes measure vertices this way.
 func (d *dissolver) vertAngle(v int32, ve map[int32][][2]int32) (float64, bool) {
 	es := ve[v]
 	if len(es) != 2 {
 		return 0, false
+	}
+	if d.all {
+		return 0, true
 	}
 	p := f64(d.m.Positions[v])
 	a, b := f64(d.m.Positions[other(es[0], v)]), f64(d.m.Positions[other(es[1], v)])
@@ -320,7 +329,45 @@ func (d *dissolver) vertAngle(v int32, ve map[int32][][2]int32) (float64, bool) 
 	if len3(u) == 0 || len3(w) == 0 {
 		return 0, true
 	}
-	return angleBetween(norm3(u), norm3(w)), true
+	bend := angleBetween(norm3(u), norm3(w))
+	f0, f1 := d.edgeFaces[es[0]], d.edgeFaces[es[1]]
+	if len(f0) == 2 && len(f1) == 2 && (f0[0] == f1[0] && f0[1] == f1[1] || f0[0] == f1[1] && f0[1] == f1[0]) {
+		a0, ok0 := d.edgeAngle(es[0])
+		_, ok1 := d.edgeAngle(es[1])
+		if ok0 && ok1 {
+			bend *= a0 / (math.Pi / 2)
+		}
+	}
+	return bend, true
+}
+
+// flipsCorner says whether removing v from face f turns the corner of f at u, a vertex on more than two edges, from convex to reflex or back, as Blender 5.2 never dissolves such a vertex.
+func (d *dissolver) flipsCorner(f *dissolveFace, v, u int32) bool {
+	after := make([]int32, 0, len(f.verts)-1)
+	for _, x := range f.verts {
+		if x != v {
+			after = append(after, x)
+		}
+	}
+	t0 := d.cornerTurn(f.verts, u, f.normal)
+	t1 := d.cornerTurn(after, u, faceNormal(d.m.Positions, after))
+	return t0 > planarFlipEps && t1 < -planarFlipEps || t0 < -planarFlipEps && t1 > planarFlipEps
+}
+
+// planarFlipEps is the sine of a corner's turn below which flipsCorner takes it as straight.
+const planarFlipEps = 1e-4
+
+// cornerTurn is the sine of the turn loop takes at u, positive when it turns about n as a convex corner does.
+func (d *dissolver) cornerTurn(loop []int32, u int32, n vec3) float64 {
+	k := len(loop)
+	for i, x := range loop {
+		if x == u {
+			p := f64(d.m.Positions[u])
+			a, b := f64(d.m.Positions[loop[(i+k-1)%k]]), f64(d.m.Positions[loop[(i+1)%k]])
+			return dot3(cross3(norm3(sub3(p, a)), norm3(sub3(b, p))), n)
+		}
+	}
+	return 0
 }
 
 func other(k [2]int32, v int32) int32 {
@@ -330,8 +377,8 @@ func other(k [2]int32, v int32) int32 {
 	return k[0]
 }
 
-// dissolveVerts removes the vertices on two edges bent less than the limit, in order of angle, queued in vertex order, joining each one's edges into one.
-func (d *dissolver) dissolveVerts() {
+// dissolveVerts removes the vertices on two edges whose angle is below the limit, in order of angle, queued in vertex order, joining each one's edges into one, unless a face around one is a triangle or the corner of a neighbour on more than two edges would turn from convex to reflex or back.
+func (d *dissolver) dissolveVerts() bool {
 	ve := d.vertEdges()
 	q := newAngleQueue()
 	for v := range int32(len(d.m.Positions)) {
@@ -342,15 +389,12 @@ func (d *dissolver) dissolveVerts() {
 	for {
 		k, ok := q.below(d.limit)
 		if !ok {
-			return
+			return true
 		}
 		v := k[0]
 		es := ve[v]
 		a, b := other(es[0], v), other(es[1], v)
 		nk := blend.EdgeKey(a, b)
-		if _, exists := d.edgeFaces[nk]; exists {
-			continue
-		}
 		var fs []int32
 		for _, e := range es {
 			for _, f := range d.edgeFaces[e] {
@@ -364,6 +408,22 @@ func (d *dissolver) dissolveVerts() {
 			small = small || len(d.faces[f].verts) <= 3
 		}
 		if small {
+			// Blender goes on dissolving the corners of a triangle with All Boundaries, leaving faces of fewer corners.
+			if d.all {
+				return false
+			}
+			continue
+		}
+		if _, exists := d.edgeFaces[nk]; exists {
+			continue
+		}
+		flip := false
+		for _, f := range fs {
+			for _, u := range [2]int32{a, b} {
+				flip = flip || !d.all && len(ve[u]) > 2 && slices.Contains(d.faces[f].verts, u) && d.flipsCorner(&d.faces[f], v, u)
+			}
+		}
+		if flip {
 			continue
 		}
 		for _, f := range fs {
@@ -392,6 +452,18 @@ func (d *dissolver) dissolveVerts() {
 				}
 			}
 			ve[u] = append(kept, nk)
+		}
+		// The faces' normals are taken again, and with them the angles of the vertices on them.
+		for _, f := range fs {
+			d.faces[f].normal = faceNormal(d.m.Positions, d.faces[f].verts)
+		}
+		for _, f := range fs {
+			for _, u := range d.faces[f].verts {
+				ang, ok := d.vertAngle(u, ve)
+				q.set([2]int32{u, u}, ang, ok)
+			}
+		}
+		for _, u := range [2]int32{a, b} {
 			ang, ok := d.vertAngle(u, ve)
 			q.set([2]int32{u, u}, ang, ok)
 		}
