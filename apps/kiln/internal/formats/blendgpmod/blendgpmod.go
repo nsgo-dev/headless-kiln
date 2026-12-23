@@ -23,6 +23,7 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencilsubdiv":   subdivide,
 	"greasepencilsimplify": simplify,
 	"greasepencilsmooth":   smooth,
+	"greasepencillength":   length,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
