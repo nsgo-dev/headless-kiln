@@ -34,7 +34,7 @@ func (m *Mesh) Triangles(f int) [][3]int32 {
 	return out
 }
 
-// earClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. Each time the search had to pass over corners that were not ears before finding one, other than for the first ear, it turns round and goes on the other way from the corner before the previous one. This gives Blender's triangles for every convex polygon tried and for about nine in ten strongly concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway.
+// earClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. Each time the search had to pass over corners that were not ears before finding one, other than for the first ear, it turns round and goes on the other way from the corner before the previous one. This gives Blender's triangles for every convex polygon tried and for about nine in ten strongly concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway. Each ear is listed from the corner before it, and the last triangle from its lowest corner, as Blender lists them.
 func earClip(q [][2]float64) [][3]int {
 	n := len(q)
 	next, prev := make([]int, n), make([]int, n)
@@ -82,7 +82,12 @@ func earClip(q [][2]float64) [][3]int {
 		}
 		tried = 0
 	}
-	return append(out, [3]int{prev[cur], cur, next[cur]})
+	// Blender lists the last triangle from its lowest corner, which hair particles on the face depend on.
+	last := [3]int{prev[cur], cur, next[cur]}
+	for last[0] > last[1] || last[0] > last[2] {
+		last = [3]int{last[1], last[2], last[0]}
+	}
+	return append(out, last)
 }
 
 // quadFolds reports whether quad f's 0-2 diagonal leaves it: the triangles 0-1-2 and 0-2-3 face opposite ways about the quad's normal.
