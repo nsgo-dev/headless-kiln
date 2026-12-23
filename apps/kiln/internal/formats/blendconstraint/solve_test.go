@@ -59,8 +59,8 @@ func maxDiff(a blend.Mat4, b []float64) float64 {
 	return d
 }
 
-// approximated bounds how far the fixtures' owners whose constraints kiln approximates may stray from Blender: the IK chains whose bones are posed with uneven scales, IK steps that reach several limits at once, IK locks on one axis of bones posed away from their rest, and a projection above the surface.
-var approximated = map[string]float64{"bone_ik": 0.2, "bone_ik_free": 0.2, "ik_limit_tight": 0.4, "ik_lock_0": 0.08, "ik_lock_2": 0.006, "shrinkwrap_project_3": 0.05}
+// approximated bounds how far the fixtures' owners whose constraints kiln approximates may stray from Blender: the IK chains whose bones are posed with uneven scales, IK steps that reach several limits at once, an IK bone locked on all three axes that stretches, and a projection above the surface.
+var approximated = map[string]float64{"bone_ik": 0.2, "bone_ik_free": 0.2, "ik_limit_tight": 0.4, "ik_lock_2": 0.0015, "shrinkwrap_project_3": 0.05}
 
 // TestSolveMatchesBlender evaluates each fixture's constraints at every frame and compares every object's world matrix and every pose bone's matrix with Blender's within 1e-4.
 func TestSolveMatchesBlender(t *testing.T) {
