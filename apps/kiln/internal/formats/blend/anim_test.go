@@ -223,6 +223,7 @@ func TestFModifiersMatchBlender(t *testing.T) {
 		"generator": {"POLYNOMIAL": 0, "POLYNOMIAL_FACTORISED": 1},
 		"function":  {"SIN": fnSin, "COS": fnCos, "TAN": fnTan, "SQRT": fnSqrt, "LN": fnLn, "SINC": fnSinc},
 		"cycles":    {"NONE": cycleNone, "REPEAT": cycleRepeat, "REPEAT_OFFSET": cycleOffset, "MIRROR": cycleMirror},
+		"noise":     {"REPLACE": noiseReplace, "ADD": noiseAdd, "SUBTRACT": noiseSubtract, "MULTIPLY": noiseMultiply},
 	}
 	goldens := goldenKinds[fmodGolden](t, "fmod_")
 	for _, name := range sortedKeys(goldens) {
