@@ -1,7 +1,6 @@
 package meshbu
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -30,12 +29,6 @@ const (
 	mbblMinHeight = 1.5
 	mbblMaxHeight = 18.0
 )
-
-var MeshbuoybellCommand = &clikit.Command{
-	Name:    "meshbuoybell",
-	Summary: "Generate procedural maritime channel bell buoy, harbor fog-gong buoy, and offshore weather spar buoy GLBs",
-	Define:  mbblDefine,
-}
 
 type mbblOptions struct {
 	Style  string
@@ -89,99 +82,85 @@ func mbblDefaultColorForStyle(style string) string {
 	}
 }
 
-func mbblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		color   string
-		width   float64
-		depth   float64
-		height  float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mbblPresets are the -preset values of gen mesh buoy that build the buoys kiln gen mesh buoybell built before it was merged into buoy, each naming the buoybell style it builds.
+var mbblPresets = map[string]string{
+	"bell":           "bell",
+	"gong":           "gong",
+	"discus-weather": "weather",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbblDefaultStyle,
-		fmt.Sprintf("buoy `style`: %s", strings.Join(mbblStyles(), ", ")))
-	fs.StringVar(&color, "color", "",
-		fmt.Sprintf("hull marine enamel `color`: %s (empty uses style default)", strings.Join(mbblColors(), ", ")))
-	fs.Float64Var(&width, "width", mbblDefaultWidth,
-		fmt.Sprintf("hull X footprint in `meters` (%.1f..%.1f)", mbblMinWidth, mbblMaxWidth))
-	fs.Float64Var(&depth, "depth", mbblDefaultDepth,
-		fmt.Sprintf("hull Z footprint in `meters` (%.1f..%.1f)", mbblMinWidth, mbblMaxWidth))
-	fs.Float64Var(&height, "height", mbblDefaultHeight,
-		fmt.Sprintf("overall buoy height in `meters` (%.1f..%.1f)", mbblMinHeight, mbblMaxHeight))
-	fs.BoolVar(&lit, "lit", mbblDefaultLit, "enable emissive glowing LED navigation beacon")
-	fs.Int64Var(&seed, "seed", mbblDefaultSeed, "deterministic PRNG `seed` for subtle weathering and clapper variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mbblPresetNames lists mbblPresets in help order.
+var mbblPresetNames = []string{"bell", "gong", "discus-weather"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh buoybell takes no positional arguments, got %d", len(args))
+// mbblRun builds a buoybell preset with its own builder: -color takes red, green or yellow, and -width, -depth, -height, -lit and -seed keep their names, each taking buoybell's default when unset and its range when set.
+func mbblRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
+	for _, name := range []string{"scale", "bell", "diameter"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh buoybell needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
-
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		switch styleNorm {
-		case "bell", "gong", "weather":
-		default:
-			return clikit.Usagef("-style must be bell, gong, or weather, got %q", style)
-		}
-
-		colorNorm := strings.ToLower(strings.TrimSpace(color))
-		if colorNorm == "" {
-			colorNorm = mbblDefaultColorForStyle(styleNorm)
-		} else {
-			switch colorNorm {
-			case "red", "green", "yellow":
-			default:
-				return clikit.Usagef("-color must be red, green, or yellow, got %q", color)
-			}
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mbblMinWidth || width > mbblMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%.1f, %.1f], got %v", mbblMinWidth, mbblMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mbblMinWidth || depth > mbblMaxWidth {
-			return clikit.Usagef("-depth must be finite and in [%.1f, %.1f], got %v", mbblMinWidth, mbblMaxWidth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mbblMinHeight || height > mbblMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%.1f, %.1f], got %v", mbblMinHeight, mbblMaxHeight, height)
-		}
-
-		opts := mbblOptions{
-			Style:  styleNorm,
-			Color:  colorNorm,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mbblWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mbblResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshbuoybell"},
-			mbblReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, color=%s, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Color, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	if !strings.EqualFold(filepath.Ext(v.out), ".glb") {
+		return clikit.Usagef("-o must end in .glb with -preset %s, got %q", v.preset, v.out)
+	}
+	styleNorm := mbblPresets[v.preset]
+	colorNorm := strings.ToLower(strings.TrimSpace(v.color))
+	if colorNorm == "" {
+		colorNorm = mbblDefaultColorForStyle(styleNorm)
+	} else {
+		switch colorNorm {
+		case "red", "green", "yellow":
+		default:
+			return clikit.Usagef("-color must be red, green, or yellow with -preset %s, got %q", v.preset, v.color)
+		}
+	}
+	width, depth := v.own.width, v.own.depth
+	height := mbblDefaultHeight
+	if set["height"] {
+		height = v.own.height
+	}
+	lit := mbblDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mbblDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mbblMinWidth || width > mbblMaxWidth {
+		return clikit.Usagef("-width must be finite and in [%.1f, %.1f], got %v", mbblMinWidth, mbblMaxWidth, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mbblMinWidth || depth > mbblMaxWidth {
+		return clikit.Usagef("-depth must be finite and in [%.1f, %.1f], got %v", mbblMinWidth, mbblMaxWidth, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mbblMinHeight || height > mbblMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%.1f, %.1f] with -preset %s, got %v", mbblMinHeight, mbblMaxHeight, v.preset, height)
+	}
+
+	opts := mbblOptions{
+		Style:  styleNorm,
+		Color:  colorNorm,
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := mbblWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mbblResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshbuoy"},
+		mbblReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, color=%s, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Color, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // --- Deterministic PRNG ---

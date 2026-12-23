@@ -39,12 +39,6 @@ const (
 	mbuymMaxHeight   = 14.0
 )
 
-var MeshbuoymarkerCommand = &clikit.Command{
-	Name:    "meshbuoymarker",
-	Summary: "Generate procedural maritime navigation, offshore weather sensor, and naval mooring buoy GLBs (channel, weather, mooring)",
-	Define:  mbuymDefine,
-}
-
 type mbuymOptions struct {
 	Style    string
 	Diameter float64
@@ -116,77 +110,95 @@ func mbuymDefaultDims(style string) (diameter, height float64) {
 	}
 }
 
-func mbuymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		diameter float64
-		height   float64
-		material string
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mbuymPresets are the -preset values of gen mesh buoy that build the buoys kiln gen mesh buoymarker built before it was merged into buoy, each naming the buoymarker style it builds.
+var mbuymPresets = map[string]string{
+	"channel-lantern": mbuymStyleChannel,
+	"weather-sensor":  mbuymStyleWeather,
+	"naval-mooring":   mbuymStyleMooring,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbuymDefaultStyle, "buoy `style`: channel, weather, or mooring")
-	fs.Float64Var(&diameter, "diameter", 0, "float hull `diameter` in meters (0 uses style default; 0.8..8.0)")
-	fs.Float64Var(&height, "height", 0, "overall buoy `height` in meters (0 uses style default; 1.5..14.0)")
-	fs.StringVar(&material, "material", "", "material `preset`: port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel (empty uses style default)")
-	fs.BoolVar(&lit, "lit", mbuymDefaultLit, "enable glowing top Fresnel navigation beacon lantern")
-	fs.Int64Var(&seed, "seed", mbuymDefaultSeed, "deterministic PRNG `seed` for rivet, weathering, and sensor orientation variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mbuymPresetNames lists mbuymPresets in help order.
+var mbuymPresetNames = []string{"channel-lantern", "weather-sensor", "naval-mooring"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh buoymarker takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh buoymarker needs -o <output.glb>")
-		}
+// mbuyVariantOnly are the flags gen mesh buoy reads only for the presets merged from buoymarker and buoybell.
+var mbuyVariantOnly = []string{"diameter", "width", "depth", "height"}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mbuymValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be channel, weather, or mooring, got %q", style)
-		}
+// mbuyVariantFlags are the flags of the presets merged from buoymarker and buoybell.
+type mbuyVariantFlags struct {
+	diameter, width, depth, height float64
+}
 
-		if !mbuymIsFinite(diameter) || diameter < 0 || (diameter > 0 && (diameter < mbuymMinDiameter || diameter > mbuymMaxDiameter)) {
-			return clikit.Usagef("-diameter must be 0 or finite in [%.1f, %.1f], got %v", mbuymMinDiameter, mbuymMaxDiameter, diameter)
-		}
-		if !mbuymIsFinite(height) || height < 0 || (height > 0 && (height < mbuymMinHeight || height > mbuymMaxHeight)) {
-			return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f], got %v", mbuymMinHeight, mbuymMaxHeight, height)
-		}
+func (f *mbuyVariantFlags) define(fs *flag.FlagSet) {
+	marker := strings.Join(mbuymPresetNames, ", ")
+	bell := strings.Join(mbblPresetNames, ", ")
+	fs.Float64Var(&f.diameter, "diameter", 0, fmt.Sprintf("with %s, float hull `diameter` in meters (0 uses style default; %.1f..%.1f)", marker, mbuymMinDiameter, mbuymMaxDiameter))
+	fs.Float64Var(&f.width, "width", mbblDefaultWidth, fmt.Sprintf("with %s, hull X footprint in `meters` (%.1f..%.1f)", bell, mbblMinWidth, mbblMaxWidth))
+	fs.Float64Var(&f.depth, "depth", mbblDefaultDepth, fmt.Sprintf("with %s, hull Z footprint in `meters` (%.1f..%.1f)", bell, mbblMinWidth, mbblMaxWidth))
+	fs.Float64Var(&f.height, "height", 0, fmt.Sprintf("overall buoy `height` in meters: with %s, 0 uses style default, %.1f..%.1f; with %s, %.1f..%.1f, default %.1f", marker, mbuymMinHeight, mbuymMaxHeight, bell, mbblMinHeight, mbblMaxHeight, mbblDefaultHeight))
+}
 
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if matNorm != "" && !mbuymValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel, got %q", material)
-		}
+// mbuyVariantArgs are the buoy flags the presets merged from buoymarker and buoybell read.
+type mbuyVariantArgs struct {
+	preset string
+	color  string
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
+	own    mbuyVariantFlags
+}
 
-		opts := mbuymOptions{
-			Style:    styleNorm,
-			Diameter: diameter,
-			Height:   height,
-			Material: matNorm,
-			Lit:      lit,
-			Seed:     seed,
+// mbuymRun builds a buoymarker preset with its own builder: -color is its -material, taking port-red, starboard-green, hazard-yellow, naval-grey or weathered-steel, and -diameter, -height, -lit and -seed keep their names and buoymarker's defaults.
+func mbuymRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
+	for _, name := range []string{"scale", "bell", "width", "depth"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		rep, err := mbuymWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mbuymResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshbuoymarker"},
-			mbuymReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, diameter=%.2f, height=%.2f, material=%s, lit=%t, submeshes=%d, verts=%d, tris=%d)\n",
-				rep.Output, rep.Style, rep.Diameter, rep.Height, rep.Material, rep.Lit, rep.Submeshes, rep.Vertices, rep.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	diameter, height := v.own.diameter, v.own.height
+	lit := mbuymDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mbuymDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	if !mbuymIsFinite(diameter) || diameter < 0 || (diameter > 0 && (diameter < mbuymMinDiameter || diameter > mbuymMaxDiameter)) {
+		return clikit.Usagef("-diameter must be 0 or finite in [%.1f, %.1f], got %v", mbuymMinDiameter, mbuymMaxDiameter, diameter)
+	}
+	if !mbuymIsFinite(height) || height < 0 || (height > 0 && (height < mbuymMinHeight || height > mbuymMaxHeight)) {
+		return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f] with -preset %s, got %v", mbuymMinHeight, mbuymMaxHeight, v.preset, height)
+	}
+
+	matNorm := strings.ToLower(strings.TrimSpace(v.color))
+	if matNorm != "" && !mbuymValidMaterial(matNorm) {
+		return clikit.Usagef("-color must be port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel with -preset %s, got %q", v.preset, v.color)
+	}
+
+	opts := mbuymOptions{
+		Style:    mbuymPresets[v.preset],
+		Diameter: diameter,
+		Height:   height,
+		Material: matNorm,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := mbuymWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mbuymResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshbuoy"},
+		mbuymReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, diameter=%.2f, height=%.2f, material=%s, lit=%t, submeshes=%d, verts=%d, tris=%d)\n",
+			rep.Output, v.preset, rep.Diameter, rep.Height, rep.Material, rep.Lit, rep.Submeshes, rep.Vertices, rep.Triangles)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // ============================================================================

@@ -15,12 +15,13 @@ import (
 func TestMeshBuoyMarkerStylesAndValidity(t *testing.T) {
 	styles := []struct {
 		name         string
+		preset       string
 		defaultMat   string
 		minSubmeshes int
 	}{
-		{mbuymStyleChannel, mbuymMatPresetPortRed, 7},
-		{mbuymStyleWeather, mbuymMatPresetHazardYellow, 8},
-		{mbuymStyleMooring, mbuymMatPresetNavalGrey, 7},
+		{mbuymStyleChannel, "channel-lantern", mbuymMatPresetPortRed, 7},
+		{mbuymStyleWeather, "weather-sensor", mbuymMatPresetHazardYellow, 8},
+		{mbuymStyleMooring, "naval-mooring", mbuymMatPresetNavalGrey, 7},
 	}
 
 	dir := t.TempDir()
@@ -29,8 +30,8 @@ func TestMeshBuoyMarkerStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "buoymarker",
-				"-style", tc.name,
+				"gen", "mesh", "buoy",
+				"-preset", tc.preset,
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -131,17 +132,17 @@ func TestMeshBuoyMarkerDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "buoymarker",
-			"-style", "channel",
+			"gen", "mesh", "buoy",
+			"-preset", "channel-lantern",
 			"-diameter", "2.8",
 			"-height", "6.0",
-			"-material", "starboard-green",
+			"-color", "starboard-green",
 			"-seed", "42",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("channel run failed: exit=%d stderr=%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=channel") {
+		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset=channel-lantern") {
 			t.Fatalf("unexpected plain output: %q", stdout.String())
 		}
 	}
@@ -245,14 +246,17 @@ func TestMeshBuoyMarkerUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "buoymarker"}},
-		{"positional_arg", []string{"gen", "mesh", "buoymarker", "-o", out, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "buoymarker", "-style", "unknown", "-o", out}},
-		{"bad_material", []string{"gen", "mesh", "buoymarker", "-material", "neon-pink", "-o", out}},
-		{"diameter_too_small", []string{"gen", "mesh", "buoymarker", "-diameter", "0.2", "-o", out}},
-		{"diameter_too_large", []string{"gen", "mesh", "buoymarker", "-diameter", "20", "-o", out}},
-		{"height_too_small", []string{"gen", "mesh", "buoymarker", "-height", "0.5", "-o", out}},
-		{"height_too_large", []string{"gen", "mesh", "buoymarker", "-height", "50", "-o", out}},
+		{"missing_out", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern"}},
+		{"positional_arg", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "buoy", "-preset", "unknown", "-o", out}},
+		{"bad_material", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-color", "neon-pink", "-o", out}},
+		{"diameter_too_small", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-diameter", "0.2", "-o", out}},
+		{"diameter_too_large", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-diameter", "20", "-o", out}},
+		{"height_too_small", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-height", "0.5", "-o", out}},
+		{"height_too_large", []string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-height", "50", "-o", out}},
+		{"buoy_only_flag", []string{"gen", "mesh", "buoy", "-preset", "naval-mooring", "-scale", "2", "-o", out}},
+		{"bell_only_flag", []string{"gen", "mesh", "buoy", "-preset", "weather-sensor", "-width", "2", "-o", out}},
+		{"marker_only_flag", []string{"gen", "mesh", "buoy", "-preset", "spar", "-diameter", "2", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,7 +269,7 @@ func TestMeshBuoyMarkerUsageErrors(t *testing.T) {
 
 	// Verify -h is reserved for help and exits OK.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "buoymarker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "buoy", "-preset", "channel-lantern", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("help -h expected ExitOK, got %d (stderr=%s)", code, stderr.String())
 	}
 }

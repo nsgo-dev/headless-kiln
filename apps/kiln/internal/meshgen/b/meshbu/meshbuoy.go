@@ -28,7 +28,7 @@ const (
 
 var MeshbuoyCommand = &clikit.Command{
 	Name:    "meshbuoy",
-	Summary: "Generate procedural maritime navigation sea buoy GLBs (channel, weather, mooring, spar, racing, scifi)",
+	Summary: "Generate procedural maritime navigation sea buoy GLBs (channel, weather, mooring, spar, racing, scifi, channel-lantern, weather-sensor, naval-mooring, bell, gong, discus-weather)",
 	Define:  mbuyDefine,
 }
 
@@ -67,16 +67,18 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color   string
 		seed    int64
 		asJSON  bool
+		own     mbuyVariantFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbuyDefaultPreset, "buoy `preset`: channel, weather, mooring, spar, racing, or scifi")
+	fs.StringVar(&preset, "preset", mbuyDefaultPreset, "buoy `preset`: channel, weather, mooring, spar, racing, scifi, one of "+strings.Join(mbuymPresetNames, ", ")+" (red/green channel bell and lantern buoy, yellow oceanographic sensor buoy and naval mine-warning float), or one of "+strings.Join(mbblPresetNames, ", ")+" (coast-guard channel bell buoy, harbor fog-gong buoy and yellow discus weather buoy)")
 	fs.Float64Var(&scale, "scale", mbuyDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", mbuyDefaultLit, "include emissive flashing navigation lantern")
 	fs.BoolVar(&bell, "bell", mbuyDefaultBell, "include suspended bronze fog bell")
-	fs.StringVar(&color, "color", "", "primary hull `color`: red, green, yellow, orange, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "primary hull `color`: red, green, yellow, orange, or rusted; with "+strings.Join(mbuymPresetNames, ", ")+", port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel; with "+strings.Join(mbblPresetNames, ", ")+", red, green, or yellow (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mbuyDefaultSeed, "deterministic PRNG `seed` for weathering and hardware variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -88,10 +90,24 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		variant := mbuyVariantArgs{preset: preset, color: color, lit: lit, seed: seed, out: outPath, asJSON: asJSON, own: own}
+		if _, ok := mbuymPresets[preset]; ok {
+			return mbuymRun(a, set, variant)
+		}
+		if _, ok := mbblPresets[preset]; ok {
+			return mbblRun(a, set, variant)
+		}
+		for _, name := range mbuyVariantOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(append(append([]string{}, mbuymPresetNames...), mbblPresetNames...), ", "))
+			}
+		}
 		switch preset {
 		case "channel", "weather", "mooring", "spar", "racing", "scifi":
 		default:
-			return clikit.Usagef("-preset must be channel, weather, mooring, spar, racing, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be channel, weather, mooring, spar, racing, scifi, %s, or %s, got %q", strings.Join(mbuymPresetNames, ", "), strings.Join(mbblPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
