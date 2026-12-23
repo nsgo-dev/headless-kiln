@@ -1,6 +1,6 @@
-# Builds testdata/edit_b52.blend, objects whose Geometry Nodes modifiers edit curves: Reverse Curve, Resample Curve in each mode, Subdivide Curve and Trim Curve by factor and length, on curves of each type with handles of each type, selected in part; and edit_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/edit_b52.blend, objects whose Geometry Nodes modifiers edit curves: Reverse Curve, Resample Curve in each mode, Subdivide Curve and Trim Curve by factor and length, on curves of each type with handles of each type, selected in part; and edit_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_edit_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_edit_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

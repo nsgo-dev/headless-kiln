@@ -1,6 +1,6 @@
-# Builds testdata/tri_b52.blend, objects whose Geometry Nodes modifiers triangulate the test mesh, random and concave quads, a grid and random polygons with each quad and n-gon method; and tri_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/tri_b52.blend, objects whose Geometry Nodes modifiers triangulate the test mesh, random and concave quads, a grid and random polygons with each quad and n-gon method; and tri_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_tri_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_tri_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random

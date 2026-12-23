@@ -1,6 +1,6 @@
-# Builds testdata/sort_b52.blend, objects whose Geometry Nodes modifiers sort the points, edges, faces and instances of the test mesh and of geometry joined with it, by weight, group and selection; and sort_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/sort_b52.blend, objects whose Geometry Nodes modifiers sort the points, edges, faces and instances of the test mesh and of geometry joined with it, by weight, group and selection; and sort_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_sort_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_sort_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random

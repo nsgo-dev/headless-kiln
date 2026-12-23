@@ -1,6 +1,6 @@
-# Builds testdata/geom_b52.blend, objects whose Geometry Nodes modifiers run the geometry basics of GN-1 (switches, attribute and domain nodes, the mesh, point and smooth inputs, capture, join, transform, set position and the other setters, scene time) on a test mesh; and geom_b52.json, the whole geometry set Blender evaluates for each, every component with all its attributes.
+# Builds testdata/geom/geom_b52.blend, objects whose Geometry Nodes modifiers run the geometry basics of GN-1 (switches, attribute and domain nodes, the mesh, point and smooth inputs, capture, join, transform, set position and the other setters, scene time) on a test mesh; and geom_b52.json, the whole geometry set Blender evaluates for each, every component with all its attributes.
 #
-#   timeout 300 Blender -b --factory-startup --python make_geom_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_geom_fixtures.py -- <testdata dir>/geom
 import math
 import os
 import sys

@@ -1,6 +1,6 @@
-# Builds testdata/subdiv_b52.blend, objects whose Geometry Nodes modifiers subdivide the test mesh, alone and joined with other geometry, with Subdivide Mesh and with Subdivision Surface at its creases, UV and boundary smoothing and limit surface settings; and subdiv_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/subdiv_b52.blend, objects whose Geometry Nodes modifiers subdivide the test mesh, alone and joined with other geometry, with Subdivide Mesh and with Subdivision Surface at its creases, UV and boundary smoothing and limit surface settings; and subdiv_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_subdiv_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_subdiv_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random

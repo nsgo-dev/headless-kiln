@@ -1,6 +1,6 @@
-# Builds testdata/topology_b52.blend, objects whose Geometry Nodes modifiers read and make curve topology: Curve of Point, Points of Curve and Offset Point in Curve, in range and out, and the curves Points to Curves, Mesh to Curve and Edge Paths to Curves make; and topology_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/topology_b52.blend, objects whose Geometry Nodes modifiers read and make curve topology: Curve of Point, Points of Curve and Offset Point in Curve, in range and out, and the curves Points to Curves, Mesh to Curve and Edge Paths to Curves make; and topology_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_topology_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_topology_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

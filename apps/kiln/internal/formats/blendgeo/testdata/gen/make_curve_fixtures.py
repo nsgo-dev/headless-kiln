@@ -1,6 +1,6 @@
-# Builds testdata/curve_b52.blend, objects whose Geometry Nodes modifiers make the curve primitives of GN-3 (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star) in each of their modes, and Curve to Mesh of them; and curve_b52.json, the whole geometry set Blender evaluates for each, the primitives' other outputs stored as point attributes.
+# Builds testdata/curve/curve_b52.blend, objects whose Geometry Nodes modifiers make the curve primitives of GN-3 (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star) in each of their modes, and Curve to Mesh of them; and curve_b52.json, the whole geometry set Blender evaluates for each, the primitives' other outputs stored as point attributes.
 #
-#   timeout 300 Blender -b --factory-startup --python make_curve_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_curve_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

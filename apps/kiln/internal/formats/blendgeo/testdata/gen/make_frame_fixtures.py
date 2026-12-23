@@ -1,6 +1,6 @@
-# Builds testdata/frame_b52.blend, objects whose Geometry Nodes modifiers read the frames of curves: the Normal input on curves of each type, tilted, in each normal mode and set by Set Curve Normal, Curve to Points in each of its modes with its Tangent, Normal and Rotation, Curve to Mesh with profile curves, caps and Scale, and Sample Curve by factor and length, on one curve or all; and frame_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/frame_b52.blend, objects whose Geometry Nodes modifiers read the frames of curves: the Normal input on curves of each type, tilted, in each normal mode and set by Set Curve Normal, Curve to Points in each of its modes with its Tangent, Normal and Rotation, Curve to Mesh with profile curves, caps and Scale, and Sample Curve by factor and length, on one curve or all; and frame_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_frame_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_frame_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

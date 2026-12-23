@@ -1,6 +1,6 @@
-# Builds testdata/func_b52.blend, grids whose Geometry Nodes modifiers run every function node and every shader node geometry nodes evaluate, in each of their modes, on point attributes of every field type, special values among them; and func_b52.json, the attributes Blender evaluates.
+# Builds testdata/func/func_b52.blend, grids whose Geometry Nodes modifiers run every function node and every shader node geometry nodes evaluate, in each of their modes, on point attributes of every field type, special values among them; and func_b52.json, the attributes Blender evaluates.
 #
-#   timeout 300 Blender -b --factory-startup --python make_func_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_func_fixtures.py -- <testdata dir>/func
 import math
 import os
 import sys

@@ -1,6 +1,6 @@
-# Builds testdata/extrude_b52.blend, objects whose Geometry Nodes modifiers extrude the test mesh's vertices, edges and faces, alone and joined with other geometry, and store the Top and Side selections; and extrude_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/extrude_b52.blend, objects whose Geometry Nodes modifiers extrude the test mesh's vertices, edges and faces, alone and joined with other geometry, and store the Top and Side selections; and extrude_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_extrude_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_extrude_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random

@@ -1,6 +1,6 @@
 package gn
 
-// Implicit conversions, which Blender applies where a link joins sockets of different types, and the Implicit Conversion node makes explicit. Written from the Blender manual (Geometry Nodes > Fields and Attributes, Implicit Conversions) and from the values Blender evaluates for testdata/core_b52.blend, without reference to Blender's source.
+// Implicit conversions, which Blender applies where a link joins sockets of different types, and the Implicit Conversion node makes explicit. Written from the Blender manual (Geometry Nodes > Fields and Attributes, Implicit Conversions) and from the values Blender evaluates for testdata/func/core_b52.blend, without reference to Blender's source.
 
 // lum are the luminance weights a colour turns into a number with, those of Blender's default scene linear space (Linear Rec.709).
 var lum = [3]float32{0.2126, 0.7152, 0.0722}

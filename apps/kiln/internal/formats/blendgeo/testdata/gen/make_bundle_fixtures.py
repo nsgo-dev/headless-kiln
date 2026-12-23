@@ -1,6 +1,6 @@
-# Builds testdata/bundle_b52.blend, grids whose Geometry Nodes modifiers run the Enable Output node, closures and the bundle nodes, with the lists Get Nested Bundle Paths makes read by List Length and Get List Item and its menus set by Menu input nodes, on point attributes; and bundle_b52.json, the attributes Blender evaluates. Strings are stored as their Hash Value.
+# Builds testdata/func/bundle_b52.blend, grids whose Geometry Nodes modifiers run the Enable Output node, closures and the bundle nodes, with the lists Get Nested Bundle Paths makes read by List Length and Get List Item and its menus set by Menu input nodes, on point attributes; and bundle_b52.json, the attributes Blender evaluates. Strings are stored as their Hash Value.
 #
-#   timeout 300 Blender -b --factory-startup --python make_bundle_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_bundle_fixtures.py -- <testdata dir>/func
 import os
 import sys
 

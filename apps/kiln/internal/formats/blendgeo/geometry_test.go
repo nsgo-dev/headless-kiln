@@ -337,45 +337,45 @@ func mustType(name string) gn.DataType {
 }
 
 // TestGeometryNodes holds the geometry basics (switches, attribute, domain and smooth inputs, capture, join, transform, set position and the other setters, points and scene time) to the geometry sets Blender evaluates.
-func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom_b52") }
+func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom/geom_b52") }
 
 // TestPrimitives holds the mesh primitives and Bounding Box to the meshes Blender makes: their vertex, edge, face and corner order, UV maps and cap and side selections.
-func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "prim_b52") }
+func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "mesh/prim_b52") }
 
-func TestSelection(t *testing.T) { checkGeometryFixture(t, "sel_b52") }
+func TestSelection(t *testing.T) { checkGeometryFixture(t, "geom/sel_b52") }
 
-func TestInstances(t *testing.T) { checkGeometryFixture(t, "inst_b52") }
+func TestInstances(t *testing.T) { checkGeometryFixture(t, "geom/inst_b52") }
 
-func TestRepeat(t *testing.T) { checkGeometryFixture(t, "rep_b52") }
+func TestRepeat(t *testing.T) { checkGeometryFixture(t, "geom/rep_b52") }
 
-func TestTopology(t *testing.T) { checkGeometryFixture(t, "topo_b52") }
+func TestTopology(t *testing.T) { checkGeometryFixture(t, "mesh/topo_b52") }
 
 // TestCurves holds the curve primitives and Curve to Mesh to Blender.
-func TestCurves(t *testing.T) { checkGeometryFixture(t, "curve_b52") }
+func TestCurves(t *testing.T) { checkGeometryFixture(t, "curve/curve_b52") }
 
-func TestFields(t *testing.T) { checkGeometryFixture(t, "field_b52") }
+func TestFields(t *testing.T) { checkGeometryFixture(t, "func/field_b52") }
 
-func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "meshop_b52") }
+func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "mesh/meshop_b52") }
 
 // TestSplines holds Set Spline Type, the handle nodes, the curve inputs and the spline setters to Blender.
-func TestSplines(t *testing.T) { checkGeometryFixture(t, "spline_b52") }
+func TestSplines(t *testing.T) { checkGeometryFixture(t, "curve/spline_b52") }
 
-func TestSampling(t *testing.T) { checkGeometryFixture(t, "sample_b52") }
+func TestSampling(t *testing.T) { checkGeometryFixture(t, "mesh/sample_b52") }
 
 // TestCurveFrames holds the normals of curves, Set Curve Normal, Curve to Points and Curve to Mesh with profiles to Blender.
-func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "frame_b52") }
+func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "curve/frame_b52") }
 
-func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "tri_b52") }
+func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "mesh/tri_b52") }
 
-func TestSortElements(t *testing.T) { checkGeometryFixture(t, "sort_b52") }
+func TestSortElements(t *testing.T) { checkGeometryFixture(t, "mesh/sort_b52") }
 
-func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "normal_b52") }
+func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "mesh/normal_b52") }
 
 // geomTol, when a test sets it, is the tolerance attribute attr is held to in subtest name in place of floatTol.
 var geomTol func(name, attr string) float64
 
 // TestExtrudeMesh holds Extrude Mesh to Blender in each mode.
-func TestExtrudeMesh(t *testing.T) { checkGeometryFixture(t, "extrude_b52") }
+func TestExtrudeMesh(t *testing.T) { checkGeometryFixture(t, "mesh/extrude_b52") }
 
 // TestSubdivideMesh holds Subdivide Mesh and Subdivision Surface to Blender. Below the first level, byte colours inside a face that is not a quad are held to one step of their sRGB bytes, which Blender's float rounding there moves either way. With UV Smooth set to All, the 2D vectors of SubsurfUV5 are not compared: on the test mesh's pentagon, whose corners include a non-manifold vertex, kiln's differ from Blender's by up to 0.08. SubsurfUVAllGrid holds the mode exactly on a manifold mesh.
 func TestSubdivideMesh(t *testing.T) {
@@ -390,20 +390,20 @@ func TestSubdivideMesh(t *testing.T) {
 		return floatTol
 	}
 	t.Cleanup(func() { geomTol = nil })
-	checkGeometryFixture(t, "subdiv_b52")
+	checkGeometryFixture(t, "mesh/subdiv_b52")
 }
 
 // TestCurveEdits holds Reverse, Resample, Subdivide and Trim Curve to Blender.
-func TestCurveEdits(t *testing.T) { checkGeometryFixture(t, "edit_b52") }
+func TestCurveEdits(t *testing.T) { checkGeometryFixture(t, "curve/edit_b52") }
 
 // TestCurveFillets holds Fillet Curve and Delete and Separate Geometry on curves to Blender.
-func TestCurveFillets(t *testing.T) { checkGeometryFixture(t, "fillet_b52") }
+func TestCurveFillets(t *testing.T) { checkGeometryFixture(t, "curve/fillet_b52") }
 
 // TestVolumes holds Volume Cube, the named grid nodes, Grid Info, Grid to Points, Sample Grid, Sample Grid Index and Set Grid Background and Transform to Blender's grids.
-func TestVolumes(t *testing.T) { checkGeometryFixture(t, "volume_b52") }
+func TestVolumes(t *testing.T) { checkGeometryFixture(t, "grid/volume_b52") }
 
 // TestCurveTopology holds Curve of Point, Points of Curve, Offset Point in Curve, Points to Curves, Mesh to Curve and Edge Paths to Curves to Blender.
-func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "topology_b52") }
+func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "curve/topology_b52") }
 
 // TestVolumeOperations holds Field to Grid, Voxel Index, the grid derivatives, Voxelize Grid and Clip Grid to Blender's grids.
-func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "volops_b52") }
+func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b52") }

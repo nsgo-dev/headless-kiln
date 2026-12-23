@@ -1,6 +1,6 @@
-# Builds testdata/topo_b52.blend, objects whose Geometry Nodes modifiers read the test mesh's topology: the corners, edges, faces and vertices of each element, sorted by weights, edge angles and neighbours, edge vertices, face areas and planarity, and mesh islands; and topo_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/topo_b52.blend, objects whose Geometry Nodes modifiers read the test mesh's topology: the corners, edges, faces and vertices of each element, sorted by weights, edge angles and neighbours, edge vertices, face areas and planarity, and mesh islands; and topo_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_topo_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_topo_fixtures.py -- <testdata dir>/mesh
 import os
 import sys
 

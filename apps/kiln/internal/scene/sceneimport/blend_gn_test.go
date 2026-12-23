@@ -13,7 +13,7 @@ import (
 
 // TestConvertBlendGeometryNodesMaterials converts blendgeo's selection fixture, whose Geometry Nodes modifiers set and replace the meshes' materials, and checks each mesh draws with the materials the modifier leaves it, as Blender 5.2 evaluates them: an empty slot draws with kiln's default material, and an index past the slots with the last.
 func TestConvertBlendGeometryNodesMaterials(t *testing.T) {
-	glb, _ := convertFixture(t, "../../blendgeo/testdata/sel_b52")
+	glb, _ := convertFixture(t, "../../blendgeo/testdata/geom/sel_b52")
 	_, parts := loadGLBParts(t, glb)
 	for node, want := range map[string][]string{
 		"SetMaterial":      {"A", "B", "C", "default"},
@@ -35,12 +35,12 @@ func TestConvertBlendGeometryNodesMaterials(t *testing.T) {
 
 // TestConvertBlendGeometryNodesInstances converts blendgeo's instancing fixture and compares it with Blender 5.2's glTF export of it, which writes each instance as a child node of its object: the instances kiln writes as child nodes of the object place the same triangles at the same world positions, and Scatter's grid places its five cones.
 func TestConvertBlendGeometryNodesInstances(t *testing.T) {
-	glb, _ := convertFixture(t, "../../blendgeo/testdata/inst_b52")
+	glb, _ := convertFixture(t, "../../blendgeo/testdata/geom/inst_b52")
 	gotDoc, err := gltf.Load(glb, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantData, err := os.ReadFile(blendTestdata + "../../blendgeo/testdata/inst_b52.glb")
+	wantData, err := os.ReadFile(blendTestdata + "../../blendgeo/testdata/geom/inst_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}

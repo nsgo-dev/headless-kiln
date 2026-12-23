@@ -1,6 +1,6 @@
-# Builds testdata/volops_b52.blend, objects whose Geometry Nodes modifiers change volume grids: Field to Grid with the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Each object's geometry is the points Grid to Points makes of the grid a case ends in; testdata/volops_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
+# Builds testdata/grid/volops_b52.blend, objects whose Geometry Nodes modifiers change volume grids: Field to Grid with the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Each object's geometry is the points Grid to Points makes of the grid a case ends in; testdata/grid/volops_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
 #
-#   timeout 300 Blender -b --factory-startup --python make_volume_ops_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_volume_ops_fixtures.py -- <testdata dir>/grid
 import os
 import sys
 
