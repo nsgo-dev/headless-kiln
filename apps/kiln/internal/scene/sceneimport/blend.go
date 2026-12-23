@@ -542,10 +542,15 @@ func (bi *blendImport) clips() {
 			frames = append(frames, start+1)
 			c.times = append(c.times, (start+1-zero)/fps)
 		}
+		hidden := map[*blend.Object]*blend.FCurve{}
 		for _, u := range byAction[a] {
 			ch := u.slot.Channels()
 			for _, fc := range ch.Other {
 				if bakesInfluence(fc.Path) || (u.keys && fc.Path == "eval_time" && u.o.Mesh.AbsoluteKeys) {
+					continue
+				}
+				if !u.keys && fc.Path == "hide_render" && bi.nodes[u.o] != nil {
+					hidden[u.o] = fc
 					continue
 				}
 				bi.bd.drop("animation", u.o.Name, fmt.Sprintf("the action %q animates %s[%d], which kiln does not import", a.Name, fc.Path, fc.Index))
@@ -554,7 +559,7 @@ func (bi *blendImport) clips() {
 				bi.keyWeights(&c, u.o, ch, frames)
 				continue
 			}
-			if len(ch.Object) > 0 {
+			if len(ch.Object) > 0 || hidden[u.o] != nil {
 				bi.objectChannel(&c, u.o, ch, frames)
 			}
 			if u.o.Armature != nil && (len(ch.Bones) > 0 || len(ch.Object) == 0) {
@@ -562,6 +567,7 @@ func (bi *blendImport) clips() {
 			}
 		}
 		bi.constrainClip(&c, byAction[a], frames)
+		bi.hideInClip(&c, a, hidden, frames)
 		bi.ix.clips = append(bi.ix.clips, c)
 	}
 	bi.gpClips()
@@ -605,6 +611,34 @@ func (bi *blendImport) objectChannel(c *ixClip, o *blend.Object, ch blend.Channe
 		out.matrices = append(out.matrices, bi.objectLocal(o, t))
 	}
 	c.channels = append(c.channels, out)
+}
+
+// hideInClip scales each object of hidden to zero in clip c at the frames its hide_render curve hides it, as glTF has no visibility but KHR_node_visibility, which Blender's exporter does not write and NSGo Game does not play. Between a shown and a hidden frame the object shrinks or grows over the frame, and its children shrink with it, where Blender still renders them; both are reported.
+func (bi *blendImport) hideInClip(c *ixClip, a *blend.Action, hidden map[*blend.Object]*blend.FCurve, frames []float64) {
+	for _, o := range bi.sc.Objects {
+		fc := hidden[o]
+		if fc == nil {
+			continue
+		}
+		i := slices.IndexFunc(c.channels, func(ch ixChannel) bool { return ch.node == bi.nodes[o] })
+		if i < 0 {
+			bi.bd.drop("animation", o.Name, fmt.Sprintf("the action %q animates hide_render, which kiln does not import", a.Name))
+			continue
+		}
+		ms := c.channels[i].matrices
+		for k, f := range frames {
+			if k < len(ms) && fc.Eval(f) != 0 {
+				for _, j := range []int{0, 1, 2, 4, 5, 6, 8, 9, 10} {
+					ms[k][j] = 0
+				}
+			}
+		}
+		detail := fmt.Sprintf("the action %q animates hide_render, which its clip draws as the object scaled to zero, shrinking and growing over the frame it hides or shows on", a.Name)
+		if slices.ContainsFunc(bi.sc.Objects, func(ch *blend.Object) bool { return ch.Parent == o && bi.nodes[ch] != nil }) {
+			detail += "; its children, which Blender still renders, shrink with it"
+		}
+		bi.bd.drop("animation", o.Name, detail)
+	}
 }
 
 // objectLocal is o's node's matrix for o's own transform t: under its parent inverse, and turned as its node and its parent's are when they are a camera or light.
