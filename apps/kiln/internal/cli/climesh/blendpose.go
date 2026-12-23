@@ -27,16 +27,11 @@ func DefineExtras(fs *flag.FlagSet, v *bool) {
 	fs.BoolVar(v, "extras", false, "write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on")
 }
 
-// DefineEvaluate defines -evaluate, which of a .blend file's settings its modifiers, curves and visibility are evaluated with.
-func DefineEvaluate(fs *flag.FlagSet, v *string) {
-	fs.StringVar(v, "evaluate", sceneimport.EvaluateViewport, "settings a .blend file is evaluated with: viewport, as Blender's glTF exporter evaluates it, or render, as Blender renders it, with each modifier on or off as in renders, the render levels of Subdivision Surface and Multiresolution, the render steps and resolutions of Screw and Ocean, the render resolutions of curves, surfaces, texts and metaballs, Geometry Nodes' Is Viewport off, and the objects and collections disabled in renders left undrawn")
-}
-
-// BlendOptions checks -pose, -bake-size, -point-cloud, -extras and -evaluate for the file they apply to and returns the options a .blend file is read with; it refuses them for any other file.
-func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud string, extras bool, evaluate string) (sceneimport.BlendOptions, error) {
+// BlendOptions checks -pose, -bake-size, -point-cloud and -extras for the file they apply to and returns the options a .blend file is read with; it refuses them for any other file.
+func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud string, extras bool) (sceneimport.BlendOptions, error) {
 	set := ""
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "pose" || f.Name == "bake-size" || f.Name == "point-cloud" || f.Name == "extras" || f.Name == "evaluate" {
+		if f.Name == "pose" || f.Name == "bake-size" || f.Name == "point-cloud" || f.Name == "extras" {
 			set = f.Name
 		}
 	})
@@ -55,8 +50,5 @@ func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud 
 	if pointCloud != sceneimport.PointCloudPoints && pointCloud != sceneimport.PointCloudSpheres {
 		return sceneimport.BlendOptions{}, clicore.Usagef("-point-cloud must be %s or %s, got %q", sceneimport.PointCloudPoints, sceneimport.PointCloudSpheres, pointCloud)
 	}
-	if evaluate != sceneimport.EvaluateViewport && evaluate != sceneimport.EvaluateRender {
-		return sceneimport.BlendOptions{}, clicore.Usagef("-evaluate must be %s or %s, got %q", sceneimport.EvaluateViewport, sceneimport.EvaluateRender, evaluate)
-	}
-	return sceneimport.BlendOptions{Pose: pose, BakeSize: bakeSize, PointCloud: pointCloud, Extras: extras, Evaluate: evaluate}, nil
+	return sceneimport.BlendOptions{Pose: pose, BakeSize: bakeSize, PointCloud: pointCloud, Extras: extras}, nil
 }

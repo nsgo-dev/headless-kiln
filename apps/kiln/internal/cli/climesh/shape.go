@@ -42,11 +42,11 @@ var ShapeFlags = map[string][]string{
 	ShapeOpPrune:      {"drop", "threshold", "o"},
 	ShapeOpRename:     {"map", "o"},
 	ShapeOpNormalize:  {"target", "scale", "max-delta", "o"},
-	ShapeOpCorrective: {"sculpt", "name", "anim", "clip", "frame", "t", "fps", "joint", "o"},
+	ShapeOpCorrective: {"sculpt", "name", "anim", "frame", "t", "fps", "joint", "o"},
 	ShapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "o"},
 	ShapeOpTransfer:   {"source", "shapes", "bind-max-dist", "o"},
 	ShapeOpPropagate:  {"to", "names", "bind-max-dist", "o-dir"},
-	ShapeOpFromPose:   {"clip", "t", "name", "relative-to", "o"},
+	ShapeOpFromPose:   {"clip", "time", "name", "relative-to", "o"},
 	ShapeOpFromPoses:  {"poses", "set", "map", "strict", "drop-bones", "o"},
 	ShapeOpCompress:   {"tolerance", "normal-tolerance", "quantize", "o"},
 }

@@ -12,35 +12,26 @@ import (
 
 // golden is what testdata/gen/make_gpmod_fixtures.py records: the strokes Blender evaluates for each object, layer by layer.
 type golden struct {
-	Objects map[string][]goldenLayer
+	Objects map[string][]struct {
+		Name    string
+		Strokes []struct {
+			Cyclic      bool
+			Material    int
+			FillColor   []float64 `json:"fill_color"`
+			FillOpacity float64   `json:"fill_opacity"`
+			// Points are position, radius, opacity and vertex colour.
+			Points [][]float64
+		}
+	}
 	// Frames are the frames objects are evaluated at other than 1.
 	Frames map[string]float64
 	// Keys are, for the objects with a Time Offset modifier, the frame of the key each layer shows at frames -2 to 25.
 	Keys map[string][][]int
 }
 
-// goldenLayer is the strokes Blender evaluates for one layer.
-type goldenLayer struct {
-	Name    string
-	Strokes []struct {
-		Cyclic      bool
-		Material    int
-		FillColor   []float64 `json:"fill_color"`
-		FillOpacity float64   `json:"fill_opacity"`
-		// Points are position, radius, opacity and vertex colour.
-		Points [][]float64
-	}
-}
-
 func readFixture(t *testing.T, name string) (*blend.Scene, golden) {
 	t.Helper()
-	return readFixtureFiles(t, name, name)
-}
-
-// readFixtureFiles is readFixture of a fixture whose golden, testdata/<goldenName>.json, is named apart from its file.
-func readFixtureFiles(t *testing.T, name, goldenName string) (*blend.Scene, golden) {
-	t.Helper()
-	data, err := os.ReadFile("testdata/" + goldenName + ".json")
+	data, err := os.ReadFile("testdata/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,14 +52,8 @@ func readFixtureFiles(t *testing.T, name, goldenName string) (*blend.Scene, gold
 
 // compare checks the strokes Apply makes for every object of fixture name against Blender's within 1e-4, objects with a modifier blendgpmod does not evaluate only for a note on it. The objects named in noted, or their layers named object/layer, must have notes and are not compared; the others must have none.
 func compare(t *testing.T, name string, noted ...string) {
-	t.Helper()
-	compareFiles(t, name, name, noted...)
-}
-
-// compareFiles is compare of a fixture whose golden is named goldenName.
-func compareFiles(t *testing.T, name, goldenName string, noted ...string) {
 	const tol = 1e-4
-	sc, g := readFixtureFiles(t, name, goldenName)
+	sc, g := readFixture(t, name)
 	for _, o := range sc.Objects {
 		layers, ok := g.Objects[o.Name]
 		if !ok || o.GreasePencil == nil {
@@ -88,15 +73,7 @@ func compareFiles(t *testing.T, name, goldenName string, noted ...string) {
 				frame = f
 			}
 			for li, l := range o.GreasePencil.Layers {
-				// Blender evaluates no strokes for a hidden layer.
-				gi := slices.IndexFunc(layers, func(g goldenLayer) bool { return g.Name == l.Name })
-				if gi < 0 {
-					if !l.Hidden {
-						t.Errorf("layer %s: Blender evaluates no strokes", l.Name)
-					}
-					continue
-				}
-				gl := layers[gi]
+				gl := layers[li]
 				skip := false
 				for _, p := range noted {
 					skip = skip || p == o.Name || p == o.Name+"/"+l.Name
@@ -170,11 +147,6 @@ func TestModifiersMatchBlender(t *testing.T) {
 // TestLayerAdjustmentsMatchBlender holds the strokes of blend's layer settings fixture (blend/testdata/gen/make_gplayers_fixtures.py) to Blender's: the Tinted layer's tint is mixed into its points' vertex colours and its fill colour, and its radius offset added to its radii.
 func TestLayerAdjustmentsMatchBlender(t *testing.T) {
 	compare(t, "../../blend/testdata/gpencil/gplayers_b52")
-}
-
-// TestLegacyConversionMatchesBlender holds the strokes of blend's legacy Grease Pencil fixture, saved by Blender 4.2 (blend/testdata/gen/make_gpencil2_fixtures.py), to those Blender 5.2 evaluates after converting it: the modifiers the conversion adds tint the Lines layer's strokes and fills and scale every radius by the thickness scale.
-func TestLegacyConversionMatchesBlender(t *testing.T) {
-	compareFiles(t, "../../blend/testdata/gpencil/gpencil2_b42", "../../blend/testdata/gpencil/gpencil2_b42_v3")
 }
 
 // TestTimeOffsetMatchesBlender checks the key each layer of the objects with a Time Offset modifier shows at every frame from -2 to 25 against Blender's.

@@ -1323,7 +1323,6 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
 | `-center` | `true` | center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level, and a .blend file staged with -look blend) |
-| `-evaluate string` | `viewport` | settings a .blend file is evaluated with: viewport, as Blender's glTF exporter evaluates it, or render, as Blender renders it, with each modifier on or off as in renders, the render levels of Subdivision Surface and Multiresolution, the render steps and resolutions of Screw and Ocean, the render resolutions of curves, surfaces, texts and metaballs, Geometry Nodes' Is Viewport off, and the objects and collections disabled in renders left undrawn |
 | `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml (default false for a .map, which has floors of its own, and a .blend file staged with -look blend) |
 | `-ground` | `true` | place the bottom of the imported model at Y=0 (default false for a .map and a .blend file staged with -look blend) |
@@ -1368,7 +1367,6 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
-| `-evaluate string` | `viewport` | settings a .blend file is evaluated with: viewport, as Blender's glTF exporter evaluates it, or render, as Blender renders it, with each modifier on or off as in renders, the render levels of Subdivision Surface and Multiresolution, the render steps and resolutions of Screw and Ocean, the render resolutions of curves, surfaces, texts and metaballs, Geometry Nodes' Is Viewport off, and the objects and collections disabled in renders left undrawn |
 | `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
@@ -1960,11 +1958,11 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add` |  | blend: add -factor times -blend-from's offset to -target instead of interpolating toward it |
-| `-anim file` |  | corrective: animation YAML file to pose the rig (an embedded clip is -clip) |
+| `-anim name` |  | corrective: embedded glTF animation clip name or animation YAML file to pose the rig |
 | `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
 | `-bind-max-dist metres` |  | transfer, propagate: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
 | `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
-| `-clip clip` |  | corrective, from-pose: embedded glTF animation clip to pose the rig with |
+| `-clip clip` |  | from-pose: embedded glTF animation clip to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
 | `-drop-bones` |  | from-poses: remove from the skin the posed joints the shapes fully replace, folding their weights into their parent joint, so morphs alone drive the face |
 | `-factor factor` | `1` | blend: blend factor; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away) |
@@ -1978,7 +1976,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-match mode` | `index` | join: vertex correspondence mode: index (same parts and vertex order) or position (nearest source vertex within -tolerance) |
 | `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
 | `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
-| `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<t>) |
+| `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<time>) |
 | `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body\_\*) |
 | `-normal-tolerance lengths` | `0.01` | compress: the same for normal and tangent deltas, in unit lengths |
 | `-normals` |  | join: also write NORMAL deltas |
@@ -1995,9 +1993,10 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-strict` |  | from-poses: fail when a member of -set gets no shape |
 | `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
 | `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
-| `-t seconds` |  | corrective, from-pose: pose time in seconds on -clip or -anim (corrective: excludes -frame) |
+| `-t seconds` |  | corrective: animation time in seconds to pose the rig (excludes -frame) |
 | `-target name` |  | split, mirror: source morph target name; blend: morph target to change; normalize: optional comma-separated target names (empty affects all) |
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
+| `-time seconds` |  | from-pose: pose time in seconds on -clip |
 | `-to models` |  | propagate: comma-separated outfit models (.glb, .gltf, .obj, .stl or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
 | `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
@@ -3339,7 +3338,6 @@ kiln clothsim [flags] [input]
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
-| `-device device` | `cpu` | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 2% of the sheet's size, and finer sheets stretch less than the cpu's, whose six Gauss-Seidel sweeps converge less on them; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
 | `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
 | `-format format` | `glb` | output format: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o |
@@ -3454,7 +3452,7 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 | `-clip name` |  | bake/save: glTF clip name to sample, or a 0-based index for bake (bake takes the only clip, needs -clip when there are several and bakes the rest pose when there are none; save defaults to rest pose) |
 | `-dir direction` | `+to-` | symmetrize: mirror direction across X=0 (+to- or -to+) |
 | `-fps N` | `12` | bake/save: frame rate N used with -frame (1-240) |
-| `-frame frame` |  | bake/save: 1-based frame n at t=(n-1)/fps; excludes -t |
+| `-frame frame` |  | bake: 0-based frame at frame/fps (overrides -time when >= 0); save: 1-based frame at (frame-1)/fps (excludes -t) |
 | `-ground` |  | bake: snap baked static mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask names` |  | apply: comma-separated bone names or presets (upper\_body, lower\_body, arms, legs, head, spine, left, right, all) |
@@ -3465,12 +3463,13 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 | `-parent name` |  | add-bone: parent bone name (defaults to skeleton root); reparent: new parent bone name |
 | `-pos x,y,z` |  | add-bone: local translation x,y,z relative to -parent (default 0,0,0) |
 | `-pose file` |  | apply: input \*.pose.yaml file to apply |
-| `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -t and -frame when set) |
+| `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -time when set) |
 | `-recalc-normals` |  | bake: recompute smooth area-weighted vertex normals from the baked triangle positions |
 | `-recalc-tangents` | `true` | bake: recompute vertex tangents for triangle primitives with normals and UV0 |
 | `-rot rx,ry,rz` |  | add-bone: local Euler XYZ rotation rx,ry,rz in degrees relative to -parent (default 0,0,0) |
 | `-scale factor` |  | rescale: uniform factor for the model, its armature and clips (0.01 turns a centimetre rig into metres) |
-| `-t seconds` |  | bake/save: sample time in seconds within -clip (bake clamps it to the clip); excludes -frame |
+| `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | bake: sample time in seconds clamped to \[0, clipDuration\] |
 
 ## kiln grip
 
@@ -10285,7 +10284,7 @@ kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-factor factor` | `0.5` | smoothing factor in \[0, 1\] |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
-| `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
 | `-invert-vgroup` |  | invert the -vgroup weights |
 | `-iterations iterations` | `5` | smoothing iterations (0-200), Blender's Repeat |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -10297,7 +10296,7 @@ kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | `-rest source` | `original` | rest source the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose) |
 | `-scale multiplier` | `1` | multiplier of the restored rest detail, compensating for scale |
 | `-smooth type` | `simple` | smooth type: simple or length-weight |
-| `-t seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
 ## kiln splineik
@@ -10497,14 +10496,14 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | `-all` |  | bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
 | `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
-| `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
 | `-invert-vgroup` |  | invert the -vgroup weights |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix amount` | `1` | amount in \[0, 1\] from linear blend (0) to dual quaternion skinning (1); Blender has no such control |
 | `-name prefix` | `dqs` | -all: morph target name prefix; targets are \<prefix>.\<clip>.\<frame> |
 | `-o .glb` |  | output .glb (default out/\<name>-dqs.glb) |
 | `-pose file` |  | \*.pose.yaml file (from kiln pose save) to pose the rig with instead of -clip |
-| `-t seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
 ## kiln animbreakdown

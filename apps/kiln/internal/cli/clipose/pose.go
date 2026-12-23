@@ -45,7 +45,7 @@ const (
 )
 
 var poseOpFlags = map[string][]string{
-	PoseOpBake:       {"o", "clip", "t", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "recalc-normals", "json"},
+	PoseOpBake:       {"o", "clip", "time", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "recalc-normals", "json"},
 	poseOpSave:       {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
 	poseOpApply:      {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
 	poseOpBones:      {"json"},
@@ -81,7 +81,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		poseFile, mask, asClip        string
 		parentName, posStr, rotStr    string
 		boneName, dir, axis           string
-		tSec, ratio, blend            float64
+		tSec, timeSec, ratio, blend   float64
 		rescale                       float64
 		frame, fps                    int
 		maskChildren, mirror          bool
@@ -93,10 +93,11 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket name; delete-bone: bone name to remove")
 	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample, or a 0-based index for bake (bake takes the only clip, needs -clip when there are several and bakes the rest pose when there are none; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
-	fs.Float64Var(&tSec, "t", 0, "bake/save: sample time in `seconds` within -clip (bake clamps it to the clip); excludes -frame")
-	fs.IntVar(&frame, "frame", 0, "bake/save: 1-based `frame` n at t=(n-1)/fps; excludes -t")
+	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
+	fs.Float64Var(&timeSec, "time", 0, "bake: sample time in `seconds` clamped to [0, clipDuration]")
+	fs.IntVar(&frame, "frame", 0, "bake: 0-based `frame` at frame/fps (overrides -time when >= 0); save: 1-based frame at (frame-1)/fps (excludes -t)")
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("bake/save: frame rate `N` used with -frame (1-%d)", animcore.MaxFPS))
-	fs.Float64Var(&ratio, "ratio", -1, "bake: normalized clip progress in [0, 1] (overrides -t and -frame when set)")
+	fs.Float64Var(&ratio, "ratio", -1, "bake: normalized clip progress in [0, 1] (overrides -time when set)")
 	fs.BoolVar(&ground, "ground", false, "bake: snap baked static mesh minY to y=0")
 	fs.BoolVar(&centerXZ, "center-xz", false, "bake: center baked static mesh horizontally around X=0, Z=0")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "bake: recompute vertex tangents for triangle primitives with normals and UV0")
@@ -143,11 +144,13 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("unknown pose operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string
-		var tSet, frameSet, ratioSet bool
+		var tSet, timeSet, frameSet, ratioSet bool
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "t":
 				tSet = true
+			case "time":
+				timeSet = true
 			case "frame":
 				frameSet = true
 			case "ratio":
@@ -178,14 +181,8 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		switch op {
 		case PoseOpBake:
-			if tSet && frameSet {
-				return clicore.Usagef("-t and -frame are mutually exclusive")
-			}
-			if tSet && (math.IsNaN(tSec) || math.IsInf(tSec, 0) || tSec < 0) {
-				return clicore.Usagef("-t must be >= 0, got %v", tSec)
-			}
-			if frameSet && frame < 1 {
-				return clicore.Usagef("-frame is 1-based, got %d", frame)
+			if timeSet && (math.IsNaN(timeSec) || math.IsInf(timeSec, 0) || timeSec < 0) {
+				return clicore.Usagef("-time must be >= 0, got %v", timeSec)
 			}
 			if ratioSet && (math.IsNaN(ratio) || math.IsInf(ratio, 0) || ratio > 1) {
 				return clicore.Usagef("-ratio must be in [0, 1] (or < 0 to disable), got %v", ratio)
@@ -200,8 +197,8 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return clicore.Usagef("-o %q must end with .glb", out)
 			}
 			bakeFrame := -1
-			if frameSet {
-				bakeFrame = frame - 1
+			if frameSet && frame >= 0 {
+				bakeFrame = frame
 			}
 			bakeRatio := -1.0
 			if ratioSet && ratio >= 0 {
@@ -209,7 +206,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			outGLB, rep, err := animrootmotion.BakePoseGLB(raw, animrootmotion.PoseBakeOptions{
 				Clip:           clipName,
-				Time:           tSec,
+				Time:           timeSec,
 				Frame:          bakeFrame,
 				FPS:            float64(fps),
 				Ratio:          bakeRatio,

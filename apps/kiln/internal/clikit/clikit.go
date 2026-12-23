@@ -349,11 +349,7 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"animsplit":   {"keep-source": "append"},
 	"animstagger": {"mask": "joints"},
 	"animtraj":    {"nodes": "joints"},
-	"corrective":  {"time": "t"},
-	"dqs":         {"time": "t"},
 	"fcurve":      {"node": "joints", "path": "channels"},
-	"pose":        {"time": "t"},
-	"shape":       {"time": "t"},
 	"retargetmap": {"map": "pair-map", "bonemap": "map-out"},
 	"settle":      {"restitution": "bounciness"},
 	"softbody":    {"drop": "drop-height", "impulse": "velocity"},
@@ -367,15 +363,11 @@ var RenamedFlagNotes = map[string]string{
 	"animscale -node":        jointsSubstringNote,
 	"animshift -mask":        jointsSubstringNote,
 	"animstagger -mask":      jointsSubstringNote,
-	"corrective -time":       frameNote,
-	"dqs -time":              frameNote,
-	"pose -time":             frameNote,
 }
 
 const (
 	jointsSubstringNote = "it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm"
 	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
-	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
 
 // RenamedFlagError is an unknown flag the command takes under another name: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).

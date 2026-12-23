@@ -35,9 +35,6 @@ func (r *reader) textObject(o *Object, data Value) {
 		Overflow:          blendtext.Overflow(data.Int("overflow")),
 		Resolution:        int(data.Int("resolu")),
 	}
-	if res := int(data.Int("resolu_ren")); r.render() && res > 0 {
-		t.Resolution = res
-	}
 	var info []Value
 	if b := data.Deref("strinfo"); b != nil {
 		info = r.f.ElemsAs(b, "CharInfo")

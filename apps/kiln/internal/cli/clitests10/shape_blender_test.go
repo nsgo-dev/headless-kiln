@@ -249,7 +249,7 @@ func TestShapeFromPoseMatchesSkinnedPose(t *testing.T) {
 	writeBendRig(t, rig)
 
 	out := filepath.Join(dir, "out.glb")
-	res := clitest4.RunShape(t, "from-pose", "-clip", "bend", "-t", "1", "-name", "bent", "-o", out, rig)
+	res := clitest4.RunShape(t, "from-pose", "-clip", "bend", "-time", "1", "-name", "bent", "-o", out, rig)
 	if fp := res.FromPose; fp == nil || fp.Name != "bent" || fp.Vertices != 4 || fp.MaxDelta <= 0 {
 		t.Fatalf("from-pose report %+v", res.FromPose)
 	}
@@ -269,7 +269,7 @@ func TestShapeFromPoseMatchesSkinnedPose(t *testing.T) {
 
 	// Relative to the clip's first key, which is the rest pose, the shape is the same; the default name is <clip>_<time>.
 	rel := filepath.Join(dir, "rel.glb")
-	clitest4.RunShape(t, "from-pose", "-clip", "bend", "-t", "1", "-relative-to", "bend@0", "-o", rel, rig)
+	clitest4.RunShape(t, "from-pose", "-clip", "bend", "-time", "1", "-relative-to", "bend@0", "-o", rel, rig)
 	a, b := clitest3.MorphByName(t, clitest3.SdefLoadParts(t, out)[0], "bent"), clitest3.MorphByName(t, clitest3.SdefLoadParts(t, rel)[0], "bend_1")
 	for i := range a.Positions {
 		if e := clitest3.SdefDist(a.Positions[i], b.Positions[i]); e > 1e-6 {
@@ -278,13 +278,13 @@ func TestShapeFromPoseMatchesSkinnedPose(t *testing.T) {
 	}
 	// Relative to the half pose, the shape is the difference of the two in rest space, smaller than the full one.
 	half := filepath.Join(dir, "half.glb")
-	hres := clitest4.RunShape(t, "from-pose", "-clip", "bend", "-t", "1", "-relative-to", "0.5", "-o", half, rig)
+	hres := clitest4.RunShape(t, "from-pose", "-clip", "bend", "-time", "1", "-relative-to", "0.5", "-o", half, rig)
 	if hres.FromPose.MaxDelta >= res.FromPose.MaxDelta || hres.FromPose.RelativeTo == nil || hres.FromPose.RelativeTo.Time != 0.5 {
 		t.Fatalf("relative report %+v vs %+v", hres.FromPose, res.FromPose)
 	}
 
 	out2 := filepath.Join(dir, "out2.glb")
-	clitest4.RunShape(t, "from-pose", "-clip", "bend", "-t", "1", "-name", "bent", "-o", out2, rig)
+	clitest4.RunShape(t, "from-pose", "-clip", "bend", "-time", "1", "-name", "bent", "-o", out2, rig)
 	b1, _ := os.ReadFile(out)
 	b2, _ := os.ReadFile(out2)
 	if !bytes.Equal(b1, b2) {
@@ -307,7 +307,7 @@ func TestShapeBlenderUsageErrors(t *testing.T) {
 		{"shape", "transfer", "-source", rig, "-clip", "bend", "-o", out, rig},
 		{"shape", "from-pose", "-o", out, rig},
 		{"shape", "from-pose", "-clip", "wave", "-o", out, rig},
-		{"shape", "from-pose", "-clip", "bend", "-t", "3", "-o", out, rig},
+		{"shape", "from-pose", "-clip", "bend", "-time", "3", "-o", out, rig},
 		{"shape", "from-pose", "-clip", "bend", "-relative-to", "x@", "-o", out, rig},
 		{"shape", "from-pose", "-clip", "bend", "-relative-to", "wave@0", "-o", out, rig},
 	}

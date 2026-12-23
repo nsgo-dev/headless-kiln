@@ -171,8 +171,7 @@ func TestPoseCLIUsageErrors(t *testing.T) {
 		{"rename removed", []string{"pose", "rename", rigPath}},
 		{"save t and frame", []string{"pose", "save", rigPath, "-clip", "walk", "-t", "0.1", "-frame", "2"}},
 		{"bake invalid ratio", []string{"pose", rigPath, "-ratio", "1.5"}},
-		{"bake negative time", []string{"pose", rigPath, "-t", "-0.1"}},
-		{"bake frame 0", []string{"pose", rigPath, "-frame", "0"}},
+		{"bake negative time", []string{"pose", rigPath, "-time", "-0.1"}},
 		{"bake bad output ext", []string{"pose", rigPath, "-o", filepath.Join(dir, "out.obj")}},
 	}
 	for _, tc := range cases {
@@ -192,9 +191,9 @@ func TestPoseCLIBake(t *testing.T) {
 
 	// 1. Direct shorthand: kiln pose <input.glb> -time 0.25 -ground -center-xz -o <out.glb> -json
 	outTime := filepath.Join(dir, "walk_t025.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "pose", rigPath, "-clip", "walk", "-t", "0.25", "-ground", "-center-xz", "-o", outTime, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "pose", rigPath, "-clip", "walk", "-time", "0.25", "-ground", "-center-xz", "-o", outTime, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("pose bake -t failed (%d): %s", code, stderr)
+		t.Fatalf("pose bake -time failed (%d): %s", code, stderr)
 	}
 	var resTime clipose.PoseResult
 	if err := json.Unmarshal([]byte(stdout), &resTime); err != nil {

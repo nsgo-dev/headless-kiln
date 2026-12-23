@@ -181,13 +181,9 @@ func (o *Object) Curve() *blendcurve.Curve {
 	return r.curve(o, data, r.splines(data))
 }
 
-// splines reads a curve's splines: their control points, Bezier handles, NURBS orders, knot modes and weights, resolutions, smooth shading and material slots. Read as Blender renders it (Scene.Render), a curve's render resolution in U or V, unless 0, replaces every spline's own.
+// splines reads a curve's splines: their control points, Bezier handles, NURBS orders, knot modes and weights, resolutions, smooth shading and material slots.
 func (r *reader) splines(cu Value) []blendcurve.Spline {
 	var out []blendcurve.Spline
-	resU, resV := 0, 0
-	if r.render() {
-		resU, resV = int(cu.Int("resolu_ren")), int(cu.Int("resolv_ren"))
-	}
 	for _, nu := range cu.List("nurb") {
 		s := blendcurve.Spline{
 			Type:         blendcurve.SplineType(nu.Int("type") & 7),
@@ -201,12 +197,6 @@ func (r *reader) splines(cu Value) []blendcurve.Spline {
 			return blendcurve.Dir{Points: int(nu.Int(pnts)), Resolution: int(nu.Int(res)), Order: int(nu.Int(order)), Cyclic: fl&nuCyclic != 0, Endpoint: fl&nuEndpoint != 0, BezierKnots: fl&nuBezier != 0}
 		}
 		s.U, s.V = dir("pntsu", "resolu", "orderu", "flagu"), dir("pntsv", "resolv", "orderv", "flagv")
-		if resU > 0 {
-			s.U.Resolution = resU
-		}
-		if resV > 0 {
-			s.V.Resolution = resV
-		}
 		if s.Type == blendcurve.Bezier {
 			for _, bz := range r.f.ElemsAs(nu.Deref("bezt"), "BezTriple") {
 				v := bz.Floats("vec")

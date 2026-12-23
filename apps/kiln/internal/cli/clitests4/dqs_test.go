@@ -32,7 +32,7 @@ func TestDQSCLIStaticPose(t *testing.T) {
 	_, inPos := clitest1.CorrectivePositions(t, in)
 
 	rest := filepath.Join(dir, "rest.glb")
-	if code, out, errOut := dqsRun(t, in, "-clip", "twist", "-t", "0", "-o", rest); code != clicore.ExitOK {
+	if code, out, errOut := dqsRun(t, in, "-clip", "twist", "-time", "0", "-o", rest); code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, errOut, out)
 	}
 	d, restPos := clitest1.CorrectivePositions(t, rest)
@@ -47,7 +47,7 @@ func TestDQSCLIStaticPose(t *testing.T) {
 
 	posed := [2]string{filepath.Join(dir, "a.glb"), filepath.Join(dir, "b.glb")}
 	for _, o := range posed {
-		code, out, errOut := dqsRun(t, in, "-clip", "twist", "-frame", "31", "-fps", "30", "-o", o, "-json")
+		code, out, errOut := dqsRun(t, in, "-clip", "twist", "-frame", "30", "-fps", "30", "-o", o, "-json")
 		if code != clicore.ExitOK {
 			t.Fatalf("exit=%d stderr=%s stdout=%s", code, errOut, out)
 		}
@@ -107,7 +107,7 @@ func TestDQSCLIClipBake(t *testing.T) {
 	for f := range 4 {
 		tm := float64(f) / 4
 		static := filepath.Join(dir, fmt.Sprintf("static%d.glb", f))
-		if code, o, e := dqsRun(t, in, "-clip", "twist", "-t", fmt.Sprint(tm), "-o", static); code != clicore.ExitOK {
+		if code, o, e := dqsRun(t, in, "-clip", "twist", "-time", fmt.Sprint(tm), "-o", static); code != clicore.ExitOK {
 			t.Fatalf("exit=%d stderr=%s stdout=%s", code, e, o)
 		}
 		_, want := clitest1.CorrectivePositions(t, static)
@@ -149,15 +149,14 @@ func TestDQSCLIErrors(t *testing.T) {
 		{[]string{in, "-clip", "nope", "-o", o, "-json"}, clicore.ExitFailed, "nope"},
 		{[]string{in, "-mix", "1.5", "-o", o}, clicore.ExitUsage, "mix"},
 		{[]string{in, "-mix", "-0.1", "-o", o}, clicore.ExitUsage, "mix"},
-		{[]string{in, "-t", "1", "-frame", "3", "-o", o}, clicore.ExitUsage, "exclusive"},
-		{[]string{in, "-frame", "0", "-o", o}, clicore.ExitUsage, "1-based"},
+		{[]string{in, "-time", "1", "-frame", "3", "-o", o}, clicore.ExitUsage, "exclusive"},
 		{[]string{in, "-vgroup", "bone:j1", "-o", o}, clicore.ExitUsage, "vertex group"},
 		{[]string{in, "-invert-vgroup", "-o", o}, clicore.ExitUsage, "-vgroup"},
-		{[]string{in, "-all", "-t", "1", "-o", o}, clicore.ExitUsage, "-all"},
+		{[]string{in, "-all", "-time", "1", "-o", o}, clicore.ExitUsage, "-all"},
 		{[]string{in, "-pose", pose, "-all", "-o", o}, clicore.ExitUsage, "-pose"},
 		{[]string{in, "-name", "x", "-o", o}, clicore.ExitUsage, "-name"},
 		{[]string{in, "-o", filepath.Join(dir, "o.obj")}, clicore.ExitUsage, ".glb"},
-		{[]string{in, "-t", "5", "-o", o, "-json"}, clicore.ExitFailed, "outside"},
+		{[]string{in, "-time", "5", "-o", o, "-json"}, clicore.ExitFailed, "outside"},
 		{[]string{in, "-vgroup", "joint:nope", "-o", o, "-json"}, clicore.ExitFailed, "nope"},
 		{[]string{filepath.Join(dir, "x.obj")}, clicore.ExitUsage, ".glb"},
 		{[]string{}, clicore.ExitUsage, "one skinned"},
