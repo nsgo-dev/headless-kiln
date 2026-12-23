@@ -49,7 +49,9 @@ func differing(a, b *image.RGBA) float64 {
 
 // TestBillboardNSGoLODScene loads the material and the far-LOD scene kiln billboard -shader wgsl writes with NSGo Game and draws the scene on the CPU: nearer than the crossover band the tree draws alone, farther the impostor card alone through the material, and inside the band the two fill complementary dithered shares of the tree's silhouette.
 func TestBillboardNSGoLODScene(t *testing.T) {
-	tr := bakeTreeImpostor(t)
+	// The crossover, not the impostor's fidelity, is under test here, so a coarser atlas than TestBillboardShaderSceneRaised's, and smaller renders, keep the CPU's software shading of the bake and the card cheap.
+	const atlas = 256
+	tr := bakeTreeImpostor(t, atlas)
 
 	raw, err := os.ReadFile(filepath.Join(tr.out, climesh.ImpostorMaterialFile))
 	if err != nil {
@@ -106,7 +108,7 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 	if near.Fade != sceneformat.VisibilityFadeSelf || far.Fade != sceneformat.VisibilityFadeSelf || far.Begin != near.End-near.EndMargin || far.BeginMargin != near.EndMargin || !(band > 0) {
 		t.Fatalf("visibility ranges %+v and %+v do not cross over one band", near, far)
 	}
-	if want := climesh.ImpostorLODDistance(float64(tr.radius), 512/8); math.Abs(lod-want) > 1e-3 {
+	if want := climesh.ImpostorLODDistance(float64(tr.radius), atlas/8); math.Abs(lod-want) > 1e-3 {
 		t.Errorf("crossover at %g m, want %g", lod, want)
 	}
 
@@ -132,7 +134,7 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 		return loadBillboardScene(t, filepath.Join(tr.out, id+"-only.scene.yaml"), string(data))
 	}
 	modelOnly, cardOnly := alone(impostorshader.LODObjectModel), alone(impostorshader.LODObjectImpostor)
-	const size = 96
+	const size = 64
 	view := tr.views[0]
 	render := func(dist float64) (lodImg, modelImg, cardImg *image.RGBA) {
 		cam := lodCamera(tr.center, tr.radius, view, dist, 1)
