@@ -1,16 +1,13 @@
-package meshar
+package meshcan
 
 import (
 	"bytes"
-	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestMeshArtilleryGunAllStyles(t *testing.T) {
@@ -189,58 +186,21 @@ func TestMeshArtilleryGunDeterminism(t *testing.T) {
 
 func TestMeshArtilleryGunCLIOperations(t *testing.T) {
 	dir := t.TempDir()
-	outRail := filepath.Join(dir, "railgun.glb")
-
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "artillerygun",
-		"-style", "railgun",
-		"-width", "3.4",
-		"-length", "9.2",
-		"-elev", "28",
-		"-material", "scifi_dark",
-		"-seed", "7",
-		"-json",
-		"-o", outRail,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh artillerygun railgun exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
-	}
 
-	var doc martgResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
-	}
-	if !doc.OK || doc.Command != "gen" || doc.Output != outRail ||
-		doc.Style != "railgun" || doc.Material != "scifi_dark" || doc.Elev != 28 ||
-		math.Abs(doc.Width-3.4) > 1e-3 || math.Abs(doc.Length-9.2) > 1e-3 ||
-		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
-		t.Fatalf("unexpected json doc: %+v", doc)
-	}
-
-	data, err := os.ReadFile(outRail)
-	if err != nil {
-		t.Fatalf("read output glb: %v", err)
-	}
-	g, err := gltf.Load(data, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load failed: %v", err)
-	}
-	if len(g.Materials) != doc.Submeshes {
-		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
-	}
-
+	// gen mesh railgun -style siege runs the railgun style; meshra's tests check it through the command line.
 	// Plain text run for wwii style.
 	outWWII := filepath.Join(dir, "wwii.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "artillerygun",
+		"gen", "mesh", "cannon",
 		"-style", "wwii",
-		"-elev", "12",
+		"-elevation", "12",
 		"-material", "desert",
 		"-o", outWWII,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh artillerygun wwii exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh cannon wwii exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outWWII) || !strings.Contains(stdout.String(), "style=wwii") || !strings.Contains(stdout.String(), "material=desert") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -252,18 +212,18 @@ func TestMeshArtilleryGunCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "artillerygun"},
-		{"gen", "mesh", "artillerygun", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-width", "0.5", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-width", "9.5", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-length", "1.0", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-length", "20.0", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-height", "0.4", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-height", "8.0", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-elev", "-10", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-elev", "85", "-o", outPath},
-		{"gen", "mesh", "artillerygun", "-material", "neon_pink", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer"},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-width", "9.5", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-length", "1.0", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-length", "20.0", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-height", "0.4", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elevation", "-10", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elevation", "85", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-material", "neon_pink", "-o", outPath},
 	}
 
 	for _, args := range cases {

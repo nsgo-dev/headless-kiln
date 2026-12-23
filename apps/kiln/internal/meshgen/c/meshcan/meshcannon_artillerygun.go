@@ -1,8 +1,7 @@
-package meshar
+package meshcan
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -24,12 +23,6 @@ const (
 	martgDefaultSeed  = int64(1)
 	martgEmissiveMul  = 2.6
 )
-
-var MeshartillerygunCommand = &clikit.Command{
-	Name:    "meshartillerygun",
-	Summary: "Generate procedural field artillery howitzer, WWII anti-tank gun with sloped shield, and sci-fi railgun siege cannon GLBs",
-	Define:  martgDefine,
-}
 
 type martgOptions struct {
 	Style    string
@@ -86,93 +79,75 @@ func martgDefaultMaterialForStyle(style string) string {
 	}
 }
 
-func martgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := martgDefaultOptions()
-	var (
-		outPath  string
-		style    string
-		width    float64
-		length   float64
-		height   float64
-		elev     float64
-		material string
-		seed     int64
-		asJSON   bool
-	)
+// martgStyles maps the -style values of gen mesh cannon and gen mesh railgun that build the modern towed 155 mm field howitzer, WWII anti-tank gun with sloped shield and sci-fi railgun siege cannon kiln gen mesh artillerygun made, before it was merged into them, to that builder's own style names.
+var martgStyles = map[string]string{"modern-howitzer": "howitzer", "wwii": "wwii", "siege": "railgun"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "artillery `style`: howitzer, wwii, or railgun")
-	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 1.2..8.0)")
-	fs.Float64Var(&length, "length", defaults.Length, "target overall `length` in meters (0 uses style default; 2.5..16.0)")
-	fs.Float64Var(&height, "height", defaults.Height, "target overall `height` in meters (0 uses style default; 1.0..6.0)")
-	fs.Float64Var(&elev, "elev", defaults.Elev, "barrel elevation `angle` in degrees (-5..70)")
-	fs.StringVar(&material, "material", defaults.Material, "material `preset`: olive, desert, german_gray, winter, scifi_dark, or scifi_white (default: style preset)")
-	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// ArtilleryGunArgs are the flags of the gen mesh cannon and gen mesh railgun styles that build kiln gen mesh artillerygun's artillery: Command is the command that runs them, Style its style name, Set the flags given on the command line, and LengthFlag and ElevFlag the names of that command's overall length and barrel elevation flags.
+type ArtilleryGunArgs struct {
+	Command, Style        string
+	Set                   map[string]bool
+	LengthFlag, ElevFlag  string
+	Width, Length, Height float64
+	Elev                  float64
+	Material              string
+	Seed                  int64
+	Out                   string
+	JSON                  bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh artillerygun takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh artillerygun needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "howitzer", "wwii", "railgun":
-		default:
-			return clikit.Usagef("-style must be howitzer, wwii, or railgun, got %q", style)
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < 1.2 || width > 8.0)) {
-			return clikit.Usagef("-width must be 0 or in [1.2, 8.0], got %v", width)
-		}
-		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 2.5 || length > 16.0)) {
-			return clikit.Usagef("-length must be 0 or in [2.5, 16.0], got %v", length)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < 1.0 || height > 6.0)) {
-			return clikit.Usagef("-height must be 0 or in [1.0, 6.0], got %v", height)
-		}
-		if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < -5.0 || elev > 70.0 {
-			return clikit.Usagef("-elev must be in [-5, 70], got %v", elev)
-		}
-
-		material = strings.ToLower(strings.TrimSpace(material))
-		if material != "" {
-			switch material {
-			case "olive", "desert", "german_gray", "winter", "scifi_dark", "scifi_white":
-			default:
-				return clikit.Usagef("-material must be olive, desert, german_gray, winter, scifi_dark, or scifi_white, got %q", material)
-			}
-		}
-
-		opts := martgOptions{
-			Style:    style,
-			Width:    width,
-			Length:   length,
-			Height:   height,
-			Elev:     elev,
-			Material: material,
-			Seed:     seed,
-		}
-
-		rep, err := martgWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := martgResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshartillerygun"},
-			martgReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, elev=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Height, rep.Length, rep.Elev, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// RunArtilleryGun builds kiln gen mesh cannon -style modern-howitzer or wwii, or kiln gen mesh railgun -style siege, with the defaults kiln gen mesh artillerygun had for every flag left unset: the style's own size and material, 15 degrees of elevation and seed 1.
+func RunArtilleryGun(a *clikit.IO, v ArtilleryGunArgs) error {
+	width := mcnnPick(v.Set, "width", v.Width, 0)
+	length := mcnnPick(v.Set, v.LengthFlag, v.Length, 0)
+	height := mcnnPick(v.Set, "height", v.Height, 0)
+	elev := mcnnPick(v.Set, v.ElevFlag, v.Elev, martgDefaultElev)
+	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < 1.2 || width > 8.0)) {
+		return clikit.Usagef("-width must be 0 or in [1.2, 8.0] with -style %s, got %v", v.Style, width)
 	}
+	if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 2.5 || length > 16.0)) {
+		return clikit.Usagef("-%s must be 0 or in [2.5, 16.0] with -style %s, got %v", v.LengthFlag, v.Style, length)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < 1.0 || height > 6.0)) {
+		return clikit.Usagef("-height must be 0 or in [1.0, 6.0] with -style %s, got %v", v.Style, height)
+	}
+	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < -5.0 || elev > 70.0 {
+		return clikit.Usagef("-%s must be in [-5, 70] with -style %s, got %v", v.ElevFlag, v.Style, elev)
+	}
+
+	material := strings.ToLower(strings.TrimSpace(v.Material))
+	if material != "" {
+		switch material {
+		case "olive", "desert", "german_gray", "winter", "scifi_dark", "scifi_white":
+		default:
+			return clikit.Usagef("-material must be olive, desert, german_gray, winter, scifi_dark, or scifi_white, got %q", material)
+		}
+	}
+
+	opts := martgOptions{
+		Style:    martgStyles[v.Style],
+		Width:    width,
+		Length:   length,
+		Height:   height,
+		Elev:     elev,
+		Material: material,
+		Seed:     mcnnPick(v.Set, "seed", v.Seed, martgDefaultSeed),
+	}
+
+	rep, err := martgWriteGLB(v.Out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.Style
+
+	doc := martgResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: v.Command},
+		martgReport: rep,
+	}
+	if !v.JSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, elev=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Width, rep.Height, rep.Length, rep.Elev, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.JSON, &doc, &doc.Result)
 }
 
 // --- Material buckets & palette presets ---
@@ -301,19 +276,19 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	switch style {
 	case "howitzer", "wwii", "railgun":
 	default:
-		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: unknown style %q", opts.Style)
+		return nil, martgReport{}, fmt.Errorf("gen mesh cannon: unknown style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width < 0 {
-		return nil, martgReport{}, errors.New("gen mesh artillerygun: width must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh cannon: width must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Length) || math.IsInf(opts.Length, 0) || opts.Length < 0 {
-		return nil, martgReport{}, errors.New("gen mesh artillerygun: length must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh cannon: length must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height < 0 {
-		return nil, martgReport{}, errors.New("gen mesh artillerygun: height must be finite and >= 0")
+		return nil, martgReport{}, errors.New("gen mesh cannon: height must be finite and >= 0")
 	}
 	if math.IsNaN(opts.Elev) || math.IsInf(opts.Elev, 0) || opts.Elev < -5.0 || opts.Elev > 70.0 {
-		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: elev must be in [-5, 70], got %v", opts.Elev)
+		return nil, martgReport{}, fmt.Errorf("gen mesh cannon: elev must be in [-5, 70], got %v", opts.Elev)
 	}
 
 	matPreset := strings.ToLower(strings.TrimSpace(opts.Material))
@@ -323,7 +298,7 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	switch matPreset {
 	case "olive", "desert", "german_gray", "winter", "scifi_dark", "scifi_white":
 	default:
-		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: unknown material preset %q", opts.Material)
+		return nil, martgReport{}, fmt.Errorf("gen mesh cannon: unknown material preset %q", opts.Material)
 	}
 
 	rng := martgNewRNG(opts.Seed)
@@ -496,7 +471,7 @@ func martgBuild(opts martgOptions) (*scenemodel.Built, martgReport, error) {
 	nodeName := "artillery_" + style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, martgReport{}, fmt.Errorf("gen mesh artillerygun: build scene graph: %w", err)
+		return nil, martgReport{}, fmt.Errorf("gen mesh cannon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -551,14 +526,14 @@ func martgWriteGLB(outPath string, opts martgOptions) (martgReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return martgReport{}, fmt.Errorf("gen mesh artillerygun: export glb: %w", err)
+		return martgReport{}, fmt.Errorf("gen mesh cannon: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return martgReport{}, fmt.Errorf("gen mesh artillerygun: mkdir: %w", err)
+		return martgReport{}, fmt.Errorf("gen mesh cannon: mkdir: %w", err)
 	}
 	if err := martgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return martgReport{}, fmt.Errorf("gen mesh artillerygun: write %s: %w", outPath, err)
+		return martgReport{}, fmt.Errorf("gen mesh cannon: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

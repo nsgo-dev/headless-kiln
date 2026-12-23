@@ -1,4 +1,4 @@
-package meshar
+package meshcan
 
 import (
 	"flag"
@@ -26,12 +26,6 @@ const (
 	martlDefaultShells = true
 	martlDefaultSeed   = int64(1)
 )
-
-var MeshartilleryCommand = &clikit.Command{
-	Name:    "meshartillery",
-	Summary: "Generate procedural field howitzer, naval deck cannon, and siege mortar artillery GLBs (howitzer, naval, mortar)",
-	Define:  martlDefine,
-}
 
 type martlOptions struct {
 	style  string
@@ -62,111 +56,124 @@ type martlResult struct {
 	BoundsMax [3]float64 `json:"boundsMax"`
 }
 
-func martlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		elev    float64
-		shells  bool
-		seed    int64
-		asJSON  bool
-	)
+// martlStyles maps the -style values of gen mesh cannon that build the towed split-trail field howitzer, barbette naval deck cannon and heavy coastal bombard mortar kiln gen mesh artillery made, before it was merged into cannon, to that builder's own style names.
+var martlStyles = map[string]string{"howitzer": "howitzer", "deck-gun": "naval", "coastal-mortar": "mortar"}
 
-	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", martlDefaultStyle, "artillery `style`: howitzer, naval, or mortar")
-	fs.Float64Var(&width, "width", martlDefaultWidth, "overall carriage width in `metres` (> 0)")
-	fs.Float64Var(&depth, "depth", martlDefaultDepth, "overall gun depth/length in `metres` (> 0)")
-	fs.Float64Var(&height, "height", martlDefaultHeight, "overall artillery height in `metres` (> 0)")
-	fs.Float64Var(&elev, "elev", martlDefaultElev, "barrel elevation `angle` in degrees (0..65)")
-	fs.BoolVar(&shells, "shells", martlDefaultShells, "include stacked brass artillery shell casings beside carriage")
-	fs.Int64Var(&seed, "seed", martlDefaultSeed, "deterministic PRNG `seed` for rivet, bolt, and shell stack variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mcnnSizeFlags are the size flags gen mesh cannon reads only for the styles of the merged artillery, artillery gun and field cannon builders.
+type mcnnSizeFlags struct {
+	width, height float64
+	material      string
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh artillery takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh artillery needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+func (f *mcnnSizeFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall `width` in metres (unset uses the style default)")
+	fs.Float64Var(&f.height, "height", 0, "with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall `height` in metres (unset uses the style default)")
+	fs.StringVar(&f.material, "material", "", "with -style modern-howitzer or wwii, material `preset`: olive, desert, german_gray, winter, scifi_dark, or scifi_white (empty uses the style default)")
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "howitzer", "naval", "mortar":
-		default:
-			return clikit.Usagef("-style must be howitzer, naval, or mortar, got %q", style)
-		}
+// mcnnMergedArgs are the cannon flags the styles of the merged builders read.
+type mcnnMergedArgs struct {
+	style     string
+	length    float64
+	elevation float64
+	ammo      bool
+	seed      int64
+	out       string
+	asJSON    bool
+	size      mcnnSizeFlags
+}
 
-		if !martlIsFinite(width) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if !martlIsFinite(depth) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if !martlIsFinite(height) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if !martlIsFinite(elev) || elev < 0 || elev > 65 {
-			return clikit.Usagef("-elev must be finite and in [0, 65], got %v", elev)
-		}
-
-		opts := martlOptions{
-			style:  style,
-			width:  width,
-			depth:  depth,
-			height: height,
-			elev:   elev,
-			shells: shells,
-			seed:   seed,
-		}
-
-		built, stats, err := martlBuild(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh artillery: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh artillery: mkdir: %w", err)
-		}
-		if err := martlWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh artillery: write glb: %w", err)
-		}
-
-		doc := martlResult{
-			Result:    clikit.Result{Version: clikit.JSONVersion, Command: "meshartillery"},
-			Output:    outPath,
-			Style:     opts.style,
-			Width:     opts.width,
-			Depth:     opts.depth,
-			Height:    opts.height,
-			Elev:      opts.elev,
-			Shells:    opts.shells,
-			Seed:      opts.seed,
-			Vertices:  stats.vertices,
-			Triangles: stats.triangles,
-			Materials: stats.materials,
-			Submeshes: stats.submeshes,
-			Bytes:     len(glbBytes),
-			BoundsMin: stats.boundsMin,
-			BoundsMax: stats.boundsMax,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, elev=%.1fdeg, shells=%t, mats=%d, verts=%d, tris=%d)\n",
-				doc.Output, doc.Style, doc.Width, doc.Depth, doc.Height, doc.Elev, doc.Shells, doc.Materials, doc.Vertices, doc.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mcnnPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mcnnRejectFlags returns a usage error for the first of names set on the command line.
+func mcnnRejectFlags(set map[string]bool, style string, names ...string) error {
+	for _, name := range names {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, style)
+		}
+	}
+	return nil
+}
+
+// martlRun builds -style howitzer, deck-gun or coastal-mortar with that builder's own defaults for every flag left unset: 2.4 m wide, 5.8 m long, 2.1 m high, 18 degrees of elevation and seed 1; -ammo adds its shell casings.
+func martlRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
+	if err := mcnnRejectFlags(set, v.style, "material", "barrel-color", "carriage-color", "accent-color"); err != nil {
+		return err
+	}
+	if !strings.EqualFold(filepath.Ext(v.out), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", v.out)
+	}
+	width := mcnnPick(set, "width", v.size.width, martlDefaultWidth)
+	depth := mcnnPick(set, "length", v.length, martlDefaultDepth)
+	height := mcnnPick(set, "height", v.size.height, martlDefaultHeight)
+	elev := mcnnPick(set, "elevation", v.elevation, martlDefaultElev)
+	if !martlIsFinite(width) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if !martlIsFinite(depth) || depth <= 0 {
+		return clikit.Usagef("-length must be finite and > 0 with -style %s, got %v", v.style, depth)
+	}
+	if !martlIsFinite(height) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+	if !martlIsFinite(elev) || elev < 0 || elev > 65 {
+		return clikit.Usagef("-elevation must be finite and in [0, 65] with -style %s, got %v", v.style, elev)
+	}
+
+	opts := martlOptions{
+		style:  martlStyles[v.style],
+		width:  width,
+		depth:  depth,
+		height: height,
+		elev:   elev,
+		shells: v.ammo,
+		seed:   mcnnPick(set, "seed", v.seed, martlDefaultSeed),
+	}
+
+	built, stats, err := martlBuild(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh cannon: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(v.out), 0o755); err != nil {
+		return fmt.Errorf("gen mesh cannon: mkdir: %w", err)
+	}
+	if err := martlWriteFileAtomic(v.out, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh cannon: write glb: %w", err)
+	}
+
+	doc := martlResult{
+		Result:    clikit.Result{Version: clikit.JSONVersion, Command: "meshcannon"},
+		Output:    v.out,
+		Style:     v.style,
+		Width:     opts.width,
+		Depth:     opts.depth,
+		Height:    opts.height,
+		Elev:      opts.elev,
+		Shells:    opts.shells,
+		Seed:      opts.seed,
+		Vertices:  stats.vertices,
+		Triangles: stats.triangles,
+		Materials: stats.materials,
+		Submeshes: stats.submeshes,
+		Bytes:     len(glbBytes),
+		BoundsMin: stats.boundsMin,
+		BoundsMax: stats.boundsMax,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, elev=%.1fdeg, shells=%t, mats=%d, verts=%d, tris=%d)\n",
+			doc.Output, doc.Style, doc.Width, doc.Depth, doc.Height, doc.Elev, doc.Shells, doc.Materials, doc.Vertices, doc.Triangles)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // ---------------------------------------------------------------------------
@@ -285,7 +292,7 @@ func martlBuild(opts martlOptions) (*scenemodel.Built, martlStats, error) {
 	case "mortar":
 		martlBuildMortar(rng, mats, elevRad, opts.shells)
 	default:
-		return nil, martlStats{}, fmt.Errorf("gen mesh artillery: unsupported style %q", opts.style)
+		return nil, martlStats{}, fmt.Errorf("gen mesh cannon: unsupported style %q", opts.style)
 	}
 
 	// Ground cleanly at y=0, center X/Z, and scale to requested width/height/depth
@@ -397,7 +404,7 @@ func martlBuild(opts martlOptions) (*scenemodel.Built, martlStats, error) {
 	nodeName := "artillery_" + opts.style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, martlStats{}, fmt.Errorf("gen mesh artillery: scene graph: %w", err)
+		return nil, martlStats{}, fmt.Errorf("gen mesh cannon: scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

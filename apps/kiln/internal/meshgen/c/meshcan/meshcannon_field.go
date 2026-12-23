@@ -1,12 +1,10 @@
 package meshcan
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -26,12 +24,6 @@ const (
 	mcnnfDefaultAmmo  = true
 	mcnnfDefaultSeed  = int64(1)
 )
-
-var MeshcannonfieldCommand = &clikit.Command{
-	Name:    "meshcannonfield",
-	Summary: "Generate procedural Napoleonic field cannon, naval broadside carronade, and fortress siege gun GLBs",
-	Define:  mcnnfDefine,
-}
 
 type mcnnfOptions struct {
 	Style  string
@@ -108,98 +100,68 @@ func mcnnfStyleSpecFor(style string) (mcnnfStyleSpec, bool) {
 	}
 }
 
-func mcnnfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		elev    float64
-		ammo    bool
-		seed    int64
-		asJSON  bool
-	)
+// mcnnfStyles maps the -style values of gen mesh cannon that build the Napoleonic field cannon, naval broadside carronade and fortress siege gun kiln gen mesh cannonfield made, before it was merged into cannon, to that builder's own style names.
+var mcnnfStyles = map[string]string{"napoleonic": "field", "carronade": "naval", "siege-gun": "fortress"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcnnfDefaultStyle, "artillery `style`: field, naval, or fortress")
-	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 uses natural style width)")
-	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 uses natural style depth)")
-	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses natural style height)")
-	fs.Float64Var(&elev, "elev", mcnnfDefaultElev, "barrel elevation `degrees` in [-5, 25]")
-	fs.BoolVar(&ammo, "ammo", mcnnfDefaultAmmo, "include stacked pyramid of cast-iron cannonballs and sponge-rammer rod beside carriage")
-	fs.Int64Var(&seed, "seed", mcnnfDefaultSeed, "deterministic PRNG `seed` for subtle wood and shot variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh cannonfield takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh cannonfield needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if _, ok := mcnnfStyleSpecFor(style); !ok {
-			return clikit.Usagef("-style must be field, naval, or fortress, got %q", style)
-		}
-
-		visited := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			visited[f.Name] = true
-		})
-
-		if visited["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if visited["depth"] && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0) {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if visited["height"] && (math.IsNaN(height) || math.IsInf(height, 0) || height <= 0) {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < mcnnfMinElev || elev > mcnnfMaxElev {
-			return clikit.Usagef("-elev must be finite and in [%g, %g], got %v", mcnnfMinElev, mcnnfMaxElev, elev)
-		}
-
-		opts := mcnnfOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Elev:   elev,
-			Ammo:   ammo,
-			Seed:   seed,
-		}
-
-		built, rep, err := mcnnfBuildScene(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh cannonfield: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh cannonfield: mkdir: %w", err)
-		}
-		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh cannonfield: write %s: %w", outPath, err)
-		}
-		rep.Output = outPath
-
-		doc := mcnnfResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcannonfield"},
-			mcnnfReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, elev=%.1f, ammo=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Elev, rep.Ammo, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// mcnnfRun builds -style napoleonic, carronade or siege-gun with that builder's own defaults for every flag left unset: the style's natural size, 5 degrees of elevation and seed 1; -ammo adds its shot pyramid and rammer.
+func mcnnfRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
+	if err := mcnnRejectFlags(set, v.style, "material", "barrel-color", "carriage-color", "accent-color"); err != nil {
+		return err
 	}
+	width := v.size.width
+	depth := mcnnPick(set, "length", v.length, 0)
+	height := v.size.height
+	elev := mcnnPick(set, "elevation", v.elevation, mcnnfDefaultElev)
+	if set["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if set["length"] && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0) {
+		return clikit.Usagef("-length must be finite and > 0 with -style %s, got %v", v.style, depth)
+	}
+	if set["height"] && (math.IsNaN(height) || math.IsInf(height, 0) || height <= 0) {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < mcnnfMinElev || elev > mcnnfMaxElev {
+		return clikit.Usagef("-elevation must be finite and in [%g, %g] with -style %s, got %v", mcnnfMinElev, mcnnfMaxElev, v.style, elev)
+	}
+
+	opts := mcnnfOptions{
+		Style:  mcnnfStyles[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Elev:   elev,
+		Ammo:   v.ammo,
+		Seed:   mcnnPick(set, "seed", v.seed, mcnnfDefaultSeed),
+	}
+
+	built, rep, err := mcnnfBuildScene(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh cannon: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(v.out), 0o755); err != nil {
+		return fmt.Errorf("gen mesh cannon: mkdir: %w", err)
+	}
+	if err := mediaexr.WriteFile(v.out, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh cannon: write %s: %w", v.out, err)
+	}
+	rep.Output = v.out
+	rep.Style = v.style
+
+	doc := mcnnfResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcannon"},
+		mcnnfReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, elev=%.1f, ammo=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Elev, rep.Ammo, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // mcnnfRNG is a deterministic xorshift64* PRNG.
@@ -1263,7 +1225,7 @@ func mcnnfCleanVec3(v [3]float64) [3]float64 {
 func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) {
 	spec, ok := mcnnfStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: unknown style %q", opts.Style)
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannon: unknown style %q", opts.Style)
 	}
 
 	rng := mcnnfNewRNG(opts.Seed)
@@ -1309,7 +1271,7 @@ func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) 
 	rawH := maxY - minY
 	rawD := maxZ - minZ
 	if rawW <= 0 || rawH <= 0 || rawD <= 0 {
-		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: generated empty geometry")
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannon: generated empty geometry")
 	}
 
 	// Apply explicit axis scales if requested; otherwise preserve natural real-world dimensions.
@@ -1416,7 +1378,7 @@ func mcnnfBuildScene(opts mcnnfOptions) (*scenemodel.Built, mcnnfReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("cannonfield")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannonfield: build scene graph: %w", err)
+		return nil, mcnnfReport{}, fmt.Errorf("gen mesh cannon: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
