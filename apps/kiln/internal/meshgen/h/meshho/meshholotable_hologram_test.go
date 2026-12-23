@@ -40,14 +40,14 @@ func TestMeshHologramTableAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "hologramtable",
+				"gen", "mesh", "holotable",
 				"-o", outPath,
-				"-style", tc.name,
+				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh hologramtable %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh holotable %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhlgtResult
@@ -172,10 +172,10 @@ func TestMeshHologramTableFlagsDimensionsAndMaterials(t *testing.T) {
 	outPath := filepath.Join(dir, "citygrid.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "mesh", "hologramtable",
+		"gen", "mesh", "holotable",
 		"-o", outPath,
-		"-style", "citygrid",
-		"-material", "brass",
+		"-preset", "citygrid",
+		"-finish", "brass",
 		"-lit=false",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
@@ -261,13 +261,13 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 	out := filepath.Join(dir, "x.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "hologramtable"},
-		{"gen", "mesh", "hologramtable", "-o", out, "extra-arg"},
-		{"gen", "mesh", "hologramtable", "-o", out, "-style", "unknown"},
-		{"gen", "mesh", "hologramtable", "-o", out, "-material", "wood"},
-		{"gen", "mesh", "hologramtable", "-o", out, "-width", "0.5"},
-		{"gen", "mesh", "hologramtable", "-o", out, "-depth", "9.0"},
-		{"gen", "mesh", "hologramtable", "-o", out, "-height", "0.2"},
+		{"gen", "mesh", "holotable"},
+		{"gen", "mesh", "holotable", "-o", out, "extra-arg"},
+		{"gen", "mesh", "holotable", "-o", out, "-preset", "unknown"},
+		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-finish", "wood"},
+		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-width", "0.5"},
+		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-depth", "9.0"},
+		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-height", "0.2"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -279,8 +279,23 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 
 	// Ensure -h displays help rather than being shadowed by a custom flag.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "mesh", "hologramtable", "-h"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "holotable", "-h"}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("gen mesh hologramtable -h exit=%d, want ExitOK; stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh holotable -h exit=%d, want ExitOK; stderr=%s", code, stderr.String())
+	}
+}
+
+func TestMeshHologramTableFlagsRejectedElsewhere(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "holotable", "-preset", "terrain", "-scale", "2", "-o", out},
+		{"gen", "mesh", "holotable", "-preset", "citygrid", "-rings=false", "-o", out},
+		{"gen", "mesh", "holotable", "-preset", "starmap", "-finish", "gold", "-o", out},
+		{"gen", "mesh", "holotable", "-preset", "planet", "-width", "2", "-o", out},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
+		}
 	}
 }

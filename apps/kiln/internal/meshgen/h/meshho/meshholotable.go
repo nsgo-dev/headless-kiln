@@ -91,10 +91,11 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish    string
 		seed      int64
 		asJSON    bool
+		hologram  mhlgtFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhltPresetPlanet, "holo-table `preset`: planet, tactical, fleet, city, relic, or off")
+	fs.StringVar(&preset, "preset", mhltPresetPlanet, "holo-table `preset`: planet, tactical, fleet, city, relic, or off, or starmap, terrain or citygrid for the war-room hologram tables, which take -width, -depth and -height, -finish titanium, obsidian, military, cyber or brass, and default to each style's own size and chassis")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.StringVar(&holoColor, "holo-color", mhltColorCyan, "hologram emission `color`: cyan, amber, emerald, crimson, or violet")
 	fs.BoolVar(&lit, "lit", true, "include glowing holographic projection and illuminated perimeter UI pads")
@@ -102,6 +103,7 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&finish, "finish", mhltFinishTitanium, "console chassis `finish`: titanium, dark, white, military, or gold")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for projection layout and cable variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	hologram.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -113,8 +115,18 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if mhlgtValidStyle(preset) {
+			return mhlgtRun(a, set, mhlgtArgs{preset: preset, finish: finish, lit: lit, seed: seed, out: outPath, asJSON: asJSON, flags: hologram})
+		}
 		if !mhltValidPreset(preset) {
-			return clikit.Usagef("-preset must be planet, tactical, fleet, city, relic, or off, got %q", preset)
+			return clikit.Usagef("-preset must be planet, tactical, fleet, city, relic, off, starmap, terrain, or citygrid, got %q", preset)
+		}
+		for _, name := range mhlgtOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset starmap, terrain, or citygrid only", name)
+			}
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mhltMinScale || scale > mhltMaxScale {
