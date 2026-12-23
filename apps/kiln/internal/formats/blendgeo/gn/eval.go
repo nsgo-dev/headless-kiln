@@ -113,7 +113,9 @@ type frame struct {
 	// repeat is set for an iteration of a repeat zone, whose parent is the frame that runs the zone.
 	repeat *repeatStep
 	// sim is set for a run of a simulation zone, whose parent is the frame that runs the zone.
-	sim   *simStep
+	sim *simStep
+	// each is set for a run of a For Each Geometry Element zone, whose parent is the frame that runs the zone.
+	each  *eachStep
 	depth int
 }
 
@@ -245,6 +247,8 @@ func (f *frame) output(s *Socket) (Value, error) {
 		return f.repeatInput(s)
 	case n.Idname == "GeometryNodeSimulationInput":
 		return f.simulationInput(s)
+	case n.Idname == "GeometryNodeForeachGeometryElementInput":
+		return f.foreachInput(s)
 	case n.Idname == "NodeReroute":
 		if len(n.Inputs) == 0 {
 			return ZeroValue(s.Type), nil

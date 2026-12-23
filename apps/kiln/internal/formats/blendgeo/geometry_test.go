@@ -366,6 +366,8 @@ func TestInstances(t *testing.T) { checkGeometryFixture(t, "geom/inst_b52") }
 
 func TestRepeat(t *testing.T) { checkGeometryFixture(t, "geom/rep_b52") }
 
+func TestForeachGeometryElement(t *testing.T) { checkGeometryFixture(t, "geom/foreach_b52") }
+
 func TestTopology(t *testing.T) { checkGeometryFixture(t, "mesh/topo_b52") }
 
 // TestCurves holds the curve primitives and Curve to Mesh to Blender.

@@ -2,22 +2,23 @@ package gn
 
 import "fmt"
 
-// The nodes the core evaluates itself: reroutes, frames, group input and output nodes, group nodes and Closure Input nodes are handled by the evaluator; the Closure Output and Evaluate Closure nodes, the Repeat and Simulation Output nodes and the Bake node, which need its frames, the Implicit Conversion node, and the field inputs of the position, normal, index, ID and named attributes, which every later node reads.
+// The nodes the core evaluates itself: reroutes, frames, group input and output nodes, group nodes and Closure Input nodes are handled by the evaluator; the Closure Output and Evaluate Closure nodes, the Repeat, Simulation and For Each Geometry Element Output nodes and the Bake node, which need its frames, the Implicit Conversion node, and the field inputs of the position, normal, index, ID and named attributes, which every later node reads.
 
 // Nodes returns the node types the core evaluates.
 func Nodes() Registry {
 	return Registry{
-		"NodeImplicitConversion":          {Exec: implicitConversion},
-		"GeometryNodeInputPosition":       {Exec: inputPosition},
-		"GeometryNodeInputIndex":          {Exec: inputIndex},
-		"GeometryNodeInputID":             {Exec: inputID},
-		"GeometryNodeInputNormal":         {Exec: inputNormal},
-		"GeometryNodeInputNamedAttribute": {Exec: inputNamedAttribute},
-		"NodeClosureOutput":               {Exec: closureOutput},
-		"NodeEvaluateClosure":             {Exec: evaluateClosure},
-		"GeometryNodeRepeatOutput":        {Exec: repeatOutput},
-		"GeometryNodeSimulationOutput":    {Exec: simulationOutput},
-		"GeometryNodeBake":                {Exec: bakeNode},
+		"NodeImplicitConversion":                   {Exec: implicitConversion},
+		"GeometryNodeInputPosition":                {Exec: inputPosition},
+		"GeometryNodeInputIndex":                   {Exec: inputIndex},
+		"GeometryNodeInputID":                      {Exec: inputID},
+		"GeometryNodeInputNormal":                  {Exec: inputNormal},
+		"GeometryNodeInputNamedAttribute":          {Exec: inputNamedAttribute},
+		"NodeClosureOutput":                        {Exec: closureOutput},
+		"NodeEvaluateClosure":                      {Exec: evaluateClosure},
+		"GeometryNodeRepeatOutput":                 {Exec: repeatOutput},
+		"GeometryNodeSimulationOutput":             {Exec: simulationOutput},
+		"GeometryNodeForeachGeometryElementOutput": {Exec: foreachOutput},
+		"GeometryNodeBake":                         {Exec: bakeNode},
 	}
 }
 
