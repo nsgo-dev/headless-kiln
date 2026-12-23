@@ -33,6 +33,10 @@ func storeNamedAttribute(x *gn.Exec) error {
 		if name.S[0] == "" {
 			return c, nil
 		}
+		// On a Grease Pencil the layer domain is the component's own and the others its drawings'.
+		if gp, ok := c.(*gn.GreasePencil); ok && d != gn.Layer {
+			return gp.EachDrawing(func(dc *gn.Curves) (gn.Component, error) { return write(dc, name.S[0], d, dt, sel, value) })
+		}
 		return write(c, name.S[0], d, dt, sel, value)
 	})
 }

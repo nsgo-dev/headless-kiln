@@ -236,7 +236,24 @@ def geometry_truth(gs, depth=0):
             elif depth < 4:
                 refs.append({"geometry": geometry_truth(r, depth + 1)})
         out["instances"] = {"attributes": component_attributes(ip.attributes), "references": refs}
+    gp = gs.grease_pencil
+    if gp is not None:
+        out["grease_pencil"] = grease_truth(gp)
     return out
+
+
+def grease_truth(gp):
+    """A Grease Pencil's depth order, materials and layer attributes, and each layer's name, opacity, transform (column by column) and the drawing it shows: its curve offsets and every attribute."""
+    layers = []
+    for layer in gp.layers:
+        rec = {"name": layer.name, "opacity": layer.opacity, "matrix": b64("f", [x for col in layer.matrix_local.col for x in col])}
+        frame = layer.current_frame()
+        if frame is not None:
+            d = frame.drawing
+            offs = [o.value for o in d.curve_offsets if o is not None] or [0]
+            rec["drawing"] = {"curve_offsets": b64("i", offs), "attributes": component_attributes(d.attributes)}
+        layers.append(rec)
+    return {"depth_3d": gp.stroke_depth_order == "3D", "materials": [m.name if m else None for m in gp.materials], "attributes": component_attributes(gp.attributes), "layers": layers}
 
 
 def component_attributes(attrs):

@@ -30,6 +30,7 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 	var points []*gn.PointCloud
 	var curves []*gn.Curves
 	var instances []*gn.Instances
+	var greases []*gn.GreasePencil
 	volumes := 0
 	for _, g := range gs {
 		if out.Name == "" {
@@ -52,6 +53,9 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 			volumes++
 			out.Volume = g.Volume
 		}
+		if g.GreasePencil != nil && len(g.GreasePencil.Layers) > 0 {
+			greases = append(greases, g.GreasePencil)
+		}
 	}
 	// Blender joins no volumes: more than one leaves none.
 	if volumes > 1 {
@@ -61,6 +65,63 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 	out.Points = joinPoints(points)
 	out.Curves = joinCurves(curves)
 	out.Instances = joinInstances(instances)
+	out.GreasePencil = joinGreasePencils(greases)
+	return out
+}
+
+// joinGreasePencils joins Grease Pencil components: their layers in turn, with their layer attributes, and their materials, each first one kept, every drawing's material_index then indexing the joined list. Blender writes material_index on every drawing when it joins more than one.
+func joinGreasePencils(gps []*gn.GreasePencil) *gn.GreasePencil {
+	switch len(gps) {
+	case 0:
+		return nil
+	case 1:
+		return gps[0]
+	}
+	out := &gn.GreasePencil{Depth3D: gps[0].Depth3D}
+	parts := make([]gn.Component, len(gps))
+	offsets := make([]map[gn.Domain]int, len(gps))
+	for i, gp := range gps {
+		parts[i] = gp
+		offsets[i] = map[gn.Domain]int{gn.Layer: len(out.Layers)}
+		remap := addMaterials(&out.Materials, gp.Materials)
+		for _, l := range gp.Layers {
+			nl := *l
+			nl.Drawing = remapMaterials(l.Drawing, remap)
+			out.Layers = append(out.Layers, &nl)
+		}
+	}
+	joinAttributes(out, parts, offsets, nil)
+	return out
+}
+
+// addMaterials adds the materials of mats that list lacks to it, and returns where each of mats is in it.
+func addMaterials(list *[]*blend.Material, mats []*blend.Material) []int32 {
+	remap := make([]int32, len(mats))
+	for k, mat := range mats {
+		j := slices.Index(*list, mat)
+		if j < 0 {
+			j = len(*list)
+			*list = append(*list, mat)
+		}
+		remap[k] = int32(j)
+	}
+	return remap
+}
+
+// remapMaterials returns drawing c with its material_index, zero where it has none, mapped through remap; an index past its end keeps its value.
+func remapMaterials(c *gn.Curves, remap []int32) *gn.Curves {
+	n := c.Size(gn.Curve)
+	idx := gn.NewArray(gn.TInt, n)
+	if a := c.Get("material_index"); a != nil && a.Domain == gn.Curve && a.Data.Type == gn.TInt {
+		copy(idx.I, a.Data.Expand(n).I)
+	}
+	for i, k := range idx.I {
+		if k >= 0 && int(k) < len(remap) {
+			idx.I[i] = remap[k]
+		}
+	}
+	out := c.Copy()
+	out.Set(&gn.Attribute{Name: "material_index", Domain: gn.Curve, DataType: gn.DInt, Data: idx})
 	return out
 }
 
@@ -119,6 +180,12 @@ func joinAttributes(out gn.Component, parts []gn.Component, offsets []map[gn.Dom
 		}
 		t := dt.Type()
 		data := DefaultFor(out, name, t, out.Size(d))
+		if _, ok := out.(*gn.Curves); ok && name == "radius" && t == gn.TFloat {
+			// Joined curves that lack a radius take 1, where writing a radius to some points leaves the others at 0.
+			for i := range data.F {
+				data.F[i] = 1
+			}
+		}
 		for k, p := range parts {
 			a := p.Attrs().Get(name)
 			if a == nil {
@@ -252,6 +319,13 @@ func joinCurves(cs []*gn.Curves) *gn.Curves {
 	parts := make([]gn.Component, len(cs))
 	offsets := make([]map[gn.Domain]int, len(cs))
 	var pts int32
+	if slices.ContainsFunc(cs, func(c *gn.Curves) bool { return len(c.Materials) > 0 }) {
+		// Curves with materials, as Grease Pencil to Curves makes them, join their lists as Grease Pencils do.
+		cs = slices.Clone(cs)
+		for k, c := range cs {
+			cs[k] = remapMaterials(c, addMaterials(&out.Materials, c.Materials))
+		}
+	}
 	for k, c := range cs {
 		parts[k], offsets[k] = c, map[gn.Domain]int{gn.Point: int(pts), gn.Curve: len(out.CurveOffsets) - 1}
 		for _, o := range c.CurveOffsets[1:] {
