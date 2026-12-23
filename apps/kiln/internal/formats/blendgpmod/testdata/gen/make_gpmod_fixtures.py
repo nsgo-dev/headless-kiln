@@ -135,7 +135,7 @@ def obj(name, kind, **props):
 
 obj("Plain", None)
 # Vertex groups belong to the Grease Pencil data, so the first object adds them for all; the weights go on the shared drawings' points, numbered across their strokes.
-for name in ("W", "Root", "Tip"):
+for name in ("W", "Root", "Tip", "Out"):
     OBJECTS[0].vertex_groups.new(name=name)
 for layer, n in ((a, 13), (b, 9)):
     d = layer.frames[0].drawing
@@ -230,6 +230,23 @@ obj("ShrinkOutside", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_mode="OUT
 obj("ShrinkWeighted", "GREASE_PENCIL_SHRINKWRAP", target="Target", vertex_group_name="W", smooth_factor=0.0)
 obj("Texture", "GREASE_PENCIL_TEXTURE", mode="STROKE_AND_FILL", uv_offset=0.3, uv_scale=2.0, fill_rotation=0.5, fill_offset=(0.1, 0.2), fill_scale=1.5)
 obj("ShrinkSmooth", "GREASE_PENCIL_SHRINKWRAP", target="Target", smooth_factor=0.5, smooth_step=2)
+
+
+def weighed(name, kind, **props):
+    # A weight modifier followed by a Hook weighted by its target group, so the weights it sets show in where the points go.
+    ob = obj(name, kind, target_vertex_group="Out", **props)
+    h = ob.modifiers.new("Hook", "GREASE_PENCIL_HOOK")
+    h.object, h.falloff_type, h.strength, h.vertex_group_name = bpy.data.objects["HookTarget"], "NONE", 1.0, "Out"
+    return ob
+
+
+weighed("Proximity", "GREASE_PENCIL_VERTEX_WEIGHT_PROXIMITY", object="Pivot", distance_start=0.3, distance_end=1.2)
+weighed("ProximityInvertMin", "GREASE_PENCIL_VERTEX_WEIGHT_PROXIMITY", object="Pivot", distance_start=1.0, distance_end=0.2, use_invert_output=True, minimum_weight=0.3).location = (0.2, -0.1, 0.1)
+weighed("ProximityMasked", "GREASE_PENCIL_VERTEX_WEIGHT_PROXIMITY", object="Pivot", distance_start=0.3, distance_end=1.2, vertex_group_name="W")
+weighed("AngleY", "GREASE_PENCIL_VERTEX_WEIGHT_ANGLE", axis="Y", angle=0.4)
+weighed("AngleX", "GREASE_PENCIL_VERTEX_WEIGHT_ANGLE", axis="X", angle=-0.3, minimum_weight=0.1)
+weighed("AngleWorld", "GREASE_PENCIL_VERTEX_WEIGHT_ANGLE", axis="Y", space="WORLD", angle=0.2, use_invert_output=True).rotation_euler = (0.3, 0.2, 0.4)
+weighed("AngleZ", "GREASE_PENCIL_VERTEX_WEIGHT_ANGLE", axis="Z", angle=0.3)
 FRAMES = {}
 
 

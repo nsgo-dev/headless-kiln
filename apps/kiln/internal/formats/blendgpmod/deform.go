@@ -12,10 +12,12 @@ import (
 
 // weighted are the modifiers that weigh each point by the vertex group their influence names; the others note that they leave it out.
 var weighted = map[string]bool{
-	"greasepencillattice":    true,
-	"greasepencilhook":       true,
-	"greasepencilarmature":   true,
-	"greasepencilshrinkwrap": true,
+	"greasepencillattice":         true,
+	"greasepencilhook":            true,
+	"greasepencilarmature":        true,
+	"greasepencilshrinkwrap":      true,
+	"greasepencilweightproximity": true,
+	"greasepencilweightangle":     true,
 }
 
 // invertVertexGroup is the influence flag that inverts the vertex group's weights.
