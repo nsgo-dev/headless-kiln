@@ -23,40 +23,13 @@ func clusterByDistance(x *gn.Exec) error {
 			}
 			vs[k] = a
 		}
-		out := make([]int32, c.N)
-		for i := range out {
-			out[i] = -1
-		}
-		ps := make([][3]float64, c.N)
-		for i := range ps {
-			v := vs[2].Vec(i)
-			ps[i] = [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
-		}
-		// Candidates are found among the elements sorted along x, within the distance of the seed there.
-		byX := make([]int32, c.N)
-		for i := range byX {
-			byX[i] = int32(i)
-		}
-		slices.SortStableFunc(byX, func(a, b int32) int { return cmp.Compare(ps[a][0], ps[b][0]) })
+		on := make([]bool, c.N)
+		group := make([]int32, c.N)
+		limit := make([]float64, c.N)
 		for i := range c.N {
-			if out[i] >= 0 {
-				continue
-			}
-			out[i] = int32(i)
-			if !vs[0].Bool(i) {
-				continue
-			}
-			d := float64(vs[3].Float(i))
-			lo, _ := slices.BinarySearchFunc(byX, ps[i][0]-d, func(e int32, x float64) int { return cmp.Compare(ps[e][0], x) })
-			for _, j := range byX[lo:] {
-				if ps[j][0] > ps[i][0]+d {
-					break
-				}
-				if int(j) > i && out[j] < 0 && vs[0].Bool(int(j)) && vs[1].Int(int(j)) == vs[1].Int(i) && dist(ps[i], ps[j]) <= d {
-					out[j] = int32(i)
-				}
-			}
+			on[i], group[i], limit[i] = vs[0].Bool(i), vs[1].Int(i), float64(vs[3].Float(i))
 		}
+		out := nearClusters(points64(vs[2]), on, group, limit)
 		return ints(out), nil
 	}}))
 	return nil
@@ -82,56 +55,101 @@ func clusterByConnected(x *gn.Exec) error {
 		if err != nil {
 			return nil, err
 		}
-		n := t.m.Verts()
-		parent, rank, count := make([]int32, n), make([]int, n), make([]float64, n)
-		sum := make([][3]float64, n)
-		for i := range n {
-			parent[i], count[i] = int32(i), 1
-			v := pos.Vec(i)
-			sum[i] = [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
+		on := make([]bool, len(t.m.Edges))
+		lim := make([]float64, len(t.m.Edges))
+		for e := range on {
+			on[e], lim[e] = sel.Bool(e), float64(limit.Float(e))
 		}
-		root := func(i int32) int32 {
-			for parent[i] != i {
-				i = parent[i]
-			}
-			return i
-		}
-		for e, ev := range t.m.Edges {
-			if !sel.Bool(e) {
-				continue
-			}
-			a, b := root(ev[0]), root(ev[1])
-			if a == b {
-				continue
-			}
-			var ca, cb [3]float64
-			for k := range 3 {
-				ca[k], cb[k] = sum[a][k]/count[a], sum[b][k]/count[b]
-			}
-			if dist(ca, cb) > float64(limit.Float(e)) {
-				continue
-			}
-			if rank[b] > rank[a] {
-				a, b = b, a
-			} else if rank[a] == rank[b] {
-				rank[a]++
-			}
-			parent[b] = a
-			count[a] += count[b]
-			for k := range 3 {
-				sum[a][k] += sum[b][k]
-			}
-		}
-		out := make([]int32, n)
-		for i := range out {
-			out[i] = root(int32(i))
-		}
+		out := connectedClusters(t.m.Edges, points64(pos), on, lim)
 		if c.Domain == gn.Point {
 			return ints(out), nil
 		}
 		return t.m.Adapt(ints(out), gn.Point, c.Domain)
 	}}))
 	return nil
+}
+
+// connectedClusters joins the clusters at the two ends of each edge that is on, in edge order, when their centroids lie within the edge's limit of each other, giving each point the point at the root of a union by rank whose ties go to the edge's first point. Points start as clusters of their own.
+func connectedClusters(edges [][2]int32, ps [][3]float64, on []bool, limit []float64) []int32 {
+	n := len(ps)
+	parent, rank, count := make([]int32, n), make([]int, n), make([]float64, n)
+	sum := make([][3]float64, n)
+	for i := range n {
+		parent[i], count[i] = int32(i), 1
+		sum[i] = ps[i]
+	}
+	root := func(i int32) int32 {
+		for parent[i] != i {
+			i = parent[i]
+		}
+		return i
+	}
+	for e, ev := range edges {
+		if !on[e] {
+			continue
+		}
+		a, b := root(ev[0]), root(ev[1])
+		if a == b {
+			continue
+		}
+		var ca, cb [3]float64
+		for k := range 3 {
+			ca[k], cb[k] = sum[a][k]/count[a], sum[b][k]/count[b]
+		}
+		if dist(ca, cb) > limit[e] {
+			continue
+		}
+		if rank[b] > rank[a] {
+			a, b = b, a
+		} else if rank[a] == rank[b] {
+			rank[a]++
+		}
+		parent[b] = a
+		count[a] += count[b]
+		for k := range 3 {
+			sum[a][k] += sum[b][k]
+		}
+	}
+	out := make([]int32, n)
+	for i := range out {
+		out[i] = root(int32(i))
+	}
+	return out
+}
+
+// nearClusters gives each point the first point of its cluster: in index order, each selected point not yet in a cluster starts one and takes in every later such point of its group within its limit of it, measured from it rather than from what the cluster has taken in. Unselected points are clusters of their own.
+func nearClusters(ps [][3]float64, on []bool, group []int32, limit []float64) []int32 {
+	n := len(ps)
+	out := make([]int32, n)
+	for i := range out {
+		out[i] = -1
+	}
+	// Candidates are found among the points sorted along x, within the limit of the seed there.
+	byX := make([]int32, n)
+	for i := range byX {
+		byX[i] = int32(i)
+	}
+	slices.SortStableFunc(byX, func(a, b int32) int { return cmp.Compare(ps[a][0], ps[b][0]) })
+	for i := range n {
+		if out[i] >= 0 {
+			continue
+		}
+		out[i] = int32(i)
+		if !on[i] {
+			continue
+		}
+		d := limit[i]
+		lo, _ := slices.BinarySearchFunc(byX, ps[i][0]-d, func(e int32, x float64) int { return cmp.Compare(ps[e][0], x) })
+		for _, j := range byX[lo:] {
+			if ps[j][0] > ps[i][0]+d {
+				break
+			}
+			if int(j) > i && out[j] < 0 && on[j] && group[j] == group[i] && dist(ps[i], ps[j]) <= d {
+				out[j] = int32(i)
+			}
+		}
+	}
+	return out
 }
 
 func dist(a, b [3]float64) float64 {
