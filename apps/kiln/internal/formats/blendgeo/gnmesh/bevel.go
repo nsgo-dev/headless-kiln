@@ -10,7 +10,7 @@ import (
 // Mesh Bevel's Affect Kind, as files saved from Blender 5.2 number it.
 const bevelAffectEdges = 1
 
-// meshBevel is Mesh Bevel on edges: the selected edges of each mesh, inside instances too, bevelled by blendgen.BevelMesh with the four offsets evaluated on each edge, its start and end its first and second vertex and its left face the one that runs from its start to its end, and Segments and Shape for the superellipse profile. The Vertex Face, Edge Face, Outer Edge and Mid Edge outputs mark the faces and edges BevelMesh marks. Affecting vertices, Miter and a custom Profile are errors, as are the meshes BevelMesh does not evaluate; the vertex and face order is not Blender's, and attributes other than the material index and flat shading are left out.
+// meshBevel is Mesh Bevel on edges: the selected edges of each mesh, inside instances too, bevelled by blendgen.BevelMesh with the four offsets evaluated on each edge, its start and end its first and second vertex and its left face the one that runs from its start to its end, and Segments and Shape for the superellipse profile. The Vertex Face, Edge Face, Outer Edge and Mid Edge outputs mark the faces and edges BevelMesh marks. Affecting vertices, Miter and a custom Profile are errors, as are the meshes BevelMesh does not evaluate; the vertex and face order is not Blender's. Attributes carry over as the modifier carries them, but for each new vertex's point attributes, which are those of the vertex it is made from, as the node's are.
 func meshBevel(x *gn.Exec) error {
 	kind, err := x.Single("Affect Kind", gn.TMenu)
 	if err != nil {
@@ -53,7 +53,7 @@ func meshBevel(x *gn.Exec) error {
 				return nil, err
 			}
 		}
-		opts := blendgen.BevelOptions{Segments: int(segs.I[0]), Shape: float64(shape.Float(0)), Material: -1}
+		opts := blendgen.BevelOptions{Segments: int(segs.I[0]), Shape: float64(shape.Float(0)), Material: -1, CopyPoints: true}
 		for e, on := range sel {
 			if !on {
 				continue

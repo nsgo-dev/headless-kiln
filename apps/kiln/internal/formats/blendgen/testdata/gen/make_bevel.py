@@ -1,4 +1,4 @@
-# Builds testdata/bevel_b52.blend, meshes run through the Bevel modifier, and bevel_b52.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions, faces and each face's material slot and smooth shading, so blendgen can be held to Blender's; and the objects whose settings kiln does not evaluate.
+# Builds testdata/bevel_b52.blend, meshes run through the Bevel modifier, and bevel_b52.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions, faces and each face's material slot and smooth shading, and the attributes it carries, so blendgen can be held to Blender's; and the objects whose settings kiln does not evaluate.
 #
 #   timeout 300 Blender -b --factory-startup --python make_bevel.py -- <blendgen testdata dir>
 import bmesh
@@ -7,6 +7,7 @@ import gzip
 import json
 import math
 import os
+import random
 import sys
 
 sys.dont_write_bytecode = True
@@ -29,6 +30,7 @@ def obj(name, me, unsupported=False, **settings):
     ob.location = (row[0] * 4, 0, 0)
     row[0] += 1
     bpy.context.scene.collection.objects.link(ob)
+    decorate(ob)
     md = ob.modifiers.new("Bevel", "BEVEL")
     md.width = 0.2
     for k, v in settings.items():
@@ -36,6 +38,29 @@ def obj(name, me, unsupported=False, **settings):
     if unsupported:
         golden["unsupported"].append(name)
     return ob
+
+
+def decorate(ob):
+    """Gives object ob's mesh attributes of values that tell its elements apart: a UV map and a byte colour on the corners, a float, an integer and a boolean on the vertices and a vertex group holding every other vertex, a float, a seam and a sharp mark on the edges and a float on the faces. The UV map and colour are the same at every corner of a vertex, since where they differ across a bevelled edge Blender picks the face of the middle of an odd number of segments by another rule, which kiln does not reproduce."""
+    me = ob.data
+    rnd = random.Random(ob.name)
+    uvs = [(rnd.random(), rnd.random()) for _ in me.vertices]
+    cols = [(rnd.random(), rnd.random(), rnd.random(), 1) for _ in me.vertices]
+    uv, col = me.uv_layers.new(name="UVMap"), me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+    for loop in me.loops:
+        uv.data[loop.index].uv, col.data[loop.index].color = uvs[loop.vertex_index], cols[loop.vertex_index]
+    for name, kind, value in (("pf", "FLOAT", rnd.random), ("pi", "INT", lambda: rnd.randrange(1000)), ("pb", "BOOLEAN", lambda: rnd.random() < 0.3)):
+        for d in me.attributes.new(name, kind, "POINT").data:
+            d.value = value()
+    for d in me.attributes.new("ef", "FLOAT", "EDGE").data:
+        d.value = rnd.random()
+    for d in me.attributes.new("ff", "FLOAT", "FACE").data:
+        d.value = rnd.random()
+    for e in me.edges:
+        e.use_seam, e.use_edge_sharp = rnd.random() < 0.5, rnd.random() < 0.5
+    group = ob.vertex_groups.new(name="Group")
+    for v in range(0, len(me.vertices), 2):
+        group.add([v], rnd.random(), "REPLACE")
 
 
 def cube(name, weights=None, smooth=False):
@@ -144,6 +169,17 @@ for ob in bpy.data.objects:
         "Polygons": [list(p.vertices) for p in me.polygons],
         "Materials": [p.material_index for p in me.polygons],
         "Smooth": [p.use_smooth for p in me.polygons],
+        "UV": [[[round(x, 6) for x in me.uv_layers["UVMap"].data[i].uv] for i in p.loop_indices] for p in me.polygons],
+        "Col": [[[round(x, 6) for x in me.attributes["Col"].data[i].color] for i in p.loop_indices] for p in me.polygons],
+        "PF": [round(d.value, 6) for d in me.attributes["pf"].data],
+        "PI": [d.value for d in me.attributes["pi"].data],
+        "PB": [d.value for d in me.attributes["pb"].data],
+        "Group": [next((round(g.weight, 6) for g in v.groups), -1) for v in me.vertices],
+        "EdgeVerts": [list(e.vertices) for e in me.edges],
+        "EF": [round(d.value, 6) for d in me.attributes["ef"].data],
+        "Seam": [e.use_seam for e in me.edges],
+        "Sharp": [e.use_edge_sharp for e in me.edges],
+        "FF": [round(d.value, 6) for d in me.attributes["ff"].data],
     }
     ob.evaluated_get(dg).to_mesh_clear()
 
