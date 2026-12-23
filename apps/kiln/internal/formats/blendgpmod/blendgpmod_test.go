@@ -120,7 +120,7 @@ func near(got []float32, want []float64, tol float64) bool {
 }
 
 func TestModifiersMatchBlender(t *testing.T) {
-	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B")
+	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B", "EnvelopeDeform")
 }
 
 func TestLayerAndMaterialPass(t *testing.T) {
