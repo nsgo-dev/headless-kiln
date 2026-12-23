@@ -9,13 +9,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ToonCharacter splits the visible meshes of b, an upright character from an image-to-3D generator with one material over a texture atlas, into face, skin, hair and cloth parts by the colours of their texture and the head it finds, gives each a material of its own carrying its ToonLook, keeps the hair opaque, turns the face normals toward a head ellipsoid (opts.Face), gives the hair a strand highlight for its angel ring (opts.Ring) and paints crease ink into the clothes (opts.Lines). It returns the looks by the MaterialID of the parts that draw them, for EncodeGLBToon. Parts with morph targets or levels of detail are refused, as their targets and levels cannot follow the split.
+// ToonCharacter splits the visible meshes of b, an upright character from an image-to-3D generator with one material over a texture atlas, into face, skin, hair and cloth parts by the colours of their texture and the head it finds, or, given a model of several materials, keeps each material whole as the part its name or most of its surface says (ClassifyToonMaterials), gives each a material of its own carrying its ToonLook, keeps the hair opaque, turns the face normals toward a head ellipsoid (opts.Face), gives the hair a strand highlight for its angel ring (opts.Ring) and paints crease ink into the clothes (opts.Lines). It returns the looks by the MaterialID of the parts that draw them, for EncodeGLBToon. Parts with morph targets or levels of detail are refused, as their targets and levels cannot follow the split.
 func ToonCharacter(b *scenemodel.Built, opts scenefbx.ToonOptions) (scenefbx.ToonReport, map[uint32]scenefbx.ToonLook, error) {
 	var rep scenefbx.ToonReport
 	if b == nil {
@@ -130,6 +131,32 @@ func ToonCharacter(b *scenemodel.Built, opts scenefbx.ToonOptions) (scenefbx.Too
 		NeckY:  head.NeckY,
 	}
 	scenefbx.ClassifyToonParts(tris, skin, head, box, nWeld, triWeld)
+	// A model of several materials, as a rigged or modelled character comes, is already parted by them: each stays whole, drawing the one part its name or most of its surface says.
+	// A material's name is the model file's, which the built parts do not carry.
+	fileNames, _ := scenelod.ResolveGLTFMaterials(b)
+	matIdx := map[uint32]int{}
+	var matNames []string
+	srcMat := make([]int, len(srcs))
+	for si := range srcs {
+		p := &srcs[si].D.Parts[srcs[si].Pi]
+		k, ok := matIdx[p.MaterialID]
+		if !ok {
+			k = len(matNames)
+			matIdx[p.MaterialID] = k
+			name := p.Material.Name
+			if name == "" {
+				name = fileNames[p]
+			}
+			if name == "" {
+				name = fmt.Sprintf("material %d", p.MaterialID)
+			}
+			matNames = append(matNames, name)
+		}
+		srcMat[si] = k
+	}
+	if len(matNames) > 1 {
+		rep.Materials = scenefbx.ClassifyToonMaterials(tris, srcMat, matNames)
+	}
 
 	// Face normals, per source vertex a face triangle uses.
 	faceNormals := make([][]math3d.Vec3, len(srcs))

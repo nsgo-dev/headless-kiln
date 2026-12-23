@@ -260,6 +260,9 @@ const (
 	CodeShapeNoOffsets    = "shape-no-offsets"
 	CodeShapePaintedFace  = "shape-painted-face"
 
+	// toon parts
+	CodeToonMaterialUnsure = "toon-material-unsure"
+
 	// hair parts
 	CodeHairViewsMismatch = "hair-views-mismatch"
 
