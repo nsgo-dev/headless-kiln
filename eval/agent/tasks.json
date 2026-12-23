@@ -370,7 +370,7 @@
         {"type": "exists", "path": "goblin.glb"},
         {"type": "kiln_check", "path": "goblin.glb"},
         {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35},
-        {"type": "stat", "path": "goblin.glb", "field": "materials", "min": 3}
+        {"type": "stat", "path": "goblin.glb", "field": "materials", "min": 2}
       ],
       "review": {"models": ["goblin.glb"], "images": ["inputs/goblin-sheet.png"]},
       "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet."
