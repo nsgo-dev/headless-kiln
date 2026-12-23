@@ -8,5 +8,4 @@ var Generators = []*clikit.Command{
 	MeshanchorCommand,
 	MeshantennaCommand,
 	MeshanvilCommand,
-	MeshanvilforgeCommand,
 }

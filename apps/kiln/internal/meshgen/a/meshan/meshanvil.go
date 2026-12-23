@@ -12,7 +12,7 @@ import (
 
 var MeshanvilCommand = &clikit.Command{
 	Name:    "meshanvil",
-	Summary: "Generate procedural RPG blacksmith anvils, stump forge blocks, dwarven runic anvils, and stake anvils",
+	Summary: "Generate procedural RPG blacksmith anvils, stump forge blocks, dwarven runic anvils, stake anvils, and anvil stations with tools",
 	Define:  manvDefine,
 }
 
@@ -28,6 +28,9 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		style     string
 		length    float64
 		height    float64
+		depth     float64
+		tools     bool
+		lit       bool
 		stand     bool
 		hammer    bool
 		ironColor string
@@ -38,9 +41,12 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "anvil `style`: london, continental, dwarven, stump, or stake")
-	fs.Float64Var(&length, "length", defaults.Length, "overall horn-to-heel anvil length in `metres` (> 0)")
-	fs.Float64Var(&height, "height", defaults.Height, "total prop height in `metres` (0 uses 0.35 bare or 0.85 with stand/stump/stake)")
+	fs.StringVar(&style, "style", defaults.Style, "anvil `style`: london, continental, dwarven, stump, stake, or one of "+strings.Join(manvfStyleNames, ", ")+", the London-pattern oak-stump, dwarven runic stone-plinth and camp field anvil stations")
+	fs.Float64Var(&length, "length", defaults.Length, "overall horn-to-heel anvil length in `metres` (> 0), or 0 for the style default or in [0.2, 20] with "+strings.Join(manvfStyleNames, ", "))
+	fs.Float64Var(&height, "height", defaults.Height, "total prop height in `metres` (0 uses 0.35 bare or 0.85 with stand/stump/stake), or 0 for the style default or in [0.2, 20] with "+strings.Join(manvfStyleNames, ", "))
+	fs.Float64Var(&depth, "depth", 0, "overall Z `depth` in metres with "+strings.Join(manvfStyleNames, ", ")+" (0 uses style default; else in [0.2, 20])")
+	fs.BoolVar(&tools, "tools", manvfDefaultTools, "include cross-peen hammer, iron tongs and forged steel billet on the anvil face with "+strings.Join(manvfStyleNames, ", "))
+	fs.BoolVar(&lit, "lit", manvfDefaultLit, "enable glowing red-hot billet and forge ember accents with "+strings.Join(manvfStyleNames, ", "))
 	fs.BoolVar(&stand, "stand", defaults.Stand, "mount the anvil on a banded wooden tree-stump stand block")
 	fs.BoolVar(&hammer, "hammer", defaults.Hammer, "place a resting blacksmith cross-peen hammer on the anvil face")
 	fs.StringVar(&ironColor, "iron-color", defaults.IronColor, "forged iron body sRGB `#rrggbb` colour")
@@ -57,8 +63,18 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("gen mesh anvil needs -o <output.glb>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if v := strings.ToLower(strings.TrimSpace(style)); manvfStyleValues[v] != "" {
+			return manvfRun(a, set, manvfArgs{style: v, length: length, depth: depth, height: height, tools: tools, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		for _, name := range []string{"depth", "tools", "lit"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(manvfStyleNames, ", "))
+			}
+		}
 		if _, err := authormeshbathtub.ParseMeshAnvilStyle(style); err != nil {
-			return clikit.Usagef("%v", err)
+			return clikit.Usagef("%v, or one of %s", err, strings.Join(manvfStyleNames, ", "))
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
 			return clikit.Usagef("-length must be finite and > 0, got %v", length)
