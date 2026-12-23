@@ -12,7 +12,7 @@ import (
 
 var TexceramicCommand = &clikit.Command{
 	Name:    "texceramic",
-	Summary: "Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures",
+	Summary: "Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures, and subway, square, hex, checkerboard and Moroccan tile layouts from colour presets",
 	Define:  tcrmDefine,
 }
 
@@ -40,6 +40,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outRoughness string
 		outMask      string
 		asJSON       bool
+		preset       tcrmPresetFlags
 	)
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCeramicWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim))
@@ -59,6 +60,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion tile-vs-grout mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	preset.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -66,6 +68,19 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex ceramic requires -o <output.png>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["preset"] {
+			return tcrmRunPreset(a, set, tcrmPresetArgs{
+				width: width, height: height, rows: rows, cols: cols, grout: grout,
+				color1: color1, groutColor: groutColor, seed: seed, out: out, asJSON: asJSON, p: preset,
+			})
+		}
+		for _, name := range tcrmPresetOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset only", name)
+			}
 		}
 
 		style, err := mediaexr.ParseTexCeramicStyle(styleStr)
