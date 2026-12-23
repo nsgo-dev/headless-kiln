@@ -91,9 +91,12 @@ func (h *handles) neighbours(k, i int) (prev, next v3, hasPrev, hasNext bool) {
 }
 
 // recalculate places the automatic and vector handles of every Bezier curve from the points about them, then turns each aligned handle across from one of those to line up with it, keeping its length.
-func (h *handles) recalculate() {
+func (h *handles) recalculate() { h.recalculateCurves(nil) }
+
+// recalculateCurves is recalculate for the curves only picks, all of them for nil.
+func (h *handles) recalculateCurves(only []bool) {
 	for k := range h.v.curves() {
-		if h.v.typ(k) != bezier {
+		if h.v.typ(k) != bezier || (only != nil && !only[k]) {
 			continue
 		}
 		lo, hi := h.v.span(k)
@@ -149,7 +152,7 @@ func (h *handles) turn(i int, pos, opos *gn.Array) {
 	opos.SetVec(i, p.add(d.scale(of(opos.Vec(i)).sub(p).length())).vec())
 }
 
-// setHandleType gives the selected points of Bezier curves the handle type its setting picks on the sides its mode picks, then places the handles that type moves.
+// setHandleType gives the selected points of Bezier curves the handle type its setting picks on the sides its mode picks, then places the handles that type moves; a handle made aligned on one side only turns to line up with the other side.
 func setHandleType(x *gn.Exec) error {
 	st := x.Storage()
 	want, mode := int32(st.Int("handle_type")), st.Int("mode")
@@ -167,6 +170,7 @@ func setHandleType(x *gn.Exec) error {
 			return nil, err
 		}
 		h := editHandles(c)
+		var aligned []int
 		for k := range h.v.curves() {
 			if h.v.typ(k) != bezier {
 				continue
@@ -182,9 +186,19 @@ func setHandleType(x *gn.Exec) error {
 				if mode&sideRight != 0 {
 					h.typeRight.I[i] = want
 				}
+				aligned = append(aligned, i)
 			}
 		}
 		h.recalculate()
+		// A side made aligned on its own lines up with the other side whatever that side's type.
+		if want == handleAlign && mode != sideLeft|sideRight {
+			left := mode == sideLeft
+			pos, _ := h.side(left)
+			opos, _ := h.side(!left)
+			for _, i := range aligned {
+				h.turn(i, opos, pos)
+			}
+		}
 		return h.done(), nil
 	})
 }

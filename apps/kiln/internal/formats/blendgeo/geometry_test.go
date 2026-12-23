@@ -343,3 +343,6 @@ func TestSortElements(t *testing.T) { checkGeometryFixture(t, "sort_b52") }
 func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "normal_b52") }
 
 func TestSubdivideMesh(t *testing.T) { checkGeometryFixture(t, "subdiv_b52") }
+
+// TestCurveEdits holds Reverse, Resample, Subdivide and Trim Curve to Blender.
+func TestCurveEdits(t *testing.T) { checkGeometryFixture(t, "edit_b52") }

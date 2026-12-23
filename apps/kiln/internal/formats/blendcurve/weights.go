@@ -109,6 +109,20 @@ func CatmullRom(n, resolution int, cyclic bool) [][]Term {
 	if cyclic {
 		spans = n
 	}
+	var out [][]Term
+	for s := range spans {
+		for j := range res {
+			out = append(out, CatmullRomAt(n, s, float64(j)/float64(res), cyclic))
+		}
+	}
+	if !cyclic {
+		out = append(out, []Term{{n - 1, 1}})
+	}
+	return out
+}
+
+// CatmullRomAt returns the weights of the n points of a Catmull-Rom curve at t of the way along its segment seg, from point seg to the next: each segment mixes the point before it, its two ends and the point after it, an open curve's first and last points standing in for the points beyond them.
+func CatmullRomAt(n, seg int, t float64, cyclic bool) []Term {
 	at := func(i int) int {
 		switch {
 		case cyclic:
@@ -120,21 +134,11 @@ func CatmullRom(n, resolution int, cyclic bool) [][]Term {
 		}
 		return i
 	}
-	var out [][]Term
-	for s := range spans {
-		for j := range res {
-			t := float64(j) / float64(res)
-			t2, t3 := t*t, t*t*t
-			w := [4]float64{0.5 * (-t3 + 2*t2 - t), 0.5 * (3*t3 - 5*t2 + 2), 0.5 * (-3*t3 + 4*t2 + t), 0.5 * (t3 - t2)}
-			terms := make([]Term, 4)
-			for q := range 4 {
-				terms[q] = Term{at(s - 1 + q), w[q]}
-			}
-			out = append(out, terms)
-		}
+	t2, t3 := t*t, t*t*t
+	w := [4]float64{0.5 * (-t3 + 2*t2 - t), 0.5 * (3*t3 - 5*t2 + 2), 0.5 * (-3*t3 + 4*t2 + t), 0.5 * (t3 - t2)}
+	terms := make([]Term, 4)
+	for q := range 4 {
+		terms[q] = Term{at(seg - 1 + q), w[q]}
 	}
-	if !cyclic {
-		out = append(out, []Term{{n - 1, 1}})
-	}
-	return out
+	return terms
 }
