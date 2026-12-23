@@ -413,7 +413,7 @@ func FuzzReadCollada(f *testing.F) {
 	})
 }
 
-// TestTransformReportsWhyNotTRS holds the report of a transform that no translation, rotation and scale stand for to its cause, a collapsed axis or projective terms, each read as its translation; a projective transform is not mistaken for a node scaled to nothing, which keeps its zero scale unreported.
+// TestTransformReportsWhyNotTRS holds the report of a transform that no translation, rotation and scale stand for to its cause, a collapsed axis or projective terms, each read as its translation; a transform that flattens one of its perpendicular axes keeps a scale of 0 on it, unreported, and a projective transform is not mistaken for a node scaled to nothing, which keeps its zero scale unreported.
 func TestTransformReportsWhyNotTRS(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -421,15 +421,20 @@ func TestTransformReportsWhyNotTRS(t *testing.T) {
 		want string
 	}{
 		{"coplanar", polymesh.Mat4{0: 1, 5: 1, 8: 1, 9: 1, 12: 2, 15: 1}, "the transform collapses an axis to nothing; read as its translation"},
-		{"flat", polymesh.Mat4{0: 1, 5: 1, 12: 2, 15: 1}, "the transform collapses an axis to nothing; read as its translation"},
+		{"flat", polymesh.Mat4{0: 1, 5: 1, 12: 2, 15: 1}, ""},
 		{"projective", polymesh.Mat4{0: 1, 3: 0.25, 5: 1, 10: 1, 12: 2, 15: 1}, "the transform is projective; read as its translation"},
 		{"hidden", polymesh.Mat4{12: 2, 15: 1}, ""},
 	} {
 		rep := &Report{}
 		bd := newBuilder(rep)
 		bd.k, bd.kInv = polymesh.Identity(), polymesh.Identity()
-		if got := bd.transform(tc.m, tc.name); got.Pos != (math3d.Vec3{X: 2}) {
+		got := bd.transform(tc.m, tc.name)
+		if got.Pos != (math3d.Vec3{X: 2}) {
 			t.Errorf("%s: position %v, want (2, 0, 0)", tc.name, got.Pos)
+		}
+		// A transform that flattens one axis of perpendicular others keeps it, with a scale of 0 on that axis.
+		if tc.name == "flat" && (got.Scale != math3d.Vec3{X: 1, Y: 1} || !got.ToMat4().ApproxEqual(math3d.Mat4{0: 1, 5: 1, 12: 2, 15: 1}, 1e-6)) {
+			t.Errorf("flat: %+v, want a scale of (1, 1, 0)", got)
 		}
 		if tc.want == "" {
 			if len(rep.Dropped) != 0 {

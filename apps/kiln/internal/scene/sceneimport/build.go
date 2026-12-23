@@ -377,6 +377,9 @@ func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{}}
 	}
 	if !ok {
+		if t, ok := collapsedTRS(g); ok {
+			return t
+		}
 		if why := whyNotTRS(g); why != "" {
 			bd.drop("transform", name, "the transform "+why+"; read as its translation")
 			return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
@@ -389,6 +392,59 @@ func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 		bd.drop("shear", name, "the transform shears; the nearest translation, rotation and scale are kept")
 	}
 	return t
+}
+
+// collapsedTRS factors an affine g that scales one or two of its axes to nothing, as Blender lets an object's or bone's scale be 0 on an axis, into a translation, a rotation and a scale with 0 on those axes, as Blender's glTF exporter writes them: the axes that keep a length give the rotation and their lengths the scale, a single collapsed axis is the cross product of the other two, and with two collapsed the rotation is the smallest that turns the kept axis into place. It is false when g keeps all three axes or none, or when its kept axes are not perpendicular (a shear).
+func collapsedTRS(g math3d.Mat4) (math3d.Transform, bool) {
+	if projective(g) {
+		return math3d.Transform{}, false
+	}
+	var c [3]math3d.Vec3
+	longest := float32(0)
+	for i := range c {
+		c[i] = math3d.Vec3{X: g[4*i], Y: g[4*i+1], Z: g[4*i+2]}
+		longest = max(longest, c[i].Len())
+	}
+	if longest == 0 {
+		return math3d.Transform{}, false
+	}
+	var u [3]math3d.Vec3
+	var scale [3]float32
+	var kept []int
+	for i := range c {
+		if l := c[i].Len(); l > 1e-6*longest {
+			u[i], scale[i] = c[i].Scale(1/l), l
+			kept = append(kept, i)
+		}
+	}
+	switch len(kept) {
+	case 2:
+		i, j := kept[0], kept[1]
+		if math.Abs(float64(u[i].Dot(u[j]))) > 1e-4 {
+			return math3d.Transform{}, false
+		}
+		// The collapsed axis k completes i and j in the order k, k+1, k+2, so that the frame does not reflect.
+		k := 3 - i - j
+		u[k] = u[(k+1)%3].Cross(u[(k+2)%3]).Norm()
+	case 1:
+		i := kept[0]
+		e := [3]math3d.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
+		r := math3d.QuatIdentity()
+		if axis := e[i].Cross(u[i]); axis.Len() > 1e-9 {
+			r = math3d.QuatFromAxisAngle(axis.Norm(), float32(math.Acos(max(-1, min(1, float64(e[i].Dot(u[i])))))))
+		} else if e[i].Dot(u[i]) < 0 {
+			r = math3d.QuatFromAxisAngle(e[(i+1)%3], math.Pi)
+		}
+		for k := range u {
+			if k != i {
+				u[k] = r.RotateVec3(e[k])
+			}
+		}
+	default:
+		return math3d.Transform{}, false
+	}
+	rot := math3d.Mat4{u[0].X, u[0].Y, u[0].Z, 0, u[1].X, u[1].Y, u[1].Z, 0, u[2].X, u[2].Y, u[2].Z, 0, 0, 0, 0, 1}
+	return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatFromMat4(rot), Scale: math3d.Vec3{X: scale[0], Y: scale[1], Z: scale[2]}}, true
 }
 
 // whyNotTRS says why math3d.Mat4.Decompose could not factor g into translation, rotation and scale when no nearest translation, rotation and scale stand for it: g has projective terms or collapses an axis to nothing. It returns empty for a shear, which nearestTRS reads.
