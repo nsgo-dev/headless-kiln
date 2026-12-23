@@ -14,6 +14,24 @@ func init() {
 	register(normalNode, "ShaderNodeNormal")
 	register(fresnelNode, "ShaderNodeFresnel")
 	register(layerWeight, "ShaderNodeLayerWeight")
+	register(lightPath, "ShaderNodeLightPath")
+}
+
+// lightPath gives the Light Path node's outputs as a Cycles bake shades with them, measured from Blender 5.2's bakes: a camera ray of length one, of no other type, at every depth zero. glTF draws no rays, so a material that tells rays apart is drawn as the camera sees it, which is reported.
+func lightPath(x *nc) {
+	x.c.once("shader_node", "approx:"+x.n.label, "the Light Path node %s is read as the camera ray a bake shades with (Is Camera Ray and Ray Length 1, the other ray types and the depths 0), since glTF draws no rays", x.n.label)
+	regs, vals := make([]int32, len(x.n.out)), make([]float32, len(x.n.out))
+	for i, o := range x.n.out {
+		regs[i] = x.outReg(i)
+		if o.name == "Is Camera Ray" || o.name == "Ray Length" {
+			vals[i] = 1
+		}
+	}
+	x.run(func(e *ectx) {
+		for i, r := range regs {
+			e.vals[r] = vec{X: vals[i]}
+		}
+	})
 }
 
 func valueNode(x *nc) {

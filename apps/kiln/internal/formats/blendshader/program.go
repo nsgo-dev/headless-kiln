@@ -239,6 +239,13 @@ var cyclesDrops = map[string]string{
 	"ShaderNodeSqueeze": "Cycles leaves the legacy Squeeze node out",
 }
 
+// unbaked are the node kinds a material's maps cannot hold, with why; each such node is reported by its name.
+var unbaked = map[string]struct{ kind, why string }{
+	"ShaderNodeCameraData": {"Camera Data", "it reads the view, which glTF's maps cannot follow"},
+	"ShaderNodeRaycast":    {"Raycast", "it traces rays through the scene, which glTF's maps cannot follow"},
+	"ShaderNodeScript":     {"Script", "kiln runs no Open Shading Language scripts"},
+}
+
 // node compiles n, once, by its idname.
 func (c *compiler) node(n *node) {
 	if c.done[n] {
@@ -272,6 +279,10 @@ func (c *compiler) node(n *node) {
 	}
 	if why, ok := cyclesDrops[n.idname]; ok {
 		c.once("shader_node", "kind:"+n.idname, "%s; the inputs it feeds keep their own values, as in Cycles", why)
+		return
+	}
+	if u, ok := unbaked[n.idname]; ok {
+		c.once("shader_node", "node:"+n.label, "the %s node %s is not evaluated: %s; the inputs it feeds keep their own values", u.kind, n.label, u.why)
 		return
 	}
 	c.once("shader_node", "kind:"+n.idname, "the %s node is not evaluated; the inputs it feeds keep their own values", trimKind(n.idname))
