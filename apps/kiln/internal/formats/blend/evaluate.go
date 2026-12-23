@@ -344,7 +344,7 @@ func (st *State) variable(v DriverVar) (float64, error) {
 		var err error
 		if v.Type == varContext {
 			if t.Context != 0 {
-				err = fmt.Errorf("the view layer's properties are not read")
+				x, err = st.viewLayerProperty(t.Path)
 			} else {
 				x, err = st.property(st.sc, t.Path)
 			}
@@ -424,6 +424,24 @@ func pathSteps(path string) ([]string, error) {
 }
 
 // property reads the scalar an RNA path names on id: an object's transform channels, custom properties, pose bones' transform channels and, through data, its camera's lens; a shape key's value; the scene's current frame, custom properties and camera.
+// viewLayerProperty reads path of the active view layer: one of its custom properties, the only paths a view layer holds numbers at that kiln reads.
+func (st *State) viewLayerProperty(path string) (float64, error) {
+	vl := st.sc.viewLayer
+	if !vl.Valid() {
+		return 0, fmt.Errorf("the scene has no view layer")
+	}
+	steps, err := pathSteps(path)
+	if err != nil {
+		return 0, err
+	}
+	if len(steps) == 1 && strings.HasPrefix(steps[0], `"`) {
+		if p, ok := idProps(vl.f, vl.Get("id_properties"))[steps[0][1:]]; ok {
+			return p.f, nil
+		}
+	}
+	return 0, fmt.Errorf("the view layer's path %q is not read", path)
+}
+
 func (st *State) property(id any, path string) (float64, error) {
 	steps, err := pathSteps(path)
 	if err != nil {

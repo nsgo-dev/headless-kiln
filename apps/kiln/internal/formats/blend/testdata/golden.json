@@ -55090,6 +55090,14 @@
     0.75,
     0.75
    ],
+   "context_view_layer": [
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5
+   ],
    "distance_LOCAL_SPACE": [
     0.5,
     0.553648,
@@ -56210,6 +56218,10 @@
     7.0,
     7.0
    ]
+  },
+  "window": {
+   "context_view_layer": 4.0,
+   "viewLayer": "Back"
   }
  },
  "fcurve_b42": {

@@ -41,6 +41,8 @@ type Scene struct {
 	Warnings []Warning
 	// Value views the scene's struct, for its custom properties and what Read does not take out.
 	Value Value
+	// viewLayer is the view layer a driver's context property reads as the active one, invalid when the scene has none.
+	viewLayer Value
 	// open is Options.Open, which ReadFile reads through.
 	open func(path string) ([]byte, error)
 	// material, object and collection read a data-block once, as the reader that made the scene does.
@@ -442,6 +444,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	var obs []*Block
 	if scene.Valid() {
 		r.sc.Name, r.sc.Value = scene.IDName(), scene
+		r.sc.viewLayer = contextViewLayer(f, scene)
 		rd := scene.Sub("r")
 		r.sc.FPS = 24
 		if fps, base := rd.Float("frs_sec"), rd.Float("frs_sec_base"); fps > 0 && base > 0 {
@@ -1078,6 +1081,28 @@ func (s *Scene) Staging() Staging {
 		}
 	}
 	return st
+}
+
+// contextViewLayer is the view layer Blender makes active when it loads f: the one the first window showing scene shows, or, in a file saved without windows, scene's first, whether or not it renders.
+func contextViewLayer(f *File, scene Value) Value {
+	layers := scene.List("view_layers")
+	if len(layers) == 0 {
+		return Value{}
+	}
+	for _, b := range f.BlocksByCode(IDCode("WM")) {
+		for _, w := range f.View(b).List("windows") {
+			if w.Deref("scene") != scene.Block() {
+				continue
+			}
+			name := w.String("view_layer_name")
+			for _, l := range layers {
+				if l.String("name") == name {
+					return l
+				}
+			}
+		}
+	}
+	return layers[0]
 }
 
 // Mist returns the world's mist pass settings.

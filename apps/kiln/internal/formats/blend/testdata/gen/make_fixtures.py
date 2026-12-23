@@ -1616,6 +1616,10 @@ def build_driver():
     drive("context_camera", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_SCENE", "data_path": "camera.location.x"},)),))
     drive("context_scene", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_SCENE", "data_path": '["level"]'},)),))
     drive("context_fallback", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_VIEW_LAYER", "data_path": '["nothing"]', "use_fallback_value": True, "fallback_value": -1.5},)),))
+    # The active view layer is the scene's first in a file saved without windows, as this one is; the driver_<suffix>_window file shows Back.
+    sc.view_layers[0]["depth"] = 1.5
+    sc.view_layers.new("Back")["depth"] = 4.0
+    drive("context_view_layer", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_VIEW_LAYER", "data_path": '["depth"]'},)),))
     # A driver's own curve maps its value: keys, and a generator.
     driven["mapped_keys"] = 0.0
     fc = driven.driver_add('["mapped_keys"]')
@@ -1963,6 +1967,12 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
     if kind == "driver":
         # The driver fixture is checked against the values Blender's drivers set.
         golden[name] = driver_truth()
+        # Saved whole with its window showing the Back view layer, whose properties the context drivers then read, as Blender evaluates the file it loads; in deform/, which keeps testdata's own listing within 50 entries.
+        bpy.context.window_manager.windows[0].view_layer = bpy.context.scene.view_layers["Back"]
+        window = save("deform/" + name + "_window", compress=True)
+        bpy.ops.wm.open_mainfile(filepath=window)
+        deps = bpy.context.evaluated_depsgraph_get()
+        golden[name]["window"] = {"viewLayer": bpy.context.view_layer.name, "context_view_layer": round(bpy.data.objects["Driven"].evaluated_get(deps)["context_view_layer"], 6)}
         continue
     if kind == "fmod":
         # The fmod fixture is checked against what Blender evaluates each modified curve at.

@@ -277,6 +277,11 @@ func TestDriversMatchBlender(t *testing.T) {
 		Frames  []float64
 		Values  map[string][]float64
 		Simple  map[string]bool
+		// Window is what the context drivers read in the copy saved whole with its window on another view layer, at the copy's frame.
+		Window struct {
+			ViewLayer        string
+			ContextViewLayer float64 `json:"context_view_layer"`
+		}
 	}
 	want := map[string]map[string]int{
 		"driver":   {"AVERAGE": driverAverage, "SCRIPTED": driverScripted, "SUM": driverSum, "MIN": driverMin, "MAX": driverMax},
@@ -329,6 +334,14 @@ func TestDriversMatchBlender(t *testing.T) {
 						t.Errorf("frame %g: %s = %.6f, Blender %.6f", frame, prop, got, w)
 					}
 				}
+			}
+			if g.Window.ViewLayer == "" {
+				return
+			}
+			win := readFixture(t, "deform/"+name+"_window")
+			st := win.Evaluate(win.Frame)
+			if got, w := st.Objects[findObject(t, win, "Driven")].Props["context_view_layer"], g.Window.ContextViewLayer; math.Abs(got-w) > 1e-4 {
+				t.Errorf("with the window on the %s view layer, context_view_layer = %.6f, Blender %.6f (problems %v)", g.Window.ViewLayer, got, w, st.Problems)
 			}
 		})
 	}
