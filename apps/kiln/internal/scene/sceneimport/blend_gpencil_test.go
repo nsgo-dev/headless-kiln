@@ -246,3 +246,35 @@ func TestBlendGreasePencilModifiers(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendGreasePencilLineArt imports the Line Art fixture, whose Grease Pencil layers have no keys: Line Art draws on them all the same.
+func TestBlendGreasePencilLineArt(t *testing.T) {
+	data, err := os.ReadFile("../../formats/blendgpmod/testdata/lineart_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+		return d.Kind == "modifier" && d.Target == "OrthoCamera" && strings.Contains(d.Detail, "orthographic camera")
+	}) {
+		t.Errorf("no report of the orthographic camera's depths: %+v", rep.Dropped)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range doc.Nodes {
+		if o.Name != "Default" {
+			continue
+		}
+		for _, c := range o.Children {
+			if k := doc.Nodes[c]; k.Name == "Lines" && k.Mesh >= 0 {
+				return
+			}
+		}
+	}
+	t.Error("Default has no Lines drawn by Line Art")
+}
