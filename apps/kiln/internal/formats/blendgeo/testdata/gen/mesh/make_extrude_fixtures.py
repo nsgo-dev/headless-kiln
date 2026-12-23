@@ -1,19 +1,19 @@
-# Builds testdata/mesh/sort_b52.blend, objects whose Geometry Nodes modifiers sort the points, edges, faces and instances of the test mesh and of geometry joined with it, by weight, group and selection; and sort_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/extrude_b52.blend, objects whose Geometry Nodes modifiers extrude the test mesh's vertices, edges and faces, alone and joined with other geometry, and store the Top and Side selections; and extrude_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_sort_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_extrude_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(56)
+vals = gnlib.Values(61)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -127,37 +127,49 @@ class Case:
         self.t.attach(self.ob)
 
 
-def attr(c, name, dtype, domain, values):
-    """A Named Attribute node reading attribute name, set on domain of c's mesh to values."""
-    gnlib.set_attribute(c.me, name, dtype, domain, values)
-    a = c.n("GeometryNodeInputNamedAttribute", data_type=dtype)
-    a.inputs["Name"].default_value = name
-    return a.outputs[0]
+def attrs(c):
+    """Booleans and integers on every domain, a byte colour and a UV map, to show how each is carried."""
+    me = c.me
+    bcol = me.attributes.new("bcol", "BYTE_COLOR", "POINT")
+    bcol.data.foreach_set("color", [vals.rng.randint(0, 255) / 255 for _ in range(4 * len(me.vertices))])
+    gnlib.set_attribute(me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(me.vertices))])
+    gnlib.set_attribute(me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(me.loops))])
+    gnlib.set_attribute(me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(me.loops))])
+    gnlib.set_attribute(me, "be", "BOOLEAN", "EDGE", [i % 2 == 0 for i in range(len(me.edges))])
+    gnlib.set_attribute(me, "bf", "BOOLEAN", "FACE", [i % 3 == 1 for i in range(len(me.polygons))])
+    uv = me.uv_layers.new(name="UVMap")
+    for li, l in enumerate(me.loops):
+        co = me.vertices[l.vertex_index].co
+        uv.data[li].uv = (co.x * 0.5 + 0.01 * li, co.y * 0.5)
 
 
-def sort():
-    rng = random.Random(57)
-    for domain in ("POINT", "EDGE", "FACE"):
-        for mode in ("All", "Selected", "Grouped", "Both"):
-            c = Case("Sort%s%s" % (domain.title(), mode))
-            n = {"POINT": len(c.me.vertices), "EDGE": len(c.me.edges), "FACE": len(c.me.polygons)}[domain]
-            # Few weights and groups, so that ties fall back on the index.
-            ins = {"Sort Weight": attr(c, "w", "FLOAT", domain, [float(rng.randrange(5)) for _ in range(n)])}
-            if mode in ("Selected", "Both"):
-                ins["Selection"] = attr(c, "s", "BOOLEAN", domain, [rng.random() < 0.6 for _ in range(n)])
-            if mode in ("Grouped", "Both"):
-                ins["Group ID"] = attr(c, "g", "INT", domain, [rng.randrange(3) - 1 for _ in range(n)])
-            c.op("GeometryNodeSortElements", ins, domain=domain)
-            c.done()
-    for domain in ("POINT", "FACE", "INSTANCE"):
-        c = Case("SortMixed" + domain.title())
-        pos = c.n("GeometryNodeInputPosition").outputs[0]
-        sep = c.n("ShaderNodeSeparateXYZ")
-        c.link(pos, sep.inputs[0])
-        c.op("GeometryNodeSortElements", {"Sort Weight": sep.outputs[1], "Group ID": c.imath("MODULO", c.idx(), 2)}, geo=c.mixed(), domain=domain)
-        c.done()
+def extrude(name, mode, inputs=None, sel=None, geo=None):
+    c = Case(name)
+    attrs(c)
+    ins = {k: (v(c) if callable(v) else v) for k, v in (inputs or {}).items()}
+    if sel is not None:
+        ins["Selection"] = c.pick(*sel)
+    nd = c.op("GeometryNodeExtrudeMesh", ins, geo=geo(c) if geo else None, mode=mode)
+    domain = {"VERTICES": "POINT", "EDGES": "EDGE", "FACES": "FACE"}[mode]
+    c.out("top", nd.outputs["Top"], domain)
+    c.out("side", nd.outputs["Side"], "FACE")
+    c.done()
 
 
-sort()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "sort_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "sort_b52.json"))
+def cases():
+    for mode in ("VERTICES", "EDGES", "FACES"):
+        m = mode[0] + mode[1:].lower()
+        extrude("Extrude%s" % m, mode)
+        extrude("Extrude%sSel" % m, mode, {"Offset Scale": 0.7}, sel=(5, 2))
+        # A linked offset, since the socket's own value is hidden, and a scale that varies.
+        extrude("Extrude%sOffset" % m, mode, {"Offset": lambda c: c.vec(0.1, -0.2, 0.3), "Offset Scale": lambda c: c.imath("MODULO", c.idx(), 3)}, sel=(4, 3))
+    for ind in (False, True):
+        extrude("ExtrudeFacesGroup%d" % ind, "FACES", {"Individual": ind, "Offset Scale": 0.4}, sel=(3, 2))
+        extrude("ExtrudeFacesAll%d" % ind, "FACES", {"Individual": ind})
+    extrude("ExtrudeFacesGroupScale", "FACES", {"Individual": False, "Offset Scale": lambda c: c.imath("MODULO", c.idx(), 3)}, sel=(3, 2))
+    extrude("ExtrudeFacesMixed", "FACES", {"Individual": False}, sel=(3, 2), geo=lambda c: c.mixed())
+
+
+cases()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "extrude_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "extrude_b52.json"))

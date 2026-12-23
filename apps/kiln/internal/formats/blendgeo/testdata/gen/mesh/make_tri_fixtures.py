@@ -1,19 +1,19 @@
-# Builds testdata/mesh/subdiv_b52.blend, objects whose Geometry Nodes modifiers subdivide the test mesh, alone and joined with other geometry, with Subdivide Mesh and with Subdivision Surface at its creases, UV and boundary smoothing and limit surface settings; and subdiv_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/tri_b52.blend, objects whose Geometry Nodes modifiers triangulate the test mesh, random and concave quads, a grid and random polygons with each quad and n-gon method; and tri_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_subdiv_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_tri_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(59)
+vals = gnlib.Values(55)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -127,93 +127,80 @@ class Case:
         self.t.attach(self.ob)
 
 
-def subdivide():
-    for level in (0, 1):
-        c = Case("Subdivide%d" % level)
-        # Booleans and integers on points and corners show how their values mix.
-        gnlib.set_attribute(c.me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(c.me.vertices))])
-        gnlib.set_attribute(c.me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(c.me.loops))])
-        gnlib.set_attribute(c.me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(c.me.loops))])
-        gnlib.set_attribute(c.me, "be", "BOOLEAN", "EDGE", [i % 2 == 0 for i in range(len(c.me.edges))])
-        c.op("GeometryNodeSubdivideMesh", {"Level": level})
+QUADS = ("Beauty", "Fixed", "Fixed Alternate", "Shortest Diagonal", "Longest Diagonal")
+
+
+def faces_mesh(name, verts, faces):
+    """A mesh of faces with an edge for each of their sides, in order."""
+    edges = []
+    for f in faces:
+        edges += [(f[i], f[(i + 1) % len(f)]) for i in range(len(f))]
+    return raw_mesh(name, verts, edges, faces)
+
+
+def random_quads(seed):
+    """Non-planar quads, some pulled in at a corner until they are concave, apart in a row."""
+    rng = random.Random(seed)
+    verts, faces = [], []
+    for k in range(40):
+        q = [(x + rng.uniform(-0.3, 0.3), y + rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        if k % 3 == 0:
+            j = rng.randrange(4)
+            q[j] = (0.5 + (q[j][0] - 0.5) * rng.uniform(-0.5, 0.3), 0.5 + (q[j][1] - 0.5) * rng.uniform(-0.5, 0.3), q[j][2])
+        faces.append(tuple(range(len(verts), len(verts) + 4)))
+        verts += [(x + 2 * k, y, z) for x, y, z in q]
+    return verts, faces
+
+
+def polygons(seed, keep=None):
+    """Star-like polygons of 5 to 10 corners, some concave, slightly off their plane, apart in a row."""
+    rng = random.Random(seed)
+    verts, faces = [], []
+    for k, n in enumerate((5, 5, 6, 6, 7, 8, 9, 10)):
+        pts = []
+        for i in range(n):
+            a = 2 * math.pi * i / n + rng.uniform(-0.2, 0.2)
+            r = rng.uniform(0.5, 1.5)
+            pts.append((r * math.cos(a) + 4 * k, r * math.sin(a), rng.uniform(-0.1, 0.1)))
+        if keep is None or k in keep:
+            faces.append(tuple(range(len(verts), len(verts) + n)))
+            verts += pts
+    return verts, faces
+
+
+def quads():
+    for qm in QUADS:
+        c = Case("Quad" + qm.replace(" ", ""))
+        c.op("GeometryNodeTriangulate", {"Quad Method": qm, "N-gon Method": "Clip"})
         c.done()
-    c = Case("SubdivideMixed")
-    c.op("GeometryNodeSubdivideMesh", {"Level": 1}, geo=c.mixed())
-    c.done()
-
-
-def uv_case(name, me=None):
-    """A case whose mesh has a UV map in two islands, the triangle and the pentagon apart from the quads, a 2D vector corner attribute, a byte colour and booleans and integers on points and corners, to show how each is carried."""
-    c = Case(name, me)
-    me = c.me
-    uv = me.uv_layers.new(name="UVMap")
-    for p in me.polygons:
-        off = 5.0 if p.index in (6, 7) else 0.0
-        for li in p.loop_indices:
-            co = me.vertices[me.loops[li].vertex_index].co
-            uv.data[li].uv = (co.x * 0.5 + off, co.y * 0.5)
-    fl2 = me.attributes.new("fl2", "FLOAT2", "CORNER")
-    fl2.data.foreach_set("vector", [gnlib.f32(vals.rng.uniform(-2, 2)) for _ in range(2 * len(me.loops))])
-    bcol = me.attributes.new("bcol", "BYTE_COLOR", "POINT")
-    bcol.data.foreach_set("color", [vals.rng.randint(0, 255) / 255 for _ in range(4 * len(me.vertices))])
-    gnlib.set_attribute(me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(me.vertices))])
-    gnlib.set_attribute(me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(me.loops))])
-    gnlib.set_attribute(me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(me.loops))])
-    gnlib.set_attribute(me, "ip", "INT", "POINT", [i * 5 % 11 for i in range(len(me.vertices))])
-    return c
-
-
-def named(c, name):
-    a = c.n("GeometryNodeInputNamedAttribute", data_type="FLOAT")
-    a.inputs["Name"].default_value = name
-    return a.outputs[0]
-
-
-def subdivide_levels():
-    for level in (2, 3):
-        c = uv_case("Subdivide%d" % level)
-        c.op("GeometryNodeSubdivideMesh", {"Level": level})
+        c = Case("Random" + qm.replace(" ", ""), faces_mesh("Random" + qm, *random_quads(7)))
+        c.op("GeometryNodeTriangulate", {"Quad Method": qm})
+        c.done()
+    # A grid's square faces, whose diagonals are equally long and whose angles are equal, go along corners 1 and 3 with every method that compares them.
+    for qm in ("Beauty", "Shortest Diagonal", "Longest Diagonal"):
+        c = Case("Grid" + qm.replace(" ", ""))
+        grid = c.n("GeometryNodeMeshGrid", {"Vertices X": 3, "Vertices Y": 3})
+        c.op("GeometryNodeTriangulate", {"Quad Method": qm}, geo=grid.outputs[0])
         c.done()
 
 
-def subsurf():
-    c = uv_case("SubsurfDefault")
-    c.op("GeometryNodeSubdivisionSurface")
+def ngons():
+    c = Case("Clip", faces_mesh("Clip", *polygons(1)))
+    c.op("GeometryNodeTriangulate", {"N-gon Method": "Clip"})
     c.done()
-    # Creases from attributes, partial and full, on edges and vertices.
-    for level in (1, 2):
-        c = uv_case("SubsurfCrease%d" % level)
-        gnlib.set_attribute(c.me, "ecr", "FLOAT", "EDGE", [(0.0, 0.5, 1.0, 0.25)[i % 4] for i in range(len(c.me.edges))])
-        gnlib.set_attribute(c.me, "vcr", "FLOAT", "POINT", [(0.0, 0.0, 0.7, 1.0, 1.5)[i % 5] for i in range(len(c.me.vertices))])
-        c.op("GeometryNodeSubdivisionSurface", {"Level": level, "Edge Crease": named(c, "ecr"), "Vertex Crease": named(c, "vcr")})
-        c.done()
-    for i, mode in enumerate(("None", "Keep Corners", "Keep Corners, Junctions", "Keep Corners, Junctions, Concave", "Keep Boundaries", "All")):
-        c = uv_case("SubsurfUV%d" % i)
-        c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "UV Smooth": mode})
-        c.done()
-    c = uv_case("SubsurfCorners")
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "Boundary Smooth": "Keep Corners"})
+    # Beauty gives Blender's triangles for every polygon, but in Blender's order only where the flips of their diagonals do not chain, as in these.
+    c = Case("Beauty", faces_mesh("Beauty", *polygons(1, (0, 1, 4, 5, 6))))
+    c.op("GeometryNodeTriangulate")
     c.done()
-    c = uv_case("SubsurfNoLimit")
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "Limit Surface": False})
+    c = Case("Selected")
+    c.op("GeometryNodeTriangulate", {"Selection": c.pick(3, 2), "N-gon Method": "Clip"})
     c.done()
-    c = uv_case("SubsurfQuality")
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 1, "Quality": 1})
-    c.done()
-    c = uv_case("SubsurfLevel0")
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 0})
-    c.done()
-    c = Case("SubsurfMixed")
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 1}, geo=c.mixed())
-    c.done()
-    # UV Smooth All on a grid of quads, whose vertices are all manifold.
-    c = uv_case("SubsurfUVAllGrid", gnlib.grid_mesh("SubsurfUVAllGrid", 5))
-    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "UV Smooth": "All"})
+    c = Case("Mixed")
+    c.op("GeometryNodeTriangulate", {"N-gon Method": "Clip"}, geo=c.mixed())
     c.done()
 
 
-subdivide()
-subdivide_levels()
-subsurf()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "subdiv_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "subdiv_b52.json"))
+quads()
+ngons()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "tri_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "tri_b52.json"))
