@@ -377,6 +377,20 @@ func snapCorners(got, want map[string][]glbPart, tol float64) {
 	}
 }
 
+// unbake takes from the parts of each named node the morph targets kiln bakes from its Wave modifier, one per frame of the scene's default range 1 to 250, which Blender's exporter, writing the mesh at one frame, has no counterpart for; their offsets are held to Blender by TestBlendTimeModifiersBakeMorphClip.
+func unbake(t *testing.T, parts map[string][]glbPart, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		for i := range parts[name] {
+			ts := parts[name][i].targets
+			if len(ts) != 250 || ts[0] != "Wave 1" || ts[249] != "Wave 250" {
+				t.Errorf("%s part %d: morph targets %d, want Wave 1 to Wave 250", name, i, len(ts))
+			}
+			parts[name][i].targets = nil
+		}
+	}
+}
+
 // TestConvertBlendDeformMatchesBlenderGLTF converts the deform fixture, whose objects run the Simple Deform, Cast, Smooth, Hook, Lattice and Warp modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The two objects whose modifier settings kiln does not evaluate are reported and left out of the comparison, as is the shape-keyed one: Blender's exporter writes a mesh with shape keys from its undeformed keys, where kiln deforms each key as Blender shows it (blendmod's TestDeformShapeKeys).
 func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform/deform_b52")
@@ -403,6 +417,7 @@ func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, wantParts := loadGLBParts(t, want)
+	unbake(t, got, "Wavy")
 	if keyed := got["Keyed"]; len(keyed) != 1 || !slices.Equal(keyed[0].targets, []string{"Swell"}) {
 		t.Errorf("Keyed: %+v, want one part with the morph target Swell", keyed)
 	}
@@ -440,6 +455,7 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, wantParts := loadGLBParts(t, want)
+	unbake(t, got, "WaveLine", "WaveRadial", "WaveNormal")
 	// Blender's exporter leaves the modifiers of a mesh with shape keys unapplied, so CorrectiveOrco is held to Blender by blendmod's tests alone.
 	unevaluated["CorrectiveOrco"] = true
 	for name := range unevaluated {
