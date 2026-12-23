@@ -1,3 +1,3 @@
-### Fixed
+### Changed
 
-- Fix `kiln mesh -target-tris` budgeting each mesh part rather than the whole model, so a many-material model, and `kiln character`'s `game.tris` on one, kept several times the budget; the budget is now shared among the parts by their triangles, as `-lods` counts and `-toon` already were (#3110 by @houko)
+- `kiln mesh -target-tris` now budgets the whole model, shared among its mesh parts by their triangles as `-lods` counts and `-toon` already were, instead of giving each part the whole budget; a model of many materials, and `kiln character`'s `game.tris` on one, no longer keeps several times the triangles asked for (#3110 by @houko)
