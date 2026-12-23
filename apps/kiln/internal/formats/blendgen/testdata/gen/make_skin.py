@@ -1,4 +1,4 @@
-# Builds testdata/skin_<suffix>.blend, edge meshes run through the Skin modifier, and skin_<suffix>.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions and faces, enclosed volume and whether it is smooth, so blendgen can be held to Blender's; the objects whose vertices but not faces kiln matches (branches), those it only approximates (smoothed branches and branches of four) and those it does not evaluate.
+# Builds testdata/skin_<suffix>.blend, edge meshes run through the Skin modifier, and skin_<suffix>.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions and faces, enclosed volume and whether it is smooth, so blendgen can be held to Blender's; the objects whose vertices but not faces kiln matches (branches), those it only approximates (smoothed branches) and those it does not evaluate.
 #
 #   timeout 300 Blender -b --factory-startup --python make_skin.py -- <blendgen testdata dir> <suffix>
 import bpy
@@ -53,8 +53,13 @@ case("BranchAsymmetric", *branch, radii=(0.1, 0.1), root=1, symmetry=(False, Fal
 case("BranchSmoothed", *branch, radii=(0.1, 0.1), root=1, branch=0.6, kind=approx)
 case("BranchFromHub", *branch, radii=(0.1, 0.1), root=0, symmetry=(False, True, True), kind=near)
 case("ShortBranch", [(0, 0, 0), (0.15, 0, 0), (-0.1, 0.12, 0), (-0.1, -0.12, 0.02)], [(0, 1), (0, 2), (0, 3)], radii=(0.1, 0.1), root=1, kind=near)
-case("Cross", [(0.05, 0.02, 0), (0.7, 0.1, 0.05), (-0.6, 0.05, 0.1), (0.1, 0.6, -0.05), (0, -0.5, 0.15)], [(0, 1), (0, 2), (0, 3), (0, 4)], radii=[(0.12, 0.09), (0.08, 0.08), (0.1, 0.06), (0.07, 0.09), (0.09, 0.05)], root=1, symmetry=(False, False, False), kind=approx)
-case("CrossMirrored", [(0, 0, 0), (0.7, 0, 0.1), (-0.7, 0, 0.1), (0, 0.6, 0), (0, -0.6, 0)], [(0, 1), (0, 2), (0, 3), (0, 4)], radii=(0.1, 0.1), root=3, symmetry=(True, True, False), kind=approx)
+case("Cross", [(0.05, 0.02, 0), (0.7, 0.1, 0.05), (-0.6, 0.05, 0.1), (0.1, 0.6, -0.05), (0, -0.5, 0.15)], [(0, 1), (0, 2), (0, 3), (0, 4)], radii=[(0.12, 0.09), (0.08, 0.08), (0.1, 0.06), (0.07, 0.09), (0.09, 0.05)], root=1, symmetry=(False, False, False), kind=near)
+case("CrossMirrored", [(0, 0, 0), (0.7, 0, 0.1), (-0.7, 0, 0.1), (0, 0.6, 0), (0, -0.6, 0)], [(0, 1), (0, 2), (0, 3), (0, 4)], radii=(0.1, 0.1), root=3, symmetry=(True, True, False), kind=near)
+cross = [(0, 0, 0), (0.7, 0, 0), (0, 0.7, 0), (-0.7, 0, 0), (0, -0.7, 0)], [(0, 1), (0, 2), (0, 3), (0, 4)]
+case("CrossFlat", *cross, radii=(0.1, 0.03), root=1, symmetry=(False, False, False), kind=near)
+skew = [(0, 0, 0), (0.7, 0, 0), (0.7 * math.cos(1.466), 0.7 * math.sin(1.466), 0), (-0.7, 0, 0), (-0.7 * math.cos(1.466), -0.7 * math.sin(1.466), 0)], [(0, 1), (0, 2), (0, 3), (0, 4)]
+case("CrossThin", *skew, radii=(0.05, 0.05), root=1, symmetry=(False, False, False), kind=near)
+case("CrossSkewed", *skew, radii=(0.1, 0.05), root=1, symmetry=(False, False, False), kind=near)
 case("NoRoot", [(0, 0, 0), (1, 0, 0)], [(0, 1)], root=-1, kind=unsupported)
 
 dg = bpy.context.evaluated_depsgraph_get()

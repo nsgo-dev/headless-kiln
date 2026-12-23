@@ -20,7 +20,7 @@ type skinGolden struct {
 	Polygons               [][]int32
 }
 
-// TestSkinMatchesBlender holds the Skin modifier to the meshes Blender evaluates: for chains, loops, roots and loose vertices the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, wound the same way from the same corner, the enclosed volume within 1e-5 relative of Blender's faces measured the same way and the shading; for branches, whose hulls kiln may cut along other diagonals, the counts, each of Blender's vertices, a closed mesh and the volume within 1%, or where branch smoothing or merged corners move them, a closed mesh enclosing a volume within 30% of Blender's; and a part without a root an error.
+// TestSkinMatchesBlender holds the Skin modifier to the meshes Blender evaluates: for chains, loops, roots and loose vertices the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, wound the same way from the same corner, the enclosed volume within 1e-5 relative of Blender's faces measured the same way and the shading; for branches, branches of four whose rings' corners merge among them, whose hulls kiln may cut along other diagonals, the counts, each of Blender's vertices, a closed mesh and the volume within 1%, or where branch smoothing moves them, a closed mesh enclosing a volume within 30% of Blender's; and a part without a root an error.
 func TestSkinMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/skin_b52.json.gz")
 	if err != nil {
