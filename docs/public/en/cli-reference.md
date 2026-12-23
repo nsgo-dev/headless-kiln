@@ -5222,7 +5222,7 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-budget profile` | `indie` | target engine budget profile: mobile, indie or aaa |
+| `-budget preset` | `nsgo` | platform budget preset LOD0 is held to, the triangles, vertices and materials of kiln check -budget: mobile, web, vr, nsgo, desktop, console or hero |
 | `-collider mode` | `vhacd` | physics collider mode: vhacd, boxes, capsules or none |
 | `-icon-size pixels` | `256` | square icon width and height in pixels for icon.png (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
