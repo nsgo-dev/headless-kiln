@@ -8,6 +8,7 @@ import (
 
 func init() {
 	gn.CurveNormals = func(c *gn.Curves) *gn.Array { return vecs(newMeasure(c).normals()) }
+	gn.CurvePositions = func(c *gn.Curves) *gn.Array { return vecs(evaluate(c).pos) }
 }
 
 // The normal modes, as normal_mode numbers them and Set Curve Normal's menu lists them.

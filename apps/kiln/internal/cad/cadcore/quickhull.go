@@ -23,7 +23,10 @@ type qhFace struct {
 func (f *qhFace) dist(p Vec3) float64 { return f.n.Dot(p) - f.off }
 
 // quickHull returns the convex hull of pts as triangles of indices into pts, wound counterclockwise seen from outside, in double precision and with no limit on the number of corners. Points within quickHullTol of the hull count as on it, so a corner on a face or edge is left out. The result is deterministic for a given input.
-func QuickHull(pts []Vec3) ([][3]int, error) {
+func QuickHull(pts []Vec3) ([][3]int, error) { return QuickHullTol(pts, quickHullTol) }
+
+// QuickHullTol is QuickHull with points within rel times the points' bounding-box diagonal of the hull counting as on it.
+func QuickHullTol(pts []Vec3, rel float64) ([][3]int, error) {
 	// Duplicates add nothing; keep the first index of each point.
 	seen := make(map[Vec3]bool, len(pts))
 	var idx []int
@@ -42,7 +45,7 @@ func QuickHull(pts []Vec3) ([][3]int, error) {
 	if !(diag > 0) || math.IsInf(diag, 0) {
 		return nil, ErrFlatHull
 	}
-	tol := quickHullTol * diag
+	tol := rel * diag
 
 	// Initial tetrahedron: the farthest pair of axis extremes, the point farthest from their line and the point farthest from that plane.
 	var ext []int

@@ -68,6 +68,9 @@ type NormalInput struct{}
 // CurveNormals returns the normal at each point of curves c; package gncurve, which evaluates curves, sets it.
 var CurveNormals func(c *Curves) *Array
 
+// CurvePositions returns the positions of the evaluated points of curves c, as Blender draws them; package gncurve, which evaluates curves, sets it.
+var CurvePositions func(c *Curves) *Array
+
 func (NormalInput) Eval(c *Context) (*Array, error) {
 	if cv, ok := c.Comp.(*Curves); ok && CurveNormals != nil {
 		return cv.Adapt(CurveNormals(cv), Point, c.Domain)
