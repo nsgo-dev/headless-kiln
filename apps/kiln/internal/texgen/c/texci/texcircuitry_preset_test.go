@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-func TestTexCircuitCLIOperations(t *testing.T) {
+func TestTexCircuitryPresetBoard(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "cyber.png")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "circuit",
+		"gen", "tex", "circuitry",
 		"-width", "128",
 		"-height", "96",
 		"-preset", "cyber-cyan",
@@ -29,14 +29,18 @@ func TestTexCircuitCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex circuit exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex circuitry -preset exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
-	var doc tcrcResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+	var res tcrcyResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "gen" || doc.Preset != "cyber-cyan" ||
+	if !res.OK || res.Command != "gen" || res.TexCircuitryReport != nil || res.Circuit == nil {
+		t.Fatalf("unexpected envelope: %s", stdout.String())
+	}
+	doc := res.Circuit
+	if doc.Preset != "cyber-cyan" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Grid != 16 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,19 +64,19 @@ func TestTexCircuitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "circuit",
+		"gen", "tex", "circuitry",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "blueprint",
 		"-grid", "12",
 		"-chips", "2",
-		"-bg", "#0A1B2C",
-		"-trace", "#FFFFFF",
-		"-pad", "#AACCFF",
-		"-heightmap",
+		"-bg-color", "#0A1B2C",
+		"-trace-color", "#FFFFFF",
+		"-pad-color", "#AACCFF",
+		"-mode", "height",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex circuit text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex circuitry -preset text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "preset=blueprint") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -83,27 +87,33 @@ func TestTexCircuitCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexCircuitCLIUsageErrors(t *testing.T) {
+func TestTexCircuitryPresetUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "circuit"},
-		{"gen", "tex", "circuit", "extra-arg", "-o", outPath},
-		{"gen", "tex", "circuit", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "circuit", "-width", "8", "-o", outPath},
-		{"gen", "tex", "circuit", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "circuit", "-height", "4", "-o", outPath},
-		{"gen", "tex", "circuit", "-grid", "4", "-o", outPath},
-		{"gen", "tex", "circuit", "-grid", "200", "-o", outPath},
-		{"gen", "tex", "circuit", "-density", "0.05", "-o", outPath},
-		{"gen", "tex", "circuit", "-density", "1.5", "-o", outPath},
-		{"gen", "tex", "circuit", "-trace-width", "0.2", "-o", outPath},
-		{"gen", "tex", "circuit", "-trace-width", "32", "-o", outPath},
-		{"gen", "tex", "circuit", "-chips", "-1", "-o", outPath},
-		{"gen", "tex", "circuit", "-chips", "40", "-o", outPath},
-		{"gen", "tex", "circuit", "-glow", "-0.5", "-o", outPath},
-		{"gen", "tex", "circuit", "-glow", "20", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green"},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "extra-arg", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-width", "8", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-height", "4", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-grid", "4", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-grid", "200", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-width", "0.2", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-width", "32", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-chips", "-1", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-chips", "40", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-glow", "-0.5", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-glow", "20", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-mode", "emissive", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-mode", "metallic", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-style", "gold", "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-out-height", filepath.Join(dir, "h.png"), "-o", outPath},
+		{"gen", "tex", "circuitry", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "circuitry", "-trace-width", "3", "-o", outPath},
+		{"gen", "tex", "circuitry", "-glow", "2", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -115,7 +125,7 @@ func TestTexCircuitCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "circuit", "-trace", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
