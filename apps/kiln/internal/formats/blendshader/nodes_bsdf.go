@@ -228,7 +228,7 @@ func background(x *nc) {
 
 // volumeNode is the Volume Absorption or Volume Scatter shader: absorption removes one less its colour times its density, scattering its colour times its density, and both count towards the extinction.
 func volumeNode(x *nc) {
-	col, dens := x.get("Color"), x.get("Density")
+	col, dens, aniso := x.get("Color"), x.get("Density"), x.get("Anisotropy")
 	scatter := x.n.idname == "ShaderNodeVolumeScatter"
 	r := x.cout()
 	x.run(func(e *ectx) {
@@ -238,6 +238,7 @@ func volumeNode(x *nc) {
 		if scatter {
 			c.scat = cv.Scale(d)
 			c.ext = c.scat
+			c.vaniso = max(-1, min(1, e.f(aniso))) * (c.scat.X + c.scat.Y + c.scat.Z) / 3
 		} else {
 			c.ext = vec{X: 1 - cv.X, Y: 1 - cv.Y, Z: 1 - cv.Z}.Scale(d)
 		}
@@ -260,7 +261,7 @@ func volumeCoefficients(x *nc) {
 
 // principledVolume is the Principled Volume: scattering of its colour times its density, absorption of what neither the colour nor the square root of the absorption colour lets through, and emission of its colour and its blackbody glow. A mesh has none of the grid attributes it can read, so its own inputs are used.
 func principledVolume(x *nc) {
-	col, dens, absCol := x.get("Color"), x.get("Density"), x.get("Absorption Color")
+	col, dens, absCol, aniso := x.get("Color"), x.get("Density"), x.get("Absorption Color"), x.get("Anisotropy")
 	emS, emC := x.get("Emission Strength"), x.get("Emission Color")
 	bbI, bbT, temp := x.get("Blackbody Intensity"), x.get("Blackbody Tint"), x.get("Temperature")
 	r := x.cout()
@@ -273,6 +274,7 @@ func principledVolume(x *nc) {
 			a := vec{X: max(1-cv.X, 0) * max(1-sq(ac.X), 0), Y: max(1-cv.Y, 0) * max(1-sq(ac.Y), 0), Z: max(1-cv.Z, 0) * max(1-sq(ac.Z), 0)}
 			c.scat = cv.Scale(d)
 			c.ext = cv.Add(a).Scale(d)
+			c.vaniso = max(-1, min(1, e.f(aniso))) * (c.scat.X + c.scat.Y + c.scat.Z) / 3
 		}
 		c.vemit = e.v(emC).Scale(max(e.f(emS), 0))
 		if b := e.f(bbI); b > 0 {

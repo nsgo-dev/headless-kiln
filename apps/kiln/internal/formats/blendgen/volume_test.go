@@ -2,7 +2,7 @@ package blendgen
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path"
@@ -20,19 +20,28 @@ type volumeGolden map[string]struct {
 	Smooth                 bool
 }
 
-// meshMeasures returns the volume m encloses and its area, its faces cut into triangles.
+// meshMeasures returns the volume m encloses, its faces cut into triangles, and its area, the sum of its faces' vector areas as Blender measures a face that is not flat.
 func meshMeasures(m *blend.Mesh) (vol, area float64) {
 	for f := range m.Faces() {
 		for _, t := range m.Triangles(f) {
 			a, b, c := f64(m.Positions[m.CornerVerts[t[0]]]), f64(m.Positions[m.CornerVerts[t[1]]]), f64(m.Positions[m.CornerVerts[t[2]]])
 			vol += dot3(a, cross3(b, c)) / 6
-			area += len3(cross3(sub3(b, a), sub3(c, a))) / 2
 		}
+		var n vec3
+		lo, hi := m.Face(f)
+		for c := lo; c < hi; c++ {
+			next := c + 1
+			if next == hi {
+				next = lo
+			}
+			n = add3(n, cross3(f64(m.Positions[m.CornerVerts[c]]), f64(m.Positions[m.CornerVerts[next]])))
+		}
+		area += len3(n) / 2
 	}
 	return vol, area
 }
 
-// TestVolumeToMeshMatchesBlender meshes the volumes testdata/volume_b52.blend makes with Mesh to Volume and holds each Volume to Mesh object to Blender's: the same number of quads, its enclosed volume and area within 1%, its bounds within a tenth of a voxel and its shading. The volume read from an OpenVDB file and the one a Volume Displace modifier moves are errors.
+// TestVolumeToMeshMatchesBlender meshes the volumes of testdata/volume_b52.blend, made by Mesh to Volume, read from OpenVDB files beside the .blend, packed in it and in a sequence, and moved by Volume Displace, and holds each Volume to Mesh object to Blender's: the same number of vertices and quads, its enclosed volume and area within 1%, its bounds within a tenth of a voxel and its shading. An adaptive mesh's counts may differ by 3%, where kiln's grid differs from OpenVDB's enough to merge a block in one and not the other.
 func TestVolumeToMeshMatchesBlender(t *testing.T) {
 	raw, err := os.ReadFile("testdata/volume_b52.json")
 	if err != nil {
@@ -62,25 +71,17 @@ func TestVolumeToMeshMatchesBlender(t *testing.T) {
 		t.Run(o.Name, func(t *testing.T) {
 			md := o.Modifiers[0]
 			m, err := VolumeToMesh(o, o.Mesh, md)
-			switch o.Name {
-			case "MeshCloud":
-				if !errors.Is(err, ErrOpenVDB) {
-					t.Errorf("error %v, want ErrOpenVDB", err)
-				}
-				return
-			case "MeshDisplaced":
-				if err == nil || !strings.Contains(err.Error(), "volumedisplace") {
-					t.Errorf("error %v, want the displace modifier named", err)
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
 			vol, area := meshMeasures(m)
 			t.Logf("vertices %d/%d faces %d/%d volume %.4f/%.4f area %.4f/%.4f", len(m.Positions), w.Vertices, m.Faces(), w.Faces, vol, w.Volume, area, w.Area)
-			if m.Faces() != w.Quads || len(m.Positions) != w.Vertices {
-				t.Errorf("%d vertices and %d quads, want %d and %d", len(m.Positions), m.Faces(), w.Vertices, w.Quads)
+			off := 0.0
+			if md.Value.Float("adaptivity") > 0 {
+				off = 0.03
+			}
+			if math.Abs(float64(m.Faces()-w.Faces)) > off*float64(w.Faces) || math.Abs(float64(len(m.Positions)-w.Vertices)) > off*float64(w.Vertices) {
+				t.Errorf("%d vertices and %d faces, want %d and %d", len(m.Positions), m.Faces(), w.Vertices, w.Faces)
 			}
 			if math.Abs(vol-w.Volume) > 0.01*w.Volume || math.Abs(area-w.Area) > 0.01*w.Area {
 				t.Errorf("volume %.4f and area %.4f, want %.4f and %.4f", vol, area, w.Volume, w.Area)
@@ -104,5 +105,28 @@ func TestVolumeToMeshMatchesBlender(t *testing.T) {
 	}
 	if seen != len(want) {
 		t.Errorf("found %d of the %d objects", seen, len(want))
+	}
+}
+
+// TestVolumeSequenceFiles holds blend.Volume.FileAt to the file of a sequence starting at frame 10 for 4 frames Blender 5.2 reads at frames 4 to 23 in each mode, with an offset of 0 or 2, as its Python API's VolumeGrids.frame reports it; 0 is none.
+func TestVolumeSequenceFiles(t *testing.T) {
+	for _, c := range []struct {
+		mode   string
+		offset int
+		files  []int
+	}{
+		{"clip", 0, []int{0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{"extend", 2, []int{3, 3, 3, 3, 3, 3, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6}},
+		{"repeat", 0, []int{3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2}},
+		{"ping_pong", 0, []int{1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2}},
+		{"ping_pong", 2, []int{3, 4, 5, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 4, 5, 6, 5, 4, 3, 4}},
+	} {
+		v := &blend.Volume{File: "//vdb/seq_0003.vdb", Sequence: true, FrameStart: 10, FrameDuration: 4, FrameOffset: c.offset, SequenceMode: c.mode}
+		for i, want := range c.files {
+			got, ok := v.FileAt(4 + i)
+			if w := fmt.Sprintf("//vdb/seq_%04d.vdb", want); ok != (want != 0) || ok && got != w {
+				t.Errorf("%s offset %d frame %d: %q %t, want %q", c.mode, c.offset, 4+i, got, ok, w)
+			}
+		}
 	}
 }

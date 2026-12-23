@@ -316,6 +316,32 @@ func ModifierTexture(o *Object, m *Mesh, md Modifier, ps [][3]float32) ([]legacy
 	return out, nil
 }
 
+// VolumeTexture samples the texture of a Volume Displace modifier on volume object o (its texture, texture_map_mode and texture_map_object) at positions ps in o's space, each result as the modifiers read it (legacytex.Result.ForModifier): at the position itself, in world space, or in the map object's space; nil when the modifier has no texture.
+func VolumeTexture(o *Object, md Modifier, ps [][3]float32) ([]legacytex.Result, error) {
+	v := md.Value
+	tv := v.Get("texture")
+	if !tv.Valid() {
+		return nil, nil
+	}
+	tex, err := LegacyTexture(tv, md)
+	if err != nil {
+		return nil, err
+	}
+	mapping := v.Int("texture_map_mode")
+	if mapping > texMapObject {
+		return nil, fmt.Errorf("texture mapping %d is not evaluated", mapping)
+	}
+	pos, err := textureCoords(o, nil, ps, mapping, md.Objects["texture_map_object"], "", "")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]legacytex.Result, len(pos))
+	for i, p := range pos {
+		out[i] = tex.Evaluate(p).ForModifier()
+	}
+	return out, nil
+}
+
 // textureCoords returns where a modifier samples its texture at each vertex of m, at the positions ps: its local or world position, its position in the map object's space (or a bone's of an armature map object, posed; the local position without an object), or its UV from -1 to 1 in the named UV map or, unnamed, the active one (the local position without a UV map). A vertex reads its UV from the first of its corners.
 func textureCoords(o *Object, m *Mesh, ps [][3]float32, mapping int64, mapOb *Object, bone, uvName string) ([][3]float32, error) {
 	pos := make([][3]float32, len(ps))

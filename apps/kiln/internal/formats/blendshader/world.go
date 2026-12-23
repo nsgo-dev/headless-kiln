@@ -156,9 +156,42 @@ func LightEmission(l *blend.Light, opts Options) [3]float32 {
 	return arr(e.clos[p.surface].emit)
 }
 
-// WorldVolume is a world's volume per unit of length: how much light it takes out, scatters and emits.
+// WorldVolume is a world's or material's volume per unit of length: how much light it takes out, scatters and emits, and the anisotropy of its scattering, from -1 (back) to 1 (forward).
 type WorldVolume struct {
 	Extinction, Scattering, Emission [3]float32
+	Anisotropy                       float32
+}
+
+// volumeOf returns closure c's volume.
+func volumeOf(c closure) WorldVolume {
+	v := WorldVolume{Extinction: arr(c.ext), Scattering: arr(c.scat), Emission: arr(c.vemit)}
+	if s := (c.scat.X + c.scat.Y + c.scat.Z) / 3; s > 0 {
+		v.Anisotropy = c.vaniso / s
+	}
+	return v
+}
+
+// MaterialVolume returns the volume the Volume output of material m's node tree fills a volume object with, per unit of length where its density grid is 1, when it is the same everywhere: the Principled Volume's Density scales the grid, as Cycles reads its density attribute, while the grid attributes the material reads through other nodes read zero, as on a mesh. ok is false for a material without a volume, and uniform false for one that varies through space. A nil material is Cycles' default volume, a Principled Volume with its default inputs.
+func MaterialVolume(m *blend.Material, opts Options) (v WorldVolume, ok, uniform bool) {
+	if m == nil {
+		return WorldVolume{Extinction: [3]float32{1, 1, 1}, Scattering: [3]float32{0.5, 0.5, 0.5}}, true, true
+	}
+	if !m.Nodes {
+		return v, false, false
+	}
+	warn := func(kind, format string, args ...any) {
+		if opts.Warn != nil {
+			opts.Warn(kind, fmt.Sprintf(format, args...))
+		}
+	}
+	p := compileTree(m.Value, "ShaderNodeOutputMaterial", "material", opts, warn)
+	if p.volume < 0 {
+		return v, false, false
+	}
+	if p.cvary[p.volume] {
+		return v, true, false
+	}
+	return volumeOf(p.clos[p.volume]), true, true
 }
 
 // Volume returns the volume the world's Volume output fills the air with when it is the same everywhere; ok is false for a world without one, and uniform false for one that varies through space.
@@ -169,8 +202,7 @@ func (w *World) Volume() (v WorldVolume, ok, uniform bool) {
 	if w.p.cvary[w.p.volume] {
 		return v, true, false
 	}
-	c := w.p.clos[w.p.volume]
-	return WorldVolume{Extinction: arr(c.ext), Scattering: arr(c.scat), Emission: arr(c.vemit)}, true, true
+	return volumeOf(w.p.clos[w.p.volume]), true, true
 }
 
 // ImageWidth returns the width of the widest image the world samples, 0 for none.

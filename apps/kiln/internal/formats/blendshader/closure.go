@@ -33,8 +33,9 @@ type closure struct {
 	dt      float32
 	dtColor vec
 
-	// ext, scat and vemit are a volume shader's extinction and scattering coefficients and the light it emits, per unit of length.
+	// ext, scat and vemit are a volume shader's extinction and scattering coefficients and the light it emits, per unit of length; vaniso is the anisotropy of its scattering times the mean of its scattering coefficients.
 	ext, scat, vemit vec
+	vaniso           float32
 }
 
 func (c closure) scale(k float32) closure {
@@ -48,7 +49,7 @@ func (c closure) scale(k float32) closure {
 	c.film, c.filmIOR = c.film*k, c.filmIOR*k
 	c.sss, c.sssScale, c.sssRadius = c.sss*k, c.sssScale*k, c.sssRadius.Scale(k)
 	c.dt, c.dtColor = c.dt*k, c.dtColor.Scale(k)
-	c.ext, c.scat, c.vemit = c.ext.Scale(k), c.scat.Scale(k), c.vemit.Scale(k)
+	c.ext, c.scat, c.vemit, c.vaniso = c.ext.Scale(k), c.scat.Scale(k), c.vemit.Scale(k), c.vaniso*k
 	return c
 }
 
@@ -63,7 +64,7 @@ func (c closure) add(d closure) closure {
 	c.film, c.filmIOR = c.film+d.film, c.filmIOR+d.filmIOR
 	c.sss, c.sssScale, c.sssRadius = c.sss+d.sss, c.sssScale+d.sssScale, c.sssRadius.Add(d.sssRadius)
 	c.dt, c.dtColor = c.dt+d.dt, c.dtColor.Add(d.dtColor)
-	c.ext, c.scat, c.vemit = c.ext.Add(d.ext), c.scat.Add(d.scat), c.vemit.Add(d.vemit)
+	c.ext, c.scat, c.vemit, c.vaniso = c.ext.Add(d.ext), c.scat.Add(d.scat), c.vemit.Add(d.vemit), c.vaniso+d.vaniso
 	return c
 }
 
