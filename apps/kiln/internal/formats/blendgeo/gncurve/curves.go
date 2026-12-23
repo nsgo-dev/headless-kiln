@@ -84,6 +84,18 @@ func (v *view) point(i int) v3 {
 	return of(v.pos.Vec(i))
 }
 
+// handle returns point i's left handle, or its right one; the point itself where the curves have no handles.
+func (v *view) handle(i int, left bool) v3 {
+	a := v.right
+	if left {
+		a = v.left
+	}
+	if a == nil {
+		return v.point(i)
+	}
+	return of(a.Vec(i))
+}
+
 // spline returns curve k as a blendcurve spline, its points indexed from the curve's first.
 func (v *view) spline(k int) blendcurve.Spline {
 	lo, hi := v.span(k)
@@ -130,6 +142,8 @@ type evaluated struct {
 	offsets []int32
 	pos     []v3
 	terms   [][]blendcurve.Term
+	// ctrl gives each control point the evaluated point that lies on it, -1 for the points of NURBS curves, which the curve does not pass through.
+	ctrl []int32
 }
 
 // evaluate evaluates every curve of c, its terms indexed among all of c's points.
@@ -155,6 +169,23 @@ func evaluate(c *gn.Curves) *evaluated {
 		}
 		_ = hi
 		e.offsets = append(e.offsets, int32(len(e.pos)))
+	}
+	// A control point's evaluated point is the first that takes all its weight from it.
+	e.ctrl = make([]int32, c.Size(gn.Point))
+	for i := range e.ctrl {
+		e.ctrl[i] = -1
+	}
+	for k := range v.curves() {
+		if v.typ(k) == nurbs {
+			continue
+		}
+		for i := e.offsets[k]; i < e.offsets[k+1]; i++ {
+			for _, t := range e.terms[i] {
+				if t.Weight == 1 && e.ctrl[t.Point] < 0 {
+					e.ctrl[t.Point] = i
+				}
+			}
+		}
 	}
 	return e
 }

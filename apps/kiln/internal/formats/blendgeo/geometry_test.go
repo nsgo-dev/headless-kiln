@@ -323,3 +323,6 @@ func TestCurves(t *testing.T) { checkGeometryFixture(t, "curve_b52") }
 func TestFields(t *testing.T) { checkGeometryFixture(t, "field_b52") }
 
 func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "meshop_b52") }
+
+// TestSplines holds Set Spline Type, the handle nodes, the curve inputs and the spline setters to Blender.
+func TestSplines(t *testing.T) { checkGeometryFixture(t, "spline_b52") }

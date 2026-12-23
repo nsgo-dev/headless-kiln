@@ -94,7 +94,7 @@ func joinAttributes(out gn.Component, parts []gn.Component, offsets []map[gn.Dom
 			d, dt = b.Domain, b.DataType
 		}
 		t := dt.Type()
-		data := Default(t, out.Size(d))
+		data := DefaultFor(out, name, t, out.Size(d))
 		for k, p := range parts {
 			a := p.Attrs().Get(name)
 			if a == nil {
