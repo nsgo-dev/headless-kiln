@@ -186,11 +186,11 @@ kiln gen mesh airship [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-glow` |  | illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier) |
 | `-gondola-color #RRGGBB` | `#6b442a` | gondola, wooden hull or chassis sRGB #RRGGBB colour |
 | `-hull-color #RRGGBB` | `#d6cab4` | envelope or primary hull sRGB #RRGGBB colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `14` | overall ship length in metres (or total height, default 12.0, for balloon) |
+| `-lit` |  | illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier) |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `zeppelin` | airship style: zeppelin, skygalleon, balloon, blimp, carrier |
@@ -268,9 +268,9 @@ kiln gen mesh altar [flags]
 | `-candles` | `true` | add wax pillar candles with flame tips at the altar corners |
 | `-cloth-color color` | `#7A1F2B` | altar cloth or offering wood hex color (#RRGGBB) |
 | `-depth metres` | `0.9` | overall altar depth in metres |
-| `-glow` | `true` | enable emissive glow on runes, flames and arcane focus |
 | `-height metres` | `1.05` | overall altar height in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on runes, flames and arcane focus |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for stone and candle variation |
 | `-steps` | `true` | add a stepped stone dais base underneath the altar |
@@ -574,7 +574,7 @@ kiln gen mesh arch [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | optional body color override in #RRGGBB hex |
+| `-body-color color` |  | optional body color override in #RRGGBB hex |
 | `-depth depth` | `0.8` | front-to-back archway depth in meters (> 0) |
 | `-height height` | `4` | total archway height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -637,8 +637,8 @@ kiln gen mesh arena [flags]
 | `-accent-color #RRGGBB` |  | optional trim/canopy/grate/glow sRGB #RRGGBB colour override |
 | `-floor-color #RRGGBB` |  | optional combat floor sRGB #RRGGBB colour override |
 | `-gates int` | `2` | number of arena entry archways around the perimeter (1..4) |
-| `-glow` |  | enable emissive glow on neon rings and floodlights (defaults to true for scifi) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive glow on neon rings and floodlights (defaults to true for scifi) |
 | `-o file` |  | output GLB file (required) |
 | `-radius metres` | `10` | inner combat floor radius in metres (> 0) |
 | `-seed seed` |  | deterministic RNG seed for bossring pillar breakage |
@@ -735,8 +735,8 @@ kiln gen mesh astrolabe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `brass` | metal finish: brass, bronze, gold, silver, or arcane |
-| `-glow` |  | include emissive star and rune crystal accents (defaults true for arcane) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include emissive star and rune crystal accents (defaults true for arcane) |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `planispheric` | astrolabe preset: planispheric, mariner, spherical, arcane, pedestal, or monument |
 | `-rings rings` | `3` | concentric gimbal rings for spherical and arcane presets (2..5) |
@@ -921,7 +921,7 @@ kiln gen mesh ballista [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-elevation angle` | `10` | aim pitch angle in degrees (in \[-15, 45\]) |
+| `-elev angle` | `10` | aim pitch angle in degrees (in \[-15, 45\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.2` | firing rail length in metres (in \[0.4, 20\]) |
 | `-loaded` | `true` | draw the bowstring back and place a bolt or harpoon on the rail |
@@ -1297,7 +1297,7 @@ kiln gen mesh bathyscaphe [flags]
 | `-arms` | `true` | include articulated robotic manipulator claws |
 | `-color palette` |  | hull color palette: yellow, orange, white, navy, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | include emissive front LED/halogen floodlight array |
+| `-lit` | `true` | include emissive front LED/halogen floodlight array |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `research` | submersible preset: research, trieste, rov, solo, steampunk, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -1606,9 +1606,9 @@ kiln gen mesh billboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-backfaces` |  | duplicate back-facing triangles with inverted normals |
+| `-base-color color` | `#ffffff` | material base color in #RRGGBB hex |
 | `-bend bend` |  | quadratic bend along card forward axis (-1..1) |
 | `-cards cards` |  | number of cards (0 uses layout default: 1 single, 2 cross, 3 star, 5 clump; star 2..12, clump 2..16) |
-| `-color color` | `#ffffff` | material base color in #RRGGBB hex |
 | `-double-sided` | `true` | set glTF material doubleSided flag |
 | `-height height` | `1` | card height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1905,8 +1905,8 @@ kiln gen mesh boiler [flags]
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: iron, rusted, copper, industrial, or green (empty uses preset default) |
 | `-gauges` | `true` | include brass pressure dial gauges |
-| `-glow` | `true` | include glowing firebox embers behind grate |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing firebox embers behind grate |
 | `-o file` |  | output GLB file (required) |
 | `-pipes` | `true` | include outlet steam pipe manifold and red handwheel valves |
 | `-preset preset` | `industrial` | boiler preset: industrial, basement, steampunk, marine, tank, or dual |
@@ -2005,9 +2005,9 @@ kiln gen mesh book [flags]
 | --- | --- | --- |
 | `-count stack` | `4` | number of books in stack style (2..8) |
 | `-cover-color #RRGGBB` | `#5c2a1d` | leather cover or scroll dowel sRGB #RRGGBB base color |
-| `-glow` |  | illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set) |
 | `-height height` | `0.25` | single book height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set) |
 | `-o file` |  | output GLB file (required) |
 | `-page-color #RRGGBB` | `#e8dcc4` | parchment page sRGB #RRGGBB base color |
 | `-seed seed` | `1` | deterministic seed for stack rotation and size variation |
@@ -2657,9 +2657,9 @@ kiln gen mesh cairn [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | footprint depth along Z in meters (0 uses style default) |
-| `-glow` |  | enable subtle emissive carved rune accents |
 | `-height height` |  | overall landmark height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable subtle emissive carved rune accents |
 | `-moss factor` | `0.45` | moss and lichen coverage factor in \[0, 1\] |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock displacement, stacking jitter, and scatter |
@@ -2815,14 +2815,14 @@ kiln gen mesh cannon [flags]
 | `-ammo` |  | add a stacked pyramid of iron cannonballs (or plasma cells) beside the carriage |
 | `-barrel-color #RRGGBB` |  | optional barrel sRGB #RRGGBB material colour override |
 | `-carriage-color #RRGGBB` |  | optional carriage sRGB #RRGGBB material colour override |
-| `-elevation degrees` | `10` | barrel pitch elevation degrees in \[-10, 60\] (mortar defaults to 45 when omitted) |
+| `-elev degrees` | `10` | barrel pitch elevation degrees in \[-10, 60\] (mortar defaults to 45 when omitted) |
 | `-height height` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall height in metres (unset uses the style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.8` | barrel length in metres in \[0.25, 20\] |
 | `-material preset` |  | with -style modern-howitzer or wwii, material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (empty uses the style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` |  | deterministic variation seed |
-| `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi; howitzer, deck-gun, or coastal-mortar for the towed split-trail howitzer, barbette naval deck cannon and coastal bombard mortar, which take -length as the overall length (default 5.8, > 0), -elevation 0..65 (default 18), -width and -height; modern-howitzer or wwii for the modern towed 155 mm howitzer and WWII anti-tank gun, which take -length 2.5..16, -elevation -5..70 (default 15), -width, -height and -material and no -ammo; or napoleonic, carronade, or siege-gun for the Napoleonic field cannon, naval carronade and fortress siege gun, which take -length as the overall length, -elevation -5..25 (default 5), -width and -height; these eight styles default to seed 1 and reject the color flags (kiln gen mesh railgun -style siege makes the sci-fi railgun siege cannon) |
+| `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi; howitzer, deck-gun, or coastal-mortar for the towed split-trail howitzer, barbette naval deck cannon and coastal bombard mortar, which take -length as the overall length (default 5.8, > 0), -elev 0..65 (default 18), -width and -height; modern-howitzer or wwii for the modern towed 155 mm howitzer and WWII anti-tank gun, which take -length 2.5..16, -elev -5..70 (default 15), -width, -height and -material and no -ammo; or napoleonic, carronade, or siege-gun for the Napoleonic field cannon, naval carronade and fortress siege gun, which take -length as the overall length, -elev -5..25 (default 5), -width and -height; these eight styles default to seed 1 and reject the color flags (kiln gen mesh railgun -style siege makes the sci-fi railgun siege cannon) |
 | `-width width` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall width in metres (unset uses the style default) |
 
 ## kiln gen mesh cannonball
@@ -2837,9 +2837,9 @@ kiln gen mesh cannonball [flags]
 | --- | --- | --- |
 | `-finish finish` | `iron` | ordnance surface finish: iron, rusted, bronze, or hotshot |
 | `-frame` | `true` | include oak shot-garland retaining frame, chocks, or hearth pad |
-| `-glow` |  | enable glowing red-hot heated shot emissive finish |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `3` | number of stack layers or ordnance count (2..4) |
+| `-lit` |  | enable glowing red-hot heated shot emissive finish |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `pyramid` | ordnance preset: pyramid, triangular, chainshot, rack, mortar, or hotshot |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -2856,9 +2856,9 @@ kiln gen mesh canoe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness preset) |
-| `-depth depth` | `0.36` | amidships hull depth in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset) |
 | `-gunwale-color #RRGGBB` |  | optional gunwale and thwart sRGB #RRGGBB color override |
 | `-hull-color #RRGGBB` |  | optional hull sRGB #RRGGBB color override |
+| `-hull-depth depth` | `0.36` | amidships hull depth in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `4.8` | overall hull length in meters (> 0; 2.4..8, default 4.8, with a wilderness preset) |
 | `-o file` |  | output GLB file (required) |
@@ -3319,11 +3319,11 @@ kiln gen mesh cauldron [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | optional #RRGGBB sRGB override for the vessel body material |
-| `-glow` | `true` | enable emissive glow on the liquid potion material |
 | `-height metres` |  | vessel or tripod assembly height in metres (0 uses style default: 0.55 for witch, 1.45 for tripod) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid` | `true` | generate interior liquid surface disc and bubbling spheres submesh |
 | `-liquid-color #RRGGBB` |  | optional #RRGGBB sRGB override for the interior liquid material |
+| `-lit` | `true` | enable emissive glow on the liquid potion material |
 | `-o .glb` |  | output .glb file (required) |
 | `-radius metres` | `0.36` | belly radius in metres |
 | `-seed seed` | `1` | deterministic RNG seed for bubble placement |
@@ -3363,8 +3363,8 @@ kiln gen mesh centrifuge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | material finish: clinical, steel, industrial, vintage, or scifi (empty uses preset default) |
-| `-glow` | `true` | enable backlit LED display, indicator lights, and glowing sample vials |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable backlit LED display, indicator lights, and glowing sample vials |
 | `-o file` |  | output GLB file (required) |
 | `-open` |  | open lid, door, hatch, or canopy revealing rotor and sample tubes |
 | `-preset preset` | `bench` | centrifuge preset: bench, floor, industrial, aerospace, vintage, or scifi |
@@ -3922,10 +3922,10 @@ kiln gen mesh clocktower [flags]
 | --- | --- | --- |
 | `-bell` | `true` | include visible bronze belfry bell |
 | `-finish finish` |  | surface finish: limestone, brick, medieval, steampunk, granite (empty uses preset default) |
-| `-hour position` | `10` | hour hand position (0..11) |
+| `-hour value` | `10` | clock hour hand value in 0..12 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit warm illumination on the clock faces |
-| `-minute position` | `10` | minute hand position (0..59) |
+| `-minute value` | `10` | clock minute hand value in 0..60 |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `victorian` | clock tower preset: victorian, medieval, campanile, steampunk, modern, ruined |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -4085,8 +4085,8 @@ kiln gen mesh coin [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | emblem or strip material color in #RRGGBB hex (empty uses style default) |
 | `-count count` | `12` | coin count for stack or pile (1..40) |
-| `-glow` |  | add subtle emissive glow on emblem or denomination strip |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | add subtle emissive glow on emblem or denomination strip |
 | `-metal-color color` |  | primary metal material color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` |  | single coin radius in meters (0 uses style default: 0.12 pickup/ancient/credchip, 0.03 stack/pile) |
@@ -4177,9 +4177,9 @@ kiln gen mesh commandchair [flags]
 | --- | --- | --- |
 | `-console` | `true` | include armrest control consoles, tactical tablet, or joystick pods |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.5..4.0) |
-| `-glow` | `true` | enable emissive console keys, displays, and status trim |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.6..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive console keys, displays, and status trim |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for control layout variation |
 | `-style style` | `captain` | command chair style: captain, admiral, or tactical |
@@ -4602,9 +4602,9 @@ kiln gen mesh cranetruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-outriggers` | `true` | extend stabilizing outrigger legs and ground pads |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and wheel micro-detail |
-| `-slew angle` |  | turret slewing angle in degrees (-180..180) |
-| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -slew, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers |
+| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
+| `-yaw angle` |  | turret slewing angle in degrees (-180..180) |
 
 ## kiln gen mesh craps
 
@@ -4635,7 +4635,7 @@ kiln gen mesh crate [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | optional primary body color override in #RRGGBB hex |
+| `-body-color color` |  | optional primary body color override in #RRGGBB hex |
 | `-depth depth` | `1` | prop depth in meters (> 0) |
 | `-height height` | `1` | prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4788,9 +4788,9 @@ kiln gen mesh cryotube [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional overall depth along Z in metres (0 uses style default) |
-| `-glow` | `true` | enable emissive ice-blue displays, status LEDs, and bioluminescent core glow |
 | `-height metres` |  | optional overall height along Y in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive ice-blue displays, status LEDs, and bioluminescent core glow |
 | `-o file` |  | output GLB file (required) |
 | `-open` |  | open canopy lid, extend a cryo-drawer, or raise the specimen flange |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle valve and berth detail variation |
@@ -4857,9 +4857,9 @@ kiln gen mesh crystal [flags]
 | `-base` | `true` | generate faceted bedrock or boulder base submesh |
 | `-base-color #RRGGBB` | `#3b3e47` | rock base #RRGGBB sRGB hex color |
 | `-crystal-color #RRGGBB` | `#4fd4ff` | crystal #RRGGBB sRGB hex color |
-| `-glow` | `true` | add emissive glow to the crystal material |
 | `-height metres` | `1.4` | overall height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | add emissive glow to the crystal material |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for shard angles, heights and rock facets |
 | `-shards prisms` | `7` | number of crystal prisms or ore nuggets (1..24) |
@@ -4878,8 +4878,8 @@ kiln gen mesh crystalball [flags]
 | --- | --- | --- |
 | `-color color` | `violet` | arcane glow and crystal tint color: violet, cyan, emerald, amber, or crimson |
 | `-finish finish` |  | stand material finish: brass, silver, iron, gold, or stone (default: preset finish) |
-| `-glow` | `true` | include emissive inner swirling arcane core and rune accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive inner swirling arcane core and rune accents |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `oracle` | crystal ball preset: oracle, pedestal, fortune, gothic, conduit, or tripod |
 | `-rings` |  | include floating concentric brass astrolabe rings (enabled by default for pedestal) |
@@ -4983,9 +4983,9 @@ kiln gen mesh cyberdesk [flags]
 | `-accent color` |  | primary emissive accent color in #RRGGBB hex (empty uses style default) |
 | `-cables` | `true` | include braided power/data cables and conduit bundles |
 | `-depth depth` | `0.85` | overall desk depth in meters (0.5..2.0) |
-| `-glow` | `true` | include RGB underglow strips and emissive accents |
 | `-height height` | `0.76` | desktop surface height in meters (0.60..1.20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include RGB underglow strips and emissive accents |
 | `-monitors monitors` |  | number of display monitors or holo-panes (0 uses style default, max 8) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for screen tilt, cable routing, and prop variation |
@@ -5090,9 +5090,9 @@ kiln gen mesh darttrap [flags]
 | --- | --- | --- |
 | `-armed` | `true` | include protruding poison darts, loaded steel bolts, or extended spinning sawblade |
 | `-depth depth` | `1.2` | overall trap depth including floor trigger or blade track in meters (0.4..5.0) |
-| `-glow` | `true` | illuminate glowing poison tips and warning/runic indicator accents |
 | `-height height` | `2` | wall block height in meters (0.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate glowing poison tips and warning/runic indicator accents |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry relief and dart stagger variation |
 | `-style style` | `temple` | trap style: temple, arrow, or saw |
@@ -5355,8 +5355,8 @@ kiln gen mesh distillery [flags]
 | --- | --- | --- |
 | `-barrels barrels` | `1` | number of oak aging or condenser barrels (0..4) |
 | `-finish finish` |  | metal and patina finish: copper, aged, steel, brass, or alchemy (empty uses preset default) |
-| `-glow` | `true` | include glowing firebox embers or glowing alchemy distillate |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing firebox embers or glowing alchemy distillate |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `copper` | distillery preset: copper, moonshine, brewery, alchemist, column, or cellar |
 | `-scale float` | `1` | uniform scale multiplier (> 0) |
@@ -5499,13 +5499,13 @@ kiln gen mesh door [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` | `#7a5236` | door leaf color in #RRGGBB hex |
 | `-depth depth` | `0.2` | doorframe depth in meters (> 0) |
 | `-frame` | `true` | include outer doorframe casing (false exports only the door leaf) |
 | `-frame-color color` | `#4a3525` | doorframe color in #RRGGBB hex |
 | `-hardware-color color` | `#c8a858` | hardware/status strip color in #RRGGBB hex |
 | `-height height` | `2.2` | doorway height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-leaf-color color` | `#7a5236` | door leaf color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-open-angle angle` |  | hinge swing or slide angle in degrees (-120..120) |
 | `-style style` | `panel` | door style: panel, dungeon, double, scifi, or gate |
@@ -5541,9 +5541,9 @@ kiln gen mesh dragonstatue [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | target Z depth in metres (0 preserves style proportion) |
-| `-glow` | `true` | include emissive ruby/jade eyes and glowing pearl orb |
 | `-height metres` | `3.2` | total monument height in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive ruby/jade eyes and glowing pearl orb |
 | `-o file` |  | output GLB file (required) |
 | `-plinth` | `true` | include carved pedestal plinth or heraldic shield base |
 | `-seed seed` | `1` | deterministic PRNG seed for horn curl, tail coil, and wing pitch variation |
@@ -5646,11 +5646,11 @@ kiln gen mesh drone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | with -style cinema, recon or cargo, target depth in meters (0 uses the style's own; range \[0.15, 5.0\]) |
-| `-glow` | `true` | enable emissive glow on camera scanner eyes and navigation LEDs |
 | `-glow-color #RRGGBB` |  | optional #RRGGBB sRGB override for emissive sensor eyes and navigation LEDs |
 | `-height meters` |  | with -style cinema, recon or cargo, target height in meters (0 uses the style's own; range \[0.10, 3.0\]) |
 | `-hull-color #RRGGBB` |  | optional #RRGGBB sRGB override for the painted composite hull material |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on camera scanner eyes and navigation LEDs |
 | `-o .glb` |  | output .glb file (required) |
 | `-rotor-angle degrees` |  | propeller blade rotation degrees for baking spinning frames |
 | `-seed seed` | `1` | deterministic RNG seed for subtle mechanical variation |
@@ -5672,7 +5672,7 @@ kiln gen mesh dronepad [flags]
 | `-depth depth` | `3.2` | pad footprint depth along Z in meters (> 0; defaults per style when unset) |
 | `-height height` | `0.32` | base deck or housing height along Y in meters (> 0; defaults per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | enable emissive approach guide LEDs and status beacons |
+| `-lit` | `true` | enable emissive approach guide LEDs and status beacons |
 | `-o file` |  | output GLB file (required) |
 | `-open open` | `0.35` | clamshell roof door open fraction for nest style (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for sensor heading and detail variation |
@@ -5711,9 +5711,9 @@ kiln gen mesh dropship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall fuselage length depth in meters (0 = style default; otherwise in \[5.0, 80.0\]) |
-| `-glow` | `true` | illuminate thruster nozzles, nav strobes, and floodlights |
 | `-height height` |  | overall hull height in meters (0 = style default; otherwise in \[2.0, 30.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate thruster nozzles, nav strobes, and floodlights |
 | `-o file` |  | output GLB file (required) |
 | `-ramp-open` |  | lower rear boarding ramp or deploy underbelly cargo clamps |
 | `-seed seed` | `1` | deterministic PRNG seed for hull panels, antennas, and greebles |
@@ -6040,11 +6040,11 @@ kiln gen mesh fence [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` | `#9e7b56` | panel or body material color in #RRGGBB hex |
 | `-height height` | `1.2` | fence height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3` | segment length along X in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
+| `-panel-color color` | `#9e7b56` | panel or body material color in #RRGGBB hex |
 | `-pickets int` | `10` | pickets or bars per bay for picket/iron styles (2..64) |
 | `-post-color color` | `#5c4632` | post or trim material color in #RRGGBB hex |
 | `-segments bays` | `1` | number of repeated fence bays (1..32) |
@@ -6307,7 +6307,7 @@ kiln gen mesh fishingpier [flags]
 | `-depth depth` |  | overall pier depth along water in meters (0 uses style default) |
 | `-height height` |  | deck elevation height above base Y=0 in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | include dock lamp post, overhead string lights, or hanging oil lantern |
+| `-lit` | `true` | include dock lamp post, overhead string lights, or hanging oil lantern |
 | `-o file` |  | output GLB file (required) |
 | `-props` | `true` | include fishing props (bait bench, lifebuoy, rope, crates, telescope, or rowboat) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -7047,8 +7047,8 @@ kiln gen mesh gargoyle [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `limestone` | stone/metal finish: limestone, granite, mossy, obsidian, or bronze |
-| `-glow` |  | include glowing sentinel eyes and rune accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include glowing sentinel eyes and rune accents |
 | `-moss` |  | include weathered moss caps on plinth and shoulders |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `perched` | gargoyle preset: perched, waterspout, winged, guardian, awakened, or bust |
@@ -7193,8 +7193,8 @@ kiln gen mesh gem [flags]
 | `-cut cut` | `brilliant` | gemstone cut: brilliant, emerald, rupee, bipyramid, or cabochon |
 | `-facets facets` | `12` | radial facets count for brilliant, bipyramid, or cabochon (6..32) |
 | `-gem-color color` |  | optional gemstone color override in #RRGGBB hex |
-| `-glow` | `true` | add subtle emissive inner glow for RPG pickup visibility |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | add subtle emissive inner glow for RPG pickup visibility |
 | `-metal-color color` |  | optional metallic setting color override in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.15` | gemstone outer radius in meters (> 0) |
@@ -7298,8 +7298,8 @@ kiln gen mesh globe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-globe-color color` |  | globe sphere base color in #RRGGBB hex (default depends on style) |
-| `-glow` |  | illuminate emissive planet/sun material (defaults true for holo and orrery) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate emissive planet/sun material (defaults true for holo and orrery) |
 | `-metal-color color` |  | metal ring/hardware base color in #RRGGBB hex (default depends on style) |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` |  | globe sphere radius in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo) |
@@ -7717,8 +7717,8 @@ kiln gen mesh greatsword [flags]
 | `-blade-len length` |  | blade length in meters (0 uses preset default) |
 | `-finish finish` | `steel` | metal and grip finish: steel, darkiron, gilded, weathered, or arcane |
 | `-fuller` | `true` | include recessed central fuller or rune channel |
-| `-glow` |  | include emissive rune and edge accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include emissive rune and edge accents |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `claymore` | greatsword preset: claymore, zweihander, colossal, flamberge, runeblade, or pedestal |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -7796,8 +7796,8 @@ kiln gen mesh grid [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-albedo file` |  | PNG or JPEG file embedded as the material's base colour texture |
+| `-base-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour (white when -albedo is set) |
 | `-base-y metres` |  | base elevation offset in metres |
-| `-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour (white when -albedo is set) |
 | `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
 | `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
 | `-heightmap file` |  | optional heightmap file for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given |
@@ -8363,10 +8363,10 @@ kiln gen mesh helicopter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-glass-color color` |  | cockpit canopy PBR base color in #RRGGBB hex |
-| `-glow` | `true` | illuminate navigation strobes and VTOL thruster cores |
 | `-hull-color color` |  | fuselage hull PBR base color in #RRGGBB hex |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `10.5` | overall fuselage length in meters (> 0) |
+| `-lit` | `true` | illuminate navigation strobes and VTOL thruster cores |
 | `-o file` |  | output GLB file (required) |
 | `-rotor-angle angle` |  | main rotor spin angle in degrees |
 | `-style style` | `utility` | helicopter style: utility, gunship, civilian, cargo, or vtol |
@@ -8724,9 +8724,9 @@ kiln gen mesh hourglass [flags]
 | --- | --- | --- |
 | `-frame-color color` |  | frame material base color in #RRGGBB hex (default depends on style) |
 | `-glass-color color` | `#cfe8f5` | glass tint color in #RRGGBB hex |
-| `-glow` |  | illuminate sand with emissive arcane glow (defaults to true for gothic) |
 | `-height height` |  | overall hourglass height in meters (0 uses style default: 2.2 giant, 0.28 others) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate sand with emissive arcane glow (defaults to true for gothic) |
 | `-o file` |  | output GLB file (required) |
 | `-pillars pillars` | `4` | number of vertical frame pillars (3 to 6) |
 | `-progress fraction` | `0.35` | sand elapsed fraction from 0 (upper bulb full) to 1 (lower bulb full) |
@@ -8785,8 +8785,8 @@ kiln gen mesh hoverboard [flags]
 | --- | --- | --- |
 | `-dock` |  | include inductive charging pad base |
 | `-fins` |  | include rear aerodynamic stabilizer fins |
-| `-glow` | `true` | include emissive repulsor rings and neon trim |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive repulsor rings and neon trim |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `cyber` | hoverboard preset: retro, cyber, racer, industrial, minimal, or dock |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -9034,8 +9034,8 @@ kiln gen mesh incubator [flags]
 | --- | --- | --- |
 | `-color color` |  | material color theme: cyan, green, amber, clinical, or wood (empty uses preset default) |
 | `-eggs eggs` | `4` | number of eggs for hatchery and farm presets (1..6) |
-| `-glow` | `true` | include emissive nutrient fluid, heat lamp, or LED telemetry readout |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive nutrient fluid, heat lamp, or LED telemetry readout |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `specimen` | incubator preset: specimen, lab, hatchery, neonatal, farm, or broken |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -9079,16 +9079,16 @@ kiln gen mesh ioncannon [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-azimuth angle` |  | turret yaw rotation angle in degrees (-360..360) |
 | `-coils coils` | `5` | number of accelerator energy coils along barrel (2..12) |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default) |
-| `-elevation angle` | `42` | barrel elevation pitch angle in degrees (0..85; defaults to style angle when omitted) |
+| `-elev angle` | `42` | barrel elevation pitch angle in degrees (0..85; defaults to style angle when omitted) |
 | `-height height` |  | overall installation height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural detailing |
 | `-style style` | `planetary` | ion cannon style: planetary, orbital, or siege |
 | `-width width` |  | overall footprint width in meters (0 uses style default) |
+| `-yaw angle` |  | turret yaw rotation angle in degrees (-360..360) |
 
 ## kiln gen mesh ironmaiden
 
@@ -9162,8 +9162,8 @@ kiln gen mesh jetpack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: chrome, tactical, bounty, brass, or arctic (empty uses preset default) |
-| `-glow` | `true` | include emissive thruster core and status strips |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive thruster core and status strips |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `scifi` | jetpack preset: scifi, retro, bounty, winged, steampunk, or rack |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -9322,8 +9322,8 @@ kiln gen mesh kayak [flags]
 | --- | --- | --- |
 | `-cockpits cockpits` |  | number of cockpits in \[1, 2\] (0 uses preset default) |
 | `-deck-color color` |  | upper deck color in #RRGGBB hex (empty uses preset default) |
-| `-depth depth` |  | hull depth in meters in \[0.18, 0.70\], or \[0.22, 0.90\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 | `-hull-color color` |  | lower hull color in #RRGGBB hex (empty uses preset default) |
+| `-hull-depth depth` |  | hull depth in meters in \[0.18, 0.70\], or \[0.22, 0.90\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall hull length in meters in \[1.5, 8.0\], or \[1.5, 7.5\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 | `-o file` |  | output GLB file (required) |
@@ -9408,8 +9408,8 @@ kiln gen mesh kiln [flags]
 | --- | --- | --- |
 | `-chimney multiplier` | `1` | chimney height multiplier (0.5..2.0) |
 | `-finish finish` | `brick` | surface finish: brick, clay, stone, steel, or weathered |
-| `-glow` | `true` | include glowing firemouth coals, embers, or burner glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing firemouth coals, embers, or burner glow |
 | `-o file` |  | output GLB file (required) |
 | `-pots int` | `4` | number of terracotta ceramic vessels or amphorae beside kiln (0..8) |
 | `-preset preset` | `beehive` | kiln preset: beehive, bottle, studio, anagama, brickoven, or rotary |
@@ -9630,12 +9630,12 @@ kiln gen mesh lasercannon [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0.40..30; 0 uses style default) |
-| `-glow` | `true` | illuminate emissive focusing lenses, muzzle cores, and power indicators |
+| `-elev degrees` | `12` | barrel elevation degrees (-20..75) |
 | `-height height` |  | overall height in meters (0.40..20; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lens-color color` |  | emissive lens color: red, green, or cyan (default: style preset) |
+| `-lit` | `true` | illuminate emissive focusing lenses, muzzle cores, and power indicators |
 | `-o file` |  | output GLB file (required) |
-| `-pitch degrees` | `12` | barrel elevation degrees (-20..75) |
 | `-seed seed` | `1` | deterministic PRNG seed for hull greeble and detail variation |
 | `-style style` | `quad` | laser cannon style: quad, orbital, or tripod |
 | `-width width` |  | overall width in meters (0.40..25; 0 uses style default) |
@@ -9865,8 +9865,8 @@ kiln gen mesh lift [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `yellow` | painted steel color scheme: yellow, blue, red, orange, or scifi |
-| `-elevation extension` | `0.35` | normalized lift extension height (0.0..1.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift extension` | `0.35` | normalized lift extension height (0.0..1.0) |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `scissor` | lift preset: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack |
 | `-rails` | `true` | include safety guardrails and protective barriers |
@@ -10127,9 +10127,9 @@ kiln gen mesh magicmirror [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.48` | overall mirror depth in meters (> 0; auto-adjusted per style when unset) |
-| `-glow` | `true` | include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames |
 | `-height height` | `2.35` | overall mirror height in meters (> 0; auto-adjusted per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for arcane ripple, filigree, and tilt variation |
 | `-style style` | `gilded` | magic mirror style: gilded, gothic, or tabletop |
@@ -10529,9 +10529,9 @@ kiln gen mesh menhir [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.75` | main menhir base depth in meters (> 0) |
-| `-glow` | `true` | enable mystical runic and sigil illumination |
 | `-height height` | `3.6` | main menhir height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable mystical runic and sigil illumination |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for faceting, boulders, lichen, and roots |
 | `-style style` | `celtic` | menhir style: celtic, runic, or forest |
@@ -10694,7 +10694,7 @@ kiln gen mesh mininglaser [flags]
 | `-beam` |  | include active emissive mining laser beam core |
 | `-beam-color color` | `orange` | emissive lens and beam color: orange, cyan, amber, or violet |
 | `-depth depth` |  | overall assembly depth in meters (0 = style default) |
-| `-elevation degrees` | `12` | emitter barrel elevation degrees (-25..65) |
+| `-elev degrees` | `12` | emitter barrel elevation degrees (-25..65) |
 | `-height height` |  | overall assembly height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10791,9 +10791,9 @@ kiln gen mesh missiletruck [flags]
 | `-lit` | `true` | enable glowing headlights, warning beacons, and targeting LEDs |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic PRNG seed for stowage and detail variation |
-| `-slew angle` |  | launcher turntable yaw angle in degrees (-90..90) |
 | `-style style` | `mlrs` | missile truck style: mlrs, sam, or scifi |
 | `-width metres` | `3` | nominal chassis width in metres (> 0) |
+| `-yaw angle` |  | launcher turntable yaw angle in degrees (-90..90) |
 
 ## kiln gen mesh mixingboard
 
@@ -10854,9 +10854,9 @@ kiln gen mesh monolith [flags]
 | --- | --- | --- |
 | `-color color` |  | primary material color: obsidian, granite, sandstone, basalt, or titanium (default: preset) |
 | `-floating` |  | levitate upper segments and orbiting rock shards |
-| `-glow` | `true` | include glowing alien or arcane energy fissures and conduits |
 | `-height height` | `6` | monolith height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing alien or arcane energy fissures and conduits |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `alien` | monolith preset: alien, precursor, stonehenge, brutalist, eldritch, or portal |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
@@ -11068,8 +11068,8 @@ kiln gen mesh nvg [flags]
 | --- | --- | --- |
 | `-color palette` | `black` | colorway palette: black, tan, olive, stealth, or arctic |
 | `-flipped` |  | stow NVGs in flipped-up position instead of deployed |
-| `-glow` | `true` | enable emissive phosphor-green or white-phosphor objective lens glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive phosphor-green or white-phosphor objective lens glow |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `quad` | NVG preset: quad, dual, mono, stealth, helmet, or cased |
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 20\] |
@@ -11335,8 +11335,8 @@ kiln gen mesh orrery [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface material finish: brass, bronze, gold, holo, or arcane (default: preset-matched) |
-| `-glow` | `true` | enable emissive sun, astral crystal, or hologram core glow |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive sun, astral crystal, or hologram core glow |
 | `-o file` |  | output GLB file (required) |
 | `-planets planets` | `6` | number of orbiting planets (3..8) |
 | `-preset preset` | `clockwork` | orrery preset: clockwork, armillary, holo, arcane, desk, or grand |
@@ -11556,7 +11556,7 @@ kiln gen mesh pergola [flags]
 | `-depth depth` | `3.2` | pergola span depth along Z in meters (1.5..12.0) |
 | `-height height` | `2.8` | pergola beam height in meters (2.0..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | include hanging bistro string bulbs, lanterns, or recessed LED strip |
+| `-lit` | `true` | include hanging bistro string bulbs, lanterns, or recessed LED strip |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for foliage, blossom clusters, and variation |
 | `-style style` | `garden` | pergola style: garden, wisteria, or modern |
@@ -11746,13 +11746,13 @@ kiln gen mesh pillar [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` | `#c8c0b4` | shaft material color in #RRGGBB hex |
 | `-flutes flutes` | `12` | sinusoidal shaft flutes for doric/broken styles (0..32) |
 | `-height height` | `4` | total pillar height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.35` | shaft base radius in meters (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for broken pillar fracture |
+| `-shaft-color color` | `#c8c0b4` | shaft material color in #RRGGBB hex |
 | `-sides segments` | `24` | radial segments for circular/fluted shafts (4..64) |
 | `-style style` | `doric` | pillar style: doric, square, octagon, broken, or scifi |
 | `-taper ratio` | `0.88` | top-to-bottom shaft radius ratio (0.2..1.5\] |
@@ -12348,10 +12348,10 @@ kiln gen mesh potion [flags]
 | `-cork-color #RRGGBB` | `#a67b4b` | cork stopper sRGB #RRGGBB color |
 | `-fill fill` | `0.72` | inner potion liquid fill level in \[0, 1\] (0 produces an empty bottle) |
 | `-glass-color #RRGGBB` | `#d8eef8` | outer glass shell sRGB #RRGGBB tint color |
-| `-glow` | `true` | enable emissive glow on the inner potion liquid material |
 | `-height height` | `0.24` | total bottle height including stopper in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid-color #RRGGBB` | `#e6283c` | inner potion liquid sRGB #RRGGBB color |
+| `-lit` | `true` | enable emissive glow on the inner potion liquid material |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle glass and bubble variation |
 | `-style style` | `round` | potion bottle style: round, conical, vial, square, or elixir |
@@ -12750,9 +12750,9 @@ kiln gen mesh pyramid [flags]
 | `-accent-color color` |  | capstone and emissive accent hex color (#RRGGBB); defaults to style palette |
 | `-base metres` | `16` | base footprint width in metres |
 | `-capstone` | `true` | include golden pyramidion or levitating apex capstone |
-| `-glow` |  | illuminate apex capstone and edge energy channels (defaults true for scifi) |
 | `-height metres` | `11` | overall monument height in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate apex capstone and edge energy channels (defaults true for scifi) |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for ruined block wear and rubble |
 | `-stone-color color` |  | primary stone or obsidian hex color (#RRGGBB); defaults to style palette |
@@ -12801,7 +12801,7 @@ kiln gen mesh radar [flags]
 | `-accent-color color` |  | feed-horn, trim, and counterweight accent color in #RRGGBB hex (empty uses style default) |
 | `-base-color color` |  | pedestal or pier base color in #RRGGBB hex (empty uses style default) |
 | `-dish-color color` |  | dish or scanner base color in #RRGGBB hex (empty uses style default) |
-| `-elevation angle` | `35` | dish pitch tilt angle in degrees (0..85) |
+| `-elev angle` | `35` | dish pitch tilt angle in degrees (0..85) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius meters` |  | dish radius or scanner half-width in meters (0 uses style default: dish/military 1.5, naval 0.85, rooftop 0.45, observatory 4.0) |
@@ -12861,7 +12861,6 @@ kiln gen mesh radarvan [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-azimuth azimuth` | `25` | radar dish azimuth rotation in degrees (-180..180) |
 | `-depth depth` | `6.4` | overall vehicle depth (length) in meters (> 0) |
 | `-elev elevation` | `30` | radar dish elevation tilt in degrees (0..75) |
 | `-height height` | `3.6` | overall vehicle height in meters (> 0) |
@@ -12871,6 +12870,7 @@ kiln gen mesh radarvan [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for antenna, louver, and equipment detail variation |
 | `-style style` | `news` | radar van style: news, weather, or military |
 | `-width width` | `2.3` | overall vehicle width in meters (> 0) |
+| `-yaw azimuth` | `25` | radar dish azimuth rotation in degrees (-180..180) |
 
 ## kiln gen mesh radio
 
@@ -12982,13 +12982,13 @@ kiln gen mesh railgun [flags]
 | `-charge intensity` | `1` | emissive cyan charge strip intensity (0..2.0) |
 | `-coils coils` |  | number of electromagnetic accelerator coils along the rails (2..24; 0 uses style default) |
 | `-depth length` |  | overall length along the barrel axis in meters (0 uses style default) |
-| `-elevation angle` |  | barrel elevation pitch angle in degrees (-15..60; defaults to style angle when omitted) |
+| `-elev angle` |  | barrel elevation pitch angle in degrees (-15..60; defaults to style angle when omitted) |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | with -style siege, material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (empty uses scifi\_dark) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for greeble and panel variation |
-| `-style style` | `rifle` | railgun style: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elevation -5..70 (default 15) and -material and rejects -coils and -charge |
+| `-style style` | `rifle` | railgun style: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elev -5..70 (default 15) and -material and rejects -coils and -charge |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh railswitch
@@ -13234,7 +13234,6 @@ kiln gen mesh road [flags]
 | --- | --- | --- |
 | `-camber camber` |  | center road crown camber height in meters (0..0.5) |
 | `-closed` |  | close spline into a loop (loop preset defaults to true) |
-| `-color color` | `#3c3f44` | road surface base color in #RRGGBB hex |
 | `-curb-color color` | `#9a9690` | curb base color in #RRGGBB hex |
 | `-curbs` | `true` | add raised left and right sidewalk curbs in a separate curb material |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13242,6 +13241,7 @@ kiln gen mesh road [flags]
 | `-points x,y,z` |  | semicolon-separated x,y,z control points (overrides -preset) |
 | `-preset preset` | `straight` | built-in path preset: straight, s-curve, turn90, loop, or bridge |
 | `-steps steps` | `12` | spline subdivision steps per control segment (1..64) |
+| `-surface-color color` | `#3c3f44` | road surface base color in #RRGGBB hex |
 | `-thickness thickness` | `0.15` | road slab thickness below top surface in meters (> 0) |
 | `-uv-tile-v repeats` | `0.25` | UV V repeats per meter along arc length (> 0) |
 | `-width width` | `6` | roadbed lane width in meters (> 0) |
@@ -13317,11 +13317,11 @@ kiln gen mesh robot [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | chassis/armor sRGB #RRGGBB color (empty uses style default) |
-| `-glow` | `true` | illuminate visor eyes, chest core and status LEDs with emissive PBR |
 | `-glow-color #RRGGBB` |  | emissive visor/eye sRGB #RRGGBB color (empty uses style default) |
 | `-height meters` |  | overall robot height in meters (0 uses style default: 1.2 helper/retro, 2.4 mech, 0.9 rover, 1.8 automaton) |
 | `-joint-color #RRGGBB` |  | joints/limbs sRGB #RRGGBB color (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate visor eyes, chest core and status LEDs with emissive PBR |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle pose and proportion variation |
 | `-style style` | `helper` | robot style: helper, mech, rover, retro, automaton |
@@ -13357,7 +13357,7 @@ kiln gen mesh rock [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` | `#7a7670` | base rock color in #RRGGBB hex |
+| `-base-color color` | `#7a7670` | base rock color in #RRGGBB hex |
 | `-detail level` | `3` | icosphere subdivision level (1..5) |
 | `-flat` |  | use flat per-triangle normals (defaults to true for lowpoly and crystal) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13447,7 +13447,7 @@ kiln gen mesh roof [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` | `#8c4234` | roof material base color in #RRGGBB hex |
+| `-base-color color` | `#8c4234` | roof material base color in #RRGGBB hex |
 | `-depth depth` | `4` | building footprint depth along Z in meters (> 0) |
 | `-height height` | `1.8` | roof peak height above Y=0 in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13640,9 +13640,10 @@ kiln gen mesh runealtar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | altar footprint depth in meters (0 uses style default) |
-| `-glow intensity` | `1` | emissive rune and crystal intensity multiplier (>= 0) |
+| `-glow-intensity intensity` | `1` | emissive rune and crystal intensity multiplier with -lit (>= 0) |
 | `-height height` |  | overall altar height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | light the runes and crystals with emissive glow |
 | `-o file` |  | output GLB file (required) |
 | `-pillars int` |  | number of surrounding pillars, monoliths, or braziers (2..8; 0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -13660,8 +13661,8 @@ kiln gen mesh runestone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `granite` | stone surface finish: granite, mossy, obsidian, sandstone, or marble |
-| `-glow` | `true` | include emissive carved rune channels, arcane core, and shrine flames |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive carved rune channels, arcane core, and shrine flames |
 | `-moss` | `true` | include mossy caps and base accents |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `nordic` | runestone preset: nordic, waystone, shattered, celtic, obsidian, or shrine |
@@ -13766,15 +13767,15 @@ kiln gen mesh satellitedish [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-azimuth degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
 | `-beacon` | `true` | include red aviation/status warning beacon |
-| `-elevation degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
+| `-elev degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
 | `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
+| `-yaw degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
 
 ## kiln gen mesh sawmill
 
@@ -13857,10 +13858,10 @@ kiln gen mesh scarecrow [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | accent material base color in #RRGGBB hex (default depends on style) |
 | `-cloth-color color` |  | cloth or straw material base color in #RRGGBB hex (default depends on style) |
-| `-glow` |  | illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin) |
 | `-hat` | `true` | add wide-brimmed pointed hat (default true for farm and pumpkin) |
 | `-height height` | `1.9` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic seed for organic lean and straw variation |
 | `-style style` | `farm` | prop style: farm, pumpkin, dummy, armorstand, or archery |
@@ -13946,8 +13947,8 @@ kiln gen mesh scythe [flags]
 | --- | --- | --- |
 | `-blade-len length` |  | blade sweep length in meters (0 uses preset default) |
 | `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses preset default) |
-| `-glow` |  | include emissive blade edge and rune highlight |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include emissive blade edge and rune highlight |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `reaper` | scythe preset: reaper, farm, warscythe, bone, kama, or display |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
@@ -14268,10 +14269,10 @@ kiln gen mesh ship [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-glow` |  | illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter) |
 | `-hull-color #RRGGBB` |  | hull sRGB #RRGGBB colour (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | overall ship length in metres (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter) |
+| `-lit` |  | illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter) |
 | `-o .glb` |  | output .glb file (required) |
 | `-sail-color #RRGGBB` |  | sail or wing accent sRGB #RRGGBB colour (empty uses style default) |
 | `-sails` | `true` | include billowing canvas sails on masts (defaults true for galleon/caravel) |
@@ -14723,9 +14724,9 @@ kiln gen mesh skullthrone [flags]
 | `-braziers` | `true` | include flanking soul-fire braziers or frost-flame sconces |
 | `-dais` | `true` | include stepped stone/obsidian dais base underneath the throne |
 | `-depth metres` | `2.4` | overall throne depth in metres (0.8..12.0) |
-| `-glow` | `true` | enable emissive glow on flames, runes and skull eyes |
 | `-height metres` | `3.4` | overall throne height in metres (1.2..14.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on flames, runes and skull eyes |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for skull, blade and crystal variation |
 | `-style style` | `bone` | throne style: bone, warlord, or lich |
@@ -15173,8 +15174,8 @@ kiln gen mesh solartower [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `concrete` | architectural surface finish: concrete, steel, mars, rusted, or scifi |
-| `-glow` | `true` | include emissive superheated thermal receiver crown |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive superheated thermal receiver crown |
 | `-mirrors panels` | `12` | number of heliostat mirror panels (4..16) |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `csp` | solar tower preset: csp, heliostat, colony, parabolic, beacon, or ruined |
@@ -15360,8 +15361,8 @@ kiln gen mesh spellbook [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `crimson` | dyed leather cover color: crimson, indigo, emerald, obsidian, or leather |
-| `-glow` | `true` | include glowing arcane sigil and gem accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing arcane sigil and gem accents |
 | `-o file` |  | output GLB file (required) |
 | `-open` | `true` | open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
 | `-preset preset` | `lectern` | spellbook preset: lectern, closed, floating, chained, stack, or altar |
@@ -15379,9 +15380,9 @@ kiln gen mesh spellcircle [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `3` | overall circle depth in metres (> 0) |
-| `-glow` | `true` | enable emissive glow on runes, crystals, flames, and core sigils |
 | `-height metres` | `0.85` | overall height of raised ritual props in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on runes, crystals, flames, and core sigils |
 | `-o .glb` |  | output .glb file (required) |
 | `-props` | `true` | include perimeter ritual props (crystal pedestals, candle clusters, or obelisk markers) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone, crystal, and candle variation |
@@ -15566,9 +15567,9 @@ kiln gen mesh staff [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-gem-color #RRGGBB` |  | optional sRGB #RRGGBB override for the crystal/orb focus |
-| `-glow` | `true` | illuminate the crystal/orb focus material with emissive output |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | total staff length in metres (0 uses style default: 1.75m, or 0.65m for scepter) |
+| `-lit` | `true` | illuminate the crystal/orb focus material with emissive output |
 | `-metal-color #RRGGBB` |  | optional sRGB #RRGGBB override for metallic hardware and prongs |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic seed for organic gnarl and crystal facet variation |
@@ -15657,7 +15658,7 @@ kiln gen mesh stairs [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #RRGGBB` | `#9a948c` | stairs material sRGB #RRGGBB base color |
+| `-base-color #RRGGBB` | `#9a948c` | stairs material sRGB #RRGGBB base color |
 | `-depth depth` | `0.3` | per-step tread depth in metres (> 0) |
 | `-height height` | `3` | total vertical height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -15746,9 +15747,9 @@ kiln gen mesh statue [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color #RRGGBB` | `#c8a24a` | accent trim and rune sRGB #RRGGBB colour |
-| `-glow` |  | add subtle emissive glow on runes, eyes or gems |
 | `-height metres` | `2.4` | total monument height including plinth in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | add subtle emissive glow on runes, eyes or gems |
 | `-o .glb` |  | output .glb file (required) |
 | `-plinth` | `true` | include stepped base pedestal under the sculpture |
 | `-plinth-color #RRGGBB` | `#5a5d60` | plinth pedestal sRGB #RRGGBB colour |
@@ -15769,9 +15770,9 @@ kiln gen mesh steamengine [flags]
 | --- | --- | --- |
 | `-depth depth` |  | optional overall depth along Z in meters (0 uses style default) |
 | `-flywheel-angle angle` |  | flywheel and crank rotation angle in degrees |
-| `-glow` | `true` | include emissive firebox embers or dynamo arc-lamp glow |
 | `-height height` |  | optional overall height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive firebox embers or dynamo arc-lamp glow |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rivet, coal, and pipe variation |
 | `-style style` | `mill` | steam engine style: mill, traction, or dynamo |
@@ -16015,7 +16016,7 @@ kiln gen mesh submarinedock [flags]
 | `-depth depth` |  | overall dock bay depth in meters (0 uses style default) |
 | `-height height` |  | dock wall or gantry height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | include emissive dock floodlights, moonpool glow, and navigation beacons |
+| `-lit` | `true` | include emissive dock floodlights, moonpool glow, and navigation beacons |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for crane carriage and deck prop placement |
 | `-style style` | `pen` | submarine dock style: pen, moonpool, or berth |
@@ -16033,8 +16034,8 @@ kiln gen mesh substation [flags]
 | --- | --- | --- |
 | `-fence` |  | include perimeter chain-link security fence |
 | `-finish finish` | `industrial` | surface finish: industrial, green, galvanized, rusted, scifi |
-| `-glow` | `true` | include glowing status and arc indicators |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing status and arc indicators |
 | `-o file` |  | output GLB file (required) |
 | `-preset preset` | `yard` | substation preset: yard, transformer, switchgear, padmount, tesla, fenced |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -16565,7 +16566,7 @@ kiln gen mesh telescope [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-elevation angle` | `28` | tube pitch aim angle in degrees (-20..75) |
+| `-elev angle` | `28` | tube pitch aim angle in degrees (-20..75) |
 | `-extend factor` | `0.85` | telescoping drawtube extension factor (0..1) |
 | `-height height` |  | overall instrument height in meters (0 uses style default: 1.5 tripod/pedestal, 0.45 spyglass length) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -17085,9 +17086,9 @@ kiln gen mesh track [flags]
 | `-ballast-color color` |  | ballast/slab base color in #RRGGBB hex (empty uses style default) |
 | `-curve angle` |  | horizontal bend arc angle in degrees (-90..90) |
 | `-gauge gauge` |  | rail gauge spacing in meters (0 uses style default: 1.435 standard, 0.75 minecart, 0.85 monorail) |
-| `-glow` | `true` | include emissive alignment guide strips on monorail guideway (default true for monorail, false for others) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6` | track segment arc length in meters (1.0..40.0) |
+| `-lit` | `true` | include emissive alignment guide strips on monorail guideway (default true for monorail, false for others) |
 | `-o file` |  | output GLB file (required) |
 | `-rail-color color` |  | steel rail base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `railroad` | track style: railroad, minecart, tram, bumper, or monorail; kiln gen mesh trainbuffer is the full version of bumper |
@@ -17566,14 +17567,14 @@ kiln gen mesh turret [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-glow` | `true` | illuminate emissive sensor eye, laser core, and Tesla discharge orb |
+| `-elev degrees` | `5` | weapon barrel vertical aim degrees (-30..60) |
 | `-glow-color color` |  | emissive sensor and energy core color in #RRGGBB hex (default: style preset) |
 | `-height height` | `1.65` | overall turret height in meters (0.40..12) |
 | `-hull-color color` |  | armored hull color in #RRGGBB hex (default: style preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate emissive sensor eye, laser core, and Tesla discharge orb |
 | `-metal-color color` |  | gunmetal barrel and mechanical color in #RRGGBB hex (default: style preset) |
 | `-o file` |  | output GLB file (required) |
-| `-pitch degrees` | `5` | weapon barrel vertical aim degrees (-30..60) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle variations |
 | `-style style` | `sentry` | turret style: sentry, gatling, missile, laser, or tesla |
 | `-yaw degrees` |  | turret head horizontal aim degrees (-180..180) |
@@ -17589,10 +17590,10 @@ kiln gen mesh turretgun [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.35` | overall footprint depth in meters (0.25..20) |
+| `-elev angle` | `5` | weapon elevation angle in degrees (-25..55) |
 | `-height height` | `1.45` | overall turret height in meters (0.25..20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-pitch angle` | `5` | weapon elevation angle in degrees (-25..55) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
 | `-style style` | `sentry` | turret style: sentry, autocannon, or plasma |
 | `-width width` | `1.1` | overall footprint width in meters (0.25..20) |
@@ -18651,9 +18652,9 @@ kiln gen mesh wizarddesk [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall desk depth in meters (0 = style default) |
-| `-glow` | `true` | enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow |
 | `-height height` |  | desktop working height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow |
 | `-o file` |  | output GLB file (required) |
 | `-props` | `true` | include tabletop arcane props (tomes, scrolls, orb, instruments, candles) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop jitter, book stacks, and scroll angles |
