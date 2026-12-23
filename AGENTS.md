@@ -11,7 +11,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 - Never put generators in `internal/cli` itself: when it held all of them, hosted macOS and Windows runners could no longer compile it.
 - Keep every directory under `apps/kiln` at 50 entries or fewer, since GitHub truncates long listings; split a package that outgrows it into topic subpackages, and put a new standalone package in its group (`formats`, `game2d`, `level`, `character` or `fx`).
 - Scenes are NSGo Game scene files; Kiln adds rendering, animation and diagnostics without forking the format.
-- Keep `-device cpu` output deterministic within each `GOARCH`; `sprite` and `batch` ship assets and default to `cpu`, other commands to `auto`.
+- Keep `-device cpu` output deterministic within each `GOARCH`. Commands whose output is an asset default to `cpu`, so the same inputs give the same bytes on every machine: renders that ship as game art (`sprite`, `batch`, icons, billboards, tilesets, store art and the like, through `clicore.AddAssetDeviceFlag`) and commands that compute model or texture data on the device (`bake`, `bakemaps`, `vcolor`, `sculpt`, `cad`, `liquidsim`). Previews and inspection renders, such as `render`, `frames` and `views`, default to `auto`.
 - Hold cross-architecture guarantees with pose goldens at `1e-4`, and keep pixel goldens at most 64x36 with `gametest.AssertGoldenTolerant`.
 - Report NSGo issues to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues) and NSGo Game issues to [nsgo-dev/nsgo-game](https://github.com/nsgo-dev/nsgo-game/issues), and link the issue from any workaround.
 
