@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	MeshseesawCommand,
 	MeshseismographCommand,
 	MeshsentryboxCommand,
-	MeshserverbladeCommand,
 	MeshserverrackCommand,
 	MeshsewerCommand,
 	MeshsewingloomCommand,

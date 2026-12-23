@@ -42,12 +42,6 @@ const (
 	msvblEps       = 1e-12
 )
 
-var MeshserverbladeCommand = &clikit.Command{
-	Name:    "meshserverblade",
-	Summary: "Generate procedural data center blade server rack, liquid-cooled AI GPU supercomputer, and retro mainframe tape-drive cabinet GLBs",
-	Define:  msvblDefine,
-}
-
 type msvblOptions struct {
 	Style    string
 	Material string
@@ -85,92 +79,110 @@ type msvblResult struct {
 	msvblReport
 }
 
-func msvblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		blades   int
-		openDoor bool
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// msvblOnly are the flags that only the -preset values of gen mesh serverrack read that build the data center blade cabinet, liquid-cooled AI supercomputer cabinet and retro tape-drive mainframe kiln gen mesh serverblade made, before it was merged into serverrack, under that builder's own style names, which msvblValidStyle accepts.
+var msvblOnly = []string{"material", "lit"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", msvblDefaultStyle, "cabinet `style`: enterprise, liquid, or mainframe")
-	fs.StringVar(&material, "material", msvblDefaultMaterial, "surface `material` preset: obsidian, titanium, cleanroom, or retro")
-	fs.Float64Var(&width, "width", msvblDefaultWidth, "overall cabinet `width` along X in meters (> 0)")
-	fs.Float64Var(&depth, "depth", msvblDefaultDepth, "overall cabinet `depth` along Z in meters (> 0)")
-	fs.Float64Var(&height, "height", msvblDefaultHeight, "overall cabinet `height` along Y in meters (> 0)")
-	fs.IntVar(&blades, "blades", msvblDefaultBlades, "number of horizontal blade/node `slots` (4..24)")
-	fs.BoolVar(&openDoor, "open", msvblDefaultOpen, "swing the front perforated mesh/glass door open to expose interior bays")
-	fs.BoolVar(&lit, "lit", msvblDefaultLit, "include emissive status and activity LED arrays")
-	fs.Int64Var(&seed, "seed", msvblDefaultSeed, "deterministic PRNG `seed` for LED activity patterns, cable routing, and tape reel angles")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// msvblOpenAngle is the -door-open angle in degrees at which those presets draw their front door swung open; they draw it only closed or at this angle.
+const msvblOpenAngle = 108.0
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh serverblade takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh serverblade needs -o <output.glb>")
-		}
+// msvblFlags are those presets' own flags.
+type msvblFlags struct {
+	material string
+	lit      bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !msvblValidStyle(style) {
-			return clikit.Usagef("-style must be enterprise, liquid, or mainframe, got %q", style)
-		}
+func (f *msvblFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.material, "material", msvblDefaultMaterial, "with -preset enterprise, liquid or mainframe, surface `material` preset: obsidian, titanium, cleanroom, or retro")
+	fs.BoolVar(&f.lit, "lit", msvblDefaultLit, "with -preset enterprise, liquid or mainframe, include emissive status and activity LED arrays")
+}
 
-		material = strings.ToLower(strings.TrimSpace(material))
-		if !msvblValidMaterial(material) {
-			return clikit.Usagef("-material must be obsidian, titanium, cleanroom, or retro, got %q", material)
-		}
+// msvblArgs are the server rack flags those presets read besides their own.
+type msvblArgs struct {
+	preset               string
+	width, depth, height float64
+	units                int
+	doorOpen             float64
+	seed                 int64
+	out                  string
+	asJSON               bool
+	flags                msvblFlags
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if blades < msvblMinBlades || blades > msvblMaxBlades {
-			return clikit.Usagef("-blades must be in [%d, %d], got %d", msvblMinBlades, msvblMaxBlades, blades)
-		}
-
-		opts := msvblOptions{
-			Style:    style,
-			Material: material,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Blades:   blades,
-			Open:     openDoor,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := msvblWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := msvblResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshserverblade"},
-			msvblReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, blades=%d, open=%t, lit=%t, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Blades, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func msvblPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// msvblRun builds -preset enterprise, liquid or mainframe with those builds' own defaults for every flag left unset: 0.80 m wide, 1.10 m deep, 2.10 m high, 12 blade slots, door closed and seed 1.
+func msvblRun(a *clikit.IO, set map[string]bool, v msvblArgs) error {
+	for _, name := range []string{"cables", "segments", "chassis-color", "metal-color", "glass-color", "led-a-color", "led-b-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	style := v.preset
+	material := strings.ToLower(strings.TrimSpace(v.flags.material))
+	if !msvblValidMaterial(material) {
+		return clikit.Usagef("-material must be obsidian, titanium, cleanroom, or retro, got %q", material)
+	}
+	width := msvblPick(set, "width", v.width, msvblDefaultWidth)
+	depth := msvblPick(set, "depth", v.depth, msvblDefaultDepth)
+	height := msvblPick(set, "height", v.height, msvblDefaultHeight)
+	blades := msvblPick(set, "units", v.units, msvblDefaultBlades)
+	seed := msvblPick(set, "seed", v.seed, msvblDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0 with -preset %s, got %v", v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0 with -preset %s, got %v", v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0 with -preset %s, got %v", v.preset, height)
+	}
+	if blades < msvblMinBlades || blades > msvblMaxBlades {
+		return clikit.Usagef("-units must be in [%d, %d] with -preset %s, got %d", msvblMinBlades, msvblMaxBlades, v.preset, blades)
+	}
+	openDoor := msvblDefaultOpen
+	if set["door-open"] {
+		switch v.doorOpen {
+		case 0:
+			openDoor = false
+		case msvblOpenAngle:
+			openDoor = true
+		default:
+			return clikit.Usagef("-door-open must be 0 or %v with -preset %s, got %v", msvblOpenAngle, v.preset, v.doorOpen)
+		}
+	}
+
+	opts := msvblOptions{
+		Style:    style,
+		Material: material,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Blades:   blades,
+		Open:     openDoor,
+		Lit:      v.flags.lit,
+		Seed:     seed,
+	}
+
+	rep, err := msvblWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := msvblResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshserverrack"},
+		msvblReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, blades=%d, open=%t, lit=%t, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Blades, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func msvblValidStyle(s string) bool {

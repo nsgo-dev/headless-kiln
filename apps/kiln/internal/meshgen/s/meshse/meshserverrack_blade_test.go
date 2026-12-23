@@ -280,20 +280,20 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "serverblade",
-		"-style", "liquid",
+		"gen", "mesh", "serverrack",
+		"-preset", "liquid",
 		"-material", "titanium",
 		"-width", "0.85",
 		"-depth", "1.15",
 		"-height", "2.20",
-		"-blades", "10",
-		"-open=true",
+		"-units", "10",
+		"-door-open", "108",
 		"-lit=true",
 		"-seed", "9",
 		"-json",
 		"-o", outJSON,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh serverblade liquid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh serverrack liquid exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc msvblResult
@@ -315,15 +315,15 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "serverblade",
-		"-style", "mainframe",
+		"gen", "mesh", "serverrack",
+		"-preset", "mainframe",
 		"-material", "retro",
-		"-blades", "8",
-		"-open=false",
+		"-units", "8",
+		"-door-open", "0",
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh serverblade mainframe exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh serverrack mainframe exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
 		!strings.Contains(stdout.String(), "style=mainframe") ||
@@ -339,22 +339,38 @@ func TestMeshServerBladeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "serverblade"},
-		{"gen", "mesh", "serverblade", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-material", "wood", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-width", "-0.5", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-blades", "2", "-o", outPath},
-		{"gen", "mesh", "serverblade", "-blades", "30", "-o", outPath},
+		{"gen", "mesh", "serverrack"},
+		{"gen", "mesh", "serverrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-units", "2", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-units", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+func TestMeshServerBladeFlagsRejectedElsewhere(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-door-open", "45", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "liquid", "-cables=false", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "mainframe", "-led-a-color", "#ff0000", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "datacenter", "-material", "titanium", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-lit=false", "-o", outPath},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
 		}
 	}
 }
