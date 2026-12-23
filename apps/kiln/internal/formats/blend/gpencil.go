@@ -80,6 +80,9 @@ type Stroke struct {
 	Type int
 	// Weights are each point's vertex group weights, nil when the drawing has none.
 	Weights [][]Weight
+	// InitTime is when the stroke was drawn, in seconds, and DeltaTime each point's time after it (the init_time and delta_time attributes), nil when the drawing has none.
+	InitTime  float32
+	DeltaTime []float32
 }
 
 // Curve types (the curve_type attribute), as Blender numbers them.
@@ -271,6 +274,7 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 	var material []int32
 	var types []byte
 	var weights [][]Weight
+	var initTime, deltaTime []float32
 	for _, a := range r.attrs(geo, [][]string{{"point_data"}, nil, nil, nil, {"curve_data"}}, nil) {
 		switch a.domain {
 		case domainPoint:
@@ -292,6 +296,8 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 				opacity = r.floats(&a, np, 1)
 			case a.name == "vertex_color" && a.kind == "float_color":
 				colors = r.floats(&a, np, 4)
+			case a.name == "delta_time" && a.kind == "float":
+				deltaTime = r.floats(&a, np, 1)
 			}
 		case curveDomain:
 			switch {
@@ -305,6 +311,8 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 				fillOpacity = r.floats(&a, nc, 1)
 			case a.name == "curve_type" && a.kind == "int8":
 				types = r.raw(&a, nc, 1)
+			case a.name == "init_time" && a.kind == "float":
+				initTime = r.floats(&a, nc, 1)
 			}
 		}
 	}
@@ -331,7 +339,11 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 			if weights != nil {
 				s.Weights = append(s.Weights, weights[i])
 			}
+			if deltaTime != nil {
+				s.DeltaTime = append(s.DeltaTime, deltaTime[i])
+			}
 		}
+		s.InitTime = orDefault(initTime, c, 0)
 		if cyclic != nil {
 			s.Cyclic = cyclic[c]
 		}

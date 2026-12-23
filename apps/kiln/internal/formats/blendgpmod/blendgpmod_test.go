@@ -80,7 +80,17 @@ func compare(t *testing.T, name string, noted ...string) {
 				}
 				// Build may note that it is not animated, and is compared all the same.
 				build := slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "greasepencilbuild" })
-				d, notes := Apply(o, li, o.GreasePencil.Drawings[l.At(frame)], Key{Shown: true, Frame: frame, Start: l.Frames[0].Frame})
+				// The key shown at the frame, and the next one, which ends it.
+				key := Key{Shown: true, Frame: frame, Start: l.Frames[0].Frame}
+				for ki, k := range l.Frames {
+					if float64(k.Frame) <= frame {
+						key.Start, key.End = k.Frame, 0
+						if ki+1 < len(l.Frames) {
+							key.End = l.Frames[ki+1].Frame
+						}
+					}
+				}
+				d, notes := Apply(o, li, o.GreasePencil.Drawings[l.At(frame)], key)
 				if (len(notes) > 0) != skip && !(build && !skip) {
 					t.Errorf("layer %s notes %q", l.Name, notes)
 				}
@@ -131,7 +141,7 @@ func near(got []float32, want []float64, tol float64) bool {
 }
 
 func TestModifiersMatchBlender(t *testing.T) {
-	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B", "EnvelopeDeform", "ShrinkSmooth", "AngleZ")
+	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B", "EnvelopeDeform", "ShrinkSmooth", "AngleZ", "BuildSpeedShrink")
 }
 
 // TestTimeOffsetMatchesBlender checks the key each layer of the objects with a Time Offset modifier shows at every frame from -2 to 25 against Blender's.
