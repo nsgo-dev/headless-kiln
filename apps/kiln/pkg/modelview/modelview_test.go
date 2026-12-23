@@ -1130,6 +1130,42 @@ parts:
 	})
 }
 
+func TestViewWheelZoomsInsteadOfScrollingThePage(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+
+	ctrl := NewController()
+	ctrl.SetScene(res.Scene, true)
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return core.Scroll{
+			TestID: "page",
+			Style:  core.Style{Width: core.Pt(120), Height: core.Pt(120)},
+			Children: []core.Node{
+				Props{
+					TestID:       "wheel",
+					Controller:   ctrl,
+					AllowPanZoom: true,
+					Style:        core.Style{Width: core.Pt(80), Height: core.Pt(80)},
+				},
+				core.View{Style: core.Style{Height: core.Pt(800)}},
+			},
+		}
+	}, nsgotest.Size(120, 120), nsgotest.NoGPU(), nsgotest.ManualFrames())
+	app.Settle()
+
+	before := ctrl.Camera().Distance
+	app.Wheel("id:wheel-input", core.Point{Y: -40}, core.Modifiers{})
+	if got := ctrl.Camera().Distance; got == before {
+		t.Fatalf("wheel did not zoom the model: distance stayed %v", got)
+	}
+	if off := app.Find("id:page").Offset; off.Y != 0 {
+		t.Fatalf("wheel over the model also scrolled the page to %v", off)
+	}
+}
+
 func TestViewNoGPUStaysResponsiveAndDoesNotSpin(t *testing.T) {
 	_, cadPath, _, _, _ := writeTestSources(t)
 	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})

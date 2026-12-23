@@ -606,14 +606,15 @@ func buildStatsOverlay(statsTextSig *core.Signal[string]) core.Node {
 			},
 		},
 		Children: []core.Node{
-			ui.Tabular(core.Text{
+			core.Text{
 				TestID:      "kiln-preview-stats-text",
 				ContentFunc: func() string { return statsTextSig.Get() },
 				Style: core.Style{
-					FontSize: 11,
-					Color:    hudTextColor,
+					FontSize:    11,
+					FontVariant: core.FontTabularNums,
+					Color:       hudTextColor,
 				},
-			}),
+			},
 		},
 	}
 }
@@ -795,7 +796,7 @@ func buildPlaybackBar(
 				},
 				Style: core.Style{FlexGrow: 1},
 			},
-			ui.Tabular(core.Text{
+			core.Text{
 				TestID: "kiln-preview-anim-time",
 				ContentFunc: func() string {
 					return fmt.Sprintf(
@@ -807,11 +808,12 @@ func buildPlaybackBar(
 					)
 				},
 				Style: core.Style{
-					FontSize:   12,
-					Color:      timeTextColor,
-					FlexShrink: core.NoShrink,
+					FontSize:    12,
+					FontVariant: core.FontTabularNums,
+					Color:       timeTextColor,
+					FlexShrink:  core.NoShrink,
 				},
-			}),
+			},
 			toolbarButton(
 				"kiln-preview-anim-speed",
 				func() string { return FormatPlaybackSpeed(animSpeedSig.Get()) },
