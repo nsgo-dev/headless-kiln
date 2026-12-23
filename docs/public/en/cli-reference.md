@@ -1388,7 +1388,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-iterations passes` | `3` | -mode isotropic: split, collapse, flip and relax passes (1-12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-triangles cap` | `50000` | -mode isotropic: triangle cap while splitting edges (100-250000) |
+| `-max-tris cap` | `50000` | -mode isotropic: triangle cap while splitting edges (100-250000) |
 | `-mode mode` | `voxel` | remesh mode: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges; blocks, smooth and sharp rebuild it of quads on an octree as Blender's Remesh modifier does in those modes, with Z up, blocks as cubes, smooth at the mean of where the surface crosses each cell and sharp keeping edges and corners |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-remeshed.glb) |
 | `-octree-depth depth` | `4` | -mode blocks, smooth or sharp: octree depth, 2^depth cells along each axis (1-24) |
@@ -1679,7 +1679,7 @@ kiln decals [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl>
 | `-rules rules` | `grime,cracks,puddles,leaks` | comma-separated sampling rules: grime, cracks, puddles, leaks |
 | `-seed seed` | `1` | random seed; the same level, flags and seed give the same decals |
 | `-size ranges` |  | rule=min:max,... decal width ranges in metres (defaults grime 0.8:1.6, cracks 0.4:0.9, puddles 0.7:1.5, leaks 0.3:0.6, impacts 0.6:1) |
-| `-texture-size pixels` | `256` | decal texture size in pixels |
+| `-tex-size pixels` | `256` | decal texture size in pixels |
 
 ## kiln footprint
 
@@ -1841,8 +1841,8 @@ kiln garment [flags] <file.pattern.yaml>
 | `-merge` |  | write the body into the output with the garment |
 | `-o .glb` |  | output .glb (default out/\<pattern>.glb) |
 | `-sew-steps steps` | `120` | simulation steps (60 a second) the seams take to close before they weld |
+| `-tex-size pixels` | `2048` | width in pixels of the square texture -texel-density is measured on |
 | `-texel-density pixels` | `10` | texture pixels per centimetre of cloth, which scales the pattern into UVs |
-| `-texture-size pixels` | `2048` | width in pixels of the square texture -texel-density is measured on |
 | `-thickness metres` | `0.004` | clearance in metres the cloth keeps from the body |
 
 ## kiln vcolor
