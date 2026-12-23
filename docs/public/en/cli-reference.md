@@ -7597,9 +7597,9 @@ kiln police [flags]
 | `-depth metres` |  | override prop depth in metres (0 uses preset default) |
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-kind kind` | `detective-desk` | police precinct prop kind: detective-desk, evidence-board, mugshot-wall, holding-bench, dispatch-radio, locker-evidence, barricade-horse, precinct-bullpen |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `detective-desk` | police precinct prop type: detective-desk, evidence-board, mugshot-wall, holding-bench, dispatch-radio, locker-evidence, barricade-horse, precinct-bullpen |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln worksite
@@ -7615,9 +7615,9 @@ kiln worksite [flags]
 | `-depth metres` |  | override prop depth in metres (0 uses preset default) |
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-kind kind` | `crane-base` | construction worksite prop kind: crane-base, cement-mixer, rebar-pallet, traffic-cones, porta-cabin, pipe-trench, scaffold-frame, worksite-yard |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `crane-base` | construction worksite prop type: crane-base, cement-mixer, rebar-pallet, traffic-cones, porta-cabin, pipe-trench, scaffold-frame, worksite-yard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln normdetail
@@ -7675,9 +7675,9 @@ kiln viking [flags]
 | `-depth metres` |  | override prop depth in metres (0 uses preset default) |
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-kind kind` | `dragon-prow` | Viking prop kind: dragon-prow, mead-table, runestone, shield-rack, hearth-pit, timber-gate, war-banner, longhouse-hall |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `dragon-prow` | Viking prop type: dragon-prow, mead-table, runestone, shield-rack, hearth-pit, timber-gate, war-banner, longhouse-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skatepark
@@ -7690,13 +7690,13 @@ kiln skatepark [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses kind default) |
-| `-height metres` |  | override prop height in metres (0 uses kind default) |
+| `-depth metres` |  | override prop depth in metres (0 uses type default) |
+| `-height metres` |  | override prop height in metres (0 uses type default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-kind kind` | `half-pipe` | skatepark prop kind: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-width metres` |  | override prop width in metres (0 uses kind default) |
+| `-type type` | `half-pipe` | skatepark prop type: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza |
+| `-width metres` |  | override prop width in metres (0 uses type default) |
 
 ## kiln submarine
 

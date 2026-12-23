@@ -24,7 +24,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		"-style", "laser",
 		"-height", "2.0",
 		"-yaw", "45",
-		"-lit", "20",
+		"-elev", "20",
 		"-hull-color", "#d8e0e8",
 		"-metal-color", "#26303c",
 		"-glow-color", "#00f0ff",
@@ -69,7 +69,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		"-style", "sentry",
 		"-lit=false",
 		"-yaw", "-30",
-		"-lit", "-10",
+		"-elev", "-10",
 		"-o", outSentry,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh turret sentry exit %d, stderr=%s", code, stderr.String())
@@ -114,8 +114,8 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "turret", "-height", "0.1", "-o", outPath},
 		{"gen", "mesh", "turret", "-height", "50", "-o", outPath},
 		{"gen", "mesh", "turret", "-yaw", "190", "-o", outPath},
-		{"gen", "mesh", "turret", "-lit", "70", "-o", outPath},
-		{"gen", "mesh", "turret", "-lit", "-40", "-o", outPath},
+		{"gen", "mesh", "turret", "-elev", "70", "-o", outPath},
+		{"gen", "mesh", "turret", "-elev", "-40", "-o", outPath},
 		{"gen", "mesh", "turret", "-hull-color", "badhex", "-o", outPath},
 	}
 

@@ -23,7 +23,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 		"-style", "dish",
 		"-radius", "1.8",
 		"-yaw", "45",
-		"-lit", "50",
+		"-elev", "50",
 		"-dish-color", "#e8ecf0",
 		"-base-color", "#525860",
 		"-accent-color", "#d94e28",
@@ -118,7 +118,7 @@ func TestMeshRadarCLIUsageErrors(t *testing.T) {
 		{"radius too small", []string{"gen", "mesh", "radar", "-radius", "0.05", "-o", out}},
 		{"radius too large", []string{"gen", "mesh", "radar", "-radius", "99", "-o", out}},
 		{"yaw out of range", []string{"gen", "mesh", "radar", "-yaw", "220", "-o", out}},
-		{"elevation out of range", []string{"gen", "mesh", "radar", "-lit", "90", "-o", out}},
+		{"elevation out of range", []string{"gen", "mesh", "radar", "-elev", "90", "-o", out}},
 		{"bad dish color", []string{"gen", "mesh", "radar", "-dish-color", "nothex", "-o", out}},
 	}
 

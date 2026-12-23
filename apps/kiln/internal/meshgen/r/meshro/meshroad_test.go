@@ -25,7 +25,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 		"-camber", "0.1",
 		"-steps", "10",
 		"-uv-tile-v", "0.2",
-		"-lit", "#2d3035",
+		"-surface-color", "#2d3035",
 		"-curb-color", "#b0aca4",
 		"-json",
 		"-o", outBridge,
@@ -117,7 +117,7 @@ func TestMeshRoadCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "road", "-lit", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "road", "-surface-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

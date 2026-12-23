@@ -17,7 +17,7 @@ func TestSkateparkCLISingleJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"skatepark", "-lit", "half-pipe", "-seed", "19", "-o", out, "-json",
+		"skatepark", "-type", "half-pipe", "-seed", "19", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -52,10 +52,10 @@ func TestSkateparkCLIAllKinds(t *testing.T) {
 		out := filepath.Join(dir, kind+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"skatepark", "-lit", kind, "-seed", "5", "-o", out,
+			"skatepark", "-type", kind, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("skatepark -lit %s: exit=%d stderr=%s", kind, code, stderr.String())
+			t.Fatalf("skatepark -type %s: exit=%d stderr=%s", kind, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), kind) {
 			t.Errorf("stdout missing kind %q: %q", kind, stdout.String())
@@ -73,7 +73,7 @@ func TestSkateparkCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"skatepark", "-lit", "funbox-ledge",
+		"skatepark", "-type", "funbox-ledge",
 		"-width", "5.2", "-depth", "7.4", "-height", "1.3",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -102,7 +102,7 @@ func TestSkateparkCLIUsageErrors(t *testing.T) {
 		{"missing output", []string{"skatepark"}},
 		{"positional arg", []string{"skatepark", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"skatepark", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown kind", []string{"skatepark", "-lit", "mega-ramp", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown kind", []string{"skatepark", "-type", "mega-ramp", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"skatepark", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"skatepark", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"skatepark", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

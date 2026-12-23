@@ -25,7 +25,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 		"-height", "4.0",
 		"-spiral-deg", "270",
 		"-railings",
-		"-lit", "#a09b92",
+		"-base-color", "#a09b92",
 		"-rail-color", "#2f343a",
 		"-json",
 		"-o", outPath,
@@ -89,7 +89,7 @@ func TestMeshStairsCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "stairs", "-height", "-2", "-o", outPath},
 		{"gen", "mesh", "stairs", "-depth", "0", "-o", outPath},
 		{"gen", "mesh", "stairs", "-layout", "spiral", "-spiral-deg", "0", "-o", outPath},
-		{"gen", "mesh", "stairs", "-lit", "bad", "-o", outPath},
+		{"gen", "mesh", "stairs", "-base-color", "bad", "-o", outPath},
 		{"gen", "mesh", "stairs", "-rail-color", "#xyz123", "-o", outPath},
 	}
 	for _, args := range cases {

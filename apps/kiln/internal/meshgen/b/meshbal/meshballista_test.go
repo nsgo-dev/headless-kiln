@@ -23,7 +23,7 @@ func TestMeshBallistaCLIJSON(t *testing.T) {
 		"-style", "elven",
 		"-length", "2.4",
 		"-span", "2.1",
-		"-lit", "15",
+		"-elev", "15",
 		"-loaded=true",
 		"-wood-color", "#4b382a",
 		"-metal-color", "#6e747c",
@@ -118,8 +118,8 @@ func TestMeshBallistaCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "ballista", "-o", outPath, "extra"},
 		{"gen", "mesh", "ballista", "-o", outPath, "-length", "0.1"},
 		{"gen", "mesh", "ballista", "-o", outPath, "-span", "0"},
-		{"gen", "mesh", "ballista", "-o", outPath, "-lit", "60"},
-		{"gen", "mesh", "ballista", "-o", outPath, "-lit", "-25"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-elev", "60"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-elev", "-25"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

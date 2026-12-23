@@ -245,9 +245,9 @@ func TestMeshClockTowerCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "clocktower", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-hour", "-1", "-o", outPath},
-		{"gen", "mesh", "clocktower", "-hour", "12", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-hour", "12.5", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-minute", "-1", "-o", outPath},
-		{"gen", "mesh", "clocktower", "-minute", "60", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-minute", "60.5", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-finish", "marble", "-o", outPath},
 	}
 

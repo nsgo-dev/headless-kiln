@@ -184,7 +184,7 @@ func TestMeshLaserCannonFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
-	argsBase := []string{"gen", "mesh", "lasercannon", "-style", "tripod", "-yaw", "15", "-lit", "8", "-lens-color", "cyan", "-seed", "42"}
+	argsBase := []string{"gen", "mesh", "lasercannon", "-style", "tripod", "-yaw", "15", "-elev", "8", "-lens-color", "cyan", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -214,7 +214,7 @@ func TestMeshLaserCannonCLIPlainAndErrors(t *testing.T) {
 		"gen", "mesh", "lasercannon",
 		"-style", "orbital",
 		"-yaw", "30",
-		"-lit", "18",
+		"-elev", "18",
 		"-lens-color", "red",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -233,8 +233,8 @@ func TestMeshLaserCannonCLIPlainAndErrors(t *testing.T) {
 		{"gen", "mesh", "lasercannon", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "lasercannon", "-height", "0.1", "-o", outPath},
 		{"gen", "mesh", "lasercannon", "-yaw", "200", "-o", outPath},
-		{"gen", "mesh", "lasercannon", "-lit", "-40", "-o", outPath},
-		{"gen", "mesh", "lasercannon", "-lit", "90", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-elev", "-40", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-elev", "90", "-o", outPath},
 		{"gen", "mesh", "lasercannon", "-lens-color", "purple", "-o", outPath},
 	}
 	for _, args := range cases {
