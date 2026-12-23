@@ -285,8 +285,16 @@ def timed(name, *mods):
     scene.collection.objects.link(ob)
     for props in mods:
         m = ob.modifiers.new("Time", "GREASE_PENCIL_TIME")
+        segs = props.pop("segments", [])
         for k, v in props.items():
             setattr(m, k, v)
+        # Chain segments are added by an operator; the modifier starts with one.
+        for _ in segs[1:]:
+            with bpy.context.temp_override(object=ob, active_object=ob):
+                bpy.ops.object.grease_pencil_time_modifier_segment_add(modifier=m.name)
+        for i, seg in enumerate(segs):
+            for k, v in seg.items():
+                setattr(m.segments[i], k, v)
     TIMES.append(ob)
 
 
@@ -304,6 +312,8 @@ timed("TimeCustom", {"use_custom_frame_range": True, "frame_start": 3, "frame_en
 timed("TimeCustomReverse", {"mode": "REVERSE", "use_custom_frame_range": True, "frame_start": 3, "frame_end": 7})
 timed("TimeLayer", {"offset": 3, "tree_node_filter": "T2"})
 timed("TimeStack", {"offset": 2}, {"mode": "REVERSE"})
+timed("TimeChain", {"mode": "CHAIN", "segments": [{"segment_start": 2, "segment_end": 5}, {"segment_start": 9, "segment_end": 6, "segment_mode": "REVERSE", "segment_repeat": 2}]})
+timed("TimeChainPingPong", {"mode": "CHAIN", "use_keep_loop": False, "offset": 3, "frame_scale": 0.5, "segments": [{"segment_start": 1, "segment_end": 9, "segment_mode": "PINGPONG"}]})
 
 golden = {"blender": bpy.app.version_string, "objects": {}, "keys": {}}
 for ob in OBJECTS:
