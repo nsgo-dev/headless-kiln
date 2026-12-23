@@ -1,4 +1,4 @@
-# Writes the OBJ and STL files in testdata/import/files and builds testdata/import/obj_b52.blend, whose object's Geometry Nodes modifier reads an OBJ file of n-gons, materials, texture coordinates and normals with Import OBJ, and import/import_mesh_b52.blend, whose objects read triangle-only OBJ and STL files with Import OBJ and Import STL, missing files among them; and a .json beside each, the whole geometry Blender evaluates for each object.
+# Writes the OBJ and STL files in testdata/import/files and builds testdata/import/obj_b52.blend, whose objects' Geometry Nodes modifiers read with Import OBJ an OBJ file of n-gons, materials, texture coordinates and normals, and one of n-gons in groups and smoothing groups whose objects share vertices, and import/import_mesh_b52.blend, whose objects read triangle-only OBJ and STL files with Import OBJ and Import STL, missing files among them; and a .json beside each, the whole geometry Blender evaluates for each object.
 #
 #   timeout 300 Blender -b --factory-startup --python make_import_mesh_fixtures.py -- <testdata dir>/import
 import os
@@ -64,6 +64,34 @@ s off
 usemtl Blue
 f 8/8/3 9/9/3 10/10/3 11/11/3 12/12/3
 """)
+# Two objects without normals or texture coordinates, of n-gons in two g groups and alternating materials, smooth only in smoothing groups: the first leaves a vertex unused, and the second uses some of the first's vertices and its own out of the order the file lists them.
+write("topology.obj", """mtllib shapes.mtl
+o First
+v 0 0 0
+v 1 0 0
+v 1 1 0.2
+v 0 1 0
+v 2 0 0.1
+v 2 1 0
+v 9 9 9
+g top
+s 1
+usemtl Blue
+f 1 2 3 4
+usemtl Red
+f 2 5 6 3
+g bottom
+usemtl Blue
+f 4 3 6
+o Second
+v 3 0 0
+v 3 1 0.3
+v 4 0.5 0
+s off
+f 9 6 5 8 10
+s 2
+f 8 5 2
+""")
 # Triangles only, without a material library, texture coordinates or normals, sharing their vertices, and without an o statement; each face brings its new vertices in the order of the v statements, so the vertex order Blender keeps is the one they are first used in.
 write("plain.obj", """v 0 0 0
 v 1 0 0
@@ -95,9 +123,10 @@ def importer(name, idname, path):
     t.attach(ob)
 
 
-# Each .blend is saved first, so the // paths resolve beside it. obj_b52 holds the file with n-gons, which kiln reads triangulated.
+# Each .blend is saved first, so the // paths resolve beside it. obj_b52 holds the files with n-gons.
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "obj_b52.blend"))
 importer("OBJShapes", "GeometryNodeImportOBJ", "//files/shapes.obj")
+importer("OBJTopology", "GeometryNodeImportOBJ", "//files/topology.obj")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "obj_b52.blend"), compress=True)
 gnlib.record_geometry(os.path.join(OUT, "obj_b52.json"))
 
