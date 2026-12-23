@@ -12,9 +12,9 @@ import (
 
 // The Remesh modifier's octree modes and its Remove Disconnected flag as Blender saves them.
 const (
-	remeshBlocks             = 0
-	remeshSmoothMode         = 1
-	remeshSharpMode          = 2
+	OctreeBlocks             = 0
+	OctreeSmooth             = 1
+	OctreeSharp              = 2
 	remeshRemoveDisconnected = 1
 )
 
@@ -53,8 +53,8 @@ func (c *remeshCell) add(p, n vec3) {
 	}
 }
 
-// remeshOctree is the Remesh modifier's Blocks, Smooth and Sharp modes, dual contouring as Ju, Losasso, Schaefer and Warren describe it in "Dual Contouring of Hermite Data" (2002) on a uniform grid. The grid is a cube 2^depth cells wide, the mesh's largest extent divided by scale, centred on its bounds. A grid corner is inside when the row along X from it crosses the triangles an odd number of times beyond it; each grid edge whose ends differ gets a quad joining the vertices of its four cells, facing out. The crossing on an edge is the first triangle's among those it crosses, and a cell's points are those on its twelve edges, whether their ends differ or not. Blocks puts each vertex at its cell's centre, Smooth at the mean of its points, and Sharp at the point nearest that mean that best fits the planes through the points along their faces' normals, solved only along the directions in which the normals' outer products sum to at least remeshSharpCut. Vertices come in the octree's order, faces by their first cell. Remove Disconnected then drops each piece whose face count plus one is below threshold times the largest piece's.
-func remeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow float64) (*blend.Mesh, error) {
+// RemeshOctree is the Remesh modifier's Blocks, Smooth and Sharp modes, mode OctreeBlocks, OctreeSmooth or OctreeSharp, dual contouring as Ju, Losasso, Schaefer and Warren describe it in "Dual Contouring of Hermite Data" (2002) on a uniform grid. The grid is a cube 2^depth cells wide, the mesh's largest extent divided by scale, centred on its bounds. A grid corner is inside when the row along X from it crosses the triangles an odd number of times beyond it; each grid edge whose ends differ gets a quad joining the vertices of its four cells, facing out. The crossing on an edge is the first triangle's among those it crosses, and a cell's points are those on its twelve edges, whether their ends differ or not. Blocks puts each vertex at its cell's centre, Smooth at the mean of its points, and Sharp at the point nearest that mean that best fits the planes through the points along their faces' normals, solved only along the directions in which the normals' outer products sum to at least remeshSharpCut. Vertices come in the octree's order, faces by their first cell. Remove Disconnected then drops each piece whose face count plus one is below removeBelow times the largest piece's; a removeBelow of 0 keeps them all.
+func RemeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow float64) (*blend.Mesh, error) {
 	if depth < 1 || depth > 24 {
 		return nil, fmt.Errorf("octree depth %d is not evaluated", depth)
 	}
@@ -251,9 +251,9 @@ func remeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow f
 		index[c] = int32(n)
 		var p vec3
 		switch mode {
-		case remeshBlocks:
+		case OctreeBlocks:
 			p = vec3{float64(c[0]) + 0.5, float64(c[1]) + 0.5, float64(c[2]) + 0.5}
-		case remeshSmoothMode:
+		case OctreeSmooth:
 			p = scale3(acc[c].sum, 1/float64(acc[c].n))
 		default:
 			p = acc[c].sharp()

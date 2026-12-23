@@ -32,8 +32,13 @@ type BevelStep struct {
 	Affect          string   `yaml:"affect,omitempty"`
 }
 
-// RemeshStep configures a remesh step, as kiln remesh does.
+// RemeshStep configures a remesh step, as kiln remesh does: Mode is voxel (the default), blocks, smooth or sharp, the voxel mode reading Resolution through UnwrapUV and the others OctreeDepth, OctreeScale and RemoveDisconnected.
 type RemeshStep struct {
+	Mode               string   `yaml:"mode,omitempty"`
+	OctreeDepth        int      `yaml:"octreeDepth,omitempty"`
+	OctreeScale        *float64 `yaml:"octreeScale,omitempty"`
+	RemoveDisconnected float64  `yaml:"removeDisconnected,omitempty"`
+
 	Resolution     int     `yaml:"resolution,omitempty"`
 	VoxelSize      float64 `yaml:"voxelSize,omitempty"`
 	Sharp          bool    `yaml:"sharp,omitempty"`
