@@ -79,7 +79,7 @@ def build_mesh_deform():
     def deformed_by(name, c, loc, dynamic=False):
         ob = ball(name, loc, (0, 0.4, -0.3), (1.2, 1.0, 0.8))
         m = ob.modifiers.new("MeshDeform", "MESH_DEFORM")
-        # A dynamic bind keeps a grid of weights, the larger the finer, so it binds coarser to keep the fixture small.
+        # A dynamic bind keeps a grid of weights, the larger the finer, so these bind coarser to keep the fixture small.
         m.object, m.precision, m.use_dynamic_bind = c, 2 if dynamic else 4, dynamic
         return ob, m
 
@@ -93,6 +93,28 @@ def build_mesh_deform():
     deformed_by("MeshDeformUnbound", c, (0, 0.3, 0.1))
     ob, m = deformed_by("MeshDeformDynamic", c, (0.1, 0, 0), dynamic=True)
     bind(ob, m, bpy.ops.object.meshdeform_bind)
+    # A dynamic bind follows the modifiers before it: a displace that grows after binding pushes the ball out, some vertices past the grid's first cell centres and beyond it.
+    ob = ball("MeshDeformDynamicPushed", (0.1, 0.1, 0), (0, 0.4, -0.3), (1.2, 1.0, 0.8))
+    push = ob.modifiers.new("Push", "DISPLACE")
+    push.strength = 0.0
+    m = ob.modifiers.new("MeshDeform", "MESH_DEFORM")
+    m.object, m.precision, m.use_dynamic_bind = c, 3, True
+    bind(ob, m, bpy.ops.object.meshdeform_bind)
+    push.strength = 3.5
+    # A rod running out of the cage, whose vertices outside it at binding stay put, held by an inverted vertex group.
+    def rod(bm):
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.5, radius2=0.5, depth=8)
+        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if (e.verts[0].co - e.verts[1].co).length > 4], cuts=15)
+    ob = bmesh_object("MeshDeformDynamicRod", rod)
+    ob.location, ob.rotation_euler = (0.2, 0.1, 0.1), (0.5, 0.2, 0.1)
+    ramp_group(ob, "Hold", 2, -2, 2)
+    push = ob.modifiers.new("Push", "DISPLACE")
+    push.strength = 0.0
+    m = ob.modifiers.new("MeshDeform", "MESH_DEFORM")
+    m.object, m.precision, m.use_dynamic_bind = c, 3, True
+    bind(ob, m, bpy.ops.object.meshdeform_bind)
+    m.vertex_group, m.invert_vertex_group = "Hold", True
+    push.strength = 0.3
     # The cage is reshaped and turned after binding; turning the cage object turns the moves its reshaping makes.
     jitter(c, 0.3)
     c.location, c.rotation_euler = (0.6, 0.2, -0.1), (0.35, 0.1, 0.25)

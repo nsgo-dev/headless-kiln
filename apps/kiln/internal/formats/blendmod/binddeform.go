@@ -20,7 +20,7 @@ const (
 	surfaceModeCentred = 2
 )
 
-// MeshDeform is the Mesh Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, weights over the cage's vertices and the cage's vertices as they were; each vertex moves by the weighted mean of how far the cage's vertices have moved since, turned and scaled from the cage's space into the object's by the two objects' current transforms, so moving the cage object alone moves nothing. The vertex group weight blends each vertex between where it was and where it goes. An unbound modifier leaves the mesh as it is, as Blender does; a dynamic bind, a cage with modifiers or shape keys of its own, and a mesh or cage whose vertex count has changed since binding are errors.
+// MeshDeform is the Mesh Deform modifier with its bind data, as Blender's evaluated meshes show it: the harmonic coordinates of Joshi et al. (2007) over the cage, solved on a grid when binding. A static bind stores, for each vertex, weights over the cage's vertices and the cage's vertices as they were; each vertex moves by the weighted mean of how far the cage's vertices have moved since, turned and scaled from the cage's space into the object's by the two objects' current transforms, so moving the cage object alone moves nothing. A dynamic bind stores the grid instead, a cube of cells over the cage's space with weights at each cell's centre (those outside the cage the weights of a point on its surface), and which vertices lay inside the cage; each of those is placed in the cage's space by the objects' current transforms and takes the weights there, trilinear between the eight centres around it, its cell found by dropping the fraction toward zero (so just below the first centre the weights extend past it) and the centres past the grid's edge taken at the edge, divided by their sum. A vertex whose weights sum to zero or less, or that lay outside the cage, stays put. The vertex group weight blends each vertex between where it was and where it goes. An unbound modifier leaves the mesh as it is, as Blender does; a cage with modifiers or shape keys of its own, and a mesh or cage whose vertex count has changed since binding, are errors.
 func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	cage := md.Objects["object"]
@@ -30,19 +30,12 @@ func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 	}
 	flag := v.Int("flag")
 	switch {
-	case flag&meshDeformDynamic != 0:
-		return nil, errors.New("a dynamic bind is not evaluated")
 	case hasModifiers(cage) || len(cage.Mesh.ShapeKeys) > 0:
 		return nil, errors.New("a cage with modifiers or shape keys of its own is not evaluated")
 	case int(v.Int("totvert")) != len(m.Positions):
 		return nil, errors.New("a mesh whose vertex count changed since it was bound is not evaluated")
 	case int(v.Int("totcagevert")) != len(cage.Mesh.Positions) || len(bound) < 3*len(cage.Mesh.Positions):
 		return nil, errors.New("a cage whose vertex count changed since it was bound is not evaluated")
-	}
-	influences := v.Elems("bindinfluences")
-	offsets := v.Int32s("bindoffsets")
-	if len(offsets) < len(m.Positions)+1 {
-		return nil, errors.New("the bind data is incomplete")
 	}
 	// The bound cage positions are in the space the bind matrix takes the cage's to.
 	var bindMat blend.Mat4
@@ -56,8 +49,26 @@ func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 		rest := unbind.Point([3]float64{float64(bound[3*c]), float64(bound[3*c+1]), float64(bound[3*c+2])})
 		moves[c] = sub(f64(p), rest)
 	}
-	_, toObject := localTo(o, cage)
+	toCage, toObject := localTo(o, cage)
 	weights := groupWeights(o, m, v.String("defgrp_name"), flag&meshDeformInvert != 0)
+	if flag&meshDeformDynamic != 0 {
+		grid, err := newDynamicGrid(v, len(m.Positions))
+		if err != nil {
+			return nil, err
+		}
+		return moved(m, func(i int, p [3]float64) [3]float64 {
+			d, ok := grid.move(i, toCage.Point(p), moves)
+			if !ok {
+				return p
+			}
+			return add(p, scale3(toObject.Vector(d), weightAt(weights, i)))
+		}), nil
+	}
+	influences := v.Elems("bindinfluences")
+	offsets := v.Int32s("bindoffsets")
+	if len(offsets) < len(m.Positions)+1 {
+		return nil, errors.New("the bind data is incomplete")
+	}
 	disp := make([][3]float64, len(m.Positions))
 	for i := range disp {
 		var sum float64
@@ -75,6 +86,85 @@ func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 		}
 	}
 	return moved(m, func(i int, p [3]float64) [3]float64 { return add(p, disp[i]) }), nil
+}
+
+// dynamicGrid is a dynamic Mesh Deform bind: a cube of size³ cells from min, each width wide, x running fastest, each cell's centre holding weights over the cage's vertices; and which vertices lay inside the cage.
+type dynamicGrid struct {
+	size    int
+	min     [3]float64
+	width   float64
+	cells   [][]meshDeformInfluence
+	unbound []bool
+}
+
+type meshDeformInfluence struct {
+	vertex int
+	weight float64
+}
+
+func newDynamicGrid(v blend.Value, verts int) (*dynamicGrid, error) {
+	g := &dynamicGrid{size: int(v.Int("dyngridsize")), width: v.Float("dyncellwidth")}
+	copy(g.min[:], v.Floats("dyncellmin"))
+	cells, influences, bound := v.Elems("dyngrid"), v.Elems("dyninfluences"), v.Int32s("dynverts")
+	if g.size <= 0 || g.width <= 0 || len(cells) < g.size*g.size*g.size || len(bound) < verts {
+		return nil, errors.New("the dynamic bind data is incomplete")
+	}
+	g.cells = make([][]meshDeformInfluence, len(cells))
+	for c, cell := range cells {
+		off, n := int(cell.Int("offset")), int(cell.Int("influences_num", "totinfluence"))
+		if off < 0 || n < 0 || off+n > len(influences) {
+			return nil, errors.New("the dynamic bind data is incomplete")
+		}
+		for _, in := range influences[off : off+n] {
+			g.cells[c] = append(g.cells[c], meshDeformInfluence{int(in.Int("vertex")), in.Float("weight")})
+		}
+	}
+	g.unbound = make([]bool, verts)
+	for i := range verts {
+		g.unbound[i] = bound[i] == 0
+	}
+	return g, nil
+}
+
+// move returns how far vertex i, at q in the cage's space, moves in that space when the cage's vertices have moved by moves; false when it stays put.
+func (g *dynamicGrid) move(i int, q [3]float64, moves [][3]float64) ([3]float64, bool) {
+	if g.unbound[i] {
+		return [3]float64{}, false
+	}
+	var base [3]int
+	var frac [3]float64
+	for k := range 3 {
+		x := (q[k]-g.min[k])/g.width - 0.5
+		base[k] = int(x) // toward zero, as Blender drops the fraction
+		frac[k] = x - float64(base[k])
+	}
+	clampIndex := func(x int) int { return min(max(x, 0), g.size-1) }
+	var d [3]float64
+	total := 0.0
+	for corner := range 8 {
+		f := 1.0
+		var idx [3]int
+		for k := range 3 {
+			if corner>>k&1 == 1 {
+				f *= frac[k]
+				idx[k] = clampIndex(base[k] + 1)
+			} else {
+				f *= 1 - frac[k]
+				idx[k] = clampIndex(base[k])
+			}
+		}
+		for _, in := range g.cells[idx[0]+g.size*(idx[1]+g.size*idx[2])] {
+			if in.vertex < 0 || in.vertex >= len(moves) {
+				continue
+			}
+			total += f * in.weight
+			d = add(d, scale3(moves[in.vertex], f*in.weight))
+		}
+	}
+	if !(total > 0) {
+		return [3]float64{}, false
+	}
+	return scale3(d, 1/total), true
 }
 
 // SurfaceDeform is the Surface Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, a set of places on the target's faces, each a weighted sum of a face's vertices (all of a polygon's, three of them, or two and the polygon's centre), its distance along the face's normal and its influence. A vertex goes to the influence-weighted mean of those places on the target as it is now, each off its face along the face's Newell normal by its distance, taken into the object's space by the transform the objects had when it was bound, so moving the target object alone moves nothing. The strength and the vertex group weight blend each vertex between where it was and where it goes, and a vertex a sparse bind left out stays put. An unbound modifier leaves the mesh as it is, as Blender does; a target with modifiers or shape keys of its own, or whose vertex or face count has changed since binding, is an error.
