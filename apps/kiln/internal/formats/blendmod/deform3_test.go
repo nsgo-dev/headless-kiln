@@ -8,9 +8,7 @@ import (
 // TestDeform3MatchesBlender runs every object's modifiers of the third deform fixture (testdata/gen/make_deform3_fixtures.py), the deformers that keep bind data, and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal; the objects with settings kiln reports must fail with an error naming them.
 func TestDeform3MatchesBlender(t *testing.T) {
 	sc, golden := loadDeformFixture(t, "deform3_b52")
-	reported := map[string]string{
-		"MeshDeformDynamic": "dynamic bind",
-	}
+	reported := map[string]string{}
 	seen := 0
 	for _, o := range sc.Objects {
 		if o.Mesh == nil || o.Type != "mesh" {
