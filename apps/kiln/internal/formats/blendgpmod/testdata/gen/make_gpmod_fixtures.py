@@ -126,7 +126,7 @@ def obj(name, kind, **props):
         for k, v in props.items():
             if k == "material_filter":
                 v = bpy.data.materials[v]
-            elif k in ("object", "offset_object", "target", "auxiliary_target"):
+            elif k in ("object", "offset_object", "target", "auxiliary_target") and isinstance(v, str):
                 v = bpy.data.objects[v]
             setattr(m, k, v)
     OBJECTS.append(ob)
@@ -223,6 +223,17 @@ segments(obj("Dash", "GREASE_PENCIL_DASH", dash_offset=1), {"dash": 3, "gap": 2,
 segments(obj("DashMulti", "GREASE_PENCIL_DASH", dash_offset=-2), {"dash": 2, "gap": 0}, {"dash": 1, "gap": 1, "radius": 0.7, "use_cyclic": True}, {"dash": 3, "gap": 2, "material_index": 0})
 segments(obj("DashPaper", "GREASE_PENCIL_DASH", material_filter="Paper"), {"dash": 1, "gap": 1})
 segments(obj("DashDots", "GREASE_PENCIL_DASH"), {"dash": 1, "gap": 0}, {"dash": 1, "gap": 0})
+# Outline draws as the scene camera's orientation sees the strokes.
+cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+cam.location = (2.3, -4.1, 3.2)
+cam.rotation_euler = (math.radians(58), math.radians(4), math.radians(31))
+scene.collection.objects.link(cam)
+scene.camera = cam
+obj("OutlineFlat", "GREASE_PENCIL_OUTLINE", subdivision=0, use_keep_shape=False, thickness=4, outline_material=bpy.data.materials["Paper"])
+obj("OutlineSample", "GREASE_PENCIL_OUTLINE", subdivision=1, sample_length=0.05, object="Pivot")
+scaled = obj("OutlineScaled", "GREASE_PENCIL_OUTLINE", subdivision=2, thickness=3)
+scaled.scale = (1.5, 0.8, 1.1)
+scaled.rotation_euler = (0.3, 0.1, 0.5)
 obj("ShrinkNearest", "GREASE_PENCIL_SHRINKWRAP", target="Target", offset=0.05, smooth_factor=0.0)
 obj("ShrinkVertex", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_method="NEAREST_VERTEX", smooth_factor=0.0)
 obj("ShrinkProject", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_method="PROJECT", use_project_z=True, use_negative_direction=True, offset=0.02, smooth_factor=0.0)
