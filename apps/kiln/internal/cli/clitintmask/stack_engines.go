@@ -46,7 +46,10 @@ func (e *stackEngine) ValidateStep(t sceneclothproxy.ModifierType, s sceneclothp
 	case sceneclothproxy.ModBevel:
 		_, err = bevelStepOptions(s.Bevel)
 	case sceneclothproxy.ModRemesh:
-		_, err = remeshStepOptions(s.Remesh, "")
+		var oct *remeshOctreeOptions
+		if oct, err = remeshStepOctree(s.Remesh, ""); err == nil && oct == nil {
+			_, err = remeshStepOptions(s.Remesh, "")
+		}
 	case sceneclothproxy.ModWireframe:
 		_, err = wireStepOptions(s.Wireframe)
 	case sceneclothproxy.ModCatmullClark:
@@ -93,11 +96,21 @@ func (e *stackEngine) ApplyStep(ctx context.Context, b *scenemodel.Built, t scen
 
 	case sceneclothproxy.ModRemesh:
 		// As kiln remesh names its result after the input file.
-		opts, err := remeshStepOptions(s.Remesh, clicore.SanitizeFilePart(e.stem()))
+		name := clicore.SanitizeFilePart(e.stem())
+		oct, err := remeshStepOctree(s.Remesh, name)
 		if err != nil {
 			return err
 		}
-		res, _, err := sceneperf.RemeshBuilt(b, opts)
+		var res *sceneclothedit1.Scene
+		if oct != nil {
+			res, _, err = remeshOctreeBuilt(b, *oct)
+		} else {
+			opts, oerr := remeshStepOptions(s.Remesh, name)
+			if oerr != nil {
+				return oerr
+			}
+			res, _, err = sceneperf.RemeshBuilt(b, opts)
+		}
 		if err != nil {
 			return err
 		}
@@ -318,6 +331,40 @@ func bevelStepOptions(s *sceneclothstack.BevelStep) (authorsolidify.BevelOptions
 		return o, errors.New("bevel needs at least one active operation (width > 0, solidify > 0, or weightedNormals)")
 	}
 	return o, nil
+}
+
+// remeshStepOctree reads a remesh block in mode blocks, smooth or sharp as kiln remesh reads its flags, and returns nil for one in voxel mode, which remeshStepOptions reads; each mode's block may set only its own fields.
+func remeshStepOctree(s *sceneclothstack.RemeshStep, name string) (*remeshOctreeOptions, error) {
+	if s == nil {
+		return nil, nil
+	}
+	mode := strings.ToLower(strings.TrimSpace(s.Mode))
+	_, octree := remeshOctreeModes[mode]
+	if !octree && mode != "" && mode != "voxel" {
+		return nil, fmt.Errorf("mode must be voxel, blocks, smooth or sharp, got %q", s.Mode)
+	}
+	voxel := s.Resolution != 0 || s.VoxelSize != 0 || s.Sharp || s.Smooth != nil || s.TargetTris != 0 || s.ProjectDetails || s.UnwrapUV
+	if octree && voxel {
+		return nil, fmt.Errorf("mode %s takes octreeDepth, octreeScale and removeDisconnected, not the voxel mode's fields", mode)
+	}
+	if !octree {
+		if s.OctreeDepth != 0 || s.OctreeScale != nil || s.RemoveDisconnected != 0 {
+			return nil, errors.New("octreeDepth, octreeScale and removeDisconnected need mode blocks, smooth or sharp")
+		}
+		return nil, nil
+	}
+	o := remeshOctreeOptions{Name: name, Mode: mode, Depth: s.OctreeDepth, Scale: remeshOctreeDefaultScale, RemoveDisconnected: s.RemoveDisconnected}
+	if o.Depth == 0 {
+		o.Depth = remeshOctreeDefaultDepth
+	}
+	if s.OctreeScale != nil {
+		o.Scale = *s.OctreeScale
+	}
+	field := map[string]string{"mode": "mode", "octree-depth": "octreeDepth", "octree-scale": "octreeScale", "remove-disconnected": "removeDisconnected"}
+	if err := o.validate(func(f string) string { return field[f] }); err != nil {
+		return nil, err
+	}
+	return &o, nil
 }
 
 // remeshStepOptions reads a remesh block, nil for all defaults, as kiln remesh reads its flags.

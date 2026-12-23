@@ -20,7 +20,7 @@ const remeshOnSurface = 1e-5
 // remeshBand is how many voxels from the surface the signed distance Remesh meshes is measured; farther voxels only take their side.
 const remeshBand = 3
 
-// Remesh is Blender's Remesh modifier. Its Blocks, Smooth and Sharp modes are remeshOctree's; in Voxel mode it is the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity in Voxel mode is an error.
+// Remesh is Blender's Remesh modifier. Its Blocks, Smooth and Sharp modes are RemeshOctree's; in Voxel mode it is the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity in Voxel mode is an error.
 func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
 	var out *blend.Mesh
@@ -28,12 +28,12 @@ func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, err
 	switch mode := val.Int("mode"); mode {
 	case remeshVoxel:
 		out, err = remeshVoxels(m, val)
-	case remeshBlocks, remeshSmoothMode, remeshSharpMode:
+	case OctreeBlocks, OctreeSmooth, OctreeSharp:
 		removeBelow := 0.0
 		if val.Int("flag")&remeshRemoveDisconnected != 0 {
 			removeBelow = val.Float("threshold")
 		}
-		out, err = remeshOctree(m, mode, val.Int("depth"), val.Float("scale"), removeBelow)
+		out, err = RemeshOctree(m, mode, val.Int("depth"), val.Float("scale"), removeBelow)
 	default:
 		err = fmt.Errorf("mode %d is not evaluated", mode)
 	}

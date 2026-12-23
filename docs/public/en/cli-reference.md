@@ -1377,7 +1377,7 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 
 ## kiln remesh
 
-Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing.
+Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing, or as Blender's octree remesh does.
 
 ```sh
 kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1389,12 +1389,15 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-iterations passes` | `3` | -mode isotropic: split, collapse, flip and relax passes (1-12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-triangles cap` | `50000` | -mode isotropic: triangle cap while splitting edges (100-250000) |
-| `-mode mode` | `voxel` | remesh mode: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges |
+| `-mode mode` | `voxel` | remesh mode: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges; blocks, smooth and sharp rebuild it of quads on an octree as Blender's Remesh modifier does in those modes, with Z up, blocks as cubes, smooth at the mean of where the surface crosses each cell and sharp keeping edges and corners |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-remeshed.glb) |
+| `-octree-depth depth` | `4` | -mode blocks, smooth or sharp: octree depth, 2^depth cells along each axis (1-24) |
+| `-octree-scale fraction` | `0.9` | -mode blocks, smooth or sharp: the input's largest extent over the octree's fraction (above 0, at most 0.99) |
 | `-preserve-borders` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
 | `-recompute-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
 | `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
+| `-remove-disconnected fraction` |  | -mode blocks, smooth or sharp: drop each piece whose face count plus one is below this fraction of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default) |
 | `-resolution cells` | `64` | voxel grid resolution cells along the longest axis (12-1024); excludes -voxel-size |
 | `-sharp` |  | preserve sharp creases and corners via dual-contouring QEF placement and split normals |
 | `-smooth N` | `2` | Taubin volume-preserving smoothing iterations N (0-50) |

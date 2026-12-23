@@ -32,7 +32,7 @@ import (
 var RemeshCommand = &cliassemble2.Command{
 	Name:    "remesh",
 	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing",
+	Summary: "Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing, or as Blender's octree remesh does",
 	Define:  defineRemesh,
 }
 
@@ -61,12 +61,17 @@ type RemeshResult struct {
 	Bounds           scenecore4.Box `json:"bounds"`
 	// Isotropic reports the edge splits, collapses, flips and edge lengths of -mode isotropic.
 	Isotropic *authormeshchair.MeshRemeshReport `json:"isotropic,omitempty"`
+	// Mode is the remesh mode; OctreeDepth and OctreeScale are the octree's for -mode blocks, smooth and sharp, whose Resolution is the octree's cells along each axis and VoxelSize their width.
+	Mode        string  `json:"mode"`
+	OctreeDepth int     `json:"octreeDepth,omitempty"`
+	OctreeScale float64 `json:"octreeScale,omitempty"`
 }
 
-// remeshIsotropicFlags are the flags only -mode isotropic reads, and remeshVoxelFlags those only -mode voxel reads.
+// remeshIsotropicFlags are the flags only -mode isotropic reads, remeshVoxelFlags those only -mode voxel reads and remeshOctreeFlags those only -mode blocks, smooth and sharp read.
 var (
 	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "preserve-borders", "max-triangles", "recompute-normals"}
 	remeshVoxelFlags     = []string{"resolution", "voxel-size", "sharp", "smooth", "target-tris", "project-details", "unwrap-uv"}
+	remeshOctreeFlags    = []string{"octree-depth", "octree-scale", "remove-disconnected"}
 )
 
 func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -80,10 +85,11 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		unwrapUV       bool
 		mode           string
 		iso            = authormeshchair.DefaultMeshRemeshOptions()
+		oct            = remeshOctreeOptions{Depth: remeshOctreeDefaultDepth, Scale: remeshOctreeDefaultScale}
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&mode, "mode", "voxel", "remesh `mode`: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges")
+	fs.StringVar(&mode, "mode", "voxel", "remesh `mode`: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges; blocks, smooth and sharp rebuild it of quads on an octree as Blender's Remesh modifier does in those modes, with Z up, blocks as cubes, smooth at the mean of where the surface crosses each cell and sharp keeping edges and corners")
 	fs.IntVar(&resolution, "resolution", scenemesh.RemeshDefaultResolution, fmt.Sprintf("voxel grid resolution `cells` along the longest axis (%d-%d); excludes -voxel-size", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution))
 	fs.Float64Var(&voxelSize, "voxel-size", 0, "target voxel cell size in `metres` (overrides -resolution when > 0)")
 	fs.BoolVar(&sharp, "sharp", false, "preserve sharp creases and corners via dual-contouring QEF placement and split normals")
@@ -97,6 +103,9 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&iso.PreserveBorders, "preserve-borders", iso.PreserveBorders, "-mode isotropic: keep open boundary vertices fixed during collapses and relaxation")
 	fs.IntVar(&iso.MaxTriangles, "max-triangles", iso.MaxTriangles, "-mode isotropic: triangle `cap` while splitting edges (100-250000)")
 	fs.BoolVar(&iso.RecomputeNormals, "recompute-normals", iso.RecomputeNormals, "-mode isotropic: recompute smooth normals after remeshing")
+	fs.IntVar(&oct.Depth, "octree-depth", oct.Depth, fmt.Sprintf("-mode blocks, smooth or sharp: octree `depth`, 2^depth cells along each axis (1-%d)", remeshOctreeMaxDepth))
+	fs.Float64Var(&oct.Scale, "octree-scale", oct.Scale, fmt.Sprintf("-mode blocks, smooth or sharp: the input's largest extent over the octree's `fraction` (above 0, at most %g)", remeshOctreeMaxScale))
+	fs.Float64Var(&oct.RemoveDisconnected, "remove-disconnected", 0, "-mode blocks, smooth or sharp: drop each piece whose face count plus one is below this `fraction` of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-remeshed.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -110,21 +119,32 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		resSet := set["resolution"]
-		isotropic := false
-		switch strings.ToLower(strings.TrimSpace(mode)) {
-		case "voxel":
-			for _, name := range remeshIsotropicFlags {
-				if set[name] {
-					return clicore.Usagef("-%s needs -mode isotropic", name)
+		mode = strings.ToLower(strings.TrimSpace(mode))
+		isotropic := mode == "isotropic"
+		_, octree := remeshOctreeModes[mode]
+		for _, group := range []struct {
+			flags []string
+			on    bool
+			need  string
+		}{
+			{remeshIsotropicFlags, isotropic, "-mode isotropic"},
+			{remeshVoxelFlags, mode == "voxel", "-mode voxel"},
+			{remeshOctreeFlags, octree, "-mode blocks, smooth or sharp"},
+		} {
+			for _, name := range group.flags {
+				if set[name] && !group.on {
+					return clicore.Usagef("-%s needs %s", name, group.need)
 				}
 			}
-		case "isotropic":
-			isotropic = true
-			for _, name := range remeshVoxelFlags {
-				if set[name] {
-					return clicore.Usagef("-%s needs -mode voxel", name)
-				}
+		}
+		switch {
+		case mode == "voxel":
+		case octree:
+			oct.Mode = mode
+			if err := oct.validate(func(f string) string { return "-" + f }); err != nil {
+				return clicore.Usagef("%v", err)
 			}
+		case isotropic:
 			if math.IsNaN(iso.TargetEdge) || math.IsInf(iso.TargetEdge, 0) || iso.TargetEdge < 0 {
 				return clicore.Usagef("-target-edge must be finite and >= 0, got %v", iso.TargetEdge)
 			}
@@ -138,7 +158,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return clicore.Usagef("-max-triangles must be between 100 and 250000, got %d", iso.MaxTriangles)
 			}
 		default:
-			return clicore.Usagef("-mode must be voxel or isotropic, got %q", mode)
+			return clicore.Usagef("-mode must be voxel, isotropic, blocks, smooth or sharp, got %q", mode)
 		}
 		if math.IsNaN(voxelSize) || math.IsInf(voxelSize, 0) || voxelSize < 0 {
 			return clicore.Usagef("-voxel-size must be non-negative, got %v", voxelSize)
@@ -173,6 +193,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "remesh"},
 			Input:      inputPath,
 			Format:     format,
+			Mode:       mode,
 		}
 
 		srcScene, ds, err := climesh.LoadMeshInput(inputPath)
@@ -202,7 +223,15 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			opts.Resolution = 0
 		}
 
-		remeshed, rep, err := sceneperf.RemeshBuilt(srcScene.Built, opts)
+		var remeshed *sceneclothedit1.Scene
+		var rep scenemesh.RemeshReport
+		if octree {
+			oct.Name = stem
+			remeshed, rep, err = remeshOctreeBuilt(srcScene.Built, oct)
+			doc.OctreeDepth, doc.OctreeScale = oct.Depth, oct.Scale
+		} else {
+			remeshed, rep, err = sceneperf.RemeshBuilt(srcScene.Built, opts)
+		}
 		if err != nil {
 			return err
 		}
@@ -261,8 +290,12 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%d -> %d triangles, %d vertices, voxel %.4g m, watertight=%v, %d bytes)\n",
-				out, doc.BeforeTriangles, doc.Triangles, doc.Vertices, doc.VoxelSize, doc.Watertight, doc.Bytes)
+			cell := "voxel"
+			if octree {
+				cell = "octree cell"
+			}
+			fmt.Fprintf(a.Stdout, "%s (%d -> %d triangles, %d vertices, %s %.4g m, watertight=%v, %d bytes)\n",
+				out, doc.BeforeTriangles, doc.Triangles, doc.Vertices, cell, doc.VoxelSize, doc.Watertight, doc.Bytes)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
