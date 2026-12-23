@@ -36,6 +36,10 @@ func points(s *blend.Stroke) []point {
 // setPoints replaces the points of s with ps, keeping its vertex colours and weights absent when it had none.
 func setPoints(s *blend.Stroke, ps []point) {
 	colors, weights := s.Colors != nil, s.Weights != nil
+	// The points' recorded times no longer fit points that are not the stroke's own.
+	if len(ps) != len(s.DeltaTime) {
+		s.DeltaTime = nil
+	}
 	s.Weights = nil
 	if weights {
 		s.Weights = make([][]blend.Weight, len(ps))

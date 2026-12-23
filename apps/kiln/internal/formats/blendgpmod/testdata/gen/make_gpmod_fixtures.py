@@ -269,6 +269,44 @@ at(5, obj("BuildFade", "GREASE_PENCIL_BUILD", length=10, use_fading=True, fade_f
 at(5, obj("BuildFadeShrink", "GREASE_PENCIL_BUILD", transition="SHRINK", length=10, use_fading=True, fade_factor=0.2, fade_opacity_strength=1.0, fade_thickness_strength=0.7))
 at(4, obj("BuildPaper", "GREASE_PENCIL_BUILD", length=6, material_filter="Paper"))
 
+# Additive Build needs a layer with two keys, the second drawing adding strokes to the first's; drawing speed timing needs recorded times.
+addbase = bpy.data.grease_pencils.new("AddBase")
+addbase.materials.append(ink)
+layer = addbase.layers.new("A")
+for kf, n in ((1, 2), (5, 4)):
+    d = layer.frames.new(kf).drawing
+    for k in range(n):
+        stroke(d, [(0.2 * i, 0.3 * k, 0.05 * i * k) for i in range(5)], radius=0.02 + 0.002 * k)
+speedbase = bpy.data.grease_pencils.new("SpeedBase")
+speedbase.materials.append(ink)
+d = speedbase.layers.new("A").frames.new(1).drawing
+for k in range(3):
+    stroke(d, [(0.2 * i, 0.3 * k, 0.05 * i * k) for i in range(5)], radius=0.02 + 0.002 * k)
+dt = d.attributes.new("delta_time", "FLOAT", "POINT")
+it = d.attributes.new("init_time", "FLOAT", "CURVE")
+for k, t0 in enumerate((0.0, 1.37, 3.11)):
+    it.data[k].value = t0
+    for i in range(5):
+        dt.data[k * 5 + i].value = 0.13 * i + 0.01 * i * i
+
+
+def built(name, frame, data=addbase, **props):
+    ob = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(ob)
+    m = ob.modifiers.new("Build", "GREASE_PENCIL_BUILD")
+    for k, v in props.items():
+        setattr(m, k, v)
+    OBJECTS.append(ob)
+    FRAMES[name] = frame
+
+
+built("BuildAdditive", 7, mode="ADDITIVE", length=4)
+built("BuildAdditiveFirst", 3, mode="ADDITIVE", length=4)
+built("BuildSpeed", 32, speedbase, time_mode="DRAWSPEED", speed_factor=1.1, speed_maxgap=0.5)
+built("BuildSpeedEarly", 11, speedbase, time_mode="DRAWSPEED", speed_factor=1.1)
+built("BuildSpeedLate", 60, speedbase, time_mode="DRAWSPEED", speed_maxgap=2.0)
+built("BuildSpeedShrink", 11, speedbase, time_mode="DRAWSPEED", transition="SHRINK")
+
 # The Time Offset objects share a drawing whose single point sits at x = the frame of its key, so the key a layer shows reads back from the evaluated point.
 timebase = bpy.data.grease_pencils.new("TimeBase")
 for lname in ("T1", "T2"):

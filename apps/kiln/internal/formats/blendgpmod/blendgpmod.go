@@ -133,6 +133,7 @@ func cloneStroke(s blend.Stroke) blend.Stroke {
 	s.Radius = slices.Clone(s.Radius)
 	s.Opacity = slices.Clone(s.Opacity)
 	s.Colors = slices.Clone(s.Colors)
+	s.DeltaTime = slices.Clone(s.DeltaTime)
 	return s
 }
 
