@@ -105,7 +105,6 @@ var (
 	TexpixelscaleCommand    = cliassemble2.FromKit(texpi.TexpixelscaleCommand)
 	TexpremulCommand        = cliassemble2.FromKit(texpr.TexpremulCommand)
 	texquantizeCommand      = cliassemble2.FromKit(texq.TexquantizeCommand)
-	TexresizeCommand        = cliassemble2.FromKit(texr.TexresizeCommand)
 	TexrotateCommand        = cliassemble2.FromKit(texr.TexrotateCommand)
 	TexroughnessCommand     = cliassemble2.FromKit(texr.TexroughnessCommand)
 	TexsdfCommand           = cliassemble2.FromKit(texsd.TexsdfCommand)

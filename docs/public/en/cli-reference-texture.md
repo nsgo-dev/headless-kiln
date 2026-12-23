@@ -219,23 +219,6 @@ kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-tex-size pixels` | `1024` | reference texture pixels per side (e.g. 512, 1024, 2048, 4096) |
 | `-tolerance tolerance` | `0.2` | relative tolerance in \[0, 1) around -target (default 0.2 = ±20%) |
 
-## kiln texresize
-
-Downscale and optimize embedded PNG/JPEG textures in a GLB and repack its binary buffer.
-
-```sh
-kiln texresize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-format format` | `keep` | output image format: keep, auto, png or jpeg |
-| `-jpeg-quality quality` | `85` | JPEG encoding quality in \[1, 100\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-size pixels` | `1024` | maximum texture width or height in pixels (>= 1) |
-| `-o file` |  | output GLB file (required) |
-| `-pow2` |  | snap resized texture dimensions down to powers of two |
-
 ## kiln texblur
 
 Blur or sharpen PBR textures with Gaussian, box, bilateral, directional, zoom or spin blurs, or unsharp, high-pass or Laplacian sharpening.

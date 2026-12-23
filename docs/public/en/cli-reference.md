@@ -3111,12 +3111,13 @@ kiln export [flags] <scene.yaml|model>
 | `-identifier identifier` |  | with a .geo.json output, the geometry's identifier, geometry.\<name> in lower case letters, digits, underscores and dots (default geometry.\<stem>); animations are named animation.\<name>.\<clip> |
 | `-import-sidecar engines` |  | also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it, and for a humanoid or quadruped rig \<stem>.ikrig.unreal.json and the editor .py that builds its IK Rig and IK Retargeter), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar); nsgo needs a .glb |
 | `-instance-threshold N` | `8` | -level unreal: draw a prototype placed more than N times from one Hierarchical Instanced Static Mesh component |
+| `-jpeg-quality quality` | `90` | quality (1-100) of the textures written as JPEG |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-bones names` |  | comma-separated bone names -deform-only keeps although nothing is weighted to them, such as sockets |
 | `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-level engines` |  | write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb, with its import settings when it has animation clips or a skin, placed by comma-separated engines: unity (\<name>.unity.json and the editor script \<name>.unity.cs), unreal (\<name>.unreal.json and \<name>.unreal.py), godot (\<name>.tscn), nsgo (\<name>.scene.yaml) or usd (\<name>.level.usda referencing a \<prototype>.usda layer of each prototype, instanceable where it is placed more than once) |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
-| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
+| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (1-16384), renormalising normal maps (0 keeps sizes) |
 | `-meshopt` |  | compress a .glb's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's \<stem>.animation.json, drop leaves them out |
@@ -3127,13 +3128,14 @@ kiln export [flags] <scene.yaml|model>
 | `-partition spec` |  | -level nsgo: stream the level as NSGo Game World Partition cells: spec \<cellSize>\[,load=N\]\[,unload=N\]\[,far=\<size>\|0\]\[,farload=N\]\[,farunload=N\]\[,max=N\]\[,always=group:\<g>\|id:\<glob>\|layer:\<layer>\]\[,source=\<x>:\<z>\] writes the scene's partition block on the XZ plane with a coarse far grid (four cells by default, 0 for none) for kiln hlod proxies and objects larger than a cell, pins each top-level object to a grid or alwaysLoaded (always= matches, directional lights, objects placed nowhere and objects larger than every cell), reports each cell's objects and estimated GPU memory, and draws \<name>.partition.png around source= or the level's middle |
 | `-ply-ascii` |  | write a .ply output's body as ASCII text rather than binary little endian |
 | `-poly-mesh` |  | with a .geo.json output, write surfaces that are not axis-aligned boxes as Bedrock poly meshes (format 1.16.0) instead of cubes |
+| `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within \[-1, 1\] int16 positions and int8 normals and tangents |
 | `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-sequence godot` |  | also write the -anim cutscene beside a .glb or .fbx as an engine cinematic of its cameras (transform, lens and focus keyed at -fps), camera cuts, the objects its tracks drive and its signal markers: godot (\<stem>.sequence.tscn, a scene with an AnimationPlayer), unity (\<stem>.sequence.anim, an AnimationClip, with .unity.json and an editor script building it) or unreal (\<stem>.sequence.unreal.json and the .py that builds a Level Sequence) |
 | `-space space` | `object` | space of an .abc's meshes: object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform |
 | `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
-| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at -jpeg-quality and keeps normal maps and images with alpha PNG; auto, which writes opaque base colour and emissive maps as JPEG and every other map as PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-unit unit` |  | length unit of an .stl, .obj, .ply, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .ply, .step and .fbx) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<scene name>) |
 | `-unitypackage file` |  | -level unity: also pack the prototypes, their import settings and the Unity level into this .unitypackage file, each asset with a .meta, for Assets > Import Package |
@@ -5948,7 +5950,7 @@ kiln rigik [flags] <model.glb>
 
 ## kiln glbopt
 
-Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes and optimize vertex cache.
+Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures.
 
 ```sh
 kiln glbopt [flags] <input.glb>
@@ -5958,24 +5960,27 @@ kiln glbopt [flags] <input.glb>
 | --- | --- | --- |
 | `-cache-opt` | `true` | reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality |
 | `-dedup-verts` | `true` | weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon |
+| `-jpeg-quality quality` | `90` | quality (1-100) of the textures written as JPEG |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-max-draw-calls n` |  | fail if optimized draw calls exceed n (0 disables) |
 | `-max-joints n` |  | split skinned meshes so each skin, and so each draw's joint palette, has at most n joints, one node per palette on the shared skeleton (0 disables) |
 | `-max-kb f` |  | fail if optimized GLB size exceeds f KB (0 disables) |
-| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
+| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (1-16384), renormalising normal maps (0 keeps sizes) |
 | `-max-verts n` | `65535` | split each primitive with more than n vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole) |
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
 | `-meshopt` |  | compress the output's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, exactly for float data, which the file then lists as required, so its readers must decode it |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support |
 | `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
 | `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |
+| `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |
 | `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
 | `-strip-uv2` |  | strip secondary UV channel (TEXCOORD\_1) |
-| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at -jpeg-quality and keeps normal maps and images with alpha PNG; auto, which writes opaque base colour and emissive maps as JPEG and every other map as PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
+| `-textures-only` |  | rewrite only the textures of a .glb input as the texture flags ask, keeping the rest of the file as it is and skipping every geometry pass; -max-kb, -meshopt and -meshopt-khr still apply |
 
 ## kiln lowpoly
 
