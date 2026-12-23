@@ -308,8 +308,8 @@ func armatureDeform(o *blend.Object, m *blend.Mesh, ps []v3, state func() *blend
 
 // boneSkins moves a point p of o, in o's space, as bone i of armature object arm moves it: from the bone's rest to its pose at the scene's frame, each bone posed by its own channels under its parent's pose as it inherits it (blend.Bone.PoseMatrix), a B-Bone by the two segment ends either side of where p lies along it (blendbbone.Weights).
 func boneSkins(o, arm *blend.Object, state func() *blend.State) func(i int, p v3) v3 {
-	channels := arm.Pose
-	if arm.Anim != nil {
+	channels := arm.ShownPose()
+	if arm.Anim != nil || arm.DataAnim != nil {
 		if os := state().Objects[arm]; os != nil {
 			channels = os.Pose
 		}

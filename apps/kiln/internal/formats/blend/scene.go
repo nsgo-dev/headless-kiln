@@ -339,7 +339,12 @@ func (m *Mesh) Face(f int) (int, int) { return int(m.FaceOffsets[f]), int(m.Face
 type Armature struct {
 	Name  string
 	Bones []*Bone
+	// RestPosition is the armature's Pose Position or Rest Position switch (bpy pose_position, ARM_RESTPOS of bArmature.flag) as the file saved it: in Rest Position Blender poses none of its bones, each at its rest matrix whatever its pose channels, actions and constraints say. Object.RestPositionAt adds what the armature's actions key.
+	RestPosition bool
 }
+
+// armRestPos is ARM_RESTPOS of bArmature.flag, and the value of pose_position's REST item.
+const armRestPos = 1 << 0
 
 // Bone is one bone: its rest transform in armature space (Blender's arm_mat, the bone's Y axis along it from head to tail) and its parent.
 type Bone struct {
@@ -1156,7 +1161,7 @@ func (r *reader) armature(v Value) *Armature {
 		return a
 	}
 	defer r.within(v.Block())()
-	a := &Armature{Name: v.IDName()}
+	a := &Armature{Name: v.IDName(), RestPosition: v.Int("flag")&armRestPos != 0}
 	r.arms[v.Block()] = a
 	byBlock := map[*Block]*Bone{}
 	var handles []func()

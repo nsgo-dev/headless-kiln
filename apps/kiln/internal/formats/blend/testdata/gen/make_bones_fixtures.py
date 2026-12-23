@@ -4,6 +4,7 @@
 #   bbones_<suffix>: B-Bones deforming boxes: a connected chain with Automatic handles, a rest curve and keyed B-Bone values; one with custom Tangent and Absolute handles that use their handles' scale, ease and end roll; one between Relative handles; and one mapping vertices along its curve.
 #   multiarm_<suffix>: boxes deformed by two Armature modifiers in turn, each naming its own armature, one of whose bones is a B-Bone: one box whose vertex groups split it between the two armatures' bones, one whose middle both armatures weigh, and one whose two modifiers name the same armature.
 #   afterarm_<suffix>: boxes an armature deforms with a deform modifier after its Armature modifier (Corrective Smooth, Displace), which Blender runs on the posed mesh, and one with a Smooth modifier before it.
+#   restpos_<suffix>: two keyed chains, each bending a box, for the armature's Pose Position or Rest Position switch (pose_position): RestRig is saved in Rest Position, so Blender poses none of its bones, neither its keyed bone RestLo nor RestHi, posed without a key and turned by a Damped Track constraint, nor moves the box RestChild parented to RestHi; ToggleRig's data action keys the switch to Rest Position at frame 2 and back at frame 3, its bone TogLo keyed with Bezier curves and TogHi with CONSTANT ones.
 #   bbrigs_<suffix>: random rigs of B-Bones and plain bones with random B-Bone settings and handles, without meshes; its .json also records every B-Bone's segment matrices at rest and posed (segments).
 #
 # The .json holds, at each frame of the scene, where Blender puts every vertex of each deformed mesh in the world, in its vertex order, with the frame the file is saved on.
@@ -374,6 +375,42 @@ def build_afterarm():
                 m.factor, m.iterations = 0.5, 5
 
 
+def build_restpos():
+    # RestRig and ToggleRig, each a chain Lo > Hi whose Lo is keyed, bending a box.
+    for name, rig_name, x in (("Rest", "RestRig", 0), ("Tog", "ToggleRig", 3)):
+        rig = bbone_rig(name, x, [
+            (name + "Lo", (0, 0, 0), (0, 1.5, 0), 0.0, None, False, {}),
+            (name + "Hi", (0, 1.5, 0), (0, 3, 0), 0.0, name + "Lo", True, {}),
+        ])
+        rig.name = rig_name
+        key_pose(rig, {f: {name + "Lo": ((0, 0, 0), (0.1 * (f - 1), 0, 0.2 * (f - 1)), (1, 1, 1))} for f in FRAMES})
+        hi = rig.pose.bones[name + "Hi"]
+        hi.rotation_mode = "XYZ"
+        hi.rotation_euler = (0.4, 0.1, -0.3)
+        ob = box(name + "Box", (0.5, 3.0, 0.5), 15, (x, 1.5, 0))
+        tent_groups(ob, [name + "Lo", name + "Hi"], [0, 1.5, 3])
+        ob.modifiers.new("Armature", "ARMATURE").object = rig
+        if name == "Rest":
+            aim = link(bpy.data.objects.new("RestAim", None))
+            aim.location = (x + 2, 3, 1)
+            hi.constraints.new("DAMPED_TRACK").target = aim
+            kid = box("RestChild", (0.2, 0.2, 0.2), 0, (0, 0, 0))
+            kid.parent, kid.parent_type, kid.parent_bone = rig, "BONE", name + "Hi"
+            kid.location = (0.3, 0, 0)
+            rig.data.pose_position = "REST"
+            continue
+        for f, r in ((1, 0.4), (3, -0.5)):
+            hi.rotation_euler = (r, 0.1, -0.3)
+            hi.keyframe_insert("rotation_euler", frame=f)
+        for fc in rig.animation_data.action.layers[0].strips[0].channelbags[0].fcurves:
+            if fc.data_path.startswith('pose.bones["TogHi"]'):
+                for k in fc.keyframe_points:
+                    k.interpolation = "CONSTANT"
+        for f, position in ((1, "POSE"), (2, "REST"), (3, "POSE")):
+            rig.data.pose_position = position
+            rig.data.keyframe_insert("pose_position", frame=f)
+
+
 def segments():
     # Each B-Bone's segment matrices, at rest and posed, column by column, by armature object and bone.
     bpy.context.view_layer.update()
@@ -392,7 +429,7 @@ def segments():
 
 
 # Each fixture's builder, and what else its .json records beside where the meshes' vertices go.
-FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "multiarm": (build_multiarm, None), "afterarm": (build_afterarm, None), "bbrigs": (build_bbrigs, segments)}
+FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "multiarm": (build_multiarm, None), "afterarm": (build_afterarm, None), "restpos": (build_restpos, None), "bbrigs": (build_bbrigs, segments)}
 
 
 def world_deformed(ob):

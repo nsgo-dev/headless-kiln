@@ -229,6 +229,9 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 			os := st.Objects[o]
 			posed[i] = append(posed[i], solvedPoses(o, p))
 			bases[i] = append(bases[i], func(b *blend.Bone) blend.Transform {
+				if os != nil && os.RestPosition {
+					return restPose
+				}
 				if os != nil {
 					if t, ok := os.Pose[b.Name]; ok {
 						return t

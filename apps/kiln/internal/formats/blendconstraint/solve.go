@@ -115,6 +115,11 @@ func (sv *solver) bone(o *blend.Object, b *blend.Bone) blend.Mat4 {
 	if m, ok := poses[b.Name]; ok {
 		return m
 	}
+	// An armature in Rest Position poses no bone, its constraints included.
+	if os := sv.state(o); os != nil && os.RestPosition {
+		poses[b.Name] = b.Rest
+		return b.Rest
+	}
 	r := ref{o: o, b: b}
 	m := sv.boneUnconstrained(o, b)
 	if sv.bbusy[r] {

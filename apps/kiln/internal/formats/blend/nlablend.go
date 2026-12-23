@@ -302,6 +302,25 @@ func (o *Object) MeshBlended(frame float64) map[Channel]float64 {
 	return o.DataAnim.Blend(frame, "ME", channelDefault(nil))
 }
 
+// RestPositionAt reports whether armature object o shows its bones in rest pose at frame: its armature's Pose Position or Rest Position switch (Armature.RestPosition) as the actions of its data key pose_position at the frame, blended as Blend blends them, else as the file saved it. A driver on the switch is not evaluated.
+func (o *Object) RestPositionAt(frame float64) bool {
+	if o.Armature == nil {
+		return false
+	}
+	if v, ok := o.DataAnim.Blend(frame, "AR", channelDefault(nil))[Channel{"pose_position", 0}]; ok {
+		return int(math.Round(v))&armRestPos != 0
+	}
+	return o.Armature.RestPosition
+}
+
+// ShownPose is the pose bones' transforms of armature object o as Blender shows them in the file as saved: Pose, or none for an armature saved in Rest Position, whose bones all sit at rest.
+func (o *Object) ShownPose() map[string]Transform {
+	if o.Armature != nil && o.Armature.RestPosition {
+		return nil
+	}
+	return o.Pose
+}
+
 // Animated returns a copy of m with the values vals sets on its own properties, by path and element, as the mesh data's actions blend them at a frame (AnimData.Blend with idType ME), and the paths it leaves out, sorted. It follows what moves or reshapes the mesh, as AnimAll keys it: vertex positions, keyed as vertices[i].co or, from Blender 4.0, as attributes["position"].data[i].vector, and the values of the other generic attributes, attributes["crease_edge"].data[i].value and the like, which modifiers and Geometry Nodes read, an integer truncated toward zero and a boolean on from 1 up as Blender sets them. UV maps and colour attributes, which NSGo Game's morph targets do not carry, and any other property of the mesh are left out. m is left as it is.
 func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
 	out := *m

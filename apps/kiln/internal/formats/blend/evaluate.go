@@ -35,6 +35,8 @@ type ObjectState struct {
 	Moved     bool
 	PoseMoved map[string]bool
 	KeysMoved bool
+	// RestPosition is an armature object in Rest Position at the frame (Object.RestPositionAt), whose Pose then holds every bone's rest transform, as Blender poses none of them, and whose bone constraints are not applied.
+	RestPosition bool
 }
 
 // Evaluate works out the scene's animated values at frame: each object's, curve's and shape keys' animation layers blended as Blender blends them (AnimData.Blend) over their own values, then their drivers, evaluated over the result in a few passes so a driver reading another driven value sees it.
@@ -80,6 +82,19 @@ func (sc *Scene) Evaluate(frame float64) *State {
 				for _, c := range o.Mesh.KeyAnim.Drivers {
 					st.drive(o, os, c, true)
 				}
+			}
+		}
+	}
+	// Drivers read a pose channel's own value, which Rest Position keeps; only the bones' matrices go to rest.
+	for _, o := range sc.Objects {
+		if os := st.Objects[o]; o.RestPositionAt(frame) {
+			os.RestPosition = true
+			for _, b := range o.Armature.Bones {
+				t := restPose()
+				if p, ok := os.Pose[b.Name]; ok {
+					t.RotMode = p.RotMode
+				}
+				os.Pose[b.Name] = t
 			}
 		}
 	}
