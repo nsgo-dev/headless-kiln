@@ -77,7 +77,6 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
-		rep.Input = in
 
 		doc.AnimResampleFPSReport = &rep
 		if !asJSON {
