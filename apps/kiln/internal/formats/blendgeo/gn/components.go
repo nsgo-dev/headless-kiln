@@ -170,6 +170,8 @@ func (g *Geometry) Replace(c Component) *Geometry {
 		out.Instances = c
 	case *Volume:
 		out.Volume = c
+	case *GreasePencil:
+		out.GreasePencil = c
 	}
 	return out
 }
@@ -187,6 +189,8 @@ func CopyComponent(c Component) Component {
 		return c.Copy()
 	case *Volume:
 		return c.Copy()
+	case *GreasePencil:
+		return c.Copy()
 	}
 	return c
 }
@@ -202,6 +206,8 @@ func Domains(c Component) []Domain {
 		return []Domain{Point, Curve}
 	case *Instances:
 		return []Domain{Instance}
+	case *GreasePencil:
+		return []Domain{Layer}
 	}
 	return nil
 }
@@ -255,12 +261,19 @@ var curveDefaults = map[string]float64{"resolution": 12, "nurbs_order": 4, "nurb
 
 // BuiltinDefault returns the value built-in attribute name of component c holds where c lacks it, false when that is zero.
 func BuiltinDefault(c Component, name string) (float64, bool) {
-	if _, ok := c.(*Curves); !ok {
+	cv, ok := c.(*Curves)
+	if !ok {
 		return 0, false
+	}
+	if v, ok := drawingDefaults[name]; ok && cv.Layer != nil {
+		return v, true
 	}
 	v, ok := curveDefaults[name]
 	return v, ok
 }
+
+// drawingDefaults are the values the attributes of a Grease Pencil drawing that are not zero by default hold where the drawing lacks them.
+var drawingDefaults = map[string]float64{"opacity": 1, "fill_opacity": 1}
 
 // Builtin returns the built-in attribute name of component c, false when name is not one.
 func Builtin(c Component, name string) (BuiltinAttr, bool) {

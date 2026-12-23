@@ -53,6 +53,8 @@ type geomTruth struct {
 			Geometry   *geomTruth `json:"geometry"`
 		} `json:"references"`
 	} `json:"instances"`
+	// GreasePencil is a Grease Pencil component; fixtures recorded before it was added lack it.
+	GreasePencil *greaseTruth `json:"grease_pencil"`
 }
 
 type attrTruth struct {
@@ -192,6 +194,7 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 		compareInts(t, at+"curve offsets", g.Curves.CurveOffsets, w.Curves.CurveOffsets)
 		compareAttributes(t, at+"curves ", g.Curves.Attrs(), w.Curves.Attributes, nil)
 	}
+	compareGreasePencil(t, at, g.GreasePencil, w.GreasePencil)
 	var grids, want []string
 	if g.Volume != nil {
 		for _, ng := range g.Volume.Grids {

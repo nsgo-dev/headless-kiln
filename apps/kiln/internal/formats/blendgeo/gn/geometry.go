@@ -15,6 +15,8 @@ type Geometry struct {
 	Instances *Instances
 	// Volume is a volume component, its grids by name.
 	Volume *Volume
+	// GreasePencil is a Grease Pencil component, its layers each a drawing of curves.
+	GreasePencil *GreasePencil
 	// Name is the geometry's name, as Set Geometry Name gives it.
 	Name string
 	// Bundle is the bundle Set Geometry Bundle gives the geometry, nil for none.
@@ -30,7 +32,7 @@ func (g *Geometry) Copy() *Geometry {
 	return &out
 }
 
-// Components returns g's components in Blender's order: mesh, point cloud, instances, volume, curves.
+// Components returns g's components in Blender's order: mesh, point cloud, instances, volume, curves, Grease Pencil.
 func (g *Geometry) Components() []Component {
 	if g == nil {
 		return nil
@@ -51,10 +53,13 @@ func (g *Geometry) Components() []Component {
 	if g.Curves != nil {
 		out = append(out, g.Curves)
 	}
+	if g.GreasePencil != nil {
+		out = append(out, g.GreasePencil)
+	}
 	return out
 }
 
-// Component is one component of a geometry set: a mesh, point cloud, curves, instances or volume, with its attributes on the domains it has.
+// Component is one component of a geometry set: a mesh, point cloud, curves, instances, volume or Grease Pencil, with its attributes on the domains it has.
 type Component interface {
 	// Size is the element count of domain d, 0 for a domain the component does not have.
 	Size(d Domain) int
@@ -220,6 +225,10 @@ func (p *PointCloud) Copy() *PointCloud { return &PointCloud{Attributes: p.Attri
 type Curves struct {
 	CurveOffsets []int32
 	Attributes
+	// Layer is the Grease Pencil layer the curves are the drawing of while a node evaluates fields on them, nil otherwise.
+	Layer *LayerOf
+	// Materials are the material slots material_index indexes, as Grease Pencil to Curves carries a Grease Pencil's; nil for curves made otherwise.
+	Materials []*blend.Material
 }
 
 func (c *Curves) Attrs() *Attributes { return &c.Attributes }

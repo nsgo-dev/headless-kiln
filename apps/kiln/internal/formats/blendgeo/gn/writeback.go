@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// The geometry a modifier makes beyond its mesh, carried on the .blend mesh it returns: instances as copies of meshes and objects in the object's space, point clouds as one point cloud, and curves reported as left out.
+// The geometry a modifier makes beyond its mesh, carried on the .blend mesh it returns: instances as copies of meshes and objects in the object's space, point clouds as one point cloud, and curves and Grease Pencil reported as left out.
 
 // toBlendGeometry returns the .blend mesh of geometry set g, the modified object's mesh m standing in when g has no mesh: g's mesh with g's instances, flattened through nested instances and collections, its point clouds, those inside instances moved into place and joined, and what it leaves out.
 func toBlendGeometry(env *Env, g *Geometry, m *blend.Mesh) *blend.Mesh {
@@ -21,6 +21,7 @@ func toBlendGeometry(env *Env, g *Geometry, m *blend.Mesh) *blend.Mesh {
 	w := &writeback{env: env, out: &c, meshes: map[*Mesh]*blend.Mesh{}}
 	w.points(g.Points, Identity)
 	w.curves(g.Curves)
+	w.greasePencil(g.GreasePencil)
 	if g.Instances != nil {
 		w.instances(g.Instances, Identity, 0)
 	}
@@ -38,6 +39,13 @@ func (w *writeback) curves(c *Curves) {
 		return
 	}
 	w.out.LeftOut = append(w.out.LeftOut, fmt.Sprintf("%d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out and NSGo Game's ExportGLB writes no lines (https://github.com/nsgo-dev/nsgo-game/issues/4867)", c.Size(Curve)))
+}
+
+func (w *writeback) greasePencil(gp *GreasePencil) {
+	if gp == nil || len(gp.Layers) == 0 {
+		return
+	}
+	w.out.LeftOut = append(w.out.LeftOut, fmt.Sprintf("a Grease Pencil of %d layers, which kiln draws only as a Grease Pencil object's own data", len(gp.Layers)))
 }
 
 // points adds point cloud p, moved by m, to the mesh's point cloud.
@@ -122,6 +130,7 @@ func (w *writeback) reference(r *Reference, m Mat4, depth int) {
 		}
 		w.points(g.Points, m)
 		w.curves(g.Curves)
+		w.greasePencil(g.GreasePencil)
 		if g.Instances != nil && depth < 64 {
 			w.instances(g.Instances, m, depth+1)
 		}

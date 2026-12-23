@@ -14,8 +14,10 @@ type GreasePencil struct {
 	// Materials are the data's own material slots; a material's GreasePencil holds its stroke and fill settings.
 	Materials []*Material
 	// Anim is what animates the data, such as a layer's opacity.
-	Anim  *AnimData
-	Value Value
+	Anim *AnimData
+	// Depth3D says strokes are drawn in the order of their depth in 3D rather than in layer and stroke order (the Stroke Depth Order).
+	Depth3D bool
+	Value   Value
 }
 
 // GreasePencilLayer is one layer of a Grease Pencil object.
@@ -59,6 +61,9 @@ type Drawing struct {
 	Strokes []Stroke
 	// VertexGroups are the names of the vertex groups the strokes' Weights index.
 	VertexGroups []string
+	// CurveOffsets and Attributes are the drawing as the curves geometry it is: the first point of each stroke and, last, the point count, and every generic point and curve attribute as Mesh.Attributes holds them, domain point or curve.
+	CurveOffsets []int32
+	Attributes   []Attribute
 }
 
 // Stroke is one stroke of a drawing, with a value per point.
@@ -151,6 +156,7 @@ const (
 	gpNodeLayer     = 0
 	gpBlendNone     = 0
 	gpDrawing       = 0
+	gpStrokeOrder3D = 1 << 2
 )
 
 // curveDomain is the curve domain of a curves geometry's attributes, and layerDomain the layer domain of a Grease Pencil's.
@@ -177,7 +183,7 @@ func init() {
 func (r *reader) greasePencil(object string, v Value) *GreasePencil {
 	defer r.within(v.Block())()
 	f := r.f
-	gp := &GreasePencil{Name: v.IDName(), Value: v}
+	gp := &GreasePencil{Name: v.IDName(), Depth3D: v.Int("flag")&gpStrokeOrder3D != 0, Value: v}
 	if v.Sub("id").Ptr("lib") != 0 {
 		r.warn("linked_library", gp.Name, "the Grease Pencil data is linked from another file and is left out%s", keepGLTF)
 		return gp
@@ -275,7 +281,21 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 	var types []byte
 	var weights [][]Weight
 	var initTime, deltaTime []float32
+	d.CurveOffsets = offsets[:nc+1]
 	for _, a := range r.attrs(geo, [][]string{{"point_data"}, nil, nil, nil, {"curve_data"}}, nil) {
+		if comps, ok := kindComponents[a.kind]; ok && (a.domain == domainPoint || a.domain == curveDomain) {
+			out := Attribute{Name: a.name, Domain: "point", Type: a.kind, Components: comps}
+			n := np
+			if a.domain == curveDomain {
+				out.Domain, n = "curve", nc
+			}
+			if comps > 0 {
+				out.Values = r.attrValues(&a, n, comps)
+			}
+			if comps == 0 || out.Values != nil {
+				d.Attributes = append(d.Attributes, out)
+			}
+		}
 		switch a.domain {
 		case domainPoint:
 			switch {
@@ -318,7 +338,7 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 	}
 	if pos == nil {
 		r.warn("grease_pencil", object, "a drawing's %d point positions could not be read and it is left out", np)
-		return d
+		return &Drawing{}
 	}
 	for _, g := range geo.List("vertex_group_names") {
 		d.VertexGroups = append(d.VertexGroups, g.String("name"))

@@ -64,6 +64,16 @@ func Transform(c gn.Component, m gn.Mat4) gn.Component {
 		}
 		return out
 	}
+	if gp, ok := c.(*gn.GreasePencil); ok {
+		// A Grease Pencil moves by its layers' transforms; the drawings keep their points.
+		out := gp.Copy()
+		for i, l := range gp.Layers {
+			nl := *l
+			nl.Transform = m.Mul(l.Transform)
+			out.Layers[i] = &nl
+		}
+		return out
+	}
 	if in, ok := c.(*gn.Instances); ok {
 		out := in.Copy()
 		tr := gn.NewArray(gn.TMatrix, len(in.Refs))

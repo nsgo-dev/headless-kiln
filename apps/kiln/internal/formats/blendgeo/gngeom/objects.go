@@ -31,8 +31,13 @@ func selfInverse(x *gn.Exec) blend.Mat4 {
 	return blend.Identity()
 }
 
-// objectGeometry is the geometry object o evaluates to in its own space: its mesh with its modifiers when the scene evaluates them, else its mesh as saved; empty for an object without a mesh.
+// objectGeometry is the geometry object o evaluates to in its own space: its mesh with its modifiers when the scene evaluates them, else its mesh as saved; a Grease Pencil object's visible layers at the scene frame, named as the object; empty for an object with neither.
 func objectGeometry(env *gn.Env, o *blend.Object) *gn.Geometry {
+	if o != nil && o.GreasePencil != nil {
+		gp := gn.FromBlendGreasePencil(o.GreasePencil, env.Frame)
+		gp.Materials = o.Materials
+		return &gn.Geometry{GreasePencil: gp, Name: o.Name}
+	}
 	if o == nil || o.Mesh == nil {
 		return &gn.Geometry{}
 	}
