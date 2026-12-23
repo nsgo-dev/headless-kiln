@@ -20,7 +20,7 @@ func TestMeshHarborCraneAllPresetsValidAndGrounded(t *testing.T) {
 				Preset:    preset,
 				Scale:     1.0,
 				Container: true,
-				BoomAngle: 0.5,
+				Trolley:   0.5,
 				Seed:      42,
 			})
 			if err != nil {
@@ -84,7 +84,7 @@ func TestMeshHarborCraneFlagsAndDeterminism(t *testing.T) {
 		Preset:    "gantry",
 		Scale:     1.25,
 		Container: true,
-		BoomAngle: 0.65,
+		Trolley:   0.65,
 		Color:     "blue",
 		Seed:      1337,
 	}
@@ -107,11 +107,11 @@ func TestMeshHarborCraneFlagsAndDeterminism(t *testing.T) {
 	}
 
 	// Scale doubles height proportionally.
-	_, rep1, err := mhbcBuildScene(mhbcOptions{Preset: "rtg", Scale: 1.0, Container: true, BoomAngle: 0.5, Seed: 1})
+	_, rep1, err := mhbcBuildScene(mhbcOptions{Preset: "rtg", Scale: 1.0, Container: true, Trolley: 0.5, Seed: 1})
 	if err != nil {
 		t.Fatalf("scale 1: %v", err)
 	}
-	_, rep2, err := mhbcBuildScene(mhbcOptions{Preset: "rtg", Scale: 2.0, Container: true, BoomAngle: 0.5, Seed: 1})
+	_, rep2, err := mhbcBuildScene(mhbcOptions{Preset: "rtg", Scale: 2.0, Container: true, Trolley: 0.5, Seed: 1})
 	if err != nil {
 		t.Fatalf("scale 2: %v", err)
 	}
@@ -120,11 +120,11 @@ func TestMeshHarborCraneFlagsAndDeterminism(t *testing.T) {
 	}
 
 	// Container toggle omits crane_cargo submesh and reduces triangle count.
-	_, repNoCont, err := mhbcBuildScene(mhbcOptions{Preset: "gantry", Scale: 1.0, Container: false, BoomAngle: 0.5, Seed: 1})
+	_, repNoCont, err := mhbcBuildScene(mhbcOptions{Preset: "gantry", Scale: 1.0, Container: false, Trolley: 0.5, Seed: 1})
 	if err != nil {
 		t.Fatalf("no container: %v", err)
 	}
-	_, repWithCont, err := mhbcBuildScene(mhbcOptions{Preset: "gantry", Scale: 1.0, Container: true, BoomAngle: 0.5, Seed: 1})
+	_, repWithCont, err := mhbcBuildScene(mhbcOptions{Preset: "gantry", Scale: 1.0, Container: true, Trolley: 0.5, Seed: 1})
 	if err != nil {
 		t.Fatalf("with container: %v", err)
 	}
@@ -138,21 +138,21 @@ func TestMeshHarborCraneFlagsAndDeterminism(t *testing.T) {
 	}
 
 	// Boom angle changes jib height on luffing jib preset.
-	_, repLow, err := mhbcBuildScene(mhbcOptions{Preset: "jib", Scale: 1.0, Container: true, BoomAngle: 0.0, Seed: 1})
+	_, repLow, err := mhbcBuildScene(mhbcOptions{Preset: "jib", Scale: 1.0, Container: true, BoomAngle: 25, Seed: 1})
 	if err != nil {
 		t.Fatalf("boom low: %v", err)
 	}
-	_, repHigh, err := mhbcBuildScene(mhbcOptions{Preset: "jib", Scale: 1.0, Container: true, BoomAngle: 1.0, Seed: 1})
+	_, repHigh, err := mhbcBuildScene(mhbcOptions{Preset: "jib", Scale: 1.0, Container: true, BoomAngle: 65, Seed: 1})
 	if err != nil {
 		t.Fatalf("boom high: %v", err)
 	}
 	if repHigh.BoundsMax[1] <= repLow.BoundsMax[1]+1.0 {
-		t.Fatalf("expected boom-angle=1 to raise jib tip: low=%.2f high=%.2f", repLow.BoundsMax[1], repHigh.BoundsMax[1])
+		t.Fatalf("expected boom-angle 65 to raise jib tip: low=%.2f high=%.2f", repLow.BoundsMax[1], repHigh.BoundsMax[1])
 	}
 
 	// All color themes build cleanly.
 	for _, col := range []string{"red", "blue", "yellow", "green", "rusted", "scifi"} {
-		_, repCol, err := mhbcBuildScene(mhbcOptions{Preset: "derrick", Scale: 1.0, Container: true, BoomAngle: 0.4, Color: col, Seed: 3})
+		_, repCol, err := mhbcBuildScene(mhbcOptions{Preset: "derrick", Scale: 1.0, Container: true, BoomAngle: 37.6, Color: col, Seed: 3})
 		if err != nil {
 			t.Fatalf("color %s failed: %v", col, err)
 		}
@@ -172,7 +172,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 		"-preset", "gantry",
 		"-scale", "1.1",
 		"-container=true",
-		"-boom-angle", "0.7",
+		"-trolley", "0.7",
 		"-color", "red",
 		"-seed", "9",
 		"-json",
@@ -235,8 +235,12 @@ func TestMeshHarborCraneCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-scale", "-1.5", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-boom-angle", "-0.1", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-boom-angle", "1.2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-trolley", "-0.1", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-trolley", "1.2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-boom-angle", "40", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "jib", "-boom-angle", "0.7", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "jib", "-boom-angle", "70", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "derrick", "-trolley", "0.5", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-color", "magenta", "-o", outPath},
 	}
 
