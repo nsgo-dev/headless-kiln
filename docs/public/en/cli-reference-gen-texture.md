@@ -5599,7 +5599,7 @@ kiln gen tex warning [flags]
 
 ## kiln gen tex water
 
-Synthesize seamless tileable water surface textures, wave heightmaps, and tangent-space normal maps.
+Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps.
 
 ```sh
 kiln gen tex water [flags]
@@ -5609,39 +5609,23 @@ kiln gen tex water [flags]
 | --- | --- | --- |
 | `-choppiness sharpness` | `0.6` | wave crest steepness and ridge sharpness (0..1) |
 | `-deep-color #RRGGBB` |  | optional deep water #RRGGBB hex override |
+| `-flip-y` |  | with -preset, negate green Y for the DirectX -Y normal convention |
 | `-foam coverage` | `0.25` | whitecap and stylized foam coverage (0..1) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale wave heightfield instead of shaded albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `ocean` | water surface synthesis mode (ocean, pond, toon, rapids) |
 | `-normal-map` |  | output tangent-space RGB normal map derived from the periodic wave heightfield |
-| `-o file` |  | output water texture PNG file (required) |
+| `-o file` |  | output water texture PNG file (required; a -preset normal map may also be JPEG) |
 | `-phase phase` |  | periodic animation phase in \[0, 1) where 0 and 1 match identically |
+| `-preset preset` |  | write a square, loop-animatable Gerstner-wave and ripple tangent-space normal map of this water preset (ocean, pond, rain, river) instead of the -mode surface, 32..2048 pixels a side, taking -phase, -seed, -waves, -strength, -wind-angle and -flip-y |
 | `-scale frequency` | `6` | periodic integer wave frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-shallow-color #RRGGBB` |  | optional shallow water #RRGGBB hex override |
+| `-strength intensity` | `1` | with -preset, the normal slope intensity (> 0) |
+| `-waves drops` | `12` | with -preset, the number of harmonic wave components or rain drops (2..48) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex waternormal
-
-Synthesize seamless, loop-animatable Gerstner-wave and capillary ripple tangent-space water normal maps.
-
-```sh
-kiln gen tex waternormal [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-flip-y` |  | negate green Y channel for DirectX -Y normal convention |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output tangent-space water normal map PNG or JPEG file (required) |
-| `-phase phase` |  | looping animation phase in \[0, 1) where 0 and 1 match identically |
-| `-preset preset` | `ocean` | water surface preset (ocean, pond, rain, river) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size size` | `256` | square output texture size in pixels (32..2048) |
-| `-strength intensity` | `1` | normal slope intensity (> 0) |
-| `-waves drops` | `12` | number of harmonic wave components or rain drops (2..48) |
-| `-wind-angle angle` | `30` | dominant wave travel angle in degrees |
+| `-wind-angle angle` | `30` | with -preset, the dominant wave travel angle in degrees |
 
 ## kiln gen tex wave
 
