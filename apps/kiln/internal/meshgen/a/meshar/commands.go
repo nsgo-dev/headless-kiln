@@ -9,7 +9,6 @@ var Generators = []*clikit.Command{
 	MesharcadeboxCommand,
 	MesharcadecabCommand,
 	MesharchCommand,
-	MesharchbridgeCommand,
 	MesharcheryCommand,
 	MesharenaCommand,
 	MesharmchairCommand,
