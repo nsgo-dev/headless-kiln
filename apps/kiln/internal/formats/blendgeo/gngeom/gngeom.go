@@ -1,6 +1,6 @@
-// Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove and Rename Attribute, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points; and the mesh primitives (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) and Bounding Box; Delete and Separate Geometry and the material nodes; and instancing and the object and collection nodes.
+// Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove and Rename Attribute, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points; and the mesh primitives (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) and Bounding Box; Delete and Separate Geometry and the material nodes; and instancing and the object and collection nodes; and Mesh to Points, Points to Vertices, Duplicate Elements and Split to Instances.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, make_prim_fixtures.py, make_sel_fixtures.py, make_inst_fixtures.py and make_rep_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, make_prim_fixtures.py, make_sel_fixtures.py, make_inst_fixtures.py, make_rep_fixtures.py and make_meshop_fixtures.py, without reference to Blender's source code.
 package gngeom
 
 import (
@@ -72,6 +72,10 @@ func Nodes() gn.Registry {
 		"GeometryNodeInputObject":            {Exec: idInput("Object", gn.TObject)},
 		"GeometryNodeInputCollection":        {Exec: idInput("Collection", gn.TCollection)},
 		"GeometryNodeCollectionInfo":         {Exec: collectionInfo},
+		"GeometryNodeMeshToPoints":           {Exec: meshToPoints, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
+		"GeometryNodePointsToVertices":       {Exec: pointsToVertices},
+		"GeometryNodeDuplicateElements":      {Exec: duplicateElements},
+		"GeometryNodeSplitToInstances":       {Exec: splitToInstances},
 	}
 }
 

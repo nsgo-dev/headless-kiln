@@ -131,6 +131,31 @@ func StripAnonymous(g *Geometry) *Geometry {
 	return out
 }
 
+// ModifyAll returns g with fn applied to it and to every geometry its instances place, however deeply nested, as Blender's mesh and point operations reach into instances. fn is given each geometry set with the instances already modified and must not change it in place; references to objects and collections are left as they are.
+func ModifyAll(g *Geometry, fn func(*Geometry) (*Geometry, error)) (*Geometry, error) {
+	if g == nil {
+		return fn(&Geometry{})
+	}
+	if in := g.Instances; in != nil && len(in.References) > 0 {
+		refs := make([]*Reference, len(in.References))
+		for i, r := range in.References {
+			rr := *r
+			if r.Geometry != nil {
+				ng, err := ModifyAll(r.Geometry, fn)
+				if err != nil {
+					return nil, err
+				}
+				rr.Geometry = ng
+			}
+			refs[i] = &rr
+		}
+		ni := in.Copy()
+		ni.References = refs
+		g = g.Replace(ni)
+	}
+	return fn(g)
+}
+
 // Replace returns a copy of g with component c in place of the one of its kind.
 func (g *Geometry) Replace(c Component) *Geometry {
 	out := g.Copy()
