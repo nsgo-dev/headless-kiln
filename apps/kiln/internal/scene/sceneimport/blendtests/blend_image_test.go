@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"bytes"
@@ -11,10 +11,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // blendImages holds the image fixtures, which the shader bakes are checked against.
-const blendImages = "../../formats/blendshader/testdata/images/"
+const blendImages = "../../../formats/blendshader/testdata/images/"
 
 // baseColorImage decodes the base colour texture of the material named name, nil when there is none.
 func baseColorImage(t *testing.T, doc *gltf.Document, images map[string]glbImage, name string) image.Image {
@@ -39,7 +41,7 @@ func TestConvertBlendImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, os.DirFS(blendImages), ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(blendImages), ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

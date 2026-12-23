@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendShapeKeysMatchBlender converts the shape key fixture (testdata/gen/make_keys_fixtures.py) in its saved pose: keys masked by vertex groups, a key relative to another, and keys keyed or driven past their slider ranges. It morphs each mesh by its node's weights, as a glTF viewer would, and compares every vertex with where Blender 5.2 puts it in the world, within 1e-4 of the mesh's bounding-box diagonal.
@@ -17,7 +19,7 @@ func TestConvertBlendShapeKeysMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
 		t.Fatal(err)
 	}

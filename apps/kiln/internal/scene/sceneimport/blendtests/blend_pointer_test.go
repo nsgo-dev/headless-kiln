@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/binary"
@@ -12,6 +12,8 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendLightCameraAnimationMatchesBlender converts the light and camera animation fixture (testdata/gen/make_animptr_fixtures.py) and compares its KHR_animation_pointer channels with those of Blender 5.2's glTF export, in the units of Blender's still lights: a point light's intensity and colour, a spot's intensity and cones, a sun's intensity, and a camera's vertical field of view and clip planes, at every frame, with nothing reported.
@@ -20,7 +22,7 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,7 @@ func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

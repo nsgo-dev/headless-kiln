@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -11,6 +11,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // pointRecord is what testdata/gen/make_pointcloud_fixtures.py records from Blender's Python API for each point cloud object of testdata/pointcloud_b52.blend: its world matrix, column by column, and its points' positions, radii and attributes, byte colours as linear and as stored sRGB.
@@ -24,13 +26,13 @@ type pointRecord struct {
 	} `json:"attributes"`
 }
 
-func readPointFixture(t *testing.T, opts BlendOptions) ([]byte, Report, map[string]pointRecord) {
+func readPointFixture(t *testing.T, opts sceneimport.BlendOptions) ([]byte, sceneimport.Report, map[string]pointRecord) {
 	t.Helper()
-	data, err := os.ReadFile("testdata/pointcloud_b52.blend")
+	data, err := os.ReadFile("../testdata/pointcloud_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	js, err := os.ReadFile("testdata/pointcloud_b52.json")
+	js, err := os.ReadFile("../testdata/pointcloud_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +40,7 @@ func readPointFixture(t *testing.T, opts BlendOptions) ([]byte, Report, map[stri
 	if err := json.Unmarshal(js, &rec); err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", opts)
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +95,7 @@ func nearAll(a, b []float32, tol float64) bool {
 
 // TestConvertBlendPointClouds converts testdata/pointcloud_b52.blend, which Blender's glTF exporter writes as empty nodes, and holds each point cloud's POINTS primitive to what Blender's Python API gives: the points where Blender puts them in the world, the radii as _RADIUS, the first colour attribute as COLOR_0 and every other attribute under its underscored upper-case name, byte colours as normalized shorts of their linear values. The string attribute and the material are reported as left out.
 func TestConvertBlendPointClouds(t *testing.T) {
-	glb, rep, rec := readPointFixture(t, BlendOptions{})
+	glb, rep, rec := readPointFixture(t, sceneimport.BlendOptions{})
 	if rep.Points != 10 || rep.Triangles != 0 {
 		t.Errorf("report counts %d points and %d triangles, want 10 and 0", rep.Points, rep.Triangles)
 	}
@@ -158,7 +160,7 @@ func TestConvertBlendPointClouds(t *testing.T) {
 	if !seen["Cloud"] || !seen["Bare"] {
 		t.Fatalf("nodes %v, want Cloud and Bare", seen)
 	}
-	for _, d := range []Drop{
+	for _, d := range []sceneimport.Drop{
 		{Kind: "attribute", Target: "Cloud", Detail: "the string attribute name is left out: glTF has no type for it"},
 		{Kind: "material", Target: "Cloud", Detail: "the point cloud's material is left out of its glTF points; -point-cloud spheres draws the points as spheres with it"},
 	} {
@@ -170,7 +172,7 @@ func TestConvertBlendPointClouds(t *testing.T) {
 
 // TestConvertBlendPointCloudSpheres draws the fixture's points as spheres: 80 triangles each, every vertex at its point's radius from the point in the world, carrying the point's attributes.
 func TestConvertBlendPointCloudSpheres(t *testing.T) {
-	glb, rep, rec := readPointFixture(t, BlendOptions{PointCloud: PointCloudSpheres})
+	glb, rep, rec := readPointFixture(t, sceneimport.BlendOptions{PointCloud: sceneimport.PointCloudSpheres})
 	if rep.Points != 0 || rep.Triangles != 10*80 {
 		t.Errorf("report counts %d points and %d triangles, want 0 and 800", rep.Points, rep.Triangles)
 	}

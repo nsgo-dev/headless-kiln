@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendAbsoluteKeysMatchBlender converts the absolute shape key fixture (testdata/gen/make_abskeys_fixtures.py) in its saved pose, one mesh's evaluation time keyed and one's driven, and compares every mesh, morphed by its node's weights, with where Blender 5.2 puts its vertices, within 1e-4 of its bounding box; and the clip of the mesh whose evaluation time is keyed, morphed by its weights at each frame, with Blender's mesh on that frame.
@@ -18,7 +20,7 @@ func TestConvertBlendAbsoluteKeysMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
 		t.Fatal(err)
 	}

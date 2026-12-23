@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -10,6 +10,8 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendHideRenderScalesToZero converts the visibility fixture (testdata/gen/make_visibility_fixtures.py) and checks each object's clip scales it to zero at the frames Blender hides it from renders and keeps it whole at the others, its keyed location as Blender evaluates it, and that the keyed render visibility, the child shrinking with its parent and the keyed viewport visibility are reported.
@@ -31,7 +33,7 @@ func TestConvertBlendHideRenderScalesToZero(t *testing.T) {
 	if err := json.Unmarshal(raw, &truth); err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

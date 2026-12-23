@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/binary"
@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-const blendShaderTestdata = "../../formats/blendshader/testdata/"
+const blendShaderTestdata = "../../../formats/blendshader/testdata/"
 
 // glbMaterialsAndLights returns a GLB's materials' extensions by material name and its punctual lights by name.
 func glbMaterialsAndLights(t *testing.T, glb []byte) (map[string]map[string]json.RawMessage, map[string]glbLight) {
@@ -55,7 +57,7 @@ func TestConvertBlendWorldLightsAndLobes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{BakeSize: 16})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{BakeSize: 16})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +143,7 @@ func TestConvertBlendDisplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, _, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{BakeSize: 8})
+	glb, _, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{BakeSize: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
