@@ -1,0 +1,10 @@
+{
+ "blender": "5.2.0 LTS",
+ "unrenderable": [
+  "Cutter",
+  "Lone",
+  "RParent",
+  "WGT-a",
+  "WGT-b"
+ ]
+}
