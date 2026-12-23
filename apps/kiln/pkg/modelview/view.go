@@ -1415,7 +1415,7 @@ func View(cx *core.Scope, props Props) core.Node {
 	}
 
 	if props.AllowPanZoom {
-		inputLayer.OnWheel = func(ev core.WheelEvent) {
+		inputLayer.OnWheel = func(ev core.WheelEvent) bool {
 			if ev.Touchpad {
 				if ev.Modifiers.Control || ev.Modifiers.Platform {
 					orbitCam.ZoomWheel(float32(ev.Delta.Y))
@@ -1427,10 +1427,11 @@ func View(cx *core.Scope, props Props) core.Node {
 					orbitCam.PanPixels(float32(ev.Delta.X), float32(ev.Delta.Y), h)
 				}
 				syncCameraAfterGesture()
-				return
+				return true
 			}
 			orbitCam.ZoomWheel(float32(ev.Delta.Y))
 			syncCameraAfterGesture()
+			return true
 		}
 		inputLayer.OnPinch = func(ev core.GestureEvent) {
 			switch ev.Phase {
