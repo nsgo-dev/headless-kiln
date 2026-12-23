@@ -161,7 +161,7 @@ func (v Value) Floats(names ...string) []float64 {
 	return out
 }
 
-// WithNumber returns a copy of v whose numeric field name, element i of it for an array, holds x, rounded for an integer type, as an animated property sets a value at a frame over what the file saved; v and the file are left as they are. It returns v unchanged when v has no such numeric field.
+// WithNumber returns a copy of v whose numeric field name, element i of it for an array, holds x, truncated toward zero for an integer type as Blender sets an integer property from an F-curve or driver, as an animated property sets a value at a frame over what the file saved; v and the file are left as they are. It returns v unchanged when v has no such numeric field.
 func (v Value) WithNumber(name string, i int, x float64) Value {
 	if v.st == nil {
 		return v
@@ -171,7 +171,7 @@ func (v Value) WithNumber(name string, i int, x float64) Value {
 		return v
 	}
 	data := slices.Clone(v.data)
-	b, o, n := data[fd.Offset+i*fd.Elem:], v.f.Order, math.Round(x)
+	b, o, n := data[fd.Offset+i*fd.Elem:], v.f.Order, math.Trunc(x)
 	switch fd.Type {
 	case "float":
 		o.PutUint32(b, math.Float32bits(float32(x)))
@@ -183,6 +183,34 @@ func (v Value) WithNumber(name string, i int, x float64) Value {
 		o.PutUint16(b, uint16(int64(n)))
 	case "int", "uint", "int32_t", "uint32_t":
 		o.PutUint32(b, uint32(int64(n)))
+	default:
+		return v
+	}
+	v.data = data
+	return v
+}
+
+// WithBits returns a copy of v whose integer field name holds bits in the bits mask covers and keeps the rest, as an animated boolean or enum property sets the bits of a flag field it is saved in; v and the file are left as they are. It returns v unchanged when v has no such field of one integer.
+func (v Value) WithBits(name string, mask, bits uint64) Value {
+	if v.st == nil {
+		return v
+	}
+	fd := v.st.Field(name)
+	if fd == nil || fd.Pointer || fd.Count() != 1 || fd.Type == "float" || fd.Type == "double" {
+		return v
+	}
+	data := slices.Clone(v.data)
+	b, o := data[fd.Offset:fd.Offset+fd.Elem], v.f.Order
+	set := func(x uint64) uint64 { return x&^mask | bits&mask }
+	switch fd.Elem {
+	case 1:
+		b[0] = byte(set(uint64(b[0])))
+	case 2:
+		o.PutUint16(b, uint16(set(uint64(o.Uint16(b)))))
+	case 4:
+		o.PutUint32(b, uint32(set(uint64(o.Uint32(b)))))
+	case 8:
+		o.PutUint64(b, set(o.Uint64(b)))
 	default:
 		return v
 	}

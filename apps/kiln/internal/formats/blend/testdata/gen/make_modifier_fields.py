@@ -1,4 +1,4 @@
-# Writes internal/scene/sceneimport/blendfields.go, the field of its DNA struct that each animatable number property of every mesh modifier is saved in, found by observation rather than from Blender's source: it adds each modifier to a grid, changes one float or integer property (one element of an array) at a time, saves the file uncompressed and compares the bytes of the modifier's struct before and after, reading the file's own SDNA catalogue. A property that changes more than one field keeps the one of its own number type when there is one, and one that changes none, or several of that type, is left out.
+# Writes internal/scene/sceneimport/blendfields.go, the field of its DNA struct that each animatable number property of every mesh modifier is saved in, found by observation rather than from Blender's source: it adds each modifier to a grid, changes one float or integer property (one element of an array) at a time, saves the file uncompressed and compares the bytes of the modifier's struct before and after, reading the file's own SDNA catalogue. A property that changes more than one field keeps the one of its own number type when there is one, and one that changes none, or several of that type, is left out. It also writes, for each boolean property (each element of a boolean array) and each enum property, the integer field it is saved in, the bits of that field it takes and their value for each of the property's values, by toggling the boolean or setting each enum item in turn; one that changes no integer field, or several, is left out.
 #
 #   timeout 1500 Blender -b --factory-startup --disable-autoexec --python make_modifier_fields.py -- <kiln dir>/internal/scene/sceneimport/blendfields.go && gofmt -w <kiln dir>/internal/scene/sceneimport/blendfields.go
 import bpy
@@ -89,12 +89,79 @@ def modifier():
     return (found[0] if len(found) == 1 else (None, None)), structs, sizes
 
 
+def flag_field(before, after, lay):
+    """Returns the one integer field of at most 8 bytes whose bytes differ between before and after, as (field, its value in before, its value in after), or None when another field differs too or none does."""
+    changed = [(o, s, f, t) for o, s, f, t in lay if before[o:o + s] != after[o:o + s]]
+    if len(changed) != 1 or changed[0][3] not in INTS or changed[0][1] > 8:
+        return None
+    o, s, f, _ = changed[0]
+    return f, int.from_bytes(before[o:o + s], "little"), int.from_bytes(after[o:o + s], "little")
+
+
+def boolean_bits(md, p, sname, lay):
+    """Returns, for each element of boolean property p of md (one for a single boolean), (field, mask, True, {0: its bits when off, 1: when on}) as toggling it shows, or None when an element changes no one integer field."""
+    out = []
+    n = p.array_length
+    for i in range(n) if n else [None]:
+        old = getattr(md, p.identifier)
+        cur = bool(old[i] if i is not None else old)
+        (_, before), _, _ = modifier()
+        if i is None:
+            setattr(md, p.identifier, not cur)
+        else:
+            v = list(old)
+            v[i] = not cur
+            setattr(md, p.identifier, v)
+        (name, after), _, _ = modifier()
+        setattr(md, p.identifier, old)
+        found = flag_field(before, after, lay) if name == sname else None
+        if found is None:
+            return None
+        field, b, a = found
+        mask = a ^ b
+        on, off = (b, a) if cur else (a, b)
+        out.append((field, mask, True, {0: off & mask, 1: on & mask}))
+    return out
+
+
+def enum_bits(md, p, sname, lay):
+    """Returns (field, mask, False, {item value: its bits}) for enum property p of md, as setting each of its items shows, or None when they change no one integer field."""
+    old = getattr(md, p.identifier)
+    (_, base), _, _ = modifier()
+    seen = {}
+    for e in p.enum_items:
+        try:
+            setattr(md, p.identifier, e.identifier)
+        except (TypeError, RuntimeError):
+            continue
+        if getattr(md, p.identifier) != e.identifier:
+            continue
+        (name, after), _, _ = modifier()
+        if name != sname:
+            setattr(md, p.identifier, old)
+            return None
+        seen[e.value] = after
+    setattr(md, p.identifier, old)
+    field, mask, vals = None, 0, {}
+    for after in seen.values():
+        if after == base:
+            continue
+        found = flag_field(base, after, lay)
+        if found is None or (field is not None and found[0] != field):
+            return None
+        field, mask = found[0], mask | (found[1] ^ found[2])
+    if field is None:
+        return None
+    o, s = next((o, s) for o, s, f, _ in lay if f == field)
+    return field, mask, False, {v: int.from_bytes(after[o:o + s], "little") & mask for v, after in seen.items()}
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.mesh.primitive_grid_add(x_subdivisions=4, y_subdivisions=4)
 ob = bpy.context.active_object
 ob.vertex_groups.new(name="G")
 
-table = {}
+table, flags = {}, {}
 for kind in [e.identifier for e in bpy.types.Modifier.bl_rna.properties["type"].enum_items]:
     for m in list(ob.modifiers):
         ob.modifiers.remove(m)
@@ -108,9 +175,19 @@ for kind in [e.identifier for e in bpy.types.Modifier.bl_rna.properties["type"].
     if sname is None:
         continue
     lay = layout(sname, structs, sizes)
-    props = {}
+    props, bits = {}, {}
     for p in md.bl_rna.properties:
-        if p.identifier in ("rna_type", "name") or p.is_readonly or not p.is_animatable or p.type not in ("FLOAT", "INT"):
+        if p.identifier in ("rna_type", "name") or p.is_readonly or not p.is_animatable:
+            continue
+        if p.type == "BOOLEAN":
+            if p.array_dimensions[1] == 0 and (b := boolean_bits(md, p, sname, lay)):
+                bits[p.identifier] = b
+            continue
+        if p.type == "ENUM":
+            if not p.is_enum_flag and (b := enum_bits(md, p, sname, lay)):
+                bits[p.identifier] = [b]
+            continue
+        if p.type not in ("FLOAT", "INT"):
             continue
         if p.array_dimensions[1] > 0:
             continue
@@ -143,6 +220,8 @@ for kind in [e.identifier for e in bpy.types.Modifier.bl_rna.properties["type"].
     props = {k: v for k, v in props.items() if v}
     if props:
         table[sname[:-len("ModifierData")].lower()] = props
+    if bits:
+        flags[sname[:-len("ModifierData")].lower()] = bits
 
 with open(OUT, "w") as fp:
     fp.write("// Code generated by internal/formats/blend/testdata/gen/make_modifier_fields.py from Blender 5.2; DO NOT EDIT.\n\npackage sceneimport\n\n")
@@ -150,4 +229,13 @@ with open(OUT, "w") as fp:
     fp.write("var modifierFields = map[string]map[string]string{\n")
     for kind in sorted(table):
         fp.write("\t%s: {%s},\n" % ('"%s"' % kind, ", ".join('"%s": "%s"' % (k, table[kind][k]) for k in sorted(table[kind]))))
+    fp.write("}\n")
+    fp.write("\n// modifierBits names, for each kind of mesh modifier, the integer field of its DNA struct that each of its animatable boolean and enum properties is saved in, by the property's Python name: the bits of the field it takes and their value for each value of the property, 0 and 1 for a boolean and an item's value for an enum. A boolean array has one for each element.\n")
+    fp.write("var modifierBits = map[string]map[string][]modifierBit{\n")
+    for kind in sorted(flags):
+        fp.write('\t"%s": {\n' % kind)
+        for k in sorted(flags[kind]):
+            elems = ", ".join('{"%s", %#x, %s, map[int64]uint64{%s}}' % (f, m, "true" if b else "false", ", ".join("%d: %#x" % (v, vals[v]) for v in sorted(vals))) for f, m, b, vals in flags[kind][k])
+            fp.write('\t\t"%s": {%s},\n' % (k, elems))
+        fp.write("\t},\n")
     fp.write("}\n")

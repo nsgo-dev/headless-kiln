@@ -3,6 +3,7 @@ package sceneimport
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -27,7 +28,60 @@ func isModifierPath(path string) bool {
 	return ok
 }
 
-// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and whose fields modifierFields names.
+// modifierBit is where one boolean or enum property of a modifier, or one element of a boolean array, is saved: the bits mask covers of the integer field, which hold values[v] for the property's value v.
+type modifierBit struct {
+	field   string
+	mask    uint64
+	boolean bool
+	values  map[int64]uint64
+}
+
+// modifierField returns the DNA field of a modifier of the kind that the property prop, by its Python name, is saved in, by modifierFields or modifierBits, or "" for one neither names.
+func modifierField(kind, prop string) string {
+	if f := modifierFields[kind][prop]; f != "" {
+		return f
+	}
+	if b := modifierBits[kind][prop]; len(b) > 0 {
+		return b[0].field
+	}
+	return ""
+}
+
+// withProperty returns md's settings with element i of its property prop, by its Python name, set to x, as an action or driver sets it at a frame, which Blender truncates toward zero for an integer, boolean or enum property: a number in the field modifierFields names, or the bits modifierBits gives for a boolean, on when x is 1 or more, or for the enum item whose value x truncates to. A value no enum item has keeps the saved one.
+func withProperty(md *blend.Modifier, prop string, i int, x float64) blend.Value {
+	if field := modifierFields[md.Kind][prop]; field != "" {
+		return md.Value.WithNumber(field, i, x)
+	}
+	bits := modifierBits[md.Kind][prop]
+	if i < 0 || i >= len(bits) {
+		return md.Value
+	}
+	b, v := bits[i], int64(math.Trunc(x))
+	if b.boolean {
+		v = min(max(v, 0), 1)
+	}
+	set, ok := b.values[v]
+	if !ok {
+		return md.Value
+	}
+	return md.Value.WithBits(b.field, b.mask, set)
+}
+
+// showProp returns the property that turns md on and off where the scene is evaluated, show_viewport, or show_render when it is read as Blender renders it (blend.Modifier.Viewport), which Blender's depsgraph follows when it is animated as it follows the modifier's own properties.
+func showProp(md blend.Modifier) string {
+	if md.ForRender() {
+		return "show_render"
+	}
+	return "show_viewport"
+}
+
+// toggles reports whether path, one of the paths animatedModifiers gives for md, turns md on and off (showProp).
+func toggles(md blend.Modifier, path string) bool {
+	_, prop, ok := modifierPath(path)
+	return ok && prop == showProp(md)
+}
+
+// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and whose fields modifierFields or modifierBits name (modifierField), and of the property that turns a modifier on and off (showProp).
 func animatedModifiers(o *blend.Object) map[string][]string {
 	var out map[string][]string
 	note := func(c *blend.FCurve) {
@@ -36,7 +90,7 @@ func animatedModifiers(o *blend.Object) map[string][]string {
 			return
 		}
 		for _, md := range o.Modifiers {
-			if md.Name == name && modifierFields[md.Kind][prop] != "" && !slices.Contains(out[name], c.Path) {
+			if md.Name == name && (prop == showProp(md) || modifierField(md.Kind, prop) != "") && !slices.Contains(out[name], c.Path) {
 				if out == nil {
 					out = map[string][]string{}
 				}
@@ -59,16 +113,13 @@ func animatedModifiers(o *blend.Object) map[string][]string {
 	return out
 }
 
-// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and whose fields modifierFields names to their values there, a driver's over an action's, and returns what puts the saved values back. Those modifiers record the fields their evaluation reads in bi.modReads (bakesProperty).
+// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and whose fields modifierFields or modifierBits name to their values there (withProperty), a driver's over an action's, and returns what puts the saved values back. Those modifiers record the fields their evaluation reads in bi.modReads (bakesProperty).
 func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func() {
 	animated := animatedModifiers(o)
 	if animated == nil {
 		return func() {}
 	}
-	saved := make([]blend.Value, len(o.Modifiers))
-	for i, md := range o.Modifiers {
-		saved[i] = md.Value
-	}
+	saved := slices.Clone(o.Modifiers)
 	if bi.modReads[o] == nil {
 		bi.modReads[o] = map[string]map[string]bool{}
 	}
@@ -83,8 +134,12 @@ func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func()
 		}
 		for i := range o.Modifiers {
 			md := &o.Modifiers[i]
-			if field := modifierFields[md.Kind][prop]; md.Name == name && field != "" {
-				md.Value = md.Value.WithNumber(field, ch.Index, v)
+			switch {
+			case md.Name != name:
+			case prop == showProp(*md):
+				md.Viewport = v >= 1
+			default:
+				md.Value = withProperty(md, prop, ch.Index, v)
 			}
 		}
 	}
@@ -102,7 +157,7 @@ func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func()
 	}
 	return func() {
 		for i := range o.Modifiers {
-			o.Modifiers[i].Value = saved[i]
+			o.Modifiers[i].Value, o.Modifiers[i].Viewport = saved[i].Value, saved[i].Viewport
 		}
 	}
 }
@@ -131,14 +186,17 @@ func (bi *blendImport) solvedAt(frame float64) solvedFrame {
 	return s
 }
 
-// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time, in morph targets or in a child per frame, rather than one its clips leave out: modifierFields names its field, and the modifier's evaluation read it while baking (animateModifiers).
+// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time, in morph targets or in a child per frame, rather than one its clips leave out: modifierFields or modifierBits names its field, and the modifier's evaluation read it while baking (animateModifiers).
 func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	name, prop, ok := modifierPath(path)
 	if !ok || (!bi.framed[o] && !slices.ContainsFunc(bi.sims, func(s simAnim) bool { return s.o == o })) {
 		return false
 	}
 	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool {
-		field := modifierFields[md.Kind][prop]
+		if prop == showProp(md) {
+			return md.Name == name && bakedKind(md)
+		}
+		field := modifierField(md.Kind, prop)
 		return md.Name == name && field != "" && bi.modReads[o][name][field]
 	})
 }

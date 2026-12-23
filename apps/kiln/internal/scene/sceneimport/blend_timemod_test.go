@@ -288,3 +288,56 @@ func TestBlendCurveWarpControlsBake(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendModifierFlagsBake reads meshes whose modifier stacks change over the scene's frames 1 to 12 through boolean and enum modifier properties, which the generated table of modifier bits names, and through a modifier turned on and off (testdata/gen/make_timemod6_fixtures.py): a Displace whose direction is keyed, a Simple Deform whose method and axis are keyed, a Smooth whose X axis is keyed off and which is keyed off in the viewport for four frames, a Cast whose shape is keyed and whose Z axis a driver turns off by setting it to 0.6, and a Smooth whose iterations a driver sets to the frame over 4, both of which Blender truncates, each get a morph target per frame that moves the mesh to where Blender evaluates it, within 1e-4; a Mirror whose Y axis is keyed on doubles its vertices, so it hangs a child per frame below its node, each drawing Blender's mesh at that frame. Nothing is reported.
+func TestBlendModifierFlagsBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod6_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod6_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ object, modifier string }{{"Directed", "Displace"}, {"Bent", "SimpleDeform"}, {"Toggled", "Smooth"}, {"Cast", "Cast"}, {"Stepped", "Smooth"}} {
+		_, d := simDraw(t, bi, tc.object)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != tc.modifier+" 5" {
+			t.Fatalf("%s: morph %+v, %d targets", tc.object, d.morph, len(d.mesh.targets))
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", tc.object, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want[fmt.Sprint(f)][tc.object])
+		}
+	}
+	var n *ixNode
+	for o, on := range bi.nodes {
+		if o.Name == "Mirrored" {
+			n = on
+		}
+	}
+	if n == nil || len(n.draws) != 0 || len(n.kids) != 13 || n.kids[12].name != "Mirrored posed" {
+		t.Fatalf("Mirrored: node %+v", n)
+	}
+	for f := 1; f <= 12; f++ {
+		k := n.kids[f-1]
+		if k.name != fmt.Sprintf("Mirrored %d", f) || len(k.draws) != 1 {
+			t.Fatalf("Mirrored frame %d: child %q with %d draws", f, k.name, len(k.draws))
+		}
+		m := k.draws[0].mesh
+		nearVertices(t, fmt.Sprintf("Mirrored frame %d", f), func(i int) [3]float64 { return m.pos[i] }, m.points, want[fmt.Sprint(f)]["Mirrored"])
+	}
+}
