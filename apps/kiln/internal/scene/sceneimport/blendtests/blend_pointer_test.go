@@ -57,7 +57,7 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 	comparePointers(t, got, wantCh, still)
 }
 
-// TestConvertBlendMaterialAnimationMatchesBlender converts the cube of the same fixture, whose material's Principled BSDF has its inputs keyed, and compares its material pointer channels with Blender's: base colour and alpha, metallic, roughness, and emission as colour times strength times alpha, at every frame, with its keyed IOR, which kiln writes no pointer for, reported.
+// TestConvertBlendMaterialAnimationMatchesBlender converts the cube of the same fixture, whose material's Principled BSDF has its inputs keyed, and compares its material pointer channels with Blender's: base colour and alpha, metallic, roughness, and emission as colour times strength times alpha, at every frame, and its keyed IOR, with nothing reported.
 func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
 	data, err := os.ReadFile(blendTestdata + "deform/animptr_b52.blend")
 	if err != nil {
@@ -73,8 +73,8 @@ func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
 			drops = append(drops, d.Detail)
 		}
 	}
-	if len(drops) != 1 || !strings.Contains(drops[0], "IOR") {
-		t.Errorf("reported %q, want the IOR alone", drops)
+	if len(drops) != 0 {
+		t.Errorf("reported %q", drops)
 	}
 	want, err := os.ReadFile(blendTestdata + "deform/animptr_b52.glb")
 	if err != nil {
@@ -99,11 +99,11 @@ func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
 	}
 	wantMat := map[string][]float32{"Mat.emission": wantEmit}
 	got["Mat.emission"] = emission(got)
-	for _, p := range []string{"baseColorFactor", "metallicFactor", "roughnessFactor"} {
+	for _, p := range []string{"baseColorFactor", "metallicFactor", "roughnessFactor", "ior"} {
+		if _, ok := wantCh["Mat."+p]; !ok {
+			t.Errorf("Blender's export has no %s channel; have %v", p, keysOf(wantCh))
+		}
 		wantMat["Mat."+p] = wantCh["Mat."+p]
-	}
-	if _, ok := wantCh["Mat.ior"]; !ok {
-		t.Errorf("Blender's export has no IOR channel; have %v", keysOf(wantCh))
 	}
 	comparePointers(t, got, wantMat, nil)
 	if !strings.Contains(string(glb), `"alphaMode":"BLEND"`) {
@@ -270,4 +270,44 @@ func keysOf(m map[string][]float32) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// TestConvertBlendMaterialExtensionAnimationMatchesBlender converts a cube whose material's Principled BSDF has its transmission, coat weight and roughness, and sheen weight, tint and roughness keyed (testdata/gen/make_matext_fixtures.py), and compares its KHR_materials_transmission, KHR_materials_clearcoat and KHR_materials_sheen pointer channels with those of Blender 5.2's glTF export at every frame, with nothing reported. kiln writes the sheen Cycles renders, its tint times its weight, as it writes a still material, where Blender's exporter writes the tint alone, so Blender's sheen colour is scaled by the weight, keyed from 0.3 at frame 1 to 1 at frame 12.
+func TestConvertBlendMaterialExtensionAnimationMatchesBlender(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "deform/actions/matext_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	want, err := os.ReadFile(blendTestdata + "deform/actions/matext_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, wantCh := pointerTracks(t, glb), pointerTracks(t, want)
+	props := []string{"transmissionFactor", "clearcoatFactor", "clearcoatRoughnessFactor", "sheenColorFactor", "sheenRoughnessFactor"}
+	wantExt := map[string][]float32{}
+	for _, p := range props {
+		w, ok := wantCh["Ext."+p]
+		if !ok || len(w) == 0 {
+			t.Fatalf("Blender's export has no %s channel; have %v", p, keysOf(wantCh))
+		}
+		wantExt["Ext."+p] = w
+	}
+	sheen := wantExt["Ext.sheenColorFactor"]
+	if len(sheen) != 3*12 {
+		t.Fatalf("Blender's sheen colour has %d values, want 12 keys", len(sheen))
+	}
+	for i := range sheen {
+		sheen[i] *= 0.3 + 0.7*float32(i/3)/11
+	}
+	comparePointers(t, got, wantExt, nil)
+	if !strings.Contains(string(glb), `"KHR_materials_sheen"`) || !strings.Contains(string(glb), `"KHR_materials_clearcoat"`) || !strings.Contains(string(glb), `"KHR_materials_transmission"`) {
+		t.Error("the GLB does not use the material extensions its pointers enter")
+	}
 }

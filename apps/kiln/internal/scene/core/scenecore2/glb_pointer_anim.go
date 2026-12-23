@@ -13,6 +13,10 @@ const (
 	ExtAnimationPointer          = "KHR_animation_pointer"
 	ExtTextureTransform          = "KHR_texture_transform"
 	ExtMaterialsEmissiveStrength = "KHR_materials_emissive_strength"
+	ExtMaterialsIOR              = "KHR_materials_ior"
+	ExtMaterialsTransmission     = "KHR_materials_transmission"
+	ExtMaterialsClearcoat        = "KHR_materials_clearcoat"
+	ExtMaterialsSheen            = "KHR_materials_sheen"
 )
 
 // Pointer target kinds: the glTF object a PointerTarget names.
