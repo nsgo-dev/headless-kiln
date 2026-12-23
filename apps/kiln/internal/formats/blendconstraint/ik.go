@@ -3,6 +3,7 @@ package blendconstraint
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -132,6 +133,17 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 	aw := x.sv.world(o)
 	awi := invert(aw)
 	ownStart := awi.Mul(x.world)
+	// Blender solves each IK chain as it reaches the chain's root, so a chain rooted higher up that runs through this one's root is solved first, and this one starts where it left the bones; the bones that chain solved below this one keep their poses.
+	if b.Parent != nil {
+		oldParent := x.sv.bone(o, b.Parent)
+		if x.sv.ikSolveAbove(o, chain[0], x.c) {
+			if m, ok := x.sv.pose.Bones[o][b.Name]; ok && tail {
+				ownStart = m
+			} else {
+				ownStart = x.sv.bone(o, b.Parent).Mul(invert(oldParent)).Mul(ownStart)
+			}
+		}
+	}
 	settings := x.sv.s.ikBones[o]
 	stretchOn := flag&ikStretch != 0
 	joints := make([]*ikJoint, len(chain))
@@ -333,6 +345,35 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 		own = own.Mul(invert(lastStart)).Mul(ownStart)
 	}
 	return invert(x.space).Mul(aw.Mul(own)), true
+}
+
+// ikSolveAbove poses the owners of the IK constraints on o other than c whose chains run through root from a bone above it, solving those chains, and tells whether there were any.
+func (sv *solver) ikSolveAbove(o *blend.Object, root *blend.Bone, c *Constraint) bool {
+	names := make([]string, 0, len(sv.s.Bones[o]))
+	for name := range sv.s.Bones[o] {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	found := false
+	for _, name := range names {
+		ob := boneNamed(o, name)
+		if ob == nil || sv.bbusy[ref{o: o, b: ob}] {
+			continue
+		}
+		for _, d := range sv.s.Bones[o][name] {
+			if d == c || d.Kind != "ik" || d.Off {
+				continue
+			}
+			chain := ikChain(ob, d)
+			if len(chain) == 0 || chain[0] == root || !slices.Contains(chain, root) {
+				continue
+			}
+			sv.bone(o, ob)
+			found = true
+			break
+		}
+	}
+	return found
 }
 
 // ikMinLength is the shortest a stretching bone gets, as a share of the chain's span.
@@ -781,7 +822,7 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 	}
 }
 
-// ikShareWarnings reports IK constraints whose chains share bones, which Blender solves together and kiln one after the other.
+// ikShareWarnings reports IK constraints whose chains share bones from the same root, which Blender solves together and kiln one after the other.
 func (s *Stacks) ikShareWarnings() {
 	for _, o := range s.sc.Objects {
 		bones := s.Bones[o]
@@ -789,6 +830,7 @@ func (s *Stacks) ikShareWarnings() {
 			c     *Constraint
 			owner string
 			chain map[string]bool
+			root  string
 		}
 		var refs []ikRef
 		names := make([]string, 0, len(bones))
@@ -802,15 +844,23 @@ func (s *Stacks) ikShareWarnings() {
 				if c.Kind != "ik" || c.Off || b == nil {
 					continue
 				}
+				chain := ikChain(b, c)
+				if len(chain) == 0 {
+					continue
+				}
 				set := map[string]bool{}
-				for _, cb := range ikChain(b, c) {
+				for _, cb := range chain {
 					set[cb.Name] = true
 				}
-				refs = append(refs, ikRef{c: c, owner: o.Name + ":" + name, chain: set})
+				refs = append(refs, ikRef{c: c, owner: o.Name + ":" + name, chain: set, root: chain[0].Name})
 			}
 		}
 		for i := range refs {
 			for k := i + 1; k < len(refs); k++ {
+				// Chains rooted apart are solved one after the other from the higher root down, as Blender solves them.
+				if refs[k].root != refs[i].root {
+					continue
+				}
 				for name := range refs[i].chain {
 					if refs[k].chain[name] {
 						s.warn(refs[k].owner, fmt.Sprintf("the ik constraint %q shares bones with %q, which Blender solves together and kiln one after the other, so it is approximated", refs[k].c.Name, refs[i].c.Name))
@@ -947,3 +997,4 @@ func rotVecOf(r mat3) vec3 {
 	}
 	return v.scale(2 * math.Atan2(s, q[0]) / s)
 }
+
