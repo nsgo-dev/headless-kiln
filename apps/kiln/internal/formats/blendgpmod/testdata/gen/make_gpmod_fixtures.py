@@ -104,6 +104,17 @@ arm.pose.bones["Tip"].rotation_mode = "XYZ"
 arm.pose.bones["Tip"].rotation_euler = (0.2, 0.0, 0.5)
 arm.pose.bones["Tip"].location = (0.0, 0.1, 0.0)
 
+import bmesh
+tm = bpy.data.meshes.new("Target")
+bm = bmesh.new()
+bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.8)
+bm.to_mesh(tm)
+bm.free()
+target = bpy.data.objects.new("Target", tm)
+target.location = (0.1, 0.0, -0.3)
+target.rotation_euler = (0.3, 0.0, 0.2)
+scene.collection.objects.link(target)
+
 OBJECTS = []
 
 
@@ -115,7 +126,7 @@ def obj(name, kind, **props):
         for k, v in props.items():
             if k == "material_filter":
                 v = bpy.data.materials[v]
-            elif k in ("object", "offset_object"):
+            elif k in ("object", "offset_object", "target", "auxiliary_target"):
                 v = bpy.data.objects[v]
             setattr(m, k, v)
     OBJECTS.append(ob)
@@ -195,6 +206,30 @@ obj("EnvelopeFillsSkip", "GREASE_PENCIL_ENVELOPE", mode="FILLS", spread=3, skip=
 obj("EnvelopeDeform", "GREASE_PENCIL_ENVELOPE", mode="DEFORM", spread=3, thickness=0.5)
 obj("Outline", "GREASE_PENCIL_OUTLINE", thickness=2, sample_length=0.0)
 obj("Noise", "GREASE_PENCIL_NOISE", factor=0.5, factor_strength=0.3, factor_thickness=0.2, seed=3)
+
+
+def segments(ob, *segs):
+    # Dot Dash segments are added by an operator; each dict sets one segment's properties.
+    m = ob.modifiers[0]
+    for _ in segs[1:]:
+        with bpy.context.temp_override(object=ob, active_object=ob):
+            bpy.ops.object.grease_pencil_dash_modifier_segment_add(modifier=m.name)
+    for i, props in enumerate(segs):
+        for k, v in props.items():
+            setattr(m.segments[i], k, v)
+
+
+segments(obj("Dash", "GREASE_PENCIL_DASH", dash_offset=1), {"dash": 3, "gap": 2, "radius": 0.5, "opacity": 0.4, "material_index": 1})
+segments(obj("DashMulti", "GREASE_PENCIL_DASH", dash_offset=-2), {"dash": 2, "gap": 0}, {"dash": 1, "gap": 1, "radius": 0.7, "use_cyclic": True}, {"dash": 3, "gap": 2, "material_index": 0})
+segments(obj("DashPaper", "GREASE_PENCIL_DASH", material_filter="Paper"), {"dash": 1, "gap": 1})
+segments(obj("DashDots", "GREASE_PENCIL_DASH"), {"dash": 1, "gap": 0}, {"dash": 1, "gap": 0})
+obj("ShrinkNearest", "GREASE_PENCIL_SHRINKWRAP", target="Target", offset=0.05, smooth_factor=0.0)
+obj("ShrinkVertex", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_method="NEAREST_VERTEX", smooth_factor=0.0)
+obj("ShrinkProject", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_method="PROJECT", use_project_z=True, use_negative_direction=True, offset=0.02, smooth_factor=0.0)
+obj("ShrinkOutside", "GREASE_PENCIL_SHRINKWRAP", target="Target", wrap_mode="OUTSIDE_SURFACE", offset=0.1, smooth_factor=0.0)
+obj("ShrinkWeighted", "GREASE_PENCIL_SHRINKWRAP", target="Target", vertex_group_name="W", smooth_factor=0.0)
+obj("Texture", "GREASE_PENCIL_TEXTURE", mode="STROKE_AND_FILL", uv_offset=0.3, uv_scale=2.0, fill_rotation=0.5, fill_offset=(0.1, 0.2), fill_scale=1.5)
+obj("ShrinkSmooth", "GREASE_PENCIL_SHRINKWRAP", target="Target", smooth_factor=0.5, smooth_step=2)
 FRAMES = {}
 
 
