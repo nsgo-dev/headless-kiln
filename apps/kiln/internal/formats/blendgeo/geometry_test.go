@@ -383,6 +383,9 @@ func TestSampling(t *testing.T) { checkGeometryFixture(t, "mesh/sample_b52") }
 // TestCurvesObjects holds the Geometry Nodes modifiers of Curves objects to Blender: the curves they start from, with their attributes, and the curves, mesh, points and instances they make, through two modifiers in turn.
 func TestCurvesObjects(t *testing.T) { checkGeometryFixture(t, "curve/hairmod_b52") }
 
+// TestDeformCurvesOnSurface holds to Blender hair that Deform Curves on Surface moves with surfaces bent by shape keys, masked and relative ones among them, and posed by an animated armature, rooted inside faces, on edges and vertices and outside the UV map, and the hair on a surface without the rest position, which stays.
+func TestDeformCurvesOnSurface(t *testing.T) { checkGeometryFixture(t, "curve/hairdeform_b52") }
+
 // TestCurveFrames holds the normals of curves, Set Curve Normal, Curve to Points and Curve to Mesh with profiles to Blender.
 func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "curve/frame_b52") }
 

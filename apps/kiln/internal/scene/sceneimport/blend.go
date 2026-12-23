@@ -936,11 +936,27 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 // modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.modifiedAt(o, bi.at, true) }
 
+// restPositionFlag is the object's modifier flag that adds the rest_position attribute to its evaluated mesh (Object.add_rest_position_attribute), which Deform Curves on Surface moves hair from.
+const restPositionFlag = 1
+
+// withRestPosition is m with its positions copied to the point attribute rest_position, as Blender gives them to the modifiers of an object set to add them.
+func withRestPosition(m *blend.Mesh) *blend.Mesh {
+	out := *m
+	vals := make([]float32, 0, 3*len(m.Positions))
+	for _, p := range m.Positions {
+		vals = append(vals, p[0], p[1], p[2])
+	}
+	out.Attributes = append(slices.DeleteFunc(slices.Clone(m.Attributes), func(a blend.Attribute) bool { return a.Name == "rest_position" }), blend.Attribute{Name: "rest_position", Domain: "point", Type: "float3", Components: 3, Values: vals})
+	return &out
+}
+
 // modifiedAt is modified with the scene at, such as at another frame, reporting what it leaves out only when report is set.
 func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool) *blend.Mesh {
 	m, what := o.Mesh, "mesh"
 	if o.Curves != nil {
 		m, what = &blend.Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}, "curves"
+	} else if m != nil && len(o.Modifiers) > 0 && o.Value.Int("modifier_flag")&restPositionFlag != 0 {
+		m = withRestPosition(m)
 	}
 	drop := func(kind, detail string) {
 		if report {

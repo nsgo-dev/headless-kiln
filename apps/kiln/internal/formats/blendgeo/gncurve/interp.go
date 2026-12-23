@@ -291,13 +291,3 @@ func rotAbout(n v3, angle float64) rot3 {
 		{t*x*z - s*y, t*y*z + s*x, t*z*z + c},
 	}
 }
-
-// deformCurvesOnSurface passes its curves on as they are: the node moves curves only in a Curves object's own modifier, with a surface, and kiln evaluates Geometry Nodes only in a mesh object's modifiers, where Blender warns and leaves the curves alone too.
-func deformCurvesOnSurface(x *gn.Exec) error {
-	g, err := x.Geometry("Curves")
-	if err != nil {
-		return err
-	}
-	x.Set("Curves", gn.GeometryValue(g))
-	return nil
-}

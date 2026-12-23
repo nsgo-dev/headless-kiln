@@ -325,3 +325,51 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		t.Errorf("spheres: %d points and %d triangles, want none and more than %d", srep.Points, srep.Triangles, rep.Triangles)
 	}
 }
+
+// TestConvertBlendDeformCurvesOnSurface converts the Deform Curves on Surface fixture of package blendgeo at the frame it was saved on: the hair on surfaces bent by shape keys and posed by an animated armature is drawn where Blender moves it, its first root at Blender's, and the hair on a surface without the rest position where it was groomed.
+func TestConvertBlendDeformCurvesOnSurface(t *testing.T) {
+	data, err := os.ReadFile("../../../formats/blendgeo/testdata/curve/hairdeform_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// At the frame the file was saved on, where Blender evaluated the fixture, rather than at frame 0, where the armature's animation leaves it in its rest pose.
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		if d.Kind == "modifier" || d.Kind == "geometry_nodes" {
+			t.Errorf("report drops %+v", d)
+		}
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first root Blender evaluates for each, in the Curves object's space, Z up.
+	want := map[string][3]float64{
+		"HairKeyFlat":   {-0.709911584854126, -0.7574520111083984, 0.5111093521118164},
+		"HairKeySmooth": {-0.7047404646873474, -0.7873066663742065, 0.4068807363510132},
+		"HairPosed":     {-0.8997215032577515, -0.7210874557495117, 0.3351133167743683},
+		"HairNoRest":    {-0.8556655, -0.6559111, 0.21289268},
+	}
+	for _, n := range doc.Nodes {
+		w, ok := want[n.Name]
+		if !ok || n.Mesh < 0 {
+			continue
+		}
+		delete(want, n.Name)
+		p := doc.Meshes[n.Mesh].Primitives[0].Positions[0]
+		// The file is Y up: Blender's (x, y, z) is (x, z, -y).
+		got := [3]float64{float64(p.X), -float64(p.Z), float64(p.Y)}
+		for i := range 3 {
+			if math.Abs(got[i]-w[i]) > 1e-5 {
+				t.Errorf("%s: first root %v, Blender %v", n.Name, got, w)
+				break
+			}
+		}
+	}
+	for name := range want {
+		t.Errorf("no node draws %s", name)
+	}
+}

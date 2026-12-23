@@ -1,0 +1,77 @@
+{
+"objects": {
+"HairKeyFlat": {
+"curves": {
+"attributes": {
+"position": {
+"data": "xLw1v2DoQb8Q2AI/6gUbv5b5Nb9PPBw/hNAAv68IIL9GhTM/JjnOvrAVAL/2skg/gGMXP6Jq3b7pOEk++MsOP961074Aia8+uXwIP2AUtr5Uufs+xHUEPyuGhL64liQ/0o+KPqDLND8wXKO7wAmHPgtrQj9GyQs+JEmHPiffWT/HBYo+/E2LPu8nez/91ck+JvpOv5ClHj/MaAE/rOowv2clID/BzBk/eQEQv8ZIKz/0OzA/H33Yvq4PQD9mtkQ/N870vdbydr/e5Vw+2vqAvXD0bL+VerM+sFV3uxriWL9JJPU+eORtPda7Or8IuBk/PlQRv6Sgy75dSo4+BUEAv9Tqtb7ZXNA+ix7dvngrjL5CMQc//n24vh3FHL6wLSQ/XKLxvYZEvT1UQ609NKj+vecsBD5c1Ww+uNP3vV9EUT4slb8+4iTdvVb0oj4oaAM/wzrEPaBVAD5i/7o9HBu3PbrpKD4e6HI+Lwu+PS7ueD5C1ME++wrZPX4xuD438AM/sGgfv1CYeb9ZZAM/li8Gv7eBab/2ABw/ARDcvsy4T7+VgDE/6eOtvo09LL8140M/KnOMP3mJhT/GLsA912OIP1DgjD8wxWs+TFqGP5bcmD/oy7g+iVaGP1F+qT+Yx/g+RWnjvdPDk71BpeQ9y6i6vRYoWL0lU4U+mXt7vfS0rzt7+9A+JqGyvDhq0T0pEQ4/b2zTvh7e/b52mXw+cy66vjU0675/IsU+2GifvnFTxL6ShwQ/nBuDvtI7ib5VCSU/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"surface_uv_coordinate": {
+"data": "uB4FPnE9ij4pXE8/w/WoPsP1KD9mZmY/zcxMPTMzcz/NzMw+zczMPQAAgD7NzMw+AAAAP5qZGT+amRk/mpkZPwAAAD4AAAA+AACAPwAAgD8AAMA/AAAAPwAAoD4AAKA+",
+"domain": "CURVE",
+"type": "FLOAT2"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA=="
+},
+"name": ""
+},
+"HairKeySmooth": {
+"curves": {
+"attributes": {
+"position": {
+"data": "32k0v+6MSb+sUtA+Uccev6vXQb/pWwc/+xAJvwbvL7/JqSU/wo3mvgLTE7/1EkM/tPUWP6hNxr7W7Bo+3sQXP7jExr6H7Jo+uiwaP3sxs75yJes+SS0eP++Ti76VEB8/HXJXPpZ6Nz/Gb1I+ClRSPkZNPz8CD7U+Uq9RPvhHUT+UjP8+NoRVPrJqbT9KWCQ/VvFlv9osET9AXCM/t3NNv4CCFD/gMEE/EQwzv0TcIT96Fl4/UroWvx46OT8GDXo/9xXcvWPhdL8MEh4+gdeAvY3zbr8NIJg+m2yDvL7OXr9jZuA+Gr4HPftyRL8G7hM/miYNvyoy2b52GZA+inTxvj69zr4aGtE+ULvHvqDUr76pvgg/kyGdvo/weL6QoSg/JmjhvXsgqz2Ob1k+wtiuvcH/uD2yFLk+qA5cvZexCz7LVwM/6Jp3vGslYz46xCo/SnjIPUTEBD6ib1k+nDfZPR5lDj4+77k+ZN74PYg4QD65NAQ/8LUTPkAfjT40Eyw/IjYevyAqfr+vC8s+HIoJv7YPc7/5WAQ/RKXqvvjbXb9viiE/fh/DvuKOPr9DGj0/lVF1PxAVjj+lZHU+QS1xP0ffkj+9T8U+JqVvP12YnD/4Hwc/NrlwP1RAqz9xwSo/JWnjvcrDk707peQ9q6i6vQQoWL0jU4U+WXt7vYS1rzt5+9A+pqCyvEFq0T0oEQ4/JDXLvn6RAr98Q2k+NgiwvsKb/L60r7w+74uTvl6k376CXgI/6IBrvtY8rr7cZCY/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"surface_uv_coordinate": {
+"data": "uB4FPnE9ij4pXE8/w/WoPsP1KD9mZmY/zcxMPTMzcz/NzMw+zczMPQAAgD7NzMw+AAAAP5qZGT+amRk/mpkZPwAAAD4AAAA+AACAPwAAgD8AAMA/AAAAPwAAoD4AAKA+",
+"domain": "CURVE",
+"type": "FLOAT2"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA=="
+},
+"name": ""
+},
+"HairNoRest": {
+"curves": {
+"attributes": {
+"position": {
+"data": "8Qxbv8XpJ7+OAFo+LMNOvzajJb+pVrY+pO4/v0VxGb/Kmf8+eI8uv/NTA7/UZCQ/Lj36PpXW8r7q4+S8oWUJP/N08b4Oq+w9BkEYPzBF3L7QZYU+trApP1ZHs77fYtA+l68rPiS6KD81rQM+YY1IPoMlLD9kp40+OZpvPgV8OT8eetk+zmqQPqu9UD9epxI/dbCCv8ZJNz8Zadc+99d4v85tNj/dWRA/u7Jpv/pwPz8bxDU/NfFXv1FTUj9C81s/E5acviUwb7/nE549OsqJvsbXbb/kRWU+pKpjvpSYYr93i74+/W0pvp5yTb88nwU/XMYev/J4rL4ZgCk+h3wSv9Prp75vFp4+D6gDv/OHj76QWec+p5HkvpyaRr64RBg/hdf+vZHisz3UEA0+CJbKvRu4vT0V3ZI+zoqBvSBSCz5kauA+XNuOvIJTXz4pmBc/vQGfPWF91j3SC9k9hhDTPXKY5j2/iII+peMNPvLzIj49oc8+ApM8Pt41ej46xg4/psVVv7hqXr+NjEs+qWBJv+K/Wr950K4+fXo6v2gpTb9nCPc+IBMpv0OnNb8KNx8/ZspVP44cdT+AQxy9SgJiP+TxeD+FXdY9lrpwP15Zgz/AqXs+lvmAP4wvjz8PMMU+pWnjvcrDk71DpeQ9K6m6vQQoWL0lU4U+WXx7vYS1rzt7+9A+pqKyvEFq0T0pEQ4/XwPzvlAA5r4b9w8+YG3kvjJ8474ICZQ+IafQvh0wzb4yMuE+I7G3vhEco76Iuxc/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"surface_uv_coordinate": {
+"data": "uB4FPnE9ij4pXE8/w/WoPsP1KD9mZmY/zcxMPTMzcz/NzMw+zczMPQAAgD7NzMw+AAAAP5qZGT+amRk/mpkZPwAAAD4AAAA+AACAPwAAgD8AAMA/AAAAPwAAoD4AAKA+",
+"domain": "CURVE",
+"type": "FLOAT2"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA=="
+},
+"name": ""
+},
+"HairPosed": {
+"curves": {
+"attributes": {
+"position": {
+"data": "JlRmvzCZOL/5k6s+kilVv7RONb8fufA+8gJAvz+uKL9flRk/SOAmv9a3Er9odDk/Qs0YPwh0/L7WLoY+A3wTP4rbA789GdI+nY8MP/5u/77onBE/LggEP76b475UyDw/RG85vVze7T7Vuro+P1/GvTh46T60twE/BD4bvpQu+T7g0yc/yoZWvr6ADj/zsU8/K3JNvw9JKj8U998+egA8vxvYKD/uihI/LtAlv652MD9ZmjQ/SuEKv9MkQT/FKVY/LNdpvkUwir/mrQs+xLNHvpmZib8IYZE+xikZvq8ihL+Hr90+9HC8vR6Xc783YRU/CNEfv5KQ6L7JJ18+0wYQvwji4r7fGbY+uK34vkRfyr4ul/o+QILJvkMIn77ohR4/99Mbvg0jDb4gLj8+GTIqvtBDEL5YuKw+S806vkHj1b3/3/w+xaVNvoBk6bz8Big/DK0RvMjxpr2YGoM+ZJsbvTyNuL2WAs8+IIiNvcRsc71BUg8/VWXRvXCULDwkADk/IjBjvy/ScL8gjqo+2KdRv4b1a79c9e4+RCs8v6nTXb9x3hc/Wroiv59sRr9ScjY/yrjaPrrcdT+poCg/PXnCPiiOcT8ZK00/3fynPswtdz958XM/f0OLPtFdgz/beY4/pWnjvarDk707peQ9K6m6vcQnWL0jU4U+WXx7vYS3rzt5+9A+pqKyvGFq0T0oEQ4/KyP2vgSxF79iJU8+c2zkvhynFb/s47I+RoPKvvs6Cr9XDP4+3GeovjLZ6r7/hSQ/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"surface_uv_coordinate": {
+"data": "uB4FPnE9ij4pXE8/w/WoPsP1KD9mZmY/zcxMPTMzcz/NzMw+zczMPQAAgD7NzMw+AAAAP5qZGT+amRk/mpkZPwAAAD4AAAA+AACAPwAAgD8AAMA/AAAAPwAAoD4AAKA+",
+"domain": "CURVE",
+"type": "FLOAT2"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAJAAAACgAAAAsAAAAMAAAAA=="
+},
+"name": ""
+}
+},
+"version": "5.2.0 LTS"
+}
