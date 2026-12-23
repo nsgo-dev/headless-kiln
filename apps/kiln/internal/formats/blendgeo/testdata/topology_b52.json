@@ -1,0 +1,1805 @@
+{
+"objects": {
+"CurveOfPoint": {
+"curves": {
+"attributes": {
+"curve_index": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAABAAAAAQAAAAIAAAACAAAAAgAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAQAAAAEAAAABAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"index_in_curve": {
+"data": "AAAAAAEAAAACAAAAAwAAAAQAAAAFAAAAAAAAAAEAAAACAAAAAwAAAAAAAAABAAAAAgAAAAAAAAABAAAAAgAAAAMAAAAEAAAABQAAAAAAAAABAAAAAgAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"CurveOfPointOnCurves": {
+"curves": {
+"attributes": {
+"curve_index": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"index_in_curve": {
+"data": "AAAAAAEAAAACAAAAAwAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"CurveOfPointRange": {
+"curves": {
+"attributes": {
+"curve_index": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAQAAAAIAAAADAAAAAwAAAAMAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"index_in_curve": {
+"data": "AAAAAAAAAAABAAAAAwAAAAUAAAABAAAAAwAAAAEAAAAAAAAAAgAAAAQAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"EdgePaths": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAAAAAkEAAABBBAABgQAAA8EAAADhBAADgQAAAKEEAAGBB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAABAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"e": {
+"data": "AABAQAAAoEAAALBAAABAQAAAsEAAAMBAAACwQAAAAEEAAABB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AAAAAAAAQEAAAMBAAACAPwAAgEAAAOBAAAAAQAAAoEAAAABB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAAAAAAAAAAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAvwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAvwAAAD8AAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAAAAAgD8AAABAAAAAPwAAwD8AACBAAACAPwAAAEAAAEBA",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"EdgePathsLoop": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAAAAAYEAAAOBAAACQQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"e": {
+"data": "AABAQAAAQEAAALBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAAAAAAAvwAAAAAAAAAAAAAAvwAAAD8AAAAAAAAAAAAAAL8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAAAAAAD8AAIA/AACAPw==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAQAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"EdgePathsMerging": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAAAAAYEEAAGBAAAAQQQAA4EAAAPBAAAAAAAAAYEEAAJBAAADgQAAA8EAAAAAAAABgQQAA8EAAAAAAAABgQQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"e": {
+"data": "AABAQAAAAEEAAEBAAACwQAAAsEAAALBAAABAQAAAAEEAAKBAAACwQAAAsEAAAEBAAAAAQQAAsEAAAEBAAAAAQQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AAAAAAAAAEEAAIA/AADAQAAAAEAAAIBAAAAAAAAAAEEAAEBAAAAAQAAAgEAAAAAAAAAAQQAAgEAAAAAAAAAAQQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAvwAAAAAAAAAAAAAAPwAAAL8AAAAAAAAAvwAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAAAAAAL8AAAAAAAAAvwAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAAAAAQEAAAAA/AAAAQAAAgD8AAMA/AAAAAAAAQEAAAIA/AACAPwAAwD8AAAAAAABAQAAAwD8AAAAAAABAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAEAAAACAAAAA0AAAAQAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"EdgePathsSingle": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"EdgePathsStay": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AADwQAAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"e": {
+"data": "AACwQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AACAQAAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAvwAAAL8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AADAPwAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"MeshToCurve": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AABgQAAAAAAAAJBAAABgQAAA4EAAAChBAABgQAAA8EAAAJBAAADwQAAAkEAAABBBAAA4QQAA8EAAAChBAADwQAAAOEEAAChBAABgQQAAOEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"e": {
+"data": "AABAQAAAQEAAAKBAAABAQAAAsEAAAABBAABAQAAAsEAAAKBAAACwQAAAoEAAALBAAADAQAAAsEAAAABBAACwQAAAwEAAAABBAAAAQQAAwEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AACAPwAAAAAAAEBAAACAPwAAAEAAAKBAAACAPwAAgEAAAEBAAACAQAAAQEAAAMBAAADgQAAAgEAAAKBAAACAQAAA4EAAAKBAAAAAQQAA4EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAAAAAAAAAAAAvwAAAL8AAAAAAAAAAAAAAL8AAAAAAAAAvwAAAAAAAAAAAAAAvwAAAD8AAAAAAAAAAAAAAD8AAAAAAAAAvwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD8AAAAAAAAAPwAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAPwAAAAAAAIA/AAAAPwAAgD8AAABAAAAAPwAAwD8AAIA/AADAPwAAgD8AAABAAAAgQAAAwD8AAABAAADAPwAAIEAAAABAAABAQAAAIEA=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACAAAAAoAAAANAAAADwAAABEAAAAUAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"MeshToCurveFaces": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAADAQAAA4EAAAABBAAAQQQAAIEEAADBBAABAQQAAUEEAAGBBAABwQQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAABAAAAAQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQEBAQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"e": {
+"data": "AABAQAAAoEAAALBAAABAQAAAQEAAALBAAAAAQQAAsEAAAKBAAACwQAAAwEAAALBAAACwQAAAwEAAAABBAAAAQQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AAAAAAAAQEAAAIBAAACAPwAAgD8AAIBAAACgQAAAAEAAAEBAAADAQAAA4EAAAIBAAACAQAAA4EAAAABBAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAAAAAAAAAAAAL8AAAAAAAAAAAAAAAAAAAAAAAAAvwAAAAAAAAAAAAAAvwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAvwAAAD8AAAAAAAAAAAAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAPwAAAD8AAAAAAAAAAAAAAD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAAAAAgD8AAABAAABAQA==",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"MeshToCurveFacesSelected": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAQQAAEEEAACBBAAAwQQAAQEEAAFBBAABgQQAAcEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQE=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"e": {
+"data": "AACgQAAAsEAAAMBAAACwQAAAsEAAAMBAAAAAQQAAAEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AABAQAAAwEAAAOBAAACAQAAAgEAAAOBAAAAAQQAAoEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAPwAAAD8AAAAAAAAAAAAAAD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAQAAAQEA=",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAQAAAAIAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"MeshToCurveRing": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AABgQAAAAAAAAJBAAABgQAAA4EAAAChBAABgQAAA8EAAAJBAAADwQAAAkEAAABBBAAA4QQAA8EAAAChBAADwQAAAOEEAAChBAABgQQAAOEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAAAAAAAAAAB",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"e": {
+"data": "AABAQAAAQEAAAKBAAABAQAAAsEAAAABBAABAQAAAsEAAAKBAAACwQAAAoEAAALBAAADAQAAAsEAAAABBAACwQAAAwEAAAABBAAAAQQAAwEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AACAPwAAAAAAAEBAAACAPwAAAEAAAKBAAACAPwAAgEAAAEBAAACAQAAAQEAAAMBAAADgQAAAgEAAAKBAAACAQAAA4EAAAKBAAAAAQQAA4EAAACBBAAAwQQAAQEEAAFBBAABgQQAAcEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAAAAAAAAAAAAvwAAAL8AAAAAAAAAAAAAAL8AAAAAAAAAvwAAAAAAAAAAAAAAvwAAAD8AAAAAAAAAAAAAAD8AAAAAAAAAvwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD8AAAAAAAAAPwAAAAAAAAAAAABAQAAAAAAAAAAA//+/P+JGJkAAAAAAAgDAv+FGJkAAAAAAAABAwOLNjLQAAAAA/v+/v+JGJsAAAAAA/v+/P+JGJsAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAPwAAAAAAAIA/AAAAPwAAgD8AAABAAAAAPwAAwD8AAIA/AADAPwAAgD8AAABAAAAgQAAAwD8AAABAAADAPwAAIEAAAABAAABAQAAAIEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACAAAAAoAAAANAAAADwAAABEAAAAUAAAAGgAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"MeshToCurveSelected": {
+"curves": {
+"attributes": {
+"c": {
+"data": "AAAAAAAAYEAAAOBAAAAoQQAA8EAAADhBAAAQQQAAkEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"e": {
+"data": "AABAQAAAQEAAALBAAAAAQQAAsEAAAMBAAACwQAAAoEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAACgQAAAgEAAAOBAAADAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAvwAAAL8AAAAAAAAAvwAAAAAAAAAAAAAAvwAAAD8AAAAAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAPwAAAL8AAAAAAAAAAAAAAL8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"q": {
+"data": "AAAAAAAAAD8AAIA/AAAAQAAAwD8AACBAAAAAQAAAgD8=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAgAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"OffsetPoint": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"is_valid_offset": {
+"data": "AQEBAQAAAQEBAQEAAAEBAQEAAAEAAA==",
+"domain": "POINT",
+"type": "BOOLEAN"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"point_index": {
+"data": "AgAAAAMAAAAEAAAABQAAAAYAAAAHAAAACAAAAAkAAAAGAAAABwAAAAwAAAANAAAADgAAAA8AAAAQAAAAEQAAABIAAAATAAAAFAAAABUAAAAVAAAAFQAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"OffsetPointBack": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"is_valid_offset": {
+"data": "AQEBAQEBAQEBAQAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "BOOLEAN"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"point_index": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAACQAAAAkAAAAJAAAACQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"OffsetPointRange": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"is_valid_offset": {
+"data": "AAABAQABAQEBAQEBAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "BOOLEAN"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"point_index": {
+"data": "AQAAAAEAAAACAAAABAAAAAYAAAAIAAAABgAAAAwAAAAOAAAAEAAAABIAAAAUAAAAFQAAABUAAAAVAAAAFQAAABUAAAAVAAAAFQAAABUAAAAVAAAAFQAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsOfCurve": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"point_index": {
+"data": "AQAAAAcAAAALAAAADgAAABQAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"total": {
+"data": "BgAAAAQAAAADAAAABgAAAAMAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsOfCurveWeights": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAABAQAAAAAAAAIA/AAAAQAAAAAAAAIA/AAAAQAAAQEAAAIBAAACgQAAAAAAAAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"point_index": {
+"data": "AwAAAAgAAAALAAAADQAAABUAAAAAAAAAAAAAAAIAAAAJAAAACgAAABIAAAAUAAAAAAAAAAAAAAABAAAABgAAAAwAAAARAAAAEwAAAAAAAAAAAAAAAAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"total": {
+"data": "BgAAAAQAAAADAAAABgAAAAMAAAAAAAAAAAAAAAYAAAAEAAAAAwAAAAYAAAADAAAAAAAAAAAAAAAGAAAABAAAAAMAAAAGAAAAAwAAAAAAAAAAAAAABgAAAA==",
+"domain": "POINT",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAKAAAADQAAABMAAAAWAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsToCurves": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAADAQAAA4EAAAABB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAABAAAAAAAAAAAAAAEBAAAAAAAAAAAAAAIBAAAAAAAAAAAAAAKBAAAAAAAAAAAAAAMBAAAAAAAAAAAAAAOBAAAAAAAAAAAAAAABB",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAkAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsToCurvesGroups": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAAEAAAABAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAQEAAAMBAAACAPwAAgEAAAOBAAAAAQAAAoEAAAABB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAAAAAAAAAAAMBAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIBAAAAAAAAAAAAAAOBAAAAAAAAAAAAAAABAAAAAAAAAAAAAAKBAAAAAAAAAAAAAAABB",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsToCurvesGroupsWeights": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAAEAAAABAAAAAQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAQQAAgEAAAAAAAACgQAAAgD8AAMBAAAAAQAAA4EAAAEBA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAABBAAAAAAAAAAAAAIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKBAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAMBAAAAAAAAAAAAAAABAAAAAAAAAAAAAAOBAAAAAAAAAAAAAAEBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAFAAAABwAAAAkAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsToCurvesMesh": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"PointsToCurvesWeights": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgEAAAABBAACAPwAAoEAAAABAAADAQAAAQEAAAOBA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAAAAAAAAAAAAAAABBAAAAAAAAAAAAAIA/AAAAAAAAAAAAAKBAAAAAAAAAAAAAAABAAAAAAAAAAAAAAMBAAAAAAAAAAAAAAEBAAAAAAAAAAAAAAOBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAkAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+}
+},
+"version": "5.2.0 LTS"
+}

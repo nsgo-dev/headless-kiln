@@ -51,8 +51,8 @@ func scaling(v gn.Vec3) gn.Mat4 {
 
 func neg(v gn.Vec3) gn.Vec3 { return gn.Vec3{X: -v.X, Y: -v.Y, Z: -v.Z} }
 
-// propagated are the attributes component c carries to what it makes of its points: every one but the built-in ones, its ID among them, read on domain d.
-func propagated(c gn.Component, d gn.Domain) ([]*gn.Attribute, error) {
+// Propagated are the attributes component c carries to what it makes of its points: every one but the built-in ones, its ID among them, read on domain d.
+func Propagated(c gn.Component, d gn.Domain) ([]*gn.Attribute, error) {
 	var out []*gn.Attribute
 	for _, a := range c.Attrs().List {
 		if _, ok := gn.Builtin(c, a.Name); ok && a.Name != "id" {
@@ -155,7 +155,7 @@ func instanceOnPoints(x *gn.Exec) error {
 			keep = append(keep, i)
 		}
 		in := newInstances(refs, idx, xf)
-		as, err := propagated(c, gn.Point)
+		as, err := Propagated(c, gn.Point)
 		if err != nil {
 			return err
 		}
@@ -357,7 +357,7 @@ func instancesToPoints(x *gn.Exec) error {
 			}, gn.Point, keep) {
 				p.Set(a)
 			}
-			as, err := propagated(in, gn.Instance)
+			as, err := Propagated(in, gn.Instance)
 			if err != nil {
 				return err
 			}

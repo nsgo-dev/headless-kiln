@@ -259,7 +259,7 @@ func realize(env *gn.Env, g *gn.Geometry, sel *gn.Field, levels int) (*gn.Geomet
 			return nil, err
 		}
 	}
-	attrs, err := propagated(in, gn.Instance)
+	attrs, err := Propagated(in, gn.Instance)
 	if err != nil {
 		return nil, err
 	}

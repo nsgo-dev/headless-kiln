@@ -376,3 +376,6 @@ func TestCurveFillets(t *testing.T) { checkGeometryFixture(t, "fillet_b52") }
 
 // TestVolumes holds Volume Cube, the named grid nodes, Grid Info, Grid to Points, Sample Grid, Sample Grid Index and Set Grid Background and Transform to Blender's grids.
 func TestVolumes(t *testing.T) { checkGeometryFixture(t, "volume_b52") }
+
+// TestCurveTopology holds Curve of Point, Points of Curve, Offset Point in Curve, Points to Curves, Mesh to Curve and Edge Paths to Curves to Blender.
+func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "topology_b52") }
