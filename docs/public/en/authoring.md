@@ -175,6 +175,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex brickwall` | `texbrick` |
 | `gen tex cobblestone` | `texcobble` |
 | `gen tex cobblestreet` | `texcobblewet` |
+| `gen tex ceramic` | `textile` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
