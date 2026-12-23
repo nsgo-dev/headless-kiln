@@ -23,6 +23,9 @@ func joinGeometry(x *gn.Exec) error {
 	return nil
 }
 
+// The For Each Geometry Element zone joins the geometry each element generates as Join Geometry does.
+func init() { gn.JoinGeometry = Join }
+
 // Join joins geometry sets gs as Join Geometry does.
 func Join(gs ...*gn.Geometry) *gn.Geometry {
 	out := &gn.Geometry{}

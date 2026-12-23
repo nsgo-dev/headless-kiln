@@ -170,17 +170,17 @@ func (r *treeReader) read(nt blend.Value, depth int) (*Tree, error) {
 }
 
 // zoneOutputs maps the input node of each kind of zone to its output node.
-var zoneOutputs = map[string]string{"NodeClosureInput": "NodeClosureOutput", "GeometryNodeRepeatInput": "GeometryNodeRepeatOutput", "GeometryNodeSimulationInput": "GeometryNodeSimulationOutput"}
+var zoneOutputs = map[string]string{"NodeClosureInput": "NodeClosureOutput", "GeometryNodeRepeatInput": "GeometryNodeRepeatOutput", "GeometryNodeSimulationInput": "GeometryNodeSimulationOutput", "GeometryNodeForeachGeometryElementInput": "GeometryNodeForeachGeometryElementOutput"}
 
-// readZones pairs each Closure Input, Repeat Input and Simulation Input node with the output node of its kind its storage names by identifier and finds the nodes inside each zone.
+// readZones pairs each Closure Input, Repeat Input, Simulation Input and For Each Geometry Element Input node with the output node of its kind its storage names by identifier and finds the nodes inside each zone.
 func (t *Tree) readZones() {
 	byID := map[int64]*Node{}
 	var ins []*Node
 	for _, n := range t.Nodes {
 		switch n.Idname {
-		case "NodeClosureOutput", "GeometryNodeRepeatOutput", "GeometryNodeSimulationOutput":
+		case "NodeClosureOutput", "GeometryNodeRepeatOutput", "GeometryNodeSimulationOutput", "GeometryNodeForeachGeometryElementOutput":
 			byID[n.V.Int("identifier")] = n
-		case "NodeClosureInput", "GeometryNodeRepeatInput", "GeometryNodeSimulationInput":
+		case "NodeClosureInput", "GeometryNodeRepeatInput", "GeometryNodeSimulationInput", "GeometryNodeForeachGeometryElementInput":
 			ins = append(ins, n)
 		}
 	}
@@ -223,11 +223,11 @@ func (t *Tree) readZones() {
 	}
 }
 
-// ItemSockets returns the item sockets of a node with a variable list of them, such as a bundle's or a closure's, without the empty socket that adds one.
+// ItemSockets returns the item sockets of a node with a variable list of them, such as a bundle's or a closure's, without the empty sockets that add one, such as the For Each Geometry Element Output node's one per panel.
 func ItemSockets(ss []*Socket) []*Socket {
 	out := make([]*Socket, 0, len(ss))
 	for _, s := range ss {
-		if s.Identifier != "__extend__" {
+		if !strings.HasPrefix(s.Identifier, "__extend__") {
 			out = append(out, s)
 		}
 	}
