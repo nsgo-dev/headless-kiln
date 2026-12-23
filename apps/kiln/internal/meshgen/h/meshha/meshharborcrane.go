@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/g/meshga"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -27,7 +28,7 @@ const (
 
 var MeshharborcraneCommand = &clikit.Command{
 	Name:    "meshharborcrane",
-	Summary: "Generate procedural container-port STS gantry, RTG yard, shipyard jib, medieval wooden treadwheel, stiff-leg derrick, and sci-fi harbor crane GLBs",
+	Summary: "Generate procedural container-port STS gantry, RTG yard, shipyard jib, medieval wooden treadwheel, stiff-leg derrick, sci-fi, wharf gantry and jib, timber treadwheel, seaport STS, and rubber-tyred yard harbor crane GLBs",
 	Define:  mhbcDefine,
 }
 
@@ -76,10 +77,11 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color     string
 		seed      int64
 		asJSON    bool
+		port      mhbcPortFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhbcDefaultPreset, "harbor crane `preset`: gantry, rtg, jib, wooden, derrick, or scifi")
+	fs.StringVar(&preset, "preset", mhbcDefaultPreset, "harbor crane `preset`: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color")
 	fs.Float64Var(&scale, "scale", mhbcDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&container, "container", true, "include suspended cargo container or crate on spreader")
 	fs.Float64Var(&boomAngle, "boom-angle", 0, "jib elevation `degrees` on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the preset default (45, 32, 42)")
@@ -87,6 +89,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color, "color", "", "structural `color` theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mhbcDefaultSeed, "deterministic PRNG `seed` for cargo and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	port.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -98,15 +101,35 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mdkcPresets[preset]; ok {
+			return mdkcRun(a, set, mhbcPortArgs{
+				preset: preset, boomAngle: boomAngle, trolley: trolley, container: container, seed: seed, out: outPath, asJSON: asJSON, flags: port,
+			})
+		}
+		if preset == "seaport" || preset == "yard-rtg" {
+			for _, name := range []string{"scale", "color", "container", "boom-angle"} {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				}
+			}
+			return meshga.RunGantryCrane(a, meshga.GantryCraneArgs{
+				Preset: preset, Set: set, Width: port.width, Depth: port.depth, Height: port.height, Trolley: trolley, Hoist: port.hoist, Lit: port.lit, Seed: seed, Out: outPath, JSON: asJSON,
+			})
+		}
 		if !mhbcValidPreset(preset) {
-			return clikit.Usagef("-preset must be gantry, rtg, jib, wooden, derrick, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be gantry, rtg, jib, wooden, derrick, scifi, wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg, got %q", preset)
+		}
+		for _, name := range mhbcPortOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg only", name)
+			}
 		}
 
 		if !mhbcIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if lo, hi, luffing := mhbcBoomRange(preset); luffing {
 			if set["trolley"] {
 				return clikit.Usagef("-preset %s has a luffing jib, not a trolley: set its elevation with -boom-angle %g..%g degrees", preset, lo, hi)

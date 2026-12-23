@@ -1,4 +1,4 @@
-package meshdo
+package meshha
 
 import (
 	"errors"
@@ -33,12 +33,6 @@ const (
 	mdkcBeaconEmissive = float32(3.8)
 	mdkcFloodEmissive  = float32(3.2)
 )
-
-var MeshdockcraneCommand = &clikit.Command{
-	Name:    "meshdockcrane",
-	Summary: "Generate procedural port and harbor dock crane GLBs (gantry, jib, treadwheel)",
-	Define:  mdkcDefine,
-}
 
 type mdkcOptions struct {
 	Style     string
@@ -92,97 +86,105 @@ func mdkcValidStyle(s string) bool {
 	}
 }
 
-func mdkcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath   string
-		style     string
-		width     float64
-		depth     float64
-		height    float64
-		boomAngle float64
-		trolley   float64
-		hoist     float64
-		cargo     bool
-		beacons   bool
-		seed      int64
-		asJSON    bool
-	)
+// mdkcPresets maps the -preset values of gen mesh harborcrane that build the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane kiln gen mesh dockcrane made, before it was merged into harborcrane, to that builder's own style names.
+var mdkcPresets = map[string]string{"wharf-gantry": "gantry", "wharf-jib": "jib", "treadwheel": "treadwheel"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdkcDefaultStyle,
-		fmt.Sprintf("dock crane `style`: %s", strings.Join(mdkcStyles(), ", ")))
-	fs.Float64Var(&width, "width", 0, "target crane `width` in meters along X (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "target crane `depth` in meters along Z (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "target crane `height` in meters along Y (0 uses style default)")
-	fs.Float64Var(&boomAngle, "boom-angle", 0, "boom or jib elevation `angle` in degrees (-10..70, 0 uses style default)")
-	fs.Float64Var(&trolley, "trolley", mdkcDefaultTrolley, "trolley position along boom `fraction` (0.1..0.95)")
-	fs.Float64Var(&hoist, "hoist", mdkcDefaultHoist, "cargo hoist drop `fraction` below boom (0.1..0.9)")
-	fs.BoolVar(&cargo, "cargo", mdkcDefaultCargo, "include suspended cargo (shipping container, pallet, or barrel)")
-	fs.BoolVar(&beacons, "beacons", mdkcDefaultBeacons, "include emissive aviation beacons and work floodlights")
-	fs.Int64Var(&seed, "seed", mdkcDefaultSeed, "deterministic PRNG `seed` for structural and cargo variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mhbcPortOnly are the flags that only the presets of the merged dock and gantry crane builders read.
+var mhbcPortOnly = []string{"width", "depth", "height", "hoist", "lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh dockcrane takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh dockcrane needs -o <output.glb>")
-		}
+// mhbcPortFlags are those presets' own flags.
+type mhbcPortFlags struct {
+	width, depth, height float64
+	hoist                float64
+	lit                  bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mdkcValidStyle(style) {
-			return clikit.Usagef("-style must be %s, got %q", strings.Join(mdkcStyles(), ", "), style)
-		}
+func (f *mhbcPortFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `width` in metres along X (unset uses the preset default: the dock presets' own size, 18 on seaport and yard-rtg)")
+	fs.Float64Var(&f.depth, "depth", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `depth` in metres along Z (unset uses the preset default: the dock presets' own size, 14 on seaport and yard-rtg)")
+	fs.Float64Var(&f.height, "height", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `height` in metres along Y (unset uses the preset default: the dock presets' own size, 28 on seaport and yard-rtg)")
+	fs.Float64Var(&f.hoist, "hoist", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, hoist drop `fraction` below the boom (0.1..0.9 and 0.45 unset on the dock presets, 0..1 and 0.35 unset on seaport and yard-rtg)")
+	fs.BoolVar(&f.lit, "lit", true, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, light the aviation beacons and work floodlights")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if math.IsNaN(boomAngle) || math.IsInf(boomAngle, 0) || boomAngle < -10 || boomAngle > 70 {
-			return clikit.Usagef("-boom-angle must be finite and in [-10, 70], got %v", boomAngle)
-		}
-		if math.IsNaN(trolley) || math.IsInf(trolley, 0) || trolley < 0.1 || trolley > 0.95 {
-			return clikit.Usagef("-trolley must be finite and in [0.1, 0.95], got %v", trolley)
-		}
-		if math.IsNaN(hoist) || math.IsInf(hoist, 0) || hoist < 0.1 || hoist > 0.9 {
-			return clikit.Usagef("-hoist must be finite and in [0.1, 0.9], got %v", hoist)
-		}
+// mhbcPortArgs are the harbor crane flags those presets read besides their own.
+type mhbcPortArgs struct {
+	preset    string
+	boomAngle float64
+	trolley   float64
+	container bool
+	seed      int64
+	out       string
+	asJSON    bool
+	flags     mhbcPortFlags
+}
 
-		opts := mdkcOptions{
-			Style:     style,
-			Width:     width,
-			Depth:     depth,
-			Height:    height,
-			BoomAngle: boomAngle,
-			Trolley:   trolley,
-			Hoist:     hoist,
-			Cargo:     cargo,
-			Beacons:   beacons,
-			Seed:      seed,
-		}
-
-		rep, err := mdkcWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mdkcResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshdockcrane"},
-			mdkcReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, cargo=%t, beacons=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Cargo, rep.Beacons, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mhbcPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mdkcRun builds -preset wharf-gantry, wharf-jib or treadwheel with that builder's own defaults for every flag left unset: the style's own size and boom angle, the trolley at 0.62, the hoist at 0.45, cargo and lights on and seed 1.
+func mdkcRun(a *clikit.IO, set map[string]bool, v mhbcPortArgs) error {
+	for _, name := range []string{"scale", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	width, depth, height := v.flags.width, v.flags.depth, v.flags.height
+	boomAngle := v.boomAngle
+	trolley := mhbcPick(set, "trolley", v.trolley, mdkcDefaultTrolley)
+	hoist := mhbcPick(set, "hoist", v.flags.hoist, mdkcDefaultHoist)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	if math.IsNaN(boomAngle) || math.IsInf(boomAngle, 0) || boomAngle < -10 || boomAngle > 70 {
+		return clikit.Usagef("-boom-angle must be finite and in [-10, 70] with -preset %s, got %v", v.preset, boomAngle)
+	}
+	if math.IsNaN(trolley) || math.IsInf(trolley, 0) || trolley < 0.1 || trolley > 0.95 {
+		return clikit.Usagef("-trolley must be finite and in [0.1, 0.95] with -preset %s, got %v", v.preset, trolley)
+	}
+	if math.IsNaN(hoist) || math.IsInf(hoist, 0) || hoist < 0.1 || hoist > 0.9 {
+		return clikit.Usagef("-hoist must be finite and in [0.1, 0.9] with -preset %s, got %v", v.preset, hoist)
+	}
+
+	opts := mdkcOptions{
+		Style:     mdkcPresets[v.preset],
+		Width:     width,
+		Depth:     depth,
+		Height:    height,
+		BoomAngle: boomAngle,
+		Trolley:   trolley,
+		Hoist:     hoist,
+		Cargo:     v.container,
+		Beacons:   v.flags.lit,
+		Seed:      v.seed,
+	}
+
+	rep, err := mdkcWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mdkcResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshharborcrane"},
+		mdkcReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, size=%.2fx%.2fx%.2f, cargo=%t, beacons=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Cargo, rep.Beacons, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // --- Deterministic PRNG ---
@@ -1518,7 +1520,7 @@ type mdkcMatSlot struct {
 
 func mdkcBuild(opts mdkcOptions) (*scenemodel.Built, mdkcReport, error) {
 	if !mdkcValidStyle(opts.Style) {
-		return nil, mdkcReport{}, fmt.Errorf("gen mesh dockcrane: invalid style %q", opts.Style)
+		return nil, mdkcReport{}, fmt.Errorf("gen mesh harborcrane: invalid style %q", opts.Style)
 	}
 	if opts.Trolley == 0 {
 		opts.Trolley = mdkcDefaultTrolley
@@ -1709,7 +1711,7 @@ func mdkcBuild(opts mdkcOptions) (*scenemodel.Built, mdkcReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dockcrane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdkcReport{}, fmt.Errorf("gen mesh dockcrane: build scene graph: %w", err)
+		return nil, mdkcReport{}, fmt.Errorf("gen mesh harborcrane: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1766,7 +1768,7 @@ func mdkcCleanVec3(v [3]float64) [3]float64 {
 
 func mdkcWriteGLB(outPath string, opts mdkcOptions) (mdkcReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdkcReport{}, errors.New("gen mesh dockcrane: output path is required")
+		return mdkcReport{}, errors.New("gen mesh harborcrane: output path is required")
 	}
 
 	built, rep, err := mdkcBuild(opts)
@@ -1776,15 +1778,15 @@ func mdkcWriteGLB(outPath string, opts mdkcOptions) (mdkcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: export glb: %w", err)
+		return mdkcReport{}, fmt.Errorf("gen mesh harborcrane: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: mkdir: %w", err)
+		return mdkcReport{}, fmt.Errorf("gen mesh harborcrane: mkdir: %w", err)
 	}
 	if err := mdkcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdkcReport{}, fmt.Errorf("gen mesh dockcrane: write %s: %w", outPath, err)
+		return mdkcReport{}, fmt.Errorf("gen mesh harborcrane: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
