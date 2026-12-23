@@ -13,13 +13,16 @@ import (
 
 // Modifiers evaluate the Grease Pencil modifiers by blend.Modifier.Kind (the SDNA struct name without ModifierData, lower case): each changes the strokes of e's drawing, and returns an error for a setting it does not cover, which leaves the modifier out.
 var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
-	"greasepencilthick":   thickness,
-	"greasepencilopacity": opacity,
-	"greasepenciltint":    tint,
-	"greasepencilcolor":   hsv,
-	"greasepenciloffset":  offset,
-	"greasepencilmirror":  mirror,
-	"greasepencilarray":   array,
+	"greasepencilthick":    thickness,
+	"greasepencilopacity":  opacity,
+	"greasepenciltint":     tint,
+	"greasepencilcolor":    hsv,
+	"greasepenciloffset":   offset,
+	"greasepencilmirror":   mirror,
+	"greasepencilarray":    array,
+	"greasepencilsubdiv":   subdivide,
+	"greasepencilsimplify": simplify,
+	"greasepencilsmooth":   smooth,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
