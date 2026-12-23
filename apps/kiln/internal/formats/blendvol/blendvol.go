@@ -21,18 +21,20 @@ func cross3(a, b vec3) vec3 {
 	return vec3{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
 }
 
-// Grid is a scalar volume grid in its volume object's space: a value at each voxel centre (i, j, k)·VoxelSize for i, j and k from Min up to Min + Size - 1, x fastest, and 0 everywhere else.
+// Grid is a scalar volume grid in its volume object's space: a value at each voxel centre (i, j, k)·VoxelSize for i, j and k from Min up to Min + Size - 1, x fastest, and Outside everywhere else.
 type Grid struct {
 	VoxelSize float64
 	Min, Size [3]int
 	Values    []float32
+	// Outside is the value of every voxel beyond the grid's box, 0 for the modifiers' grids.
+	Outside float32
 }
 
-// At returns the value at voxel (i, j, k), 0 outside the grid.
+// At returns the value at voxel (i, j, k), Outside beyond the grid's box.
 func (g *Grid) At(i, j, k int) float32 {
 	i, j, k = i-g.Min[0], j-g.Min[1], k-g.Min[2]
 	if i < 0 || j < 0 || k < 0 || i >= g.Size[0] || j >= g.Size[1] || k >= g.Size[2] {
-		return 0
+		return g.Outside
 	}
 	return g.Values[(k*g.Size[1]+j)*g.Size[0]+i]
 }
@@ -246,7 +248,7 @@ func (g *Grid) Extent() int {
 
 // Resample returns the grid sampled trilinearly at voxel size vs over the same bounds.
 func (g *Grid) Resample(vs float64) (*Grid, error) {
-	out := &Grid{VoxelSize: vs}
+	out := &Grid{VoxelSize: vs, Outside: g.Outside}
 	if len(g.Values) == 0 {
 		return out, nil
 	}
