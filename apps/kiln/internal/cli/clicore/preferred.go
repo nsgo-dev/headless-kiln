@@ -154,6 +154,7 @@ var MergedCommands = []Merged{
 	{"meshgarbagetruck", "gen mesh garbage", "run it with -preset rear-compactor for its default rearloader style, -preset front-dumpster for frontloader and -preset sideloader for sideloader, each with its own defaults for the flags left unset; -style is -preset, -depth is -length, and -width, -height, -active, -lit and -seed keep their names"},
 	{"meshforklifttruck", "gen mesh forklift", "run it with -preset counterbalance for its default warehouse style, -preset high-bay for reach and -preset telehandler for telehandler, each with its own defaults for the flags left unset; -style is -preset, -depth is -length, and -width, -height, -lift, -pallet, -lit and -seed keep their names"},
 	{"meshforkliftprop", "gen mesh forklift", "run it with -preset electric for its default warehouse style, -preset yard for yard and -preset scifi for scifi, each with its own defaults for the flags left unset; -style is -preset, and -width, -length, -height, -lift, -material, -lit and -seed keep their names"},
+	{"meshdronequad", "gen mesh drone", "run it with -style cinema, its default, or with -style recon or cargo, whose names it kept; -spin is -rotor-angle, -lit is -glow, and -width, -depth, -height and -seed keep their names and defaults"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
