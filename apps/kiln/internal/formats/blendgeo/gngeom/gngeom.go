@@ -1,6 +1,6 @@
 // Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove, Rename and Transfer Attributes, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points; and the mesh primitives (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) and Bounding Box; Delete and Separate Geometry and the material nodes; and instancing and the object and collection nodes; and Mesh to Points, Points to Vertices, Duplicate Elements, Split to Instances and Sort Elements; and Set Mesh Normal.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, make_prim_fixtures.py, make_sel_fixtures.py, make_inst_fixtures.py, make_rep_fixtures.py, make_meshop_fixtures.py, make_sort_fixtures.py, make_normal_fixtures.py and make_transfer_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, make_prim_fixtures.py, make_sel_fixtures.py, make_inst_fixtures.py, make_instset_fixtures.py, make_rep_fixtures.py, make_meshop_fixtures.py, make_sort_fixtures.py, make_normal_fixtures.py and make_transfer_fixtures.py, without reference to Blender's source code.
 package gngeom
 
 import (
@@ -206,19 +206,6 @@ func pointDomain(c gn.Component) gn.Domain {
 	return gn.Point
 }
 
-// eachComponent returns g with every component replaced by what fn makes of it.
-func eachComponent(g *gn.Geometry, fn func(c gn.Component) (gn.Component, error)) (*gn.Geometry, error) {
-	out := g.Copy()
-	for _, c := range g.Components() {
-		nc, err := fn(c)
-		if err != nil {
-			return nil, err
-		}
-		out = out.Replace(nc)
-	}
-	return out, nil
-}
-
 // geometryNode reads geometry input key, sets output key to what fn makes of each of its components, and so evaluates the setter nodes.
 func geometryNode(x *gn.Exec, key string, fn func(c gn.Component) (gn.Component, error)) error {
 	g, err := x.Geometry(key)
@@ -231,4 +218,39 @@ func geometryNode(x *gn.Exec, key string, fn func(c gn.Component) (gn.Component,
 	}
 	x.Set(key, gn.GeometryValue(out))
 	return nil
+}
+
+// eachComponent returns g with every component replaced by what fn makes of it, reaching into the geometry its instances place, however deeply nested, when fn leaves the instances themselves as they are: the setter nodes change the instances' own attributes when they have the domain, as Set ID, Set Position and Store Named Attribute on the instance domain do, and otherwise the geometry the instances place. References to objects and collections are left as they are.
+func eachComponent(g *gn.Geometry, fn func(c gn.Component) (gn.Component, error)) (*gn.Geometry, error) {
+	out := g.Copy()
+	for _, c := range g.Components() {
+		nc, err := fn(c)
+		if err != nil {
+			return nil, err
+		}
+		if in, ok := c.(*gn.Instances); ok && nc == c && len(in.References) > 0 {
+			refs := make([]*gn.Reference, len(in.References))
+			changed := false
+			for i, r := range in.References {
+				refs[i] = r
+				if r.Geometry == nil {
+					continue
+				}
+				ng, err := eachComponent(r.Geometry, fn)
+				if err != nil {
+					return nil, err
+				}
+				rr := *r
+				rr.Geometry = ng
+				refs[i], changed = &rr, true
+			}
+			if changed {
+				ni := in.Copy()
+				ni.References = refs
+				nc = ni
+			}
+		}
+		out = out.Replace(nc)
+	}
+	return out, nil
 }

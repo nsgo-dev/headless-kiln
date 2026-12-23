@@ -114,7 +114,7 @@ func setGeometryName(x *gn.Exec) error {
 	return nil
 }
 
-// captureAttribute evaluates each item's value, and the selection, on its domain of every component that has it and keeps them in anonymous attributes, whose fields its outputs are: what the values were at this point, read later even after the geometry changes. Unselected elements keep the zero value.
+// captureAttribute evaluates each item's value, and the selection, on its domain of every component that has it, the geometry instances place among them when the instances do not have it, and keeps them in anonymous attributes, whose fields its outputs are: what the values were at this point, read later even after the geometry changes. Unselected elements keep the zero value.
 func captureAttribute(x *gn.Exec) error {
 	g, err := x.Geometry("Geometry")
 	if err != nil {

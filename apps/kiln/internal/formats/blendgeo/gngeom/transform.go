@@ -104,7 +104,7 @@ func Transform(c gn.Component, m gn.Mat4) gn.Component {
 	return out
 }
 
-// setPosition moves the selected points of meshes, point clouds and curves to Position plus Offset, both evaluated before any moves.
+// setPosition moves the selected points of meshes, point clouds and curves, and the selected instances, to Position plus Offset, both evaluated before any moves; an instance moves by the translation of its transform, and the geometry it places stays as it is.
 func setPosition(x *gn.Exec) error {
 	sel, err := x.Field("Selection", gn.TBool)
 	if err != nil {
@@ -119,11 +119,37 @@ func setPosition(x *gn.Exec) error {
 		c.Out(0).SetVec(i, gn.Vec3{X: p.X + o.X, Y: p.Y + o.Y, Z: p.Z + o.Z})
 	})
 	return geometryNode(x, "Geometry", func(c gn.Component) (gn.Component, error) {
-		if _, ok := c.(*gn.Instances); ok {
-			return c, nil
+		if in, ok := c.(*gn.Instances); ok {
+			return setInstancePositions(in, sel, moved)
 		}
 		return write(c, "position", gn.Point, gn.DFloat3, sel, moved)
 	})
+}
+
+// setInstancePositions gives the selected instances of in the translations moved, evaluated on the instance domain.
+func setInstancePositions(in *gn.Instances, sel, moved *gn.Field) (gn.Component, error) {
+	if len(in.Refs) == 0 {
+		return in, nil
+	}
+	ctx := gn.NewContext(in, gn.Instance)
+	s, err := ctx.Eval(sel)
+	if err != nil {
+		return nil, err
+	}
+	p, err := ctx.Eval(moved)
+	if err != nil {
+		return nil, err
+	}
+	xf := transforms(in)
+	for i := range xf {
+		if s.Bool(i) {
+			v := p.Vec(i)
+			xf[i][12], xf[i][13], xf[i][14] = v.X, v.Y, v.Z
+		}
+	}
+	out := in.Copy()
+	setTransforms(out, xf)
+	return out, nil
 }
 
 // points makes a point cloud of Count points, each at its Position with its Radius, both evaluated per point.

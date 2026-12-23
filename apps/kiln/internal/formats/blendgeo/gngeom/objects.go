@@ -284,7 +284,11 @@ func realize(env *gn.Env, g *gn.Geometry, sel *gn.Field, levels int) (*gn.Geomet
 		piece = transformed(piece, in.Transform(i))
 		for _, c := range piece.Components() {
 			nc := gn.CopyComponent(c)
+			// An instance's attributes go on the points it places, and on the curves of curves.
 			d := pointDomain(c)
+			if _, ok := c.(*gn.Curves); ok {
+				d = gn.Curve
+			}
 			for _, a := range attrs {
 				if nc.Attrs().Get(a.Name) != nil {
 					continue

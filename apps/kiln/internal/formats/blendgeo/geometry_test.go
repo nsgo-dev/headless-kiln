@@ -364,6 +364,9 @@ func TestSelection(t *testing.T) { checkGeometryFixture(t, "geom/sel_b52") }
 
 func TestInstances(t *testing.T) { checkGeometryFixture(t, "geom/inst_b52") }
 
+// TestInstanceSetters holds the attribute and setter nodes on instances to Blender, in the geometry the instances place.
+func TestInstanceSetters(t *testing.T) { checkGeometryFixture(t, "geom/instset_b52") }
+
 func TestRepeat(t *testing.T) { checkGeometryFixture(t, "geom/rep_b52") }
 
 func TestForeachGeometryElement(t *testing.T) { checkGeometryFixture(t, "geom/foreach_b52") }
