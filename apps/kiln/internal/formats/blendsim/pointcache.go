@@ -1,4 +1,4 @@
-// Package blendsim reads the baked simulations a .blend file keeps: the point caches of cloth, soft bodies, particles, dynamic paint and rigid body worlds, held in the file or as .bphys files beside it, and evaluates the Cloth and Soft Body modifiers from them (Modifiers). The layouts are read from the file's own SDNA and from caches Blender 5.2 writes; no Blender source is used.
+// Package blendsim reads the baked simulations a .blend file keeps: the point caches of cloth, soft bodies, particles, dynamic paint and rigid body worlds, held in the file or as .bphys files beside it, and evaluates the Cloth, Soft Body and Fluid modifiers from them, and the Collision and Surface modifiers, which leave the mesh as it is (Modifiers). The layouts are read from the file's own SDNA and from caches Blender 5.2 writes; no Blender source is used.
 package blendsim
 
 import (

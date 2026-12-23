@@ -202,3 +202,18 @@ func TestBlendSimFluid(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendPhysicsModifiersNotReported reads meshes carrying the Collision and Surface modifiers, which leave the mesh as it is, and reports nothing of them.
+func TestBlendPhysicsModifiersNotReported(t *testing.T) {
+	data, err := os.ReadFile(simFixtures + "/physics_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, _, err := readBlend(data, os.DirFS(simFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Dropped) != 0 {
+		t.Fatalf("dropped %+v", rep.Dropped)
+	}
+}
