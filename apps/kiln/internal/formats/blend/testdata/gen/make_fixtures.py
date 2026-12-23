@@ -16,6 +16,13 @@ import zlib
 
 from mathutils import Matrix, Vector
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
+import blendscrub  # noqa: E402
+
+# Rewrites the local paths Blender stores in every file saved from here on.
+blendscrub.install()
+
 V = bpy.app.version
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SUFFIX = args[0], args[1]

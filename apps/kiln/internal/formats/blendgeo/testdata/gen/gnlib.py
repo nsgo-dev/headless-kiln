@@ -5,11 +5,20 @@ Each generator builds objects whose Geometry Nodes modifier evaluates a small no
 
 import base64
 import json
+import os
 import random
 import struct
+import sys
 
 import bmesh
 import bpy
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
+import blendscrub  # noqa: E402
+
+# Rewrites the local paths Blender stores in every file saved from here on.
+blendscrub.install()
 
 # The socket idname of each field type, and the attribute data type Blender stores it as.
 SOCKETS = {

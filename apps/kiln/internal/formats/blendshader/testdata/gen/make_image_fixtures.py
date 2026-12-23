@@ -13,6 +13,13 @@ import os
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
+import blendscrub  # noqa: E402
+
+# Rewrites the local paths Blender stores in every file saved from here on.
+blendscrub.install()
+
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = os.path.abspath(ARGS[0])
 TMP = tempfile.mkdtemp()

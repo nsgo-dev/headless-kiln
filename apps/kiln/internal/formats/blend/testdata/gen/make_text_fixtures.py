@@ -7,6 +7,13 @@ import os
 import shutil
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
+import blendscrub  # noqa: E402
+
+# Rewrites the local paths Blender stores in every file saved from here on.
+blendscrub.install()
+
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SUFFIX, FONTS = args[0], args[1], args[2]
 FILES = ["Go-Regular.ttf", "Go-Bold.ttf", "Go-Italic.ttf", "Go-Bold-Italic.ttf", "Go-Mono.ttf"]
