@@ -35,9 +35,13 @@ const (
 	imageAlphaPlain = "straight"
 )
 
-// LegacyTexture reads a Tex data-block into the legacy texture evaluator. An Image texture reads its image's pixels (legacyImage): packed, generated, or a file read through open (nil reads none), as the Displace, Wave, Warp and Vertex Weight modifiers sample it.
+// LegacyTexture reads a Tex data-block into the legacy texture evaluator. An Image texture reads its image's pixels (legacyImage): packed, generated, or a file read through open (nil reads none), as the Displace, Wave, Warp and Vertex Weight modifiers sample it. A texture that uses texture nodes is an error.
 func LegacyTexture(v Value, open func(path string) ([]byte, error)) (*legacytex.Texture, error) {
 	typ := legacytex.Type(v.Int("type"))
+	if v.Int("use_nodes") != 0 && v.Ptr("nodetree") != 0 {
+		// Blender evaluates such a texture's node tree in place of its type, as its weights show.
+		return nil, fmt.Errorf("the texture %s uses texture nodes, which are not evaluated", v.IDName())
+	}
 	switch typ {
 	case legacytex.Clouds, legacytex.Wood, legacytex.Marble, legacytex.Magic, legacytex.Blend, legacytex.Stucci, legacytex.Noise, legacytex.Musgrave, legacytex.VoronoiTex, legacytex.DistortedNoise, legacytex.Image:
 	default:
