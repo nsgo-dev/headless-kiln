@@ -116,6 +116,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		evaluated:      map[*ixMesh]blendSource{},
 		current:        opts.Pose == PoseCurrent,
 		gpKeys:         map[*blend.Object][]gpKey{},
+		drivenSockets:  map[*blend.Material]map[blend.Channel]float32{},
 	}
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
@@ -126,6 +127,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	at := *sc
 	at.Frame = frame
 	bi.at = &at
+	bi.driveData(frame)
 	bi.read()
 	bi.readConstraints()
 	bi.pose(frame, opts.Pose == PoseCurrent)
@@ -185,7 +187,9 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 type blendImport struct {
 	// ptrClips are the light, camera and material clips ConvertBlend writes as KHR_animation_pointer channels.
 	ptrClips []pointerClip
-	sc       *blend.Scene
+	// drivenSockets holds the values the drivers of a material's node tree give the default values of its own nodes' sockets, by RNA path and component (driveData).
+	drivenSockets map[*blend.Material]map[blend.Channel]float32
+	sc            *blend.Scene
 	// at is the scene as the modifiers see it: at frame 0 in rest pose, as Blender's glTF exporter evaluates time-dependent modifiers such as Wave, or at the file's frame with -pose current.
 	at   *blend.Scene
 	bd   *builder
