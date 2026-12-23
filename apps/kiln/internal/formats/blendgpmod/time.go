@@ -209,9 +209,13 @@ const (
 	timeReverse  = 1
 	timeFix      = 2
 	timePingPong = 3
+	timeChain    = 4
+
+	segmentReverse  = 1
+	segmentPingPong = 2
 )
 
-// Frame returns the frame whose drawing layer li of Grease Pencil object o shows at scene frame frame, after the object's Time Offset modifiers on in the viewport that let the layer in, and notes on what it evaluates differently from Blender. Normal mode shows frame f = ⌊frame·Scale + Offset⌋, Reverse frame end + start − f, and Ping Pong runs forwards and back over the frame range from f; with Keep Loop, or in Reverse and Ping Pong, the frame wraps round the scene's frame range or the modifier's own. Fixed Frame shows frame Offset. Chain mode, and a second Time Offset modifier on a layer, which Blender composes in a way not matched yet, are left out.
+// Frame returns the frame whose drawing layer li of Grease Pencil object o shows at scene frame frame, after the object's Time Offset modifiers on in the viewport that let the layer in, and notes on what it evaluates differently from Blender. Normal mode shows frame f = ⌊frame·Scale + Offset⌋, Reverse frame end + start − f, and Ping Pong runs forwards and back over the frame range from f; with Keep Loop, or in Reverse and Ping Pong, the frame wraps round the scene's frame range or the modifier's own. Fixed Frame shows frame Offset. Chain mode plays its segments' frames one a scene frame, the i-th at f - the scene's start frame, looping over them with Keep Loop and otherwise showing nothing before them and holding the last after. A second Time Offset modifier on a layer, which Blender composes in a way not matched yet, is left out.
 func Frame(o *blend.Object, li int, frame float64, sceneStart, sceneEnd int) (float64, []string) {
 	e := &Eval{Object: o, Layer: li, Drawing: &blend.Drawing{}}
 	done := false
@@ -255,13 +259,57 @@ func Frame(o *blend.Object, li int, frame float64, sceneStart, sceneEnd int) (fl
 				u = 2*span - u
 			}
 			f = sfra + u
+		case timeChain:
+			seq := chainFrames(v)
+			if len(seq) == 0 {
+				continue
+			}
+			i := int(f) - sceneStart
+			switch {
+			case flag&timeKeepLoop != 0:
+				i = int(wrap(float64(i), float64(len(seq))))
+			case i < 0:
+				// Before the chain starts the layer shows nothing.
+				frame, done = math.Inf(-1), true
+				continue
+			default:
+				i = min(i, len(seq)-1)
+			}
+			f = float64(seq[i])
 		default:
-			e.Note("the Time Offset modifier %s is left out: Chain mode is not evaluated", md.Name)
+			e.Note("the Time Offset modifier %s is left out: its mode is not evaluated", md.Name)
 			continue
 		}
 		frame, done = f, true
 	}
 	return frame, e.notes
+}
+
+// chainFrames returns the frames a Time Offset modifier in Chain mode plays, one a scene frame: each segment's frames from its lower to its higher end, backwards in Reverse, there and back without repeating the ends in Ping Pong, as many times as it repeats.
+func chainFrames(v blend.Value) []int {
+	segs := v.Elems("segments_array")
+	segs = segs[:min(len(segs), max(0, int(v.Int("segments_num"))))]
+	var out []int
+	for _, s := range segs {
+		lo, hi := int(s.Int("segment_start")), int(s.Int("segment_end"))
+		lo, hi = min(lo, hi), max(lo, hi)
+		var one []int
+		for f := lo; f <= hi; f++ {
+			one = append(one, f)
+		}
+		switch s.Int("segment_mode") {
+		case segmentReverse:
+			slices.Reverse(one)
+		case segmentPingPong:
+			for f := hi - 1; f > lo; f-- {
+				one = append(one, f)
+			}
+		}
+		for range max(1, int(s.Int("segment_repeat"))) {
+			out = append(out, one...)
+		}
+	}
+	return out
 }
 
 // wrap returns x modulo n in [0, n).
