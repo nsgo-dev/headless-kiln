@@ -263,7 +263,7 @@ func realize(env *gn.Env, g *gn.Geometry, sel *gn.Field, levels int) (*gn.Geomet
 	if err != nil {
 		return nil, err
 	}
-	parts := []*gn.Geometry{{Mesh: g.Mesh, Points: g.Points, Curves: g.Curves, Volume: g.Volume}}
+	parts := []*gn.Geometry{{Mesh: g.Mesh, Points: g.Points, Curves: g.Curves, Volume: g.Volume, Bundle: g.Bundle}}
 	var kept []int
 	for i := range in.Refs {
 		if !s.Bool(i) {

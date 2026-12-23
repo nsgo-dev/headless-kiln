@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// joinGeometry joins its inputs, in link order, component by component: meshes, point clouds, curves and instances are each concatenated into one, and an attribute some of them lack is the default value there.
+// joinGeometry joins its inputs, in link order, component by component: meshes, point clouds, curves and instances are each concatenated into one, and an attribute some of them lack is the default value there; their bundles are joined, keeping an item of a name from the first input that has it.
 func joinGeometry(x *gn.Exec) error {
 	ins, err := x.Ins("Geometry")
 	if err != nil {
@@ -35,6 +35,7 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 		if out.Name == "" {
 			out.Name = g.Name
 		}
+		out.Bundle = mergeBundles(out.Bundle, g.Bundle)
 		if g.Mesh != nil && g.Mesh.Verts() > 0 {
 			meshes = append(meshes, g.Mesh)
 		}
@@ -60,6 +61,23 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 	out.Points = joinPoints(points)
 	out.Curves = joinCurves(curves)
 	out.Instances = joinInstances(instances)
+	return out
+}
+
+// mergeBundles returns the items of a and then those of b whose names a has not, as Join Geometry joins the bundles of its inputs; nil when neither has a bundle.
+func mergeBundles(a, b *gn.Bundle) *gn.Bundle {
+	if b == nil {
+		return a
+	}
+	if a == nil {
+		return b
+	}
+	out := &gn.Bundle{Items: slices.Clone(a.Items)}
+	for _, it := range b.Items {
+		if _, ok := out.Get(it.Name); !ok {
+			out.Items = append(out.Items, it)
+		}
+	}
 	return out
 }
 

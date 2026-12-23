@@ -17,6 +17,8 @@ type Geometry struct {
 	Volume *Volume
 	// Name is the geometry's name, as Set Geometry Name gives it.
 	Name string
+	// Bundle is the bundle Set Geometry Bundle gives the geometry, nil for none.
+	Bundle *Bundle
 }
 
 // Copy returns a shallow copy of g whose components can be replaced; a component itself is changed through its own Copy.
