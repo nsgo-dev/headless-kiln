@@ -201,7 +201,7 @@ func TestAnimMergeCLIRenameFromFileAndAnimFlag(t *testing.T) {
 	writeAnimMergeTestGLB(t, base, []string{"Hips"}, "idle")
 	writeAnimMergeTestGLB(t, attack, []string{"Hips"}, "ArmatureAction")
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animmerge", base, "-anim", attack, "-keep-base-clips=false", "-rename-from-file", "-o", out)
+	code, stdout, stderr := clitest1.RunCapture(t, "animmerge", base, "-anim", attack, "-append=false", "-rename-from-file", "-o", out)
 	if code != clicore.ExitOK {
 		t.Fatalf("animmerge exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

@@ -16,7 +16,7 @@ func TestSoftBodyCLIDropMorph(t *testing.T) {
 	out := filepath.Join(dir, "jelly_soft.glb")
 	clitest3.WriteSoftBodyTestCube(t, in)
 
-	code, doc, msg := clitest3.RunSoftBody(t, in, "-drop", "0.8", "-frames", "12", "-pull", "0.7", "-o", out, "-json")
+	code, doc, msg := clitest3.RunSoftBody(t, in, "-drop-height", "0.8", "-frames", "12", "-pull", "0.7", "-o", out, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("softbody exit %d: %s", code, msg)
 	}
@@ -73,7 +73,7 @@ func TestSoftBodyCLIUsageErrors(t *testing.T) {
 		{in, "-o", filepath.Join(dir, "o.obj")},
 		{in, "-o", out, "-format", "fbx"},
 		{in, "-o", out, "-ground", "lava"},
-		{in, "-o", out, "-impulse", "1,2"},
+		{in, "-o", out, "-velocity", "1,2"},
 		{in, "-o", out, "-goal", "0.5", "-goal-gradient", "y"},
 		{in, "-o", out, "-goal-vcolor", "r", "-goal-gradient", "y"},
 	} {

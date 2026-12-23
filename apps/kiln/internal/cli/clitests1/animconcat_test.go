@@ -191,7 +191,7 @@ func TestAnimConcatCLIJSONAndReplace(t *testing.T) {
 	}
 
 	// Replace mode with repeated clips, hard cut, and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animconcat", inPath, "-clips", "idle,idle,attack", "-blend-sec", "0", "-replace", "-o", outReplace)
+	code, stdout, stderr = clitest1.RunCapture(t, "animconcat", inPath, "-clips", "idle,idle,attack", "-blend-sec", "0", "-only", "-o", outReplace)
 	if code != clicore.ExitOK {
 		t.Fatalf("animconcat replace exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

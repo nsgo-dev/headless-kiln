@@ -333,7 +333,20 @@ var RenamedFlags = map[string]string{
 	"subdivisions":  "subdiv",
 }
 
-// RenamedFlagError is an unknown flag the command takes under another name: one of RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
+// CommandRenamedFlags maps a command to the flags it alone renamed, from old name to new, when other commands still take the old name in another sense, such as softbody's -drop, now -drop-height, next to parts filter's -drop. The command answers the old name as RenamedFlags does.
+var CommandRenamedFlags = map[string]map[string]string{
+	"animclip":    {"keep-source": "append"},
+	"animconcat":  {"replace": "only"},
+	"animmerge":   {"keep-base-clips": "append"},
+	"animmirror":  {"keep-original": "append"},
+	"animsnap":    {"dedup": "merge-keys"},
+	"animsplit":   {"keep-source": "append"},
+	"retargetmap": {"map": "pair-map", "bonemap": "map-out"},
+	"settle":      {"restitution": "bounciness"},
+	"softbody":    {"drop": "drop-height", "impulse": "velocity"},
+}
+
+// RenamedFlagError is an unknown flag the command takes under another name: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
 type RenamedFlagError struct {
 	Old, New string
 	// Hint replaces "-Old is now -New" when the old name was never kiln's, such as -width for -size WxH.
@@ -351,14 +364,18 @@ func (e *RenamedFlagError) hint() string {
 	return "-" + e.Old + " is now -" + e.New
 }
 
-// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of RenamedFlags whose new name fs defines, after adding the hint to the error the flag package wrote to fs's output.
+// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of fs's command in CommandRenamedFlags, or of RenamedFlags, whose new name fs defines, after adding the hint to the error the flag package wrote to fs's output.
 func renamedFlag(fs *flag.FlagSet, err error) error {
 	old, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -")
 	if !ok {
 		return err
 	}
 	var e *RenamedFlagError
-	if name, renamed := RenamedFlags[old]; renamed && fs.Lookup(name) != nil {
+	name, renamed := CommandRenamedFlags[strings.TrimPrefix(fs.Name(), "kiln ")][old]
+	if !renamed {
+		name, renamed = RenamedFlags[old]
+	}
+	if renamed && fs.Lookup(name) != nil {
 		e = &RenamedFlagError{Old: old, New: name}
 	} else if e = sizeFlagFor(fs, old); e == nil {
 		return err

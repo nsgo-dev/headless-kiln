@@ -21,12 +21,12 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// writeNSGoBoneMap runs kiln retargetmap -bonemap on model and returns the bone map NSGo Game's decoder reads from the file it wrote.
+// writeNSGoBoneMap runs kiln retargetmap -map-out on model and returns the bone map NSGo Game's decoder reads from the file it wrote.
 func writeNSGoBoneMap(t *testing.T, model, out string, args ...string) (climesh.RetargetmapResult, anim3d.BoneMap) {
 	t.Helper()
-	code, st, stderr := clitest1.RunCapture(t, append(append([]string{"retargetmap"}, args...), model, "-bonemap", out, "-json")...)
+	code, st, stderr := clitest1.RunCapture(t, append(append([]string{"retargetmap"}, args...), model, "-map-out", out, "-json")...)
 	if code != clicore.ExitOK {
-		t.Fatalf("retargetmap -bonemap %s: exit %d\n%s\n%s", out, code, st, stderr)
+		t.Fatalf("retargetmap -map-out %s: exit %d\n%s\n%s", out, code, st, stderr)
 	}
 	var res climesh.RetargetmapResult
 	clitest1.DecodeOne(t, st, &res)
@@ -144,7 +144,7 @@ func TestRetargetmapBoneMapCutscene(t *testing.T) {
 	}
 }
 
-// TestRetargetmapBoneMapRename holds that -bonemap with -to names the renamed model's bones, that the shoulders and toes become chains, and that a map file that is not YAML is refused.
+// TestRetargetmapBoneMapRename holds that -map-out with -to names the renamed model's bones, that the shoulders and toes become chains, and that a map file that is not YAML is refused.
 func TestRetargetmapBoneMapRename(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "mixamo.glb")
@@ -163,7 +163,7 @@ func TestRetargetmapBoneMapRename(t *testing.T) {
 			t.Errorf("chain %s = %v, want [%s]", chain, m.Chains[chain], bone)
 		}
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "retargetmap", in, "-bonemap", filepath.Join(dir, "hero.json")); code != clicore.ExitUsage {
-		t.Errorf("-bonemap hero.json: exit %d, want usage\n%s", code, stderr)
+	if code, _, stderr := clitest1.RunCapture(t, "retargetmap", in, "-map-out", filepath.Join(dir, "hero.json")); code != clicore.ExitUsage {
+		t.Errorf("-map-out hero.json: exit %d, want usage\n%s", code, stderr)
 	}
 }

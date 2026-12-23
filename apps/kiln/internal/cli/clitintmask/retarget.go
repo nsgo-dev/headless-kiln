@@ -56,7 +56,7 @@ func defineRetarget(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
 	fs.StringVar(&mapFile, "map", "auto", "target bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the target's bones")
 	fs.StringVar(&fromMap, "from-map", "auto", "source bone map: auto, or a boneMap YAML `file`")
-	fs.StringVar(&boneMapSpec, "bone-map", "", "direct source-to-target bone `map` for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file")
+	fs.StringVar(&boneMapSpec, "bone-map", "", "direct source-to-target bone `map` for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -pair-map file")
 	fs.BoolVar(&noRootScale, "no-root-scale", false, "move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights")
 	fs.IntVar(&fps, "fps", 30, "keyframes per `second` of the written clips")
 	fs.StringVar(&ikSpec, "ik", "", "contact `passes` to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target")

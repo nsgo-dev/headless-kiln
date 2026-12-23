@@ -132,7 +132,7 @@ func TestAnimMirrorCLIBasicAndJSON(t *testing.T) {
 	outPath := filepath.Join(dir, "mirrored.glb")
 	writeAnimMirrorTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animmirror", inPath, "-clip", "dodge_left", "-keep-original", "-name", "dodge_right", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animmirror", inPath, "-clip", "dodge_left", "-append", "-name", "dodge_right", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -224,7 +224,7 @@ func TestAnimMirrorCLISuffixAndNoSwap(t *testing.T) {
 	outPath := filepath.Join(dir, "mirrored.glb")
 	writeAnimMirrorTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animmirror", inPath, "-clip", "0", "-keep-original", "-suffix", "_R", "-swap-lr=false", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animmirror", inPath, "-clip", "0", "-append", "-suffix", "_R", "-swap-lr=false", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}

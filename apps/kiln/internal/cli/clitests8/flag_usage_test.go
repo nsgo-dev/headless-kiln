@@ -141,6 +141,16 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}} {
+		_, _, stderr := clitest1.RunCapture(t, args...)
+		old := strings.TrimPrefix(args[1], "-")
+		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[args[0]][old] + "\n"; !strings.Contains(stderr, line) {
+			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
+		}
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "export", "-replace", "x"); strings.Contains(stderr, "is now") {
+		t.Errorf("export's -only is not animconcat's, yet -replace points at it: %q", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "inspect", "-out", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("inspect has no -o, yet -out points at it: %q", stderr)
 	}
@@ -160,7 +170,7 @@ func TestWidthPointsAtWxHSize(t *testing.T) {
 	}
 }
 
-// TestRenamedFlagsAreUsed holds clikit.RenamedFlags to the commands: every new name is a flag of some command, and no command defines both a flag's old and new names.
+// TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names.
 func TestRenamedFlagsAreUsed(t *testing.T) {
 	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]
 	for _, g := range cligen.Catalog {
@@ -183,6 +193,25 @@ func TestRenamedFlagsAreUsed(t *testing.T) {
 	for old, name := range clikit.RenamedFlags {
 		if !used[name] {
 			t.Errorf("no command defines -%s, the new name of -%s", name, old)
+		}
+	}
+	byName := map[string]*cliassemble2.Command{}
+	for _, c := range cmds {
+		byName[c.Name] = c
+	}
+	for cmd, renames := range clikit.CommandRenamedFlags {
+		c := byName[cmd]
+		if c == nil {
+			t.Errorf("CommandRenamedFlags names %q, which is no command", cmd)
+			continue
+		}
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		for old, name := range renames {
+			if fs.Lookup(name) == nil || fs.Lookup(old) != nil {
+				t.Errorf("kiln %s should define -%s and not -%s, which it replaced", cmd, name, old)
+			}
 		}
 	}
 }

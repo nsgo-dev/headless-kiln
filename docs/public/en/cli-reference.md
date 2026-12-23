@@ -2142,6 +2142,7 @@ kiln settle [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bounciness e` | `0.15` | bounce restitution e in \[0, 1\] |
 | `-count N` | `16` | number N of rigid-body prop instances to drop |
 | `-drop-height metres` | `2` | initial drop clearance in metres above the ground surface |
 | `-friction coefficient` | `0.6` | Coulomb friction coefficient (>= 0) |
@@ -2152,7 +2153,6 @@ kiln settle [flags]
 | `-points-only` |  | simulate and report settled transforms without exporting a .glb |
 | `-prop file` |  | prop mesh files (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
 | `-random-rot` | `true` | randomize initial 3D orientation of each spawned prop |
-| `-restitution e` | `0.15` | bounce restitution e in \[0, 1\] |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.7,1.3) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spread metres` | `1.5` | horizontal spawn disk radius in metres |
@@ -3163,7 +3163,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file |
+| `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -pair-map file |
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
 | `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
@@ -4754,11 +4754,11 @@ kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add-ik-bones` |  | with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik\_foot\_root > ik\_foot\_l, ik\_foot\_r; ik\_hand\_root > ik\_hand\_gun > ik\_hand\_l, ik\_hand\_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik\_hand\_gun the right hand, in every clip |
-| `-bonemap file` |  | write the model's humanoid roles as an NSGo Game bone map file (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's |
 | `-inspect` |  | detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
+| `-map-out file` |  | write the model's humanoid roles as an NSGo Game bone map file (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's |
 | `-o file` |  | output file (.glb) for -to rename (default \<stem>.\<convention>.glb) |
+| `-pair-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
 | `-target file` |  | target rigged model file (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
 | `-to convention` |  | rename mapped skeleton joints to target engine convention: mixamo, unreal, unity, rigify or vrm |
 
@@ -6933,10 +6933,10 @@ kiln animclip [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-append` |  | keep the original unsliced clip alongside newly split sub-clips |
 | `-clip name` |  | target animation clip name or 0-based index to edit (the only clip when omitted; required when the GLB has several) |
 | `-end seconds` |  | trim end time in seconds (default clip end) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-source` |  | keep the original unsliced clip alongside newly split sub-clips |
 | `-list` |  | list animation clips (index, name, duration, channels, keyframes) without writing output |
 | `-o file` |  | output file (.glb), required unless -list is set |
 | `-rename name` |  | new name for the target animation clip |
@@ -7117,8 +7117,8 @@ kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | source animation .glb file to merge onto the base skeleton (repeatable; alternative to positional animation arguments) |
+| `-append` | `true` | keep animations already present in the base .glb (false replaces them with merged clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-base-clips` | `true` | keep animations already present in the base .glb (false replaces them with merged clips) |
 | `-o file` |  | output file (.glb), required |
 | `-rename-from-file` |  | name single-clip source files after their filename stem |
 
@@ -7294,11 +7294,11 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-append` |  | keep the original clip(s) alongside the mirrored clip(s) in the output .glb |
 | `-axis axis` | `x` | mirror plane normal axis: x (YZ plane), y (XZ plane), or z (XY plane) |
 | `-clip name` |  | target animation clip name or 0-based index to mirror (default all clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-original` |  | keep the original clip(s) alongside the mirrored clip(s) in the output .glb |
-| `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -keep-original) |
+| `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -append) |
 | `-o file` |  | output file (.glb), required |
 | `-suffix suffix` |  | suffix appended to each mirrored clip name, such as \_mirrored, when -name is not set |
 | `-swap-lr` | `true` | swap channels between matched left/right bone pairs; false reflects each channel on its own bone |
@@ -7658,7 +7658,7 @@ kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` | `montage` | output montage clip name |
 | `-o file` |  | output file (.glb), required |
-| `-replace` |  | replace existing animations with only the generated montage clip |
+| `-only` |  | write only the generated montage clip, dropping the model's other clips |
 
 ## kiln viking
 
@@ -8698,7 +8698,7 @@ kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | --- | --- | --- |
 | `-clips name` |  | comma-separated ordered clips to keep, each a name, 0-based index or glob, optionally renaming a name or index via src=dst (e.g. 'idle,walk=loco\_walk,run\*') |
 | `-clone src=dst` |  | comma-separated src=dst pairs to duplicate clips under new names (appended after kept clips) |
-| `-dedup` |  | disambiguate duplicate output clip names by appending \_2, \_3, ... (when false, duplicates fail) |
+| `-dedup` | `true` | disambiguate duplicate output clip names by appending \_2, \_3, ... (when false, duplicates fail) |
 | `-drop-empty` |  | drop every clip with no channels or no duration |
 | `-exclude name` |  | comma-separated clips to drop, each a name, 0-based index or glob ('\*' drops every clip) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8959,9 +8959,9 @@ kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | --- | --- | --- |
 | `-channels channels` | `all` | comma-separated target channels: all, translation, rotation, scale, weights |
 | `-clip name` |  | target animation clip name (all clips when omitted) |
-| `-dedup` | `true` | collapse duplicate keyframes that land on the same snapped timestamp |
 | `-fps rate` | `30` | target frame-grid rate in Hz (1..240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-merge-keys` | `true` | collapse duplicate keyframes that land on the same snapped timestamp |
 | `-mode mode` | `nearest` | timestamp rounding mode: nearest, floor, or ceil |
 | `-o file` |  | output file (.glb), required |
 | `-step frame` | `1` | snap to every N-th frame (1..12; 1=on 1s, 2=on 2s, 3=on 3s) |
@@ -9513,7 +9513,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 | `-bending stiffness` | `0.5` | bending spring stiffness across neighbouring triangles, in \[0, 1\] |
 | `-clip clip` |  | embedded animation clip the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal) |
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
-| `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
+| `-drop-height height` |  | drop the model from this height in metres onto the ground at frame 0 |
 | `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights |
 | `-format format` | `morph` | export format: morph, vat |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
@@ -9529,7 +9529,6 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 | `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
 | `-ground y` | `auto` | ground plane y: a height in metres, auto (the lowest goal point) or none |
 | `-ground-friction friction` | `0.5` | ground contact friction in \[0, 1\] |
-| `-impulse vx,vy,vz` | `0,0,0` | initial velocity vx,vy,vz in m/s given to every free point |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mass kg` | `1` | mass of each point in kg |
 | `-o .glb` |  | output .glb file (required for -format morph unless -out-dir is set) |
@@ -9537,6 +9536,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 | `-pull stiffness` | `0.5` | edge spring stiffness when stretched, in \[0, 1\] |
 | `-push stiffness` | `0.5` | edge spring stiffness when compressed, in \[0, 1\] |
 | `-substeps steps` | `8` | fixed solver steps per frame (1-64) |
+| `-velocity vx,vy,vz` | `0,0,0` | initial velocity vx,vy,vz in m/s given to every free point |
 
 ## kiln rigidbody
 
@@ -12021,11 +12021,11 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-append` |  | keep the original monolithic clip alongside the newly split clips |
 | `-clip name` |  | source animation clip name or 0-based index to split (the only clip when omitted; required when the GLB has several) |
 | `-fps Hz` | `30` | frame rate in Hz used to convert -frames ranges to seconds |
 | `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-source` |  | keep the original monolithic clip alongside the newly split clips |
 | `-marker-names names` |  | comma-separated marker names (start) or clip names (pairs) -markers cuts at, each required; other events move with their clip (default every marker) |
 | `-markers convention` |  | split at the source clip's markers (its clip events) by convention: start (each marker starts a clip named after it, running to the next marker or the end) or pairs (\<name>\_start and \<name>\_end bound clip \<name>, gaps skipped); excludes -ranges and -frames |
 | `-o file` |  | output file (.glb), required |
