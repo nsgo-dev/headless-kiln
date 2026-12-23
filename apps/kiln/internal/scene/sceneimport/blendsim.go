@@ -26,6 +26,9 @@ type simAnim struct {
 
 // simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, positions and the normals of corners, one corner per vertex. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
 func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, morph *ixMorph) *ixMorph {
+	if bi.framed[o] {
+		return morph
+	}
 	var frames []int
 	var names []string
 	cached := false
@@ -76,11 +79,10 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	targets := make([]ixTarget, 0, len(frames))
 	moves := false
 	for _, f := range frames {
-		at := *bi.at
-		at.Frame = float64(f)
-		restore := bi.placeAt(placed, at.Frame)
-		m := bi.modifiedAt(o, &at, false)
-		restore()
+		m := bi.timeMeshes[o][f]
+		if m == nil {
+			m = bi.meshAt(o, placed, float64(f))
+		}
 		if len(m.Positions) != len(base) {
 			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh has %d vertices at frame %d and %d at the scene's frame; the mesh keeps the scene's frame", len(m.Positions), f, len(base)))
 			return morph
@@ -115,9 +117,9 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 }
 
 // timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).
-var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true}
+var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true, "build": true}
 
-// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o is animated. It also returns the objects whose world transforms placeAt moves to each frame: o and the objects those modifiers read. What the bake leaves out is reported: a control object's constraints and the pose of a bone a modifier reads, both held as the file has them.
+// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o is animated. It also returns the objects whose world transforms placeAt moves to each frame: o and the objects those modifiers read. What the bake leaves out is reported: a control object's constraints and the pose of a bone a modifier reads, both held as the file has them.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	moving := map[*blend.Object]bool{}
 	var animated func(c *blend.Object) bool
@@ -130,11 +132,12 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		moving[c] = v
 		return v
 	}
+	props := animatedModifiers(o)
 	for _, md := range o.Modifiers {
 		if !md.Viewport || md.Kind == "armature" || blendModifiers[md.Kind] == nil || blendsim.Modifiers[md.Kind] != nil {
 			continue
 		}
-		varies := timeModifiers[md.Kind] || (md.Kind == "nodes" && blendgeo.UsesTime(md))
+		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
 		for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
 			c := md.Objects[field]
 			if c == nil || (!animated(c) && !animated(o)) {

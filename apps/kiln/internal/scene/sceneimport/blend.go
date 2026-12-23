@@ -129,6 +129,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		current:        opts.Pose == PoseCurrent,
 		gpKeys:         map[*blend.Object][]gpKey{},
 		drivenSockets:  map[*blend.Material]map[blend.Channel]float32{},
+		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
+		framed:         map[*blend.Object]bool{},
 	}
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
@@ -278,6 +280,9 @@ type blendImport struct {
 	// sims and fluids hold the objects whose baked simulations simClip plays.
 	sims   []simAnim
 	fluids []fluidAnim
+	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
+	timeMeshes map[*blend.Object]map[int]*blend.Mesh
+	framed     map[*blend.Object]bool
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
 	rigid      *blendsim.RigidWorld
 	rigidAnims []rigidAnim
@@ -390,6 +395,10 @@ func (bi *blendImport) read() {
 	for _, o := range bi.sc.Objects {
 		if n := bi.nodes[o]; n != nil && !o.HideInstancer {
 			if bi.fluidNodes(o, n) {
+				continue
+			}
+			if bi.frameNodes(o, n) {
+				bi.geometryNodesDraws(o, n)
 				continue
 			}
 			if d, ok := bi.draw(o); ok {
@@ -633,7 +642,7 @@ func (bi *blendImport) clips() {
 		for _, u := range byAction[a] {
 			ch := u.slot.Channels()
 			for _, fc := range ch.Other {
-				if bakesInfluence(fc.Path) || (u.keys && fc.Path == "eval_time" && u.o.Mesh.AbsoluteKeys) {
+				if bakesInfluence(fc.Path) || (u.keys && fc.Path == "eval_time" && u.o.Mesh.AbsoluteKeys) || (!u.keys && bi.bakesProperty(u.o, fc.Path)) {
 					continue
 				}
 				if !u.keys && fc.Path == "hide_render" && bi.nodes[u.o] != nil {
