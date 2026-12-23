@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -30,11 +31,44 @@ func readFixture(t *testing.T, name string) (*blend.Scene, map[string]map[string
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want map[string]map[string][][3]float64
-	if err := json.Unmarshal(js, &want); err != nil {
+	var raw map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(js, &raw); err != nil {
 		t.Fatal(err)
 	}
+	want := map[string]map[string][][3]float64{}
+	for f, obs := range raw {
+		want[f] = map[string][][3]float64{}
+		for name, v := range obs {
+			// Beside each object's vertices the fixture keeps whether its faces are smooth.
+			if strings.HasSuffix(name, ".smooth") {
+				continue
+			}
+			var ps [][3]float64
+			if err := json.Unmarshal(v, &ps); err != nil {
+				t.Fatal(err)
+			}
+			want[f][name] = ps
+		}
+	}
 	return sc, want
+}
+
+// smoothFlags reads whether Blender shaded each face of object name smooth at frame, from testdata/<file>.json.
+func smoothFlags(t *testing.T, file, frame, name string) []bool {
+	t.Helper()
+	js, err := os.ReadFile(filepath.Join("testdata", file+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(js, &raw); err != nil {
+		t.Fatal(err)
+	}
+	var flags []bool
+	if err := json.Unmarshal(raw[frame][name+".smooth"], &flags); err != nil {
+		t.Fatal(err)
+	}
+	return flags
 }
 
 func object(t *testing.T, sc *blend.Scene, name string) *blend.Object {
@@ -200,5 +234,72 @@ func TestDiskCacheNeedsFileName(t *testing.T) {
 	md.Scene = sc
 	if _, err := Modifiers["cloth"](o, o.Mesh, md); !errors.Is(err, os.ErrNotExist) && (err == nil || !strings.Contains(err.Error(), "no frame")) {
 		t.Fatalf("missing files: %v", err)
+	}
+}
+
+// TestFluidMatchesBlender evaluates two baked liquid domains at frames before, inside and after their caches: Tank, turned, scaled unevenly, its mesh off its origin and cached as .bobj.gz, and Pool, cached as OBJ and shaded flat. Each is the liquid mesh Blender shows inside the cache and the domain's cube outside it, shaded as Blender shades it.
+func TestFluidMatchesBlender(t *testing.T) {
+	sc, want := readFixture(t, "fluid_b52")
+	for _, name := range []string{"Tank", "Pool"} {
+		o := object(t, sc, name)
+		md := o.Modifiers[0]
+		if got := FluidFrames(md); len(got) != 4 || got[0] != 2 || got[3] != 5 {
+			t.Fatalf("%s frames %v", name, got)
+		}
+		for f := 0; f <= 6; f++ {
+			key := strconv.Itoa(f)
+			at := *sc
+			at.Frame = float64(f)
+			md.Scene = &at
+			out, err := Modifiers["fluid"](o, o.Mesh, md)
+			if err != nil {
+				t.Fatalf("%s frame %d: %v", name, f, err)
+			}
+			w := want[key][name]
+			if len(out.Positions) != len(w) {
+				t.Fatalf("%s frame %d: %d vertices, Blender %d", name, f, len(out.Positions), len(w))
+			}
+			for i, p := range out.Positions {
+				for k := range 3 {
+					if math.Abs(float64(p[k])-w[i][k]) > 1e-4 {
+						t.Fatalf("%s frame %d vertex %d: %v, Blender %v", name, f, i, p, w[i])
+					}
+				}
+			}
+			flags := smoothFlags(t, "fluid_b52", key, name)
+			if faces := len(out.FaceOffsets) - 1; len(flags) != faces {
+				t.Fatalf("%s frame %d: %d faces, Blender %d", name, f, faces, len(flags))
+			}
+			if f >= 2 && f <= 5 && (out.SharpFaces != nil) == flags[0] {
+				t.Fatalf("%s frame %d: sharp faces %v, Blender smooth %v", name, f, out.SharpFaces != nil, flags[0])
+			}
+		}
+	}
+}
+
+// TestFluidKinds reads what Fluid modifiers kiln does not turn into a liquid mesh: flows keep their mesh, and a domain whose mesh file cannot be read is an error.
+func TestFluidKinds(t *testing.T) {
+	sc, _ := readFixture(t, "fluid_b52")
+	water := object(t, sc, "TankWater")
+	md := water.Modifiers[0]
+	md.Scene = sc
+	if out, err := Modifiers["fluid"](water, water.Mesh, md); err != nil || out != water.Mesh {
+		t.Fatalf("flow: %v", err)
+	}
+	if got := FluidFrames(md); got != nil {
+		t.Fatalf("flow frames %v", got)
+	}
+	tank := object(t, sc, "Tank")
+	md = tank.Modifiers[0]
+	md.Scene = sc
+	md.Open = func(string) ([]byte, error) { return []byte("not gzip"), nil }
+	if _, err := Modifiers["fluid"](tank, tank.Mesh, md); err == nil {
+		t.Fatal("a broken mesh file read")
+	}
+	if _, err := parseBOBJ(nil); err == nil {
+		t.Fatal("an empty .bobj.gz read")
+	}
+	if _, err := parseLiquidOBJ([]byte("v 0 0 0\nf 1 2 3\n")); err == nil || !strings.Contains(err.Error(), "vertex 2") {
+		t.Fatalf("OBJ face out of range: %v", err)
 	}
 }

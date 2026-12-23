@@ -2,7 +2,7 @@
 #
 #   timeout 300 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft). Each scene is baked, saved on frame 12 and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists, as Blender shows them.
+# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft, fluid). Each scene is baked, saved on frame 12 (the fluid scene on frame 3) and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists (the fluid scene's at frames 0 to 6), as Blender shows them, and whether its faces are shaded smooth. The fluid scene keeps only its liquid mesh caches, in fluid_<suffix>_<domain>/mesh.
 import bpy
 import json
 import math
@@ -30,18 +30,19 @@ def bake(pc):
     assert pc.is_baked, pc.info
 
 
-def save(name, objects):
+def save(name, objects, frames=FRAMES, saved=12):
     path = os.path.join(OUT, f"{name}_{SUFFIX}.blend")
     sc = bpy.context.scene
     out = {}
-    for f in FRAMES:
+    for f in frames:
         sc.frame_set(f)
         dg = bpy.context.evaluated_depsgraph_get()
         out[str(f)] = {}
         for ob in objects:
             me = ob.evaluated_get(dg).to_mesh()
             out[str(f)][ob.name] = [[round(c, 7) for c in v.co] for v in me.vertices]
-    sc.frame_set(12)
+            out[str(f)][ob.name + ".smooth"] = [p.use_smooth for p in me.polygons]
+    sc.frame_set(saved)
     bpy.ops.wm.save_as_mainfile(filepath=path)
     with open(path[:-6] + ".json", "w") as fp:
         json.dump(out, fp)
@@ -94,6 +95,51 @@ def scene_soft():
     save("soft", [ob])
 
 
-for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft)]:
+def scene_fluid():
+    reset()
+    path = os.path.join(OUT, f"fluid_{SUFFIX}.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    domains = []
+    # Tank is turned, scaled unevenly and its mesh moved off its origin, which places the liquid mesh; Pool caches its mesh as OBJ and is shaded flat.
+    for name, loc, rot, scale, shift, fmt, smooth in [
+        ("Tank", (1, 2, 3), (0, 0, math.radians(20)), (1.5, 1, 0.75), 0.3, "BOBJECT", True),
+        ("Pool", (6, 0, 0), (0, 0, 0), (1, 1, 1), 0, "OBJECT", False),
+    ]:
+        bpy.ops.mesh.primitive_cube_add(size=2, location=loc, rotation=rot, scale=scale)
+        dom = bpy.context.object
+        dom.name = name
+        for v in dom.data.vertices:
+            v.co.x += shift
+        for p in dom.data.polygons:
+            p.use_smooth = smooth
+        md = dom.modifiers.new("Fluid", "FLUID")
+        md.fluid_type = "DOMAIN"
+        ds = md.domain_settings
+        ds.domain_type = "LIQUID"
+        ds.resolution_max = 12
+        ds.use_mesh = True
+        ds.cache_mesh_format = fmt
+        ds.cache_type = "ALL"
+        ds.cache_frame_start, ds.cache_frame_end = 2, 5
+        cache = f"fluid_{SUFFIX}_{name.lower()}"
+        shutil.rmtree(os.path.join(OUT, cache), ignore_errors=True)
+        ds.cache_directory = "//" + cache
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.4, location=dom.matrix_world @ dom.data.vertices[0].co.lerp(dom.data.vertices[7].co, 0.5))
+        flow = bpy.context.object
+        flow.name = name + "Water"
+        fm = flow.modifiers.new("Fluid", "FLUID")
+        fm.fluid_type = "FLOW"
+        fm.flow_settings.flow_type = "LIQUID"
+        fm.flow_settings.flow_behavior = "GEOMETRY"
+        flow.hide_render = True
+        with bpy.context.temp_override(active_object=dom, object=dom):
+            bpy.ops.fluid.bake_all()
+        for sub in ("config", "data", "guiding", "noise", "particles"):
+            shutil.rmtree(os.path.join(OUT, cache, sub), ignore_errors=True)
+        domains.append(dom)
+    save("fluid", domains, frames=range(0, 7), saved=3)
+
+
+for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft), ("fluid", scene_fluid)]:
     if not ONLY or name in ONLY:
         fn()

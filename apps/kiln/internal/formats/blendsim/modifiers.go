@@ -7,10 +7,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Modifiers evaluates the simulation modifiers whose baked point caches move a mesh's vertices, by blend.Modifier.Kind: cloth and softbody, each at its scene's frame, as Blender shows a baked simulation. The cache's world positions are taken into the object's space by its world transform; a cache whose point count is not the vertex count of the mesh entering the modifier, or one that is not baked, is an error. The mesh comes out without its shape keys, which the simulation took in.
+// Modifiers evaluates the simulation modifiers kiln reads baked caches of, by blend.Modifier.Kind, each at its scene's frame, as Blender shows a baked simulation. Cloth and softbody move the mesh's vertices to their point cache's world positions, taken into the object's space by its world transform; a cache whose point count is not the vertex count of the mesh entering the modifier, or one that is not baked, is an error, and the mesh comes out without its shape keys, which the simulation took in. fluid turns a liquid domain into the liquid mesh its cache holds for the frame (see fluid).
 var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){
 	"cloth":    cached,
 	"softbody": cached,
+	"fluid":    fluid,
 }
 
 // ModifierCache opens the point cache of a Cloth or Soft Body modifier md of object o: the cloth's own, the soft body settings' of the object.

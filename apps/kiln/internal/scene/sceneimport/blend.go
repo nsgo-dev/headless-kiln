@@ -202,8 +202,9 @@ type blendImport struct {
 	joints    map[*blend.Object][]*ixNode
 	// morphs holds each mesh object's shape keys' morph targets, which its shape key actions key.
 	morphs map[*blend.Object]*ixMorph
-	// sims holds the objects whose baked simulations simClip plays.
-	sims []simAnim
+	// sims and fluids hold the objects whose baked simulations simClip plays.
+	sims   []simAnim
+	fluids []fluidAnim
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
 	draws map[*blend.Object]ixDraw
 	// modifiedMeshes holds each mesh object's mesh after its modifiers, with the instances and points a Geometry Nodes modifier makes beside it; evaluating the objects a Geometry Nodes tree is reading, so two that read each other stop.
@@ -309,6 +310,9 @@ func (bi *blendImport) read() {
 	}
 	for _, o := range bi.sc.Objects {
 		if n := bi.nodes[o]; n != nil && !o.HideInstancer {
+			if bi.fluidNodes(o, n) {
+				continue
+			}
 			if d, ok := bi.draw(o); ok {
 				n.draws = append(n.draws, d)
 			}
@@ -689,7 +693,7 @@ func (bi *blendImport) activeClips() []ActiveClip {
 		}
 	}
 	// Blender plays a baked simulation with the timeline, as it plays an active action.
-	if dur, ok := made[simClipName]; ok && len(bi.sims) > 0 {
+	if dur, ok := made[simClipName]; ok {
 		out = append(out, ActiveClip{Name: simClipName, Duration: dur})
 	}
 	// Blender plays a Grease Pencil object's keys with the timeline too.
