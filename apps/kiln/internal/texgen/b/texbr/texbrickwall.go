@@ -42,12 +42,13 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outRoughness string
 		outMask      string
 		asJSON       bool
+		node         tbkwNodeFlags
 	)
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBrickWallWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBrickWallHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
-	fs.StringVar(&bondStr, "bond", string(mediaexr.DefaultTexBrickWallBond), "masonry `bond` pattern ("+strings.Join(mediaexr.ListTexBrickWallBonds(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBrickWallMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexBrickWallModes(), ", ")+")")
+	fs.StringVar(&bondStr, "bond", string(mediaexr.DefaultTexBrickWallBond), "masonry `bond` pattern ("+strings.Join(mediaexr.ListTexBrickWallBonds(), ", ")+"), or "+tbkwNodeBond+", Blender's Brick Texture node: running rows staggered every -offset-freq rows and squashed every -squash-freq rows, one map at a time")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBrickWallMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexBrickWallModes(), ", ")+"; with -bond "+tbkwNodeBond+": "+strings.Join(mediaexr.ListTexBrickModes(), ", ")+", default "+string(mediaexr.DefaultTexBrickMode)+")")
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexBrickWallRows, fmt.Sprintf("brick grid `rows` across Y (%d..%d)", mediaexr.MinTexBrickWallRows, mediaexr.MaxTexBrickWallRows))
 	fs.IntVar(&cols, "cols", mediaexr.DefaultTexBrickWallCols, fmt.Sprintf("brick grid `cols` across X (%d..%d)", mediaexr.MinTexBrickWallCols, mediaexr.MaxTexBrickWallCols))
 	fs.Float64Var(&offset, "offset", mediaexr.DefaultTexBrickWallOffset, fmt.Sprintf("running bond row stagger `offset` (%g..%g)", mediaexr.MinTexBrickWallOffset, mediaexr.MaxTexBrickWallOffset))
@@ -63,6 +64,7 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion brick-vs-mortar mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	node.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -70,6 +72,19 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex brickwall requires -o <output.png>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if strings.EqualFold(strings.TrimSpace(bondStr), tbkwNodeBond) {
+			return tbkwRunNode(a, set, tbkwNodeArgs{
+				mode: modeStr, width: width, height: height, cols: cols, rows: rows, offset: offset, mortar: mortar,
+				color1: color1, color2: color2, mortarColor: mortarColor, wear: wear, seed: seed, out: out, asJSON: asJSON, node: node,
+			})
+		}
+		for _, name := range tbkwNodeOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -bond %s only", name, tbkwNodeBond)
+			}
 		}
 
 		bond, err := mediaexr.ParseTexBrickWallBond(bondStr)
