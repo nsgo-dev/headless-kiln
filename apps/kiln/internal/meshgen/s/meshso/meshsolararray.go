@@ -48,7 +48,7 @@ const (
 
 var MeshsolararrayCommand = &clikit.Command{
 	Name:    "meshsolararray",
-	Summary: "Generate procedural ground-mount tracking solar farm, deployable orbital gold-foil wing, and off-grid camp solar array GLBs (ground, orbital, camp)",
+	Summary: "Generate procedural ground-mount tracking solar farm, deployable orbital gold-foil wing, off-grid camp, base-building panel row, sun tracker, rooftop rack, portable charger, spacecraft wing, outpost pod, station dual wing, and hex-petal heliostat solar array GLBs",
 	Define:  mslraDefine,
 }
 
@@ -98,10 +98,13 @@ func mslraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit      bool
 		seed     int64
 		asJSON   bool
+		panels   int
+		panel    mslrFlags
+		pod      mslpFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslraDefaultStyle, "solar array `style`: ground, orbital, or camp")
+	fs.StringVar(&style, "style", mslraDefaultStyle, "solar array `style`: ground, orbital, or camp; panel-row, tracker, rooftop, portable or wing for the base-building panel row, sun-tracking pedestal, rooftop rack, portable camp charger and spacecraft solar wing, which take -panels 1 to 6, -tilt 0 to 75, -yaw and the color flags and default to 3 panels at 30 degrees; or outpost, dual-wing or hex-petal for the deployable outpost power pod, space-station dual wing and hex-petal heliostat, which take -panels 2 to 8, -tilt -60 to 60 and -deploy and default to 3.6 x 2.2 x 2.8 m at 28 degrees")
 	fs.Float64Var(&width, "width", mslraDefaultWidth, "overall array `width` in meters (0.6..40.0)")
 	fs.Float64Var(&depth, "depth", mslraDefaultDepth, "overall array `depth` in meters (0.4..25.0)")
 	fs.Float64Var(&height, "height", mslraDefaultHeight, "overall installation `height` in meters (0.3..15.0)")
@@ -110,6 +113,9 @@ func mslraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&lit, "lit", mslraDefaultLit, "illuminate inverter charge-status and telemetry LEDs")
 	fs.Int64Var(&seed, "seed", mslraDefaultSeed, "deterministic PRNG `seed` for cell variation and cable routing")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.IntVar(&panels, "panels", 0, "with -style panel-row, tracker, rooftop, portable or wing, number of side-by-side panel `modules` (1..6); with -style outpost, dual-wing or hex-petal, photovoltaic panels per wing or petals for hex-petal (2..8); style default when omitted")
+	panel.define(fs)
+	pod.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -121,8 +127,25 @@ func mslraDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mslrStyles[style]; ok {
+			return mslrRun(a, set, mslrArgs{style: style, panels: panels, tilt: tilt, out: outPath, asJSON: asJSON, flags: panel})
+		}
+		if _, ok := mslpStyles[style]; ok {
+			return mslpRun(a, set, mslpArgs{
+				style: style, width: width, depth: depth, height: height, panels: panels, tilt: tilt, seed: seed, out: outPath, asJSON: asJSON, flags: pod,
+			})
+		}
 		if !mslraValidStyle(style) {
-			return clikit.Usagef("-style must be ground, orbital, or camp, got %q", style)
+			return clikit.Usagef("-style must be ground, orbital, camp, panel-row, tracker, rooftop, portable, wing, outpost, dual-wing, or hex-petal, got %q", style)
+		}
+		for _, names := range [][]string{{"panels"}, mslrOnly, mslpOnly} {
+			for _, name := range names {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -style %s", name, style)
+				}
+			}
 		}
 
 		if !mslraIsFinite(width) || width < mslraMinWidth || width > mslraMaxWidth {

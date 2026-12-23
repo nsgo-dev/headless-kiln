@@ -29,12 +29,12 @@ func TestMeshSolarPodAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"gen", "mesh", "solarpod",
-				"-style", tc.name,
+				"gen", "mesh", "solararray",
+				"-style", mslpTestStyles[tc.name],
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh solarpod %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh solararray %s exit %d: stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mslpResult
@@ -209,8 +209,8 @@ func TestMeshSolarPodFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "solarpod",
-			"-style", "orbital",
+			"gen", "mesh", "solararray",
+			"-style", "dual-wing",
 			"-width", "5.2",
 			"-depth", "2.4",
 			"-height", "3.2",
@@ -246,17 +246,17 @@ func TestMeshSolarPodUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "solarpod"}},
-		{"positional_arg", []string{"gen", "mesh", "solarpod", "-o", validOut, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "solarpod", "-o", validOut, "-style", "nuclear"}},
-		{"bad_width", []string{"gen", "mesh", "solarpod", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"gen", "mesh", "solarpod", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"gen", "mesh", "solarpod", "-o", validOut, "-height", "0"}},
-		{"bad_panels_low", []string{"gen", "mesh", "solarpod", "-o", validOut, "-panels", "1"}},
-		{"bad_panels_high", []string{"gen", "mesh", "solarpod", "-o", validOut, "-panels", "9"}},
-		{"bad_tilt", []string{"gen", "mesh", "solarpod", "-o", validOut, "-tilt", "95"}},
-		{"bad_deploy_high", []string{"gen", "mesh", "solarpod", "-o", validOut, "-deploy", "1.5"}},
-		{"bad_deploy_low", []string{"gen", "mesh", "solarpod", "-o", validOut, "-deploy", "-0.1"}},
+		{"missing_out", []string{"gen", "mesh", "solararray"}},
+		{"positional_arg", []string{"gen", "mesh", "solararray", "-o", validOut, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "solararray", "-o", validOut, "-style", "nuclear"}},
+		{"bad_width", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-height", "0"}},
+		{"bad_panels_low", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-panels", "1"}},
+		{"bad_panels_high", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-panels", "9"}},
+		{"bad_tilt", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-tilt", "95"}},
+		{"bad_deploy_high", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-deploy", "1.5"}},
+		{"bad_deploy_low", []string{"gen", "mesh", "solararray", "-style", "outpost", "-o", validOut, "-deploy", "-0.1"}},
 	}
 
 	for _, tc := range cases {
@@ -267,5 +267,26 @@ func TestMeshSolarPodUsageErrors(t *testing.T) {
 				t.Fatalf("%s: got exit %d, want %d (stderr=%s)", tc.name, code, ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// mslpTestStyles are the solar array styles that build each solar pod style.
+var mslpTestStyles = map[string]string{"outpost": "outpost", "orbital": "dual-wing", "tracker": "hex-petal"}
+
+func TestMeshSolarMergedFlagsRejectedElsewhere(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "solararray", "-style", "outpost", "-material", "tactical-matte", "-o", out},
+		{"gen", "mesh", "solararray", "-style", "hex-petal", "-yaw", "20", "-o", out},
+		{"gen", "mesh", "solararray", "-style", "wing", "-width", "3", "-o", out},
+		{"gen", "mesh", "solararray", "-style", "tracker", "-deploy", "0.5", "-o", out},
+		{"gen", "mesh", "solararray", "-style", "ground", "-panels", "3", "-o", out},
+		{"gen", "mesh", "solararray", "-deploy", "0.5", "-o", out},
+		{"gen", "mesh", "solararray", "-style", "camp", "-cell-color", "#000000", "-o", out},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
+		}
 	}
 }
