@@ -67,7 +67,7 @@ func splineikDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&xzScale, "xz-scale", animrootmotion.SplineIKXZScaleNone, "bone X and Z scale `mode`: none (rest), bone-original (the clip's), inverse or volume-preserve of the Y stretch")
 	fs.BoolVar(&useRadius, "use-curve-radius", false, "scale the bones' X and Z by the curve's point radius")
 	fs.StringVar(&influence, "influence", "1", "blend over the clip's pose, a `number` in [0, 1] or t:v,t:v keys")
-	fs.StringVar(&clip, "clip", "", "animation `clip` to sample and write (defaults to the first)")
+	fs.StringVar(&clip, "clip", "", "animation `clip` name or 0-based index to sample and write (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&newClip, "new-clip", "", "create a clip of this `name` from the rest pose instead, with -frames samples at -fps")
 	fs.IntVar(&frames, "frames", 0, "sample `count` of a -new-clip clip")
 	fs.IntVar(&fps, "fps", 30, "samples per `second` added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip")

@@ -56,7 +56,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		fields     ForceFieldFlags
 	)
 	fs.StringVar(&format, "format", string(authormorph.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s", strings.Join(authormorph.ClothBakeFormats(), ", ")))
-	fs.StringVar(&o.Clip, "clip", "", "embedded animation `clip` the goal follows (default the first clip; a model without clips keeps a static goal)")
+	fs.StringVar(&o.Clip, "clip", "", "embedded animation `clip` the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal)")
 	fs.IntVar(&o.Frames, "frames", 0, fmt.Sprintf("baked `frames` (0 covers the clip, or %d for a static model; max %d)", authormorph.DefaultSoftBodyStaticFrames, authormorph.MaxClothBakeFrames))
 	fs.IntVar(&o.FPS, "fps", o.FPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS))
 	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("fixed solver `steps` per frame (1-%d)", authormorph.MaxSoftBodySubsteps))

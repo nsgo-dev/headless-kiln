@@ -52,7 +52,7 @@ func defineRigIK(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) preserving meshes, skins, UVs and materials (default <stem>.rigik.glb)")
-	fs.StringVar(&clipName, "clip", "", "animation clip `name` to post-process (default the first clip in the model)")
+	fs.StringVar(&clipName, "clip", "", "animation clip `name` or 0-based index to post-process (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&outName, "name", "", "output clip `name`, replacing any clip with that name (default the source clip's name)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("sample rate in frames per second `N` (1-%d)", animcore.MaxFPS))
 	fs.BoolVar(&lockFeet, "lock-feet", true, "detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding")

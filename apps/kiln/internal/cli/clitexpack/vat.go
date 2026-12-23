@@ -75,7 +75,7 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the textures, mesh.glb and vat.json (default out/<name>-vat)")
 	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds")
-	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (defaults to the first embedded clip)")
+	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (default every clip, stacked as -clips would)")
 	fs.StringVar(&clipList, "clips", "", "comma-separated embedded clip `names` to stack by rows into one texture, listed in vat.json's clip table (excludes -clip)")
 	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8 or -nsgo; bones mode takes exr-half or exr-float, default exr-float)")
 	fs.IntVar(&fps, "fps", sceneclothproxy.DefaultVATFPS, "sampling frame rate in `fps` (1-240)")

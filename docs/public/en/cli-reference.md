@@ -1145,7 +1145,7 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bit-depth N` | `16` | VAT PNG channel bit depth N (16 for NRGBA64 or 8 for NRGBA) |
-| `-clip name` |  | embedded glTF animation clip name to bake (defaults to the first embedded clip) |
+| `-clip name` |  | embedded glTF animation clip name to bake (default every clip, stacked as -clips would) |
 | `-clips names` |  | comma-separated embedded clip names to stack by rows into one texture, listed in vat.json's clip table (excludes -clip) |
 | `-delta` |  | encode per-vertex position deltas (posed - rest) instead of absolute posed positions |
 | `-format format` |  | texture format: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8 or -nsgo; bones mode takes exr-half or exr-float, default exr-float) |
@@ -3097,7 +3097,7 @@ kiln export [flags] <scene.yaml|model>
 | `-box-uv` |  | with a .geo.json output, lay cubes out in Bedrock's box UV, the skin layout, instead of per-face UVs, which leave out faces other cubes cover |
 | `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
 | `-cell-budget size` |  | -partition: warn of a cell whose models need more than this estimated GPU size, such as 48MiB |
-| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first) |
+| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several) |
 | `-cube-size units` | `1` | with a .geo.json output, the edge in Bedrock units (1/16 block) of the cubes a surface that is not an axis-aligned box is approximated with, voxelized in its bone and merged greedily into larger boxes (0.0625-64) |
 | `-data-layers rules` |  | -level nsgo: comma-separated rules layer=matcher:value\[:state\] putting level objects, with their children, into NSGo Game data layers that a game unloads, loads or activates at run time: the matcher group:\<group>, id:\<object ID glob> or layer:\<scene layer>, the state unloaded, loaded, active (the default) or editor (editor-only), as in night=group:night,destroyed=id:ruin\_\*:unloaded |
 | `-decompose` |  | with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error |
@@ -3321,7 +3321,7 @@ kiln clothsim [flags] [input]
 | --- | --- | --- |
 | `-animate` |  | bake frames as morph-target keyframe animation with a glTF weights channel |
 | `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps |
-| `-clip name` |  | -body: embedded clip name to play (default the first) |
+| `-clip name` |  | -body: embedded clip name to play (the only clip when omitted; required when the body has several) |
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
@@ -3436,7 +3436,7 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 | `-blend factor` | `1` | apply: blend factor from rest pose (0) to target pose (1) |
 | `-bone name` |  | reparent: bone name to re-parent |
 | `-center-xz` |  | bake: center baked static mesh horizontally around X=0, Z=0 |
-| `-clip name` |  | bake/save: glTF clip name to sample, or a 0-based index for bake (bake defaults to first clip or rest pose; save defaults to rest pose) |
+| `-clip name` |  | bake/save: glTF clip name to sample, or a 0-based index for bake (bake takes the only clip, needs -clip when there are several and bakes the rest pose when there are none; save defaults to rest pose) |
 | `-dir direction` | `+to-` | symmetrize: mirror direction across X=0 (+to- or -to+) |
 | `-fps N` | `12` | bake/save: frame rate N used with -frame (1-240) |
 | `-frame frame` |  | bake: 0-based frame at frame/fps (overrides -time when >= 0); save: 1-based frame at (frame-1)/fps (excludes -t) |
@@ -5934,7 +5934,7 @@ kiln rigik [flags] <model.glb>
 | --- | --- | --- |
 | `-blend-frames frames` | `3` | Hermite ease-in/out blend width in frames around each foot-lock window |
 | `-clamp-floor` | `true` | clamp both feet at or above -floor-y on every frame |
-| `-clip name` |  | animation clip name to post-process (default the first clip in the model) |
+| `-clip name` |  | animation clip name or 0-based index to post-process (the only clip when omitted; required when the model has several) |
 | `-floor-y metres` |  | floor plane Y coordinate in metres |
 | `-fps N` | `30` | sample rate in frames per second N (1-240) |
 | `-height-thresh metres` | `0.08` | maximum foot height above -floor-y in metres to detect stance contact |
@@ -6222,8 +6222,8 @@ kiln rootmotion [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-all` |  | process every clip in the model, one after another, instead of one -clip |
-| `-clip name` |  | animation clip name or 0-based index to process (default the first clip in the model) |
+| `-all` |  | process every clip in the model, one after another, instead of one -clip (the default without -clip) |
+| `-clip name` |  | animation clip name or 0-based index to process (default every clip, as -all) |
 | `-curve file` |  | optional output file (.json) for the per-frame velocity and yaw-rate curve manifest |
 | `-fps Hz` |  | optional uniform sample rate in Hz (0 keeps original keyframes, max 240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -6414,7 +6414,7 @@ kiln spring [flags] <model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bones patterns` |  | comma-separated bone patterns (names, substrings, or globs like Tail,Hair\_\*; default auto-detects secondary-motion chains) |
-| `-clip name` |  | animation clip name to bake (default the first clip in the model) |
+| `-clip name` |  | animation clip name or 0-based index to bake (the only clip when omitted; required when the model has several) |
 | `-damping 0..1` | `0.25` | velocity damping drag in 0..1 |
 | `-fps N` | `30` | bake sample rate in frames per second N (1-240) |
 | `-gravity m/s^2` | `-9.81` | vertical gravity acceleration along world Y in m/s^2 |
@@ -6948,7 +6948,7 @@ kiln animclip [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name to edit (default the first clip) |
+| `-clip name` |  | target animation clip name or 0-based index to edit (the only clip when omitted; required when the GLB has several) |
 | `-end seconds` |  | trim end time in seconds (default clip end) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-source` |  | keep the original unsliced clip alongside newly split sub-clips |
@@ -9442,7 +9442,7 @@ kiln driver [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bake` | `true` | bake the drivers into the clip; -bake=false with -export only stores them, and needs no clip |
-| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-clip clip` |  | animation clip name or 0-based index to sample and write (the only clip when omitted; required when the model has several) |
 | `-driver driver` |  | inline driver (repeatable, evaluated after the -drivers file), e.g. 'Body/morph:fix = clamp(bend / radians(90), 0, 1); bend = rotation\_diff:UpperArm,Forearm' |
 | `-drivers file` |  | YAML or JSON file listing drivers (without it or -driver, the drivers the input stores in extras.kiln\_drivers), evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted\|average\|sum\|min\|max, expression, variables: \[{name, type: single\_prop\|transform\|rotation\_diff\|distance, node, channel, nodes, space: world\|local, rotationMode}\]}; channels are loc\_x..loc\_z, rot\_x..rot\_z (radians), scale\_x..scale\_z and morph:\<target>, and transform reads rot\_w with rotationMode quaternion or swing and twist with swing\_twist\_x..z |
 | `-export` |  | also store the drivers in each target node's extras.kiln\_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others |
@@ -9526,7 +9526,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bending stiffness` | `0.5` | bending spring stiffness across neighbouring triangles, in \[0, 1\] |
-| `-clip clip` |  | embedded animation clip the goal follows (default the first clip; a model without clips keeps a static goal) |
+| `-clip clip` |  | embedded animation clip the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal) |
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
 | `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
 | `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights |
@@ -9597,7 +9597,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb|scene.blend>
 | `-o file` |  | output file (.glb): the input with the baked clip added (default out/\<name>-rigidbody.glb) |
 | `-shape shape` | `convex` | default collision shape fitted in each node's frame: box, sphere, capsule, convex, compound (one convex hull per drawing child, as Blender's Compound Parent) or mesh (passive only) |
 | `-solver-iterations N` | `10` | constraint solver iterations N per substep |
-| `-source-clip name` |  | input clip name that animated passive bodies follow (default the first) |
+| `-source-clip name` |  | input clip name that animated passive bodies follow (the only clip when omitted; required when the input has several) |
 | `-substeps N` | `10` | simulation substeps N per frame |
 | `-type type` | `active` | default body type: active (simulated and keyed), passive (a collider, static or animated) or none (left out) |
 | `-velocity x,y,z` | `0,0,0` | default initial velocity x,y,z in m/s |
@@ -9745,7 +9745,7 @@ kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <gl
 | `-brush-mode mode` | `proximity` | mode: volume paints inside the brush (a -radius sphere for -path), proximity also within -radius of it |
 | `-brush-node glob` |  | node name glob picking the brush meshes (nodes or their ancestors), from -brush or, without it, out of the canvas file |
 | `-canvas file` |  | canvas model or scene file to paint, taken at its rest pose (required) |
-| `-clip name` |  | glTF animation name that moves the brush (default the first) |
+| `-clip name` |  | glTF animation name that moves the brush (the only clip when omitted; required when the brush has several) |
 | `-color colour` | `#000000` | paint colour #rrggbb |
 | `-dilate pixels` | `4` | UV gutter pixels the image maps bleed into |
 | `-dissolve seconds` |  | seconds a full value takes to fade away (0 never fades) |
@@ -9839,7 +9839,7 @@ kiln ikchain [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-clip clip` |  | animation clip name or 0-based index to sample and write (the only clip when omitted; required when the model has several) |
 | `-fps second` | `30` | samples per second added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip |
 | `-frames count` |  | sample count of a -new-clip clip |
 | `-ik constraint` |  | inline IK constraint (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; a target or pole is a node, x,y,z or t:x,y,z\|t:x,y,z, influence a number or t:v,t:v |
@@ -10294,7 +10294,7 @@ kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
-| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none) |
+| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-factor factor` | `0.5` | smoothing factor in \[0, 1\] |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
 | `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
@@ -10323,7 +10323,7 @@ kiln splineik [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chain joint` |  | tip joint of the chain, Blender's owner bone; its tail ends the chain |
-| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-clip clip` |  | animation clip name or 0-based index to sample and write (the only clip when omitted; required when the model has several) |
 | `-count N` |  | bones in the chain from the tip towards the root, Blender's chain count (N, 0 = to the root joint) |
 | `-curve file` |  | world-space curve file in kiln curve's YAML (points with pos, tilt, radius and handles, spline, closed, sag, twist) |
 | `-even` |  | space the joints evenly instead of by bone length |
@@ -10507,7 +10507,7 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
-| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none) |
+| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
 | `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
 | `-invert-vgroup` |  | invert the -vgroup weights |
@@ -10866,7 +10866,7 @@ kiln simbones [flags] <animated.glb|.gltf|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bones N` | `16` | joints N to fit (1-256, at most the vertex count); more follow finer motion |
-| `-clip name` |  | embedded clip name to convert (default the first) |
+| `-clip name` |  | embedded clip name to convert (the only clip when omitted; required when the model has several) |
 | `-fps fps` | `30` | sampling and keyframe rate in fps (1-240) |
 | `-frames N` |  | sampled frame count N spanning the clip (0 derives it from duration \* fps) |
 | `-influences N` | `4` | most joints N moving one vertex (1-4); 1 is rigid pieces, as fracture chunks |
@@ -11993,10 +11993,10 @@ kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-all` |  | close every clip instead of one (excludes -clip) |
+| `-all` |  | close every clip instead of one (excludes -clip; the default without it) |
 | `-blend-pct fraction` | `0.2` | blend window fraction of clip duration in \[0.05, 0.5\] |
 | `-check` |  | audit loop seam error without writing an output .glb |
-| `-clip name` |  | target animation clip name or 0-based index (default first clip) |
+| `-clip name` |  | target animation clip name or 0-based index (default every clip, as -all) |
 | `-cycles cycles` | `1` | number of seamless loop cycles to emit (>= 1) |
 | `-fps rate` |  | optional uniform resample rate in frames per second (0 keeps original keyframes) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -12036,7 +12036,7 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | source animation clip name to split (default the first clip) |
+| `-clip name` |  | source animation clip name or 0-based index to split (the only clip when omitted; required when the GLB has several) |
 | `-fps Hz` | `30` | frame rate in Hz used to convert -frames ranges to seconds |
 | `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -12077,7 +12077,7 @@ kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name to evaluate (default first animation) |
+| `-clip name` |  | target animation clip name or 0-based index to evaluate (the only clip when omitted; required when the GLB has several) |
 | `-contact-height threshold` | `0.08` | Y threshold in meters at or below which a tracked node is considered in ground contact |
 | `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
 | `-format format` | `json` | file export format used with -o (json or csv) |

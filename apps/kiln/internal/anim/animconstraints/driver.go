@@ -15,7 +15,7 @@ import (
 
 // DriverOptions configures ApplyDrivers.
 type DriverOptions struct {
-	// Clip names the clip to sample and write; empty selects the first.
+	// Clip names the clip to sample and write, by name or 0-based index; empty selects the only clip, and fails on a model of several.
 	Clip string
 	// FPS samples the clip at this rate; 0 samples at its key times.
 	FPS int
@@ -111,11 +111,9 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 	if len(doc.Animations) == 0 {
 		return nil, rep, errors.New("the model has no animation clip to drive; add one first (for example with kiln morphanim or kiln animprop)")
 	}
-	ai := 0
-	if o.Clip != "" {
-		if ai = animcore.FindAnimationIndex(doc, o.Clip); ai < 0 {
-			return nil, rep, fmt.Errorf("the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
-		}
+	ai, err := animcore.OneClip(doc, o.Clip)
+	if err != nil {
+		return nil, rep, err
 	}
 	src := doc.Animations[ai]
 	rep.Clip = src.Name

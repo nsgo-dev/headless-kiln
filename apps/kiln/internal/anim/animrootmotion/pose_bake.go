@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -19,8 +18,7 @@ import (
 // glTF binary (.glb) at a target instant, applies Linear Blend Skinning, morph
 // targets, and node hierarchy transforms, and emits a clean static .glb mesh.
 type PoseBakeOptions struct {
-	// Clip selects the animation clip by exact name or 0-based index; empty selects the first animation
-	// if present (or bakes the rest/bind pose when the document has no animations).
+	// Clip selects the animation clip by exact name or 0-based index; empty selects the only clip, fails on a document of several, and bakes the rest/bind pose of a document without animations.
 	Clip string
 	// Time is the sample time in seconds, clamped to [0, clipDuration].
 	Time float64
@@ -137,20 +135,10 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		return nil, PoseBakeReport{}, fmt.Errorf("pose bake: load glb: %w", err)
 	}
 
-	// Select animation clip.
-	animIdx := -1
-	clipName := strings.TrimSpace(opts.Clip)
-	if clipName != "" {
-		animIdx = animcore.FindClipIndex(doc, clipName)
-		if animIdx < 0 {
-			avail := animcore.AvailableClipNames(doc)
-			if len(avail) == 0 {
-				return nil, PoseBakeReport{}, fmt.Errorf("pose bake: clip %q not found (model has no animations)", clipName)
-			}
-			return nil, PoseBakeReport{}, fmt.Errorf("pose bake: clip %q not found (available: %s)", clipName, strings.Join(avail, ", "))
-		}
-	} else if len(doc.Animations) > 0 {
-		animIdx = 0
+	// Select animation clip: the one -clip names, else the only one, else the rest pose.
+	animIdx, err := animcore.OneClip(doc, opts.Clip)
+	if err != nil {
+		return nil, PoseBakeReport{}, fmt.Errorf("pose bake: %w", err)
 	}
 
 	var clipDuration float64

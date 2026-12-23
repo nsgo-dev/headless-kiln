@@ -176,12 +176,9 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 		return rep, errors.New("animpose: input GLB contains no animations")
 	}
 
-	srcIdx := 0
-	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		srcIdx = animcore.FindAnimationIndex(doc, clipName)
-		if srcIdx < 0 {
-			return rep, fmt.Errorf("animpose: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
-		}
+	srcIdx, err := animcore.OneClip(doc, opts.Clip)
+	if err != nil {
+		return rep, fmt.Errorf("animpose: %w", err)
 	}
 
 	srcAnim := doc.Animations[srcIdx]

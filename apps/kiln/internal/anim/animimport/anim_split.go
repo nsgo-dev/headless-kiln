@@ -25,7 +25,7 @@ type AnimSplitRange struct {
 
 // AnimSplitOptions configures SplitAnimGLB.
 type AnimSplitOptions struct {
-	// SourceClip names the source animation clip in the GLB; empty selects the first animation.
+	// SourceClip names the source animation clip in the GLB, by name or 0-based index; empty selects its only clip, and fails on a GLB of several.
 	SourceClip string
 	// Ranges lists the named time ranges to extract from SourceClip.
 	Ranges []AnimSplitRange
@@ -167,12 +167,9 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 		return rep, errors.New("animsplit: input GLB contains no animations")
 	}
 
-	targetIdx := 0
-	if strings.TrimSpace(opts.SourceClip) != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, opts.SourceClip)
-		if targetIdx < 0 {
-			return rep, fmt.Errorf("animsplit: clip %q not found (available: %v)", opts.SourceClip, animcore.AvailableClipNames(doc))
-		}
+	targetIdx, err := animcore.OneClip(doc, opts.SourceClip)
+	if err != nil {
+		return rep, fmt.Errorf("animsplit: %w", err)
 	}
 
 	srcAnim := doc.Animations[targetIdx]
@@ -387,11 +384,9 @@ func AnimSplitMarkerRanges(doc *gltf.Document, sourceClip, mode string, names []
 	if len(doc.Animations) == 0 {
 		return nil, errors.New("input GLB contains no animations")
 	}
-	ai := 0
-	if strings.TrimSpace(sourceClip) != "" {
-		if ai = animcore.FindAnimationIndex(doc, sourceClip); ai < 0 {
-			return nil, fmt.Errorf("clip %q not found (available: %v)", sourceClip, animcore.AvailableClipNames(doc))
-		}
+	ai, err := animcore.OneClip(doc, strings.TrimSpace(sourceClip))
+	if err != nil {
+		return nil, err
 	}
 	src := doc.Animations[ai]
 	_, events, err := animcore.CevxParseExtras(src.Extras)

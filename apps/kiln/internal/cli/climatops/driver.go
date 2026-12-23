@@ -45,7 +45,7 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&file, "drivers", "", "YAML or JSON `file` listing drivers (without it or -driver, the drivers the input stores in extras.kiln_drivers), evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted|average|sum|min|max, expression, variables: [{name, type: single_prop|transform|rotation_diff|distance, node, channel, nodes, space: world|local, rotationMode}]}; channels are loc_x..loc_z, rot_x..rot_z (radians), scale_x..scale_z and morph:<target>, and transform reads rot_w with rotationMode quaternion or swing and twist with swing_twist_x..z")
 	fs.Var(&rules, "driver", "inline `driver` (repeatable, evaluated after the -drivers file), e.g. 'Body/morph:fix = clamp(bend / radians(90), 0, 1); bend = rotation_diff:UpperArm,Forearm'")
-	fs.StringVar(&clip, "clip", "", "animation `clip` to sample and write (defaults to the first)")
+	fs.StringVar(&clip, "clip", "", "animation `clip` name or 0-based index to sample and write (the only clip when omitted; required when the model has several)")
 	fs.IntVar(&fps, "fps", 0, "sample at this `rate` instead of the clip's key times (0 uses its key times)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -622,7 +622,7 @@ func parseIKInfluenceRule(s string) (IKInfluence, error) {
 
 // IKChainOptions configures ApplyIKChains.
 type IKChainOptions struct {
-	// Clip names the clip to write into (default the first); NewClip instead creates a clip of Frames samples at FPS from the rest pose.
+	// Clip names the clip to write into, by name or 0-based index (the only clip when empty, which fails on a model of several); NewClip instead creates a clip of Frames samples at FPS from the rest pose.
 	Clip    string
 	NewClip string
 	Frames  int
@@ -864,11 +864,8 @@ func ApplyIKChains(glb []byte, o IKChainOptions) ([]byte, IKChainReport, error) 
 	case len(doc.Animations) == 0:
 		return nil, rep, errors.New("the model has no animation clip; create one with a new clip name and a frame count")
 	default:
-		ai = 0
-		if o.Clip != "" {
-			if ai = animcore.FindAnimationIndex(doc, o.Clip); ai < 0 {
-				return nil, rep, fmt.Errorf("the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
-			}
+		if ai, err = animcore.OneClip(doc, o.Clip); err != nil {
+			return nil, rep, err
 		}
 		src = doc.Animations[ai]
 	}

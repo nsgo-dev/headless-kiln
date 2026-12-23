@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var animloopCommand = &cliassemble2.Command{
@@ -46,8 +47,8 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default first clip)")
-	fs.BoolVar(&all, "all", false, "close every clip instead of one (excludes -clip)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default every clip, as -all)")
+	fs.BoolVar(&all, "all", false, "close every clip instead of one (excludes -clip; the default without it)")
 	fs.StringVar(&mode, "mode", "offset", "seam-closing `mode`: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last")
 	fs.Float64Var(&blendPct, "blend-pct", 0.2, "blend window `fraction` of clip duration in [0.05, 0.5]")
 	fs.BoolVar(&keepRoot, "keep-root-translation", false, "leave root node translation channels open so root motion keeps its travel")
@@ -112,6 +113,15 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
+		}
+
+		if !all && clipName == "" {
+			model, err := gltf.Load(glb, nil)
+			if err != nil {
+				return fail(fmt.Errorf("animloop: load glb: %w", err))
+			}
+			// Without -clip, a model of several clips closes them all, as -all does.
+			all = len(model.Animations) > 1
 		}
 
 		outGLB, reps, err := animimport.CloseAnimLoops(glb, animimport.AnimLoopOptions{

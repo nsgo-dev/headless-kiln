@@ -62,7 +62,7 @@ func defineMeshCache(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Float64Var(&o.Factor, "factor", o.Factor, "apply: blend `factor` from the mesh (0) to the cached result (1)")
 	fs.StringVar(&o.Space, "space", o.Space, "`space` of the cache positions: object (each mesh's node space) or world (against the rest-pose transforms)")
 	fs.IntVar(&o.FPS, "fps", o.FPS, "frames per second `N` of the applied clip or the exported samples (1-240)")
-	fs.StringVar(&clip, "clip", "", "apply: name of the baked clip (default meshcache); export: embedded clip `name` to sample (default the first)")
+	fs.StringVar(&clip, "clip", "", "apply: name of the baked clip (default meshcache); export: embedded clip `name` to sample (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&out, "o", "", "apply: output `file` .glb (default out/<name>-meshcache.glb); export: the .pc2 or .mdd file to write (required); kiln export writes an Alembic .abc")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

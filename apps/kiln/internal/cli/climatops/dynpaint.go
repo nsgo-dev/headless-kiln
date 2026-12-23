@@ -67,7 +67,7 @@ func defineDynpaint(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&canvasPath, "canvas", "", "canvas model or scene `file` to paint, taken at its rest pose (required)")
 	fs.StringVar(&brushPath, "brush", "", "brush model or scene `file`, moved by its glTF animation")
 	fs.StringVar(&brushNode, "brush-node", "", "node name `glob` picking the brush meshes (nodes or their ancestors), from -brush or, without it, out of the canvas file")
-	fs.StringVar(&clip, "clip", "", "glTF animation `name` that moves the brush (default the first)")
+	fs.StringVar(&clip, "clip", "", "glTF animation `name` that moves the brush (the only clip when omitted; required when the brush has several)")
 	fs.StringVar(&pathStr, "path", "", "point brush route `x,y,z;x,y,z;...` in world metres, travelled at constant speed from the first frame to the last")
 	fs.BoolVar(&spline, "spline", false, "route -path on a Catmull-Rom spline through its points")
 	fs.StringVar(&surfaceStr, "surface", string(authormeshcolorbake.DynPaintPaint), "canvas `type`: paint (colour and alpha), wetmap, displace or waves (a simulated water height field, as height and normal maps or a morph-target clip)")

@@ -277,7 +277,7 @@ type RigidBodyOptions struct {
 	// Explode, when set, gives every active body an impulse of Force newton-seconds away from it at the first frame, falling off with the square of the distance beyond one metre.
 	Explode *[3]float64
 	Force   float64
-	// SourceClip names the clip animated passive bodies follow; empty takes the first.
+	// SourceClip names the clip animated passive bodies follow; empty takes the only one and fails when there are several.
 	SourceClip string
 	// ClipName names the baked clip.
 	ClipName string
@@ -882,13 +882,19 @@ func sourceClip(b *scenemodel.Built, fps int, name string) (*scenemodel.GLBAnima
 	var names []string
 	for i := range clips {
 		a := &clips[i].Animation
-		if name == "" || a.Name == name {
+		if name != "" && a.Name == name {
 			return a, nil
 		}
 		names = append(names, a.Name)
 	}
 	if name == "" {
-		return nil, errors.New("scene: rigidbody has animated passive bodies but the input has no clip")
+		switch len(clips) {
+		case 0:
+			return nil, errors.New("scene: rigidbody has animated passive bodies but the input has no clip")
+		case 1:
+			return &clips[0].Animation, nil
+		}
+		return nil, fmt.Errorf("scene: rigidbody: the input has %d clips (%s); name the one animated passive bodies follow with -source-clip", len(clips), strings.Join(names, ", "))
 	}
 	return nil, fmt.Errorf("scene: rigidbody source clip %q not found (clips: %s)", name, strings.Join(names, ", "))
 }

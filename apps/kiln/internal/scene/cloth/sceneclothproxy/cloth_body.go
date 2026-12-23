@@ -108,7 +108,7 @@ type ClothBody struct {
 	SkinOutside float64
 }
 
-// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (default the first) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and fits one capsule per bone round the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints. It measures at every frame how far the posed skin leaves the posed capsules, as ClothBody.SkinOutside.
+// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (empty takes the only clip and fails when there are several) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and fits one capsule per bone round the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints. It measures at every frame how far the posed skin leaves the posed capsules, as ClothBody.SkinOutside.
 func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody, error) {
 	if b == nil {
 		return nil, errors.New("cloth body: nil built scene")

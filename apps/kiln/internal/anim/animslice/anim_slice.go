@@ -23,7 +23,7 @@ type AnimSplitSpec struct {
 
 // AnimClipOptions configures ProcessGLBAnimClips.
 type AnimClipOptions struct {
-	// Clip names the target animation clip in the GLB; empty selects the first animation.
+	// Clip names the target animation clip in the GLB, by name or 0-based index; empty selects its only clip, and fails on a GLB of several.
 	Clip string
 	// Split slices the target clip into named sub-clips.
 	Split []AnimSplitSpec
@@ -160,12 +160,9 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		return nil, rep, errors.New("animclip: input GLB contains no animations")
 	}
 
-	targetIdx := 0
-	if strings.TrimSpace(opts.Clip) != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, opts.Clip)
-		if targetIdx < 0 {
-			return nil, rep, fmt.Errorf("animclip: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
-		}
+	targetIdx, err := animcore.OneClip(doc, opts.Clip)
+	if err != nil {
+		return nil, rep, fmt.Errorf("animclip: %w", err)
 	}
 
 	srcAnim := doc.Animations[targetIdx]

@@ -576,7 +576,7 @@ func meshCacheWeightChannels(glb []byte, names []string, weights [][]float32, li
 // MeshCacheExportOptions configures ExportMeshCache.
 type MeshCacheExportOptions struct {
 	Format string
-	// Clip names the embedded clip to sample, the first when empty; a model without clips writes its rest pose as one frame.
+	// Clip names the embedded clip to sample, the only one when empty (failing when there are several); a model without clips writes its rest pose as one frame.
 	Clip string
 	FPS  int
 	// Space is object, each mesh in its node's space as Blender's exporters write by default, or world.

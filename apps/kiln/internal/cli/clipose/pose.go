@@ -91,7 +91,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	)
 	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; armature edits: <stem>.edited.glb; rescale: <stem>.rescaled.glb)")
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket name; delete-bone: bone name to remove")
-	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample, or a 0-based index for bake (bake defaults to first clip or rest pose; save defaults to rest pose)")
+	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample, or a 0-based index for bake (bake takes the only clip, needs -clip when there are several and bakes the rest pose when there are none; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
 	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
 	fs.Float64Var(&timeSec, "time", 0, "bake: sample time in `seconds` clamped to [0, clipDuration]")

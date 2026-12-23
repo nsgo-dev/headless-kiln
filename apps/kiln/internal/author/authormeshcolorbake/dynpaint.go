@@ -117,7 +117,7 @@ type DynPaintBrush struct {
 	Built *scenemodel.Built
 	// Drawables are the brush meshes within Built.
 	Drawables []*scenemodel.Drawable
-	// Clip names the glTF animation that moves the brush; empty takes the first one, if any.
+	// Clip names the glTF animation that moves the brush; empty takes the only one, if any, and fails when there are several.
 	Clip string
 	// Path is a point brush's route in world space, travelled at constant speed from the first frame to the last.
 	Path [][3]float64
@@ -923,12 +923,18 @@ func dpntNewMeshBrush(b DynPaintBrush) (*dpntMeshBrush, error) {
 				if name == "" {
 					name = fmt.Sprintf("animation%d", ai)
 				}
-				if b.Clip == "" || name == b.Clip {
+				if b.Clip != "" && name == b.Clip {
 					mb.model, mb.anim, mb.clipName = m, a, name
 					break search
 				}
+				if b.Clip == "" && mb.anim == nil {
+					mb.model, mb.anim, mb.clipName = m, a, name
+				}
 				names = append(names, name)
 			}
+		}
+		if b.Clip == "" && len(names) > 1 {
+			return nil, fmt.Errorf("dynpaint: the brush has %d clips (%s); name the one that moves it with -clip", len(names), strings.Join(names, ", "))
 		}
 		if b.Clip != "" && mb.anim == nil {
 			if len(names) == 0 {

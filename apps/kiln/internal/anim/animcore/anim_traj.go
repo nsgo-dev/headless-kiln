@@ -32,7 +32,7 @@ const (
 
 // AnimTrajOptions configures ExtractAnimTrajectoryGLB.
 type AnimTrajOptions struct {
-	// Clip selects the animation clip by exact name; empty selects the first animation.
+	// Clip selects the animation clip by name or 0-based index; empty selects the only clip, and fails on a GLB of several.
 	Clip string
 	// FPS is the sample rate in frames per second (1..240, default 30.0).
 	FPS float64
@@ -143,12 +143,9 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 		return rep, errors.New("animtraj: input GLB contains no animations")
 	}
 
-	animIdx := 0
-	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		animIdx = FindAnimationIndex(doc, clipName)
-		if animIdx < 0 {
-			return rep, fmt.Errorf("animtraj: clip %q not found (available: %s)", clipName, strings.Join(AvailableClipNames(doc), ", "))
-		}
+	animIdx, err := OneClip(doc, opts.Clip)
+	if err != nil {
+		return rep, fmt.Errorf("animtraj: %w", err)
 	}
 
 	clip := &doc.Animations[animIdx]

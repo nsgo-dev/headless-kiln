@@ -39,7 +39,7 @@ func ikchainDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	)
 	fs.StringVar(&file, "iks", "", "YAML or JSON `file` listing IK constraints, solved in order each frame: {name, tip, chain (0 = to the root), useTail, target and pole (a node, [x, y, z] or {path: [{time, point}]}), poleAngle (degrees), iterations, tolerance, weight, rotationWeight, stretch, influence (a number or [{time, value}]), bones: {<bone or *>: {stiffness: {x, y, z}, lock: [x, y, z], limit: {x: [min, max]} (degrees from rest), stretch}}}")
 	fs.Var(&rules, "ik", "inline IK `constraint` (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; a target or pole is a node, x,y,z or t:x,y,z|t:x,y,z, influence a number or t:v,t:v")
-	fs.StringVar(&clip, "clip", "", "animation `clip` to sample and write (defaults to the first)")
+	fs.StringVar(&clip, "clip", "", "animation `clip` name or 0-based index to sample and write (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&newClip, "new-clip", "", "create a clip of this `name` from the rest pose instead, with -frames samples at -fps")
 	fs.IntVar(&frames, "frames", 0, "sample `count` of a -new-clip clip")
 	fs.IntVar(&fps, "fps", 30, "samples per `second` added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip")

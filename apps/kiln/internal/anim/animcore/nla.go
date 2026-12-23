@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -308,6 +309,20 @@ func FindClipIndex(doc *gltf.Document, selector string) int {
 		return idx
 	}
 	return -1
+}
+
+// ClipNames returns the names of doc's clips in file order, empty for an unnamed one, for animclipsel.
+func ClipNames(doc *gltf.Document) []string {
+	names := make([]string, len(doc.Animations))
+	for i, a := range doc.Animations {
+		names[i] = a.Name
+	}
+	return names
+}
+
+// OneClip returns the index of the clip selector names in doc, by name or 0-based index, or of its only clip when selector is empty, for a command that acts on one clip (animclipsel.One); -1 and no error when doc has no clips.
+func OneClip(doc *gltf.Document, selector string) (int, error) {
+	return animclipsel.One(ClipNames(doc), selector)
 }
 
 func AvailableClipNames(doc *gltf.Document) []string {

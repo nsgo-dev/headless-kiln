@@ -24,7 +24,7 @@ type ClipPoser struct {
 	morphRests      []vatMorphRest
 }
 
-// NewClipPoser finds the named embedded clip, or the first one when clip is empty, and snapshots the rest pose. With an empty clip and a scene without clips it returns nil and no error, so callers can treat the input as static.
+// NewClipPoser finds the named embedded clip, or the only one when clip is empty (failing when there are several), and snapshots the rest pose. With an empty clip and a scene without clips it returns nil and no error, so callers can treat the input as static.
 func NewClipPoser(b *scenemodel.Built, clip string) (*ClipPoser, error) {
 	if clip == "" && !builtHasClips(b) {
 		return nil, nil

@@ -40,7 +40,7 @@ func defineSimBones(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&o.Iterations, "iterations", sceneclothproxy.DefaultSimBonesIterations, fmt.Sprintf("weight and joint refinement `passes` (1-%d)", sceneclothproxy.MaxSimBonesIterations))
 	fs.IntVar(&o.FPS, "fps", sceneclothproxy.DefaultVATFPS, "sampling and keyframe rate in `fps` (1-240)")
 	fs.IntVar(&o.Frames, "frames", 0, "sampled frame count `N` spanning the clip (0 derives it from duration * fps)")
-	fs.StringVar(&o.Clip, "clip", "", "embedded clip `name` to convert (default the first)")
+	fs.StringVar(&o.Clip, "clip", "", "embedded clip `name` to convert (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&o.ObjectID, "object", "", "object `id` (and descendants) to convert instead of the whole scene")
 	fs.StringVar(&out, "o", "", "output `.glb` (default out/<name>-simbones.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
