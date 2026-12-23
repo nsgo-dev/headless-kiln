@@ -125,7 +125,7 @@ func bakedKind(md blend.Modifier) bool {
 	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
 }
 
-// timeVarying returns the names of mesh object o's modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
+// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -140,6 +140,9 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		v := len(c.Anim.Actions()) > 0 || (c.Anim != nil && slices.ContainsFunc(c.Anim.Drivers, drivesImported)) || len(bi.cons.Objects[c]) > 0 || len(bi.cons.Bones[c]) > 0 || (c.Parent != nil && animated(c.Parent))
 		moving[c] = v
 		return v
+	}
+	if meshAnimated(o) {
+		names = append(names, o.Mesh.Name)
 	}
 	props := animatedModifiers(o)
 	for _, md := range o.Modifiers {

@@ -260,7 +260,84 @@ func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame flo
 	unanimate := bi.animateModifiers(o, s.st)
 	defer unplace()
 	defer unanimate()
+	if vals := bi.meshValues(o, s.st); len(vals) > 0 {
+		saved := o.Mesh
+		o.Mesh, _ = o.Mesh.Animated(vals)
+		defer func() { o.Mesh = saved }()
+	}
 	return bi.modifiedAt(o, &at, false)
+}
+
+// meshValues returns the values the actions and drivers of mesh object o's data give its mesh's own properties at st's frame, by channel, the drivers' last as Blender evaluates them; a driver kiln cannot evaluate is reported and leaves its property to the actions or its saved value.
+func (bi *blendImport) meshValues(o *blend.Object, st *blend.State) map[blend.Channel]float64 {
+	vals := o.MeshBlended(st.Frame)
+	if o.Mesh == nil || o.DataAnim == nil {
+		return vals
+	}
+	for _, c := range o.DataAnim.Drivers {
+		v, err := st.DriverValue(c)
+		if err != nil {
+			bi.bd.drop("driver", o.Name, fmt.Sprintf("the driver of the mesh's %s[%d] is not evaluated: %v", c.Path, c.Index, err))
+			continue
+		}
+		if vals == nil {
+			vals = map[blend.Channel]float64{}
+		}
+		vals[blend.Channel{Path: c.Path, Index: c.Index}] = v
+	}
+	return vals
+}
+
+// meshAnimated reports whether the actions or drivers of mesh object o's data animate the mesh's own properties (blend.Mesh.Animated), whose stack then changes over time.
+func meshAnimated(o *blend.Object) bool {
+	if o.Mesh == nil || o.Type != "mesh" || o.DataAnim == nil {
+		return false
+	}
+	return len(o.DataAnim.Drivers) > 0 || slices.ContainsFunc(o.DataAnim.Actions(), func(st blend.NLAStrip) bool {
+		s := st.Action.SlotFor(st.SlotHandle, "ME")
+		return s != nil && len(s.Curves) > 0
+	})
+}
+
+// reportDataAnim reports the animation of the scene's objects' data that kiln does not follow, each property keeping its saved value: of a mesh, the properties its actions key or its drivers set that blend.Mesh.Animated leaves out, such as a UV map's or a colour attribute's values; of a curve, every property but its path time (eval_time), which Follow Path reads, and its drivers; of an armature, its Pose Position or Rest Position switch (pose_position), its other properties only drawing it in the viewport.
+func (bi *blendImport) reportDataAnim() {
+	for _, o := range bi.sc.Objects {
+		if o.DataAnim == nil || bi.nodes[o] == nil {
+			continue
+		}
+		id := map[string]string{"mesh": "ME", "curve": "CU", "armature": "AR"}[o.Type]
+		for _, st := range o.DataAnim.Actions() {
+			s := st.Action.SlotFor(st.SlotHandle, id)
+			if s == nil {
+				continue
+			}
+			for _, p := range unfollowedData(o, s.Curves) {
+				bi.bd.drop("animation", o.Name, fmt.Sprintf("the action %q animates the %s data's %s, which kiln does not import; it keeps its saved value", st.Action.Name, o.Type, p))
+			}
+		}
+		for _, p := range unfollowedData(o, o.DataAnim.Drivers) {
+			bi.bd.drop("driver", o.Name, fmt.Sprintf("the %s data's driven %s is not imported; it keeps its saved value", o.Type, p))
+		}
+	}
+}
+
+// unfollowedData returns the paths of the curves cs of object o's data that kiln does not follow (reportDataAnim), each once.
+func unfollowedData(o *blend.Object, cs []*blend.FCurve) []string {
+	var left []string
+	if o.Mesh != nil {
+		vals := map[blend.Channel]float64{}
+		for _, c := range cs {
+			vals[blend.Channel{Path: c.Path, Index: c.Index}] = 0
+		}
+		_, left = o.Mesh.Animated(vals)
+		return left
+	}
+	for _, c := range cs {
+		if (o.Type == "curve" && (c.Path != "eval_time" || c.Driver != nil) || o.Type == "armature" && c.Path == "pose_position") && !slices.Contains(left, c.Path) {
+			left = append(left, c.Path)
+		}
+	}
+	return left
 }
 
 // frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts over the scene's frame range, as a Build modifier does, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertex count, and when the meshes would hold more than maxMorphDeltas vertices, which is reported.
@@ -312,7 +389,7 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 		}
 		return k
 	}
-	tooMany := fmt.Sprintf("the meshes its modifier %q makes over the scene's frames hold more than the %d vertices kiln keeps; the mesh keeps the posed frame", varying[0], maxMorphDeltas)
+	tooMany := fmt.Sprintf("the meshes the stack makes over the scene's frames as %q changes hold more than the %d vertices kiln keeps; the mesh keeps the posed frame", varying[0], maxMorphDeltas)
 	fa := fluidAnim{frames: frames}
 	for i, f := range frames {
 		d, drawn, ok := draw(meshes[i])

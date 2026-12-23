@@ -166,6 +166,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.bakeArmatures()
 	bi.clips()
 	bi.reportModifierDrivers()
+	bi.reportDataAnim()
 	bi.unshearJoints()
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()

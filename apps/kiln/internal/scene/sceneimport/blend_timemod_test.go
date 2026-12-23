@@ -392,3 +392,40 @@ func TestBlendNodeInputsBake(t *testing.T) {
 		nearVertices(t, fmt.Sprintf("Split frame %d", f), func(i int) [3]float64 { return m.pos[i] }, m.points, want[fmt.Sprint(f)]["Split"])
 	}
 }
+
+// TestBlendMeshDataBake reads meshes whose own data their actions key: a grid whose vertices are keyed as vertices[i].co and attributes["position"].data[i].vector and one of them driven, and a cube whose edge creases and a vertex are keyed under a Subdivision Surface modifier. Each gets a morph target per frame within 1e-4 of Blender, its saved mesh is the one at frame 5, where the file was saved, and only the grid's keyed UV map is reported.
+func TestBlendMeshDataBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod8_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "animation" || rep.Dropped[0].Target != "Moved" || !strings.Contains(rep.Dropped[0].Detail, `attributes["UVMap"].data[0].vector`) {
+		t.Errorf("dropped %+v, want only Moved's UV map", rep.Dropped)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod8_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Moved", "Creased"} {
+		_, d := simDraw(t, bi, name)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != name+" 5" {
+			t.Fatalf("%s: morph %+v, %d targets", name, d.morph, len(d.mesh.targets))
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", name, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want[fmt.Sprint(f)][name])
+		}
+		nearVertices(t, name+" posed", func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, want["5"][name])
+	}
+}

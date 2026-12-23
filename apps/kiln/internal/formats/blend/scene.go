@@ -139,7 +139,7 @@ type Object struct {
 	ParentInverse Mat4
 	// Anim is what animates the object: its action and NLA tracks.
 	Anim *AnimData
-	// DataAnim is what animates a curve object's data, such as its path time (eval_time), which Follow Path reads.
+	// DataAnim is what animates the object's data: a curve's, such as its path time (eval_time), which Follow Path reads, a mesh's, such as its vertices' positions (Mesh.Animated), or an armature's.
 	DataAnim *AnimData
 	// Pose holds an armature object's pose bones' transforms by bone name, the pose its actions animate from.
 	Pose map[string]Transform
@@ -868,7 +868,7 @@ func (r *reader) object(b *Block) *Object {
 	o.Anim = r.animData(v)
 	// An object whose action keys its render visibility is drawn, its clip hiding it at the frames it is hidden.
 	o.Hidden = r.render() && v.Int("restrictflag")&obHideRender != 0 && !keysHideRender(o.Anim)
-	if o.Type == "curve" && data.Valid() {
+	if (o.Type == "curve" || o.Type == "mesh" || o.Type == "armature") && data.Valid() {
 		o.DataAnim = r.animData(data)
 	}
 	r.constraintActions(v.List("constraints"))
