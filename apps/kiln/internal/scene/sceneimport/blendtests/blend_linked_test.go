@@ -1,8 +1,10 @@
-package sceneimport
+package blendtests
 
 import (
 	"os"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendLinkedLibrariesMatchBlenderGLTF converts a scene made of data linked from two other .blend files, read beside it, and compares it with Blender's glTF export of the scene: every mesh node, the copies of the linked collection and of the collection its library links in turn, the object linked directly and the overridden one, by triangles, world bounds and vertices, and the materials the libraries hold. The object whose library is missing is reported and left out.
@@ -12,7 +14,7 @@ func TestConvertBlendLinkedLibrariesMatchBlenderGLTF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, os.DirFS(dir), ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

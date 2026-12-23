@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"fmt"

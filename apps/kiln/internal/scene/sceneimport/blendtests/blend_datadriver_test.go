@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/binary"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendDataDriversMatchBlender converts the data driver fixture (testdata/gen/make_datadrivers_fixtures.py), saved with other values than its drivers give, and compares its lights, camera and material with Blender's glTF export, which evaluates the drivers: a point light's colour times intensity, a spot's cone, a camera's field of view and clip range and a material's base colour, metallic, roughness and emission, with nothing reported.
@@ -16,7 +18,7 @@ func TestConvertBlendDataDriversMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

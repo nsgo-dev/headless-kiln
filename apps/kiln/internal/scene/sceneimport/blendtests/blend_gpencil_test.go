@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"math"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestBlendGreasePencilMeshes converts the Grease Pencil fixture (formats/blend/testdata/gen/make_gpencil_fixtures.py): a node per key of each visible layer, shown at the scene's first frame and scaled to nothing otherwise, its strokes as tubes and its fills as polygons, in the material's colours mixed with the vertex and fill colours.
@@ -18,11 +20,11 @@ func TestBlendGreasePencilMeshes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "grease_pencil" && strings.Contains(d.Detail, "tubes") }) {
+	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool { return d.Kind == "grease_pencil" && strings.Contains(d.Detail, "tubes") }) {
 		t.Errorf("no report of strokes meshed as tubes: %+v", rep.Dropped)
 	}
 	doc, err := gltf.Load(glb, nil)
@@ -119,14 +121,14 @@ func TestBlendGreasePencilClip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rep.ActiveClips, func(c ActiveClip) bool { return c.Name == "Drawing drawings" }) {
+	if !slices.ContainsFunc(rep.ActiveClips, func(c sceneimport.ActiveClip) bool { return c.Name == "Drawing drawings" }) {
 		t.Errorf("active clips %+v, want Drawing drawings", rep.ActiveClips)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool {
 		return d.Kind == "animation" && strings.Contains(d.Detail, `layers["Lines"].opacity`)
 	}) {
 		t.Errorf("the animated layer opacity is not reported: %+v", rep.Dropped)
@@ -173,15 +175,15 @@ func TestBlendGreasePencilClip(t *testing.T) {
 
 // TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, a modifier it does not evaluate is reported, Build is reported as not animated and a Time Offset modifier changes the keys the clip shows.
 func TestBlendGreasePencilModifiers(t *testing.T) {
-	data, err := os.ReadFile("../../formats/blendgpmod/testdata/gpmod_b52.blend")
+	data, err := os.ReadFile("../../../formats/blendgpmod/testdata/gpmod_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool {
 		return d.Kind == "modifier" && d.Target == "Noise" && strings.Contains(d.Detail, "Noise modifier")
 	}) {
 		t.Errorf("no report of the Noise modifier left out: %+v", rep.Dropped)
@@ -210,7 +212,7 @@ func TestBlendGreasePencilModifiers(t *testing.T) {
 	if plain == 0 || mirrored != 2*plain {
 		t.Errorf("MirrorX draws %d triangles, want twice Plain's %d", mirrored, plain)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool {
 		return d.Kind == "modifier" && d.Target == "BuildSequential" && strings.Contains(d.Detail, "not animated")
 	}) {
 		t.Errorf("no report that the Build modifier is not animated: %+v", rep.Dropped)
@@ -249,15 +251,15 @@ func TestBlendGreasePencilModifiers(t *testing.T) {
 
 // TestBlendGreasePencilLineArt imports the Line Art fixture, whose Grease Pencil layers have no keys: Line Art draws on them all the same.
 func TestBlendGreasePencilLineArt(t *testing.T) {
-	data, err := os.ReadFile("../../formats/blendgpmod/testdata/lineart_b52.blend")
+	data, err := os.ReadFile("../../../formats/blendgpmod/testdata/lineart_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool {
 		return d.Kind == "modifier" && d.Target == "OrthoCamera" && strings.Contains(d.Detail, "orthographic camera")
 	}) {
 		t.Errorf("no report of the orthographic camera's depths: %+v", rep.Dropped)

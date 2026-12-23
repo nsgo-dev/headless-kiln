@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -11,15 +11,17 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendCurvesObjects converts the Curves fixture of package blendhair: each Curves object becomes one LINES primitive through the points Blender evaluates its curves to, joined as Blender joins them, with the radius and the other attributes as underscore attributes and the first colour attribute as COLOR_0, while Bézier and NURBS curves, modifiers and materials are reported.
 func TestConvertBlendCurvesObjects(t *testing.T) {
-	data, err := os.ReadFile("../../formats/blendhair/testdata/curves_b52.blend")
+	data, err := os.ReadFile("../../../formats/blendhair/testdata/curves_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 		{"modifier", "Modified", "is not evaluated on curves"},
 		{"material", "Hair", "the curves' material is left out of their glTF lines"},
 	} {
-		if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool {
+		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
 			return x.Kind == d.kind && x.Target == d.target && strings.Contains(x.Detail, d.detail)
 		}) {
 			t.Errorf("report does not drop %s %s: %+v", d.kind, d.target, rep.Dropped)
@@ -73,11 +75,11 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 
 // TestConvertBlendHairParticles converts the hair particle fixture of package blendhair: each edited hair system becomes a node below its emitter drawing one LINES primitive through Blender's hair paths, in the emitter's space, while the systems kiln does not grow as Blender does are reported, and the Particle System modifier leaves the emitter's mesh as it is.
 func TestConvertBlendHairParticles(t *testing.T) {
-	data, err := os.ReadFile("../../formats/blendhair/testdata/hair_b52.blend")
+	data, err := os.ReadFile("../../../formats/blendhair/testdata/hair_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../formats/blendhair/testdata/hair_b52.json")
+	raw, err := os.ReadFile("../../../formats/blendhair/testdata/hair_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +87,7 @@ func TestConvertBlendHairParticles(t *testing.T) {
 	if err := json.Unmarshal(raw, &paths); err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +142,7 @@ func TestConvertBlendHairParticles(t *testing.T) {
 		{"particles", "Tufts", "renders its hairs as objects or a collection"},
 		{"particles", "Bent", "modifiers before it change the mesh"},
 	} {
-		if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool {
+		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
 			return x.Kind == d.kind && x.Target == d.target && strings.Contains(x.Detail, d.detail)
 		}) {
 			t.Errorf("report does not drop %s %s: %+v", d.kind, d.target, rep.Dropped)
@@ -155,11 +157,11 @@ func TestConvertBlendHairParticles(t *testing.T) {
 
 // TestConvertBlendEmitterParticles converts the emitter fixture of package blendhair: at the frame the file was saved on, each baked emitter rendering halos becomes a node below its emitter drawing its living particles as glTF points at the places Blender shows them, or as spheres with -point-cloud spheres, while the default rest pose, at frame 0, has none alive, and what kiln does not draw as Blender does is reported.
 func TestConvertBlendEmitterParticles(t *testing.T) {
-	data, err := os.ReadFile("../../formats/blendhair/testdata/particles_b52.blend")
+	data, err := os.ReadFile("../../../formats/blendhair/testdata/particles_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../formats/blendhair/testdata/particles_b52.json")
+	raw, err := os.ReadFile("../../../formats/blendhair/testdata/particles_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,16 +178,16 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		}
 		return out
 	}
-	_, rest, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	_, rest, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rest.Points != 0 || !slices.ContainsFunc(rest.Dropped, func(x Drop) bool {
+	if rest.Points != 0 || !slices.ContainsFunc(rest.Dropped, func(x sceneimport.Drop) bool {
 		return x.Target == "Sparks" && strings.Contains(x.Detail, `no particle of emitter "Sparks" is alive at frame 0; -pose current`)
 	}) {
 		t.Errorf("rest pose: %d points, dropped %+v", rest.Points, rest.Dropped)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,16 +242,16 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		{"particles", "Rocks", "renders its particles as lines, paths, objects or a collection"},
 		{"animation", "Sparks", "drawn as they are at frame 7, not animated"},
 	} {
-		if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool {
+		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
 			return x.Kind == d.kind && x.Target == d.target && strings.Contains(x.Detail, d.detail)
 		}) {
 			t.Errorf("report does not drop %s %s: %+v", d.kind, d.target, rep.Dropped)
 		}
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool { return x.Target == "Live" }) {
+	if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool { return x.Target == "Live" }) {
 		t.Errorf("the unbaked emitter Live is not reported: %+v", rep.Dropped)
 	}
-	spheres, srep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent, PointCloud: PointCloudSpheres})
+	spheres, srep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent, PointCloud: sceneimport.PointCloudSpheres})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -10,6 +10,8 @@ import (
 	"golang.org/x/image/font/gofont/gobolditalic"
 	"golang.org/x/image/font/gofont/goitalic"
 	"golang.org/x/image/font/gofont/goregular"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendText converts the text fixture with the Go fonts it names beside it: every text object becomes a mesh node with as many triangles as Blender's mesh, and only the truncated text box and the built-in font are reported. A font missing from the directory leaves its text out, reported.
@@ -24,7 +26,7 @@ func TestConvertBlendText(t *testing.T) {
 		"fixtures/Go-Italic.ttf":      {Data: goitalic.TTF},
 		"fixtures/Go-Bold-Italic.ttf": {Data: gobolditalic.TTF},
 	}
-	glb, rep, err := ConvertBlend(data, fsys, "fixtures", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fsys, "fixtures", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +62,7 @@ func TestConvertBlendText(t *testing.T) {
 		}
 	}
 
-	_, rep, err = ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	_, rep, err = sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

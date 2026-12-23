@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -8,6 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendNLABlendMatchesBlender converts the NLA blending fixture (testdata/gen/make_nlablend_fixtures.py) in its saved pose, where strips and active actions blend at partial influence in every blend mode, blend in and out, and animate their influence and time, and compares every object's and bone's world matrix and the shape keys' weights with Blender's on that frame, with nothing reported.
@@ -16,7 +18,7 @@ func TestConvertBlendNLABlendMatchesBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
 		t.Fatal(err)
 	}

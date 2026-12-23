@@ -1,9 +1,11 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
 	"os"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendMetaballs converts the metaball fixture: each family's base object becomes a mesh node with as many triangles as Blender's mesh, its members carry no mesh, and nothing is reported.
@@ -12,7 +14,7 @@ func TestConvertBlendMetaballs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, nil, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, nil, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

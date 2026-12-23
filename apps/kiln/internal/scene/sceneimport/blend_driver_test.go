@@ -10,6 +10,9 @@ import (
 	"testing/fstest"
 )
 
+// blendTestdata holds package blend's fixtures, which the .blend tests of package blendtests share too.
+const blendTestdata = "../../formats/blend/testdata/"
+
 // TestConvertBlendDriversMatchBlender imports the driver fixture in rest pose, at frame 0, and checks the driven location of Follower and the driven Frown shape key against the values Blender evaluated at frame 1, which frame 0 holds since the fixture keys nothing before it, that the expression outside the simple subset is reported, and that the clips report leaving the drivers out.
 func TestConvertBlendDriversMatchBlender(t *testing.T) {
 	data, err := os.ReadFile(blendTestdata + "driver_b52.blend")

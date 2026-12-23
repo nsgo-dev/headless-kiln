@@ -1,4 +1,4 @@
-package sceneimport
+package blendtests
 
 import (
 	"encoding/json"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
 // TestConvertBlendArmatureOptionsMatchBlender converts the second deform fixture in its saved pose and skins each mesh the armature modifier deforms by bone envelopes, by vertex groups and envelopes together, or not at all, as a glTF viewer would, comparing every vertex with where Blender 5.2 puts it in the world within 1e-4 of the mesh's bounding-box diagonal; Blender's exporter writes no envelope weights, so its GLB cannot stand in. The settings a glTF skin cannot hold must be reported.
@@ -18,7 +20,7 @@ func TestConvertBlendArmatureOptionsMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
 		t.Fatal(err)
 	}

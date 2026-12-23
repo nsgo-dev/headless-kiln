@@ -1,4 +1,5 @@
-package sceneimport
+// Package blendtests holds the .blend import tests of package sceneimport that need only its exported API: they convert the fixtures of the formats/blend* packages and compare the GLB with what Blender's glTF exporter writes or Blender evaluates. The tests that read sceneimport's internals stay beside it.
+package blendtests
 
 import (
 	"bytes"
@@ -15,9 +16,11 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-const blendTestdata = "../../formats/blend/testdata/"
+const blendTestdata = "../../../formats/blend/testdata/"
 
 // glbPart is one primitive of a mesh node of a GLB, in world space: a skinned one where its skin puts it in rest pose, since kiln and Blender's exporter bind a skin in different mesh spaces.
 type glbPart struct {
@@ -91,13 +94,13 @@ func loadGLBParts(t *testing.T, data []byte) (*gltf.Document, map[string][]glbPa
 	return doc, out
 }
 
-func convertFixture(t *testing.T, name string) ([]byte, Report) {
+func convertFixture(t *testing.T, name string) ([]byte, sceneimport.Report) {
 	t.Helper()
 	data, err := os.ReadFile(blendTestdata + name + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
@@ -258,7 +261,7 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, rep, err := ReadBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+		_, _, rep, err := sceneimport.ReadBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -626,14 +629,14 @@ func TestConvertBlendPoseMatchesBlenderGLTF(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+			glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rep.Pose != PoseCurrent || rep.Frame == nil || *rep.Frame != 7 || len(rep.Dropped) != 0 {
+			if rep.Pose != sceneimport.PoseCurrent || rep.Frame == nil || *rep.Frame != 7 || len(rep.Dropped) != 0 {
 				t.Errorf("pose %q at frame %v, dropped %v; want current at 7, none dropped", rep.Pose, *cmp.Or(rep.Frame, new(float64)), rep.Dropped)
 			}
-			rest, restRep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+			rest, restRep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
