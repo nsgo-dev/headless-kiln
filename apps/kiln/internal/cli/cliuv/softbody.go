@@ -124,11 +124,17 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 
 		inPath := args[0]
-		// A .blend file's force fields stand for -field when none is given.
-		var blendNotes []string
-		if len(o.Fields) == 0 && strings.EqualFold(filepath.Ext(inPath), ".blend") {
-			if o.Fields, blendNotes, err = blendSoftFields(inPath); err != nil {
+		// A .blend file simulates its soft body objects alone, as Blender does, and its force fields stand for -field when none is given.
+		var bs *blendSoft
+		if strings.EqualFold(filepath.Ext(inPath), ".blend") {
+			if bs, err = readBlendSoft(inPath); err != nil {
 				return err
+			}
+			if len(bs.soft) == 0 {
+				return fmt.Errorf("softbody: %s has no object with a Soft Body modifier; convert it to .glb to simulate all of its meshes", inPath)
+			}
+			if len(o.Fields) == 0 {
+				o.Fields = bs.fields
 			}
 		}
 		sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)
@@ -142,8 +148,13 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if ds == nil {
 			ds = []diag.Diagnostic{}
 		}
-		for _, n := range blendNotes {
-			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: "blend-force-field", File: inPath, Message: n})
+		if bs != nil {
+			for _, n := range bs.notes {
+				ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: "blend-force-field", File: inPath, Message: n})
+			}
+			if bs.keep(sc.Built) == 0 {
+				return fmt.Errorf("softbody: %s draws none of its soft body objects", inPath)
+			}
 		}
 		doc := SoftBodyResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "softbody", Diagnostics: ds},
