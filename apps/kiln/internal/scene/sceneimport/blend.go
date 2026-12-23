@@ -133,6 +133,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		drivenSockets:  map[*blend.Material]map[blend.Channel]float32{},
 		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
 		framed:         map[*blend.Object]bool{},
+		modReads:       map[*blend.Object]map[string]map[string]bool{},
 	}
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
@@ -151,6 +152,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.poseRigid(frame)
 	bi.bakeArmatures()
 	bi.clips()
+	bi.reportModifierDrivers()
 	bi.unshearJoints()
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()
@@ -290,6 +292,8 @@ type blendImport struct {
 	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
 	timeMeshes map[*blend.Object]map[int]*blend.Mesh
 	framed     map[*blend.Object]bool
+	// modReads holds, by object and modifier name, the fields of a modifier with animated properties that its evaluation read while its stack was baked (animateModifiers).
+	modReads map[*blend.Object]map[string]map[string]bool
 	// solved holds the scene evaluated at each frame a time-varying modifier stack is baked at (solvedAt).
 	solved map[int]solvedFrame
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.

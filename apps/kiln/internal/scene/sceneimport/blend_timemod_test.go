@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -194,6 +195,53 @@ func TestBlendModifierInputsBake(t *testing.T) {
 		_, d := simDraw(t, bi, tc.object)
 		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != tc.modifier+" 5" {
 			t.Fatalf("%s: morph %+v, %d targets", tc.object, d.morph, len(d.mesh.targets))
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", tc.object, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want[fmt.Sprint(f)][tc.object])
+		}
+	}
+}
+
+// TestBlendModifierPropertiesBake reads meshes whose modifier stacks change over the scene's frames 1 to 12 through modifier properties their actions key that only the generated table of modifier fields names (testdata/gen/make_timemod4_fixtures.py): a Simple Deform's twist angle, a Cast's factor, a Solidify's thickness and a Smooth's factor each get a morph target per frame that moves the mesh to where Blender evaluates it, within 1e-4. An Ocean's keyed time is baked too, and its keyed foam coverage, which kiln's ocean does not read with the foam off, is reported by its path, alone.
+func TestBlendModifierPropertiesBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod4_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foam := 0
+	for _, d := range rep.Dropped {
+		if d.Kind == "animation" && d.Target == "Foamy" && strings.Contains(d.Detail, `modifiers["Ocean"].foam_coverage`) {
+			foam++
+			continue
+		}
+		t.Errorf("dropped %+v", d)
+	}
+	if foam != 1 {
+		t.Errorf("the Ocean's foam coverage is reported %d times, want once", foam)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod4_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ object, modifier string }{{"Twisted", "SimpleDeform"}, {"Cast", "Cast"}, {"Thick", "Solidify"}, {"Smoothed", "Smooth"}, {"Foamy", "Ocean"}} {
+		_, d := simDraw(t, bi, tc.object)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != tc.modifier+" 5" {
+			t.Fatalf("%s: morph %+v, %d targets", tc.object, d.morph, len(d.mesh.targets))
+		}
+		if tc.object == "Foamy" {
+			continue
 		}
 		for f := 1; f <= 12; f++ {
 			tg := d.mesh.targets[f-1]

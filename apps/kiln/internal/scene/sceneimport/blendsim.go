@@ -120,7 +120,7 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 // timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).
 var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true, "build": true}
 
-// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read. A driver on a modifier property the bake does not set is reported, the property keeping its saved value.
+// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -137,13 +137,6 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		return v
 	}
 	props := animatedModifiers(o)
-	if o.Anim != nil {
-		for _, c := range o.Anim.Drivers {
-			if name, _, ok := modifierPath(c.Path); ok && !slices.Contains(props[name], c.Path) {
-				bi.bd.drop("driver", o.Name, fmt.Sprintf("the driven modifier property %s[%d] is not baked; it keeps its saved value", c.Path, c.Index))
-			}
-		}
-	}
 	for _, md := range o.Modifiers {
 		if !md.Viewport || md.Kind == "armature" || blendModifiers[md.Kind] == nil || blendsim.Modifiers[md.Kind] != nil {
 			continue

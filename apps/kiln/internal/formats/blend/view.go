@@ -11,6 +11,14 @@ type Value struct {
 	block *Block
 	st    *Struct
 	data  []byte
+	// reads, when set, records the fields reads through the value find (Recording).
+	reads map[string]bool
+}
+
+// Recording returns v recording in reads the name of each of its fields a read through it finds, as an evaluator reads a modifier's settings; the values its accessors return, such as Sub's and Get's, do not record.
+func (v Value) Recording(reads map[string]bool) Value {
+	v.reads = reads
+	return v
 }
 
 // View returns the first struct of block b; Elems returns all of them.
@@ -112,7 +120,11 @@ func (v Value) field(names []string) *Field {
 	if v.st == nil {
 		return nil
 	}
-	return v.st.Field(names...)
+	fd := v.st.Field(names...)
+	if fd != nil && v.reads != nil {
+		v.reads[fd.Name] = true
+	}
+	return fd
 }
 
 // Int reads the first element of an integer, char or floating field, truncated.
@@ -151,7 +163,10 @@ func (v Value) Floats(names ...string) []float64 {
 
 // WithNumber returns a copy of v whose numeric field name, element i of it for an array, holds x, rounded for an integer type, as an animated property sets a value at a frame over what the file saved; v and the file are left as they are. It returns v unchanged when v has no such numeric field.
 func (v Value) WithNumber(name string, i int, x float64) Value {
-	fd := v.field([]string{name})
+	if v.st == nil {
+		return v
+	}
+	fd := v.st.Field(name)
 	if fd == nil || fd.Pointer || i < 0 || i >= fd.Count() {
 		return v
 	}
