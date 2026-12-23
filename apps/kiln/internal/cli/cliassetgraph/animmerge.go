@@ -10,12 +10,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var animmergeCommand = &cliassemble2.Command{
 	Name:    "animmerge",
-	Args:    "<base.glb> <anim1.glb> [anim2.glb...]",
+	Args:    "<base" + clikit.ModelArgExts + "> <anim1> [anim2...]",
 	Summary: "Combine animation clips from multiple .glb files onto a single base rigged .glb",
 	Define:  defineAnimMerge,
 }
@@ -55,17 +56,23 @@ func defineAnimMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 
 		basePath := args[0]
-		if !strings.EqualFold(filepath.Ext(basePath), ".glb") {
-			return clicore.Usagef("animmerge base input %q must be a .glb file", basePath)
+		baseSrc, done, err := a.KitIO().ModelGLB("animmerge", basePath)
+		if err != nil {
+			return err
 		}
+		defer done()
 
 		animPaths := make([]string, 0, len(args)-1+len(animFlags))
 		animPaths = append(animPaths, args[1:]...)
 		animPaths = append(animPaths, animFlags...)
-		for _, p := range animPaths {
-			if !strings.EqualFold(filepath.Ext(p), ".glb") {
-				return clicore.Usagef("animmerge animation input %q must be a .glb file", p)
+		animSrcs := make([]string, len(animPaths))
+		for i, p := range animPaths {
+			src, done, err := a.KitIO().ModelGLB("animmerge", p)
+			if err != nil {
+				return err
 			}
+			defer done()
+			animSrcs[i] = src
 		}
 
 		doc := animmergeResult{
@@ -76,14 +83,14 @@ func defineAnimMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		baseGLB, err := os.ReadFile(basePath)
+		baseGLB, err := os.ReadFile(baseSrc)
 		if err != nil {
 			return fail(err)
 		}
 
 		sources := make([]animslice.AnimMergeSource, 0, len(animPaths))
-		for _, p := range animPaths {
-			data, err := os.ReadFile(p)
+		for i, p := range animPaths {
+			data, err := os.ReadFile(animSrcs[i])
 			if err != nil {
 				return fail(err)
 			}

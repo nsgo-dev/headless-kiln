@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animblendCommand = &cliassemble2.Command{
 	Name:    "animblend",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Blend two animation clips via smooth crossfade transition or masked pose-layer mix",
 	Define:  ablnDefine,
 }
@@ -55,9 +56,11 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animblend takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animblend input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animblend", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animblend requires -o <output.glb>")
 		}
@@ -87,7 +90,7 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animimport.BlendAnimGLB(in, out, animimport.AnimBlendOptions{
+		rep, err := animimport.BlendAnimGLB(src, out, animimport.AnimBlendOptions{
 			Mode:         mode,
 			ClipA:        clipA,
 			ClipB:        clipB,
@@ -101,6 +104,7 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimBlendReport = &rep
 		if !asJSON {

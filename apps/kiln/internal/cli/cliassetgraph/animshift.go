@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animshiftCommand = &cliassemble2.Command{
 	Name:    "animshift",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes",
 	Define:  ashfDefine,
 }
@@ -57,9 +58,11 @@ func ashfDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animshift takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animshift input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animshift", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animshift requires -o <output.glb>")
 		}
@@ -101,7 +104,7 @@ func ashfDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animclipedit.ShiftAnimGLB(in, out, animclipedit.AnimShiftOptions{
+		rep, err := animclipedit.ShiftAnimGLB(src, out, animclipedit.AnimShiftOptions{
 			Clip:             clip,
 			Mask:             mask,
 			Translate:        [3]float64{tx, ty, tz},
@@ -114,6 +117,7 @@ func ashfDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimShiftReport = &rep
 		if !asJSON {

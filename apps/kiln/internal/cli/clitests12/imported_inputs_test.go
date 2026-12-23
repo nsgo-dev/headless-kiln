@@ -194,6 +194,19 @@ func TestGLTFCommandsReadImportedModels(t *testing.T) {
 		sameFields(t, "rigcheck", src, glb, "status", "joints", "skins")
 		sameFile(t, "rigcheck -fix", filepath.Join(srcOut, "fixed.glb"), filepath.Join(glbOut, "fixed.glb"))
 	})
+	forEach(t, "animstat", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
+		return jsonOf(t, kiln(t, "animstat", in, "-json"), in)
+	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {
+		if src["input"] != "IN" {
+			t.Errorf("animstat of %s reports input %v, want the file given", m.src, src["input"])
+		}
+		sameFields(t, "animstat", src, glb, "input", "clipCount", "totalChannels", "totalKeyframes", "clips")
+	})
+	forEach(t, "animspeed", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
+		return jsonOf(t, kiln(t, "animspeed", in, "-speed", "2", "-o", filepath.Join(out, "fast.glb"), "-json"), in, out)
+	}, func(t *testing.T, m importedModel, src, glb map[string]any, srcOut, glbOut string) {
+		sameFile(t, "animspeed", filepath.Join(srcOut, "fast.glb"), filepath.Join(glbOut, "fast.glb"))
+	})
 	forEach(t, "animgraph", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
 		return jsonOf(t, kiln(t, "animgraph", in, "-json"), in)
 	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {

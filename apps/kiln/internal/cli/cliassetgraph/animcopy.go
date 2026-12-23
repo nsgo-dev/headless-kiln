@@ -9,11 +9,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animcopyCommand = &cliassemble2.Command{
 	Name:    "animcopy",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library",
 	Define:  acpyDefine,
 }
@@ -48,9 +49,11 @@ func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animcopy takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animcopy input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animcopy", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animcopy requires -o <output.glb>")
 		}
@@ -77,7 +80,7 @@ func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.CopyAnimGLB(in, out, animslice.AnimCopyOptions{
+		rep, err := animslice.CopyAnimGLB(src, out, animslice.AnimCopyOptions{
 			Clips:     clipsList,
 			Exclude:   excludeList,
 			Clone:     cloneList,
@@ -88,6 +91,7 @@ func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimCopyReport = &rep
 		if !asJSON {

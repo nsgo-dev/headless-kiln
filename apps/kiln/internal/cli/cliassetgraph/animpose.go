@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animposeCommand = &cliassemble2.Command{
 	Name:    "animpose",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Extract a single animation pose as a static pose clip or baked rest pose",
 	Define:  aposDefine,
 }
@@ -53,9 +54,11 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animpose takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animpose input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animpose", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animpose requires -o <output.glb>")
 		}
@@ -98,7 +101,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.ExtractAnimPoseGLB(in, out, animslice.AnimPoseOptions{
+		rep, err := animslice.ExtractAnimPoseGLB(src, out, animslice.AnimPoseOptions{
 			Clip:           clip,
 			Time:           sampleTime,
 			HasTime:        hasTime,
@@ -114,6 +117,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimPoseReport = &rep
 		if !asJSON {

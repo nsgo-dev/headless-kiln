@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animspeedCommand = &cliassemble2.Command{
 	Name:    "animspeed",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb",
 	Define:  aspdDefine,
 }
@@ -53,9 +54,11 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animspeed takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animspeed input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animspeed", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			return clicore.Usagef("animspeed requires -o <output.glb>")
 		}
@@ -80,7 +83,7 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.RetimeAnimGLB(in, out, animslice.AnimSpeedOptions{
+		rep, err := animslice.RetimeAnimGLB(src, out, animslice.AnimSpeedOptions{
 			Clip:       clipName,
 			Speed:      speed,
 			Duration:   duration,
@@ -93,6 +96,7 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimSpeedReport = &rep
 		if !asJSON {

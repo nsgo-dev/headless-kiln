@@ -13,7 +13,7 @@ import (
 
 var AnimpropCommand = &clikit.Command{
 	Name:    "animprop",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Attach a looping procedural glTF node animation preset onto a static .glb prop",
 	Define:  aprpDefine,
 }
@@ -54,9 +54,11 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("animprop takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animprop input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animprop", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			return clikit.Usagef("animprop requires -o <output.glb>")
 		}
@@ -93,7 +95,7 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := animslice.GeneratePropAnimGLB(in, out, animslice.AnimPropOptions{
+		rep, err := animslice.GeneratePropAnimGLB(src, out, animslice.AnimPropOptions{
 			Type:      parsedType,
 			Clip:      clip,
 			Node:      node,
@@ -107,6 +109,7 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimPropReport = &rep
 		if !asJSON {

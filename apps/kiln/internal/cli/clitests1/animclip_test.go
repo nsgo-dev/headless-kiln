@@ -223,7 +223,7 @@ func TestAnimClipCLIUsageErrors(t *testing.T) {
 		want string
 	}{
 		{"no args", []string{"animclip"}, "takes one .glb"},
-		{"non-glb input", []string{"animclip", "foo.obj", "-list"}, "must be a .glb"},
+		{"non-glb input", []string{"animclip", "foo.txt", "-list"}, "must be a model file"},
 		{"missing -o", []string{"animclip", inPath, "-reverse"}, "requires -o"},
 		{"no operation", []string{"animclip", inPath, "-o", outPath}, "at least one operation"},
 		{"bad speed", []string{"animclip", inPath, "-speed", "0", "-o", outPath}, "-speed"},

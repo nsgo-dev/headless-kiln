@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animsnapCommand = &cliassemble2.Command{
 	Name:    "animsnap",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold",
 	Define:  asnpDefine,
 }
@@ -51,9 +52,11 @@ func asnpDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animsnap takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animsnap input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animsnap", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animsnap requires -o <output.glb>")
 		}
@@ -80,7 +83,7 @@ func asnpDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animrootmotion.SnapAnimGLB(in, out, animrootmotion.AnimSnapOptions{
+		rep, err := animrootmotion.SnapAnimGLB(src, out, animrootmotion.AnimSnapOptions{
 			Clip:          clip,
 			FPS:           fps,
 			Step:          step,
@@ -93,6 +96,7 @@ func asnpDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimSnapReport = &rep
 		if !asJSON {

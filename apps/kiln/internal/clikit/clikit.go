@@ -29,6 +29,8 @@ type IO struct {
 	Stdout, Stderr io.Writer
 	// Generator is the catalog entry, such as mesh/backhoe, of a generator run as kiln gen <family> <kind>: Finish and FinishReport then report command gen and this generator. It is empty for every other command.
 	Generator string
+	// ImportModel converts a model file other than a .glb, such as an .fbx or a .blend, to .glb bytes as kiln import reads it; ok is false for a file it does not convert. The command table sets it, so a command outside internal/cli reads every model format (ModelGLB) without compiling the importers.
+	ImportModel func(path string) (glb []byte, ok bool, err error)
 }
 
 // Command is one subcommand of kiln.

@@ -4,19 +4,19 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 )
 
 var animauditCommand = &cliassemble2.Command{
 	Name:    "animaudit",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb",
 	Define:  aaudDefine,
 }
@@ -51,9 +51,11 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("%v", err)
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animaudit input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animaudit", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if maxKeys < 1 {
 			return clicore.Usagef("-max-keys must be >= 1, got %d", maxKeys)
 		}
@@ -69,7 +71,7 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animimport.AuditAnimGLB(in, animimport.AnimAuditOptions{
+		rep, err := animimport.AuditAnimGLB(src, animimport.AnimAuditOptions{
 			Clip:              clipName,
 			MaxKeysPerChannel: maxKeys,
 			ConstantTol:       constantTol,
@@ -78,6 +80,7 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimAuditReport = &rep
 		if strict && !rep.Pass {

@@ -59,9 +59,11 @@ func defineAnimClip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("animclip takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animclip input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animclip", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 
 		visited := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) {
@@ -78,7 +80,7 @@ func defineAnimClip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 
 		if listMode {
-			glb, err := os.ReadFile(in)
+			glb, err := os.ReadFile(src)
 			if err != nil {
 				return fail(err)
 			}
@@ -137,7 +139,7 @@ func defineAnimClip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("animclip requires at least one operation (-split, -start/-end, -speed, -reverse, -rename) or -list")
 		}
 
-		glb, err := os.ReadFile(in)
+		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
 		}

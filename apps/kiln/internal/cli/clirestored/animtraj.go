@@ -4,18 +4,18 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animtrajCommand = &cliassemble2.Command{
 	Name:    "animtraj",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb",
 	Define:  atrjDefine,
 }
@@ -50,9 +50,11 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animtraj takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animtraj input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animtraj", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < animcore.MinAnimTrajFPS || fps > animcore.MaxAnimTrajFPS {
 			return clicore.Usagef("-fps must be between %g and %g, got %v", animcore.MinAnimTrajFPS, animcore.MaxAnimTrajFPS, fps)
 		}
@@ -84,7 +86,7 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animcore.ExtractAnimTrajectoryGLB(in, animcore.AnimTrajOptions{
+		rep, err := animcore.ExtractAnimTrajectoryGLB(src, animcore.AnimTrajOptions{
 			Clip:          clipName,
 			FPS:           fps,
 			Nodes:         nodeFilter,
@@ -94,6 +96,7 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		if out != "" {
 			rep.Output = out

@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animbreakdownCommand = &cliassemble2.Command{
 	Name:    "animbreakdown",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Insert a breakdown key between two poses, or push, relax, blend to neighbour or ease keys against the poses around them (Blender's pose sliding tools)",
 	Define:  abkdDefine,
 }
@@ -53,9 +54,11 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animbreakdown takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animbreakdown input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animbreakdown", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animbreakdown requires -o <output.glb>")
 		}
@@ -100,7 +103,7 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 
 		doc := abkdResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animbreakdown"}}
-		rep, err := animclipedit.BreakdownAnimGLB(in, out, animclipedit.AnimBreakdownOptions{
+		rep, err := animclipedit.BreakdownAnimGLB(src, out, animclipedit.AnimBreakdownOptions{
 			Clip:     clip,
 			Mode:     m,
 			Factor:   factor,
@@ -113,6 +116,7 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
+		rep.Input = in
 		doc.AnimBreakdownReport = &rep
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "animbreakdown: clip=%s mode=%s factor=%.3g channels=%d keys=%d inserted=%d skipped=%d maxPos=%.6gm maxRot=%.4gdeg\n",

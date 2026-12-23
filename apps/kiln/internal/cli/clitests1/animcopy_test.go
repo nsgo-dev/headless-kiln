@@ -228,7 +228,7 @@ func TestAnimCopyCLIErrors(t *testing.T) {
 	}
 
 	// Wrong input extension -> usage error.
-	code, _, _ = clitest1.RunCapture(t, "animcopy", filepath.Join(dir, "rig.obj"), "-o", outPath)
+	code, _, _ = clitest1.RunCapture(t, "animcopy", filepath.Join(dir, "rig.txt"), "-o", outPath)
 	if code != clicore.ExitUsage {
 		t.Fatalf("wrong ext exit=%d, want %d", code, clicore.ExitUsage)
 	}

@@ -267,7 +267,7 @@ func TestAnimClampCLIErrors(t *testing.T) {
 		},
 		{
 			name:     "non-glb input",
-			args:     []string{"animclamp", "-min-y", "0", "-o", out, filepath.Join(dir, "in.obj")},
+			args:     []string{"animclamp", "-min-y", "0", "-o", out, filepath.Join(dir, "in.txt")},
 			wantCode: ExitUsage,
 		},
 		{

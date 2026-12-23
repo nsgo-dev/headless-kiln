@@ -9,11 +9,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animreverseCommand = &cliassemble2.Command{
 	Name:    "animreverse",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Reverse animation clips in time or build seamless 2x ping-pong loops in a GLB",
 	Define:  arevDefine,
 }
@@ -44,9 +45,11 @@ func arevDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animreverse takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animreverse input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animreverse", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animreverse requires -o <output.glb>")
 		}
@@ -62,7 +65,7 @@ func arevDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animclipedit.ReverseAnimGLB(in, out, animclipedit.AnimReverseOptions{
+		rep, err := animclipedit.ReverseAnimGLB(src, out, animclipedit.AnimReverseOptions{
 			Clip:     clip,
 			Name:     name,
 			PingPong: pingpong,
@@ -71,6 +74,7 @@ func arevDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimReverseReport = &rep
 		if !asJSON {

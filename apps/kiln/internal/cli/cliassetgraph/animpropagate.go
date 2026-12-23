@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animpropagateCommand = &cliassemble2.Command{
 	Name:    "animpropagate",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Copy the pose of selected joints at one time onto later keys of a clip (Blender's Propagate Pose), or clear keys to the rest pose (Clear Transforms)",
 	Define:  apropDefine,
 }
@@ -53,9 +54,11 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("animpropagate takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animpropagate input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animpropagate", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animpropagate requires -o <output.glb>")
 		}
@@ -100,11 +103,12 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 
 		doc := apropResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animpropagate"}}
-		rep, err := animclipedit.PropagatePoseGLB(in, out, opts)
+		rep, err := animclipedit.PropagatePoseGLB(src, out, opts)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
+		rep.Input = in
 		doc.AnimPropagateReport = &rep
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "animpropagate: clip=%s mode=%s source=%s channels=%d keys=%d inserted=%d skipped=%d maxPos=%.6gm maxRot=%.4gdeg\n",

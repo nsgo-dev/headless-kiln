@@ -14,7 +14,7 @@ import (
 
 var AnimstaggerCommand = &clikit.Command{
 	Name:    "animstagger",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift",
 	Define:  astgDefine,
 }
@@ -51,9 +51,11 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("animstagger takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animstagger input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animstagger", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("animstagger requires -o <output.glb>")
 		}
@@ -90,7 +92,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := animslice.StaggerAnimGLB(in, out, animslice.AnimStaggerOptions{
+		rep, err := animslice.StaggerAnimGLB(src, out, animslice.AnimStaggerOptions{
 			Clip:     clip,
 			Step:     step,
 			Order:    ord,
@@ -102,6 +104,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimStaggerReport = &rep
 		for _, w := range rep.Warnings {

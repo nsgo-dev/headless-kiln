@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animsmoothCommand = &cliassemble2.Command{
 	Name:    "animsmooth",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering",
 	Define:  asmtDefine,
 }
@@ -55,9 +56,11 @@ func asmtDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animsmooth takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animsmooth input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animsmooth", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animsmooth requires -o <output.glb>")
 		}
@@ -95,7 +98,7 @@ func asmtDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animclipedit.SmoothAnimGLB(in, out, animclipedit.AnimSmoothOptions{
+		rep, err := animclipedit.SmoothAnimGLB(src, out, animclipedit.AnimSmoothOptions{
 			Clip:       clip,
 			Method:     m,
 			Window:     window,
@@ -109,6 +112,7 @@ func asmtDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimSmoothReport = &rep
 		if !asJSON {

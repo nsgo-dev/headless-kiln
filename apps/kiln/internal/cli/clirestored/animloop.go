@@ -11,12 +11,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var animloopCommand = &cliassemble2.Command{
 	Name:    "animloop",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Close animation loop seams smoothly across a tail blend window and optionally repeat cycles",
 	Define:  defineAnimLoop,
 }
@@ -62,9 +63,11 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("animloop takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animloop input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animloop", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if math.IsNaN(blendPct) || math.IsInf(blendPct, 0) || blendPct < 0.05 || blendPct > 0.5 {
 			return clicore.Usagef("-blend-pct must be between 0.05 and 0.5, got %v", blendPct)
 		}
@@ -106,7 +109,7 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		glb, err := os.ReadFile(in)
+		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
 		}

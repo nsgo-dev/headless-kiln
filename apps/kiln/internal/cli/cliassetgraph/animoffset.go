@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animoffsetCommand = &cliassemble2.Command{
 	Name:    "animoffset",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around",
 	Define:  aofsDefine,
 }
@@ -51,9 +52,11 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animoffset takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animoffset input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animoffset", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animoffset requires -o <output.glb>")
 		}
@@ -95,7 +98,7 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.OffsetAnimGLB(in, out, animslice.AnimOffsetOptions{
+		rep, err := animslice.OffsetAnimGLB(src, out, animslice.AnimOffsetOptions{
 			Clip:        clip,
 			Name:        name,
 			Phase:       phase,
@@ -109,6 +112,7 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimOffsetReport = &rep
 		if !asJSON {

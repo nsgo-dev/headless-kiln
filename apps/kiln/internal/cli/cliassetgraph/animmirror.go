@@ -10,12 +10,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var animmirrorCommand = &cliassemble2.Command{
 	Name:    "animmirror",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Mirror rigged animation clips across a symmetry plane with automatic L/R bone channel swapping",
 	Define:  defineAnimMirror,
 }
@@ -52,9 +53,11 @@ func defineAnimMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("animmirror takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animmirror input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animmirror", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			return clicore.Usagef("animmirror requires -o <output.glb>")
 		}
@@ -76,7 +79,7 @@ func defineAnimMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		glb, err := os.ReadFile(in)
+		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
 		}

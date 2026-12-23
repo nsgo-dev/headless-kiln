@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animscaleCommand = &cliassemble2.Command{
 	Name:    "animscale",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB",
 	Define:  asclDefine,
 }
@@ -53,9 +54,11 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animscale takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animscale input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animscale", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animscale requires -o <output.glb>")
 		}
@@ -84,7 +87,7 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.ScaleAnimGLB(in, out, animslice.AnimScaleOptions{
+		rep, err := animslice.ScaleAnimGLB(src, out, animslice.AnimScaleOptions{
 			Clip:         clip,
 			Node:         node,
 			PosScale:     posScale,
@@ -97,6 +100,7 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimScaleReport = &rep
 		if !asJSON {

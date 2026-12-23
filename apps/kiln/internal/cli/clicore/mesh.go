@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
@@ -48,4 +49,4 @@ func IsConvertedModel(path string) bool {
 }
 
 // ModelArgExts lists the model file extensions IsMeshModel takes for a command's Args, after the stem: model + ModelArgExts reads model.glb|.gltf|...
-const ModelArgExts = ".glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map"
+const ModelArgExts = clikit.ModelArgExts
