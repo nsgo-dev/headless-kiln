@@ -1,6 +1,9 @@
 package autorig
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // archerOBJ is clothedOBJ's body without its clothes, sculpted from testdata/archer.sculpt.yaml, holding in its left hand a bow fused to it, whose limbs run from the grip at (0.375, 0.80) up to (0.45, 1.20) and down to (0.45, 0.42), and in its right a staff of its own at x = -0.375 from y = 0.40 to 1.25, close beside the wrist.
 const archerOBJ = "testdata/archer.obj"
@@ -116,6 +119,33 @@ func TestShellsBesideTheHandAreBody(t *testing.T) {
 			if r.Influences[v].Weights[k] > 0 && (j == left || j == right) {
 				t.Fatalf("vertex %v below the hands has influence %+v", p, r.Influences[v])
 			}
+		}
+	}
+}
+
+// A bag worn on one hip adds to one side of the torso's layers it hangs over; the spine stays on the body's centre line rather than following it over by a centimetre or two (#3080).
+func TestSideBagKeepsTheCentreLine(t *testing.T) {
+	bare, err := Humanoid(loadOBJ(t, humanOBJ), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := loadOBJ(t, humanOBJ)
+	lo, hi := [3]float64{0.10, 0.88, -0.02}, [3]float64{0.24, 1.05, 0.14}
+	base := int32(len(m.Positions))
+	for i := range 8 {
+		m.Positions = append(m.Positions, [3]float64{[2]float64{lo[0], hi[0]}[i&1], [2]float64{lo[1], hi[1]}[i>>1&1], [2]float64{lo[2], hi[2]}[i>>2&1]})
+	}
+	for _, f := range [][4]int32{{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}} {
+		m.Triangles = append(m.Triangles, [3]int32{base + f[0], base + f[1], base + f[2]}, [3]int32{base + f[0], base + f[2], base + f[3]})
+	}
+	bag, err := Humanoid(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := landmarks(bare), landmarks(bag)
+	for _, name := range []string{"hips", "spine", "chest", "neck"} {
+		if d := b[name].Pos[0] - a[name].Pos[0]; math.Abs(d) > 0.25*bag.VoxelSize {
+			t.Errorf("%s at x = %.4f with the bag, %.4f without, want the same centre line", name, b[name].Pos[0], a[name].Pos[0])
 		}
 	}
 }
