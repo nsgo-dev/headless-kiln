@@ -17,12 +17,20 @@ var PointerProps = func() map[string]map[string]scenecore2.PointerProp {
 		"alphaCutoff":      {Path: []string{"alphaCutoff"}, Width: 1, Absent: []float64{0.5}},
 	}
 	for prop, p := range map[string]scenecore2.PointerProp{
-		"ior":                      {Path: []string{"ior"}, Width: 1, Absent: []float64{1.5}, Ext: scenecore2.ExtMaterialsIOR},
-		"transmissionFactor":       {Path: []string{"transmissionFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsTransmission},
-		"clearcoatFactor":          {Path: []string{"clearcoatFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
-		"clearcoatRoughnessFactor": {Path: []string{"clearcoatRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
-		"sheenColorFactor":         {Path: []string{"sheenColorFactor"}, Width: 3, Absent: []float64{0, 0, 0}, Ext: scenecore2.ExtMaterialsSheen},
-		"sheenRoughnessFactor":     {Path: []string{"sheenRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsSheen},
+		"ior":                         {Path: []string{"ior"}, Width: 1, Absent: []float64{1.5}, Ext: scenecore2.ExtMaterialsIOR},
+		"transmissionFactor":          {Path: []string{"transmissionFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsTransmission},
+		"clearcoatFactor":             {Path: []string{"clearcoatFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
+		"clearcoatRoughnessFactor":    {Path: []string{"clearcoatRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
+		"sheenColorFactor":            {Path: []string{"sheenColorFactor"}, Width: 3, Absent: []float64{0, 0, 0}, Ext: scenecore2.ExtMaterialsSheen},
+		"sheenRoughnessFactor":        {Path: []string{"sheenRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsSheen},
+		"specularFactor":              {Path: []string{"specularFactor"}, Width: 1, Absent: []float64{1}, Ext: scenecore2.ExtMaterialsSpecular},
+		"specularColorFactor":         {Path: []string{"specularColorFactor"}, Width: 3, Absent: []float64{1, 1, 1}, Ext: scenecore2.ExtMaterialsSpecular},
+		"anisotropyStrength":          {Path: []string{"anisotropyStrength"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsAnisotropy},
+		"anisotropyRotation":          {Path: []string{"anisotropyRotation"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsAnisotropy},
+		"iridescenceFactor":           {Path: []string{"iridescenceFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsIridescence},
+		"iridescenceIor":              {Path: []string{"iridescenceIor"}, Width: 1, Absent: []float64{1.3}, Ext: scenecore2.ExtMaterialsIridescence},
+		"iridescenceThicknessMinimum": {Path: []string{"iridescenceThicknessMinimum"}, Width: 1, Absent: []float64{100}, Ext: scenecore2.ExtMaterialsIridescence},
+		"iridescenceThicknessMaximum": {Path: []string{"iridescenceThicknessMaximum"}, Width: 1, Absent: []float64{400}, Ext: scenecore2.ExtMaterialsIridescence},
 	} {
 		p.Path = append([]string{"extensions", p.Ext}, p.Path...)
 		mat[prop] = p

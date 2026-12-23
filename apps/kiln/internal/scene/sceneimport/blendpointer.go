@@ -146,12 +146,15 @@ type matFactors struct {
 	uniform blendshader.Uniform
 }
 
-// extFactors are the material values Factors gives that kiln writes KHR_animation_pointer channels for in the material extensions blendMaterial writes them in still: what the report calls each, its pointer property, whether Factors gives it for the whole surface and why it keeps its saved value where it does not, and its value as blendMaterial writes it.
-var extFactors = [...]struct {
+// extFactor is one entry of extFactors.
+type extFactor struct {
 	what, prop, varies string
 	uniform            func(u blendshader.Uniform) bool
 	get                func(r *blendshader.Result) []float32
-}{
+}
+
+// extFactors are the material values Factors gives that kiln writes KHR_animation_pointer channels for in the material extensions blendMaterial writes them in still: what the report calls each, its pointer property, whether Factors gives it for the whole surface and why it keeps its saved value where it does not, and its value as blendMaterial writes it.
+var extFactors = [...]extFactor{
 	{"IOR", "ior", "which varies over the surface, where glTF takes one IOR", func(u blendshader.Uniform) bool { return u.IOR }, func(r *blendshader.Result) []float32 { return []float32{r.IOR} }},
 	{"transmission", "transmissionFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.Transmission }, func(r *blendshader.Result) []float32 { return []float32{r.Transmission} }},
 	{"coat", "clearcoatFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.Coat }, func(r *blendshader.Result) []float32 { return []float32{r.Coat} }},
@@ -161,7 +164,16 @@ var extFactors = [...]struct {
 		return []float32{min(max(r.Sheen[0], 0), 1), min(max(r.Sheen[1], 0), 1), min(max(r.Sheen[2], 0), 1)}
 	}},
 	{"sheen roughness", "sheenRoughnessFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.SheenRoughness }, func(r *blendshader.Result) []float32 { return []float32{r.SheenRoughness} }},
+	{"specular", "specularFactor", variesOne, func(u blendshader.Uniform) bool { return u.Specular && u.SpecularTint }, func(r *blendshader.Result) []float32 { f, _ := specularFactors(r); return []float32{f} }},
+	{"specular tint", "specularColorFactor", variesOne, func(u blendshader.Uniform) bool { return u.Specular && u.SpecularTint }, func(r *blendshader.Result) []float32 { _, c := specularFactors(r); return c[:] }},
+	{"anisotropy", "anisotropyStrength", variesOne, func(u blendshader.Uniform) bool { return u.Anisotropy }, func(r *blendshader.Result) []float32 { return []float32{r.Anisotropy} }},
+	{"anisotropic rotation", "anisotropyRotation", variesOne, func(u blendshader.Uniform) bool { return u.AnisotropyRotation }, func(r *blendshader.Result) []float32 { return []float32{anisotropyRotation(r)} }},
+	{"thin film thickness", "iridescenceThicknessMaximum", variesOne, func(u blendshader.Uniform) bool { return u.ThinFilm }, func(r *blendshader.Result) []float32 { return []float32{r.ThinFilm} }},
+	{"thin film IOR", "iridescenceIor", variesOne, func(u blendshader.Uniform) bool { return u.ThinFilmIOR }, func(r *blendshader.Result) []float32 { return []float32{r.ThinFilmIOR} }},
 }
+
+// variesOne is why a specular, anisotropy or thin film value that varies over the surface keeps its saved value: glTF takes one value for the surface, the average blendMaterial writes.
+const variesOne = "which varies over the surface, where glTF takes one value"
 
 func extOf(r *blendshader.Result) [len(extFactors)][]float32 {
 	var out [len(extFactors)][]float32
@@ -171,14 +183,14 @@ func extOf(r *blendshader.Result) [len(extFactors)][]float32 {
 	return out
 }
 
-// otherFactors names the material values Factors gives that kiln writes no KHR_animation_pointer for: subsurface scattering, which ExportGLB writes as KHR_materials_diffuse_transmission coloured by the base colour and a volume when it is on, and anisotropy, specular and thin film, which it does not write.
-var otherFactors = [...]string{"subsurface", "anisotropy", "specular", "thin film"}
+// otherFactors names the material values Factors gives that kiln writes no KHR_animation_pointer for: subsurface scattering, which ExportGLB writes as KHR_materials_diffuse_transmission coloured by the base colour and a volume when it is on.
+var otherFactors = [...]string{"subsurface"}
 
 func otherOf(r *blendshader.Result) [len(otherFactors)][3]float32 {
-	return [len(otherFactors)][3]float32{{r.Subsurface}, {r.Anisotropy, r.AnisotropyRotation}, {r.SpecularLevel, r.SpecularTint[0], r.SpecularTint[1] + r.SpecularTint[2]}, {r.ThinFilm, r.ThinFilmIOR}}
+	return [len(otherFactors)][3]float32{{r.Subsurface}}
 }
 
-// materialClips adds the tracks of the actions that animate the materials of meshes: the default values of the sockets of a node tree's own nodes, evaluated as the material is at each frame, or the viewport colour, metallic and roughness of a material without nodes. Its base colour and alpha, metallic, roughness and emission, and its IOR, transmission, coat and sheen (extFactors), are written to every glTF material kiln makes of it, where they stand for the whole surface; the rest is reported.
+// materialClips adds the tracks of the actions that animate the materials of meshes: the default values of the sockets of a node tree's own nodes, evaluated as the material is at each frame, or the viewport colour, metallic and roughness of a material without nodes. Its base colour and alpha, metallic, roughness and emission, and its IOR, transmission, coat, sheen, specular, anisotropy and thin film (extFactors), are written to every glTF material kiln makes of it, where they stand for the whole surface; the rest is reported.
 func (bi *blendImport) materialClips(fps float64, add func(string, scenecore4.PointerTrack)) {
 	byMat := map[*blend.Material][]int{}
 	var order []*blend.Material
@@ -404,8 +416,14 @@ func (bi *blendImport) materialTracks(m *blend.Material, idx []int, a *blend.Act
 			track("emissiveStrength", 1, func(v *matFactors) []float32 { _, k := split(v); return []float32{k} })
 		}
 		for k, e := range extFactors {
-			if ext[k] {
-				track(e.prop, len(at[0].ext[k]), func(v *matFactors) []float32 { return v.ext[k] })
+			if !ext[k] {
+				continue
+			}
+			track(e.prop, len(at[0].ext[k]), func(v *matFactors) []float32 { return v.ext[k] })
+			// A film the saved frame leaves at no thickness has no KHR_materials_iridescence, whose factor glTF takes as 0 without it; the film the animation grows covers the surface, as Blender's exporter keeps it.
+			if strings.HasPrefix(e.prop, "iridescence") && mat.Iridescence.Factor == 0 {
+				ior := slices.IndexFunc(extFactors[:], func(f extFactor) bool { return f.prop == "iridescenceIor" })
+				mat.Iridescence.Factor, mat.Iridescence.IOR = 1, at[0].ext[ior][0]
 			}
 		}
 	}

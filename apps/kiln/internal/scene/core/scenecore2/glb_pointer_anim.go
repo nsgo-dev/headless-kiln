@@ -17,6 +17,9 @@ const (
 	ExtMaterialsTransmission     = "KHR_materials_transmission"
 	ExtMaterialsClearcoat        = "KHR_materials_clearcoat"
 	ExtMaterialsSheen            = "KHR_materials_sheen"
+	ExtMaterialsSpecular         = "KHR_materials_specular"
+	ExtMaterialsAnisotropy       = "KHR_materials_anisotropy"
+	ExtMaterialsIridescence      = "KHR_materials_iridescence"
 )
 
 // Pointer target kinds: the glTF object a PointerTarget names.
