@@ -69,7 +69,7 @@ func FromBlend(m *blend.Mesh) *Mesh {
 	return out
 }
 
-// fromValues converts blend.Attribute values of data type dt to an Array of the field type dt evaluates as.
+// fromValues converts blend.Attribute values of data type dt to an Array of the field type dt evaluates as. blend.Attribute holds integers as float32, where 2147483647 rounds up to 2^31, so they convert back saturating: Go leaves an out-of-range conversion to the architecture, and amd64 gives the minimum where arm64 saturates.
 func fromValues(dt DataType, vals []float32) *Array {
 	t := dt.Type()
 	comps := dt.Components()
@@ -84,14 +84,14 @@ func fromValues(dt DataType, vals []float32) *Array {
 		case TFloat:
 			out.F[i] = v[0]
 		case TInt:
-			out.I[i] = int32(v[0])
+			out.I[i] = floatToInt(v[0])
 		case TBool:
 			out.B[i] = v[0] != 0
 		case TVector:
 			copy(out.F[i*3:i*3+3], v)
 		case TIntVector:
 			for k := range min(3, comps) {
-				out.I[i*3+k] = int32(v[k])
+				out.I[i*3+k] = floatToInt(v[k])
 			}
 		case TColor, TRotation, TMatrix:
 			copy(out.F[i*t.Comps():], v)
