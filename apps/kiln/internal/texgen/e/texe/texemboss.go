@@ -37,8 +37,8 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.Float64Var(&angle, "angle", 135.0, "directional light azimuth in `degrees` (0=+X right, 90=+Y top, 135=top-left)")
-	fs.Float64Var(&elevation, "elevation", 45.0, "directional light elevation in `degrees` (5..89)")
+	fs.Float64Var(&angle, "light-angle", 315.0, "directional light azimuth in `degrees`, clockwise from the top as on texbevel (0=top, 90=right, 315=top-left)")
+	fs.Float64Var(&elevation, "light-elevation", 45.0, "directional light elevation in `degrees` (5..89)")
 	fs.Float64Var(&strength, "strength", 2.0, "relief normal gradient `strength` multiplier (>0)")
 	fs.Float64Var(&ambient, "ambient", 0.35, "ambient fill light `level` (0..1)")
 	fs.Float64Var(&specular, "specular", 0.0, "Blinn-Phong specular highlight `intensity` (0..1)")
@@ -57,9 +57,9 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texemboss needs -o for the output file")
 		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
-			return clikit.Usagef("-angle must be finite, got %v", angle)
+			return clikit.Usagef("-light-angle must be finite, got %v", angle)
 		}
-		if err := tembCheckFlagRange("elevation", elevation, 5.0, 89.0); err != nil {
+		if err := tembCheckFlagRange("light-elevation", elevation, 5.0, 89.0); err != nil {
 			return err
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 {

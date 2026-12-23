@@ -33,8 +33,8 @@ func TestTexEmbossCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"texemboss", inPath,
-		"-angle", "135",
-		"-elevation", "45",
+		"-light-angle", "315",
+		"-light-elevation", "45",
 		"-strength", "2.5",
 		"-ambient", "0.3",
 		"-specular", "0.25",
@@ -53,7 +53,7 @@ func TestTexEmbossCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "texemboss" || doc.Width != 32 || doc.Height != 32 ||
-		doc.Angle != 135 || doc.Elevation != 45 || doc.Strength != 2.5 ||
+		doc.Angle != 315 || doc.Elevation != 45 || doc.Strength != 2.5 ||
 		doc.Blend != "replace" || !doc.Tileable || doc.Output != outPath ||
 		doc.LightColor != "#fff8e8" || doc.ShadowColor != "#101828" {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -99,8 +99,8 @@ func TestTexEmbossCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texemboss"},
 		{"texemboss", inPath},
-		{"texemboss", inPath, "-elevation", "4", "-o", outPath},
-		{"texemboss", inPath, "-elevation", "90", "-o", outPath},
+		{"texemboss", inPath, "-light-elevation", "4", "-o", outPath},
+		{"texemboss", inPath, "-light-elevation", "90", "-o", outPath},
 		{"texemboss", inPath, "-strength", "0", "-o", outPath},
 		{"texemboss", inPath, "-ambient", "-0.1", "-o", outPath},
 		{"texemboss", inPath, "-ambient", "1.5", "-o", outPath},

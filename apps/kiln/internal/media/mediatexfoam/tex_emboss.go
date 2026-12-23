@@ -23,7 +23,7 @@ const (
 )
 
 const (
-	tembDefaultAngle       = 135.0
+	tembDefaultAngle       = 315.0
 	tembDefaultElevation   = 45.0
 	tembDefaultStrength    = 2.0
 	tembDefaultAmbient     = 0.35
@@ -36,10 +36,11 @@ const (
 // TexEmbossOptions configures EmbossTex and EmbossTexFile.
 // Use DefaultTexEmbossOptions when overriding non-zero defaults to zero or false
 // (such as Angle: 0, Ambient: 0, or Tileable: false); a bare zero-value
-// TexEmbossOptions{} applies all defaults (Angle=135, Elevation=45,
+// TexEmbossOptions{} applies all defaults (Angle=315, Elevation=45,
 // Strength=2.0, Ambient=0.35, Specular=0.0, Blend="replace",
 // LightColor="#ffffff", ShadowColor="#000000", Tileable=true).
 type TexEmbossOptions struct {
+	// Angle is the light's azimuth in degrees, clockwise from the top of the image: 0 top, 90 right, 315 top-left.
 	Angle        float64
 	AngleSet     bool
 	Elevation    float64
@@ -149,7 +150,8 @@ func EmbossTex(src image.Image, opts TexEmbossOptions) (*image.NRGBA, TexEmbossR
 		}
 	}
 
-	azRad := cfg.angle * math.Pi / 180.0
+	// cfg.angle runs clockwise from the top of the image, as kiln texbevel's -light-angle does; azRad runs counterclockwise from +X with +Y up.
+	azRad := (90 - cfg.angle) * math.Pi / 180.0
 	elRad := cfg.elevation * math.Pi / 180.0
 	cosEl := math.Cos(elRad)
 	lx := cosEl * math.Cos(azRad)

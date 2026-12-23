@@ -474,11 +474,11 @@ kiln texemboss [flags] <input-image>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-ambient level` | `0.35` | ambient fill light level (0..1) |
-| `-angle degrees` | `135` | directional light azimuth in degrees (0=+X right, 90=+Y top, 135=top-left) |
 | `-blend mode` | `replace` | relief blend mode: replace (shaded relief), overlay (albedo relief pop), or multiply |
-| `-elevation degrees` | `45` | directional light elevation in degrees (5..89) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-angle degrees` | `315` | directional light azimuth in degrees, clockwise from the top as on texbevel (0=top, 90=right, 315=top-left) |
 | `-light-color #RRGGBB` | `#ffffff` | highlight tint #RRGGBB or #RGB hex color |
+| `-light-elevation degrees` | `45` | directional light elevation in degrees (5..89) |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-shadow-color #RRGGBB` | `#000000` | shadow tint #RRGGBB or #RGB hex color |
 | `-specular intensity` |  | Blinn-Phong specular highlight intensity (0..1) |
@@ -1619,10 +1619,10 @@ kiln texcolorize [flags]
 | `-mix float` | `1` | blend factor \[0..1\] between original and recolored texture |
 | `-mode mode` | `hsv` | recolor mode (hsv, colorize, duotone, or tritone) |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-sat-scale float` | `1` | saturation multiplier \[0..4\] for hsv mode |
-| `-saturation float` | `0.7` | target saturation \[0..1\] for colorize mode |
+| `-saturation multiplier` | `1` | saturation multiplier \[0..4\] for hsv mode |
 | `-shadow #RRGGBB` | `#1a1033` | shadow #RRGGBB color for duotone/tritone |
 | `-target-hue degrees` |  | target hue in degrees \[0..360) for selective hsv or colorize |
+| `-target-saturation value` | `0.7` | target saturation value \[0..1\] for colorize mode |
 | `-val-scale float` | `1` | value multiplier \[0..4\] for hsv mode |
 
 ## kiln texwarp

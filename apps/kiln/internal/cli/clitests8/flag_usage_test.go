@@ -154,6 +154,12 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "dqs", "-time", "1"); !strings.Contains(stderr, "-time is now -t; -frame now counts from 1, as on render, so the old -frame N is -frame N+1\n") {
 		t.Errorf("kiln dqs -time: stderr %q lacks the frame note", stderr)
 	}
+	if _, _, stderr := clitest1.RunCapture(t, "texemboss", "-angle", "135"); !strings.Contains(stderr, "-angle is now -light-angle; it counts clockwise from the top") {
+		t.Errorf("kiln texemboss -angle: stderr %q lacks the direction note", stderr)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "texcolorize", "-sat-scale", "2"); !strings.Contains(stderr, "-sat-scale is now -saturation\n") {
+		t.Errorf("kiln texcolorize -sat-scale: stderr %q lacks the hint", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "export", "-replace", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("export's -only is not animconcat's, yet -replace points at it: %q", stderr)
 	}

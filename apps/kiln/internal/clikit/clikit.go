@@ -399,9 +399,10 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"texblend":         {"factor": "mix"},
 	"texblur":          {"tile": "wrap"},
 	"texchannel":       {"invert": "invert-channels", "flip-normal-y": "flip-y"},
+	"texcolorize":      {"sat-scale": "saturation"},
 	"texcurvature":     {"tile": "wrap"},
 	"texdelight":       {"tile": "wrap"},
-	"texemboss":        {"tile": "wrap"},
+	"texemboss":        {"tile": "wrap", "angle": "light-angle", "elevation": "light-elevation"},
 	"texflip":          {"swap-normal-y": "flip-y"},
 	"texgamma":         {"gamma": "exponent"},
 	"texhald":          {"strength": "mix"},
@@ -440,6 +441,7 @@ var RenamedFlagNotes = map[string]string{
 	"dqs -time":              frameNote,
 	"pose -time":             frameNote,
 	"seam -keep-uv-seams":    "it has the opposite sense, so -keep-uv-seams is -ignore-seams=false",
+	"texemboss -angle":       "it counts clockwise from the top as texbevel's -light-angle does, so the old -angle A is -light-angle 90-A and the old default 135, top-left, is 315",
 }
 
 const (
