@@ -14,6 +14,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // handDAE is a Collada 1.5 document in centimetres with Z up: a node turned, scaled and moved holding, through instance_node, a geometry of a quad (polylist) and a triangle with VERTEX, NORMAL and TEXCOORD at their own offsets, bound to a translucent phong and a textured lambert, plus a camera the import leaves out.
@@ -409,4 +411,34 @@ func FuzzReadCollada(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _, _ = ReadCollada(data, nil, ".")
 	})
+}
+
+// TestTransformReportsWhyNotTRS holds the report of a transform that translation, rotation and scale cannot hold to its cause: a shear, a collapsed axis or projective terms, each read as its translation; a projective transform is not mistaken for a node scaled to nothing, which keeps its zero scale unreported.
+func TestTransformReportsWhyNotTRS(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		m    polymesh.Mat4
+		want string
+	}{
+		{"sheared", polymesh.Mat4{0: 1, 4: 0.5, 5: 1, 10: 1, 12: 2, 15: 1}, "the transform shears, which translation, rotation and scale cannot hold; read as its translation"},
+		{"flat", polymesh.Mat4{0: 1, 5: 1, 12: 2, 15: 1}, "the transform collapses an axis to nothing; read as its translation"},
+		{"projective", polymesh.Mat4{0: 1, 3: 0.25, 5: 1, 10: 1, 12: 2, 15: 1}, "the transform is projective; read as its translation"},
+		{"hidden", polymesh.Mat4{12: 2, 15: 1}, ""},
+	} {
+		rep := &Report{}
+		bd := newBuilder(rep)
+		bd.k, bd.kInv = polymesh.Identity(), polymesh.Identity()
+		if got := bd.transform(tc.m, tc.name); got.Pos != (math3d.Vec3{X: 2}) {
+			t.Errorf("%s: position %v, want (2, 0, 0)", tc.name, got.Pos)
+		}
+		if tc.want == "" {
+			if len(rep.Dropped) != 0 {
+				t.Errorf("%s: dropped %+v, want nothing", tc.name, rep.Dropped)
+			}
+			continue
+		}
+		if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "transform" || rep.Dropped[0].Detail != tc.want {
+			t.Errorf("%s: dropped %+v, want %q", tc.name, rep.Dropped, tc.want)
+		}
+	}
 }
