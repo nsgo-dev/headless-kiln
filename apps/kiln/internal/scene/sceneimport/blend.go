@@ -910,7 +910,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	if len(m.UVs) > 0 {
 		uv = m.UVs[0].Data
 	}
-	slots := o.Materials
+	slots := bi.slots(o, m)
 	// The colour attribute a material draws as its base colour, the render one when it names none.
 	var col *blend.ColorAttribute
 	if name, ok := bi.vertexColor(slots); ok {
@@ -1056,11 +1056,20 @@ func (bi *blendImport) world() *WorldImage {
 	return &WorldImage{Name: w.Name, Width: width, Height: width / 2, Pix: cw.Equirect(width, width/2)}
 }
 
+// slots returns the materials of object o's slots drawing m, its evaluated mesh: the object's, unless its modifiers gave m materials of its own, as a Geometry Nodes modifier's Set Material does.
+func (bi *blendImport) slots(o *blend.Object, m *blend.Mesh) []*blend.Material {
+	if o.Mesh == nil || len(m.Materials) == 0 || slices.Equal(m.Materials, o.Mesh.Materials) {
+		return o.Materials
+	}
+	return o.SlotMaterials(m.Materials)
+}
+
 // displace moves the vertices of m, the object's evaluated mesh, by the displacement of its materials whose method moves them, as Cycles does before it renders, and returns the moved mesh, its corner normals and the positions before the move; m and normals come back unchanged, with no positions, when no material displaces it.
 func (bi *blendImport) displace(o *blend.Object, m *blend.Mesh, normals [][3]float32) (*blend.Mesh, [][3]float32, [][3]float32) {
-	shaders := make([]*blendshader.Shader, max(1, len(o.Materials)))
+	slots := bi.slots(o, m)
+	shaders := make([]*blendshader.Shader, max(1, len(slots)))
 	moves := false
-	for i, mt := range o.Materials {
+	for i, mt := range slots {
 		if mt == nil || !mt.Nodes {
 			continue
 		}

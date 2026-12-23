@@ -227,6 +227,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	e := *env
 	e.Object = o
 	if sc := md.Scene; sc != nil {
+		e.Scene = sc
 		e.Frame = sc.Frame
 		if sc.FPS > 0 {
 			e.Time = sc.Frame / sc.FPS

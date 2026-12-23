@@ -211,12 +211,12 @@ def record(path, names=None):
 
 
 def geometry_truth(gs, depth=0):
-    """Every component of geometry set gs: a mesh's face offsets and every attribute, its topology among them, but the selection and UV selection layers; a point cloud's and curves' attributes, with the curves' offsets; and instances' attributes with what each reference places, recorded in turn."""
+    """Every component of geometry set gs: a mesh's face offsets, material slots and every attribute, its topology among them, but the selection and UV selection layers; a point cloud's and curves' attributes, with the curves' offsets; and instances' attributes with what each reference places, recorded in turn."""
     out = {"name": gs.name}
     me = gs.mesh
     if me is not None:
         offs = [p.loop_start for p in me.polygons] + [len(me.loops)]
-        out["mesh"] = {"counts": [len(me.vertices), len(me.edges), len(me.polygons), len(me.loops)], "face_offsets": b64("i", offs), "attributes": component_attributes(me.attributes)}
+        out["mesh"] = {"counts": [len(me.vertices), len(me.edges), len(me.polygons), len(me.loops)], "face_offsets": b64("i", offs), "attributes": component_attributes(me.attributes), "materials": [m.name if m else None for m in me.materials]}
     if gs.pointcloud is not None:
         out["pointcloud"] = {"attributes": component_attributes(gs.pointcloud.attributes)}
     if gs.curves is not None:
