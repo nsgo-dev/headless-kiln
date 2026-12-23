@@ -20,7 +20,7 @@ func unsubdivide(m *blend.Mesh, iterations int) *blend.Mesh {
 	return m
 }
 
-// unsubdivideOnce removes every other vertex of the mesh's grids of quads. The vertices are split in two by their place in the quads, the corners of a quad's diagonal alike and those of its sides different, starting in each part from its first vertex on three or four edges and at least two quads, whose half stays; a vertex of the other half goes when it is on four edges inside the mesh, or three on its boundary, no face of it has more than four corners and no neighbour goes. The faces around a vertex that goes become one face through its neighbours, and a quad around it whose opposite corner stays leaves the triangle across it.
+// unsubdivideOnce removes every other vertex of the mesh's grids of quads. The vertices are split in two by their place in the quads, the corners of a quad's diagonal alike and those of its sides different, starting in each part from its first vertex on three or four edges and at least two quads, whose half stays; a vertex of the other half goes when it is on three edges, or four inside the mesh, and no neighbour goes, which also takes the centres of subdivided triangles and the corners of n-gons whose sides were subdivided. The faces around a vertex that goes become one face through its neighbours, and each face around it keeps the corners that stay when there are three or more, as a quad whose opposite corner stays leaves the triangle across it and an n-gon its corners that stay.
 func unsubdivideOnce(m *blend.Mesh) (*blend.Mesh, bool) {
 	nv := len(m.Positions)
 	nf := m.Faces()
@@ -95,12 +95,7 @@ func unsubdivideOnce(m *blend.Mesh) (*blend.Mesh, bool) {
 		if half[v] != 1 {
 			continue
 		}
-		big := false
-		for _, f := range vertFaces[v] {
-			big = big || len(face(f)) > 4
-		}
-		val, b := len(adj[v]), boundary(v)
-		if big || !(val == 4 && !b || val == 3 && b) {
+		if val := len(adj[v]); val != 3 && (val != 4 || boundary(v)) {
 			continue
 		}
 		free := true
@@ -185,25 +180,17 @@ func unsubdivideOnce(m *blend.Mesh) (*blend.Mesh, bool) {
 		}
 	}
 	for f := range nf {
-		a, b := m.Face(f)
-		if !touched[f] || b-a != 4 {
+		if !touched[f] {
 			continue
 		}
-		n := 0
-		at := 0
-		for i := range 4 {
-			if gone[m.CornerVerts[a+i]] {
-				n++
-				at = i
+		a, b := m.Face(f)
+		var vs, cs []int32
+		for c := a; c < b; c++ {
+			if v := m.CornerVerts[c]; !gone[v] {
+				vs, cs = append(vs, v), append(cs, int32(c))
 			}
 		}
-		if n == 1 {
-			vs := make([]int32, 3)
-			cs := make([]int32, 3)
-			for k := range 3 {
-				c := a + (at+k+1)%4
-				vs[k], cs[k] = m.CornerVerts[c], int32(c)
-			}
+		if len(vs) >= 3 {
 			emit(vs, cs, int32(f))
 		}
 	}

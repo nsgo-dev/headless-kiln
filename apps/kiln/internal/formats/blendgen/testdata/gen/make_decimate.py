@@ -121,15 +121,17 @@ decimate(ob, "exact", decimate_type="DISSOLVE", angle_limit=R(1), delimit={"UV"}
 decimate(primitive("PlanarMonkey", bpy.ops.mesh.primitive_monkey_add), "close", decimate_type="DISSOLVE", angle_limit=R(15))
 decimate(primitive("PlanarSphereTies", bpy.ops.mesh.primitive_uv_sphere_add, segments=12, ring_count=6), "close", decimate_type="DISSOLVE", angle_limit=R(20))
 
-# Un-Subdivide: grids of quads, subdivided cubes, spheres and tori.
+# Un-Subdivide: grids of quads, subdivided cubes, spheres, tori, icospheres and cylinders.
 for it in (1, 2, 3):
     decimate(grid("UnsubGrid%d" % it, 8, 8), "exact", decimate_type="UNSUBDIV", iterations=it)
     decimate(primitive("UnsubCube%d" % it, bpy.ops.mesh.primitive_cube_add, subdivide=3), "exact", decimate_type="UNSUBDIV", iterations=it)
 decimate(primitive("UnsubSphere", bpy.ops.mesh.primitive_uv_sphere_add, segments=16, ring_count=8), "exact", decimate_type="UNSUBDIV", iterations=2)
 decimate(primitive("UnsubTorus", bpy.ops.mesh.primitive_torus_add), "exact", decimate_type="UNSUBDIV", iterations=2)
 decimate(primitive("UnsubMonkeySmooth", bpy.ops.mesh.primitive_monkey_add, subsurf=1), "exact", decimate_type="UNSUBDIV", iterations=1)
-decimate(primitive("UnsubIco", bpy.ops.mesh.primitive_ico_sphere_add, subsurf=1, subdivisions=1), "close", decimate_type="UNSUBDIV", iterations=1)
-decimate(primitive("UnsubCylinder", bpy.ops.mesh.primitive_cylinder_add, subdivide=1, vertices=12), "close", decimate_type="UNSUBDIV", iterations=1)
+decimate(primitive("UnsubIco", bpy.ops.mesh.primitive_ico_sphere_add, subsurf=1, subdivisions=1), "exact", decimate_type="UNSUBDIV", iterations=1)
+decimate(primitive("UnsubCylinder", bpy.ops.mesh.primitive_cylinder_add, subdivide=1, vertices=12), "exact", decimate_type="UNSUBDIV", iterations=1)
+decimate(primitive("UnsubPrism", bpy.ops.mesh.primitive_cylinder_add, subdivide=3, vertices=5), "exact", decimate_type="UNSUBDIV", iterations=1)
+decimate(primitive("UnsubCylinderFan", bpy.ops.mesh.primitive_cylinder_add, subdivide=1, vertices=8, end_fill_type="TRIFAN"), "exact", decimate_type="UNSUBDIV", iterations=1)
 decimate(primitive("UnsubMonkey", bpy.ops.mesh.primitive_monkey_add), "close", decimate_type="UNSUBDIV", iterations=1)
 
 # Collapse: kiln's own quadric collapses, held to Blender's within a distance.
