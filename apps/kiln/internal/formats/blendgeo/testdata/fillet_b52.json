@@ -1,0 +1,1735 @@
+{
+"objects": {
+"DeleteAllPoints": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"DeleteCurves": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAAAAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAAA",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABAAAAAAAAAgD8AAABA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/WYKMv4N3BkCxRH8/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/7NunP6xdFEC8nrg/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAA",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAYAAAAJAAAADAAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"DeleteMixedPoints": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAEBAAACAQAAAoEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "qqqqP+/u7j6JiAi+87knPxN5p78UQVI+l7c5vxoWNEBnUIs/1PEfQKjZqD94hLI/091dPwAAAMDu7u4/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+m5kZv+3ubr+IiAg/3t1dP7q7uz+rqqo/LOktQEF1xL8+Yes/9d1dv///f8CIiAhA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AAAAAAEAAAADAAAAAQAAAAIAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAIAAAAAAAAAAQAAAAIAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+zVrhMs3MDECamZk/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"tilt": {
+"data": "AAAAAM3MzD6amZk/zczMPwAAAEA=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAUAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"DeletePoints": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AACAPwAAAEAAAIBAAACgQAAAgD8AAABAAAAAAAAAgD8AAAAAAACAPwAAQEAAAIBAAAAAAAAAgD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "87knPxN5p78UQVI+Gxjav5xWYL9Nuxk/1PEfQKjZqD94hLI/yu2BP/4U6r/MAuw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "AddbvxqSwr+NuCc/Zqj1v60Tiz83D4Y/LOktQEF1xL8+Yes/3O2Bv8B6hcCa/glAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_weight": {
+"data": "AADAPwAAIEAAAJBAAACwQAAA8EAAAAhBAAAoQQAAOEEAAFhBAABoQQAAhEEAAIxBAACcQQAApEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "02qDszMzs7/NzMw+ZmbmvxD3KDTNzEw/ZmYmQIgP9LTNzMw/rgCItQAAQMAAAABAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/AACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/AACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAQAAAAGAAAACAAAAAwAAAAOAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletAutoQuad": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAIA/AACAPwAAAEAAAABAAABAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "Bk2/PgZNPz8AAAAAMOnfPgAAAAAAAAAAGm4DQAAAAAAAAAAAElFDQHJE1D1yRFQ91KJYQKgWRT+oFsU+EE9TQFJ25j+k7Ew/kSS4P5dToj9dTok+tsvsPrbLbD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "okVIPqJFyD4AAAAACjW3PwAAAAAAAAAANuA3QAAAAAAAAAAAYI1QQAhrBD8Ia4Q+YlJsQIRJsT+ESTE/+4MKQLTdvD/PdvM+SOgTPwrYgj+QArY8wlvFPsJbRT8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AgAAAAMAAAACAAAAAwAAAAIAAAADAAAAAgAAAAMAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AwAAAAIAAAADAAAAAgAAAAMAAAACAAAAAwAAAAIAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "Sz65Pks+OT8AAAAAvBtPPwAAAAAAAAAAsEErQAAAAAAAAAAA7XdIQNF+hz7Rfgc+SbhgQCThgj8k4QI/rvU4QNFn1z+izy4/WII2P3rJhz9IL3k9fmrLPn5qSz8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAgAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletAutoQuadPoly": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8AAIA/AACAPwAAAEAAAABAAAAAQAAAAEAAAABAAABAQAAAQEAAAEBAAABAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "Bk2/PgZNPz8AAAAA52WnPts+Dz8AAAAAtsq3Poxwoj4AAAAAdEIBP2hL+D0AAAAAyFQ6P1DSrDwAAAAAGm4DQAAAAAAAAAAAn04xQBWVSDwVlcg70eI5QG2JXT1oid08ckNBQO5KAz7sSoM9ZNVGQCEHaj4gB+o91KJYQKgWRT+oFsU+yFNiQBlNmT/EohY/CMJdQLuhuT8iiC4/MIVQQNHs0D8mHjk/AA4/QBxe1z/C1zI/kSS4P5dToj9dTok+3QMmP3JvhD+OFzM9tdkOP1hgez9QELc8anr1PgUxaT/bDgM8HjjVPtInUz9WGbA6",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "GFKwPpI+JD8AAAAANiKrPml3yz4AAAAAEHzjPol8Nz4AAAAA1I0lP0/SLD0AAAAACjW3PwAAAAAAAAAAJ0guQBaVyDsWlUg79Bs3QKtgFD2oYJQ8kPY+QHr3zD1290w93DJFQKAQRT6fEMU9YI1QQAhrBD8Ia4Q+CIZhQB4Xjj/0wQw/yHFgQGgSrz/chSc/vMtVQPCOyj9HVDc/UiZFQGdU1z/j3zY/+4MKQLTdvD/PdvM+GkMuP3Ychj9qI1Y9Kk8WP005gD/Yk+s8uhABP46/bz81FEQ8vwXfPiflWj9VGTA7wlvFPsJbRT8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "Sz65Pks+OT8AAAAAtXmePkZ+9D4AAAAAOHPEPmDTcj4AAAAA4cYQP7ydgT0AAAAAvBtPPwAAAAAAAAAAsEErQAAAAAAAAAAAF1U0QNBvljzQbxY8r6k8QBhZkz0UWRM9U5BDQCAaID4eGqA97XdIQNF+hz7Rfgc+SbhgQCThgj8k4QI/iCFjQBSDpD+VgyA/SRJbQBAxxD9pijU/pT5LQLNK1z8E6Do/rvU4QNFn1z+izy4/WII2P3rJhz9IL3k9oMQdP27Cgj+wCxA9QGQHPxhOdj/IjII8YNPoPnyiYj8AE4Q7fmrLPn5qSz8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAABQAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletCR": {
+"curves": {
+"attributes": {
+"f": {
+"data": "AAAAAAAAgD8AAIA/AACAPwAAAEAAAABAAAAAQAAAQEAAAEBAAABAQAAAgEAAAIBAAACAQAAAoEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA6+NnPoOeir8EbJ4+XNbKvPI+nr92lMk+bzqfviw9lL8eL/A+y5e+vy6wd76kGzs/WlbRv+QwmzwlzEs/Z0vGv8f1nD6wEVs//WuAvilc8j8od5I/PK17PEE+AkBwQpk/O0abPubA+D91kp8/n/0SQMBigz7y08Y/RNQbQJrSU7zgjcw/3rcVQFL8mb7P7tE/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAA4AAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletCountField": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAAAAQAAAQEAAAEBAAABAQAAAgEAAAIBAAACAQAAAgEAAAKBA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA02qDszMzs7/NzMw+y5e+vy6wd76kGzs/Z0vGv8f1nD6wEVs//KHAvnC93j/v5Y4/OMK8PPbt+T/cFpk/WOnoPoxU6D/ijqI/sCn/P8diAz8Y28A/VoUOQD5AND4JNMg/fYQQQM6Pbb4oVdA/VgkFQEv8Gb/SENc/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAwAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletCountZero": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAABAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAACAQAAAAEAAAIA/AAAAPwAAgD8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAQAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletJoined": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AACAPwAAAEAAAABAAAAAQAAAQEAAAEBAAABAQAAAgEAAAIBAAACAQAAAoEAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8AAABAAAAAQAAAAEAAAEBAAABAQAAAQEAAAAAAAACAPwAAgD8AAIA/AAAAQAAAAAAAAIA/AACAPwAAgD8AAABAAAAAQAAAAEAAAEBAAABAQAAAQEAAAIBAAACAQAAAgEAAAKBAAAAAAAAAgD8AAIA/AACAPwAAAEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "OXypPz5R6D62wAS+paPkPj5aRr9HsGI+Vi41PeaTnr9umL8+IpElvh57nr/gr90+8qWPv3jyBr9gPiY/uerRv97jUL0w4Ec/4xTRv1LPIT4Ur1M/Gacpv2DssT/sv4Y/RGJhvdidAkBopZc/8jQfPvzyAUA8gJw/einUPxAoTD+FPbo/I0McQAlLbD0fL8s/mmobQKRLHb4STs8/yFFwP6Ra9b+Og+0/8umUPvLpFD8AAAAAYmyhPrNCwj0AAAAAAAAAAAAAAAAAAAAA3A4CQAAAAAAAAAAA3FtAQORVpz3iVSc9AAAAAAAAAAAAAAAAKtlfQFLJfj9Syf4+QAVjQDD13z99+lE/AAAAAAAAAAAAAAAArdHDP5+ppT98ppY+f2X7Pu+acT9V4dA7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg32qvoU6Gb8TWAI/Kn2gv0uNRL+wjoM/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0qcVP/VARr9OqWY+VpMnPn40pb9Gh9M+AAAAAAAAAAAAAAAAt7Jzv8ahbb/uoCY/MILNv/JpDb/lok8/AAAAAAAAAAAAAAAAsASuv+nnbz+v5oY/gIyHv3aG5z8g0po/AAAAAAAAAAAAAAAAANpJP+dl5z+UXbo/DxvvP2Wk0z+U3s0/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAT0mrvj+Dkb7Hces+r7yWv91imL5kWYQ/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "jgctPz5R6L62wAQ+gzbbPcqrmb9SzrQ+OpW4vZD7oL81CdQ+6IAtv+lzX7/T9Aw/FTvNvxX97b0PtEM/oNfTv+9bsD2y3U8/2ZKRv3ZaTz8ngHI/i/r4vc5ZAECW8pU/FwGrPXBqA0A87Jo/pkZxP42Fsz/iKKw/eg0aQGwTAD6kwMk/s/EcQI45p73W9c0/Ui/NP4s/k7/ebuA/7FFwv1epgsA5PglAAAAAAAAAAAAAAAAA5EFnPjBTdT4AAAAA0h+hPwAAAAAAAAAAAAAAAAAAAAAAAAAANoQ6QL/B6zy6wWs89nZSQLC3Ez+wt5M+AAAAAAAAAAAAAAAA+PhqQHQNzz8wMUk/haQbQCinxj9PTg0/AAAAAAAAAAAAAAAAxNsNP6A8fz/Z5Jc8hK66PoSuOj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZByWv0KMX7+fXmY/c/sEv9k7ED8gQLc/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArqyOPoC2n7+szMA+govrvsj9jb8qnAw/AAAAAAAAAAAAAAAALLvFv4RDKb95T0g/yRS/v6cshD6qNnI/AAAAAAAAAAAAAAAAMBqUv8R93T/O0Jc/SPSSvWAu6j/KCaw/AAAAAAAAAAAAAAAAzATjP95W3j+iUss/njUGQNAd3z7OOOA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc+qTvzr6xb6TyF0/eMbGPa+d9j78G7s/AAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAEAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAAAAAAAAgAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAAAAAAAAAAAAAIAAAACAAAAAgAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAEAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAAAAAAAAgAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAAAAAAAAAAAAAIAAAACAAAAAgAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_weight": {
+"data": "AAAAPwAAwD8AAMA/AADAPwAAIEAAACBAAAAgQAAAYEAAAGBAAABgQAAAkEAAAJBAAACQQAAAsEAAANBAAADQQAAA0EAAAPBAAADwQAAA8EAAAAhBAAAIQQAACEEAABhBAAAYQQAAGEEAAChBAAA4QQAAOEEAADhBAABIQQAAWEEAAGhBAABoQQAAaEEAAHhBAAB4QQAAeEEAAIRBAACEQQAAhEEAAIxBAACMQQAAjEEAAJRBAACcQQAApEEAAKRBAACkQQAArEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA7+otPq/DlL82BKo+viCYvAJ8o7+LYso+qNduvq36m7+KVuc+covIvx/EOb7vhz8/XZrWv8zJaDxQDEw/J1LOv61waz53gFc/+6FAvoUr/D/FP5Q/QsI8POThBEA7WJk/WeloPol7AEA+FJ4/0dcXQBcURT4pUsg/zXgeQITeHrybncw/gOMZQIP6Zr5PptA/rgCItQAAQMAAAABAwEpePsBK3j4AAAAAdr1rPgeyET4AAAAAr4f4PgAAAAAAAAAA0I0zQAAAAAAAAAAAaf89QFDRMD1M0bA8wRRFQC6YIj4umKI9XzttQHzttD987TQ/xtdpQHAd3D8MU1M/NWBVQLGk5z9iSU8/m7QgPxashD/FghU9Wm8EP9wuej8AqRw8GHPgPhhzYD8AAAAAAACAPwAAAIAAAAAAJN5/v8jXZb8dhEM/DTOhv39mXL/gy3c/ZhGfv+PaFL8x4JI/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAePfAPriwlL/7/qw+lA5rPmU5pb+Fs8o+cHMCPa8qpb/LLuU+2M+4v/tHP7+zpUA/2DDMv0pBHr9dJEw/4yTQv4p21773n1Y/mPScv8Hczj8JspQ//KyPv0XO5D8xYJk/FZduv9n27D/+tZ0/RgnTP2+d5D9hscg/kALrP5Uz2z9Eo8w/EEz3PwWGxD81VdA/y1QbQK214b8AAABAAACAPwAAAIAAAAAAfjuAv+BE2r5WlTA/7sGdv+jUu74yYnQ/MrKIv5D9Ir76qZg/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAA4AAAAaAAAAHwAAAC0AAAAyAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletLimited": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAIA/AACAPwAAAEAAAABAAABAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "4mXHPuJlRz8AAAAACO9ePwAAAAAAAAAAwpkeQAAAAAAAAAAAn6JNQO8p2j7vKVo+n6JNQOwp2j7sKVo+2J0NQFejvj9cjfo+nKw6P81hiD/SHIY94mXHPuJlRz8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAgAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletLimitedOpen": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQAAAgEAAAIBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAAMsUnPw4L977kKg0+Z2ZmvzAzM7+amRk/aWZmvzAzM7+amRk/9nyJvzEeYz8cGHY/aGZmv8zMjD8AAIA/sUmLP7O9oz9mB68/aGamP8nMjD80M7M/oMi9P88Epb9xzeI/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAoAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletLine": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAQAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletLinePoly": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AACAPwAAgD8AAABA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAQAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAYAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletMixed": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQAAAgEAAAIBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "qqqqP+/u7j6JiAi+pPb3PlnTOL+vOlM+8JMOvplWpb9ZpNw+u1SMv3obDL/yxCQ/oQbYvwOMDD5BMFM/7gAvv0Cnrj+4J4Y/kwkLPnNyBUAYRpw/WO3QP4ShUT8dvrk/au4eQDziCb4aGc8/yJ9HP4NqBsDvpPA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "FLAyP2F52L4mZvc9RKTPPQYIob8sCbg+VyM0v+lKWr9Abg4/6ZPUv5DJ3b0H4UQ/7uWOv7PkVT+QsHM/WvzlvQ0EBEDgZ5Y/6L53P9PIsD9JqKw/zbUdQApL6z1PIMo/z5/HPw6qmb/eSeE/6p9Hv3yVecCIrQdA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AAAAAAIAAAADAAAAAgAAAAMAAAACAAAAAwAAAAIAAAADAAAAAgAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAMAAAACAAAAAwAAAAIAAAADAAAAAgAAAAMAAAACAAAAAgAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA6+NnPoOeir8EbJ4+bzqfviw9lL8eL/A+y5e+vy6wd76kGzs/Z0vGv8f1nD6wEVs//WuAvilc8j8od5I/O0abPubA+D91kp8/n/0SQMBigz7y08Y/3rcVQFL8mb7P7tE/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"tilt": {
+"data": "AAAAAM3MzD7NzMw+zcxMP83MTD+amZk/mpmZP83MzD/NzMw/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAoAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletMixed2": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQAAAgEAAAIBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "q6qqP+3u7j6IiAi+pPb3PlnTOL+vOlM+8JMOvplWpb9ZpNw+u1SMv3obDL/yxCQ/oQbYvwOMDD5BMFM/7gAvv0Cnrj+4J4Y/kwkLPnNyBUAYRpw/WO3QP4ShUT8dvrk/au4eQDziCb4aGc8/1N1dP////7/v7u4/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "qP09P1rTuL6wOtM9RKTPPQYIob8sCbg+VyM0v+lKWr9Abg4/6ZPUv5DJ3b0H4UQ/7uWOv7PkVT+QsHM/WvzlvQ0EBEDgZ5Y/6L53P9PIsD9JqKw/zbUdQApL6z1PIMo/z5/HPw6qmb/eSeE/qc5pv9+4gcAZ/ghA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AwAAAAIAAAADAAAAAgAAAAMAAAACAAAAAwAAAAIAAAADAAAAAwAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AgAAAAMAAAACAAAAAwAAAAIAAAADAAAAAgAAAAMAAAACAAAAAQAAAA==",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA6+NnPoOeir8EbJ4+bzqfviw9lL8eL/A+y5e+vy6wd76kGzs/Z0vGv8f1nD6wEVs//WuAvilc8j8od5I/O0abPubA+D91kp8/n/0SQMBigz7y08Y/3rcVQFL8mb7P7tE/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"tilt": {
+"data": "AAAAAM3MzD7NzMw+zcxMP83MTD+amZk/mpmZP83MzD/NzMw/AAAAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAoAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletMixedPoly": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AACAPwAAgD8AAABAAAAAQAAAAEAAAABAAABAQAAAQEAAAEBAAABAQAAAgEAAAIBAAACAQAAAgEAAAKBA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "qqqqP+/u7j6JiAi+pPb3PlnTOL+vOlM+30z8PXxhlb+qCrE+PA50veYbnb+ITc4+TgZ/vjyWl78uN+g+u1SMv3obDL/yxCQ/kv7Iv1YWCb6fR0I/EBPQv0wFXT0rqk0/JN7Jv+6Jej6b5lc/7gAvv0Cnrj+4J4Y/9X0PvpqB/D+GYJU/aIxOPdyRAUD1B5o/BFJ3Pr15/D8VQp4/WO3QP4ShUT8dvrk/dPgXQIusEz7tRsk/QCAbQC6VRL0fNs0/uqEXQGvodL6Hz9A/yJ9HP4NqBsDvpPA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "FLAyP2F52L4mZvc9LAUzPv//j79Xu6c+IELEO2/vm7/DU8Q+wJc/vk3vmr8+P+A+VyM0v+lKWr9Abg4/LsvDv0FjQL6isT4/giLPv7BAVLzkw0k/4HDNv1AoOz6Gu1Q/7uWOv7PkVT+QsHM/9ypIvuFu9z/X65M/YLeMvAMuAUCVbpg/khc4PkoZAEC18Zw/6L53P9PIsD9JqKw/CXsVQAU5TT5vDcg/D8saQA7rozxF28s/lYsZQDLYNb5AsM8/z5/HPw6qmb/eSeE/6p9Hv3yVecCIrQdA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AAAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAA",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAAAgAAAAIAAAACAAAA",
+"domain": "POINT",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA6+NnPoOeir8EbJ4+ZI+SPfjCmr/+Wbo+MCkAvl5Inr9PR9g+bzqfviw9lL8eL/A+y5e+vy6wd76kGzs/9THOv9SSo72d3UU/ngPRv2SN9z1zkFE/Z0vGv8f1nD6wEVs//WuAvilc8j8od5I/5qGtvSrKAEA11ZY/QrrxPbb1AUBVoZs/O0abPubA+D91kp8/n/0SQMBigz7y08Y/3nUaQCBAtD1rgMo/cXUbQPSP7b36kM4/3rcVQFL8mb7P7tE/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"tilt": {
+"data": "AAAAAM3MzD7NzMw+zczMPs3MzD7NzEw/zcxMP83MTD/NzEw/mpmZP5qZmT+amZk/mpmZP83MzD/NzMw/zczMP83MzD8AAABA",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAABIAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletNURBS": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AwAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQAAAgEAAAIBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"knots_mode": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA6+NnPoOeir8EbJ4+bzqfviw9lL8eL/A+y5e+vy6wd76kGzs/Z0vGv8f1nD6wEVs//WuAvilc8j8od5I/O0abPubA+D91kp8/n/0SQMBigz7y08Y/3rcVQFL8mb7P7tE/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAoAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletPolyQuad": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AAAAQAAAAEAAAABAAABAQAAAQEAAAEBA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "Sz65Pks+OT8AAAAAOHPEPmDTcj4AAAAAvBtPPwAAAAAAAAAAsEErQAAAAAAAAAAAr6k8QBhZkz0UWRM97XdIQNF+hz7Rfgc+SbhgQCThgj8k4QI/SRJbQBAxxD9pijU/rvU4QNFn1z+izy4/WII2P3rJhz9IL3k9QGQHPxhOdj/IjII8fmrLPn5qSz8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAwAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletQuad": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAIA/AACAPwAAAEAAAABAAABAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "Sz65Pks+OT8AAAAAvBtPPwAAAAAAAAAAsEErQAAAAAAAAAAA7XdIQNF+hz7Rfgc+SbhgQCThgj8k4QI/rvU4QNFn1z+izy4/WII2P3rJhz9IL3k9fmrLPn5qSz8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAgAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletRadiusField": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAA0I0zQAAAAAAAAAAAwRRFQC6YIj4umKI9vnZaQPK1Uz/ytdM+asAqQGJJzz/Dkh4/0h1iP0IEjj8oROA9SFmhPkhZIT8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAcAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletSpiral": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"f": {
+"data": "AAAAAAAAgD8AAIA/AAAAQAAAAEAAAEBAAABAQAAAgEAAAIBAAACgQA==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAA7+otPq/DlL82BKo+qNduvq36m7+KVuc+covIvx/EOb7vhz8/J1LOv61waz53gFc/+6FAvoUr/D/FP5Q/WeloPol7AEA+FJ4/0dcXQBcURT4pUsg/gOMZQIP6Zr5PptA/rgCItQAAQMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAoAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"FilletUnlimited": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAA==",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AQ==",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAAAAAAIA/AACAPwAAAEAAAABAAABAQAAAQEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "3o1nQN6N50AAAAAAVnEBQQAAAAAAAAAAAPJ2vgAAAAAAAAAAoVeKQIVeKUCFXqk/kDRjvyTN+MAkzXjAmDPjwNLxlb/p+ArA20UoQMbezT+NvRs/jOsGv4zrhr8AAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"curve_offsets": "AAAAAAgAAAA="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SeparateCurvesInverted": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AQAAAAMAAAAAAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAAA",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAgD8AAABAAAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAAAAAAAAgD8AAABA",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"knots_mode": {
+"data": "AAAAAAEAAAAAAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAA",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_weight": {
+"data": "AAAoQQAAOEEAAEhBAABYQQAAaEEAAHhBAACEQQAAjEEAAJRBAACcQQAApEEAAKxB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAAvhvPvxd5lr8AAIA/PVNtP1SaNkAAAABAAACAPwAAAIAAAAAAm1CGPqAGsL/NzMw+czjWv7ihKb/NzEw/huOWv0bD7T+amZk/0JnyPzLR4z/NzMw/y1QbQK214b8AAABAAACAPwAAAIAAAAAAcHjzv3s3Hr8AAIA/zVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "DAAAAAwAAAAMAAAA",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAJAAAADAAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"SeparatePoints": {
+"curves": {
+"attributes": {
+"curve_type": {
+"data": "AgAAAAEAAAABAAAAAwAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"cyclic": {
+"data": "AAEAAAA=",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"f": {
+"data": "AAAAAAAAQEAAAAAAAABAQAAAAEAAAABAAACgQAAAAEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"handle_left": {
+"data": "AfmxP2rsCz+e6R++WYKMv4N3BkCxRH8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_right": {
+"data": "/g0cP2rsC7+e6R8+7NunP6xdFEC8nrg/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"handle_type_left": {
+"data": "AQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"handle_type_right": {
+"data": "AQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT8"
+},
+"knots_mode": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_order": {
+"data": "BAAAAAQAAAAEAAAABAAAAAQAAAA=",
+"domain": "CURVE",
+"type": "INT8"
+},
+"nurbs_weight": {
+"data": "AAAAPwAAYEAAANBAAAAYQQAASEEAAHhBAACUQQAArEE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"position": {
+"data": "AACAPwAAAIAAAAAAzVrhMs3MDECamZk/AAAAAAAAAAAAAAAAAAAAPwAAgD8AAAAAPVNtP1SaNkAAAABAczjWv7ihKb/NzEw/y1QbQK214b8AAABAzVQbQKa14T8AAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"resolution": {
+"data": "AgAAAAwAAAAMAAAADAAAAAwAAAA=",
+"domain": "CURVE",
+"type": "INT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAEAAAABQAAAAcAAAAIAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+}
+},
+"version": "5.2.0 LTS"
+}

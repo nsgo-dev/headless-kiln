@@ -89,11 +89,66 @@ func deleteFrom(g *gn.Geometry, sel *gn.Field, d gn.Domain, mode int, inverted b
 			}
 			gatherAttrs(&in.Attributes, c.Attributes, map[gn.Domain][]int{gn.Instance: keep})
 			out.Instances = in
+		case *gn.Curves:
+			out.Curves = deleteCurves(c, d, del)
 		default:
-			return nil, errors.New("deleting curve points and curves is not evaluated yet")
+			return nil, errors.New("deleting elements of a volume is not evaluated")
 		}
 	}
 	return out, nil
+}
+
+// deleteCurves removes the curves or points del marks on domain d of c: a curve keeps its other points, and goes once it has none. A component left with no curves is gone.
+func deleteCurves(c *gn.Curves, d gn.Domain, del []bool) *gn.Curves {
+	var points, curves []int
+	offsets := []int32{0}
+	for k := range c.Size(gn.Curve) {
+		if d == gn.Curve && del[k] {
+			continue
+		}
+		n := 0
+		for i := c.CurveOffsets[k]; i < c.CurveOffsets[k+1]; i++ {
+			if d == gn.Point && del[i] {
+				continue
+			}
+			points = append(points, int(i))
+			n++
+		}
+		if n == 0 {
+			continue
+		}
+		curves = append(curves, k)
+		offsets = append(offsets, int32(len(points)))
+	}
+	if len(curves) == 0 {
+		return nil
+	}
+	out := &gn.Curves{CurveOffsets: offsets}
+	gatherAttrs(&out.Attributes, c.Attributes, map[gn.Domain][]int{gn.Point: points, gn.Curve: curves})
+	// The attributes of curve types no curve left has go: handles without Bezier curves, NURBS orders, weights and knots without NURBS curves, resolutions when all are poly and types when all are Catmull-Rom.
+	var count [4]int
+	types := out.Get("curve_type")
+	for k := range curves {
+		t := 0
+		if types != nil {
+			t = int(gn.ConvertArray(types.Data, gn.TInt).I[k])
+		}
+		if t >= 0 && t < 4 {
+			count[t]++
+		}
+	}
+	remove := func(when bool, names ...string) {
+		if when {
+			for _, name := range names {
+				out.Remove(name)
+			}
+		}
+	}
+	remove(count[2] == 0, "handle_left", "handle_right", "handle_type_left", "handle_type_right")
+	remove(count[3] == 0, "nurbs_order", "nurbs_weight", "knots_mode")
+	remove(count[1] == len(curves), "resolution")
+	remove(count[0] == len(curves), "curve_type")
+	return out
 }
 
 // kept lists the elements del does not delete.
