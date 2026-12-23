@@ -1046,12 +1046,17 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	customs := bi.customAttributes(o, m)
 	var table customTable
 	row := make([]float32, 0, 16)
+	// keyNormals holds each shape key's corner normals, on which Blender's exporter splits vertices as on the mesh's own.
+	keyNormals := bi.keyCornerNormals(m, undisplaced != nil)
+	var keyTable customTable
+	var keyRow []float32
 	type key struct {
 		v     int32
 		n     [3]float32
 		uv    [2]float32
 		col   [4]float32
 		extra int32
+		keyN  int32
 	}
 	var w polymesh.Welder[key]
 	// corners holds a corner of each vertex, whose normal is the vertex's.
@@ -1093,6 +1098,14 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 						row = append(row, customs[i].at(m, f, int(c))...)
 					}
 					kv.extra = table.id(row)
+				}
+				if keyNormals != nil {
+					keyRow = keyRow[:0]
+					for _, kn := range keyNormals {
+						r := roundNormal(kn[c])
+						keyRow = append(keyRow, r[:]...)
+					}
+					kv.keyN = keyTable.id(keyRow)
 				}
 				vi := w.Vertex(kv)
 				if int(vi) == len(corners) {
@@ -1139,7 +1152,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		}
 		d.mats = append(d.mats, mi)
 	}
-	d.morph = bi.shapeKeys(o, m, im)
+	d.morph = bi.shapeKeys(o, m, im, corners, normals, keyNormals)
 	bi.morphs[o] = d.morph
 	base := m.Positions
 	if undisplaced != nil {
@@ -1210,13 +1223,30 @@ func (bi *blendImport) displace(o *blend.Object, m *blend.Mesh, normals [][3]flo
 	return &moved, d.Normals, m.Positions
 }
 
-// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, scaled at each vertex by the key's vertex group if it has one, at its value (0 when muted). Absolute keys are offsets from the reference key at their weights at the mesh's evaluation time.
-func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ixMorph {
+// keyCornerNormals returns the corner normals of m in the shape of each of its shape keys but the reference key: m's sharp edges, flat faces and custom normals in the key's positions, whatever the key is relative to and its vertex group, as Blender's glTF exporter writes a morph target's NORMAL as the key's normals less the mesh's (observed against ShapeKey.normals_split_get). It is nil for a mesh without such keys, a key that does not fit its vertices, or a displaced mesh, whose keys leave out the material's displacement so their normals would not compare with the displaced mesh's.
+func (bi *blendImport) keyCornerNormals(m *blend.Mesh, displaced bool) [][][3]float32 {
+	if displaced || len(m.ShapeKeys) < 2 {
+		return nil
+	}
+	out := make([][][3]float32, 0, len(m.ShapeKeys)-1)
+	for _, k := range m.ShapeKeys[1:] {
+		if len(k.Positions) != len(m.Positions) {
+			return nil
+		}
+		shaped := *m
+		shaped.Positions = k.Positions
+		out = append(out, shaped.CornerNormals(bi.sc.Version))
+	}
+	return out
+}
+
+// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, scaled at each vertex by the key's vertex group if it has one, at its value (0 when muted). Absolute keys are offsets from the reference key at their weights at the mesh's evaluation time. With the keys' corner normals (keyCornerNormals), each target also offsets the normal of each vertex of im, corner corners[i] of vertex i, by the key's corner normal less the mesh's, normals.
+func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh, corners []int32, normals [][3]float32, keyNormals [][][3]float32) *ixMorph {
 	if len(m.ShapeKeys) < 2 {
 		return nil
 	}
 	morph := &ixMorph{}
-	for _, k := range m.ShapeKeys[1:] {
+	for ki, k := range m.ShapeKeys[1:] {
 		rel := m.ShapeKeys[0]
 		if k.Relative >= 0 && k.Relative < len(m.ShapeKeys) {
 			rel = m.ShapeKeys[k.Relative]
@@ -1230,6 +1260,13 @@ func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ix
 				w = mask[v]
 			}
 			t.pos[i] = [3]float64{w * float64(a[0]-b[0]), w * float64(a[1]-b[1]), w * float64(a[2]-b[2])}
+		}
+		if keyNormals != nil {
+			t.nrm = make([][3]float64, len(im.points))
+			for i, c := range corners {
+				a, b := keyNormals[ki][c], normals[c]
+				t.nrm[i] = [3]float64{float64(a[0] - b[0]), float64(a[1] - b[1]), float64(a[2] - b[2])}
+			}
 		}
 		im.targets = append(im.targets, t)
 		morph.names = append(morph.names, k.Name)
