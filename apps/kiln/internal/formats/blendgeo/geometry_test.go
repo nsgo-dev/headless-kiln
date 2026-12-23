@@ -321,3 +321,5 @@ func TestTopology(t *testing.T) { checkGeometryFixture(t, "topo_b52") }
 func TestCurves(t *testing.T) { checkGeometryFixture(t, "curve_b52") }
 
 func TestFields(t *testing.T) { checkGeometryFixture(t, "field_b52") }
+
+func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "meshop_b52") }
