@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -16,7 +17,9 @@ const (
 	latCatmullRom = 3
 )
 
-// Lattice is the Lattice modifier: in the lattice object's space each vertex moves by the lattice points' offsets from their places on the undeformed grid, blended per axis over the four grid points around it by the lattice's interpolation (linear, cardinal, B-spline or Catmull-Rom) with indices past the grid's ends held at its last point, by strength times its vertex group weight. A modifier without a lattice object moves nothing.
+// Lattice is the Lattice modifier: in the lattice object's space each vertex moves by the lattice points' offsets from their places on the undeformed grid, blended per axis over the four grid points around it by the lattice's interpolation (linear, cardinal, B-spline or Catmull-Rom) with indices past the grid's ends held at its last point, by strength times its vertex group weight. The lattice points are where the lattice object's own modifiers move them (latticePoints). A modifier without a lattice object moves nothing.
+//
+// The lattice's Outside setting changes nothing here: Blender recomputes the inner points from the outer ones only when the setting is turned on or the lattice is edited, and deforms by the points the file keeps, as observed by editing inner points with the setting on.
 func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	lat := md.Objects["object"]
@@ -37,7 +40,10 @@ func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	kinds := [3]int64{lt.Int("typeu"), lt.Int("typev"), lt.Int("typew")}
 	start := [3]float64{lt.Float("fu"), lt.Float("fv"), lt.Float("fw")}
 	step := [3]float64{lt.Float("du"), lt.Float("dv"), lt.Float("dw")}
-	points := lt.Elems("def")
+	points, err := latticePoints(lat, lt, n[0]*n[1]*n[2])
+	if err != nil {
+		return nil, err
+	}
 	if n[0] < 1 || n[1] < 1 || n[2] < 1 || len(points) < n[0]*n[1]*n[2] {
 		return m, nil
 	}
@@ -52,14 +58,14 @@ func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		for u := range n[1] {
 			for i := range n[0] {
 				idx := (w*n[1]+u)*n[0] + i
-				vec := points[idx].Floats("vec")
+				vec := points[idx]
 				grid := [3]int{i, u, w}
 				for a := range 3 {
 					rest := start[a]
 					if n[a] > 1 {
 						rest += float64(grid[a]) * step[a]
 					}
-					offset[idx][a] = vec[a] - rest
+					offset[idx][a] = float64(vec[a]) - rest
 				}
 			}
 		}
@@ -134,4 +140,140 @@ func splineWeights(kind int64, t float64) [4]float64 {
 		c = 0.5
 	}
 	return [4]float64{-c*t3 + 2*c*t2 - c*t, (2-c)*t3 + (c-3)*t2 + 1, (c-2)*t3 + (3-2*c)*t2 + c*t, c*t3 - c*t2}
+}
+
+// latticeModifiers are the evaluators latticePoints runs a lattice object's own modifiers with: the deform modifiers, and Armature (latticeArmature), which an imported mesh's skin stands for but a lattice's points need run. They are set in init, as Modifiers holds Lattice.
+var latticeModifiers map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error)
+
+func init() {
+	latticeModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){"armature": latticeArmature}
+	for k, f := range Modifiers {
+		latticeModifiers[k] = f
+	}
+}
+
+// latticePoints returns the n points of lattice data lt, in its object's space, after the lattice object lat's own modifiers on in the viewport, in stack order, as Blender evaluates the lattice before a Lattice modifier reads it: each modifier is given a copy of lat whose mesh holds the points, with no faces, and their weights in the lattice's vertex groups. A modifier kiln does not evaluate on a lattice is an error naming it.
+func latticePoints(lat *blend.Object, lt blend.Value, n int) ([][3]float32, error) {
+	pm := &blend.Mesh{Name: lt.IDName(), Value: lt}
+	for _, p := range lt.Elems("def") {
+		if len(pm.Positions) == n {
+			break
+		}
+		vec := p.Floats("vec")
+		if len(vec) < 3 {
+			return nil, errors.New("a lattice point has no position")
+		}
+		pm.Positions = append(pm.Positions, [3]float32{float32(vec[0]), float32(vec[1]), float32(vec[2])})
+	}
+	if !slices.ContainsFunc(lat.Modifiers, func(md blend.Modifier) bool { return md.Viewport }) {
+		return pm.Positions, nil
+	}
+	on := *lat
+	on.Mesh = pm
+	for _, g := range lt.List("vertex_group_names") {
+		pm.VertexGroups = append(pm.VertexGroups, g.String("name"))
+	}
+	if len(pm.VertexGroups) > 0 {
+		on.VertexGroups = pm.VertexGroups
+	}
+	if dverts := lt.Elems("dvert"); len(dverts) == len(pm.Positions) {
+		pm.Weights = make([][]blend.Weight, len(dverts))
+		for i, dv := range dverts {
+			for _, w := range dv.Elems("dw") {
+				pm.Weights[i] = append(pm.Weights[i], blend.Weight{Group: int(w.Int("def_nr")), Weight: float32(w.Float("weight"))})
+			}
+		}
+	}
+	m := pm
+	for _, md := range lat.Modifiers {
+		if !md.Viewport {
+			continue
+		}
+		f := latticeModifiers[md.Kind]
+		if f == nil {
+			return nil, fmt.Errorf("the lattice %s's %s modifier %q is not evaluated", lat.Name, md.Kind, md.Name)
+		}
+		out, err := f(&on, m, md)
+		if err != nil {
+			return nil, fmt.Errorf("the lattice %s's %s modifier %q: %w", lat.Name, md.Kind, md.Name, err)
+		}
+		m = out
+	}
+	return m.Positions, nil
+}
+
+// The Armature modifier's deform flags (ArmatureModifierData.deformflag).
+const (
+	armatureGroups         = 1 << 0
+	armatureEnvelopes      = 1 << 1
+	armaturePreserveVolume = 1 << 2
+	armatureInvertGroup    = 1 << 4
+)
+
+// latticeArmature is the Armature modifier on a lattice's points, by vertex groups: every point moves by the weighted mean of how the deforming bones it is weighted to have moved from rest to the pose the file keeps (each bone's pose matrix after the inverse of its rest one, in the armature's space), its weights over those bones' groups normalised, a point weighted to none staying put; then the modifier's own vertex group blends it back by its weight. Bone envelopes and preserving volume are errors.
+func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+	v := md.Value
+	flag := v.Int("deformflag")
+	switch {
+	case flag&armatureEnvelopes != 0:
+		return nil, errors.New("deforming by bone envelopes is not evaluated")
+	case flag&armaturePreserveVolume != 0:
+		return nil, errors.New("preserving volume is not evaluated")
+	}
+	arm := md.Objects["object"]
+	if arm == nil || arm.Armature == nil || flag&armatureGroups == 0 || m.Weights == nil {
+		return m, nil
+	}
+	inv, ok := o.World.Inverse()
+	if !ok {
+		return nil, errors.New("the object's transform cannot be inverted")
+	}
+	armInv, ok := arm.World.Inverse()
+	if !ok {
+		return nil, errors.New("the armature's transform cannot be inverted")
+	}
+	pose := map[string]blend.Mat4{}
+	for _, pc := range arm.Value.Get("pose").List("chanbase") {
+		pose[pc.String("name")] = mat4(pc.Floats("pose_mat"))
+	}
+	// bones holds, for each vertex group that names a deforming bone, how the bone moves points in the object's space.
+	bones := map[int]blend.Mat4{}
+	for _, b := range arm.Armature.Bones {
+		g := slices.Index(o.VertexGroups, b.Name)
+		if !b.Deform || g < 0 {
+			continue
+		}
+		p, ok := pose[b.Name]
+		if !ok {
+			return nil, fmt.Errorf("the bone %q is not in %s's pose", b.Name, arm.Name)
+		}
+		rest, ok := b.Rest.Inverse()
+		if !ok {
+			return nil, fmt.Errorf("the rest transform of bone %q cannot be inverted", b.Name)
+		}
+		bones[g] = inv.Mul(arm.World).Mul(p).Mul(rest).Mul(armInv).Mul(o.World)
+	}
+	mask := groupWeights(o, m, v.String("defgrp_name"), flag&armatureInvertGroup != 0)
+	return moved(m, func(vi int, p [3]float64) [3]float64 {
+		if vi >= len(m.Weights) {
+			return p
+		}
+		var sum [3]float64
+		total := 0.0
+		for _, w := range m.Weights[vi] {
+			b, ok := bones[w.Group]
+			if !ok || w.Weight <= 0 {
+				continue
+			}
+			q := b.Point(p)
+			for k := range 3 {
+				sum[k] += float64(w.Weight) * q[k]
+			}
+			total += float64(w.Weight)
+		}
+		if total == 0 {
+			return p
+		}
+		return lerp3(p, [3]float64{sum[0] / total, sum[1] / total, sum[2] / total}, weightAt(mask, vi))
+	}), nil
 }
