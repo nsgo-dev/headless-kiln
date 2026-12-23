@@ -233,7 +233,7 @@ func (r *reader) fcurve(owner string, v Value) *FCurve {
 	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0}
 	for _, mv := range v.List("modifiers") {
 		m := r.fmodifier(mv)
-		if !m.Muted && (m.Type == fmodFilter || m.Type == fmodPython || m.Type == fmodSmooth || m.Type < fmodGenerator || m.Type > fmodSmooth) {
+		if !m.Muted && (m.Type == fmodFilter || m.Type == fmodPython || m.Type < fmodGenerator || m.Type > fmodSmooth) {
 			r.warn("animation", owner, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
 		}
 		c.Modifiers = append(c.Modifiers, m)

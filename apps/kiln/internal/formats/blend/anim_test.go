@@ -269,6 +269,46 @@ func TestFModifiersMatchBlender(t *testing.T) {
 	}
 }
 
+// TestSmoothFModifierMatchesBlender evaluates every curve of the smooth fixture (testdata/gen/make_smooth_fixtures.py), each shaped by a Smooth (Gaussian) F-curve modifier with its settings, influence and frame range, over CONSTANT keys and baked samples, before other modifiers and after one, where it does nothing as a Cycles modifier after another does, at the frames Blender evaluated them at, within 1e-5, with nothing reported.
+func TestSmoothFModifierMatchesBlender(t *testing.T) {
+	data, err := os.ReadFile("testdata/deform/smooth_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		Frames []float64
+		Curves map[string][]float64
+	}
+	if err := json.Unmarshal(data, &g); err != nil {
+		t.Fatal(err)
+	}
+	sc := readFixture(t, "deform/smooth_b52")
+	for _, w := range sc.Warnings {
+		t.Errorf("warning %+v", w)
+	}
+	o := findObject(t, sc, "Smoothed")
+	curves := map[string]*FCurve{}
+	for _, c := range o.Anim.Action.SlotFor(o.Anim.SlotHandle, "OB").Curves {
+		curves[c.Path] = c
+	}
+	if len(curves) != len(g.Curves) {
+		t.Errorf("%d curves, want %d", len(curves), len(g.Curves))
+	}
+	for _, path := range sortedKeys(g.Curves) {
+		c := curves[path]
+		if c == nil {
+			t.Errorf("curve %s missing", path)
+			continue
+		}
+		for i, f := range g.Frames {
+			if want, got := g.Curves[path][i], c.Eval(f); math.Abs(got-want) > 1e-5 {
+				t.Errorf("%s at frame %g: %.6f, want %.6f", path, f, got, want)
+				break
+			}
+		}
+	}
+}
+
 // TestDriversMatchBlender evaluates the driver fixtures, which drive custom properties, an object's location and a shape key with each driver and variable type, every transform space, channel and rotation mode, and the simple expressions, at the frames Blender evaluated them at, within 1e-4; an expression outside the simple subset must be reported rather than evaluated.
 func TestDriversMatchBlender(t *testing.T) {
 	type driverGolden struct {
