@@ -151,6 +151,9 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
 		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)
 	}
+	if _, _, stderr := clitest1.RunCapture(t, "dqs", "-time", "1"); !strings.Contains(stderr, "-time is now -t; -frame now counts from 1, as on render, so the old -frame N is -frame N+1\n") {
+		t.Errorf("kiln dqs -time: stderr %q lacks the frame note", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "export", "-replace", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("export's -only is not animconcat's, yet -replace points at it: %q", stderr)
 	}

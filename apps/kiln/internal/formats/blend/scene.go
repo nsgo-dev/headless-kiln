@@ -39,6 +39,8 @@ type Scene struct {
 	ConstraintActions map[*Block]*Action
 	// others reads OtherActions.
 	others func() []*Action
+	// Render says the scene is read as Blender renders it (Options.Render): Modifier.Viewport then says whether a modifier is on in renders, the modifiers and the curve, surface, text and metaball objects take their render levels, steps and resolutions, the Geometry Nodes Is Viewport node is off, and Object.Hidden marks the objects disabled in renders.
+	Render bool
 	// WorkingSpace is the colour space of the file's colours and of Cycles' shading, Linear Rec.709 unless the file sets another (Blender 5.0 and later).
 	WorkingSpace string
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
@@ -166,6 +168,8 @@ type Object struct {
 	Duplis        []Dupli
 	InstancedBy   *Object
 	HideInstancer bool
+	// Hidden says, with Options.Render, that Blender does not render the object: it is disabled in renders, unless its action keys that, or every collection of the scene it is in is, or is in one that is. It keeps its place and data, which its children, the meshes it deforms and the modifiers that read it need, but draws nothing.
+	Hidden bool
 	// Skeleton is the armature object an Armature modifier, or an armature parent of the old skeletal kind, deforms the object's mesh with.
 	Skeleton *Object
 	// Modifiers lists the object's modifiers in stack order, the Armature modifier included.
@@ -185,6 +189,8 @@ type Collection struct {
 	Name    string
 	Offset  [3]float64
 	Objects []*Object
+	// Hidden says, with Options.Render, that the collection is disabled in renders, so an empty instancing it shows nothing.
+	Hidden bool
 	// Value views the collection's struct.
 	Value Value
 }
@@ -195,7 +201,7 @@ type Modifier struct {
 	// Type is the modifier's SDNA struct, such as SubsurfModifierData; Kind the short name kiln reports it by, such as subsurf.
 	Type string
 	Kind string
-	// Viewport and Render say whether the modifier is on in the viewport and in renders; OnSpline that it is set to Apply on Spline, moving a curve's control points rather than its mesh (Object.SplineModifiers).
+	// Viewport and Render say whether the modifier is on in the viewport and in renders, Viewport whether it is on in renders when the scene is read as Blender renders it (Scene.Render); OnSpline that it is set to Apply on Spline, moving a curve's control points rather than its mesh (Object.SplineModifiers).
 	Viewport, Render, OnSpline bool
 	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms; a Particle System modifier's hold the instance_object its particle settings render particles as.
 	Objects map[string]*Object
@@ -211,6 +217,9 @@ type Modifier struct {
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
 	Warn func(detail string)
 }
+
+// ForRender reports whether the modifier is evaluated as Blender renders it (Scene.Render), at its render levels, steps and resolutions.
+func (m Modifier) ForRender() bool { return m.Scene != nil && m.Scene.Render }
 
 // Mesh is a mesh's geometry as Blender keeps it: positions per vertex, faces as runs of corners, and attributes per vertex, edge, face or corner.
 type Mesh struct {
@@ -400,6 +409,8 @@ type Options struct {
 	FileName string
 	// Scene names the scene to take out, one of Scene.Scenes; empty takes the active scene.
 	Scene string
+	// Render reads the scene as Blender renders it rather than as its viewport shows it (Scene.Render).
+	Render bool
 }
 
 // ReadOptions is Read with options.
@@ -462,7 +473,7 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName, open: opts.Open}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName, Render: opts.Render, open: opts.Open}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.sc.material = r.material
 	r.sc.object = func(v Value) *Object {
 		o := r.object(v.Block())
@@ -573,7 +584,10 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	r.polygonizeMetaballs()
 	r.lightLinks()
-	r.renderHidden()
+	// Read as Blender renders it, what is hidden in renders draws nothing, so there is nothing to report.
+	if !r.render() {
+		r.renderHidden()
+	}
 	if scene.Valid() {
 		if b := scene.Deref("camera"); b != nil {
 			r.sc.Camera = r.objects[b]
@@ -671,7 +685,7 @@ func (r *reader) unlinked(b *Block) bool {
 	return true
 }
 
-// sceneObjects lists the objects of scene's collections, as Blender's glTF exporter takes them by default: hidden, disabled and excluded ones included, but none of the collection named glTF_not_exported, which are reported.
+// sceneObjects lists the objects of scene's collections, as Blender's glTF exporter takes them by default: hidden, disabled and excluded ones included, but none of the collection named glTF_not_exported, which are reported. With Options.Render it marks Hidden the objects no collection of the scene shows in renders (renderShown).
 func (r *reader) sceneObjects(scene Value) []*Block {
 	var obs []*Block
 	for _, b := range collectionObjects(scene.Get("master_collection")) {
@@ -679,7 +693,52 @@ func (r *reader) sceneObjects(scene Value) []*Block {
 			obs = append(obs, b)
 		}
 	}
+	if r.render() {
+		shown := renderShown(scene.Get("master_collection"))
+		for _, b := range obs {
+			if !shown[b] {
+				r.object(b).Hidden = true
+			}
+		}
+	}
 	return obs
+}
+
+// render reports whether the scene is read as Blender renders it (Options.Render).
+func (r *reader) render() bool { return r.sc != nil && r.sc.Render }
+
+// keysHideRender reports whether an action or NLA strip of d keys hide_render.
+func keysHideRender(d *AnimData) bool {
+	for _, s := range d.Actions() {
+		for _, sl := range s.Action.Slots {
+			if slices.ContainsFunc(sl.Curves, func(c *FCurve) bool { return c.Path == "hide_render" }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// renderShown returns the objects of collection col and its child collections that a path of collections none of which is disabled in renders reaches, the objects Blender's render depsgraph holds.
+func renderShown(col Value) map[*Block]bool {
+	shown, seen := map[*Block]bool{}, map[*Block]bool{}
+	var walk func(col Value)
+	walk = func(col Value) {
+		if !col.Valid() || seen[col.Block()] || col.Int("flag")&colHideRender != 0 {
+			return
+		}
+		seen[col.Block()] = true
+		for _, co := range col.List("gobject") {
+			if b := co.Deref("ob"); b != nil {
+				shown[b] = true
+			}
+		}
+		for _, cc := range col.List("children") {
+			walk(cc.Get("collection"))
+		}
+	}
+	walk(col)
+	return shown
 }
 
 // notExported reports whether object block b is in the glTF_not_exported collection, warning the first time.
@@ -743,7 +802,7 @@ func (r *reader) collection(col Value) *Collection {
 	if c := r.cols[col.Block()]; c != nil {
 		return c
 	}
-	c := &Collection{Name: col.IDName(), Value: col}
+	c := &Collection{Name: col.IDName(), Value: col, Hidden: r.render() && col.Int("flag")&colHideRender != 0}
 	if off := col.Floats("instance_offset", "dupli_ofs"); len(off) == 3 {
 		c.Offset = [3]float64{off[0], off[1], off[2]}
 	}
@@ -805,6 +864,8 @@ func (r *reader) object(b *Block) *Object {
 	}
 	r.local(o, v)
 	o.Anim = r.animData(v)
+	// An object whose action keys its render visibility is drawn, its clip hiding it at the frames it is hidden.
+	o.Hidden = r.render() && v.Int("restrictflag")&obHideRender != 0 && !keysHideRender(o.Anim)
 	if o.Type == "curve" && data.Valid() {
 		o.DataAnim = r.animData(data)
 	}
@@ -1008,6 +1069,9 @@ func (r *reader) modifier(md Value) Modifier {
 	}
 	mode := head.Int("mode")
 	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, OnSpline: mode&modifierOnSpline != 0, Value: md}
+	if r.render() {
+		m.Viewport = m.Render
+	}
 	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
 	m.Scene = r.sc
 	if open, f := r.open, md.f; open != nil {

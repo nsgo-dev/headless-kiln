@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // ClothPreset identifies a built-in procedural cloth sheet preset.
@@ -238,9 +239,11 @@ type ClothSimOptions struct {
 	Body *ClothBody
 	// BodyPinJoint names the joint every pinned particle follows; empty binds each to the heaviest joint of the body's nearest skin vertex.
 	BodyPinJoint string
+	// Hardware, when set, runs the frames on NSGo Game's gpuxpbd compute solver on this GPU in float32 instead of the CPU's float64 Gauss-Seidel PBD; SimulateCloth fails when ClothGPUGap names a feature it lacks.
+	Hardware *gpu.HardwareRenderer
 }
 
-// ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting.
+// ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting. CollisionHits counts the CPU's obstacle and floor projections, one per particle and substep, or on the GPU the free particles resting on the floor at the end of each frame.
 type ClothSimStats struct {
 	Preset           string                          `json:"preset,omitempty"`
 	Pin              string                          `json:"pin"`
@@ -444,8 +447,30 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	simTime := 0.0
 	collisionHits := 0
 
+	var cg *clothGPU
+	var gpuErr error
+	if opts.Hardware != nil {
+		if gap := ClothGPUGap(opts); gap != "" {
+			return nil, fmt.Errorf("clothsim: the GPU solver has no %s", gap)
+		}
+		stiff := [clothConstraintInternal + 1]float64{norm.stiffness, norm.stiffness * 0.75, norm.stiffness * 0.35, norm.stiffness}
+		if cg, err = newClothGPU(opts.Hardware, pos, invMass, constraints, stiff, norm, dtFrame); err != nil {
+			return nil, err
+		}
+		defer cg.close()
+	}
+
 	// stepOneFrame advances one frame of h seconds; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps, frame -1 being its rest pose.
 	stepOneFrame := func(from, to int, u0, u1, h float64) {
+		if cg != nil {
+			// Without a body every frame lasts dtFrame.
+			if gpuErr == nil {
+				var hits int
+				hits, gpuErr = cg.step(pos)
+				collisionHits += hits
+			}
+			return
+		}
 		if tear != nil {
 			tear.beginFrame()
 		}
@@ -634,6 +659,10 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		for range norm.frames {
 			stepOneFrame(-1, -1, 0, 1, dtFrame)
 		}
+	}
+
+	if gpuErr != nil {
+		return nil, gpuErr
 	}
 
 	if tear != nil {

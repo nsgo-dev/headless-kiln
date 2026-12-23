@@ -15,7 +15,7 @@ import (
 func PoseBakeWorld(t *testing.T, dir, in string, at float64) []float32 {
 	t.Helper()
 	out := filepath.Join(dir, fmt.Sprintf("%s.%g.static.glb", filepath.Base(in), at))
-	if code, _, stderr := clitest1.RunCapture(t, "pose", "bake", in, "-clip", "walk", "-time", fmt.Sprint(at), "-recalc-tangents=false", "-o", out); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "pose", "bake", in, "-clip", "walk", "-t", fmt.Sprint(at), "-recalc-tangents=false", "-o", out); code != clicore.ExitOK {
 		t.Fatalf("pose bake %s: exit %d\n%s", in, code, stderr)
 	}
 	raw, err := os.ReadFile(out)

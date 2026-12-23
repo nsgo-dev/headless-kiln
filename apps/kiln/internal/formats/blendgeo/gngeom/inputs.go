@@ -11,9 +11,9 @@ func sceneTime(x *gn.Exec) error {
 	return nil
 }
 
-// isViewport is on: kiln evaluates modifiers as the viewport shows them, those enabled for the viewport.
+// isViewport is on where kiln evaluates the modifiers as the viewport shows them, and off where it evaluates them as Blender renders them (blend.Scene.Render).
 func isViewport(x *gn.Exec) error {
-	x.SetField("Is Viewport", gn.Single(gn.BoolValue(true)))
+	x.SetField("Is Viewport", gn.Single(gn.BoolValue(x.Env.Scene == nil || !x.Env.Scene.Render)))
 	return nil
 }
 
