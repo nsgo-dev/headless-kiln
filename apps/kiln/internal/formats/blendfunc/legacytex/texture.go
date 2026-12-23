@@ -169,7 +169,7 @@ func (t *Texture) Evaluate(p [3]float32) Result {
 	return r
 }
 
-// ForModifier returns the result as Blender's modifiers read it (BKE_texture_get_value): a colour result's intensity becomes the average of its RGB, and an intensity result's RGB becomes its intensity.
+// ForModifier returns the result as Blender's texture-driven modifiers use it, as observed through the Displace modifier: a colour result's intensity becomes the average of its RGB, and an intensity result's RGB becomes its intensity.
 func (r Result) ForModifier() Result {
 	if r.HasColor {
 		r.Intensity = float32(float32(1.0/3.0) * (r.RGBA[0] + r.RGBA[1] + r.RGBA[2]))
