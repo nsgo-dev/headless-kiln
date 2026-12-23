@@ -578,7 +578,7 @@ func TestDualMesh(t *testing.T) { checkGeometryFixture(t, "mesh/dual_b52") }
 // TestMergeByDistance holds Merge by Distance in each mode, and Merge Points, to Blender on point clouds and meshes.
 func TestMergeByDistance(t *testing.T) { checkGeometryFixture(t, "mesh/merge_b52") }
 
-// TestUVTangent holds UV Tangent to Blender by each method, the tangents within 1e-4, which the corner normals' rounding moves by about 1e-5.
+// TestUVTangent holds UV Tangent to Blender by each method, the tangents within 1e-4, which the corner normals' rounding moves by about 1e-5, and Pack UV Islands on a layout without ties.
 func TestUVTangent(t *testing.T) {
 	geomTol = func(name, attr string) float64 {
 		if attr == "mesh t" {
