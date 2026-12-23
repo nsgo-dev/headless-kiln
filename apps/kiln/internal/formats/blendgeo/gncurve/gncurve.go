@@ -1,6 +1,6 @@
-// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star), Curve to Mesh, Set Spline Type, the handle nodes, the curve inputs and the spline setters, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
+// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star), Curve to Mesh, Curve to Points, Sample Curve, the normals of curves, Set Spline Type, the handle nodes, the curve inputs and the spline setters, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py and make_spline_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py, make_spline_fixtures.py and make_frame_fixtures.py, without reference to Blender's source code.
 package gncurve
 
 import (
@@ -40,6 +40,9 @@ func Nodes() gn.Registry {
 		"GeometryNodeCurveSetHandles":             {Exec: setHandleType},
 		"GeometryNodeSetCurveHandlePositions":     {Exec: setHandlePositions},
 		"GeometryNodeCurveSplineType":             {Exec: setSplineType},
+		"GeometryNodeSetCurveNormal":              {Exec: setCurveNormal},
+		"GeometryNodeCurveToPoints":               {Exec: curveToPoints},
+		"GeometryNodeSampleCurve":                 {Exec: sampleCurve},
 	}
 }
 

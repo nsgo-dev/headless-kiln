@@ -50,3 +50,18 @@ var (
 	setNURBSOrder       = builtinSetter("Curves", "Order", "nurbs_order", gn.Curve, gn.DInt8, 1)
 	setNURBSWeight      = builtinSetter("Curves", "Weight", "nurbs_weight", gn.Point, gn.DFloat, 0)
 )
+
+// curvesNode reads geometry input key and sets output key to it with fn applied to its curves.
+func curvesNode(x *gn.Exec, key string, fn func(c *gn.Curves) (gn.Component, error)) error {
+	return gngeom.GeometryNode(x, key, func(comp gn.Component) (gn.Component, error) {
+		c, ok := comp.(*gn.Curves)
+		if !ok {
+			return comp, nil
+		}
+		return fn(c)
+	})
+}
+
+func writeCurves(c *gn.Curves, name string, d gn.Domain, dt gn.DataType, sel, value *gn.Field) (gn.Component, error) {
+	return gngeom.Write(c, name, d, dt, sel, value)
+}

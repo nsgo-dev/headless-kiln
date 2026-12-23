@@ -190,56 +190,17 @@ func evaluate(c *gn.Curves) *evaluated {
 	return e
 }
 
-// catmullRom evaluates curve k as a uniform Catmull-Rom spline through its points: Resolution points per span, an open curve's end points repeated to bound its first and last span, and its last point.
+// catmullRom evaluates curve k as a Catmull-Rom curve (blendcurve.CatmullRom).
 func (e *evaluated) catmullRom(v *view, k int) {
 	lo, hi := v.span(k)
-	n := hi - lo
-	if n == 0 {
-		return
-	}
-	add := func(terms []blendcurve.Term) {
+	for _, terms := range blendcurve.CatmullRom(hi-lo, v.resolution(k), v.isCyclic(k)) {
 		var p v3
-		for _, t := range terms {
-			p = p.add(v.point(t.Point).scale(t.Weight))
+		for j, t := range terms {
+			terms[j].Point = lo + t.Point
+			p = p.add(v.point(lo + t.Point).scale(t.Weight))
 		}
 		e.pos = append(e.pos, p)
 		e.terms = append(e.terms, terms)
-	}
-	if n == 1 {
-		add([]blendcurve.Term{{Point: lo, Weight: 1}})
-		return
-	}
-	cyclic := v.isCyclic(k)
-	res := max(1, v.resolution(k))
-	spans := n - 1
-	if cyclic {
-		spans = n
-	}
-	at := func(i int) int {
-		switch {
-		case cyclic:
-			return lo + (i%n+n)%n
-		case i < 0:
-			return lo
-		case i >= n:
-			return hi - 1
-		}
-		return lo + i
-	}
-	for s := range spans {
-		for j := range res {
-			t := float64(j) / float64(res)
-			t2, t3 := t*t, t*t*t
-			w := [4]float64{0.5 * (-t3 + 2*t2 - t), 0.5 * (3*t3 - 5*t2 + 2), 0.5 * (-3*t3 + 4*t2 + t), 0.5 * (t3 - t2)}
-			terms := make([]blendcurve.Term, 4)
-			for q := range 4 {
-				terms[q] = blendcurve.Term{Point: at(s - 1 + q), Weight: w[q]}
-			}
-			add(terms)
-		}
-	}
-	if !cyclic {
-		add([]blendcurve.Term{{Point: hi - 1, Weight: 1}})
 	}
 }
 

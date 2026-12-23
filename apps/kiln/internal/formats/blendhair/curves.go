@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
 )
 
 // Evaluated is curves evaluated as Blender draws them: each curve's evaluated points in one run, with the curves' point attributes interpolated to them and their curve attributes given to every point of their curve.
@@ -90,35 +91,12 @@ func Evaluate(c *blend.Curves) *Evaluated {
 		}
 		switch c.Types[k] {
 		case blend.CurveCatmullRom:
-			cyclic := c.Cyclic[k]
-			if n == 1 {
-				add(k, []int{lo}, []float64{1})
-				break
-			}
-			res := max(1, int(c.Resolution[k]))
-			spans := n - 1
-			if cyclic {
-				spans = n
-			}
-			at := func(i int) int {
-				switch {
-				case cyclic:
-					return lo + (i%n+n)%n
-				case i < 0:
-					return lo
-				case i >= n:
-					return hi - 1
+			for _, terms := range blendcurve.CatmullRom(n, int(c.Resolution[k]), c.Cyclic[k]) {
+				idx, w := make([]int, len(terms)), make([]float64, len(terms))
+				for j, t := range terms {
+					idx[j], w[j] = lo+t.Point, t.Weight
 				}
-				return lo + i
-			}
-			for s := range spans {
-				idx := []int{at(s - 1), at(s), at(s + 1), at(s + 2)}
-				for j := range res {
-					add(k, idx, catmullRom(float64(j)/float64(res)))
-				}
-			}
-			if !cyclic {
-				add(k, []int{hi - 1}, []float64{1})
+				add(k, idx, w)
 			}
 		case blend.CurvePoly:
 			for i := lo; i < hi; i++ {
@@ -136,12 +114,6 @@ func Evaluate(c *blend.Curves) *Evaluated {
 		e.Cyclic = append(e.Cyclic, c.Cyclic[k])
 	}
 	return e
-}
-
-// catmullRom returns the weights of the four control points around a span of the uniform Catmull-Rom spline at t in [0, 1] along it.
-func catmullRom(t float64) []float64 {
-	t2, t3 := t*t, t*t*t
-	return []float64{0.5 * (-t3 + 2*t2 - t), 0.5 * (3*t3 - 5*t2 + 2), 0.5 * (-3*t3 + 4*t2 + t), 0.5 * (t3 - t2)}
 }
 
 func boolValue(b bool) float64 {
