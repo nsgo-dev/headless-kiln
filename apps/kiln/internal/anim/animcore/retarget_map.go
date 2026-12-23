@@ -612,6 +612,8 @@ func detectRigBoneMapWithNodes(doc *gltf.Document) (RigBoneMap, map[string]int, 
 
 	// Pass 1: VRM extension explicit humanoid bone bindings.
 	hasVRMExt := applyVRMExtensionBindings(doc, g, assign)
+	// Pass 1b: VRM 1.0 thumb names, which name the thumb's bones one step further out than Unity's and VRM 0.x's.
+	applyVRM1ThumbNames(g, assign)
 
 	// Score conventions from joint names.
 	detectedConv, convScore := detectConvention(g, hasVRMExt)
@@ -715,7 +717,11 @@ func applyVRMExtensionBindings(doc *gltf.Document, g *skeletonGraph, assign func
 				if entry.Node == nil || !g.jointSet[*entry.Node] {
 					continue
 				}
-				if slot, ok := VrmBoneToSlot[k]; ok {
+				slot, ok := vrm1ThumbSlots[k]
+				if !ok {
+					slot, ok = VrmBoneToSlot[k]
+				}
+				if ok {
 					assign(slot, *entry.Node)
 				}
 			}
@@ -743,6 +749,42 @@ func applyVRMExtensionBindings(doc *gltf.Document, g *skeletonGraph, assign func
 		}
 	}
 	return found
+}
+
+// vrm1ThumbSlots maps VRM 1.0's thumb bones to canonical slots. VRM 1.0 names the thumb's bones metacarpal, proximal and distal where VRM 0.x and Unity name them proximal, intermediate and distal, so its thumbProximal is the canonical intermediate bone, not the proximal one VrmBoneToSlot gives VRM 0.x's thumbProximal.
+var vrm1ThumbSlots = map[string]string{
+	"leftThumbMetacarpal":  "thumb_proximal_l",
+	"leftThumbProximal":    "thumb_intermediate_l",
+	"leftThumbDistal":      "thumb_distal_l",
+	"rightThumbMetacarpal": "thumb_proximal_r",
+	"rightThumbProximal":   "thumb_intermediate_r",
+	"rightThumbDistal":     "thumb_distal_r",
+}
+
+// applyVRM1ThumbNames maps the thumb joints of a side whose thumb has a metacarpal joint, named after VRM 1.0's bones in either case (leftThumbMetacarpal, LeftThumbMetacarpal), by vrm1ThumbSlots, before Unity's table would take its ThumbProximal for the proximal bone.
+func applyVRM1ThumbNames(g *skeletonGraph, assign func(string, int) bool) {
+	phalanx := map[string]string{"metacarpal": "proximal", "proximal": "intermediate", "distal": "distal"}
+	type thumb struct {
+		node    int
+		side, p string
+	}
+	var thumbs []thumb
+	metacarpal := map[string]bool{}
+	for _, j := range g.joints {
+		side, core := ExtractSide(TokenizeBoneName(g.names[j]))
+		if side == "" || len(core) != 2 || core[0] != "thumb" || phalanx[core[1]] == "" {
+			continue
+		}
+		thumbs = append(thumbs, thumb{j, side, core[1]})
+		if core[1] == "metacarpal" {
+			metacarpal[side] = true
+		}
+	}
+	for _, th := range thumbs {
+		if metacarpal[th.side] {
+			assign("thumb_"+phalanx[th.p]+"_"+th.side, th.node)
+		}
+	}
 }
 
 func detectConvention(g *skeletonGraph, hasVRMExt bool) (string, int) {
