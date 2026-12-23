@@ -313,9 +313,39 @@ func (g *Grid) Resample(vs float64) (*Grid, error) {
 
 // Surface returns the mesh of the surface where the grid crosses iso, a voxel at iso counting as inside, placed by xf. A cell the surface passes through in more than one sheet, where inside corners meet only across a face's diagonal or the cell's own, gets a vertex for each sheet: inside corners are joined along the cell's edges, outside ones also across its faces.
 func (g *Grid) Surface(iso float32, xf blend.Mat4) *blend.Mesh {
+	return g.dual(iso).mesh(xf)
+}
+
+// dualMesh is the surface Surface makes, before it is placed: a vertex for each sheet of each cell the surface passes through, in the grid's space, and a quad for each edge between voxels on either side of it.
+type dualMesh struct {
+	points []vec3
+	// cells holds the cell of each vertex, named by its lowest voxel.
+	cells [][3]int
+	quads [][4]int32
+}
+
+// mesh places the surface by xf.
+func (d *dualMesh) mesh(xf blend.Mat4) *blend.Mesh {
 	out := &blend.Mesh{}
+	for _, p := range d.points {
+		q := xf.Point(p)
+		out.Positions = append(out.Positions, [3]float32{float32(q[0]), float32(q[1]), float32(q[2])})
+	}
+	for _, q := range d.quads {
+		out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
+		out.CornerVerts = append(out.CornerVerts, q[:]...)
+	}
+	if len(out.CornerVerts) > 0 {
+		out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
+	}
+	return out
+}
+
+// dual returns the surface where the grid crosses iso, unplaced.
+func (g *Grid) dual(iso float32) *dualMesh {
+	d := &dualMesh{}
 	if len(g.Values) == 0 {
-		return out
+		return d
 	}
 	vs := g.VoxelSize
 	in := func(i, j, k int) bool { return g.At(i, j, k) >= iso }
@@ -326,8 +356,6 @@ func (g *Grid) Surface(iso float32, xf blend.Mat4) *blend.Mesh {
 		sheet int
 	}
 	verts := map[sheet]int32{}
-	// The twelve edges of a cell, by the corners they join, each corner numbered by its offset's bits x, y, z.
-	edges := [12][2]int{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
 	// vertex returns the vertex of cell c on the sheet that crosses its edge between corners a and b.
 	vertex := func(c [3]int, a, b int) int32 {
 		var vals [8]float32
@@ -349,7 +377,7 @@ func (g *Grid) Surface(iso float32, xf blend.Mat4) *blend.Mesh {
 		}
 		var sum vec3
 		count := 0
-		for _, e := range edges {
+		for _, e := range cellEdges {
 			a, b := e[0], e[1]
 			if inside[a] == inside[b] || id(a, b) != want {
 				continue
@@ -360,27 +388,26 @@ func (g *Grid) Surface(iso float32, xf blend.Mat4) *blend.Mesh {
 			sum = add3(sum, add3(pa, scale3(sub3(pb, pa), t)))
 			count++
 		}
-		p := xf.Point(scale3(sum, 1/float64(count)))
-		out.Positions = append(out.Positions, [3]float32{float32(p[0]), float32(p[1]), float32(p[2])})
-		verts[sheet{c, want}] = int32(len(out.Positions) - 1)
+		d.points = append(d.points, scale3(sum, 1/float64(count)))
+		d.cells = append(d.cells, c)
+		verts[sheet{c, want}] = int32(len(d.points) - 1)
 		return verts[sheet{c, want}]
 	}
 	// quad adds the face across the edge from voxel v to its neighbour along axis, between the four cells around the edge, facing from the inside voxel to the outside one.
 	quad := func(v [3]int, axis int, flip bool) {
 		u, w := (axis+1)%3, (axis+2)%3
 		var q [4]int32
-		for n, d := range [4][2]int{{1, 1}, {0, 1}, {0, 0}, {1, 0}} {
+		for n, dd := range [4][2]int{{1, 1}, {0, 1}, {0, 0}, {1, 0}} {
 			c := v
-			c[u] -= d[0]
-			c[w] -= d[1]
-			a := d[0]<<u | d[1]<<w
+			c[u] -= dd[0]
+			c[w] -= dd[1]
+			a := dd[0]<<u | dd[1]<<w
 			q[n] = vertex(c, a, a|1<<axis)
 		}
 		if flip {
 			q[1], q[3] = q[3], q[1]
 		}
-		out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
-		out.CornerVerts = append(out.CornerVerts, q[:]...)
+		d.quads = append(d.quads, q)
 	}
 	for k := lo[2]; k <= hi[2]; k++ {
 		for j := lo[1]; j <= hi[1]; j++ {
@@ -394,11 +421,11 @@ func (g *Grid) Surface(iso float32, xf blend.Mat4) *blend.Mesh {
 			}
 		}
 	}
-	if len(out.CornerVerts) > 0 {
-		out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
-	}
-	return out
+	return d
 }
+
+// cellEdges are the twelve edges of a cell, by the corners they join, each corner numbered by its offset's bits x, y, z.
+var cellEdges = [12][2]int{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
 
 // cornerSheets labels the corners of a cell by the part of the cell they lie in: inside corners joined along the cell's edges, outside ones along its edges and across its faces. The sheet crossing an edge is named by the labels of its two corners.
 func cornerSheets(inside [8]bool) [8]int {
