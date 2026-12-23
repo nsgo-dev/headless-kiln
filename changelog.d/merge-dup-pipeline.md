@@ -2,7 +2,7 @@
 
 - Lock open borders and set a per-level triangle floor in `kiln lodgen` with `-pin-boundaries`, `-min-tris` and `-prefix`. (#2780 by @houko)
 - Keep the triangle or vertex order and tune the cache order in `kiln optimize` with `-cache`, `-fetch` and `-tune-cache`. (#2780 by @houko)
-- Limit `kiln navmesh` to a height band with `-min-y` and `-max-y` and style its overlay with `-glb-lift`, `-glb-color` and `-glb-material`. (#2780 by @houko)
+- Limit `kiln navmesh` to a height band with `-min-y` and `-max-y` and style its `-debug-mesh` overlay with `-debug-lift`, `-debug-color` and `-debug-material`. (#2780 by @houko)
 - Fit oriented boxes and cylinders in `kiln hull` with `-mode obb` and `-mode cylinder`, choose the axis and tessellation with `-axis` and `-segments`, and report `meshVolume` and `tightness`. (#2780 by @houko)
 - Read `kiln cage -offset` as a fraction of the diagonal with `-relative`, cap it with `-max-offset` and build cages for LODs. (#2780 by @houko)
 - Set the weld tolerance of `kiln meshoutline` with `-weld-tol`. (#2780 by @houko)

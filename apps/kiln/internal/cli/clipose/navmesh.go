@@ -76,10 +76,10 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		glbMaterial string
 	)
 	fs.StringVar(&outPath, "o", "", "output navigation polygon and adjacency graph JSON `file`")
-	fs.StringVar(&glbPath, "glb", "", "export a translucent visual walkable NavMesh `.glb` lifted by -glb-lift")
-	fs.Float64Var(&glbLift, "glb-lift", scenescatter.DefaultNavVisualLift, "-glb: lift the overlay along +Y by `metres` so it does not z-fight the level")
-	fs.StringVar(&glbColor, "glb-color", "", "-glb: draw every polygon in one `#RRGGBB` colour instead of one per region or area")
-	fs.StringVar(&glbMaterial, "glb-material", "", "-glb: draw every polygon in one material of this `name` (default navmesh with -glb-color) instead of one per region or area")
+	fs.StringVar(&glbPath, "debug-mesh", "", "export a translucent visual walkable NavMesh `.glb` lifted by -debug-lift")
+	fs.Float64Var(&glbLift, "debug-lift", scenescatter.DefaultNavVisualLift, "-debug-mesh: lift the overlay along +Y by `metres` so it does not z-fight the level")
+	fs.StringVar(&glbColor, "debug-color", "", "-debug-mesh: draw every polygon in one `#RRGGBB` colour instead of one per region or area")
+	fs.StringVar(&glbMaterial, "debug-material", "", "-debug-mesh: draw every polygon in one material of this `name` (default navmesh with -debug-color) instead of one per region or area")
 	fs.Float64Var(&minY, "min-y", 0, "leave out walkable triangles whose centre lies below this world height in `metres`, such as to keep one floor")
 	fs.Float64Var(&maxY, "max-y", 0, "leave out walkable triangles whose centre lies above this world height in `metres`")
 	fs.Float64Var(&maxSlope, "max-slope", scenescatter.DefaultNavMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
@@ -114,26 +114,26 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-min-area must be >= 0, got %v", minArea)
 		}
 		if glbPath != "" && !strings.EqualFold(filepath.Ext(glbPath), ".glb") {
-			return clicore.Usagef("-glb expects a .glb output path, got %q", glbPath)
+			return clicore.Usagef("-debug-mesh expects a .glb output path, got %q", glbPath)
 		}
 		if math.IsNaN(agentRadius) || math.IsInf(agentRadius, 0) || agentRadius < 0 {
 			return clicore.Usagef("-agent-radius must be >= 0, got %v", agentRadius)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if glbPath == "" && (set["glb-lift"] || set["glb-color"] || set["glb-material"]) {
-			return clicore.Usagef("-glb-lift, -glb-color and -glb-material style the -glb overlay, so they need -glb")
+		if glbPath == "" && (set["debug-lift"] || set["debug-color"] || set["debug-material"]) {
+			return clicore.Usagef("-debug-lift, -debug-color and -debug-material style the -debug-mesh overlay, so they need -debug-mesh")
 		}
 		if math.IsNaN(glbLift) || math.IsInf(glbLift, 0) || glbLift < 0 {
-			return clicore.Usagef("-glb-lift must be >= 0, got %v", glbLift)
+			return clicore.Usagef("-debug-lift must be >= 0, got %v", glbLift)
 		}
 		var style *scenenavmesh.NavMeshStyle
-		if set["glb-color"] || set["glb-material"] {
+		if set["debug-color"] || set["debug-material"] {
 			style = &scenenavmesh.NavMeshStyle{Name: strings.TrimSpace(glbMaterial)}
-			if set["glb-color"] {
+			if set["debug-color"] {
 				c, err := sceneproctex.ParseHexColorRGB(glbColor)
 				if err != nil {
-					return clicore.Usagef("-glb-color: %v", err)
+					return clicore.Usagef("-debug-color: %v", err)
 				}
 				style.Color = &c
 			}

@@ -54,13 +54,13 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		opts     = defaults
 		asJSON   bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-meshdeform.glb); -anim writes .glb, .fbx, .dae, .usda or .usdz")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-meshdeform.glb); -bake-morphs writes .glb, .fbx, .dae, .usda or .usdz")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&cagePath, "cage", "", "closed cage `file` (model or scene) at rest, the shape the target binds to (required)")
 	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
-	fs.BoolVar(&animate, "anim", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
-	fs.StringVar(&clip, "clip", "", "cage clip `name` to bake with -anim (the only clip when omitted; required when the cage has several)")
-	fs.IntVar(&fps, "fps", authormeshchair.MeshDeformDefaultFPS, "sample `rate` of the -anim bake in frames per second (1-240)")
+	fs.BoolVar(&animate, "bake-morphs", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
+	fs.StringVar(&clip, "clip", "", "cage clip `name` to bake with -bake-morphs (the only clip when omitted; required when the cage has several)")
+	fs.IntVar(&fps, "fps", authormeshchair.MeshDeformDefaultFPS, "sample `rate` of the -bake-morphs bake in frames per second (1-240)")
 	fs.StringVar(&opts.Bind, "bind", defaults.Bind, "binding `method`: mvc (mean value coordinates)")
 	fs.Float64Var(&opts.Strength, "strength", defaults.Strength, "blend `factor` in [0, 1] between the input and the full deformation")
 	fs.StringVar(&opts.VGroup, "vgroup", "", "limit the deformation by a per-vertex weight `channel`: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
@@ -75,10 +75,10 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("meshdeform needs -cage <cage file>")
 		}
 		if animate == (defPath != "") {
-			return clicore.Usagef("meshdeform needs exactly one of -deformed <file> and -anim")
+			return clicore.Usagef("meshdeform needs exactly one of -deformed <file> and -bake-morphs")
 		}
 		if !animate && (clip != "" || fps != authormeshchair.MeshDeformDefaultFPS) {
-			return clicore.Usagef("-clip and -fps apply only with -anim")
+			return clicore.Usagef("-clip and -fps apply only with -bake-morphs")
 		}
 		if fps < 1 || fps > 240 {
 			return clicore.Usagef("-fps must be in [1, 240], got %d", fps)
@@ -107,7 +107,7 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
 		if animate && !sceneexportmesh.FormatKeepsMorphs(format) {
-			return clicore.Usagef("-anim bakes morph targets, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda or .usdz", format, out)
+			return clicore.Usagef("-bake-morphs bakes morph targets, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda or .usdz", format, out)
 		}
 
 		doc := MeshdeformResult{

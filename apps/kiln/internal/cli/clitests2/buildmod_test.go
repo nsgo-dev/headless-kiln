@@ -23,7 +23,7 @@ func TestBuildModCLI(t *testing.T) {
 
 	run := func() ([]byte, cliassetgraph.BuildModResult) {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{"buildmod", in, "-anim", "-attr", "uv1", "-per", "island", "-order", "axis", "-axis", "x", "-max-targets", "4", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		if code := cliassetgraph.Run([]string{"buildmod", in, "-bake-morphs", "-attr", "uv1", "-per", "island", "-order", "axis", "-axis", "x", "-max-targets", "4", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("buildmod exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}
 		var doc cliassetgraph.BuildModResult
@@ -73,12 +73,12 @@ func TestBuildModCLIUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{"buildmod"},
 		{"buildmod", in},
-		{"buildmod", in, "-anim", "-order", "spiral"},
-		{"buildmod", in, "-anim", "-randomize", "-order", "distance"},
-		{"buildmod", in, "-anim", "-max-targets", "0"},
+		{"buildmod", in, "-bake-morphs", "-order", "spiral"},
+		{"buildmod", in, "-bake-morphs", "-randomize", "-order", "distance"},
+		{"buildmod", in, "-bake-morphs", "-max-targets", "0"},
 		{"buildmod", in, "-attr", "uv1", "-grow", "drop"},
-		{"buildmod", in, "-anim", "-from", "1,2"},
-		{"buildmod", in, "-anim", "-o", filepath.Join(dir, "x.obj")},
+		{"buildmod", in, "-bake-morphs", "-from", "1,2"},
+		{"buildmod", in, "-bake-morphs", "-o", filepath.Join(dir, "x.obj")},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {

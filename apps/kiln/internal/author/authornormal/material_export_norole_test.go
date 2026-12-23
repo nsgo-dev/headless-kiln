@@ -75,7 +75,7 @@ func TestExportMaterialsNoRoleUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := matxReadTree(t, out)
-	const want = "0ae4e76ec664dd566c9f97a80b7510fb135f0625c5043059898a0e7ba1d35fdf"
+	const want = "7f4b6158f25d456e32bad35321aee4632b73dc58e69c56d618948004d61f65c9"
 	if got := matxTreeDigest(files); got != want {
 		t.Errorf("export without roles changed: digest %s, want %s (%d files)", got, want, len(files))
 	}

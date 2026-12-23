@@ -1,4 +1,4 @@
-// Package sceneterrainfoliage adds NSGo Game foliage scatter layers to a kiln terrain -export nsgo terrain, as Unity Terrain's trees and details and Unreal's Procedural Foliage Spawner place vegetation: each layer names a mesh, a density map derived from the terrain's splat layers and erosion maps, slope and height limits, a scale range and a draw distance, which NSGo Game's world3d.Scatter and procgen placement read at runtime.
+// Package sceneterrainfoliage adds NSGo Game foliage scatter layers to a kiln terrain -engine nsgo terrain, as Unity Terrain's trees and details and Unreal's Procedural Foliage Spawner place vegetation: each layer names a mesh, a density map derived from the terrain's splat layers and erosion maps, slope and height limits, a scale range and a draw distance, which NSGo Game's world3d.Scatter and procgen placement read at runtime.
 package sceneterrainfoliage
 
 import (

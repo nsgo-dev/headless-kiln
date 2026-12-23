@@ -103,8 +103,8 @@ func TestUnityPackageUsage(t *testing.T) {
 		{"export", "-level", "unity", "-unity-root", "Assets/X", scenePath},
 		{"export", "-level", "unity", "-unitypackage", pkg, "-unity-root", "Kiln/X", scenePath},
 		{"export", "-unitypackage", pkg, scenePath},
-		{"material", "-export", "godot", "-unitypackage", pkg, glb},
-		{"material", "-export", "unity-urp", "-unitypackage", pkg, "-unity-root", "Assets/../X", glb},
+		{"material", "-engine", "godot", "-unitypackage", pkg, glb},
+		{"material", "-engine", "unity-urp", "-unitypackage", pkg, "-unity-root", "Assets/../X", glb},
 		{"uikit", "-engine", "godot", "-out-dir", filepath.Join(dir, "ui"), "-unitypackage", pkg},
 		{"surfacetype", "-auto", "-engine", "godot", "-o", filepath.Join(dir, "s.glb"), "-unitypackage", pkg, glb},
 	} {
@@ -124,7 +124,7 @@ func TestMaterialExportUnityPackage(t *testing.T) {
 	glb := clitest4.TexsettingsTestGLB(t, dir)
 	out := filepath.Join(dir, "out")
 	pkg := filepath.Join(dir, "mats.unitypackage")
-	code, stdout, stderr := clitest1.RunApp(t, nil, "material", "-export", "unity-urp,unity-hdrp,godot", "-out-dir", out, "-unitypackage", pkg, "-json", glb)
+	code, stdout, stderr := clitest1.RunApp(t, nil, "material", "-engine", "unity-urp,unity-hdrp,godot", "-out-dir", out, "-unitypackage", pkg, "-json", glb)
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}

@@ -176,7 +176,7 @@ func TestDestructCLIUsageErrors(t *testing.T) {
 		{"destruct", "a.glb", "-anchor", "roof"},
 		{"destruct", "a.glb", "-bond-strength", "-5"},
 		{"destruct", "a.glb", "-levels", "2", "-damage-thresholds", "500"},
-		{"destruct", "a.glb", "-export", "cryengine"},
+		{"destruct", "a.glb", "-engine", "cryengine"},
 		{"destruct", "a.glb", "-margin", "-0.1"},
 		{"destruct", "a.glb", "-density", "-1"},
 		{"destruct", "a.glb", "-format", "xyz"},
@@ -280,7 +280,7 @@ func TestDestructCLILevelsAndExports(t *testing.T) {
 		"-connectivity",
 		"-bond-strength", "25000",
 		"-damage-thresholds", "500,50",
-		"-export", "unreal,unity,godot,nsgo",
+		"-engine", "unreal,unity,godot,nsgo",
 		"-out-dir", outDir, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("destruct exit=%d\n%s\n%s", code, stdout, stderr)

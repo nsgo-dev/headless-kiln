@@ -59,7 +59,7 @@ func TestNavMeshCLIOBJAndOutputs(t *testing.T) {
 	outGLB := filepath.Join(dir, "nav.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"navmesh", objPath, "-o", outJSON, "-glb", outGLB, "-max-slope", "45", "-agent-height", "1.8", "-min-area", "0.5", "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"navmesh", objPath, "-o", outJSON, "-debug-mesh", outGLB, "-max-slope", "45", "-agent-height", "1.8", "-min-area", "0.5", "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("Run exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -167,14 +167,14 @@ func TestNavMeshCLIUsageErrors(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := cliassetgraph.Run([]string{"navmesh", "a.glb", "-glb", "out.obj"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
-		t.Fatalf("invalid -glb ext exit=%d, want %d", code, clicore.ExitUsage)
+	if code := cliassetgraph.Run([]string{"navmesh", "a.glb", "-debug-mesh", "out.obj"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+		t.Fatalf("invalid -debug-mesh ext exit=%d, want %d", code, clicore.ExitUsage)
 	}
 	for _, args := range [][]string{
-		{"navmesh", "a.glb", "-glb-color", "#ff0000"},
-		{"navmesh", "a.glb", "-glb-lift", "0.1"},
-		{"navmesh", "a.glb", "-glb", "nav.glb", "-glb-color", "red"},
-		{"navmesh", "a.glb", "-glb", "nav.glb", "-glb-lift", "-1"},
+		{"navmesh", "a.glb", "-debug-color", "#ff0000"},
+		{"navmesh", "a.glb", "-debug-lift", "0.1"},
+		{"navmesh", "a.glb", "-debug-mesh", "nav.glb", "-debug-color", "red"},
+		{"navmesh", "a.glb", "-debug-mesh", "nav.glb", "-debug-lift", "-1"},
 		{"navmesh", "a.glb", "-min-y", "2", "-max-y", "1"},
 	} {
 		stdout.Reset()
@@ -185,7 +185,7 @@ func TestNavMeshCLIUsageErrors(t *testing.T) {
 	}
 }
 
-// TestNavMeshCLIHeightBandAndOverlayStyle keeps the upper floor of a two-storey level with -min-y and draws the -glb overlay in one red material named by -glb-material, lifted by -glb-lift.
+// TestNavMeshCLIHeightBandAndOverlayStyle keeps the upper floor of a two-storey level with -min-y and draws the -debug-mesh overlay in one red material named by -debug-material, lifted by -debug-lift.
 func TestNavMeshCLIHeightBandAndOverlayStyle(t *testing.T) {
 	dir := t.TempDir()
 	objPath := filepath.Join(dir, "storeys.obj")
@@ -201,7 +201,7 @@ func TestNavMeshCLIHeightBandAndOverlayStyle(t *testing.T) {
 	}
 	outGLB := filepath.Join(dir, "upper.glb")
 	var stdout, stderr bytes.Buffer
-	args := []string{"navmesh", objPath, "-min-y", "1", "-glb", outGLB, "-glb-color", "#ff0000", "-glb-material", "walk", "-glb-lift", "0.1", "-json"}
+	args := []string{"navmesh", objPath, "-min-y", "1", "-debug-mesh", outGLB, "-debug-color", "#ff0000", "-debug-material", "walk", "-debug-lift", "0.1", "-json"}
 	if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("Run exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}

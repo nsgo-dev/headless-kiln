@@ -278,7 +278,7 @@ func (x *matxExport) writeUnreal(model string) ([]MatExportAsset, error) {
 		assets = append(assets, MatExportAsset{Target: MatExportUnreal, File: x.rel(script) + "#MI_" + m.stem, Shader: parent, Textures: bindings})
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Materials of %s, written by kiln material -export unreal.\n", filepath.Base(model))
+	fmt.Fprintf(&b, "# Materials of %s, written by kiln material -engine unreal.\n", filepath.Base(model))
 	b.WriteString("# Run in the Unreal Editor (Tools > Execute Python Script) with the Interchange plugin enabled: it imports the textures beside this script into DEST and creates a Material Instance per material, parented to the glTF importer's material instances under /Interchange/gltf/MaterialInstances.\n")
 	b.WriteString("# Left to do by hand: assigning the instances to the mesh's material slots, texture transforms (KHR_texture_transform) and glTF volume.\n")
 	fmt.Fprintf(&b, "import os\n\nimport unreal\n\nHERE = os.path.dirname(os.path.abspath(__file__))\nDEST = %s\n\n", authorglb.TexJSONString("/Game/Kiln/"+stem))

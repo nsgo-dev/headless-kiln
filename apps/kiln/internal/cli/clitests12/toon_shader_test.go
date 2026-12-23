@@ -125,7 +125,7 @@ func TestShaderEngineUsageErrors(t *testing.T) {
 	}
 }
 
-// TestMaterialExportToon checks kiln material -export -toon end to end: toon materials for every toon engine, from the default pack or one kiln shader wrote.
+// TestMaterialExportToon checks kiln material -engine -toon end to end: toon materials for every toon engine, from the default pack or one kiln shader wrote.
 func TestMaterialExportToon(t *testing.T) {
 	dir := t.TempDir()
 	glb := clitest4.TexsettingsTestGLB(t, dir)
@@ -134,7 +134,7 @@ func TestMaterialExportToon(t *testing.T) {
 		t.Fatalf("pack: exit %d\n%s%s", code, stdout, stderr)
 	}
 	out := filepath.Join(dir, "out")
-	code, stdout, stderr := runToonCLI(t, "material", "-export", "godot,unity-urp,unreal", "-toon-pack", pack, "-out-dir", out, "-json", glb)
+	code, stdout, stderr := runToonCLI(t, "material", "-engine", "godot,unity-urp,unreal", "-toon-pack", pack, "-out-dir", out, "-json", glb)
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d\nstderr: %s\nstdout: %s", code, stderr, stdout)
 	}
@@ -158,13 +158,13 @@ func TestMaterialExportToon(t *testing.T) {
 			}
 		}
 	}
-	if code, _, stderr := runToonCLI(t, "material", "-export", "godot", "-toon", "-out-dir", filepath.Join(dir, "default"), glb); code != clicore.ExitOK {
+	if code, _, stderr := runToonCLI(t, "material", "-engine", "godot", "-toon", "-out-dir", filepath.Join(dir, "default"), glb); code != clicore.ExitOK {
 		t.Fatalf("default pack: exit %d: %s", code, stderr)
 	}
 	for _, args := range [][]string{
 		{"material", "-toon", glb},
-		{"material", "-export", "unity-hdrp", "-toon", glb},
-		{"material", "-export", "godot,mtlx", "-toon", glb},
+		{"material", "-engine", "unity-hdrp", "-toon", glb},
+		{"material", "-engine", "godot,mtlx", "-toon", glb},
 	} {
 		if code, _, stderr := runToonCLI(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage; stderr=%s", args, code, stderr)

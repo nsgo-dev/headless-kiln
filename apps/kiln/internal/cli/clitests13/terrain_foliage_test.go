@@ -34,7 +34,7 @@ func TestTerrainFoliagePresetBuildsInNSGoGame(t *testing.T) {
 	for _, preset := range sceneterrainfoliage.Presets() {
 		t.Run(preset, func(t *testing.T) {
 			dir := t.TempDir()
-			doc := runTerrainFoliage(t, clicore.ExitOK, "-export", "nsgo", "-out-dir", dir, "-foliage", preset)
+			doc := runTerrainFoliage(t, clicore.ExitOK, "-engine", "nsgo", "-out-dir", dir, "-foliage", preset)
 			fr := doc.Foliage
 			if fr == nil || fr.Rules != preset || len(fr.Layers) != 5 || fr.Instances == 0 {
 				t.Fatalf("foliage report: %+v", fr)
@@ -82,7 +82,7 @@ func TestTerrainFoliageRulesFileWithErosionMaps(t *testing.T) {
 	if err := os.WriteFile(rules, []byte("layers:\n  - {name: reeds, mesh: grass:wheat, density: 1, splat: [grass], maps: [flow>0.5]}\n  - {name: crates, mesh: props/crate.glb, density: 0.01, budget: 1}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc := runTerrainFoliage(t, clicore.ExitFailed, "-erode", "400", "-export", "nsgo", "-out-dir", dir, "-foliage", rules)
+	doc := runTerrainFoliage(t, clicore.ExitFailed, "-erode", "400", "-engine", "nsgo", "-out-dir", dir, "-foliage", rules)
 	got := map[string]bool{}
 	for _, d := range doc.Diagnostics {
 		got[d.Code] = true
@@ -99,10 +99,10 @@ func TestTerrainFoliageRulesFileWithErosionMaps(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-export", "nsgo", "-out-dir", t.TempDir(), "-foliage", rules}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-engine", "nsgo", "-out-dir", t.TempDir(), "-foliage", rules}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("a flow condition without -erode exited %d, want a usage error", code)
 	}
-	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-export", "unity", "-out-dir", t.TempDir(), "-foliage", "temperate"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-engine", "unity", "-out-dir", t.TempDir(), "-foliage", "temperate"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("-foliage with -export unity exited %d, want a usage error", code)
 	}
 }

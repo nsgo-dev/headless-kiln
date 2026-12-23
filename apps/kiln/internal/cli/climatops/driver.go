@@ -49,10 +49,10 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&fps, "fps", 0, "sample at this `rate` instead of the clip's key times (0 uses its key times)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.BoolVar(&export, "export", false, "also store the drivers in each target node's extras.kiln_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others")
-	fs.BoolVar(&bake, "bake", true, "bake the drivers into the clip; -bake=false with -export only stores them, and needs no clip")
-	fs.StringVar(&side, "export-json", "", "also write the exported drivers to this JSON sidecar `file` (implies -export)")
-	fs.StringVar(&rbf, "rbf", "", "YAML or JSON `file` of RBF pose drivers, evaluated before the drivers each frame: {rbf: [{name, sources: [joint], distance: quaternion|swing|twist, twistAxis: auto|x|y|z, radius (degrees, 0 is the mean pose distance), normalize, regularization, outputs: [<node>/<channel>], poses: [{name, clip, time, rotations: {joint: [x, y, z] degrees}, quaternions: {joint: [x, y, z, w]}, values: [one per output]}]}]}; -export stores them in the first source's extras.kiln_rbf")
+	fs.BoolVar(&export, "store", false, "also store the drivers in each target node's extras.kiln_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others")
+	fs.BoolVar(&bake, "bake", true, "bake the drivers into the clip; -bake=false with -store only stores them, and needs no clip")
+	fs.StringVar(&side, "store-json", "", "also write the stored drivers to this JSON sidecar `file` (implies -store)")
+	fs.StringVar(&rbf, "rbf", "", "YAML or JSON `file` of RBF pose drivers, evaluated before the drivers each frame: {rbf: [{name, sources: [joint], distance: quaternion|swing|twist, twistAxis: auto|x|y|z, radius (degrees, 0 is the mean pose distance), normalize, regularization, outputs: [<node>/<channel>], poses: [{name, clip, time, rotations: {joint: [x, y, z] degrees}, quaternions: {joint: [x, y, z, w]}, values: [one per output]}]}]}; -store stores them in the first source's extras.kiln_rbf")
 	fs.StringVar(&rbfOut, "rbf-json", "", "write the RBF drivers' solver data (poses, Gaussian kernel coefficients and Unreal Pose Driver settings) to this JSON `file`")
 	fs.StringVar(&ue, "unreal", "", "write an Unreal Editor Python `file` that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output")
 
@@ -74,7 +74,7 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			export = true
 		}
 		if !bake && !export && ue == "" && rbfOut == "" {
-			return clicore.Usagef("-bake=false needs -export, -export-json, -rbf-json or -unreal")
+			return clicore.Usagef("-bake=false needs -store, -store-json, -rbf-json or -unreal")
 		}
 		if ue != "" && !strings.EqualFold(filepath.Ext(ue), ".py") {
 			return clicore.Usagef("-unreal %q must end with .py", ue)
@@ -195,7 +195,7 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	}
 }
 
-// rbfSolverData is the solver data of the RBF drivers driver ran with: what -export stored, else rbfs resolved against the input.
+// rbfSolverData is the solver data of the RBF drivers driver ran with: what -store stored, else rbfs resolved against the input.
 func rbfSolverData(in string, rbfs []animconstraints.RBFDriver, exported *animconstraints.RBFExport) (animconstraints.RBFExport, error) {
 	if exported != nil {
 		return *exported, nil

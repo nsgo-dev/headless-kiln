@@ -31,7 +31,7 @@ type DestructResult struct {
 	ExportFiles            []string                                 `json:"exportFiles,omitempty"`
 }
 
-// parseExportEngines parses a comma-separated -export list of engines, each one of allowed.
+// parseExportEngines parses a comma-separated -engine list of engines, each one of allowed.
 func ParseExportEngines(list string, allowed []string) ([]string, error) {
 	var out []string
 	for e := range strings.SplitSeq(list, ",") {
@@ -39,7 +39,7 @@ func ParseExportEngines(list string, allowed []string) ([]string, error) {
 			continue
 		}
 		if !slices.Contains(allowed, e) {
-			return nil, Usagef("-export %q: want one of %s", e, strings.Join(allowed, ", "))
+			return nil, Usagef("-engine %q: want one of %s", e, strings.Join(allowed, ", "))
 		}
 		out = append(out, e)
 	}

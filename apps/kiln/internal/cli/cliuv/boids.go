@@ -78,7 +78,7 @@ func defineBoids(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&worldPath, "world", "", "optional scene, terrain or collider `file` the boids avoid, cannot fly through and keep -height above")
 	fs.BoolVar(&includeWorld, "include-world", false, "write the -world mesh into the output .glb")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&reportPath, "report", "", "output JSON report `file` (default: <out>.boids.json)")
+	fs.StringVar(&reportPath, "report-out", "", "output JSON report `file` (default: <out>.boids.json)")
 	fs.IntVar(&count, "count", sceneboids.DefaultBoidCount, "number of boids `N`")
 	fs.IntVar(&frames, "frames", sceneboids.DefaultBoidFrames, "number of baked `frames`")
 	fs.Float64Var(&fps, "fps", sceneboids.DefaultBoidFPS, "frames per `second`")
@@ -129,7 +129,7 @@ func defineBoids(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if reportPath == "" {
 			reportPath = strings.TrimSuffix(out, filepath.Ext(out)) + ".boids.json"
 		} else if !strings.EqualFold(filepath.Ext(reportPath), ".json") {
-			return clicore.Usagef("-report must end in .json, got %q", reportPath)
+			return clicore.Usagef("-report-out must end in .json, got %q", reportPath)
 		}
 		if count < 1 {
 			return clicore.Usagef("-count must be >= 1, got %d", count)

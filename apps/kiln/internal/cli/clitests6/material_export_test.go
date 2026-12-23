@@ -18,7 +18,7 @@ func TestMaterialExportCLI(t *testing.T) {
 	glb := clitest4.TexsettingsTestGLB(t, dir)
 	out := filepath.Join(dir, "out")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"material", "-export", "unity-urp,godot", "-out-dir", out, "-json", glb}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"material", "-engine", "unity-urp,godot", "-out-dir", out, "-json", glb}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc climesh.MaterialExportResult
@@ -47,18 +47,18 @@ func TestMaterialExportUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	glb := clitest4.TexsettingsTestGLB(t, dir)
 	for _, args := range [][]string{
-		{"material", "-export", "unity-urp"},
-		{"material", "-export", "blender", glb},
-		{"material", "-export", ",", glb},
+		{"material", "-engine", "unity-urp"},
+		{"material", "-engine", "blender", glb},
+		{"material", "-engine", ",", glb},
 		{"material", "-out-dir", dir, glb},
-		{"material", "-export", "godot", "-shape", "box", glb},
-		{"material", "-export", "godot", filepath.Join(dir, "a.material.yaml")},
+		{"material", "-engine", "godot", "-shape", "box", glb},
+		{"material", "-engine", "godot", filepath.Join(dir, "a.material.yaml")},
 		{"material", "-mtlx-shader", "openpbr", glb},
-		{"material", "-export", "godot", "-mtlx-shader", "openpbr", glb},
-		{"material", "-export", "mtlx", "-mtlx-shader", "gltf_pbr", glb},
+		{"material", "-engine", "godot", "-mtlx-shader", "openpbr", glb},
+		{"material", "-engine", "mtlx", "-mtlx-shader", "gltf_pbr", glb},
 		{"material", "-shading-map", "*=skin", glb},
-		{"material", "-export", "godot", "-shading-map", "*=metal", glb},
-		{"material", "-export", "godot", "-shading-map", "skin", glb},
+		{"material", "-engine", "godot", "-shading-map", "*=metal", glb},
+		{"material", "-engine", "godot", "-shading-map", "skin", glb},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
@@ -72,7 +72,7 @@ func TestMaterialExportMtlxCLI(t *testing.T) {
 	glb := clitest4.TexsettingsTestGLB(t, dir)
 	out := filepath.Join(dir, "out")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"material", "-export", "godot,mtlx", "-mtlx-shader", "standard_surface", "-out-dir", out, "-json", glb}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"material", "-engine", "godot,mtlx", "-mtlx-shader", "standard_surface", "-out-dir", out, "-json", glb}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc climesh.MaterialExportResult
@@ -103,7 +103,7 @@ func TestMaterialExportMtlxCLI(t *testing.T) {
 	}
 }
 
-// TestMaterialExportShadingCLI exports matlib's skin swatch, whose tag material -export reads, and maps roles with -shading-map.
+// TestMaterialExportShadingCLI exports matlib's skin swatch, whose tag material -engine reads, and maps roles with -shading-map.
 func TestMaterialExportShadingCLI(t *testing.T) {
 	dir := t.TempDir()
 	skin := filepath.Join(dir, "skin.glb")
@@ -115,7 +115,7 @@ func TestMaterialExportShadingCLI(t *testing.T) {
 		t.Helper()
 		stdout.Reset()
 		stderr.Reset()
-		args := append([]string{"material", "-export", "unity-hdrp,godot", "-out-dir", filepath.Join(dir, "out"), "-json"}, extra...)
+		args := append([]string{"material", "-engine", "unity-hdrp,godot", "-out-dir", filepath.Join(dir, "out"), "-json"}, extra...)
 		if code := cliassetgraph.Run(append(args, model), nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}

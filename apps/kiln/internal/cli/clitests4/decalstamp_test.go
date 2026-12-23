@@ -123,12 +123,12 @@ func TestDecalStampCLICustomPNGAndBackfaceCutoff(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
 		"decalstamp", cubePath,
-		"-decal", decalPath,
-		"-origin", "0,0,0.5",
+		"-texture", decalPath,
+		"-pos", "0,0,0.5",
 		"-dir", "0,0,-1",
 		"-size", "0.8",
 		"-depth", "4.0",
-		"-backface-cutoff", "75",
+		"-max-angle", "75",
 		"-tex-size", "128",
 		"-o", outPNG,
 		"-json",
@@ -237,8 +237,8 @@ func TestDecalStampCLIRepeatableStampAndDeterminism(t *testing.T) {
 		code := cliassetgraph.Run([]string{
 			"decalstamp", cubePath,
 			"-tex-size", "96",
-			"-stamp", "preset=bullet-hole;origin=-0.15,0.15,0.5;size=0.35;roll=0",
-			"-stamp", "preset=scorch;origin=0.15,-0.15,0.5;size=0.45;roll=90;opacity=0.8;blend=multiply",
+			"-stamp", "preset=bullet-hole;pos=-0.15,0.15,0.5;size=0.35;rot=0",
+			"-stamp", "preset=scorch;pos=0.15,-0.15,0.5;size=0.45;rot=90;opacity=0.8;blend=multiply",
 			"-o", outPath,
 			"-json",
 		}, strings.NewReader(""), &stdout, &stderr)

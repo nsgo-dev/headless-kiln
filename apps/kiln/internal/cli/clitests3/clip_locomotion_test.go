@@ -380,8 +380,8 @@ func TestClipStartStop(t *testing.T) {
 	}
 	for _, engine := range animimport.Engines {
 		side := filepath.Join(dir, "loco.events."+engine+animimport.EngineEventsExt(engine))
-		if code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", out, "-export", engine, "-curves", strings.Join(manifests, ","), "-o", side); code != clicore.ExitOK {
-			t.Fatalf("-export %s -curves: exit %d\n%s\n%s", engine, code, stdout, stderr)
+		if code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", out, "-engine", engine, "-curves", strings.Join(manifests, ","), "-o", side); code != clicore.ExitOK {
+			t.Fatalf("-engine %s -curves: exit %d\n%s\n%s", engine, code, stdout, stderr)
 		}
 		text := string(clitest3.ReadFile(t, side))
 		for _, name := range []string{"root_speed_xz", "distance_to_stop", "distance_from_start"} {

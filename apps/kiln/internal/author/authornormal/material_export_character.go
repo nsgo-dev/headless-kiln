@@ -534,7 +534,7 @@ def apply_shading(profiles):
 	return b.String()
 }
 
-// TagShadingGLB returns glb with extras.kiln_shading set to role on the materials named in names, keeping their other extras; material -export reads the tag.
+// TagShadingGLB returns glb with extras.kiln_shading set to role on the materials named in names, keeping their other extras; material -engine reads the tag.
 func TagShadingGLB(glb []byte, names []string, role string) ([]byte, error) {
 	c, err := authorglb.GtexUnpackGLB(glb)
 	if err != nil {

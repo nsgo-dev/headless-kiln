@@ -101,13 +101,13 @@ func TestMeshDeformAnimFBXUSD(t *testing.T) {
 		{".usda", []string{`def BlendShape "meshdeform_004"`, "blendShapeWeights.timeSamples", "4: [0, 0, 0, 0, 1]"}},
 	} {
 		out := filepath.Join(dir, "anim"+tc.ext)
-		code, doc, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-anim", "-fps", "4", "-o", out, "-json")
+		code, doc, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-bake-morphs", "-fps", "4", "-o", out, "-json")
 		if code != clicore.ExitOK || !doc.Animated || doc.Frames != 5 || doc.MorphTargets != 5 || doc.Format != tc.ext[1:] {
 			t.Fatalf("%s: exit %d stderr=%s doc=%+v", tc.ext, code, stderr, doc)
 		}
 		readOut(t, out, tc.want, nil)
 	}
-	if code, _, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-anim", "-o", filepath.Join(dir, "anim.obj")); code != clicore.ExitUsage || !strings.Contains(stderr, "not keep") {
+	if code, _, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-bake-morphs", "-o", filepath.Join(dir, "anim.obj")); code != clicore.ExitUsage || !strings.Contains(stderr, "not keep") {
 		t.Errorf(".obj: exit %d, stderr=%s; want a usage error", code, stderr)
 	}
 }

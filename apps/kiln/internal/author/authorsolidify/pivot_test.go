@@ -255,7 +255,7 @@ func TestPivotUnitsAndScale(t *testing.T) {
 	box := makePivotBoxMesh(math3d.Vec3{X: 0, Y: 0, Z: 0}, math3d.Vec3{X: 100, Y: 200, Z: 100})
 	opts := DefaultPivotOptions()
 	opts.Origin = PivotOriginBottomCenter
-	opts.Units = PivotUnitsCmM
+	opts.Units = "cm-to-m"
 
 	_, rep, err := PivotMesh(box, opts)
 	if err != nil {
@@ -311,14 +311,14 @@ func TestPivotZUpToYUp(t *testing.T) {
 	}
 	opts := DefaultPivotOptions()
 	opts.Origin = PivotOriginKeep
-	opts.ZUpToYUp = true
+	opts.AxisConvert = "z-up-to-y-up"
 
 	out, rep, err := PivotMesh(m, opts)
 	if err != nil {
-		t.Fatalf("PivotMesh(-z-up-to-y-up): %v", err)
+		t.Fatalf("PivotMesh(-axis-convert z-up-to-y-up): %v", err)
 	}
-	if !rep.ZUpConverted {
-		t.Fatal("expected zUpConverted=true")
+	if rep.AxisConvert != "z-up-to-y-up" {
+		t.Fatalf("axisConvert = %q, want z-up-to-y-up", rep.AxisConvert)
 	}
 	p0 := out.Positions[0]
 	assertPivotVec3Near(t, "p0", [3]float64{float64(p0.X), float64(p0.Y), float64(p0.Z)}, [3]float64{0, 2, 0}, 1e-5)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -59,7 +60,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		fitAxisStr      string
 		unitsStr        string
 		rotateY         float64
-		zUpToYUp        bool
+		axisStr         string
 		offsetStr       string
 		cursorStr       string
 		applyTransforms bool
@@ -73,9 +74,9 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
 	fs.Float64Var(&fitSize, "fit-size", 0, "scale uniformly so the -fit-axis extent equals target `metres` (> 0); cannot be combined with -fit-height")
 	fs.StringVar(&fitAxisStr, "fit-axis", string(authorsolidify.PivotFitAxisMax), "extent `axis` -fit-size matches: max (the longest), x, y or z")
-	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
+	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsNone), "unit conversion `preset`, as kiln meshtransform takes: "+authorcore.UnitPresetNames())
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
-	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
+	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -rotate-y, as kiln meshtransform takes: "+authorcore.AxisConvertNames()+"; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
 	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
 	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
 	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips)")
@@ -106,6 +107,10 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		units, _, err := authorsolidify.ParsePivotUnits(unitsStr)
 		if err != nil {
 			return clicore.Usagef("-units: %v", err)
+		}
+		axisName, axisMatrix, err := authorcore.ParseAxisConvert(axisStr)
+		if err != nil {
+			return clicore.Usagef("-axis-convert: %v", err)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -191,18 +196,18 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 
 		rep, err := authorsolidify.PivotBuilt(sc.Built, authorsolidify.PivotOptions{
-			Origin:     origin,
-			OriginY:    originY,
-			Scale:      scale,
-			FitHeight:  fitHeight,
-			FitSize:    fitSize,
-			FitAxis:    fitAxis,
-			Units:      units,
-			RotateYDeg: rotateY,
-			ZUpToYUp:   zUpToYUp,
-			Offset:     offset,
-			Cursor:     cursor,
-			SnapGrid:   snapGrid,
+			Origin:      origin,
+			OriginY:     originY,
+			Scale:       scale,
+			FitHeight:   fitHeight,
+			FitSize:     fitSize,
+			FitAxis:     fitAxis,
+			Units:       units,
+			RotateYDeg:  rotateY,
+			AxisConvert: axisName,
+			Offset:      offset,
+			Cursor:      cursor,
+			SnapGrid:    snapGrid,
 		})
 		if err != nil {
 			return err
@@ -229,7 +234,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		switch {
 		case keepRig:
-			if outBytes, err = rig.Transform(rep.ScaleApplied, zUpToYUp, rotateY, rep.Shift); err != nil {
+			if outBytes, err = rig.TransformAxis(rep.ScaleApplied, axisMatrix, rotateY, rep.Shift); err != nil {
 				return err
 			}
 			doc.RigKept = true

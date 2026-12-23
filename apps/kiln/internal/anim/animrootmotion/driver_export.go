@@ -20,7 +20,7 @@ const (
 	DriverExportVersion = 1
 )
 
-// DriverExport is the value of a node's extras.kiln_drivers and the document a -export-json sidecar holds.
+// DriverExport is the value of a node's extras.kiln_drivers and the document a -store-json sidecar holds.
 type DriverExport struct {
 	Version int              `json:"version" schema:"required,const=1"`
 	Drivers []ExportedDriver `json:"drivers" schema:"required"`

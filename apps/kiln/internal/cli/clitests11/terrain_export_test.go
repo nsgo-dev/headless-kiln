@@ -53,7 +53,7 @@ func referenceHeights16(t *testing.T, res string) *image.Gray16 {
 
 func TestTerrainExportNSGoLoadsWithEightLayersAndCollider(t *testing.T) {
 	dir := t.TempDir()
-	doc := runTerrainExport(t, "-resolution", "65", "-export", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-collider", "heightfield")
+	doc := runTerrainExport(t, "-resolution", "65", "-engine", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-collider", "heightfield")
 	if doc.Export == nil || len(doc.Export.Layers) != 8 || doc.File != "" {
 		t.Fatalf("unexpected export report: %+v file=%q", doc.Export, doc.File)
 	}
@@ -106,7 +106,7 @@ func TestTerrainExportNSGoLoadsWithEightLayersAndCollider(t *testing.T) {
 
 func TestTerrainExportNSGoWeightMaps(t *testing.T) {
 	dir := t.TempDir()
-	runTerrainExport(t, "-resolution", "33", "-export", "nsgo", "-out-dir", dir, "-weightmaps")
+	runTerrainExport(t, "-resolution", "33", "-engine", "nsgo", "-out-dir", dir, "-weightmaps")
 	hm, td, err := world3d.LoadTerrainFS(os.DirFS(dir), "terrain.terrain.yaml")
 	if err != nil {
 		t.Fatalf("LoadTerrainFS: %v", err)
@@ -118,7 +118,7 @@ func TestTerrainExportNSGoWeightMaps(t *testing.T) {
 
 func TestTerrainExportNSGoNeedsSquareCells(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-size", "64x32", "-export", "nsgo", "-out-dir", t.TempDir()}, nil, &stdout, &stderr); code == clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-size", "64x32", "-engine", "nsgo", "-out-dir", t.TempDir()}, nil, &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatalf("non-square cells should fail")
 	}
 }
@@ -126,7 +126,7 @@ func TestTerrainExportNSGoNeedsSquareCells(t *testing.T) {
 func TestTerrainExportUnity(t *testing.T) {
 	// A native 2^n+1 resolution copies heights exactly, mirrored in X.
 	dir := t.TempDir()
-	doc := runTerrainExport(t, "-resolution", "129", "-export", "unity", "-out-dir", dir)
+	doc := runTerrainExport(t, "-resolution", "129", "-engine", "unity", "-out-dir", dir)
 	if doc.Export.Resampled || doc.Export.Resolution != [2]int{129, 129} {
 		t.Fatalf("unexpected export: %+v", doc.Export)
 	}
@@ -158,7 +158,7 @@ func TestTerrainExportUnity(t *testing.T) {
 	}
 
 	// Other resolutions resample to the next power of two plus one.
-	doc = runTerrainExport(t, "-resolution", "100", "-size", "64x32", "-export", "unity", "-out-dir", t.TempDir())
+	doc = runTerrainExport(t, "-resolution", "100", "-size", "64x32", "-engine", "unity", "-out-dir", t.TempDir())
 	if !doc.Export.Resampled || doc.Export.Resolution != [2]int{129, 129} || doc.Export.SourceResolution != [2]int{100, 100} {
 		t.Fatalf("unexpected resampled export: %+v", doc.Export)
 	}
@@ -172,7 +172,7 @@ type unityTerrainImportTest struct {
 
 func TestTerrainExportUnreal(t *testing.T) {
 	dir := t.TempDir()
-	doc := runTerrainExport(t, "-resolution", "127", "-export", "unreal", "-out-dir", dir, "-layer-rules", eightLayerRules)
+	doc := runTerrainExport(t, "-resolution", "127", "-engine", "unreal", "-out-dir", dir, "-layer-rules", eightLayerRules)
 	if doc.Export.Resampled || doc.Export.Resolution != [2]int{127, 127} || len(doc.Export.Layers) != 8 {
 		t.Fatalf("unexpected export: %+v", doc.Export)
 	}
@@ -213,7 +213,7 @@ func TestTerrainExportUnreal(t *testing.T) {
 		t.Fatalf("unexpected scale %v location %v", meta.Scale, meta.Location)
 	}
 
-	doc = runTerrainExport(t, "-resolution", "200", "-export", "unreal", "-out-dir", t.TempDir())
+	doc = runTerrainExport(t, "-resolution", "200", "-engine", "unreal", "-out-dir", t.TempDir())
 	if !doc.Export.Resampled || doc.Export.Resolution != [2]int{253, 253} {
 		t.Fatalf("200 should resample to the 253 Landscape size: %+v", doc.Export)
 	}
@@ -237,7 +237,7 @@ func TestTerrainExportKeepsOtherOutputsAndIsDeterministic(t *testing.T) {
 		dir := t.TempDir()
 		args := []string{"-resolution", "33", "-o", filepath.Join(dir, "t.glb"), "-splatmap", filepath.Join(dir, "s.png"), "-height-out", filepath.Join(dir, "h.png")}
 		if export {
-			args = append(args, "-export", "nsgo", "-out-dir", filepath.Join(dir, "ex"), "-layer-rules", eightLayerRules)
+			args = append(args, "-engine", "nsgo", "-out-dir", filepath.Join(dir, "ex"), "-layer-rules", eightLayerRules)
 		}
 		runTerrainExport(t, args...)
 		files := map[string][]byte{}
@@ -253,7 +253,7 @@ func TestTerrainExportKeepsOtherOutputsAndIsDeterministic(t *testing.T) {
 	plain, a, b := outputs(false), outputs(true), outputs(true)
 	for name, data := range plain {
 		if !bytes.Equal(data, a[name]) {
-			t.Fatalf("-export changed %s", name)
+			t.Fatalf("-engine changed %s", name)
 		}
 	}
 	if len(a) != len(plain)+4 {
@@ -268,7 +268,7 @@ func TestTerrainExportKeepsOtherOutputsAndIsDeterministic(t *testing.T) {
 
 func TestTerrainExportLayerArrayMatchesWeightOrder(t *testing.T) {
 	dir := t.TempDir()
-	doc := runTerrainExport(t, "-resolution", "33", "-export", "unity", "-out-dir", dir, "-layer-biome", "desert", "-layer-array")
+	doc := runTerrainExport(t, "-resolution", "33", "-engine", "unity", "-out-dir", dir, "-layer-biome", "desert", "-layer-array")
 	la := doc.Export.LayerArray
 	if la == nil || la.Columns != 4 || la.Rows != 1 || la.LayerSize != mediasprite.DefaultSplatLayerSize {
 		t.Fatalf("layer array report: %+v", la)
@@ -307,7 +307,7 @@ func TestTerrainExportLayerArrayMatchesWeightOrder(t *testing.T) {
 	}
 	// Without -layer-array the export is unchanged.
 	plain := t.TempDir()
-	base := runTerrainExport(t, "-resolution", "33", "-export", "unity", "-out-dir", plain, "-layer-biome", "desert")
+	base := runTerrainExport(t, "-resolution", "33", "-engine", "unity", "-out-dir", plain, "-layer-biome", "desert")
 	if base.Export.LayerArray != nil || len(doc.Export.Files) != len(base.Export.Files)+3 {
 		t.Fatalf("files with arrays %d, without %d", len(doc.Export.Files), len(base.Export.Files))
 	}
@@ -321,8 +321,8 @@ func TestTerrainExportLayerArrayMatchesWeightOrder(t *testing.T) {
 func TestTerrainExportLayerArrayNeedsBiomeTextures(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{
-		{"-export", "nsgo", "-out-dir", dir, "-layer-array"},
-		{"-export", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-layer-array"},
+		{"-engine", "nsgo", "-out-dir", dir, "-layer-array"},
+		{"-engine", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-layer-array"},
 		{"-o", filepath.Join(dir, "t.glb"), "-layer-array"},
 	} {
 		var stdout, stderr bytes.Buffer

@@ -184,7 +184,7 @@ func TestMeshLODCountsAndReport(t *testing.T) {
 	in := filepath.Join(dir, "ball.obj")
 	clitest2.WriteFile(t, in, b.String())
 	report := filepath.Join(dir, "report.png")
-	doc := runMeshJSON(t, in, "-lods", "1000,400,100", "-report", report, "-o", filepath.Join(dir, "lods", "ball.glb"))
+	doc := runMeshJSON(t, in, "-lods", "1000,400,100", "-report-out", report, "-o", filepath.Join(dir, "lods", "ball.glb"))
 	if len(doc.LODs) != 3 {
 		t.Fatalf("%d levels, want 3", len(doc.LODs))
 	}
@@ -209,7 +209,7 @@ func TestMeshLODCountsAndReport(t *testing.T) {
 	}
 
 	for _, bad := range [][]string{
-		{in, "-report", report, "-o", filepath.Join(dir, "x.glb")},
+		{in, "-report-out", report, "-o", filepath.Join(dir, "x.glb")},
 		{in, "-free-seams", "-o", filepath.Join(dir, "x.glb")},
 		{in, "-lods", "400,1000", "-o", filepath.Join(dir, "y")},
 		{in, "-lods", "0.5,abc", "-o", filepath.Join(dir, "y")},
@@ -218,7 +218,7 @@ func TestMeshLODCountsAndReport(t *testing.T) {
 		{in, "-keep-seams", "-o", filepath.Join(dir, "y.glb")},
 		{in, "-lods", "1,0.5", "-lod-layout", "siblings", "-o", filepath.Join(dir, "y.obj")},
 		{in, "-lods", "1,0.5", "-lod-layout", "stacked", "-o", filepath.Join(dir, "y.glb")},
-		{in, "-target-tris", "100", "-report", filepath.Join(dir, "r.jpg"), "-o", filepath.Join(dir, "x.glb")},
+		{in, "-target-tris", "100", "-report-out", filepath.Join(dir, "r.jpg"), "-o", filepath.Join(dir, "x.glb")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"mesh"}, bad...)...); code != clicore.ExitUsage {
 			t.Errorf("mesh %v: exit %d, want ExitUsage", bad, code)

@@ -120,7 +120,7 @@ func TestDriverCLIExport(t *testing.T) {
 	in := driverTestGLB(t, dir)
 	rule := "Head/morph:blink = 1 - w; w = single_prop:Head/morph:smile"
 	stored, side := filepath.Join(dir, "stored.glb"), filepath.Join(dir, "drivers.json")
-	if code, _, stderr := clitest1.RunCapture(t, "driver", in, "-driver", rule, "-bake=false", "-export-json", side, "-o", stored); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "driver", in, "-driver", rule, "-bake=false", "-store-json", side, "-o", stored); code != clicore.ExitOK {
 		t.Fatalf("export: %d %s", code, stderr)
 	}
 	var exp struct {
@@ -145,7 +145,7 @@ func TestDriverCLIExport(t *testing.T) {
 		t.Error("-bake=false changed the clip")
 	}
 
-	// Baking with no driver flags uses the stored drivers and matches baking the rule; without -export the output stores none.
+	// Baking with no driver flags uses the stored drivers and matches baking the rule; without -store the output stores none.
 	fromStored, fromRule := filepath.Join(dir, "a.glb"), filepath.Join(dir, "b.glb")
 	if code, _, stderr := clitest1.RunCapture(t, "driver", stored, "-clip", "talk", "-o", fromStored); code != clicore.ExitOK {
 		t.Fatalf("stored bake: %d %s", code, stderr)
@@ -161,6 +161,6 @@ func TestDriverCLIExport(t *testing.T) {
 		}
 	}
 	if bytes.Contains(clitest1.MustRead(t, fromRule), []byte("kiln_drivers")) || !bytes.Contains(clitest1.MustRead(t, fromStored), []byte("kiln_drivers")) {
-		t.Error("kiln_drivers written without -export, or lost by a bake")
+		t.Error("kiln_drivers written without -store, or lost by a bake")
 	}
 }

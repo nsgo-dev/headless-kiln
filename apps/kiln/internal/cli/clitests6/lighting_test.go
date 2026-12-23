@@ -19,7 +19,7 @@ func TestLightingListTextAndJSON(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("lighting -list exit %d: %s", code, stderr)
 	}
-	for _, style := range []string{"three-point", "rembrandt", "product", "silhouette", "outdoor-sun", "cyber-dual"} {
+	for _, style := range []string{"3-point", "rembrandt", "product", "silhouette", "outdoor", "cyber-dual"} {
 		if !strings.Contains(stdout, style) {
 			t.Errorf("lighting -list output missing %q:\n%s", style, stdout)
 		}
@@ -47,7 +47,7 @@ func TestLightingListTextAndJSON(t *testing.T) {
 func TestLightingFromGLBAssetAndJSONReport(t *testing.T) {
 	dir := t.TempDir()
 	glbIn := filepath.Join("..", "..", "examples", "modelview", "assets", "goggles.glb")
-	outPath := filepath.Join(dir, "goggles-three-point.scene.yaml")
+	outPath := filepath.Join(dir, "goggles-3-point.scene.yaml")
 
 	code, stdout, stderr := clitest1.RunCapture(t,
 		"lighting", glbIn,
@@ -73,7 +73,7 @@ func TestLightingFromGLBAssetAndJSONReport(t *testing.T) {
 	if !res.OK || res.Command != "lighting" || res.InputKind != "asset" || res.Output != outPath {
 		t.Fatalf("unexpected lighting result: %+v", res)
 	}
-	if res.Report.Style != "three-point" || res.Report.ContrastRatio != 4.0 {
+	if res.Report.Style != "3-point" || res.Report.ContrastRatio != 4.0 {
 		t.Errorf("unexpected style/contrast: %+v", res.Report)
 	}
 	if res.Report.RecommendedEV100 <= 0 || !res.Report.Scene.Valid || res.Report.Scene.Cameras != 1 {

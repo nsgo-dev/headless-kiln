@@ -14,7 +14,7 @@ import (
 
 var FcurveCommand = &cliassemble2.Command{
 	Name:    "fcurve",
-	Args:    "<input.glb> | -export nsgo -key <curve>...",
+	Args:    "<input.glb> | -engine nsgo -key <curve>...",
 	Summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them, or write keyed curves as NSGo Game curve resources",
 	Define:  fcurveDefine,
 }
@@ -56,9 +56,9 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&fps, "fps", 0, "bake `rate` in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30)")
 	fs.Float64Var(&end, "end", 0, "extend the bake to this time in `seconds` so cycles repeat past the clip's end")
 	fs.Int64Var(&seed, "seed", 0, "noise `seed`")
-	fs.StringVar(&out, "o", "", "output `file` (.glb), or with -export the directory the curve files go in, required")
-	fs.StringVar(&export, "export", "", "write the -key curves for this `engine` instead of editing a .glb: nsgo, an NSGo Game curve resource <name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps")
-	fs.Var(&keys, "key", "with -export, a keyed scalar `curve` (repeatable): '<name> = <t>:<value>[@<ease>]; ... [| <modifier>]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 | cycles'; -mod modifiers follow each curve's own")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), or with -engine the directory the curve files go in, required")
+	fs.StringVar(&export, "engine", "", "write the -key curves for this `engine` instead of editing a .glb: nsgo, an NSGo Game curve resource <name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps")
+	fs.Var(&keys, "key", "with -engine, a keyed scalar `curve` (repeatable): '<name> = <t>:<value>[@<ease>]; ... [| <modifier>]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 | cycles'; -mod modifiers follow each curve's own")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -124,16 +124,16 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	}
 }
 
-// fcurveExport is kiln fcurve -export nsgo: each -key curve written as an NSGo Game curve resource.
+// fcurveExport is kiln fcurve -engine nsgo: each -key curve written as an NSGo Game curve resource.
 func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export string, keys, mods fcurveMods, fps, end float64, seed int64, out string, asJSON bool) error {
 	if !strings.EqualFold(strings.TrimSpace(export), "nsgo") {
-		return clicore.Usagef("-export must be nsgo, got %q", export)
+		return clicore.Usagef("-engine must be nsgo, got %q", export)
 	}
 	if len(keys) == 0 {
-		return clicore.Usagef("-export nsgo needs at least one -key curve, e.g. -key 'jump = 0:0; 0.3:1@bezier; 1:0'")
+		return clicore.Usagef("-engine nsgo needs at least one -key curve, e.g. -key 'jump = 0:0; 0.3:1@bezier; 1:0'")
 	}
 	if len(args) != 0 {
-		return clicore.Usagef("fcurve -export takes its curves from -key, not %q", args[0])
+		return clicore.Usagef("fcurve -engine takes its curves from -key, not %q", args[0])
 	}
 	var glbOnly []string
 	fs.Visit(func(f *flag.Flag) {
@@ -142,10 +142,10 @@ func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export s
 		}
 	})
 	if len(glbOnly) > 0 {
-		return clicore.Usagef("%s select glTF channels and do not apply to -export", strings.Join(glbOnly, ", "))
+		return clicore.Usagef("%s select glTF channels and do not apply to -engine", strings.Join(glbOnly, ", "))
 	}
 	if strings.TrimSpace(out) == "" {
-		return clicore.Usagef("fcurve -export needs -o <directory>")
+		return clicore.Usagef("fcurve -engine needs -o <directory>")
 	}
 	if fps != 0 && (math.IsNaN(fps) || fps < 1 || fps > 240) {
 		return clicore.Usagef("-fps must be 0 or between 1 and 240, got %v", fps)

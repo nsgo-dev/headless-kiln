@@ -18,11 +18,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
-// parseTerrainExport validates the kiln terrain -export flags and returns nil when no export is requested.
+// parseTerrainExport validates the kiln terrain -engine flags and returns nil when no export is requested.
 func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMaps bool, collider string, layerArray bool, foliage string) (*sceneterraingen.TerrainExportOptions, error) {
 	if format == "" {
 		if outDir != "" || layerBiome != "" || layerRules != "" || weightMaps || collider != "" || layerArray || foliage != "" {
-			return nil, clicore.Usagef("-out-dir, -layer-biome, -layer-rules, -weightmaps, -collider, -layer-array and -foliage need -export")
+			return nil, clicore.Usagef("-out-dir, -layer-biome, -layer-rules, -weightmaps, -collider, -layer-array and -foliage need -engine")
 		}
 		return nil, nil
 	}
@@ -31,16 +31,16 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 	}
 	f := sceneterraingen.TerrainExportFormat(strings.ToLower(strings.TrimSpace(format)))
 	if !slices.Contains(sceneterraingen.TerrainExportFormats(), string(f)) {
-		return nil, clicore.Usagef("-export must be one of %s, got %q", strings.Join(sceneterraingen.TerrainExportFormats(), ", "), format)
+		return nil, clicore.Usagef("-engine must be one of %s, got %q", strings.Join(sceneterraingen.TerrainExportFormats(), ", "), format)
 	}
 	if strings.TrimSpace(outDir) == "" {
-		return nil, clicore.Usagef("-export needs -out-dir <dir>")
+		return nil, clicore.Usagef("-engine needs -out-dir <dir>")
 	}
 	if collider != "" && collider != "heightfield" {
 		return nil, clicore.Usagef("-collider must be heightfield, got %q", collider)
 	}
 	if f != sceneterraingen.TerrainExportNSGo && (collider != "" || weightMaps || foliage != "") {
-		return nil, clicore.Usagef("-collider, -weightmaps and -foliage apply to -export nsgo only")
+		return nil, clicore.Usagef("-collider, -weightmaps and -foliage apply to -engine nsgo only")
 	}
 	if layerBiome != "" {
 		if _, err := mediasprite.ParseSplatBiome(layerBiome); err != nil {

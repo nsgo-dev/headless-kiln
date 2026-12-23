@@ -104,7 +104,7 @@ func TestMeshDeformCLIAnim(t *testing.T) {
 	})
 
 	out := filepath.Join(dir, "anim.glb")
-	code, doc, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-anim", "-fps", "4", "-o", out, "-json")
+	code, doc, stderr := clitest2.MdefcliRun(t, target, "-cage", cage, "-bake-morphs", "-fps", "4", "-o", out, "-json")
 	if code != clicore.ExitOK || !doc.Animated || doc.Clip != "lift" || doc.Frames != 5 || doc.MorphTargets != 5 || doc.FPS != 4 || doc.CageMoved != 26 {
 		t.Fatalf("exit %d stderr=%s doc=%+v", code, stderr, doc)
 	}
@@ -131,7 +131,7 @@ func TestMeshDeformCLIAnim(t *testing.T) {
 	}
 
 	// The output carries morph targets, so baking onto it again is refused.
-	if code, _, _ := clitest2.MdefcliRun(t, out, "-cage", cage, "-anim", "-o", filepath.Join(dir, "again.glb")); code != clicore.ExitUsage {
+	if code, _, _ := clitest2.MdefcliRun(t, out, "-cage", cage, "-bake-morphs", "-o", filepath.Join(dir, "again.glb")); code != clicore.ExitUsage {
 		t.Fatalf("rebake onto morph targets: exit %d", code)
 	}
 }
@@ -155,11 +155,11 @@ func TestMeshDeformCLIUsageErrors(t *testing.T) {
 		{target, target},
 		{target, "-deformed", rest, "-o", out},
 		{target, "-cage", rest, "-o", out},
-		{target, "-cage", rest, "-deformed", rest, "-anim", "-o", out},
+		{target, "-cage", rest, "-deformed", rest, "-bake-morphs", "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-fps", "10", "-o", out},
-		{target, "-cage", rest, "-anim", "-fps", "0", "-o", out},
-		{target, "-cage", rest, "-anim", "-o", filepath.Join(dir, "out.obj")},
-		{target, "-cage", rest, "-anim", "-o", out},
+		{target, "-cage", rest, "-bake-morphs", "-fps", "0", "-o", out},
+		{target, "-cage", rest, "-bake-morphs", "-o", filepath.Join(dir, "out.obj")},
+		{target, "-cage", rest, "-bake-morphs", "-o", out},
 		{target, "-cage", rest, "-deformed", other, "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-bind", "harmonic", "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-strength", "1.5", "-o", out},

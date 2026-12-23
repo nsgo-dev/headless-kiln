@@ -71,9 +71,9 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&margin, "margin", 0, "gap between neighbouring chunks in `metres` (>= 0), at every level, so rigid bodies do not interpenetrate on spawn")
 	fs.Float64Var(&density, "density", 0, "material density in `kg/m^3` (> 0) for every chunk's mass, in place of the -material preset's (0 keeps the preset's)")
 	fs.BoolVar(&repair, "repair", true, "weld, orient and close a non-watertight input before fracturing; with -repair=false such an input fails")
-	fs.StringVar(&meshFormat, "format", "glb", "mesh `format` of the intact and fractured files, which the manifest names: "+strings.ReplaceAll(clibakemaps.MeshFormatExts, ".", "")+"; the -export files stay .glb")
+	fs.StringVar(&meshFormat, "format", "glb", "mesh `format` of the intact and fractured files, which the manifest names: "+strings.ReplaceAll(clibakemaps.MeshFormatExts, ".", "")+"; the -engine files stay .glb")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&export, "export", "", "write import files for the `engines` "+strings.Join(authormeshislands.DestructExportEngines, ", ")+" (comma-separated)")
+	fs.StringVar(&export, "engine", "", "write import files for the `engines` "+strings.Join(authormeshislands.DestructExportEngines, ", ")+" (comma-separated)")
 
 	return func(args []string) error {
 		if len(args) != 1 {

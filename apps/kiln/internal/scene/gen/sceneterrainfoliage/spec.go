@@ -42,7 +42,7 @@ func Format() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "foliagerules",
-		Title: "kiln foliagerules: *.foliagerules.yaml, NSGo Game foliage layers scattered over an exported terrain; write them with kiln terrain -export nsgo -out-dir <dir> -foliage <file>",
+		Title: "kiln foliagerules: *.foliagerules.yaml, NSGo Game foliage layers scattered over an exported terrain; write them with kiln terrain -engine nsgo -out-dir <dir> -foliage <file>",
 		Notes: []string{
 			"Types: s string, b bool, i integer, n number. ! required, =default. Metres.",
 			"Each layer becomes one foliage.v1 layer of <name>.terrain.yaml with its density map <name>.<layer>.density.png on the heightmap's grid; NSGo Game draws a candidate where a uniform draw falls below the map, then applies slope and height.",

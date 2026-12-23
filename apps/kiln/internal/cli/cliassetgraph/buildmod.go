@@ -49,12 +49,12 @@ func defineBuildMod(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&o.Axis, "axis", o.Axis, "axis order sweep `axis`: x, y or z, signed (-y sweeps top to bottom)")
 	fs.StringVar(&o.Per, "per", o.Per, "build `unit`: face, or island to build each connected piece at once")
 	fs.StringVar(&o.Attr, "attr", "", "write each face's 0..1 build time to `channel` uv1 (TEXCOORD_1.x) or alpha (COLOR_0 alpha) for a dissolve shader")
-	fs.BoolVar(&o.Anim, "anim", false, "bake the build into morph targets and a weights clip that plays without custom shaders")
+	fs.BoolVar(&o.Anim, "bake-morphs", false, "bake the build into morph targets and a weights clip that plays without custom shaders")
 	fs.StringVar(&o.Clip, "clip", o.Clip, "baked animation `name`")
-	fs.StringVar(&o.Grow, "grow", o.Grow, "how -anim hides an unbuilt piece: `mode` collapse (faces to their centroids), scale (pieces from zero) or drop (pieces raised by -drop-height)")
+	fs.StringVar(&o.Grow, "grow", o.Grow, "how -bake-morphs hides an unbuilt piece: `mode` collapse (faces to their centroids), scale (pieces from zero) or drop (pieces raised by -drop-height)")
 	fs.Float64Var(&o.DropHeight, "drop-height", o.DropHeight, "height in `metres` -grow drop slides pieces in from")
 	fs.Float64Var(&o.FPS, "fps", o.FPS, "clip `fps` that converts frames to seconds")
-	fs.IntVar(&o.MaxTargets, "max-targets", o.MaxTargets, fmt.Sprintf("most morph `targets` -anim writes, each a slice of the build order (1-%d)", authorbuild.MaxBuildModTargets))
+	fs.IntVar(&o.MaxTargets, "max-targets", o.MaxTargets, fmt.Sprintf("most morph `targets` -bake-morphs writes, each a slice of the build order (1-%d)", authorbuild.MaxBuildModTargets))
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-build.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,7 +63,7 @@ func defineBuildMod(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			return clicore.Usagef("buildmod takes one model or scene file, got %d arguments", len(args))
 		}
 		if o.Attr == "" && !o.Anim {
-			return clicore.Usagef("buildmod needs -attr uv1|alpha, -anim or both")
+			return clicore.Usagef("buildmod needs -attr uv1|alpha, -bake-morphs or both")
 		}
 		visited := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
@@ -83,7 +83,7 @@ func defineBuildMod(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if !o.Anim {
 			for _, name := range []string{"grow", "drop-height", "max-targets", "clip"} {
 				if visited[name] {
-					return clicore.Usagef("-%s needs -anim", name)
+					return clicore.Usagef("-%s needs -bake-morphs", name)
 				}
 			}
 		}

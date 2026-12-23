@@ -27,7 +27,7 @@ func imstClips() ImportSettings {
 	}}
 }
 
-// An events fragment, which has no analysis, keeps the flags clip events -export has always written.
+// An events fragment, which has no analysis, keeps the flags clip events -engine has always written.
 func TestUnityEventsFlagsUnchanged(t *testing.T) {
 	raw, err := EncodeEngineEvents(EngineUnity, []EngineClip{{Name: "idle", Duration: 1}}, EngineEventsOptions{Model: "a.glb", FPS: 30})
 	if err != nil {

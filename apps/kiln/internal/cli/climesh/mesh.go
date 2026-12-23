@@ -62,7 +62,7 @@ type MeshResult struct {
 	HairParts *sceneproject.HairPartsReport `json:"hairParts,omitempty"`
 	// Deviation is how far -decimate or -target-tris moved the surface.
 	Deviation *scenemesh.Deviation `json:"deviation,omitempty"`
-	// Report is the -report sheet.
+	// Report is the -report-out sheet.
 	Report string `json:"report,omitempty"`
 	// Toon is what -toon split the model into and did to it.
 	Toon *scenefbx.ToonReport `json:"toon,omitempty"`
