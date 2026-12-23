@@ -554,3 +554,6 @@ func TestUVTangent(t *testing.T) {
 
 // TestStringToCurves holds String to Curves and the Font input to Blender, in each alignment, pivot point, spacing and text box overflow but Scale To Fit.
 func TestStringToCurves(t *testing.T) { checkGeometryFixture(t, "curve/text_b52") }
+
+// TestInterpolateCurves holds Interpolate Curves to Blender at several neighbour counts, with up vectors, group IDs, guides of each type and points of a mesh, and Deform Curves on Surface in a mesh object's modifier.
+func TestInterpolateCurves(t *testing.T) { checkGeometryFixture(t, "curve/interp_b52") }

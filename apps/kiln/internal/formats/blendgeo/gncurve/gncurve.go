@@ -1,6 +1,6 @@
-// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star), Curve to Mesh, Curve to Points, Sample Curve, Reverse, Resample, Subdivide, Trim and Fillet Curve, Points to Curves, Mesh to Curve, Edge Paths to Curves, the curve topology inputs, the normals of curves, Set Spline Type, the handle nodes, the curve inputs, the spline setters and String to Curves, whose text package blendtext lays out, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
+// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star), Curve to Mesh, Curve to Points, Sample Curve, Reverse, Resample, Subdivide, Trim and Fillet Curve, Points to Curves, Mesh to Curve, Edge Paths to Curves, the curve topology inputs, the normals of curves, Set Spline Type, the handle nodes, the curve inputs, the spline setters, Fill Curve, Interpolate Curves, Deform Curves on Surface as a mesh object's modifier leaves curves, and String to Curves, whose text package blendtext lays out, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py, make_spline_fixtures.py, make_frame_fixtures.py, make_edit_fixtures.py, make_fillet_fixtures.py make_topology_fixtures.py and make_text_curve_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py, make_spline_fixtures.py, make_frame_fixtures.py, make_edit_fixtures.py, make_fillet_fixtures.py make_topology_fixtures.py, make_text_curve_fixtures.py, make_interp_fixtures.py and make_fill_fixtures.py, without reference to Blender's source code.
 package gncurve
 
 import (
@@ -47,6 +47,9 @@ func Nodes() gn.Registry {
 		"GeometryNodeSampleCurve":                 {Exec: sampleCurve},
 		"GeometryNodeReverseCurve":                {Exec: reverseCurve},
 		"GeometryNodeResampleCurve":               {Exec: resampleCurve},
+		"GeometryNodeInterpolateCurves":           {Exec: interpolateCurves},
+		"GeometryNodeFillCurve":                   {Exec: fillCurve},
+		"GeometryNodeDeformCurvesOnSurface":       {Exec: deformCurvesOnSurface},
 		"GeometryNodeSubdivideCurve":              {Exec: subdivideCurve},
 		"GeometryNodeTrimCurve":                   {Exec: trimCurve},
 		"GeometryNodeFilletCurve":                 {Exec: filletCurve},
