@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendSkinnedMeshesKeepTheirPlace converts the skinnest fixture (testdata/gen/make_skinnest_fixtures.py) and holds kiln's GLB to Blender's glTF export of it: every mesh node, the armature's node and each joint under the same name and parent, no "_skin" or "_transform" nodes, and every mesh's vertices where Blender's are.
+// TestConvertBlendSkinnedMeshesKeepTheirPlace converts the skinnest fixture (testdata/gen/make_skinnest_fixtures.py) and holds kiln's GLB to Blender's glTF export of it: every mesh node, the armature's node and each joint under the same name and parent, no "_skin" or "_transform" nodes, a skin exactly where Blender writes one (none for the mesh parented to a bone or to the armature's deform without an Armature modifier), and every mesh's vertices where Blender's are.
 func TestConvertBlendSkinnedMeshesKeepTheirPlace(t *testing.T) {
 	data, err := os.ReadFile(blendTestdata + "deform/skinnest_b52.blend")
 	if err != nil {
@@ -79,6 +79,9 @@ func TestConvertBlendSkinnedMeshesKeepTheirPlace(t *testing.T) {
 			t.Errorf("%s: kiln's node carries no mesh", n.Name)
 			continue
 		}
+		if g, w := got.Nodes[is[0]].Skin >= 0, n.Skin >= 0; g != w {
+			t.Errorf("%s: skinned %v, Blender %v", n.Name, g, w)
+		}
 		g, w := skinnedPositions(got, n.Name), skinnedPositions(want, n.Name)
 		if len(g) == 0 || len(w) == 0 {
 			t.Errorf("%s: %d vertices, Blender %d", n.Name, len(g), len(w))
@@ -96,7 +99,7 @@ func TestConvertBlendSkinnedMeshesKeepTheirPlace(t *testing.T) {
 			t.Errorf("%s: a vertex is %g from Blender's", n.Name, worst)
 		}
 	}
-	if meshes != 6 {
-		t.Fatalf("Blender writes %d mesh nodes, want 6", meshes)
+	if meshes != 7 {
+		t.Fatalf("Blender writes %d mesh nodes, want 7", meshes)
 	}
 }

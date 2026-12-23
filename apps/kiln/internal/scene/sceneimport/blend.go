@@ -1446,11 +1446,18 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	if sk == nil || sk.Armature == nil || bi.joints[sk] == nil {
 		return nil
 	}
+	if o.ParentBone != "" && o.Parent == sk {
+		// Blender's glTF exporter writes an object parented to a bone under the bone's joint unskinned, Armature modifier or not, observed through its output.
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("the object is parented to the bone %q, which Blender's glTF exporter writes unskinned under the bone's joint; its Armature modifier is left out", o.ParentBone))
+		return nil
+	}
 	groups, envelopes := true, false
+	modifier := false
 	for _, md := range o.Modifiers {
 		if md.Kind != "armature" || !md.Viewport || md.Objects["object"] != sk {
 			continue
 		}
+		modifier = true
 		flag := md.Value.Int("deformflag")
 		groups, envelopes = flag&armatureGroups != 0, flag&armatureEnvelopes != 0
 		if flag&armaturePreserveVolume != 0 {
@@ -1463,6 +1470,11 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is limited by the vertex group %q, which a glTF skin cannot be; the whole mesh is skinned", md.Name, g))
 		}
 		break
+	}
+	if !modifier {
+		// Blender's glTF exporter skins only what an Armature modifier deforms, observed through its output: an object parented to the armature's deform without one is written unskinned under the armature, though Blender's viewport deforms it.
+		bi.bd.drop("skin", o.Name, "the object is parented to the armature's deform without an Armature modifier, which Blender's glTF exporter writes unskinned; the mesh follows the armature object in its rest shape")
+		return nil
 	}
 	if !groups && !envelopes {
 		return nil
