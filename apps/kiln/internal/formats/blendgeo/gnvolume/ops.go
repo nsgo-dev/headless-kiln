@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// The grid operations: Field to Grid and the Voxel Index input it evaluates fields with, the derivative nodes Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/make_volume_ops_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// The grid operations: Field to Grid and the Voxel Index input it evaluates fields with, the derivative nodes Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/volume/make_volume_ops_fixtures.py, without reference to Blender's or OpenVDB's source code.
 
 // The hidden attributes a grid's elements carry while Field to Grid evaluates its fields on them, which the Voxel Index input reads.
 const (

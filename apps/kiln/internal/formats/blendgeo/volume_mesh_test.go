@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// TestVolumeMeshes holds Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid to the meshes Blender 5.2 makes for testdata/gen/make_volume_mesh_fixtures.py: the same vertex and face counts, the enclosed volume and area within 1% and the bounds within 0.01, flat shaded. Where kiln places a vertex in its cell differs from Blender by a fraction of a voxel, as with the Volume to Mesh modifier.
+// TestVolumeMeshes holds Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid to the meshes Blender 5.2 makes for testdata/gen/volume/make_volume_mesh_fixtures.py: the same vertex and face counts, the enclosed volume and area within 1% and the bounds within 0.01, flat shaded. Where kiln places a vertex in its cell differs from Blender by a fraction of a voxel, as with the Volume to Mesh modifier.
 func TestVolumeMeshes(t *testing.T) {
 	raw, err := os.ReadFile("testdata/grid/volmesh_b52.json")
 	if err != nil {

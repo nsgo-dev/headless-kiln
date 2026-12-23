@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendvol"
 )
 
-// The volume meshing nodes: Grid to Mesh and Volume to Mesh, and Mesh to Volume and Mesh to Density Grid, which make fog volumes. They share package blendvol's grid with the Mesh to Volume, Volume to Mesh and Remesh modifiers. Written from the Blender manual and the meshes Blender 5.2 evaluates for testdata/gen/make_volume_mesh_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// The volume meshing nodes: Grid to Mesh and Volume to Mesh, and Mesh to Volume and Mesh to Density Grid, which make fog volumes. They share package blendvol's grid with the Mesh to Volume, Volume to Mesh and Remesh modifiers. Written from the Blender manual and the meshes Blender 5.2 evaluates for testdata/gen/volume/make_volume_mesh_fixtures.py, without reference to Blender's or OpenVDB's source code.
 
 // The Resolution Mode menus of Volume to Mesh, and of Mesh to Volume.
 const (

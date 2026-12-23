@@ -2,7 +2,7 @@ package gn
 
 import "slices"
 
-// Pruning, as Grid Prune and the nodes that leave leaves with no active voxel do. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Pruning, as Grid Prune and the nodes that leave leaves with no active voxel do. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/volume/make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
 
 // compareGridValues orders grid values channel by channel, which is how a median of vectors is taken.
 func compareGridValues(a, b GridValue) int {

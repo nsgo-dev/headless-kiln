@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// Volume grids as geometry nodes pass them. A grid is sparse, laid out as Blender's OpenVDB grids are, which their nodes show: voxels in leaves of 8x8x8, and tiles that give one value to a whole block of 8, 128 or 4096 voxels a side. This file was written from the Blender manual (Geometry Nodes > Volume) and the grids Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, read back through Grid to Points, without reference to Blender's or OpenVDB's source code.
+// Volume grids as geometry nodes pass them. A grid is sparse, laid out as Blender's OpenVDB grids are, which their nodes show: voxels in leaves of 8x8x8, and tiles that give one value to a whole block of 8, 128 or 4096 voxels a side. This file was written from the Blender manual (Geometry Nodes > Volume) and the grids Blender 5.2 evaluates for testdata/gen/volume/make_volume_fixtures.py, read back through Grid to Points, without reference to Blender's or OpenVDB's source code.
 
 // GridValue is one value of a grid: a float, integer or boolean in its first channel, a vector in all three.
 type GridValue [3]float64
