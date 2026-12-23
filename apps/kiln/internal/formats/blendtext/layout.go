@@ -82,6 +82,8 @@ type Text struct {
 	AlignY                   AlignY
 	Overflow                 Overflow
 	Box                      Box
+	// noWrap keeps lines from wrapping at the box width, which a text scaled to fit a box without a height does not.
+	noWrap bool
 	// BoxHeightTruncates makes the box height only truncate the text, leaving the vertical alignment as without a box, as String to Curves does.
 	BoxHeightTruncates bool
 	// Resolution is each glyph spline's Bezier resolution.
@@ -129,11 +131,69 @@ type line struct {
 	brk *placed
 }
 
-// Layout lays the text out into splines.
+// Layout lays the text out into splines. A text box that scales its text to fit lays it out at the largest size, up to Size, at which it fits: without a box height, every line within the box width, unwrapped; with one, a single line within the width, or the lines it wraps to within the height, the line spacing apart.
 func (t *Text) Layout() Result {
-	var res Result
+	if t.Overflow == ScaleToFit && t.Box.W > 0 {
+		fit := *t
+		fit.Size *= t.fitScale()
+		fit.Overflow, fit.noWrap = Overflowing, t.Box.H <= 0
+		return fit.layout()
+	}
+	return t.layout()
+}
+
+// fitScale returns the share of Size a text box that scales its text to fit lays it out at. Every advance grows with the size, so laying the text out at a share s of it is laying it out at Size in a box 1/s as wide.
+func (t *Text) fitScale() float64 {
+	widths := func(boxW float64) []float64 {
+		probe := *t
+		probe.Box.W, probe.noWrap = boxW, boxW <= 0
+		var res Result
+		var ws []float64
+		for _, ln := range probe.breakLines(&res, map[rune]bool{}) {
+			w := 0.0
+			if len(ln.chars) > 0 {
+				last := ln.chars[len(ln.chars)-1]
+				w = last.x + last.adv - last.extra
+			}
+			ws = append(ws, w)
+		}
+		return ws
+	}
+	if t.Box.H <= 0 {
+		widest := 0.0
+		for _, w := range widths(0) {
+			widest = max(widest, w)
+		}
+		if widest <= t.Box.W {
+			return 1
+		}
+		return t.Box.W / widest
+	}
+	fits := func(s float64) bool {
+		ws := widths(t.Box.W / s)
+		if len(ws) == 1 {
+			return ws[0]*s <= t.Box.W
+		}
+		return float64(len(ws))*t.LineSpacing*t.Size*s <= t.Box.H
+	}
+	if fits(1) {
+		return 1
+	}
+	lo, hi := 0.0, 1.0
+	for range 60 {
+		mid := (lo + hi) / 2
+		if fits(mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
+// breakLines measures the characters and breaks them into lines at line breaks and, in a text box, at the space before a character that would overflow it; the characters the fonts lack are added to res.Missing.
+func (t *Text) breakLines(res *Result, missing map[rune]bool) []line {
 	size := t.Size
-	missing := map[rune]bool{}
 	fontOf := func(c Char) *Font {
 		if f := t.Fonts[c.Flags&(Bold|Italic)]; f != nil {
 			return f
@@ -190,7 +250,7 @@ func (t *Text) Layout() Result {
 		}
 		p := advance(c, x)
 		p.i = i
-		if t.Box.W > 0 && x+p.adv > t.Box.W && c.Rune != ' ' {
+		if t.Box.W > 0 && !t.noWrap && x+p.adv > t.Box.W && c.Rune != ' ' {
 			// Wrap at the line's last space, which the break takes the place of; a line without one runs on.
 			k := -1
 			for j := len(cur.chars) - 1; j >= 0; j-- {
@@ -212,7 +272,13 @@ func (t *Text) Layout() Result {
 		cur.chars = append(cur.chars, p)
 		x += p.adv
 	}
-	lines = append(lines, cur)
+	return append(lines, cur)
+}
+
+func (t *Text) layout() Result {
+	var res Result
+	size := t.Size
+	lines := t.breakLines(&res, map[rune]bool{})
 	t.align(lines)
 	asc, desc := 0.0, 0.0
 	if f := t.Fonts[0]; f != nil {

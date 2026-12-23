@@ -573,8 +573,17 @@ func TestUVTangent(t *testing.T) {
 	checkGeometryFixture(t, "mesh/tangent_b52")
 }
 
-// TestStringToCurves holds String to Curves and the Font input to Blender, in each alignment, pivot point, spacing and text box overflow but Scale To Fit.
-func TestStringToCurves(t *testing.T) { checkGeometryFixture(t, "curve/text_b52") }
+// TestStringToCurves holds String to Curves and the Font input to Blender, in each alignment, pivot point, spacing and text box overflow. Text that could wrap, scaled to fit a box with a height, is held to 5e-4: Blender searches for its size and stops up to 2e-4 of it short of the exact fit kiln finds, by an amount that varies with the box width, while a line without spaces it scales exactly.
+func TestStringToCurves(t *testing.T) {
+	geomTol = func(name, attr string) float64 {
+		if strings.HasSuffix(name, "/fit_line") || strings.HasSuffix(name, "/fit_wrap") {
+			return 5e-4
+		}
+		return floatTol
+	}
+	t.Cleanup(func() { geomTol = nil })
+	checkGeometryFixture(t, "curve/text_b52")
+}
 
 // TestInterpolateCurves holds Interpolate Curves to Blender at several neighbour counts, with up vectors, group IDs, guides of each type and points of a mesh, and Deform Curves on Surface in a mesh object's modifier.
 func TestInterpolateCurves(t *testing.T) { checkGeometryFixture(t, "curve/interp_b52") }

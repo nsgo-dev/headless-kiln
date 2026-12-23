@@ -59,14 +59,14 @@ func stringToCurves(x *gn.Exec) error {
 	if x.Env.Object != nil {
 		owner = x.Env.Object.Name
 	}
+	if !fv.ID.Valid() {
+		return errors.New("it has no font, and Blender's built-in font, which it would use, is not in kiln")
+	}
 	font := x.Env.Scene.Font(fv.ID, owner)
 	if font == nil {
 		return errors.New("its font could not be read")
 	}
 	overflow := blendtext.Overflow(menus["Overflow"])
-	if overflow == blendtext.ScaleToFit && nums["Text Box Width"] > 0 {
-		return errors.New("its Scale To Fit overflow is not evaluated")
-	}
 	runes := []rune(str.S[0])
 	t := &blendtext.Text{
 		Fonts: [4]*blendtext.Font{font}, Size: nums["Size"],

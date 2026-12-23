@@ -1,4 +1,4 @@
-# Builds testdata/curve/text_b52.blend, objects whose Geometry Nodes modifiers lay text out with String to Curves in Go Regular, packed: each alignment, pivot point and spacing, a wrapping, justified, flushed and truncating text box, and the font from the Font input, with each instance's line, word and pivot point stored and the length of the text a truncating box leaves out; and text_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/text_b52.blend, objects whose Geometry Nodes modifiers lay text out with String to Curves in Go Regular, packed: each alignment, pivot point and spacing, a wrapping, justified, flushed, truncating and scaling-to-fit text box, with and without a height, and the font from the Font input, with each instance's line, word and pivot point stored and the length of the text a truncating box leaves out; and text_b52.json, the whole geometry set Blender evaluates for each.
 #
 #   timeout 300 Blender -b --factory-startup --python make_text_curve_fixtures.py -- <testdata dir>/curve <directory of the Go .ttf files>
 import os
@@ -59,6 +59,12 @@ cases = {
     "flush": text("ab cd\nef", **{"Text Box Width": 2.0, "Align X": "Flush"}),
     "box_center": text("ab cd ef gh", **{"Text Box Width": 1.6, "Text Box Height": 3.0, "Align X": "Center", "Align Y": "Middle"}),
     "truncate": text(BODY + "\nij", **{"Text Box Width": 1.5, "Text Box Height": 1.2, "Overflow": "Truncate"}),
+    "fit_width": text("abcdef", **{"Text Box Width": 1.0, "Overflow": "Scale To Fit", "Align Y": "Middle"}),
+    "fit_lines": text("ab cd\nab cd ef", **{"Text Box Width": 1.0, "Overflow": "Scale To Fit", "Align X": "Right"}),
+    "fit_wrap": text("ab cd ef gh", **{"Text Box Width": 1.5, "Text Box Height": 2.0, "Overflow": "Scale To Fit"}),
+    "fit_line": text("ab cd ef gh", **{"Text Box Width": 1.5, "Text Box Height": 0.5, "Overflow": "Scale To Fit", "Align X": "Center"}),
+    "fit_height": text("ab\ncd\nef", **{"Size": 2.0, "Line Spacing": 1.5, "Text Box Width": 10.0, "Text Box Height": 1.5, "Overflow": "Scale To Fit"}),
+    "fit_room": text("ab cd", **{"Text Box Width": 5.0, "Text Box Height": 3.0, "Overflow": "Scale To Fit"}),
     "font_input": text("Kiln", font_input=True),
     "empty": text(""),
 }
