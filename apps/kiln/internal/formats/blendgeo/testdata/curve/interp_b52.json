@@ -1,0 +1,1135 @@
+{
+"objects": {
+"DeformOnMesh": {
+"curves": {
+"attributes": {
+"gc": {
+"data": "AAAgQQAAMEEAAEBBAABQQQAAYEE=",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAA=",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "AAAAAAAAwD8AAEBAAACQQAAAwEAAAPBAAAAQQQAAKEEAAEBBAABYQQAAcEEAAIRBAACQQQAAnEEAAKhBAAC0QQ==",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/AAAAQAAAAMAAAIA/AABAQAAAQMAAAMA/AACAQAAAgMAAAABAAACgQAAAoMAAACBAAADAQAAAwMAAAEBAAADgQAAA4MAAAGBAAAAAQQAAAMEAAIBAAAAQQQAAEMEAAJBAAAAgQQAAIMEAAKBAAAAwQQAAMMEAALBAAABAQQAAQMEAAMBAAABQQQAAUMEAANBAAABgQQAAYMEAAOBAAABwQQAAcMEAAPBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAQAAAAAAAAAAAAAAAQM3MTD4AAAA/AAAgQAAAAAAAAABAAAAAAAAAAEAAAAAAmpmZPgAAAECamZk+mpmZPgAAAEAAAIA/AAAAAAAAAECamZk/AAAAQAAAAEAAAAAAAAAAQAAAAEAAAAA/AACAPwAAQEAAAAAAmpmZPwAAQEDNzEw+AACAPwAAQEDNzMw+MzOzPwAAQEBmZmY/AACAPwAAQEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zczMPZqZGT7NzEw+AACAPpqZmT4zM7M+zczMPmZm5j4AAAA/zcwMP5qZGT9nZiY/NDMzPwEAQD/NzEw/mplZPw==",
+"domain": "POINT",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAACQAAAAsAAAAQAAAA"
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"Interp": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAnETPwAAAD9CIJQ/zcyMP2ZmZj8AAAAAKbiaP57HcT+LBSA/dhCiP2ZmZj/9ep8/AAAAAAAAAAAAAAAA6lLFMwAAAAADAIA/ZmbmPwAAwD/NzEw+0RDtP14swj/jqRg/qYXuPwAAwD9owHk/AACAPwAAIEAAAAAAr/SIPwAAIEA0t6w+yH6gPwAAIEBE1jg/AACAPwAAIEBP+3A/ZmYmQM3MzD7NzMw9j5MuQL3VAD9fl28/JRk/QM3MzD6id+M/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpAll": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "pgo2QY5mPUEFACBBD7RFQd1YTUHQNztB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAAAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "F+yvQO824UA2yQRB7ADtQMcpEkFO2ydBVLJ/N58AwD/z3R5BG/o3QdUHTEEIxDpBtZhYQaqHaEG3+31BHm3UQMTPBkGwWxpB",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "HpBqQB6QasAekOo/oCSWQKAklsCgJBZASAyxQEgMscBIDDFAnQCeQJ0AnsCdAB5AX+LCQF/iwsBf4kJAEs/fQBLP38ASz19A43YqN+N2Krfjdqo2awCAP2sAgL9rAAA/mdLTQJnS08CZ0lNAek31QHpN9cB6TXVAOAUIQTgFCME4BYhAYQX5QGEF+cBhBXlAz2UQQc9lEMHPZZBAGwUbQRsFG8EbBZtAelIpQXpSKcF6UqlAFZ6NQBWejcAVng1Asb+zQLG/s8CxvzNAlM/NQJTPzcCUz01A",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAA/JUZP0YdBj/FIRY/wtkWPwAAAD+j55I/zcyMP2ZmZj8AAAAA+ROcP8SGbj+6vxk/MfybP2ZmZj+7vZU/AAAAAAAAAAAAAAAArjeGNAAAAAADAIA/ZmbmPwAAwD/NzEw+BwHyP2XZwj9SkTM/TgzxPwAAwD8LEJY/AACAPwAAIEAAAAAAzjGJP4fvIEB5Q7Y+d5icP8R3IEB39kA/wT6FPwAAIEA96YI/ZmYmQM3MzD7NzMw9oW0uQEQ+7D6WSk0/uBY1QM3MzD573L0/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "cwaRPoBQqz6g1sA+GJqxPn8bzz5CP+Y+Es3MPcWZGT57qNw+MHH3PpNqBj+1avo+Px4NP6+dFT/KDiE/d36kPsH/wj5D2dc+",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "12HMPjn2cj7j/38/z1niPor34T4lBes+",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACAAAAAsAAAAPAAAAEgAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpBezier": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "AAAgQQAAMEEAACBBuiZOQQAAYEEwdTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "AAAAAAAAwD8AAEBA+OOfQAAAwEAAAAAAAADAP0xLTkFBrmdBAACEQS0qlUEUkKBBnzmoQQAAtEF1TplAu2TSQK8e8UA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/AAAAQAAAAMAAAIA/9i9VQPYvVcD2L9U/AACAQAAAgMAAAABAAAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/iYcJQYmHCcGJh4lALHQaQSx0GsEsdJpAAAAwQQAAMMEAALBA5+JGQefiRsHn4sZAcRVWQXEVVsFxFdZA1ExgQdRMYMHUTOBAAABwQQAAcMEAAPBAnmhMQJ5oTMCeaMw/J0OMQCdDjMAnQwxAH7+gQB+/oMAfvyBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAAAAPwAAAD8AAIA/zcyMP2ZmZj8AAAAAw/yhPzdThD/GH38/zczMP2ZmZj8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/ZmbmPwAAwD/NzEw+9BjqPwAAwD+FYkk/AACAPwAAIEAAAAAA9ZSOPwAAIED5eJI+zneTPwAAIEDrERc/Wz2yPwAAIEBS4WY/AACAPwAAIEAAAIA/ZmYmQM3MzD7NzMw91i8vQADPAj9+IHg/NvFAQM3MzD6tDew/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "zczMPZqZGT7NzEw+lnmIPpqZmT7NzMw9mpkZPqCfBz+9KRU/Z2YmP4a1OD/03UQ/QwpNP5qZWT+l9oQ+7WijPhnMsz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "AACAPwAAgD8AAIA/yjVxPwAAgD+BVlQ/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAkAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpGroups": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "R5cyQUMeP0EDACBBBUBHQTj1T0F6jDlB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ySaTQASMxUBsNPNAwL3+QJHkFUEtCCRBMnQWN2QAwD8eECpBGqBIQSuKQkGut2ZBIWt5QbDjiUH4QsRAtT/4QCH4CkE=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "tjNEQLYzRMC2M8Q/rbKDQK2yg8CtsgNA8yKiQPMiosDzIiJA1dOpQNXTqcDV0ylAbdvHQG3bx8Bt20dAk7XaQJO12sCTtVpA7prINu6ayLbumkg2QwCAP0MAgL9DAAA/KMDiQCjA4sAowGJAEcAFQRHABcERwIVAcrEBQXKxAcFysYFAys8ZQcrPGcHKz5lAakcmQWpHJsFqR6ZAQdo3QUHaN8FB2rdAT9eCQE/XgsBP1wJAzn+lQM5/pcDOfyVA1kq5QNZKucDWSjlA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAdi0aPwAAAD+rjQs/AAAAPwAAAD97o4Y/zcyMP2ZmZj8AAAAAPvqXPwZ4eD8j1CQ/R5CuP2ZmZj9uSqU/AAAAAAAAAAAAAAAAAAAAAAAAAAABAIA/ZmbmPwAAwD/NzEw+Wub3PwAAwD92GY4/AACAPwAAIEAAAAAAx/iLPwAAIECM/L4+kqWjPwAAIEArok0/AACAPwAAIEDfAoc/ZmYmQM3MzD7NzMw9IdUtQCXc/D50sV8/7dk8QM3MzD74gdM/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "Sq6BPvGOnD7C6LQ+3g+7PvIV0z7cKuI+9szMPbWZGT65meg+qJkEP8JaAT88phQ/iZ8eP5uuLD9z35s+c5m3PhJvxz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "f3EUP+gNBz/z/38/LgA6P4PGHD85nDM/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAMAAAAGAAAACAAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpMeshPoints": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAnETPwAAAD9CIJQ/zcyMP2ZmZj8AAAAAKbiaP57HcT+LBSA/dhCiP2ZmZj/9ep8/AAAAAAAAAAAAAAAA6lLFMwAAAAADAIA/ZmbmPwAAwD/NzEw+0RDtP14swj/jqRg/qYXuPwAAwD9owHk/AACAPwAAIEAAAAAAr/SIPwAAIEA0t6w+yH6gPwAAIEBE1jg/AACAPwAAIEBP+3A/ZmYmQM3MzD7NzMw9j5MuQL3VAD9fl28/JRk/QM3MzD6id+M/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpNoGuides": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": ""
+},
+"InterpOne": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "AAAgQQAAMEEAACBBAQBQQQAAYEEAADBB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "AAAAAAAAwD8AAEBA+OOfQAAAwEAAAAAAAADAPwEAWEEBAHBBAACEQS0qlUEUkKBBnzmoQQAAtEEAAEBA+OOfQAAAwEA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/AAAAQAAAAMAAAIA/9i9VQPYvVcD2L9U/AACAQAAAgMAAAABAAAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/AAAQQQAAEMEAAJBAAAAgQQAAIMEAAKBAAAAwQQAAMMEAALBA5+JGQefiRsHn4sZAcRVWQXEVVsFxFdZA1ExgQdRMYMHUTOBAAABwQQAAcMEAAPBAAAAAQAAAAMAAAIA/9i9VQPYvVcD2L9U/AACAQAAAgMAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAAAAPwAAAD8AAIA/zcyMP2ZmZj8AAAAAw/yhPzdThD/GH38/zczMP2ZmZj8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/ZmbmPwAAwD/NzEw+ZmbmPwAAwD8zMzM/AACAPwAAIEAAAAAA9ZSOPwAAIED5eJI+zneTPwAAIEDrERc/Wz2yPwAAIEBS4WY/AACAPwAAIEAAAIA/ZmYmQM3MzD7NzMw9Yf4wQG6mCD+wXIw/ZmZGQM3MzD5mZgZA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "zczMPZqZGT7NzEw+lnmIPpqZmT7NzMw9mpkZPs3MDD+amRk/Z2YmP4a1OD/03UQ/QwpNP5qZWT/NzEw+lnmIPpqZmT4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "AACAPwAAgD8AAIA///9/PwAAgD8AAIA/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAkAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpPoly": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"cyclic": {
+"data": "AQEBAQAB",
+"domain": "CURVE",
+"type": "BOOLEAN"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAnETPwAAAD9CIJQ/zcyMP2ZmZj8AAAAAKbiaP57HcT+LBSA/dhCiP2ZmZj/9ep8/AAAAAAAAAAAAAAAA6lLFMwAAAAADAIA/ZmbmPwAAwD/NzEw+0RDtP14swj/jqRg/qYXuPwAAwD9owHk/AACAPwAAIEAAAAAAr/SIPwAAIEA0t6w+yH6gPwAAIEBE1jg/AACAPwAAIEBP+3A/ZmYmQM3MzD7NzMw9j5MuQL3VAD9fl28/JRk/QM3MzD6id+M/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpTwo": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "AAAgQQAAMEEAACBBuiZOQQAAYEEwdTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "AAAAAAAAwD8AAEBA+OOfQAAAwEAAAAAAAADAP0xLTkFBrmdBAACEQS0qlUEUkKBBnzmoQQAAtEF1TplAu2TSQK8e8UA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "AAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/AAAAQAAAAMAAAIA/9i9VQPYvVcD2L9U/AACAQAAAgMAAAABAAAAAAAAAAAAAAAAAAACAPwAAgL8AAAA/iYcJQYmHCcGJh4lALHQaQSx0GsEsdJpAAAAwQQAAMMEAALBA5+JGQefiRsHn4sZAcRVWQXEVVsFxFdZA1ExgQdRMYMHUTOBAAABwQQAAcMEAAPBAnmhMQJ5oTMCeaMw/J0OMQCdDjMAnQwxAH7+gQB+/oMAfvyBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAAAAAPwAAAD8AAIA/zcyMP2ZmZj8AAAAAw/yhPzdThD/GH38/zczMP2ZmZj8AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/ZmbmPwAAwD/NzEw+9BjqPwAAwD+FYkk/AACAPwAAIEAAAAAA9ZSOPwAAIED5eJI+zneTPwAAIEDrERc/Wz2yPwAAIEBS4WY/AACAPwAAIEAAAIA/ZmYmQM3MzD7NzMw91i8vQADPAj9+IHg/NvFAQM3MzD6tDew/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "zczMPZqZGT7NzEw+lnmIPpqZmT7NzMw9mpkZPqCfBz+9KRU/Z2YmP4a1OD/03UQ/QwpNP5qZWT+l9oQ+7WijPhnMsz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "AACAPwAAgD8AAIA/yjVxPwAAgD+BVlQ/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAkAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpUp": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAW9coPlYVfL5XdlI/zcyMP2ZmZj8AAAAAbTtvP8GVDD+UCAE/1KFLPy58/z0x/nA/AAAAAAAAAAAAAAAAqqqqvq2qKr+uqio/ZmbmPwAAwD/NzEw+/XvYP33ZoT/NLQE/C7nKPwaGgD+wZUI/AACAPwAAIEAAAAAAtSdvP4QZE0CdBos+9LZtPxacBkA3jSY/PKwvPzqs7z+KpyA/ZmYmQM3MzD7NzMw9zZwVQGjFO71R4EY/bBYTQGDkFr+t17w/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpUpOpposite": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAArvaXvlIpYr5bbN++zcyMP2ZmZj8AAAAA0DktPxx8Cj/z+J6+CyJbPodyOD41rAa/AAAAAAAAAAAAAAAArqoqv6yqKr+xqqq+ZmbmPwAAwD/NzEw+Rc7DP+3loT9b/bI8PoKhPxw7gz/Egc69AACAPwAAIEAAAAAAJnVAP6GXFEBx6CK+RznePo0GDEDu4NG+7bC+Pjqs7z+Lp6C+ZmYmQM3MzD7NzMw9RmoEQGQm2r2dUKq+FTmtPxns676bXze/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpUpZeroGuide": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAA/B3ZPgAAAD9CIJS/zcyMP2ZmZj8AAAAA4sJ9Py4FWz+LBSC/SBJvP2ZmZj/9ep+/AAAAAAAAAAAAAAAA6lLFswAAAAADAIC/ZmbmPwAAwD/NzEw++7vfP6LTvT/0DUm+I0fePwAAwD8CWhO/AACAPwAAIEAAAAAAoxZuPwAAIEA0t6y+cAI/PwAAIEBE1ji/AACAPwAAIEBP+3C/ZmYmQM3MzD7NzMw9PTkeQCDulz4rZDy/p7MNQM3MzD4I3sm/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+},
+"InterpUpZeroPoint": {
+"curves": {
+"attributes": {
+"closest": {
+"data": "AAAAAAEAAAAAAAAAAwAAAAQAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gc": {
+"data": "f7EpQXbGNkEBACBB3GVMQRSdVkF8cTVB",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"gi": {
+"data": "AAAAAAEAAAAAAAAAAQAAAAAAAAABAAAA",
+"domain": "CURVE",
+"type": "INT"
+},
+"gp": {
+"data": "ZVERQNWHjkDnbbRAN+ThQNnJAkFHTyM2GgDAP4c4QUG+EFVBsmtlQUl0YkE/h4JBAYGLQTfXl0FD8ZtAD7vSQGL98EA=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"gv": {
+"data": "3MHBP9zBwb/cwUE/cQo+QHEKPsBxCr4/iJJwQIiScMCIkvA/JpiWQCaYlsAmmBZAeWKuQHlirsB5Yi5AB7/ZNQe/2bUHv1k1EgCAPxIAgL8SAAA/WtAAQVrQAMFa0IBAKgsOQSoLDsEqC45Ad/IYQXfyGMF38phAMfgWQTH4FsEx+JZAqgkuQaoJLsGqCa5AVwE6QVcBOsFXAbpASnRKQUp0SsFKdMpAWuxPQFrsT8Ba7M8/tnyMQLZ8jMC2fAxA7aigQO2ooMDtqCBA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAPwAAAD8AAAAAQSDUPwAAAD8GiJs9zcyMP2ZmZj8AAAAAk8/cPy4FWz+8td495CMWQGZmZj9EHSo+AAAAAAAAAAAAAAAAAgCAPwAAAADNpQozZmbmPwAAwD/NzEw+35AMQKLTvT8WEIE+gNYkQAAAwD9y44Y+AACAPwAAIEAAAAAAzS2rPwAAIEDlSo89ImvcPwAAIEAd+4E+p334PwAAIEBP+3CzZmYmQM3MzD7NzMw92OVbQCDulz7wOGk+6N2IQM3MzD4myfg+",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"pp": {
+"data": "AADIQgAAykIAAMxCAADOQgAA0EIAANJC",
+"domain": "CURVE",
+"type": "FLOAT"
+},
+"radius": {
+"data": "JeczPsJufj7QbZM+7KyrPi21vj7YzMw9opkZPq+mAD8hPAs/LPUTPyhgEj+I1CQ/eWcuPzuQOz+KXoY+95ajPle6sz4=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"weight": {
+"data": "WWslP0kdqj77/38/QOw5P8DgGz/3lUU/",
+"domain": "CURVE",
+"type": "FLOAT"
+}
+},
+"curve_offsets": "AAAAAAIAAAAFAAAABwAAAAoAAAAOAAAAEQAAAA=="
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+0,
+0,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": []
+},
+"name": "Guides"
+}
+},
+"version": "5.2.0 LTS"
+}
