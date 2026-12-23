@@ -400,7 +400,20 @@ func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "mesh/tri_b52") }
 
 func TestSortElements(t *testing.T) { checkGeometryFixture(t, "mesh/sort_b52") }
 
-func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "mesh/normal_b52") }
+// TestSetMeshNormal holds Set Mesh Normal to Blender in each mode. Tangent space normals are held to four steps of the 16-bit numbers Blender stores them as: its single precision rounds them either way by one, and by up to three the azimuth of a normal pointing far below its face, such as the triangle's first corner of NormalTangentFlat. The normals read back from them are held to 1e-4.
+func TestSetMeshNormal(t *testing.T) {
+	geomTol = func(name, attr string) float64 {
+		switch attr {
+		case "mesh custom_normal":
+			return 4
+		case "mesh n":
+			return 1e-4
+		}
+		return floatTol
+	}
+	t.Cleanup(func() { geomTol = nil })
+	checkGeometryFixture(t, "mesh/normal_b52")
+}
 
 // geomTol, when a test sets it, is the tolerance attribute attr is held to in subtest name in place of floatTol.
 var geomTol func(name, attr string) float64

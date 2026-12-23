@@ -408,7 +408,6 @@ func (m *Mesh) storeCustomNormals() {
 	fs := m.newFans(true, 0)
 	base := m.fanNormals(fs)
 	done := make([]bool, len(m.CornerVerts))
-	quantize := func(x float64) int16 { return int16(math.Round(max(-1, min(1, x)) * 32767)) }
 	for c := range m.CornerVerts {
 		if done[c] {
 			continue
@@ -423,24 +422,7 @@ func (m *Mesh) storeCustomNormals() {
 			if n == ([3]float64{}) {
 				continue
 			}
-			theta := angle3(sp.pole, n)
-			l := sub3(n, scale3(sp.pole, dot3(n, sp.pole)))
-			phi := math.Atan2(dot3(l, sp.y), dot3(l, sp.x))
-			if math.Cos(phi) >= 1-1e-4 {
-				phi = 0
-			}
-			if phi < 0 {
-				phi += 2 * math.Pi
-			}
-			a := theta / sp.polar
-			if theta > sp.polar {
-				a = (theta - 2*math.Pi) / (2*math.Pi - sp.polar)
-			}
-			b := phi / sp.span
-			if phi > sp.span {
-				b = (phi - 2*math.Pi) / (2*math.Pi - sp.span)
-			}
-			got := sp.decode([2]int16{quantize(a), quantize(b)})
+			got := sp.decode(sp.encode(n))
 			m.CustomNormals[d] = [3]float32{float32(got[0]), float32(got[1]), float32(got[2])}
 		}
 	}

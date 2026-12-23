@@ -129,7 +129,7 @@ func toValues(dt DataType, a *Array) []float32 {
 	return out
 }
 
-// ToBlend returns the .blend mesh of component m: its source mesh when nothing changed, else a copy with the positions, topology and attributes nodes set, and the fields the importer reads from attributes (sharp edges and faces, material indices, creases, bevel weights, seams, UV maps and colour attributes) set again from those that changed.
+// ToBlend returns the .blend mesh of component m: its source mesh when nothing changed, else a copy with the positions, topology and attributes nodes set, and the fields the importer reads from attributes (sharp edges and faces, material indices, creases, bevel weights, seams, UV maps, colour attributes and custom normals on the corners) set again from those that changed.
 func (m *Mesh) ToBlend() *blend.Mesh {
 	src := m.Src
 	if src == nil {
@@ -209,6 +209,21 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 			out.VertexBevelWeight = floats()
 		case "uv_seam":
 			out.Seams = bools()
+		case "custom_normal":
+			// Corner normals follow the custom normals Set Mesh Normal stores on the corners, free or in each corner's fan.
+			out.CustomNormals, out.CustomNormalData = nil, nil
+			if a != nil && a.Domain == Corner && a.DataType == DInt16x2 {
+				out.CustomNormalData = make([][2]int16, a.Data.Len())
+				for c := range out.CustomNormalData {
+					out.CustomNormalData[c] = [2]int16{int16(a.Data.I[c*3]), int16(a.Data.I[c*3+1])}
+				}
+			} else if a != nil && a.Domain == Corner && a.DataType == DFloat3 {
+				out.CustomNormals = make([][3]float32, a.Data.Len())
+				for c := range out.CustomNormals {
+					v := a.Data.Vec(c)
+					out.CustomNormals[c] = [3]float32{v.X, v.Y, v.Z}
+				}
+			}
 		}
 		out.UVs = setUV(out.UVs, name, a)
 		out.Colors = setColor(out.Colors, name, a)

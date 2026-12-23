@@ -410,7 +410,8 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 	sp.polar /= float64(len(edges))
 	sp.x = norm3(sub3(first, scale3(pole, dot3(first, pole))))
 	sp.y = cross3(pole, sp.x)
-	if !closed {
+	// An open fan whose two sides are the same edge, a fan around a vertex cut by a single sharp edge, turns a full turn too.
+	if !closed && m.CornerVerts[t.next[fan[0]]] != m.CornerVerts[t.prev[fan[len(fan)-1]]] {
 		// The span is the angle from the first edge to the last about the pole, a right angle when the last edge has no length.
 		l := norm3(sub3(last, scale3(pole, dot3(last, pole))))
 		sp.span = angle3(sp.x, l)
@@ -440,6 +441,116 @@ func (sp fanSpace) decode(d [2]int16) [3]float64 {
 	}
 	side := add3(scale3(sp.x, math.Cos(phi)), scale3(sp.y, math.Sin(phi)))
 	return norm3(add3(scale3(sp.pole, math.Cos(theta)), scale3(side, math.Sin(theta))))
+}
+
+// encode turns direction n into the pair stored for it, a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it. The polar angle is the arccosine of n's component along the pole, so a vector shorter than unit length, such as a mean of unit normals, stores further from the pole than its direction.
+func (sp fanSpace) encode(n [3]float64) [2]int16 {
+	quantize := func(x float64) int16 { return int16(math.Round(max(-1, min(1, x)) * 32767)) }
+	theta := angle3(sp.pole, n)
+	l := sub3(n, scale3(sp.pole, dot3(n, sp.pole)))
+	phi := math.Atan2(dot3(l, sp.y), dot3(l, sp.x))
+	if math.Cos(phi) >= 1-1e-4 {
+		phi = 0
+	}
+	if phi < 0 {
+		phi += 2 * math.Pi
+	}
+	a := theta / sp.polar
+	if theta > sp.polar {
+		a = (theta - 2*math.Pi) / (2*math.Pi - sp.polar)
+	}
+	b := phi / sp.span
+	if phi > sp.span {
+		b = (phi - 2*math.Pi) / (2*math.Pi - sp.span)
+	}
+	if quantize(a) == 0 {
+		// A normal that rounds onto the pole has no azimuth.
+		return [2]int16{}
+	}
+	return [2]int16{quantize(a), quantize(b)}
+}
+
+// tangentSpaceCos is the cosine below which two custom normals of a fan are told apart, about 0.81 degrees.
+const tangentSpaceCos = 1 - 1e-4
+
+// TangentSpaceNormals stores normals, one per corner, as Blender 5.2's Set Mesh Normal node does in Tangent Space mode, observed through its Python API: it returns the pair each corner keeps in its fan's frame and the mesh's sharp edges with the edges it marks to split fans whose corners ask for different normals.
+//
+// A zero normal stands for the corner's own shading normal and every other one is normalised. Each fan of the mesh as it shades without custom normals is walked from its last corner back to its first (from the lowest corner for a closed fan, as fanOrder orders them), and a corner whose normal is not within tangentSpaceCos of the one that started its run starts a new run behind an edge marked sharp. When the last run's normal is not within it of the first's either, a closed fan is also split at the edge that closes it, and an open fan at the edge after the corner it started from. Each fan of the split mesh then stores the mean of its corners' normals.
+func (m *Mesh) TangentSpaceNormals(normals [][3]float32) ([][2]int16, []bool) {
+	plain := *m
+	plain.CustomNormals, plain.CustomNormalData = nil, nil
+	fs := plain.newFans(true, 0)
+	shading := plain.fanNormals(fs)
+	unit := make([][3]float64, len(m.CornerVerts))
+	for c := range unit {
+		unit[c] = norm3(f64(normals[c]))
+		if unit[c] == ([3]float64{}) {
+			unit[c] = shading[c]
+		}
+	}
+	edgeIndex := make(map[[2]int32]int, len(m.Edges))
+	for e, v := range m.Edges {
+		edgeIndex[edgeKey(v[0], v[1])] = e
+	}
+	sharp := make([]bool, len(m.Edges))
+	copy(sharp, m.SharpEdges)
+	t := fs.t
+	// split marks the edge between corner d of a fan and the corner after it, the edge d's incoming side lies on.
+	split := func(d int32) {
+		if e, ok := edgeIndex[edgeKey(m.CornerVerts[t.prev[d]], m.CornerVerts[d])]; ok {
+			sharp[e] = true
+		}
+	}
+	done := make([]bool, len(m.CornerVerts))
+	for c := range m.CornerVerts {
+		if done[c] {
+			continue
+		}
+		fan, closed := plain.fanOrder(fs, int32(c))
+		for _, d := range fan {
+			done[d] = true
+		}
+		n := len(fan)
+		first := unit[fan[n-1]]
+		ref, runs := first, 1
+		for i := n - 2; i >= 0; i-- {
+			if dot3(ref, unit[fan[i]]) < tangentSpaceCos {
+				split(fan[i])
+				ref = unit[fan[i]]
+				runs++
+			}
+		}
+		if runs > 1 && dot3(ref, first) < tangentSpaceCos {
+			if closed {
+				split(fan[n-1])
+			} else {
+				split(fan[n-2])
+			}
+		}
+	}
+	plain.SharpEdges = sharp
+	fs = plain.newFans(true, 0)
+	shading = plain.fanNormals(fs)
+	out := make([][2]int16, len(m.CornerVerts))
+	clear(done)
+	for c := range m.CornerVerts {
+		if done[c] {
+			continue
+		}
+		fan, closed := plain.fanOrder(fs, int32(c))
+		var mean [3]float64
+		for _, d := range fan {
+			done[d] = true
+			mean = add3(mean, unit[d])
+		}
+		mean = scale3(mean, 1/float64(len(fan)))
+		sp := plain.fanSpace(fs, fan, closed, shading[fan[0]])
+		code := sp.encode(mean)
+		for _, d := range fan {
+			out[d] = code
+		}
+	}
+	return out, sharp
 }
 
 // FanAverage returns the per-corner normals n averaged over each fan of corners that shades as one surface (split by sharp edges and flat faces), as Blender keeps custom normals: one per fan.
