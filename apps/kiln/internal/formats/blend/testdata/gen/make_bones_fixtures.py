@@ -2,6 +2,7 @@
 #
 #   bones_<suffix>: one armature per bone inheritance setting (Inherit Rotation on and off with each Inherit Scale mode, and Local Location off), each a chain G > P > C > T whose bone C carries the setting, posed and keyed so its parents turn and scale, and a box the armature deforms along the chain.
 #   bbones_<suffix>: B-Bones deforming boxes: a connected chain with Automatic handles, a rest curve and keyed B-Bone values; one with custom Tangent and Absolute handles that use their handles' scale, ease and end roll; one between Relative handles; and one mapping vertices along its curve.
+#   multiarm_<suffix>: boxes deformed by two Armature modifiers in turn, each naming its own armature, one of whose bones is a B-Bone: one box whose vertex groups split it between the two armatures' bones, one whose middle both armatures weigh, and one whose two modifiers name the same armature.
 #   bbrigs_<suffix>: random rigs of B-Bones and plain bones with random B-Bone settings and handles, without meshes; its .json also records every B-Bone's segment matrices at rest and posed (segments).
 #
 # The .json holds, at each frame of the scene, where Blender puts every vertex of each deformed mesh in the world, in its vertex order, with the frame the file is saved on.
@@ -313,6 +314,39 @@ def build_bbrigs():
             pb.bbone_scalein, pb.bbone_scaleout = (1 + R(0.2), 1 + R(0.2), 1 + R(0.2)), (1 + R(0.2), 1 + R(0.2), 1 + R(0.2))
 
 
+def build_multiarm():
+    # Two keyed armatures, two connected bones each, and boxes along both that two Armature modifiers deform in turn.
+    rigs = {}
+    for name, y0, settings in (("ArmLow", 0, {}), ("ArmHigh", 2, {"bbone_segments": 3, "bbone_curveinx": 0.2})):
+        rig = bbone_rig(name, 0, [
+            (name + "A", (0, y0, 0), (0, y0 + 1, 0), 0.0, None, False, {}),
+            (name + "B", (0, y0 + 1, 0), (0, y0 + 2, 0), 0.0, name + "A", True, settings),
+        ])
+        rigs[name] = rig
+    key_pose(rigs["ArmLow"], {f: {
+        "ArmLowA": ((0, 0, 0), (0.1 * (f - 1), 0, 0.2 * (f - 1)), (1, 1, 1)),
+        "ArmLowB": ((0, 0, 0), (0, 0.1 * (f - 1), -0.3 * (f - 1)), (1, 1, 1)),
+    } for f in FRAMES})
+    key_pose(rigs["ArmHigh"], {f: {
+        "ArmHighA": ((0.05 * (f - 1), 0, 0), (-0.2 * (f - 1), 0.1, 0), (1, 1, 1)),
+        "ArmHighB": ((0, 0, 0), (0.3 * (f - 1), 0, 0.1 * (f - 1)), (1, 1 + 0.1 * (f - 1), 1)),
+    } for f in FRAMES})
+    for x, name, arms, overlap in ((2, "MultiSplit", ("ArmLow", "ArmHigh"), False), (4, "MultiOverlap", ("ArmLow", "ArmHigh"), True), (6, "MultiTwice", ("ArmLow", "ArmLow"), False)):
+        ob = box(name, (0.5, 4.0, 0.5), 23, (0, 2.0, 0))
+        ob.location.x = x
+        bones = ["ArmLowA", "ArmLowB", "ArmHighA", "ArmHighB"]
+        groups = {n: ob.vertex_groups.new(name=n) for n in bones}
+        for v in ob.data.vertices:
+            k = min(3, int(v.co.y))
+            groups[bones[k]].add([v.index], 1.0, "REPLACE")
+            if overlap and 1.5 < v.co.y < 2.5:
+                groups["ArmLowB"].add([v.index], 0.5, "REPLACE")
+                groups["ArmHighA"].add([v.index], 0.5, "REPLACE")
+        for i, arm in enumerate(arms):
+            m = ob.modifiers.new("Armature%d" % i, "ARMATURE")
+            m.object = rigs[arm]
+
+
 def segments():
     # Each B-Bone's segment matrices, at rest and posed, column by column, by armature object and bone.
     bpy.context.view_layer.update()
@@ -331,7 +365,7 @@ def segments():
 
 
 # Each fixture's builder, and what else its .json records beside where the meshes' vertices go.
-FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "bbrigs": (build_bbrigs, segments)}
+FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "multiarm": (build_multiarm, None), "bbrigs": (build_bbrigs, segments)}
 
 
 def world_deformed(ob):
