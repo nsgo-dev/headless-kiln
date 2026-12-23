@@ -26,7 +26,7 @@ batches:
     assets:
       - {id: coin, kind: sound, target: sfx/pickup.wav, priority: high, status: picked, generator: kiln sfx pickup -o sfx}
       - {id: jump, kind: sound, target: sfx/jump.wav, priority: normal, placeholder: sfx/jump-placeholder.wav, generator: kiln sfx jump -o elsewhere}
-      - {id: theme, kind: music, target: music/theme.ogg, priority: low, generator: 'suno-cli --prompt "calm theme"'}
+      - {id: theme, kind: music, target: music/theme.ogg, priority: low, generator: 'plugin suno --prompt "calm theme"'}
   - id: art
     approval: approved-by-ana
     assets:
@@ -35,7 +35,6 @@ batches:
       - {id: wood2, kind: texture, target: tex/wood.png, priority: low, generator: kiln nosuchcommand}
       - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln gen tex wood -bogus 1}
       - {id: stone, kind: texture, target: tex/stone.png, priority: low, generator: kiln gen tex wood -o tex/other.png}
-      - {id: piped, kind: texture, target: tex/piped.png, priority: low, generator: kiln gen tex wood -o tex/piped.png | cat}
 `
 
 // planDiag is one finding as the tests match it.
@@ -68,8 +67,8 @@ func TestPlanCheck(t *testing.T) {
 	clitest1.WriteTestFile(t, filepath.Join(dir, "yard.scene.yaml"), "version: 4\nname: yard\nlayers:\n  - name: main\n    objects: []\n")
 
 	doc := runPlan(t, clicore.ExitFailed, "-check", dir)
-	if doc.Mode != "check" || len(doc.Items) != 9 {
-		t.Fatalf("mode %q, %d items, want check and 9", doc.Mode, len(doc.Items))
+	if doc.Mode != "check" || len(doc.Items) != 8 {
+		t.Fatalf("mode %q, %d items, want check and 8", doc.Mode, len(doc.Items))
 	}
 	want := []planDiag{
 		{diag.CodePlanTargetMissing, "batches[0].assets[0].target"},
@@ -83,7 +82,6 @@ func TestPlanCheck(t *testing.T) {
 		{diag.CodePlanGeneratorUnknown, "batches[1].assets[2].generator"},
 		{diag.CodePlanGeneratorUnknown, "batches[1].assets[3].generator"},
 		{diag.CodePlanGeneratorOutput, "batches[1].assets[4].generator"},
-		{diag.CodePlanGeneratorUnknown, "batches[1].assets[5].generator"},
 	}
 	got := planDiags(doc.Diagnostics)
 	for _, w := range want {
@@ -127,7 +125,7 @@ batches:
     approval: approved-by-ana
     assets:
       - {id: coin, kind: sound, target: sfx/pickup.wav, priority: high, generator: kiln sfx pickup -o sfx}
-      - {id: theme, kind: music, target: music/theme.ogg, priority: low, generator: suno-cli --prompt theme}
+      - {id: theme, kind: music, target: music/theme.ogg, priority: low, generator: plugin suno --prompt theme}
   - id: art
     approval: approved-by-ana
     assets:

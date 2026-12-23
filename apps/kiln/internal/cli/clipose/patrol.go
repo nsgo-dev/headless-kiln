@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
 var PatrolCommand = &cliassemble2.Command{
@@ -35,6 +36,7 @@ type PatrolResult struct {
 	Output        string                        `json:"output,omitempty"`
 	DebugMesh     string                        `json:"debugMesh,omitempty"`
 	Scene         string                        `json:"scene,omitempty"`
+	NavMesh       string                        `json:"navMesh,omitempty"`
 	CoverPoints   int                           `json:"coverPoints"`
 	VantagePoints int                           `json:"vantagePoints"`
 	ChokePoints   int                           `json:"chokePoints"`
@@ -65,7 +67,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxStep, "max-step", scenelighting.DefaultTacticalMaxStep, "maximum vertical step height between adjacent walkable cells in `metres`")
 	fs.Float64Var(&waypointSpacing, "waypoint-spacing", scenelighting.DefaultTacticalWaypointSpacing, "target spacing between patrol graph waypoints in `metres`")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
-	fs.StringVar(&engine, "engine", "", "`engine` to write the cover points and patrol loops for: nsgo writes the NSGo Game scene <level>.patrol.scene.yaml beside -o (default out/) with cover_point objects, a path3d loop and a path_agent guard per patrol route, and a navregion2d over the level")
+	fs.StringVar(&engine, "engine", "", "`engine` to write the cover points and patrol loops for: nsgo writes the NSGo Game 3D scene <level>.patrol.scene.yaml beside -o (default out/) with cover_point objects and a path3d loop and a path_agent guard patrolling it per patrol route, and the navigation mesh <level>.patrol.navmesh.yaml its navMesh names")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -122,13 +124,14 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
-		data, err := scenelighting.AnalyzeTacticalAI(sc, scenelighting.TacticalAIOptions{
+		tactical := scenelighting.TacticalAIOptions{
 			CellSize:        cellSize,
 			MaxSlopeDeg:     maxSlope,
 			AgentHeight:     agentHeight,
 			MaxStep:         maxStep,
 			WaypointSpacing: waypointSpacing,
-		})
+		}
+		data, err := scenelighting.AnalyzeTacticalAI(sc, tactical)
 		if err != nil {
 			return err
 		}
@@ -175,6 +178,19 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if err := mediaexr.WriteFile(rep.Scene, sceneBytes); err != nil {
 				return err
 			}
+			in, err := sceneobject.NavMeshInputOf(sc)
+			if err != nil {
+				return err
+			}
+			navBytes, nds, err := patrolnsgo.NavMesh(stem, in.Tris, tactical)
+			if err != nil {
+				return err
+			}
+			rep.Diagnostics = append(rep.Diagnostics, nds...)
+			rep.NavMesh = filepath.Join(dir, patrolnsgo.NavMeshFile(stem))
+			if err := mediaexr.WriteFile(rep.NavMesh, navBytes); err != nil {
+				return err
+			}
 		}
 
 		rep.CoverPoints = len(data.CoverPoints)
@@ -199,6 +215,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			if rep.Scene != "" {
 				fmt.Fprintf(w, "wrote %s\n", rep.Scene)
+				fmt.Fprintf(w, "wrote %s\n", rep.NavMesh)
 			}
 		})
 	}

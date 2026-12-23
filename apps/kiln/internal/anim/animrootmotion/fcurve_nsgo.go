@@ -243,7 +243,7 @@ func nsgoCycleExtrapolate(m FCurveModifier) (resource.Extrapolate, bool) {
 	return "", false
 }
 
-// nsgoEase returns the NSGo Game Interp that evaluates a kiln easing the same, within nsgoEaseTolerance; quart, quint and circ, which NSGo Game v0.7.0 lacks (pkg/resource/curve.go:47), and any easing whose formula differs, such as elastic-in-out, report false, and their segments are baked (https://github.com/nsgo-dev/nsgo-game/issues/4221).
+// nsgoEase returns the NSGo Game Interp that evaluates a kiln easing the same, within nsgoEaseTolerance; an easing NSGo Game lacks or evaluates with another formula, such as elastic-in-out, reports false, and its segments are baked.
 func nsgoEase(curve, dir string) (resource.Interp, bool) {
 	suffix := map[string]string{animbvh.EaseDirIn: "_in", animbvh.EaseDirOut: "_out", animbvh.EaseDirInOut: "_in_out"}[dir]
 	interp := resource.Interp(curve + suffix)

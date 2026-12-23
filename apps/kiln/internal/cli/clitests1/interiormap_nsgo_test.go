@@ -177,7 +177,7 @@ func TestInteriormapNSGoScene(t *testing.T) {
 		t.Fatalf("material: %v\n%s", err, raw)
 	}
 	s := mat.Params.Scalars
-	if mat.Shader != interiormap.WGSLFile || mat.Params.Textures[interiormap.WGSLRooms] != "rooms.png" || mat.Filter != "linear" || mat.Repeat == nil || *mat.Repeat ||
+	if mat.Shader != interiormap.WGSLFile || mat.Params.Textures[interiormap.WGSLRooms].Path != "rooms.png" || mat.Filter != "linear" || mat.Repeat == nil || *mat.Repeat ||
 		s[interiormap.WGSLCols] != 2 || s[interiormap.WGSLRows] != 2 || s[interiormap.WGSLDepth] != 1 || s[interiormap.WGSLCell] != 32 {
 		t.Errorf("material:\n%s", raw)
 	}

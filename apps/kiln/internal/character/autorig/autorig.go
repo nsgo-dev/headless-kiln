@@ -81,7 +81,7 @@ type BoneSpec struct {
 	region                   int8
 }
 
-// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role, except the shoulders (clavicles), which anim3d has no role for and so keep their rest pose under retargeting, as Unity's and VRM's shoulder bones are named.
+// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role, the shoulders (clavicles) to anim3d's optional shoulder roles, as Unity's and VRM's shoulder bones are named.
 var HumanoidBones = []BoneSpec{
 	{"Hips", "", "hips", "spine", regionTorso},
 	{"Spine", "Hips", "spine", "chest", regionTorso},

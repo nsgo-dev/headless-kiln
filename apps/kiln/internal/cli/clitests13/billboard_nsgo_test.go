@@ -61,7 +61,7 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 	if err != nil {
 		t.Fatalf("material: %v\n%s", err, raw)
 	}
-	wantTex := map[string]string{impostorshader.WGSLAlbedo: "albedo.png", impostorshader.WGSLNormal: "normal.png", impostorshader.WGSLDepth: "depth.png"}
+	wantTex := map[string]resource.ShaderTexture{impostorshader.WGSLAlbedo: {Path: "albedo.png"}, impostorshader.WGSLNormal: {Path: "normal.png"}, impostorshader.WGSLDepth: {Path: "depth.png"}}
 	if mat.Shader != "shaders/"+impostorshader.WGSLFile || !mat.DoubleSided || mat.Filter != "linear" || mat.Repeat == nil || *mat.Repeat || !maps.Equal(mat.Params.Textures, wantTex) {
 		t.Errorf("material:\n%s", raw)
 	}

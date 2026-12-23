@@ -5118,7 +5118,7 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
 | `-debug-mesh .glb` |  | export color-coded 3D tactical debug .glb (blue=low-cover, cyan=high-cover, gold=vantage, red=choke, green=patrol) |
-| `-engine engine` |  | engine to write the cover points and patrol loops for: nsgo writes the NSGo Game scene \<level>.patrol.scene.yaml beside -o (default out/) with cover\_point objects, a path3d loop and a path\_agent guard per patrol route, and a navregion2d over the level |
+| `-engine engine` |  | engine to write the cover points and patrol loops for: nsgo writes the NSGo Game 3D scene \<level>.patrol.scene.yaml beside -o (default out/) with cover\_point objects and a path3d loop and a path\_agent guard patrolling it per patrol route, and the navigation mesh \<level>.patrol.navmesh.yaml its navMesh names |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
 | `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable cells in metres |

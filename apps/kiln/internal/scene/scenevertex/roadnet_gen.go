@@ -820,6 +820,12 @@ func (m *rnMesh) Mesh() render3d.Mesh {
 	return render3d.Mesh{Positions: m.pos, UVs: m.uv, Indices: m.idx, LinearColors: m.col}
 }
 
+// uncoloured returns m without its vertex colours: an island top or marking takes its colour from its material, and the white rnMesh gives it would only add a COLOR_0 to the GLB.
+func uncoloured(m render3d.Mesh) render3d.Mesh {
+	m.LinearColors = nil
+	return m
+}
+
 func rnVec3(x, y, z float64) math3d.Vec3 {
 	return math3d.Vec3{X: float32(x), Y: float32(y), Z: float32(z)}
 }
@@ -1531,12 +1537,12 @@ func assembleRoadNetScene(name string, pieces []*roadNetPiece, edges []*rnEdge, 
 		parts := []scenemodel.Part{{Mesh: scenescatter.MaskMesh(p.road, RoadMaskAttribute), MeshID: nextMesh, MaterialID: roadID, Material: roadMat}}
 		nextMesh++
 		if len(p.island.Positions) > 0 {
-			parts = append(parts, scenemodel.Part{Mesh: p.island, MeshID: nextMesh, MaterialID: islandID, Material: islandMat})
+			parts = append(parts, scenemodel.Part{Mesh: uncoloured(p.island), MeshID: nextMesh, MaterialID: islandID, Material: islandMat})
 			nextMesh++
 			usedIsland = true
 		}
 		if len(p.markings.Positions) > 0 {
-			parts = append(parts, scenemodel.Part{Mesh: p.markings, MeshID: nextMesh, MaterialID: markID, Material: markMat})
+			parts = append(parts, scenemodel.Part{Mesh: uncoloured(p.markings), MeshID: nextMesh, MaterialID: markID, Material: markMat})
 			nextMesh++
 			usedMark = true
 		}

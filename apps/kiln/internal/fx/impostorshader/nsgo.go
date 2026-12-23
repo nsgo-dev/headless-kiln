@@ -32,13 +32,13 @@ func WGSLTextures(p Params) []string {
 
 // NSGoMaterial returns the NSGo Game material file (pkg/resource/material.go of v0.7.0) drawing an impostor baked with p through the WGSL shader at shader, binding each of WGSLTextures(p) to its atlas in textures; every path is slash-separated from the project root. It draws both faces, filters linearly without mipmaps and clamps, as the atlases need. It is encoded with resource.Encode and parsed back with resource.ParseAs.
 func NSGoMaterial(p Params, shader string, textures map[string]string) ([]byte, error) {
-	bound := map[string]string{}
+	bound := map[string]resource.ShaderTexture{}
 	for _, name := range WGSLTextures(p) {
 		path, ok := textures[name]
 		if !ok || path == "" {
 			return nil, fmt.Errorf("impostorshader: the NSGo Game material needs the %s texture", name)
 		}
-		bound[name] = path
+		bound[name] = resource.ShaderTexture{Path: path}
 	}
 	repeat := false
 	m := &resource.Material{

@@ -127,7 +127,8 @@ func Export(res *sceneterraingen.TerrainResult, lw *sceneterraingen.TerrainLayer
 			ld.MinScale, ld.MaxScale = float32(l.Scale[0]), float32(l.Scale[len(l.Scale)-1])
 		}
 		if l.Slope != nil {
-			ld.MinSlopeDeg, ld.MaxSlopeDeg = float32(l.Slope[0]), float32(l.Slope[1])
+			lo, hi := float32(l.Slope[0]), float32(l.Slope[1])
+			ld.MinSlopeDeg, ld.MaxSlopeDeg = &lo, &hi
 		}
 		if l.Altitude != nil {
 			if l.Altitude[0] > 0 {

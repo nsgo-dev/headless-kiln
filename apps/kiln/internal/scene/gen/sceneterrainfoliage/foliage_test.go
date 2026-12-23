@@ -136,7 +136,7 @@ func TestFoliageRoundTripsThroughNSGoGame(t *testing.T) {
 	// Each field holds what the rules mean, in NSGo Game's terms.
 	trees := td.Foliage[1]
 	h := e.res.Stats.Height
-	if trees.Mesh != "terrain.tree-pine.glb" || trees.Spacing != 2 || trees.Density != 0 || trees.MinSlopeDeg != 0 || trees.MaxSlopeDeg != 20 || trees.AlignToNormal != 0.5 || trees.BaseMaxDistance != 300 {
+	if trees.Mesh != "terrain.tree-pine.glb" || trees.Spacing != 2 || trees.Density != 0 || trees.MinSlopeDeg == nil || *trees.MinSlopeDeg != 0 || trees.MaxSlopeDeg == nil || *trees.MaxSlopeDeg != 20 || trees.AlignToNormal != 0.5 || trees.BaseMaxDistance != 300 {
 		t.Fatalf("trees layer: %+v", trees)
 	}
 	if trees.MinHeight == nil || trees.MaxHeight == nil || *trees.MinHeight != float32(0.1*h) || *trees.MaxHeight != float32(0.6*h) {
@@ -145,10 +145,10 @@ func TestFoliageRoundTripsThroughNSGoGame(t *testing.T) {
 	if len(trees.Instances) != 2 || trees.Instances[0] != (world3d.FoliageInstanceDoc{Position: [2]float32{3, -4}, Yaw: 1.5, Scale: 1.2}) {
 		t.Fatalf("trees instances: %+v", trees.Instances)
 	}
-	if ramp := td.Foliage[0]; ramp.MinScale != 0.8 || ramp.MaxScale != 1.2 || ramp.DensityMap != "terrain.ramp.density.png" || ramp.MinHeight != nil || ramp.MaxSlopeDeg != 0 {
+	if ramp := td.Foliage[0]; ramp.MinScale != 0.8 || ramp.MaxScale != 1.2 || ramp.DensityMap != "terrain.ramp.density.png" || ramp.MinHeight != nil || ramp.MaxSlopeDeg != nil {
 		t.Fatalf("ramp layer: %+v", ramp)
 	}
-	if rocks := td.Foliage[2]; rocks.DensityMap != "" || rocks.MinSlopeDeg != 15 || rocks.MaxSlopeDeg != 90 {
+	if rocks := td.Foliage[2]; rocks.DensityMap != "" || rocks.MinSlopeDeg == nil || *rocks.MinSlopeDeg != 15 || rocks.MaxSlopeDeg == nil || *rocks.MaxSlopeDeg != 90 {
 		t.Fatalf("rocks layer: %+v", rocks)
 	}
 	// One of the two hand-placed trees stands outside the terrain, which NSGo Game skips.
@@ -199,11 +199,11 @@ func TestFoliagePlacementFollowsLimitsAndDensity(t *testing.T) {
 			if p.Mesh != l.Mesh {
 				t.Fatalf("%s spawns %q, want %q", l.Name, p.Mesh, l.Mesh)
 			}
-			if l.MinSlopeDeg > 0 || l.MaxSlopeDeg > 0 {
+			if l.MinSlopeDeg != nil && l.MaxSlopeDeg != nil {
 				n := hm.NormalAt(p.X, p.Y)
 				slope := math.Acos(math.Min(1, float64(n.Y))) * 180 / math.Pi
-				if slope < float64(l.MinSlopeDeg)-0.5 || slope > float64(l.MaxSlopeDeg)+0.5 {
-					t.Fatalf("%s instance at (%v, %v) stands on a %.2f degree slope outside [%v, %v]", l.Name, p.X, p.Y, slope, l.MinSlopeDeg, l.MaxSlopeDeg)
+				if slope < float64(*l.MinSlopeDeg)-0.5 || slope > float64(*l.MaxSlopeDeg)+0.5 {
+					t.Fatalf("%s instance at (%v, %v) stands on a %.2f degree slope outside [%v, %v]", l.Name, p.X, p.Y, slope, *l.MinSlopeDeg, *l.MaxSlopeDeg)
 				}
 			}
 			y, ok := hm.HeightAt(p.X, p.Y)
@@ -347,14 +347,21 @@ func TestFoliageRulesRejectWhatNSGoGameReadsOtherwise(t *testing.T) {
 		"layers:\n  - {name: a, mesh: tree:palm, density: 1}\n",
 		"layers:\n  - {name: a, mesh: crate.fbx, density: 1}\n",
 		"layers:\n  - {name: a, mesh: box, density: 1, spacing: 2}\n",
-		"layers:\n  - {name: a, mesh: box, density: 1, slope: [0, 0]}\n",
-		"layers:\n  - {name: a, mesh: box, density: 1, altitude: [0, 0]}\n",
 		"layers:\n  - {name: a, mesh: box, density: 1, maps: [latitude>0.5]}\n",
 		"layers:\n  - {name: a b, mesh: box, density: 1}\n",
 		"layers:\n  - {name: a, mesh: box, density: 1, colour: red}\n",
 	} {
 		if _, err := ParseRules([]byte(bad)); err == nil {
 			t.Errorf("accepted %q", bad)
+		}
+	}
+	// NSGo Game reads a slope or height limit of 0 as flat or lowest ground, so ranges ending at 0 are kept.
+	for _, ok := range []string{
+		"layers:\n  - {name: a, mesh: box, density: 1, slope: [0, 0]}\n",
+		"layers:\n  - {name: a, mesh: box, density: 1, altitude: [0, 0]}\n",
+	} {
+		if _, err := ParseRules([]byte(ok)); err != nil {
+			t.Errorf("rejected %q: %v", ok, err)
 		}
 	}
 	for _, p := range Presets() {

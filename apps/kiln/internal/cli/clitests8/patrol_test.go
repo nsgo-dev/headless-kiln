@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/patrolnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind3d/navbake3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -152,11 +153,18 @@ func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse %s: %v", doc.Scene, err)
 	}
-	if cps, err := sceneformat.ExtractCoverPoints(ns); err != nil || len(cps) != doc.CoverPoints {
+	if cps, err := sceneformat.ExtractCoverPoints3D(ns); err != nil || len(cps) != doc.CoverPoints {
 		t.Fatalf("%d cover points in the scene (%v), want %d", len(cps), err, doc.CoverPoints)
 	}
 	if n := bytes.Count(sceneData, []byte("path_agent:")); n != doc.PatrolRoutes {
 		t.Fatalf("%d guards for %d patrol routes", n, doc.PatrolRoutes)
+	}
+	// The guards walk the navigation mesh the scene names, beside it.
+	if want := filepath.Join(dir, ns.NavMesh); ns.NavMesh != "tactical_arena.patrol.navmesh.yaml" || doc.NavMesh != want {
+		t.Fatalf("navMesh %q, report %q, want %q", ns.NavMesh, doc.NavMesh, want)
+	}
+	if _, err := navbake3d.LoadFS(os.DirFS(dir), ns.NavMesh); err != nil {
+		t.Fatal(err)
 	}
 
 	// Verify tactical_debug.glb loads cleanly as a valid GLB.

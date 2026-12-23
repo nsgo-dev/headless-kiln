@@ -2,6 +2,7 @@ package animcore
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 )
@@ -39,7 +40,7 @@ var nsgoChains = []struct {
 	{"RightEye", []string{"eye_r"}},
 }
 
-// NSGoBoneMap turns a rig's canonical slots (slot to bone name, as RigBoneMap.Bones holds them) into an NSGo Game humanoid bone map, and reports, in anim3d.HumanoidBones order, the roles it left unmapped.
+// NSGoBoneMap turns a rig's canonical slots (slot to bone name, as RigBoneMap.Bones holds them) into an NSGo Game humanoid bone map, and reports, in anim3d.HumanoidBones order, the roles it left unmapped that nearly every rig has, those outside anim3d.HumanoidOptionalBones.
 //
 // Chest is the topmost spine bone, the one the neck and arms hang from, as anim3d.GuessBoneMap picks it: upper_chest when the rig has one, else chest; Spine is spine, else chest under an upper_chest. Slots with no humanoid role, the shoulders, toes, fingers, jaw and eyes, become chains named after them (LeftShoulder, LeftToes, LeftThumb ... RightPinky, Jaw, LeftEye), which anim3d.Retarget transfers between two maps that both name them.
 func NSGoBoneMap(slots map[string]string) (anim3d.BoneMap, []string, error) {
@@ -79,7 +80,7 @@ func NSGoBoneMap(slots map[string]string) (anim3d.BoneMap, []string, error) {
 	}
 	var missing []string
 	for _, r := range anim3d.HumanoidBones {
-		if _, ok := m.Bones[r]; !ok {
+		if _, ok := m.Bones[r]; !ok && !slices.Contains(anim3d.HumanoidOptionalBones, r) {
 			missing = append(missing, r)
 		}
 	}

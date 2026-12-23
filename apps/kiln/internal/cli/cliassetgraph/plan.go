@@ -603,7 +603,7 @@ func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, bool
 		case it.Generator == "":
 			res.Reason = "no generator"
 		case !g.kiln:
-			res.Reason = "the generator is not a kiln command; it runs under the batch's approval outside kiln"
+			res.Reason = "the generator belongs to the editor or a plugin, which runs it under the batch's approval"
 		case g.network != "":
 			res.Reason = fmt.Sprintf("kiln %s %s; run it under the batch's approval yourself", g.name, g.network)
 		case g.hasErrors():

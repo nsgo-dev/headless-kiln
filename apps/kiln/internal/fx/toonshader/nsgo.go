@@ -91,12 +91,12 @@ func NSGoMaterial(p Parameters, style int, shader, packDir, base string) ([]byte
 				NSGoLightColorParam:   NSGoDefaultLightColor,
 				NSGoAmbientParam:      NSGoDefaultAmbient,
 			},
-			Textures: map[string]string{
-				"kiln_base_texture": base,
-				"kiln_toon_ramp":    packPath(packDir, p.ToonRamp),
-				"kiln_rim_lut":      packPath(packDir, p.RimLUT),
-				NSGoMatCapParam:     packPath(packDir, "matcap.png"),
-				NSGoTAMParam:        packPath(packDir, "tam.png"),
+			Textures: map[string]resource.ShaderTexture{
+				"kiln_base_texture": {Path: base},
+				"kiln_toon_ramp":    {Path: packPath(packDir, p.ToonRamp)},
+				"kiln_rim_lut":      {Path: packPath(packDir, p.RimLUT)},
+				NSGoMatCapParam:     {Path: packPath(packDir, "matcap.png")},
+				NSGoTAMParam:        {Path: packPath(packDir, "tam.png")},
 			},
 		},
 	}

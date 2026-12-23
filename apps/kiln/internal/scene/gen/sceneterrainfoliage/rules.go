@@ -132,15 +132,13 @@ func (r *Rules) Validate() error {
 			}
 		}
 		if l.Slope != nil {
-			// NSGo Game reads maxSlopeDeg 0 as every slope, so a range ending at 0 cannot be written. https://github.com/nsgo-dev/nsgo-game/issues/4175
-			if len(l.Slope) != 2 || !inRange(l.Slope[0], 0, 90) || !inRange(l.Slope[1], 0, 90) || l.Slope[0] > l.Slope[1] || l.Slope[1] == 0 {
-				return fmt.Errorf("%s: slope must be [min, max] degrees with 0 <= min <= max <= 90 and max > 0, got %v", at, l.Slope)
+			if len(l.Slope) != 2 || !inRange(l.Slope[0], 0, 90) || !inRange(l.Slope[1], 0, 90) || l.Slope[0] > l.Slope[1] {
+				return fmt.Errorf("%s: slope must be [min, max] degrees with 0 <= min <= max <= 90, got %v", at, l.Slope)
 			}
 		}
 		if l.Altitude != nil {
-			// NSGo Game's world3d.Scatter reads minHeight 0 with maxHeight 0 as no height limit, so a range ending at 0 cannot be written. https://github.com/nsgo-dev/nsgo-game/issues/4175
-			if len(l.Altitude) != 2 || !inRange(l.Altitude[0], 0, 1) || !inRange(l.Altitude[1], 0, 1) || l.Altitude[0] > l.Altitude[1] || l.Altitude[1] == 0 {
-				return fmt.Errorf("%s: altitude must be [min, max] fractions of the terrain height with 0 <= min <= max <= 1 and max > 0, got %v", at, l.Altitude)
+			if len(l.Altitude) != 2 || !inRange(l.Altitude[0], 0, 1) || !inRange(l.Altitude[1], 0, 1) || l.Altitude[0] > l.Altitude[1] {
+				return fmt.Errorf("%s: altitude must be [min, max] fractions of the terrain height with 0 <= min <= max <= 1, got %v", at, l.Altitude)
 			}
 		}
 		if l.Scale != nil {

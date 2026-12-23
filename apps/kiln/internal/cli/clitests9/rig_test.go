@@ -38,14 +38,14 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// TestRigHumanoidOBJ rigs the plain humanoid: every landmark is detected, the 17 bones NSGo Game has humanoid roles for carry those roles' names so GuessBoneMap maps each to itself, and the two shoulder bones besides them stay unmapped, every vertex has at most four influences, kiln check finds nothing wrong with the skin, and the rig is the same at every run.
+// TestRigHumanoidOBJ rigs the plain humanoid: every landmark is detected, the 17 bones of NSGo Game's core humanoid roles and the two shoulders carry those roles' names so GuessBoneMap maps each to itself, every vertex has at most four influences, kiln check finds nothing wrong with the skin, and the rig is the same at every run.
 func TestRigHumanoidOBJ(t *testing.T) {
 	dir := t.TempDir()
 	out, rr := clitest4.RigModel(t, dir, clitest2.RigHuman)
 	if len(rr.Diagnostics) != 0 {
 		t.Errorf("diagnostics = %+v", rr.Diagnostics)
 	}
-	if len(rr.Bones) != len(autorig.HumanoidBones) || len(rr.Bones) != len(anim3d.HumanoidBones)+2 || len(rr.Landmarks) != len(autorig.LandmarkNames) || rr.MaxInfluences > 4 || rr.MaxInfluences < 2 || rr.FallbackVertices != 0 || rr.Turned || rr.OpenSurface {
+	if len(rr.Bones) != len(autorig.HumanoidBones) || len(rr.Bones) != len(anim3d.HumanoidBones)-len(anim3d.HumanoidOptionalBones)+2 || len(rr.Landmarks) != len(autorig.LandmarkNames) || rr.MaxInfluences > 4 || rr.MaxInfluences < 2 || rr.FallbackVertices != 0 || rr.Turned || rr.OpenSurface {
 		t.Fatalf("report = %+v", rr.AutoRigReport)
 	}
 	for _, l := range rr.Landmarks {
@@ -159,7 +159,8 @@ func TestRigRetargetWalk(t *testing.T) {
 		return math.Sqrt(clitest2.SqDist3(vs[a], vs[b]))
 	}
 
-	names := slices.Clone(anim3d.HumanoidBones)
+	// The roles nearly every rig has, which the rig's bones are named after.
+	names := slices.DeleteFunc(slices.Clone(anim3d.HumanoidBones), func(r string) bool { return slices.Contains(anim3d.HumanoidOptionalBones, r) })
 	var golden []rigPoseAt
 	worstForearm, worstStretch, worstLimb, lowest := 0.0, 0.0, 0.0, 10.0
 	// The arms past the armpits and the legs below the crotch.

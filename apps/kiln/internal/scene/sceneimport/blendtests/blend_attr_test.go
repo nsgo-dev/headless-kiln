@@ -61,7 +61,7 @@ func customVertices(t *testing.T, doc *gltf.Document) map[string]map[string][]st
 	return out
 }
 
-// TestConvertBlendAttributesMatchBlenderGLTF converts the attribute fixture and compares it with Blender 5.2's glTF export of it with the Attributes option on: the meshes' vertices, and every underscore attribute Blender writes, of every type on the point, face and corner domains, with the same name, component type and values at each vertex. kiln adds the face sets and sculpt mask, and reports the edge, string, 2D integer and matrix attributes and the vertex creases it leaves out. The marks and seams it returns are the fixture's, at the edges' world positions in glTF's frame.
+// TestConvertBlendAttributesMatchBlenderGLTF converts the attribute fixture and compares it with Blender 5.2's glTF export of it with the Attributes option on: the meshes' vertices, and every underscore attribute Blender writes, of every type on the point, face and corner domains, with the same name, component type and values at each vertex. kiln adds the face sets and sculpt mask, and reports the edge, string and 2D integer attributes and the vertex creases it leaves out. The marks and seams it returns are the fixture's, at the edges' world positions in glTF's frame.
 func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "attrs/attrs_b52")
 	gotDoc, got := loadGLBParts(t, glb)
@@ -86,8 +86,8 @@ func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
 			}
 		}
 	}
-	if n := len(wantAttrs["Attrs"]); n != 27 {
-		t.Errorf("Blender's export has %d attributes, want 27: %v", n, slices.Sorted(maps.Keys(wantAttrs["Attrs"])))
+	if n := len(wantAttrs["Attrs"]); n != 30 {
+		t.Errorf("Blender's export has %d attributes, want 30: %v", n, slices.Sorted(maps.Keys(wantAttrs["Attrs"])))
 	}
 	// The face sets 1, 2, 2 and 3 are bits 0, 1 and 2, and the sculpt mask goes on as it is.
 	sets := map[string]bool{}
@@ -110,7 +110,7 @@ func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
 		wantDrops = append(wantDrops, fmt.Sprintf("attribute Attrs: the edge attribute _%s_edge is left out", ty))
 	}
 	for _, d := range []string{"point", "face", "corner"} {
-		wantDrops = append(wantDrops, "attribute Attrs: the float4x4 attribute _float4x4_"+d, "attribute Attrs: the string attribute _string_"+d, "attribute Attrs: the int32_2d attribute _int32_2d_"+d, "attribute Attrs: the int16_2d attribute _int16_2d_"+d)
+		wantDrops = append(wantDrops, "attribute Attrs: the string attribute _string_"+d, "attribute Attrs: the int32_2d attribute _int32_2d_"+d, "attribute Attrs: the int16_2d attribute _int16_2d_"+d)
 	}
 	for _, w := range wantDrops {
 		if !slices.ContainsFunc(dropped, func(d string) bool { return strings.HasPrefix(d, w) }) {

@@ -222,7 +222,7 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 		Filter: "nearest",
 		Repeat: &repeat,
 		Params: resource.ShaderParams{
-			Textures: map[string]string{"vat_pos": pos, "vat_norm": norm},
+			Textures: map[string]resource.ShaderTexture{"vat_pos": {Path: pos}, "vat_norm": {Path: norm}},
 			Colors:   map[string]string{VATNSGoColor: vatNSGoDefaultColor},
 			Vec3: map[string][3]float32{
 				"vat_bounds_min": vec(m.BoundsMin),

@@ -295,9 +295,9 @@ func blendExtensions(r *blendshader.Result) map[string]any {
 	ext := map[string]any{}
 	tint := r.SpecularTint
 	if r.SpecularLevel != 0.5 || tint != [3]float32{1, 1, 1} {
-		// Blender's specular IOR level scales the dielectric reflectance by twice its value, which glTF's specular colour carries.
+		// Blender's specular IOR level scales the dielectric reflectance by twice its value, which glTF's specular colour carries; a negative level or tint reflects nothing, and glTF allows no colour below 0.
 		k := 2 * r.SpecularLevel
-		ext["KHR_materials_specular"] = map[string]any{"specularColorFactor": []float32{tint[0] * k, tint[1] * k, tint[2] * k}}
+		ext["KHR_materials_specular"] = map[string]any{"specularColorFactor": []float32{max(0, tint[0]*k), max(0, tint[1]*k), max(0, tint[2]*k)}}
 	}
 	if r.ThinFilm > 0 {
 		ext["KHR_materials_iridescence"] = map[string]any{"iridescenceFactor": 1, "iridescenceIor": r.ThinFilmIOR, "iridescenceThicknessMinimum": r.ThinFilm, "iridescenceThicknessMaximum": r.ThinFilm}

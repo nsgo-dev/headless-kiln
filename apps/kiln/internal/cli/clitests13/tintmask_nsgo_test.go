@@ -108,7 +108,7 @@ func TestTintmaskNSGoMaterial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Shader != "tint/nsgo/"+clitintmask.TintNSGoShaderFile || m.Params.Textures["tint_base"] != "tint/panel_tintbase.png" || m.Params.Textures["tint_mask"] != "tint/panel_tintmask.png" {
+	if m.Shader != "tint/nsgo/"+clitintmask.TintNSGoShaderFile || m.Params.Textures["tint_base"].Path != "tint/panel_tintbase.png" || m.Params.Textures["tint_mask"].Path != "tint/panel_tintmask.png" {
 		t.Fatalf("shader %q textures %v", m.Shader, m.Params.Textures)
 	}
 	wantColors := map[string]string{"tint_primary": "#c02020", "tint_secondary": "#e6d25a", "tint_accent": "#101010", "tint_detail": "#ffffff"}

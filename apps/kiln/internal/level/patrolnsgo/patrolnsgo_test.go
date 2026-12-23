@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/ai"
 	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
-	"github.com/nsgo-dev/nsgo-game/pkg/pathfind"
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind3d/navbake3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -28,8 +29,22 @@ func box(dst [][3][3]float64, lo, hi [3]float64) [][3][3]float64 {
 	return dst
 }
 
-// arena is two rooms joined by a doorway, with a waist-high crate in the west room, a tall wall in the east room and a balcony over the west room.
+// arenaOptions are the tactical analysis settings of the arena: the defaults, with waypoints every 2.5 m.
+func arenaOptions() scenelighting.TacticalAIOptions {
+	opts := scenelighting.DefaultTacticalAIOptions()
+	opts.WaypointSpacing = 2.5
+	return opts
+}
+
+// arena is the tactical analysis of the arenaLevel.
 func arena(t *testing.T) *scenelighting.TacticalAIData {
+	t.Helper()
+	_, d := arenaLevel(t)
+	return d
+}
+
+// arenaLevel is two rooms joined by a doorway, with a waist-high crate in the west room, a tall wall in the east room and a balcony over the west room, and its tactical analysis.
+func arenaLevel(t *testing.T) ([][3][3]float64, *scenelighting.TacticalAIData) {
 	t.Helper()
 	var tris [][3][3]float64
 	tris = box(tris, [3]float64{0, -0.5, 0}, [3]float64{17, 0, 8})
@@ -38,16 +53,14 @@ func arena(t *testing.T) *scenelighting.TacticalAIData {
 	tris = box(tris, [3]float64{3, 0, 3}, [3]float64{5, 1, 5})
 	tris = box(tris, [3]float64{12, 0, 2.5}, [3]float64{13, 2.5, 5.5})
 	tris = box(tris, [3]float64{0, 2.7, 0}, [3]float64{2.5, 3, 8})
-	opts := scenelighting.DefaultTacticalAIOptions()
-	opts.WaypointSpacing = 2.5
-	d, err := scenelighting.AnalyzeTacticalAITriangles(tris, opts)
+	d, err := scenelighting.AnalyzeTacticalAITriangles(tris, arenaOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(d.CoverPoints) == 0 || d.Stats.ClosedLoopCount == 0 {
 		t.Fatalf("arena analysis = %+v", d.Stats)
 	}
-	return d
+	return tris, d
 }
 
 func parse(t *testing.T, d *scenelighting.TacticalAIData) *sceneformat.SceneDoc {
@@ -69,7 +82,7 @@ func parse(t *testing.T, d *scenelighting.TacticalAIData) *sceneformat.SceneDoc 
 func TestCoverPointsReadBackAndAnswerThreatQueries(t *testing.T) {
 	d := arena(t)
 	doc := parse(t, d)
-	cps, err := sceneformat.ExtractCoverPoints(doc)
+	cps, err := sceneformat.ExtractCoverPoints3D(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,16 +137,30 @@ func TestCoverPointsReadBackAndAnswerThreatQueries(t *testing.T) {
 	}
 }
 
-func TestGuardWalksItsPatrolLoop(t *testing.T) {
-	d := arena(t)
+// TestGuardPatrolsItsLoop bakes the arena's navigation mesh as NavMesh writes it, loads it as a game does and lets each closed loop's guard patrol its path3d on its own, reaching every point in turn and its first point again.
+func TestGuardPatrolsItsLoop(t *testing.T) {
+	tris, d := arenaLevel(t)
 	doc := parse(t, d)
+	if doc.NavMesh != NavMeshFile("arena") {
+		t.Fatalf("navMesh %q, want %q", doc.NavMesh, NavMeshFile("arena"))
+	}
+	data, _, err := NavMesh("arena", tris, arenaOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := navbake3d.ParseWith(data, doc.NavMesh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, ok := f.Mesh(navarea.NSGoAgent)
+	if !ok {
+		t.Fatalf("no mesh for agent %q", navarea.NSGoAgent)
+	}
 	built, err := sceneformat.Build(doc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if built.NavMesh2D == nil {
-		t.Fatal("no NavMesh2D from the patrol nav region")
-	}
+	built.NavMesh3D = mesh.NavMesh()
 	walked := 0
 	for _, r := range d.PatrolRoutes {
 		if !r.Closed || len(r.Waypoints) < 3 {
@@ -149,24 +176,31 @@ func TestGuardWalksItsPatrolLoop(t *testing.T) {
 			t.Fatalf("route %d path = %+v", r.ID, path)
 		}
 		guard := "patrol_" + strconv.Itoa(r.ID) + "_guard"
-		// Walk the loop round and back to its start, one moveTo per point on the ground (the path's x and z) as a game drives a path_agent along a path.
-		targets := append(slices.Clone(path.Points[1:]), path.Points[0])
-		for i, p := range targets {
-			if !built.PathAgentMoveTo(guard, float64(p.P[0]), float64(p.P[2])) {
-				t.Fatalf("PathAgentMoveTo(%s) failed", guard)
+		// Each time the guard turns to its next point, it stands at the one it reached.
+		var reached []int
+		prev := -1
+		for step := 0; step < 60*300 && len(reached) <= len(path.Points); step++ {
+			built.Step(time.Second / 60)
+			st, ok := built.PathAgentState(guard)
+			if !ok || st.Follow != "patrol_"+strconv.Itoa(r.ID) || !st.Loop {
+				t.Fatalf("route %d guard state %+v", r.ID, st)
 			}
-			arrived := false
-			for range 60 * 30 {
-				built.Step(time.Second / 60)
-				if st, _ := built.PathAgentState(guard); st.State == pathfind.NavAgentArrived {
-					arrived = true
-					break
+			if prev >= 0 && st.Waypoint != prev {
+				o, p := built.Object(guard).Doc, path.Points[prev].P
+				if math.Hypot(float64(o.X-p[0]), float64(o.PosZ-p[2])) > 0.6 {
+					t.Fatalf("route %d guard turned at (%v, %v, %v), away from point %d at %v", r.ID, o.X, o.Y, o.PosZ, prev, p)
 				}
+				reached = append(reached, prev)
 			}
-			o := built.Object(guard).Doc
-			if !arrived || math.Hypot(float64(o.X-p.P[0]), float64(o.Y-p.P[2])) > 0.6 {
-				t.Fatalf("route %d guard stopped at (%v, %v) heading for point %d at %v", r.ID, o.X, o.Y, i+1, p.P)
-			}
+			prev = st.Waypoint
+		}
+		// The guard starts at point 0, so the first it turns at is point 1, and it goes round to 1 again.
+		want := make([]int, 0, len(path.Points)+1)
+		for i := range path.Points {
+			want = append(want, (i+1)%len(path.Points))
+		}
+		if want = append(want, 1); !slices.Equal(reached, want) {
+			t.Fatalf("route %d guard reached points %v, want %v", r.ID, reached, want)
 		}
 		walked++
 	}

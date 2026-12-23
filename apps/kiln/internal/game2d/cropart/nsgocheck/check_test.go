@@ -9,7 +9,7 @@ import (
 
 // TestCropsGrowInNSGoGame holds the generated kinds to farming's own rules: each validates, has one frame a stage, and ripens on farming.Crop.WateredDay after its stages and days, its frame walking from seed to ripe.
 func TestCropsGrowInNSGoGame(t *testing.T) {
-	if len(Kinds) != 2 || Kinds[0] != Wheat || Kinds[1] != Pumpkin {
+	if len(Kinds) != 2 || Kinds[0].ID != Wheat.ID || Kinds[1].ID != Pumpkin.ID {
 		t.Fatalf("kinds %+v", Kinds)
 	}
 	for _, k := range Kinds {
