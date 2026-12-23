@@ -644,6 +644,19 @@ func (c *FCurve) Eval(frame float64) float64 {
 	return v
 }
 
+// Stepped reports whether every keyframe of the curve holds its value until the next (CONSTANT interpolation), its last among them, whatever its modifiers do: Blender's glTF exporter writes a channel whose curves are all stepped as STEP, observed through its output. A curve without keyframes is not stepped.
+func (c *FCurve) Stepped() bool {
+	if len(c.Keys) == 0 {
+		return false
+	}
+	for _, k := range c.Keys {
+		if k.Interp != interpConstant {
+			return false
+		}
+	}
+	return true
+}
+
 // base is the curve's value at frame before its modifiers.
 func (c *FCurve) base(frame float64) float64 {
 	switch {
