@@ -1,0 +1,786 @@
+{
+"objects": {
+"NormalFreeCorner": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPw==",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAABAAAAAgAAAA==",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"custom_normal": {
+"data": "",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+3,
+2,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": [
+null
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "dyroPjT97b6irXE/IVkUP/sDbT1tfMG/31tKv3M6gL+73c4+p0cVv8aYsL+lS5++ptCVP8GdFT+5Cn0/D7W0PVdsWb87SvG/LK9ev0G4lz/iIRk/+7P4P/tr3D/n1Zo+y/ONv5nVnb/Ax9A/QRzRP/KBtz9FIr0/3YSvPivVrT84hYY/tQ+9PxBwKr9pu42/GnBeP45YPD8Go/w/ArURP/5j7r7RjpM/CQFvP6PI1T0LWcO+5/2pPwIKFz9dfAs/UxtGv1YYUj/n+eA/u0IDPwNOiD/IsiI/n7TNv7RoNT/bLZm/nU0sP3hVoT+P1cE/4yblvycb/z6A3jg/td23v+T8kL4+LLq/YzOBPdoYuz9Gzae/Gtjjv5k6Nr/SXfU/DHiXP/llxD99WzU/ZyprvrC1Jb+dMeU/rdJUvpDxMT6/gkU/y/9eP1yHID/k8LW/9ELxP7CrFD/AWpE+nyN6PpHa8T9RSYy/JZJ+P/yfb707vUG+89oOv/o+hz36blu/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"custom_normal": {
+"data": "AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "8f///9n////U////9P///zIAAADV////IgAAAAIAAADc////GAAAANv///8QAAAA6P///wcAAAD3////IQAAABcAAAAYAAAA5v////v///8wAAAA1f///woAAAD+////",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "d8P+vlaDmb7m/vo/CSU1PHaFE7+whOs/WS1pPzDZyL4Z40G/wD1wv72oQL+XfXq/n2qyP26V2T/8gke/bnGHPt4toD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "6v///xoAAADX////1/////n///8AAAAABgAAAOT///8=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEBAQE=",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"c": {
+"data": "dyroPjT97b6irXE/Nv1fPwFupD4h7oW+eqgCv+JFhb/sCQK+Jkq0P/bzvT8C6Is/5lASPv7YpL4d0FQ/x6VyPrSkiT7Qemc/zporvoNKBT9YPFk+ulvcvdIX8D6K1oa+5/2pPwIKFz9dfAs/U6dNPwKyLj9M/xA/XMbYvwDl0bruX7g+SVwHP9qbMz/tBEC/p91TPwBQCL0mxIQ/nyN6PpHa8T9RSYy/89oOv/o+hz36blu/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "1v///9/////x////8////wkAAAAEAAAA/f///wsAAAAMAAAABQAAABAAAAAOAAAA5////+////8KAAAA8f///wAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"f": {
+"data": "d8P+vlaDmb7m/vo/CSU1PHaFE7+whOs/WS1pPzDZyL4Z40G/wD1wv72oQL+XfXq/n2qyP26V2T/8gke/bnGHPt4toD8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "6v///wIAAAD4////7v///+D////1////+v////D////X////6P////z////y////9f///+T////k////AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+},
+"NormalFreeFace": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPw==",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAABAAAAAgAAAA==",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"custom_normal": {
+"data": "",
+"domain": "FACE",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+3,
+2,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": [
+null
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "tZczv5JyjL8HkdY/LJ0LvzORVb7Y8ZK/r73gPTqo0L/aC52/4zHyP6ihyr/Fqks/knthPxrEAj9Sx8C/HjrFv3Y3kT/LgI2//vGHvmCSID+GeGa+jEI2vxbytb2jdE6+hXf8vlUzrr68I06/bJJCPnWSET+WvUG+0icnvVs+rT9eygk/UEtmP+IOvD/E2F4/Q9C3v8MCmL9IsCi+i2TePCMKhL808NQ/CyS/PxBS9T+XuPq/gGF3P5MFk79HSW29LJ4gvjxTkz5hOeI//OG3P5ONYD97xpi9c43lP/aMsz/tHrE/XuR7v9lVsD1Lou++RR6xP+nWnz+V1s4/6ql9v4kSFb/dnKu+C8OmvzENoD8Mkpy/ntE5v3enMj/tvJ4/Ylv+Ps1p+7+c5TI/QeZhP9J/mD/Kpqw+vteKP/pMiD9B4+m/nbp4vzE17r8zdoa+O04UvwkXGL/YH/c/LC7iv4Nrf79fqto+ZueJvoQozD8fJDc/xPL2vgssy76+3Tq/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"custom_normal": {
+"data": "AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/",
+"domain": "FACE",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "1P///zEAAADm////0f///w4AAADV////BwAAAOv///8mAAAAHgAAADAAAAARAAAACQAAACcAAADV////BgAAABgAAADV////+v///93////n////JwAAANL/////////",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "QlTcv6lSYr9ttAi/D3Wjv4xkpL8IqiM/nf31Pob66L/ah6o/92fLvg7HS7/vjG8/HD7mv/XP2r4pxuo+yulSP33z2L0=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "MAAAAND////Y////FAAAAPn///8qAAAA8P///yUAAAA=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEBAQE=",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"c": {
+"data": "tZczv5JyjL8HkdY/zLwrPpq/Gj6V3Km/ACyCv0JVyz6pknS/TNKvPpKgMr82doI+gIZpPjZSsb+zfqE+PV87vlieHb+UJwA/tBRdP3Edhz+/8ws/iSdrvkDIzLvWgvG+gGF3P5MFk79HSW29uGOCPrcrgD+VUJu/pKQIP1lwhj/t7ac/5DxJv9oatj/5/4G+DDAbPpvomD7FJJE/LC7iv4Nrf79fqto+xPL2vgssy76+3Tq/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "DAAAANn///8BAAAAFQAAABsAAAD1/////v///wgAAAAcAAAAEgAAAOX////v//////////z////p////1P///wAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"f": {
+"data": "QlTcv6lSYr9ttAi/D3Wjv4xkpL8IqiM/nf31Pob66L/ah6o/92fLvg7HS7/vjG8/HD7mv/XP2r4pxuo+yulSP33z2L0=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "MAAAAAAAAADU////5P///yIAAAADAAAA8////wYAAAAUAAAABwAAABIAAAAoAAAACwAAACUAAAAlAAAAAAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+},
+"NormalFreePoint": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPw==",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAABAAAAAgAAAA==",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"custom_normal": {
+"data": "AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"counts": [
+3,
+2,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": [
+null
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "H+iVP30R87/6GOY/xleVPWQZpD+ETB4+JAJDvsPRuD/+EKG/YvDPPn7izz4RDsw+gbe4P/OY3L/1Qio/SXeZvwMZMj84X9M+ki0wP/t2Ib8CFK49GeDWvqRYSj/Xb6e+HwzHPwgjoD/TXjA/JlhBPf9by7942Su/f9nUv+vGuz+a03c/JV2Hv0wH5L68uQg/Fj9Rv09rpL9NiQC/qe6Lv0UKtr8Oip0/9f4qvsGq0b+M4my/eXePv+2QHb6hZng/uPs2PpV02b8edIc/LtCxvzH7hr6PmkK/XJZbP83f5D8INGk//8O6PxV8+79JCqO/hTj2vzubxj+92Pk/XiFovpg45z+TUuW/+/30vxJmgz+07Oc/T6Gwvx0PTb8hpa2/LXIsP0+jr7/TNFw/QCMQvqdbjL+CiOo/+dzqv+oerD9VotE/Ioq1PzoW4r1kM5w/zQI3v5BTBr+I0us/vCnOv4B/7b/Doqq/BfKIvxHht76Vg0c80/mnv5NIp74NpvU/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"custom_normal": {
+"data": "AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/AAAAQAAAAEAAAMC/AAAAAAAAAEAAAMC/AACAPwAAAEAAAMC/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "LQAAAB8AAADo////BgAAAPX///8VAAAA7/////z////Z////AQAAACIAAAAZAAAAJwAAAPb////O////4f////v////i////2P///ywAAAAiAAAAGAAAAPj///8QAAAA",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "NnRWv1XmFz5PLMO/RhfCP/9ZZL7hAui/aW1CPysumb+CCW2/ErTJv9FaDL9rZfQ/7UTKv7u3w7+E3i+/oumdvlqxsr8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "4////w8AAADn////CwAAAOz////q////+v///+r///8=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_face": {
+"data": "AQEBAQEBAQE=",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"c": {
+"data": "H+iVP30R87/6GOY//QxCPzz+Yb4W1tE+WFM2PooveT84Bw0/r4e4Pqd/vb9sbcE9yo1Svl/l4L4kElS9fSfDvowBY75wIjQ+iKdrv/j4WD2Uyec+QZgTv0M/kD96NgI/eXePv+2QHb6hZng/IGQlP2uT5r/IvYy/QqyFvn2w/D50LGS+APi+v5zbqj67e2k/nQvbvm+FT7+FLes/vCnOv4B/7b/Doqq/0/mnv5NIp74NpvU/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "BAAAAAEAAAD0////5v///w8AAAAIAAAA9////xYAAAAIAAAA/////9v////5////CQAAAAgAAAAgAAAALQAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"f": {
+"data": "NnRWv1XmFz5PLMO/RhfCP/9ZZL7hAui/aW1CPysumb+CCW2/ErTJv9FaDL9rZfQ/7UTKv7u3w7+E3i+/oumdvlqxsr8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "4/////n////7////8P////f////6////8////+3///8LAAAA+////+v////q////8v///+r////q////AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+},
+"NormalRemoveFalse": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "/0v4P5aGCj8z8J8/qMT8P3Kw0D9KXq8/LBsvP/wTQL6kLYW/tgKUv2EJnb8Oj+o/CFT4vwgG+79Kzd4+Jng0Px+Fjj8U1aI/ztH/v5P+db7OBgk/QCacvsONfj6dvfu9Nr0rPypFsr+UhVa/sMzGPwzp9T9Sa4a/qtJMv2T61b6HFvW+/rKbPa251L4LDco/hSpqvwPRsD8+Ido/9Nj9v4tnXL+BfOk/irjKv/Zc8j/jACa+n5E0v2Bs0r/mcFa/GXn8Poc3+z/5Mpc/T36EP8639z9FWpM/tjG5Pw6dwb/TZt8+HLfiPr8uaD8a5KC92gGPv+lGbr8UcjE6lYnfP5Sdnz+vVn+//lqIP8wJAD7fsao/FkeoPsm42b+KJou/PUupP2TA4T/5x8A/zjH7vVmeDj/bgHM/L9K5vePxFL/2/96/KawAPtdiCz9U85O/seFhv1MSC7+kVxw/L23RP02M0L1QkKQ/3h6xv8nOm76+w9Y/d4n2P9/8eL+LWui+",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"custom_normal": {
+"data": "P8jKvT/Iyr1Pen0/50TDva1zkr4gFnQ/S3O2vRoQ5L4cEGQ/rXOSvuhEw70gFnQ/eGaNvnhmjb7Hqms/sbCEvnsm3b57Jl0/bxYtPtHQAb8JXFg/tOQ8v9Dg1z6A7AY/",
+"domain": "FACE",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "JAAAAOL////r////+f///xcAAADh////HQAAAAEAAAAwAAAA9////9z///8dAAAA/P////z///8pAAAAMAAAAN7///8XAAAA1v///ykAAAAgAAAAEQAAAOj///8CAAAA",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "6VCdvtYylr9dkw6/56npvyaHvz8Nd86/PY/5vqWk3j8dcJO//BiTv+G54j+SEeg/K82MPcTZyD/Emqg/RwR1PsQEHz8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "MgAAANL///8rAAAA0v///wwAAAAMAAAAGAAAACYAAAA=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+"domain": "EDGE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": ""
+},
+"NormalRemoveTrue": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "20HHvz4Z0D9B1L0/opbbP/7LKL699fU/rUOXvoEC1b/B6qC/lbvtvp8BnL/a+t4/9Ip2v0PWOr+Scke/a9iuP1r+Xr79kWu/ps1Fvt1ZET4DL7i9Kr7bP85cTz9gTnG/oohRP5qT/r7xfDg+HQENv4mOej/1PlG88zAuPk1Oyz8nZDQ/m0FYP6wJcj/RCIa/diHMP3vptT6OYvq/eKSPPljM7j+XFhK/9uCPPwBSZT59A2G+zHKHv7Tn379Yl+A9VJypvwy0qj9T2dq/SlSBPZ+Y4j8hm7+/TP7tPy0h7D96I3G/nN+uPlHQBr8kI+S+HFstPy49Yz3WFnC/NhQCPzxZtD7LgJ4/SaxqPoxVfr8JsJ8/Gez9vvYvsT8Kbsy/bFrGP5sYi72zVNg+cJuwP2wlqD/UlLa/w1sMP6nX5r8ShoA/ZYK6PxiTlr8LLqc+TUamv3A1jj8ScDy/48Fhv8yhoT8L+nQ+rM03v9zDlD5qreS+uwJEvlqDnb8El9A/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "+P///ygAAADa////FgAAACQAAADe/////////+P///8wAAAA1P///9r////b////2v///w4AAAAGAAAA/P///wQAAAAcAAAAAQAAAOH////U////AAAAANH////Q////",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "nBs8P3lrmb5nVO4/Yh9zv+AEdD6gwTQ/+KvYP9qpR793akA9OQ9pPxpZmz8Z04U/b8cjv+hPkD92QOM/3RejPrgMkT8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "0f///+b///8TAAAACAAAAOf////Z////1v///87///8=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+"domain": "EDGE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": ""
+},
+"NormalSharpness": {
+"instances": {
+"attributes": {
+".reference_index": {
+"data": "AAAAAA==",
+"domain": "POINT",
+"type": "INT"
+},
+"instance_transform": {
+"data": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPw==",
+"domain": "POINT",
+"type": "FLOAT4X4"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+}
+},
+"references": [
+{
+"geometry": {
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "AAAAAAEAAAABAAAAAgAAAA==",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAABA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AQA=",
+"domain": "EDGE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+3,
+2,
+0,
+0
+],
+"face_offsets": "AAAAAA==",
+"materials": [
+null
+]
+},
+"name": ""
+}
+}
+]
+},
+"mesh": {
+"attributes": {
+".corner_edge": {
+"data": "AgAAAAMAAAAEAAAAAQAAAAUAAAAGAAAABwAAAAMAAAAIAAAACQAAAAoAAAAGAAAABAAAAAwAAAANAAAACwAAAAcAAAAOAAAADwAAAAwAAAAKAAAAEAAAABEAAAAOAAAAEgAAABMAAAAJAAAAEwAAABUAAAAWAAAAFwAAABQAAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".corner_vert": {
+"data": "AAAAAAEAAAAFAAAABAAAAAEAAAACAAAABgAAAAUAAAACAAAAAwAAAAcAAAAGAAAABAAAAAUAAAAJAAAACAAAAAUAAAAGAAAACgAAAAkAAAAGAAAABwAAAAsAAAAKAAAAAwAAAAwAAAAHAAAABwAAAAwAAAANAAAACwAAAA4AAAA=",
+"domain": "CORNER",
+"type": "INT"
+},
+".edge_verts": {
+"data": "DgAAAA8AAAAAAAAABAAAAAAAAAABAAAAAQAAAAUAAAAEAAAABQAAAAEAAAACAAAAAgAAAAYAAAAFAAAABgAAAAIAAAADAAAAAwAAAAcAAAAGAAAABwAAAAQAAAAIAAAABQAAAAkAAAAIAAAACQAAAAYAAAAKAAAACQAAAAoAAAAHAAAACwAAAAoAAAALAAAAAwAAAAwAAAAHAAAADAAAAAcAAAAOAAAADAAAAA0AAAALAAAADQAAAAsAAAAOAAAA",
+"domain": "EDGE",
+"type": "INT32_2D"
+},
+"c": {
+"data": "hmbwv+zfqD80bzA/OhDNv+ohbjtRUi4/P1hsv5YD5T+/OfI/QCesPkxTvr9nj3i/OhsZvkpEmr9SY4u/DIH8Ponu0L8P1dk/eg7Tv3KQYj9Mmje/7yJZvthQeb//BDe9H7+NP3oRSD+2wt+/BD/pv0s/iL9MTVq/7bLsv+tZmj6wd8C/iFfnv1XZ47+LqN4/MIu0P7ZAKT9mrqc/sIX4P01aLL9oVhY97KOnP1D1H78Wldu/QmaePyXDtL9wiiQ/rawnPy5JAr+VB8u/E9zaP5qV5j/zsLK/q5CJP/s9aT9BTZG/ZcLyv2Eqtr+kysM/GRfjv40KmD+S+wK/iuijP/oS0782g3Y/Y9zXP0PY1j/lB9K+5vr5P56tgD+uvS++qLSWP/HBp74xkCC/g7CYPlD+Fz+D7Je/PJL5viRQpz7Barg/SRqEP1rtzj/rTvi+/u/EvzZS+z/LU5W/Jp7ePPEBAD8pvkS/7SdyPk8CzT/a2PA/SfeSP7obTz7IKOa/",
+"domain": "CORNER",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "FAAAACIAAAD+////IgAAAP3////V////2v///zIAAAAjAAAAMQAAAN/////0////0v///+X////z////9f///+T///8cAAAAGwAAACoAAADt////LwAAACUAAADX////",
+"domain": "EDGE",
+"type": "INT"
+},
+"f": {
+"data": "A2SlPlirlr9rYBE/vZnkP/zm6r9ZQk++XxIWv6grWb8+/MA/XPfuPxWYmz9J06W+dGG+P6Zwyr/mmym9cRX2vfJl2r8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "4v///+f///8HAAAA3v///97////e////KgAAAOv///8=",
+"domain": "FACE",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"sharp_edge": {
+"data": "AQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAA",
+"domain": "EDGE",
+"type": "BOOLEAN"
+},
+"sharp_face": {
+"data": "AQABAAEAAQA=",
+"domain": "FACE",
+"type": "BOOLEAN"
+}
+},
+"counts": [
+17,
+24,
+8,
+32
+],
+"face_offsets": "AAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABsAAAAgAAAA",
+"materials": []
+},
+"name": "",
+"pointcloud": {
+"attributes": {
+"c": {
+"data": "hmbwv+zfqD80bzA/oTNgvznNGb+m6FC+Yt9MP5jL2b7gtL28uBSlvscvMr++bj2/AJVfP+Jl077Kmi0+igu7Pk7au73Uspg9hFBhv4YHBj+upmK+QCrFu8iJGD7Fg9Q9QmaePyXDtL9wiiQ/8jyWvoQSg7+QU769yMXBP5xMdT/3RCe/YSF2P0nt0T/hVjw/3cMev6+ooz8noJa/Jp7ePPEBAD8pvkS/SfeSP7obTz7IKOa/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"e": {
+"data": "EAAAAPz////x////JQAAAAYAAAAJAAAA9////wIAAADs////5P///wEAAAD/////JwAAACoAAADz////FAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"f": {
+"data": "A2SlPlirlr9rYBE/vZnkP/zm6r9ZQk++XxIWv6grWb8+/MA/XPfuPxWYmz9J06W+dGG+P6Zwyr/mmym9cRX2vfJl2r8=",
+"domain": "POINT",
+"type": "FLOAT"
+},
+"k": {
+"data": "4v///+T////3////GQAAAOD////h////6v////7////e////3v///97////k////CwAAAOv////r////AAAAAAAAAAA=",
+"domain": "POINT",
+"type": "INT"
+},
+"position": {
+"data": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAADAPwAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAD/NzMw9AACAPwAAAD/NzEw+AADAPwAAAD+amZk+AAAAAAAAgD8AAAAAAAAAPwAAgD/NzEw+AACAPwAAgD/NzMw+AADAPwAAgD+amRk/AAAAQAAAAD/NzEw+AAAgQAAAwD8AAAAAAABAQAAAQEAAAAAAAABgQAAAQECamZk+AACAQAAAgEAAAIA/",
+"domain": "POINT",
+"type": "FLOAT_VECTOR"
+},
+"radius": {
+"data": "zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD3NzEw9zcxMPc3MTD0=",
+"domain": "POINT",
+"type": "FLOAT"
+}
+}
+}
+}
+},
+"version": "5.2.0 LTS"
+}

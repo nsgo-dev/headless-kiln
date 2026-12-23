@@ -256,7 +256,7 @@ func (c *Curves) Adapt(a *Array, from, to Domain) (*Array, error) {
 				groups[k] = append(groups[k], p)
 			}
 		}
-		return mixGroups(a, groups, true), nil
+		return MixGroups(a, groups, true), nil
 	}
 	return nil, fmt.Errorf("curves have no %s domain", to)
 }

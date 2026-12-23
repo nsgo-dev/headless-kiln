@@ -1,7 +1,9 @@
 package gngeom
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -265,4 +267,78 @@ func renameAttribute(x *gn.Exec) error {
 		}
 		return out, nil
 	})
+}
+
+// setMeshNormal stores sharpness or free custom normals on the meshes, inside instances too, as Blender 5.2 does. In Sharpness mode it writes sharp_edge and sharp_face from Edge and Face Sharpness, leaving out either one that is false everywhere, and with Remove Custom drops custom_normal; in Free mode it stores Custom Normal as it is, unnormalized, as custom_normal on the chosen domain. Tangent space normals are not evaluated.
+func setMeshNormal(x *gn.Exec) error {
+	const sharpness, free = 0, 1
+	switch x.Prop("custom1") {
+	case sharpness:
+		fs, err := x.Fields(gn.TBool, "Edge Sharpness", "Face Sharpness")
+		if err != nil {
+			return err
+		}
+		remove, err := x.Single("Remove Custom", gn.TBool)
+		if err != nil {
+			return err
+		}
+		return eachMesh(x, "Mesh", func(m *gn.Mesh) (*gn.Mesh, error) {
+			out := m.Copy()
+			if remove.Bool(0) {
+				out.Remove("custom_normal")
+			}
+			for k, name := range []string{"sharp_edge", "sharp_face"} {
+				d := []gn.Domain{gn.Edge, gn.Face}[k]
+				a, err := gn.NewContext(m, d).EvalFull(fs[k])
+				if err != nil {
+					return nil, err
+				}
+				out.Remove(name)
+				if slices.Contains(a.B, true) {
+					out.Set(&gn.Attribute{Name: name, Domain: d, DataType: gn.DBool, Data: a})
+				}
+			}
+			return out, nil
+		})
+	case free:
+		n, err := x.Field("Custom Normal", gn.TVector)
+		if err != nil {
+			return err
+		}
+		d := gn.Domain(x.Prop("custom2"))
+		return eachMesh(x, "Mesh", func(m *gn.Mesh) (*gn.Mesh, error) {
+			a, err := gn.NewContext(m, d).EvalFull(n)
+			if err != nil {
+				return nil, err
+			}
+			out := m.Copy()
+			out.Remove("custom_normal")
+			out.Set(&gn.Attribute{Name: "custom_normal", Domain: d, DataType: gn.DataTypeOf(gn.TVector), Data: a})
+			return out, nil
+		})
+	}
+	return errors.New("tangent space custom normals are not evaluated yet")
+}
+
+// eachMesh reads geometry input key and sets output key to it with every mesh, inside instances too, replaced by what fn makes of it.
+func eachMesh(x *gn.Exec, key string, fn func(m *gn.Mesh) (*gn.Mesh, error)) error {
+	g, err := x.Geometry(key)
+	if err != nil {
+		return err
+	}
+	out, err := gn.ModifyAll(g, func(g *gn.Geometry) (*gn.Geometry, error) {
+		if g.Mesh == nil {
+			return g, nil
+		}
+		m, err := fn(g.Mesh)
+		if err != nil {
+			return nil, err
+		}
+		return g.Replace(m), nil
+	})
+	if err != nil {
+		return err
+	}
+	x.Set(key, gn.GeometryValue(out))
+	return nil
 }

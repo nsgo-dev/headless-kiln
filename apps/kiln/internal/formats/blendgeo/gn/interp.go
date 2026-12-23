@@ -2,7 +2,7 @@ package gn
 
 import "fmt"
 
-// Domain interpolation on meshes, as Blender adapts an attribute read on another domain than its own: a corner takes its vertex's or its face's value, and every other element mixes the values of the elements around it (mixGroups). Written from the Blender manual (Geometry Nodes > Fields and Attributes) and from the values Blender evaluates for testdata/core_b52.blend, without reference to Blender's source.
+// Domain interpolation on meshes, as Blender adapts an attribute read on another domain than its own: a corner takes its vertex's or its face's value, and every other element mixes the values of the elements around it (MixGroups). Written from the Blender manual (Geometry Nodes > Fields and Attributes) and from the values Blender evaluates for testdata/core_b52.blend, without reference to Blender's source.
 
 // meshTopo is the adjacency domain interpolation reads, built once per mesh.
 type meshTopo struct {
@@ -124,21 +124,21 @@ func (m *Mesh) Adapt(a *Array, from, to Domain) (*Array, error) {
 		for e, ev := range m.Edges {
 			groups[e] = ev[:]
 		}
-		return mixGroups(a, groups, true), nil
+		return MixGroups(a, groups, true), nil
 	case Point<<4 | Face:
-		return mixGroups(a, t.faceVerts, true), nil
+		return MixGroups(a, t.faceVerts, true), nil
 	case Edge<<4 | Point:
-		return mixGroups(a, t.vertEdges, false), nil
+		return MixGroups(a, t.vertEdges, false), nil
 	case Edge<<4 | Face:
-		return mixGroups(a, t.faceEdges, true), nil
+		return MixGroups(a, t.faceEdges, true), nil
 	case Edge<<4 | Corner:
-		return mixGroups(a, t.cornerEdges, true), nil
+		return MixGroups(a, t.cornerEdges, true), nil
 	case Face<<4 | Point:
-		return mixGroups(a, t.vertFaces, false), nil
+		return MixGroups(a, t.vertFaces, false), nil
 	case Face<<4 | Edge:
-		return mixGroups(a, t.edgeFaces, false), nil
+		return MixGroups(a, t.edgeFaces, false), nil
 	case Corner<<4 | Point:
-		out := mixGroups(a, t.vertCorners, true)
+		out := MixGroups(a, t.vertCorners, true)
 		if out.Type == TBool {
 			// A vertex no edge uses is false, as Blender gives it.
 			for v, es := range t.vertEdges {
@@ -149,7 +149,7 @@ func (m *Mesh) Adapt(a *Array, from, to Domain) (*Array, error) {
 		}
 		return out, nil
 	case Corner<<4 | Edge:
-		out := mixGroups(a, t.edgeCorners, true)
+		out := MixGroups(a, t.edgeCorners, true)
 		if out.Type == TBool {
 			// An edge no face uses is false.
 			for e, cs := range t.edgeCorners {
@@ -160,7 +160,7 @@ func (m *Mesh) Adapt(a *Array, from, to Domain) (*Array, error) {
 		}
 		return out, nil
 	case Corner<<4 | Face:
-		return mixGroups(a, t.faceCorners, true), nil
+		return MixGroups(a, t.faceCorners, true), nil
 	}
 	return nil, fmt.Errorf("a mesh has no %s or %s domain", from, to)
 }
@@ -174,8 +174,8 @@ func pick(a *Array, idx []int32) *Array {
 	return out
 }
 
-// mixGroups returns, for each group of elements of a's domain, the mix of their values (mix); all says a boolean group is true when all its values are, rather than any.
-func mixGroups(a *Array, groups [][]int32, all bool) *Array {
+// MixGroups returns, for each group of elements of a's domain, the mix of their values (mix); all says a boolean group is true when all its values are, rather than any.
+func MixGroups(a *Array, groups [][]int32, all bool) *Array {
 	out := NewArray(a.Type, len(groups))
 	for i, g := range groups {
 		mix(out, i, a, g, all)
