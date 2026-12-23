@@ -12,19 +12,20 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func TestMeshJetSkiBoatAllStylesAndValidity(t *testing.T) {
+func TestMeshJetskiPresetAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
 	styles := []struct {
 		name           string
+		preset         string
 		minSubmeshes   int
 		expectedWidth  float64
 		expectedDepth  float64
 		expectedHeight float64
 	}{
-		{"sport", 8, 1.18, 3.10, 1.08},
-		{"rescue", 8, 1.28, 3.45, 1.45},
-		{"touring", 8, 1.34, 3.55, 1.38},
+		{"sport", "sport", 8, 1.18, 3.10, 1.08},
+		{"rescue", "coast-guard", 8, 1.28, 3.45, 1.45},
+		{"touring", "wave-runner", 8, 1.34, 3.55, 1.38},
 	}
 
 	for _, tc := range styles {
@@ -32,14 +33,14 @@ func TestMeshJetSkiBoatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "jetskiboat",
-				"-style", tc.name,
+				"gen", "mesh", "jetski",
+				"-preset", tc.preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh jetskiboat %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh jetski %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mjskxResult
@@ -123,7 +124,7 @@ func TestMeshJetSkiBoatAllStylesAndValidity(t *testing.T) {
 	}
 }
 
-func TestMeshJetSkiBoatSteerLitCustomDimsAndDeterminism(t *testing.T) {
+func TestMeshJetskiPresetSteerLitCustomDimsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
 	// Custom dimensions, unlit, and steered handlebars must fit bounds and preserve unit normals.
@@ -208,15 +209,15 @@ func TestMeshJetSkiBoatSteerLitCustomDimsAndDeterminism(t *testing.T) {
 	for _, item := range runs {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "jetskiboat",
-			"-style", "touring",
+			"gen", "mesh", "jetski",
+			"-preset", "wave-runner",
 			"-seed", item.seed,
-			"-steer", item.steer,
+			"-steer-angle", item.steer,
 			"-o", item.path,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed (%d): %s", item.path, code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "style=touring") {
+		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "preset=wave-runner") {
 			t.Fatalf("unexpected text output: %q", stdout.String())
 		}
 	}
@@ -247,22 +248,24 @@ func TestMeshJetSkiBoatSteerLitCustomDimsAndDeterminism(t *testing.T) {
 	}
 }
 
-func TestMeshJetSkiBoatUsageErrors(t *testing.T) {
+func TestMeshJetskiPresetUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "jetskiboat"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "extra"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-style", "unknown"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-width", "0.2"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-width", "5.0"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-depth", "1.0"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-depth", "9.0"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-height", "0.2"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-height", "4.0"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-steer", "-26"},
-		{"gen", "mesh", "jetskiboat", "-o", out, "-steer", "26"},
+		{"gen", "mesh", "jetski", "-preset", "sport"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "extra"},
+		{"gen", "mesh", "jetski", "-o", out, "-preset", "unknown"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-width", "0.2"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-width", "5.0"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-length", "1.0"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-length", "9.0"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-height", "0.2"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-height", "4.0"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-steer-angle", "-26"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-steer-angle", "26"},
+		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-sponsons"},
+		{"gen", "mesh", "jetski", "-preset", "racing", "-o", out, "-lit=false"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

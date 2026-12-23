@@ -31,12 +31,6 @@ const (
 	mjskxMaxSteer     = 25.0
 )
 
-var MeshjetskiboatCommand = &clikit.Command{
-	Name:    "meshjetskiboat",
-	Summary: "Generate procedural personal watercraft GLBs (sport jet ski, coast-guard rescue water-scooter, touring wave runner)",
-	Define:  mjskxDefine,
-}
-
 type mjskxOptions struct {
 	Style  string
 	Width  float64
@@ -69,81 +63,96 @@ type mjskxResult struct {
 	mjskxReport
 }
 
-func mjskxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		steer   float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mjskxPresets are the -preset values of gen mesh jetski that build the watercraft kiln gen mesh jetskiboat built before it was merged into jetski, each naming the jetskiboat style it builds.
+var mjskxPresets = map[string]string{
+	"sport":       "sport",
+	"coast-guard": "rescue",
+	"wave-runner": "touring",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mjskxDefaultStyle, "watercraft `style`: sport, rescue, or touring")
-	fs.Float64Var(&width, "width", 0, "overall beam width along X in `metres` in [0.6, 3.0] (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall hull length along Z in `metres` in [1.6, 6.0] (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall height above Y=0 in `metres` in [0.6, 2.8] (0 uses style default)")
-	fs.Float64Var(&steer, "steer", 0, "handlebar and jet-nozzle turn angle in `degrees` in [-25, 25]")
-	fs.BoolVar(&lit, "lit", true, "illuminate navigation lights, dash display, and rescue strobe beacon")
-	fs.Int64Var(&seed, "seed", mjskxDefaultSeed, "deterministic PRNG `seed` for trim and accessory placement variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mjskxPresetNames lists mjskxPresets in help order.
+var mjskxPresetNames = []string{"sport", "coast-guard", "wave-runner"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh jetskiboat takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh jetskiboat needs -o <output.glb>")
-		}
+// mjskxOnly are the flags that only the jetskiboat presets read.
+var mjskxOnly = []string{"lit"}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mjskxValidStyle(style) {
-			return clikit.Usagef("-style must be sport, rescue, or touring, got %q", style)
-		}
+// mjskxFlags are the jetskiboat presets' own flags.
+type mjskxFlags struct {
+	lit bool
+}
 
-		if !mjskxIsFinite(width) || (width != 0 && (width < mjskxMinWidth || width > mjskxMaxWidth)) {
-			return clikit.Usagef("-width must be 0 or in [%v, %v], got %v", mjskxMinWidth, mjskxMaxWidth, width)
-		}
-		if !mjskxIsFinite(depth) || (depth != 0 && (depth < mjskxMinDepth || depth > mjskxMaxDepth)) {
-			return clikit.Usagef("-depth must be 0 or in [%v, %v], got %v", mjskxMinDepth, mjskxMaxDepth, depth)
-		}
-		if !mjskxIsFinite(height) || (height != 0 && (height < mjskxMinHeight || height > mjskxMaxHeight)) {
-			return clikit.Usagef("-height must be 0 or in [%v, %v], got %v", mjskxMinHeight, mjskxMaxHeight, height)
-		}
-		if !mjskxIsFinite(steer) || steer < mjskxMinSteer || steer > mjskxMaxSteer {
-			return clikit.Usagef("-steer must be in [%v, %v], got %v", mjskxMinSteer, mjskxMaxSteer, steer)
-		}
+func (f *mjskxFlags) define(fs *flag.FlagSet) {
+	fs.BoolVar(&f.lit, "lit", true, "with "+strings.Join(mjskxPresetNames, ", ")+", illuminate navigation lights, dash display, and rescue strobe beacon")
+}
 
-		opts := mjskxOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Steer:  steer,
-			Lit:    lit,
-			Seed:   seed,
-		}
+// mjskxArgs are the jetski flags the jetskiboat presets read.
+type mjskxArgs struct {
+	preset                       string
+	width, length, height, steer float64
+	seed                         int64
+	out                          string
+	asJSON                       bool
+	own                          mjskxFlags
+}
 
-		rep, err := mjskxWriteGLB(outPath, opts)
-		if err != nil {
-			return err
+// mjskxRun builds a jetskiboat preset with its own builder: -length is its hull length and -steer-angle its -steer, and -width, -height and -seed keep their names, each taking jetskiboat's default when unset and its range when set.
+func mjskxRun(a *clikit.IO, set map[string]bool, v mjskxArgs) error {
+	for _, name := range []string{"sponsons", "segments", "hull-color", "deck-color", "accent-color", "seat-color", "trim-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		doc := mjskxResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshjetskiboat"},
-			mjskxReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, steer=%.1fdeg, lit=%t, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Steer, rep.Lit, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	pickFloat := func(name string, flagValue float64) float64 {
+		if set[name] {
+			return flagValue
+		}
+		return 0
+	}
+	width := pickFloat("width", v.width)
+	depth := pickFloat("length", v.length)
+	height := pickFloat("height", v.height)
+	steer := pickFloat("steer-angle", v.steer)
+	seed := mjskxDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	if !mjskxIsFinite(width) || (width != 0 && (width < mjskxMinWidth || width > mjskxMaxWidth)) {
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinWidth, mjskxMaxWidth, v.preset, width)
+	}
+	if !mjskxIsFinite(depth) || (depth != 0 && (depth < mjskxMinDepth || depth > mjskxMaxDepth)) {
+		return clikit.Usagef("-length must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinDepth, mjskxMaxDepth, v.preset, depth)
+	}
+	if !mjskxIsFinite(height) || (height != 0 && (height < mjskxMinHeight || height > mjskxMaxHeight)) {
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinHeight, mjskxMaxHeight, v.preset, height)
+	}
+	if !mjskxIsFinite(steer) || steer < mjskxMinSteer || steer > mjskxMaxSteer {
+		return clikit.Usagef("-steer-angle must be in [%v, %v] with -preset %s, got %v", mjskxMinSteer, mjskxMaxSteer, v.preset, steer)
+	}
+
+	opts := mjskxOptions{
+		Style:  mjskxPresets[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Steer:  steer,
+		Lit:    v.own.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mjskxWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mjskxResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshjetski"},
+		mjskxReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, steer=%.1fdeg, lit=%t, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Width, rep.Depth, rep.Height, rep.Steer, rep.Lit, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mjskxValidStyle(style string) bool {

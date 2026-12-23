@@ -13,7 +13,7 @@ import (
 
 var MeshjetskiCommand = &clikit.Command{
 	Name:    "meshjetski",
-	Summary: "Generate procedural racing, standup, rescue, touring, and hydrofoil personal watercraft GLBs",
+	Summary: "Generate procedural racing, standup, rescue, touring, hydrofoil, sport, coast-guard, and wave-runner personal watercraft GLBs",
 	Define:  mjskDefine,
 }
 
@@ -40,14 +40,15 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seatColor   string
 		trimColor   string
 		asJSON      bool
+		own         mjskxFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "watercraft `preset`: racing, standup, rescue, touring, or hydrofoil")
+	fs.StringVar(&preset, "preset", defaults.Preset, "watercraft `preset`: racing, standup, rescue, touring, hydrofoil, or one of "+strings.Join(mjskxPresetNames, ", ")+", the sport jet ski, the coast-guard rescue water-scooter and the touring wave runner")
 	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "maximum beam `width` in meters (0 uses preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall craft `height` in meters (0 uses preset default)")
-	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "handlebar and jet-nozzle steering `angle` in degrees (-40..40)")
+	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "handlebar and jet-nozzle steering `angle` in degrees (-40..40, or -25..25 with "+strings.Join(mjskxPresetNames, ", ")+", where it defaults to 0)")
 	fs.BoolVar(&sponsons, "sponsons", defaults.Sponsons, "add contoured side hull stabilizer sponsons")
 	fs.IntVar(&segments, "segments", defaults.Segments, "longitudinal hull and tube tessellation `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hull variation")
@@ -57,6 +58,7 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "matte saddle seat and rubber footwell `color` in #RRGGBB hex (empty uses preset default)")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "metallic jet-nozzle, handlebar, and hardware `color` in #RRGGBB hex (empty uses preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -68,10 +70,20 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mjskxPresets[preset]; ok {
+			return mjskxRun(a, set, mjskxArgs{preset: preset, width: width, length: length, height: height, steer: steerAngle, seed: seed, out: outPath, asJSON: asJSON, own: own})
+		}
+		for _, name := range mjskxOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(mjskxPresetNames, ", "))
+			}
+		}
 		switch preset {
 		case "racing", "standup", "rescue", "touring", "hydrofoil":
 		default:
-			return clikit.Usagef("-preset must be racing, standup, rescue, touring, or hydrofoil, got %q", preset)
+			return clikit.Usagef("-preset must be racing, standup, rescue, touring, hydrofoil, or %s, got %q", strings.Join(mjskxPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {
