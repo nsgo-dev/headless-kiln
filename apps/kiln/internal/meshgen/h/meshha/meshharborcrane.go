@@ -19,10 +19,10 @@ import (
 )
 
 const (
-	mhbcDefaultPreset    = "gantry"
-	mhbcDefaultScale     = 1.0
-	mhbcDefaultBoomAngle = 0.5
-	mhbcDefaultSeed      = int64(1)
+	mhbcDefaultPreset  = "gantry"
+	mhbcDefaultScale   = 1.0
+	mhbcDefaultTrolley = 0.5
+	mhbcDefaultSeed    = int64(1)
 )
 
 var MeshharborcraneCommand = &clikit.Command{
@@ -35,9 +35,12 @@ type mhbcOptions struct {
 	Preset    string
 	Scale     float64
 	Container bool
+	// BoomAngle is the jib's elevation in degrees on the jib, wooden and derrick presets; 0 takes the preset's default.
 	BoomAngle float64
-	Color     string
-	Seed      int64
+	// Trolley is the trolley's travel along the boom, 0..1, on the gantry, rtg and scifi presets.
+	Trolley float64
+	Color   string
+	Seed    int64
 }
 
 type mhbcReport struct {
@@ -45,7 +48,8 @@ type mhbcReport struct {
 	Preset    string     `json:"preset"`
 	Scale     float64    `json:"scale"`
 	Container bool       `json:"container"`
-	BoomAngle float64    `json:"boomAngle"`
+	BoomAngle *float64   `json:"boomAngle,omitempty"`
+	Trolley   *float64   `json:"trolley,omitempty"`
 	Color     string     `json:"color"`
 	Seed      int64      `json:"seed"`
 	Vertices  int        `json:"vertices"`
@@ -68,6 +72,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		scale     float64
 		container bool
 		boomAngle float64
+		trolley   float64
 		color     string
 		seed      int64
 		asJSON    bool
@@ -77,7 +82,8 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mhbcDefaultPreset, "harbor crane `preset`: gantry, rtg, jib, wooden, derrick, or scifi")
 	fs.Float64Var(&scale, "scale", mhbcDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&container, "container", true, "include suspended cargo container or crate on spreader")
-	fs.Float64Var(&boomAngle, "boom-angle", mhbcDefaultBoomAngle, "boom elevation or trolley offset `factor` in [0, 1]")
+	fs.Float64Var(&boomAngle, "boom-angle", 0, "jib elevation `degrees` on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the preset default (45, 32, 42)")
+	fs.Float64Var(&trolley, "trolley", mhbcDefaultTrolley, "trolley travel along the boom, `fraction` 0..1, on gantry, rtg and scifi")
 	fs.StringVar(&color, "color", "", "structural `color` theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mhbcDefaultSeed, "deterministic PRNG `seed` for cargo and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -99,8 +105,22 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !mhbcIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
-		if !mhbcIsFinite(boomAngle) || boomAngle < 0 || boomAngle > 1 {
-			return clikit.Usagef("-boom-angle must be finite and in [0, 1], got %v", boomAngle)
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if lo, hi, luffing := mhbcBoomRange(preset); luffing {
+			if set["trolley"] {
+				return clikit.Usagef("-preset %s has a luffing jib, not a trolley: set its elevation with -boom-angle %g..%g degrees", preset, lo, hi)
+			}
+			if set["boom-angle"] && (!mhbcIsFinite(boomAngle) || boomAngle < lo || boomAngle > hi) {
+				return clikit.Usagef("-boom-angle on -preset %s must be in [%g, %g] degrees, got %v", preset, lo, hi, boomAngle)
+			}
+		} else {
+			if set["boom-angle"] {
+				return clikit.Usagef("-preset %s has a trolley, not a luffing jib: set its travel with -trolley 0..1", preset)
+			}
+			if !mhbcIsFinite(trolley) || trolley < 0 || trolley > 1 {
+				return clikit.Usagef("-trolley must be finite and in [0, 1], got %v", trolley)
+			}
 		}
 
 		color = strings.ToLower(strings.TrimSpace(color))
@@ -113,6 +133,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Scale:     scale,
 			Container: container,
 			BoomAngle: boomAngle,
+			Trolley:   trolley,
 			Color:     color,
 			Seed:      seed,
 		}
@@ -127,8 +148,14 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			mhbcReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, color=%s, scale=%.2f, container=%t, boom=%.2f, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Preset, rep.Color, rep.Scale, rep.Container, rep.BoomAngle, rep.Vertices, rep.Triangles, rep.Submeshes)
+			pose := ""
+			if rep.BoomAngle != nil {
+				pose = fmt.Sprintf("boom-angle=%g", *rep.BoomAngle)
+			} else if rep.Trolley != nil {
+				pose = fmt.Sprintf("trolley=%.2f", *rep.Trolley)
+			}
+			fmt.Fprintf(a.Stdout, "%s (preset=%s, color=%s, scale=%.2f, container=%t, %s, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Color, rep.Scale, rep.Container, pose, rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
@@ -141,6 +168,19 @@ func mhbcValidPreset(p string) bool {
 	default:
 		return false
 	}
+}
+
+// mhbcBoomRange returns the elevation range in degrees of preset's luffing jib, and false for the presets whose boom is level with a trolley on it.
+func mhbcBoomRange(preset string) (lo, hi float64, luffing bool) {
+	switch preset {
+	case "jib":
+		return 25, 65, true
+	case "wooden":
+		return 18, 46, true
+	case "derrick":
+		return 20, 64, true
+	}
+	return 0, 0, false
 }
 
 func mhbcValidColor(c string) bool {
@@ -753,7 +793,7 @@ func mhbcBuildGantry(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	}
 
 	// Sliding operator trolley cab along waterside boom (controlled by boom-angle 0..1)
-	trolleyX := 3.0 + opts.BoomAngle*15.2
+	trolleyX := 3.0 + opts.Trolley*15.2
 	trolleyY := boomY - 0.85
 	// Trolley carriage frame + bogie wheels
 	ms.bogies.addBox(trolleyX, trolleyY, 0, 3.4, 0.55, boomSpanZ*2.3)
@@ -774,7 +814,7 @@ func mhbcBuildGantry(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	ms.caution.addBox(trolleyX+1.38, cabY-0.55, 0, 0.16, 0.35, 1.4)
 
 	// Hoist wire ropes descending to telescopic spreader frame
-	spreaderY := 7.2 + (1.0-opts.BoomAngle)*2.2 + (rng.float64()-0.5)*0.4
+	spreaderY := 7.2 + (1.0-opts.Trolley)*2.2 + (rng.float64()-0.5)*0.4
 	for _, dx := range []float64{-1.25, 1.25} {
 		for _, dz := range []float64{-1.05, 1.05} {
 			ms.rigging.addCylinder(
@@ -881,7 +921,7 @@ func mhbcBuildRTG(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	}
 
 	// Traversing trolley along bridge X (controlled by boom-angle 0..1)
-	trolleyX := -4.0 + opts.BoomAngle*8.0
+	trolleyX := -4.0 + opts.Trolley*8.0
 	trolleyY := bridgeY + 0.82
 	ms.bogies.addBox(trolleyX, trolleyY, 0, 2.8, 0.68, girderZ*2.25)
 	// Winch drum on trolley
@@ -969,7 +1009,7 @@ func mhbcBuildJib(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	ms.rigging.addCylinder(mastTop.add(mhbcV3(0, 0, -0.85)), mastTop.add(mhbcV3(0, 0, 0.85)), 0.36, 0.36, 12)
 
 	// Angled 4-chord lattice luffing jib (25 deg..65 deg from horizontal)
-	jibRad := (25.0 + opts.BoomAngle*40.0) * math.Pi / 180.0
+	jibRad := opts.BoomAngle * math.Pi / 180.0
 	jibLen := 17.5
 	jibRoot := mhbcV3(1.9, houseY+1.25, 0)
 	jibTip := mhbcV3(jibRoot.x+math.Cos(jibRad)*jibLen, jibRoot.y+math.Sin(jibRad)*jibLen, 0)
@@ -1056,7 +1096,7 @@ func mhbcBuildWooden(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	ms.caution.addBox(0.32, roofPeakY+1.05, 0, 0.65, 0.28, 0.06)
 
 	// Cantilevered heavy timber jib beam jutting from upper turret
-	jibRad := (18.0 + opts.BoomAngle*28.0) * math.Pi / 180.0
+	jibRad := opts.BoomAngle * math.Pi / 180.0
 	jibLen := 8.8
 	jibRoot := mhbcV3(1.2, 6.9, 0)
 	jibTip := mhbcV3(jibRoot.x+math.Cos(jibRad)*jibLen, jibRoot.y+math.Sin(jibRad)*jibLen, 0)
@@ -1142,7 +1182,7 @@ func mhbcBuildDerrick(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	}
 
 	// Pivoting 4-chord lattice cargo boom hinged near mast foot
-	boomRad := (20.0 + opts.BoomAngle*44.0) * math.Pi / 180.0
+	boomRad := opts.BoomAngle * math.Pi / 180.0
 	boomLen := 18.0
 	boomRoot := mhbcV3(0.85, 2.1, 0)
 	boomTip := mhbcV3(boomRoot.x+math.Cos(boomRad)*boomLen, boomRoot.y+math.Sin(boomRad)*boomLen, 0)
@@ -1236,13 +1276,13 @@ func mhbcBuildScifi(ms *mhbcMaterials, opts mhbcOptions, rng *mhbcRNG) {
 	ms.caution.addCylinder(mhbcV3(-3.2, topY+7.8, 0), mhbcV3(-3.2, topY+8.35, 0), 0.22, 0.18, 10)
 
 	// Sliding armored mag-clamp drone trolley (controlled by boom-angle 0..1)
-	trolleyX := 0.5 + opts.BoomAngle*14.5
+	trolleyX := 0.5 + opts.Trolley*14.5
 	trolleyY := topY - 0.75
 	ms.bogies.addBox(trolleyX, trolleyY, 0, 4.2, 1.05, railZ*2.35)
 	ms.secondary.addBox(trolleyX, trolleyY-0.72, 0, 3.2, 0.55, 3.6)
 
 	// Telescoping central hydraulic/mag column + 4 articulated mag-clamp arms
-	clampY := 8.2 + (1.0-opts.BoomAngle)*1.8 + (rng.float64()-0.5)*0.4
+	clampY := 8.2 + (1.0-opts.Trolley)*1.8 + (rng.float64()-0.5)*0.4
 	ms.rigging.addCylinder(mhbcV3(trolleyX, trolleyY-0.9, 0), mhbcV3(trolleyX, clampY+0.9, 0), 0.42, 0.32, 12)
 	ms.secondary.addBox(trolleyX, clampY+0.72, 0, 5.2, 0.62, 2.85)
 	// Glowing emitter ring
@@ -1367,8 +1407,16 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 	if !mhbcIsFinite(scale) || scale <= 0 {
 		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: scale must be finite and > 0, got %v", scale)
 	}
-	if !mhbcIsFinite(opts.BoomAngle) || opts.BoomAngle < 0 || opts.BoomAngle > 1 {
-		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: boom-angle must be in [0, 1], got %v", opts.BoomAngle)
+	lo, hi, luffing := mhbcBoomRange(preset)
+	if luffing {
+		if opts.BoomAngle == 0 {
+			opts.BoomAngle = (lo + hi) / 2
+		}
+		if !mhbcIsFinite(opts.BoomAngle) || opts.BoomAngle < lo || opts.BoomAngle > hi {
+			return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: boom-angle on %s must be in [%g, %g] degrees, got %v", preset, lo, hi, opts.BoomAngle)
+		}
+	} else if !mhbcIsFinite(opts.Trolley) || opts.Trolley < 0 || opts.Trolley > 1 {
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: trolley must be in [0, 1], got %v", opts.Trolley)
 	}
 	colorTheme := strings.ToLower(strings.TrimSpace(opts.Color))
 	if colorTheme == "" {
@@ -1564,7 +1612,6 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 		Preset:    preset,
 		Scale:     scale,
 		Container: opts.Container,
-		BoomAngle: opts.BoomAngle,
 		Color:     colorTheme,
 		Seed:      opts.Seed,
 		Vertices:  totalVerts,
@@ -1573,6 +1620,11 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 		Materials: matNames,
 		BoundsMin: mhbcCleanVec3(bMin),
 		BoundsMax: mhbcCleanVec3(bMax),
+	}
+	if luffing {
+		rep.BoomAngle = &opts.BoomAngle
+	} else {
+		rep.Trolley = &opts.Trolley
 	}
 	return built, rep, nil
 }
