@@ -533,32 +533,35 @@ type blendUse struct {
 	keys bool
 }
 
-// clips makes a clip of each action the scene's objects and shape keys play, actively or in the NLA, as Blender's glTF exporter does in its Actions mode: named after the action, sampled at every whole frame of its range at the frame's own time, and keying every ID the action animates through the slot it is played with, so an action with an armature slot and a shape key slot is one clip of bones and morph weights. An armature's clip keys every bone, at its pose where the action leaves it alone.
+// clips makes a clip of each action the scene's objects and shape keys play, actively or in the NLA, as Blender's glTF exporter does in its Actions mode: named after the action, sampled at every whole frame of its range at the frame's own time, and keying every ID the action animates through the slot it is played with, so an action with an armature slot and a shape key slot is one clip of bones and morph weights. An armature's clip keys every bone, at its pose where the action leaves it alone. The file's actions that its one armature does not play are its clips too, as armatureActions finds them.
 func (bi *blendImport) clips() {
 	byAction := map[*blend.Action][]blendUse{}
 	var order []*blend.Action
-	add := func(st blend.NLAStrip, u blendUse, idType string) {
+	add := func(a *blend.Action, u blendUse) {
+		if _, ok := byAction[a]; !ok {
+			order = append(order, a)
+		}
+		byAction[a] = append(byAction[a], u)
+	}
+	play := func(st blend.NLAStrip, u blendUse, idType string) {
 		if st.Action == nil {
 			return
 		}
-		if u.slot = st.Action.SlotFor(st.SlotHandle, idType); u.slot == nil {
-			return
+		if u.slot = st.Action.SlotFor(st.SlotHandle, idType); u.slot != nil {
+			add(st.Action, u)
 		}
-		if _, ok := byAction[st.Action]; !ok {
-			order = append(order, st.Action)
-		}
-		byAction[st.Action] = append(byAction[st.Action], u)
 	}
 	for _, o := range bi.sc.Objects {
 		for _, st := range o.Anim.Actions() {
-			add(st, blendUse{o: o}, "OB")
+			play(st, blendUse{o: o}, "OB")
 		}
 		if o.Mesh != nil && bi.morphs[o] != nil {
 			for _, st := range o.Mesh.KeyAnim.Actions() {
-				add(st, blendUse{o: o, keys: true}, "KE")
+				play(st, blendUse{o: o, keys: true}, "KE")
 			}
 		}
 	}
+	bi.armatureActions(add)
 	fps := bi.sc.FPS
 	if fps <= 0 {
 		fps = 24
@@ -614,6 +617,72 @@ func (bi *blendImport) clips() {
 			bi.bd.drop("animation", o.Name, "its clips leave out the shape key values its drivers set, which keep the posed frame's values")
 		}
 	}
+}
+
+// armatureActions adds, through add, every action of the file that the scene's one armature does not play, as Blender's glTF exporter does with Export all Armature Actions, on by default: when the scene holds one armature and it has animation data, each such action whose first object slot keys a bone is a clip of the armature through that slot, so a move library kept by fake users comes out whole. An action's further slots that key bones, which the exporter writes as clips of their own, are reported and left out, and so is every action of the file no clip plays: one with no slot for bones, or any when the scene holds no armature with animation data or more than one armature, as the exporter leaves them out too.
+func (bi *blendImport) armatureActions(add func(*blend.Action, blendUse)) {
+	var rigs []*blend.Object
+	for _, o := range bi.sc.Objects {
+		if o.Armature != nil {
+			rigs = append(rigs, o)
+		}
+	}
+	others := bi.sc.OtherActions()
+	var rig *blend.Object
+	if len(rigs) == 1 && rigs[0].Anim != nil && bi.nodes[rigs[0]] != nil {
+		rig = rigs[0]
+		// An action another object plays is the armature's too when it keys bones.
+		played := map[*blend.Action]bool{}
+		for _, st := range rig.Anim.Actions() {
+			played[st.Action] = true
+		}
+		var more []*blend.Action
+		for _, o := range bi.sc.Objects {
+			for _, st := range o.Anim.Actions() {
+				if !played[st.Action] && !slices.Contains(more, st.Action) {
+					more = append(more, st.Action)
+				}
+			}
+		}
+		others = append(more, others...)
+	}
+	why := "Blender's glTF exporter adds the actions no object plays only to a scene's one armature, and only those with bones"
+	if len(rigs) > 1 {
+		why = fmt.Sprintf("the scene holds %d armatures, and Blender's glTF exporter adds the actions no object plays only to a scene's one armature", len(rigs))
+	}
+	for _, a := range others {
+		var slots []*blend.Slot
+		if rig != nil {
+			for _, s := range a.Slots {
+				if s.IDType == "OB" && slices.ContainsFunc(s.Curves, func(c *blend.FCurve) bool { return strings.HasPrefix(c.Path, "pose.bones") }) {
+					slots = append(slots, s)
+				}
+			}
+		}
+		if len(slots) == 0 {
+			if !bi.played(a) {
+				bi.bd.drop("animation", a.Name, "no object plays the action, which is left out: "+why)
+			}
+			continue
+		}
+		add(a, blendUse{o: rig, slot: slots[0]})
+		for _, s := range slots[1:] {
+			bi.bd.drop("animation", a.Name, fmt.Sprintf("the action's slot %q keys bones too and is left out; Blender's glTF exporter writes it as a clip of its own", s.Name))
+		}
+	}
+}
+
+// played reports whether an object, shape keys or Action constraint of the scene plays action a.
+func (bi *blendImport) played(a *blend.Action) bool {
+	if slices.Contains(bi.sc.Actions, a) {
+		return true
+	}
+	for _, c := range bi.sc.ConstraintActions {
+		if c == a {
+			return true
+		}
+	}
+	return false
 }
 
 // drivesImported reports whether driver curve c drives something an import keeps: a transform or pose bone channel rather than a custom property.
