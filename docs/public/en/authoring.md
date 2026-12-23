@@ -176,6 +176,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
 | `texcurvature` | `texcurv` |
+| `texheightbake` | `heightbake` |
 | `gen tex flow` | `texflowmap` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |

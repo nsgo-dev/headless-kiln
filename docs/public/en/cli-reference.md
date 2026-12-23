@@ -12596,25 +12596,6 @@ kiln harbor [flags]
 | `-type preset` | `lighthouse-tower` | harbor preset: lighthouse-tower, foghorn-shed, buoy-bell, sea-wall, lifeboat-davit, harbor-crane, anchor-monument, coastal-headland |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln heightbake
-
-Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
-
-```sh
-kiln heightbake [flags] <heightmap-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
-| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
-| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
-| `-directx` |  | invert green channel for DirectX -Y normal convention |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
-| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
-
 ## kiln hull
 
 Generate tight low-poly physics collision hulls (convex, multi-box, box, oriented box, capsule, cylinder or sphere) with game-engine naming and manifest.

@@ -1,4 +1,4 @@
-package cmdh
+package texh
 
 import (
 	"flag"
@@ -10,19 +10,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
-var HeightbakeCommand = &clikit.Command{
-	Name:    "heightbake",
+var TexheightbakeCommand = &clikit.Command{
+	Name:    "texheightbake",
 	Args:    "<heightmap-image>",
 	Summary: "Bake tangent-space normal, horizon AO and curvature maps from a heightmap image",
-	Define:  hbakDefine,
+	Define:  thbkDefine,
 }
 
-type hbakResult struct {
+type thbkResult struct {
 	clikit.Result
 	mediatexpack.HeightBakeReport
 }
 
-func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+func thbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir            string
 		strength          float64
@@ -44,21 +44,21 @@ func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("heightbake takes one heightmap image, got %d arguments", len(args))
+			return clikit.Usagef("texheightbake takes one heightmap image, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("heightbake needs -out-dir <directory>")
+			return clikit.Usagef("texheightbake needs -out-dir <directory>")
 		}
-		if err := hbakCheckFlagRange("strength", strength, 0.1, 32.0); err != nil {
+		if err := thbkCheckFlagRange("strength", strength, 0.1, 32.0); err != nil {
 			return err
 		}
 		if aoRadius < 1 || aoRadius > 32 {
 			return clikit.Usagef("-ao-radius must be between 1 and 32, got %d", aoRadius)
 		}
-		if err := hbakCheckFlagRange("ao-strength", aoStrength, 0.0, 4.0); err != nil {
+		if err := thbkCheckFlagRange("ao-strength", aoStrength, 0.0, 4.0); err != nil {
 			return err
 		}
-		if err := hbakCheckFlagRange("curvature-strength", curvatureStrength, 0.1, 16.0); err != nil {
+		if err := thbkCheckFlagRange("curvature-strength", curvatureStrength, 0.1, 16.0); err != nil {
 			return err
 		}
 
@@ -75,8 +75,8 @@ func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		doc := hbakResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "heightbake"},
+		doc := thbkResult{
+			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texheightbake"},
 			HeightBakeReport: report,
 		}
 		if !asJSON {
@@ -92,7 +92,7 @@ func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func hbakCheckFlagRange(name string, v, lo, hi float64) error {
+func thbkCheckFlagRange(name string, v, lo, hi float64) error {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
 		return clikit.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
 	}

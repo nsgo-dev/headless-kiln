@@ -20,6 +20,7 @@ var Tools = []*clikit.Command{
 	TexhaldCommand,
 	TexhalftoneCommand,
 	Texheight2normalCommand,
+	TexheightbakeCommand,
 	TexheightblendCommand,
 	TexhistCommand,
 }

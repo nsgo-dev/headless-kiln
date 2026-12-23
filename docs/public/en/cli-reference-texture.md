@@ -847,6 +847,25 @@ kiln texheight2normal [flags]
 | `-strength multiplier` | `2` | slope multiplier before normalization (> 0) |
 | `-wrap` | `true` | wrap border sampling seamlessly for tileable heightmaps (clamp when false) |
 
+## kiln texheightbake
+
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
+
+```sh
+kiln texheightbake [flags] <heightmap-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+
 ## kiln texslice
 
 Slice a sprite sheet or flipbook grid into numbered PNG frames.

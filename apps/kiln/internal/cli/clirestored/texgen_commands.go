@@ -81,6 +81,7 @@ var (
 	TexhaldCommand          = cliassemble2.FromKit(texh.TexhaldCommand)
 	TexhalftoneCommand      = cliassemble2.FromKit(texh.TexhalftoneCommand)
 	Texheight2normalCommand = cliassemble2.FromKit(texh.Texheight2normalCommand)
+	TexheightbakeCommand    = cliassemble2.FromKit(texh.TexheightbakeCommand)
 	TexheightblendCommand   = cliassemble2.FromKit(texh.TexheightblendCommand)
 	texhistCommand          = cliassemble2.FromKit(texh.TexhistCommand)
 	TexlayerCommand         = cliassemble2.FromKit(texl.TexlayerCommand)
