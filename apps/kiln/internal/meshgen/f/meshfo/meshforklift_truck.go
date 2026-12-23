@@ -2,7 +2,6 @@ package meshfo
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -18,14 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshforklifttruckCommand = &clikit.Command{
-	Name:    "meshforklifttruck",
-	Summary: "Generate procedural forklift truck GLBs (warehouse, reach, telehandler)",
-	Define:  mfklfDefine,
-}
-
 const (
-	mfklfDefaultStyle  = "warehouse"
 	mfklfDefaultWidth  = 1.25
 	mfklfDefaultDepth  = 3.1
 	mfklfDefaultHeight = 2.25
@@ -75,83 +67,77 @@ type mfklfResult struct {
 	mfklfReport
 }
 
-func mfklfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		lift    float64
-		pallet  bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mfklfStyles maps the -preset values of gen mesh forklift that build the warehouse counterbalance forklift, narrow-aisle high-bay reach truck and rough-terrain telescopic telehandler kiln gen mesh forklifttruck made, before it was merged into forklift, to that builder's own style names.
+var mfklfStyles = map[string]string{"counterbalance": "warehouse", "high-bay": "reach", "telehandler": "telehandler"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mfklfDefaultStyle, "forklift `style`: warehouse, reach, or telehandler")
-	fs.Float64Var(&width, "width", mfklfDefaultWidth, "overall chassis width along X in `metres` (0.8..3.2)")
-	fs.Float64Var(&depth, "depth", mfklfDefaultDepth, "overall vehicle length along Z in `metres` (1.8..6.5)")
-	fs.Float64Var(&height, "height", mfklfDefaultHeight, "overall overhead guard or mast height along Y in `metres` (1.6..4.5)")
-	fs.Float64Var(&lift, "lift", mfklfDefaultLift, "fork carriage or telescopic boom elevation `ratio` (0.0..1.0)")
-	fs.BoolVar(&pallet, "pallet", true, "place a weathered wooden shipping pallet and strapped crate on the forks")
-	fs.BoolVar(&lit, "lit", true, "enable glowing LED mast work lights, amber warning beacon, and safety spotter")
-	fs.Int64Var(&seed, "seed", mfklfDefaultSeed, "deterministic PRNG `seed` for subtle cargo and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mfklfArgs are the forklift flags those presets read.
+type mfklfArgs struct {
+	preset                      string
+	width, length, height, lift float64
+	pallet, lit                 bool
+	seed                        int64
+	out                         string
+	asJSON                      bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh forklifttruck takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh forklifttruck needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mfklfValidStyle(style) {
-			return clikit.Usagef("-style must be warehouse, reach, or telehandler, got %q", style)
-		}
-		if !mfklfInRange(width, mfklfMinWidth, mfklfMaxWidth) {
-			return clikit.Usagef("-width must be in [%v, %v], got %v", mfklfMinWidth, mfklfMaxWidth, width)
-		}
-		if !mfklfInRange(depth, mfklfMinDepth, mfklfMaxDepth) {
-			return clikit.Usagef("-depth must be in [%v, %v], got %v", mfklfMinDepth, mfklfMaxDepth, depth)
-		}
-		if !mfklfInRange(height, mfklfMinHeight, mfklfMaxHeight) {
-			return clikit.Usagef("-height must be in [%v, %v], got %v", mfklfMinHeight, mfklfMaxHeight, height)
-		}
-		if !mfklfInRange(lift, 0.0, 1.0) {
-			return clikit.Usagef("-lift must be in [0, 1], got %v", lift)
-		}
-
-		opts := mfklfOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Lift:   lift,
-			Pallet: pallet,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mfklfWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mfklfResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshforklifttruck"},
-			mfklfReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lift=%.2f, pallet=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Lift, rep.Pallet, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mfklfPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mfklfRun builds -preset counterbalance, high-bay or telehandler with those builds' own defaults for every flag left unset: 1.25 m wide, 3.1 m long, 2.25 m high and seed 1.
+func mfklfRun(a *clikit.IO, set map[string]bool, v mfklfArgs) error {
+	for _, name := range append([]string{"material"}, mfrkOwnFlags...) {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	width := mfklfPick(set, "width", v.width, mfklfDefaultWidth)
+	depth := mfklfPick(set, "length", v.length, mfklfDefaultDepth)
+	height := mfklfPick(set, "height", v.height, mfklfDefaultHeight)
+	seed := mfklfPick(set, "seed", v.seed, mfklfDefaultSeed)
+
+	if !mfklfInRange(width, mfklfMinWidth, mfklfMaxWidth) {
+		return clikit.Usagef("-width must be in [%v, %v] with -preset %s, got %v", mfklfMinWidth, mfklfMaxWidth, v.preset, width)
+	}
+	if !mfklfInRange(depth, mfklfMinDepth, mfklfMaxDepth) {
+		return clikit.Usagef("-length must be in [%v, %v] with -preset %s, got %v", mfklfMinDepth, mfklfMaxDepth, v.preset, depth)
+	}
+	if !mfklfInRange(height, mfklfMinHeight, mfklfMaxHeight) {
+		return clikit.Usagef("-height must be in [%v, %v] with -preset %s, got %v", mfklfMinHeight, mfklfMaxHeight, v.preset, height)
+	}
+	if !mfklfInRange(v.lift, 0.0, 1.0) {
+		return clikit.Usagef("-lift must be in [0, 1], got %v", v.lift)
+	}
+
+	opts := mfklfOptions{
+		Style:  mfklfStyles[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Lift:   v.lift,
+		Pallet: v.pallet,
+		Lit:    v.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mfklfWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mfklfResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshforklift"},
+		mfklfReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, lift=%.2f, pallet=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Lift, rep.Pallet, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mfklfValidStyle(style string) bool {
@@ -1368,7 +1354,7 @@ func mfklfBuildTelehandler(parts *mfklfParts, opts mfklfOptions, rng *mfklfRNG) 
 
 func mfklfBuild(opts mfklfOptions) (*scenemodel.Built, mfklfReport, error) {
 	if !mfklfValidStyle(opts.Style) {
-		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: invalid style %q", opts.Style)
+		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklift: invalid style %q", opts.Style)
 	}
 
 	rng := mfklfNewRNG(opts.Seed)
@@ -1568,7 +1554,7 @@ func mfklfBuild(opts mfklfOptions) (*scenemodel.Built, mfklfReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("forklifttruck")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: build scene graph: %w", err)
+		return nil, mfklfReport{}, fmt.Errorf("gen mesh forklift: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1650,7 +1636,7 @@ func mfklfCleanVec3(v [3]float64) [3]float64 {
 
 func mfklfWriteGLB(outPath string, opts mfklfOptions) (mfklfReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfklfReport{}, errors.New("gen mesh forklifttruck: output path is required")
+		return mfklfReport{}, errors.New("gen mesh forklift: output path is required")
 	}
 
 	built, rep, err := mfklfBuild(opts)
@@ -1660,14 +1646,14 @@ func mfklfWriteGLB(outPath string, opts mfklfOptions) (mfklfReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: export glb: %w", err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklift: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: mkdir: %w", err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklift: mkdir: %w", err)
 	}
 	if err := mfklfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfklfReport{}, fmt.Errorf("gen mesh forklifttruck: write %s: %w", outPath, err)
+		return mfklfReport{}, fmt.Errorf("gen mesh forklift: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

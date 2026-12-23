@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mfklfTestPresets are the forklift presets that build each forklift truck style.
+var mfklfTestPresets = map[string]string{"warehouse": "counterbalance", "reach": "high-bay", "telehandler": "telehandler"}
+
 func TestMeshForkliftTruckAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
@@ -30,15 +33,15 @@ func TestMeshForkliftTruckAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "forklifttruck",
-				"-style", tc.name,
+				"gen", "mesh", "forklift",
+				"-preset", mfklfTestPresets[tc.name],
 				"-lift", "0.35",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh forklifttruck %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh forklift %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfklfResult
@@ -46,7 +49,7 @@ func TestMeshForkliftTruckAllStylesAndValidity(t *testing.T) {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
 			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-				doc.Style != tc.name || !doc.Pallet || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
+				doc.Style != mfklfTestPresets[tc.name] || !doc.Pallet || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < tc.minSubmesh || len(doc.Materials) != doc.Submeshes {
@@ -140,10 +143,10 @@ func TestMeshForkliftTruckVariationsAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "forklifttruck", "-style", "warehouse", "-seed", "99", "-o", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "forklift", "-preset", "counterbalance", "-seed", "99", "-o", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"gen", "mesh", "forklifttruck", "-style", "warehouse", "-seed", "99", "-o", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "forklift", "-preset", "counterbalance", "-seed", "99", "-o", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -157,7 +160,7 @@ func TestMeshForkliftTruckVariationsAndDeterminism(t *testing.T) {
 	if !bytes.Equal(b1, b2) {
 		t.Fatalf("expected deterministic GLB output for identical seed")
 	}
-	if !strings.Contains(out1.String(), "style=warehouse") || !strings.Contains(out1.String(), "pallet=true") {
+	if !strings.Contains(out1.String(), "preset=counterbalance") || !strings.Contains(out1.String(), "pallet=true") {
 		t.Fatalf("unexpected plain stdout: %q", out1.String())
 	}
 
@@ -258,15 +261,18 @@ func TestMeshForkliftTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "forklifttruck"},
-		{"gen", "mesh", "forklifttruck", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-width", "0.2", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-width", "9.0", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-depth", "0.5", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-height", "0.5", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-lift", "-0.1", "-o", outPath},
-		{"gen", "mesh", "forklifttruck", "-lift", "1.2", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance"},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-lift", "1.2", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "counterbalance", "-material", "steel-grey", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "telehandler", "-tilt-angle", "5", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "warehouse", "-pallet=false", "-o", outPath},
 	}
 
 	for _, args := range cases {
