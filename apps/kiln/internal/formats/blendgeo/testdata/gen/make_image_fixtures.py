@@ -1,6 +1,6 @@
-# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
+# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests and in the other formats kiln decodes (imagefiles.py), an image whose file is missing, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
 #
-#   timeout 300 Blender -b --factory-startup --python make_image_fixtures.py -- <testdata dir>/images
+#   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_image_fixtures.py -- <testdata dir>/images
 import os
 import struct
 import sys
@@ -9,6 +9,7 @@ import zlib
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
 import gnlib  # noqa: E402
+import imagefiles  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
@@ -71,6 +72,21 @@ deep = make_image("Deep", "sRGB", depth="16")
 packed = make_image("Packed", "sRGB", "CHANNEL_PACKED")
 opaque = make_image("Opaque", "sRGB", "NONE")
 rgb = make_image("Rgb", "sRGB", alpha=False)
+
+# The picture in each other format kiln decodes (imagefiles), packed, each read as straight sRGB.
+formats = {}
+for suffix, path in imagefiles.write_all(os.path.join(OUT, "tmp"), "formats", W, H, [((i * 53) % 256 / 255, (i * 101 + 40) % 256 / 255, (i * 17 + 200) % 256 / 255, (255 - i * 15) / 255) for i in range(W * H)]).items():
+    img = bpy.data.images.load(path)
+    img.pack()
+    os.remove(path)
+    img.name = "Format" + "".join(p.title() for p in reversed(suffix.split(".")))
+    formats[img.name] = img
+os.rmdir(os.path.join(OUT, "tmp"))
+# An image whose file is not there, which Blender samples as zero.
+missing = make_image("Missing", "sRGB")
+missing.unpack(method="REMOVE")
+missing.filepath = "//files/missing.png"
+missing.reload()
 
 # An image sequence of three solid frames beside the .blend, frame f red f/10.
 os.makedirs(os.path.join(OUT, "files"), exist_ok=True)
@@ -136,6 +152,9 @@ texture("socket", t.gin.outputs["Picture"])
 texture("position", srgb, vector=False)
 texture("frame", srgb, frame=3)
 texture("none", None)
+texture("missing", missing)
+for name, img in formats.items():
+    texture(name.lower(), img, "Closest")
 for name, img, frame in (("info", image_input(srgb), 0), ("info_none", None, 0), ("info_seq", seq, 2), ("info_seq0", seq, 0), ("info_opaque", opaque, 0), ("info_rgb", rgb, 0)):
     n = t.node("GeometryNodeImageInfo")
     n.inputs["Frame"].default_value = frame

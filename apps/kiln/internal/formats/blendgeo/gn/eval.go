@@ -59,6 +59,8 @@ type Env struct {
 	Frame, Time float64
 	// Open reads a file a node names by its path, // standing for the .blend's directory, as blend.Modifier.Open does; nil when files cannot be read.
 	Open func(path string) ([]byte, error)
+	// Warn reports what a node reads as Blender does but without its data, such as an image file that cannot be read, which samples as zero, as blend.Modifier.Warn does; nil reports nothing.
+	Warn func(detail string)
 	// sim holds the simulation zones' states and the modifier's bakes across the frames a modifier is evaluated at.
 	sim *simRun
 	// cache holds what nodes load once per evaluation of a modifier, such as decoded images.

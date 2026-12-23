@@ -2,7 +2,6 @@ package blendshader
 
 import (
 	"image"
-	"image/color"
 	"math"
 	"strconv"
 
@@ -73,10 +72,10 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 	// Blender divides the alpha out of the bytes of an 8-bit image stored premultiplied before Cycles reads them, which Cycles still takes as premultiplied: it does not associate them, and divides the alpha out again where the node's Alpha is used. This was measured from Cycles bakes.
 	unpremul := !data && !deep && img.AlphaMode == "premul"
 	readByte := func(x, y int) (r, g, bl, a uint32) {
-		c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
-		r, g, bl, a = uint32(c.R), uint32(c.G), uint32(c.B), uint32(c.A)
+		c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
+		r, g, bl, a = uint32(c.R>>8), uint32(c.G>>8), uint32(c.B>>8), uint32(c.A>>8)
 		if unpremul {
-			r, g, bl = unpremultiplyByte(r, a), unpremultiplyByte(g, a), unpremultiplyByte(bl, a)
+			r, g, bl = blend.UnpremultiplyByte(r, a), blend.UnpremultiplyByte(g, a), blend.UnpremultiplyByte(bl, a)
 		}
 		return r, g, bl, a
 	}
@@ -106,7 +105,7 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 			case fl != nil:
 				copy(v[:], fl.Pix[(y*fl.W+x)*4:])
 			case deep:
-				c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
+				c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
 				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
 			default:
 				r, g, bl, a := readByte(x, y)
@@ -135,17 +134,6 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 	}
 	t.srgb = srgb && !data && !deep && conv == nil
 	return t
-}
-
-// unpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255: a colour where the alpha is zero comes out full.
-func unpremultiplyByte(c, a uint32) uint32 {
-	switch {
-	case a == 0 && c == 0:
-		return 0
-	case a == 0:
-		return 255
-	}
-	return min((c*255+a/2)/a, 255)
 }
 
 // FloatImage is an image of floating-point RGBA, top row first; Options.Image returns one for an HDR or OpenEXR file.
