@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Value is what a socket carries: a field for a data type, a geometry set, a bundle, a closure, a data-block for an ID type, or a list.
+// Value is what a socket carries: a field for a data type, a geometry set, a bundle, a closure, a data-block for an ID type, a list, or a volume grid.
 type Value struct {
 	Type     Type
 	Field    *Field
@@ -18,6 +18,8 @@ type Value struct {
 	List *Array
 	// Items is set for a list of another type, such as geometry or objects, one value per item; it is non-nil, if empty, for such a list.
 	Items []Value
+	// Grid is set for a volume grid of the type, as a grid socket carries it.
+	Grid *Grid
 }
 
 // ListValue returns the value that is list a.
@@ -90,6 +92,8 @@ func (v Value) String() string {
 		return fmt.Sprintf("%s field", v.Type)
 	case v.IsList():
 		return fmt.Sprintf("%s list of %d", v.Type, v.Len())
+	case v.Grid != nil:
+		return fmt.Sprintf("%s grid", v.Type)
 	}
 	return v.Type.String()
 }

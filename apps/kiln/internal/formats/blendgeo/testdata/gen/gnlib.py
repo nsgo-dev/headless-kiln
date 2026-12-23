@@ -223,6 +223,8 @@ def geometry_truth(gs, depth=0):
         cv = gs.curves
         offs = [c.first_point_index for c in cv.curves] + [len(cv.points)]
         out["curves"] = {"curve_offsets": b64("i", offs), "attributes": component_attributes(cv.attributes)}
+    if gs.volume is not None:
+        out["volume"] = {"grids": [{"name": g.name, "type": g.data_type} for g in gs.volume.grids]}
     ip = gs.instances_pointcloud()
     if ip is not None:
         refs = []

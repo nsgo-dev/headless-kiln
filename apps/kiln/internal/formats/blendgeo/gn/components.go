@@ -186,9 +186,7 @@ func CopyComponent(c Component) Component {
 	case *Instances:
 		return c.Copy()
 	case *Volume:
-		out := *c
-		out.Attributes = c.Attributes.Clone()
-		return &out
+		return c.Copy()
 	}
 	return c
 }

@@ -13,7 +13,7 @@ type Geometry struct {
 	Points    *PointCloud
 	Curves    *Curves
 	Instances *Instances
-	// Volume is a volume component, which kiln carries but does not evaluate yet.
+	// Volume is a volume component, its grids by name.
 	Volume *Volume
 	// Name is the geometry's name, as Set Geometry Name gives it.
 	Name string
@@ -304,15 +304,4 @@ func (in *Instances) Copy() *Instances {
 	out := *in
 	out.Attributes = in.Attributes.Clone()
 	return &out
-}
-
-// Volume is a volume component, carried through nodes but not evaluated.
-type Volume struct {
-	Attributes
-}
-
-func (v *Volume) Attrs() *Attributes { return &v.Attributes }
-func (v *Volume) Size(Domain) int    { return 0 }
-func (v *Volume) Adapt(a *Array, from, to Domain) (*Array, error) {
-	return nil, fmt.Errorf("a volume has no %s domain", to)
 }
