@@ -35,7 +35,7 @@ type ObjectState struct {
 	KeysMoved bool
 }
 
-// Evaluate works out the scene's animated values at frame: each object's and shape keys' animation layers (AnimData.Layers) set over their own values bottom first, each replacing what it keys in proportion to its influence (a layer that adds, subtracts, multiplies or combines is set in full), then their drivers, evaluated over the result in a few passes so a driver reading another driven value sees it.
+// Evaluate works out the scene's animated values at frame: each object's, curve's and shape keys' animation layers blended as Blender blends them (AnimData.Blend) over their own values, then their drivers, evaluated over the result in a few passes so a driver reading another driven value sees it.
 func (sc *Scene) Evaluate(frame float64) *State {
 	st := &State{Frame: frame, Objects: map[*Object]*ObjectState{}, sc: sc, ids: map[*Block]any{}, seen: map[string]bool{}, set: map[*FCurve]bool{}}
 	if sc.Value.Valid() {
@@ -84,74 +84,51 @@ func (sc *Scene) Evaluate(frame float64) *State {
 	return st
 }
 
-// animate sets o's layers over its state.
+// animate sets the values o's layers blend (AnimData.Blend) over its state.
 func (st *State) animate(o *Object, os *ObjectState) {
 	if o.Anim != nil {
-		for _, l := range o.Anim.Layers(st.Frame) {
-			s := l.Action.SlotFor(l.SlotHandle, "OB")
-			if s == nil {
-				continue
-			}
-			w := layerWeight(l)
-			ch := s.Channels()
-			if len(ch.Object) > 0 {
-				blendChannels(ch.Object, l.Frame, w, &os.Transform)
-				os.Moved = true
-			}
-			for bone, curves := range ch.Bones {
-				p, ok := os.Pose[bone]
+		vals := o.Blended(st.Frame)
+		poses := map[string]*Transform{}
+		bone := func(name string) *Transform {
+			p := poses[name]
+			if p == nil {
+				t, ok := os.Pose[name]
 				if !ok {
-					p = restPose()
+					t = restPose()
 				}
-				blendChannels(curves, l.Frame, w, &p)
-				os.Pose[bone], os.PoseMoved[bone] = p, true
+				p = &t
+				poses[name] = p
 			}
-			for _, c := range ch.Other {
-				if name, ok := customProp(c.Path); ok {
-					os.Props[name] += (c.Eval(l.Frame) - os.Props[name]) * w
-				}
-				if key, ok := constraintInfluence(c.Path); ok {
-					v := c.Eval(l.Frame)
-					if prev, set := os.Influence[key]; set {
-						v = prev + (v-prev)*w
-					}
-					os.Influence[key] = v
-				}
+			return p
+		}
+		if SetTransforms(vals, &os.Transform, bone) {
+			os.Moved = true
+		}
+		for name, p := range poses {
+			os.Pose[name], os.PoseMoved[name] = *p, true
+		}
+		for ch, v := range vals {
+			if name, ok := customProp(ch.Path); ok {
+				os.Props[name] = v
+			}
+			if key, ok := constraintInfluence(ch.Path); ok {
+				os.Influence[key] = v
 			}
 		}
 	}
 	if o.DataAnim != nil {
-		for _, l := range o.DataAnim.Layers(st.Frame) {
-			s := l.Action.SlotFor(l.SlotHandle, "CU")
-			if s == nil {
-				continue
-			}
-			w := layerWeight(l)
-			for _, c := range s.Curves {
-				if c.Index != 0 {
-					continue
-				}
-				v := c.Eval(l.Frame)
-				if prev, set := os.Data[c.Path]; set {
-					v = prev + (v-prev)*w
-				}
-				os.Data[c.Path] = v
+		for ch, v := range o.DataAnim.Blend(st.Frame, "CU", channelDefault(nil)) {
+			if ch.Index == 0 {
+				os.Data[ch.Path] = v
 			}
 		}
 	}
 	if o.Mesh == nil || o.Mesh.KeyAnim == nil {
 		return
 	}
-	for _, l := range o.Mesh.KeyAnim.Layers(st.Frame) {
-		s := l.Action.SlotFor(l.SlotHandle, "KE")
-		if s == nil {
-			continue
-		}
-		w := layerWeight(l)
-		for name, c := range s.Channels().Keys {
-			os.Keys[name] += (c.Eval(l.Frame) - os.Keys[name]) * w
-			os.KeysMoved = true
-		}
+	for name, v := range o.KeysBlended(st.Frame) {
+		os.Keys[name] = v
+		os.KeysMoved = true
 	}
 }
 
@@ -162,26 +139,6 @@ func constraintInfluence(path string) (string, bool) {
 		return "", false
 	}
 	return key, true
-}
-
-// layerWeight is how much of a layer's values replace those below it: its influence for a replacing layer, all of them otherwise.
-func layerWeight(l Layer) float64 {
-	if l.Blend == 0 {
-		return l.Influence
-	}
-	return 1
-}
-
-// blendChannels moves the channels the curves animate on t toward their values at frame by w.
-func blendChannels(curves map[string][]*FCurve, frame, w float64, t *Transform) {
-	for prop, cs := range curves {
-		dst := transformChannels[prop](t)
-		for _, c := range cs {
-			if c.Index >= 0 && c.Index < len(dst) {
-				dst[c.Index] += (c.Eval(frame) - dst[c.Index]) * w
-			}
-		}
-	}
 }
 
 // restPose is a pose bone's transform in rest pose.

@@ -82,8 +82,15 @@ type NLAStrip struct {
 	ActStart, ActEnd     float64
 	Repeat, Scale        float64
 	Mute, Reverse        bool
-	Influence            float64
 	Blend, Extend, Flags int
+	// Influence is the influence set by hand, used when AnimInfluence is set: InfluenceCurve's value where the strip animates it. Otherwise the strip plays in full, fading in over its first BlendIn frames and out over its last BlendOut.
+	Influence         float64
+	AnimInfluence     bool
+	InfluenceCurve    *FCurve
+	BlendIn, BlendOut float64
+	// TimeCurve, used when AnimTime is set, gives the action frame the strip plays at each scene frame in place of its repeats and scale. Both curves are read at the frame the strip plays, its end where it holds.
+	AnimTime  bool
+	TimeCurve *FCurve
 }
 
 // SlotFor returns the slot of a that animates an ID of type idType through handle: the slot with that handle, else, for an action from before slots, its only slot.
@@ -269,6 +276,7 @@ func (r *reader) animData(v Value) *AnimData {
 		adtSolo, adtNLAOff     = 1 << 0, 1 << 1
 		trackMuted, trackSolo  = 1 << 2, 1 << 3
 		stripInfluence         = 1 << 5
+		stripTime              = 1 << 6
 		stripReverse, stripMut = 1 << 11, 1 << 12
 	)
 	flag := adt.Int("flag")
@@ -291,24 +299,25 @@ func (r *reader) animData(v Value) *AnimData {
 				r.warn("animation", t.Name, "the NLA strip %q is a transition or meta strip and is left out", sv.String("name"))
 				continue
 			}
-			if sv.Float("blendin") != 0 || sv.Float("blendout") != 0 {
-				r.warn("animation", t.Name, "the NLA strip %q blends in or out, which is left out; it plays at its full influence throughout", sv.String("name"))
-			}
-			if len(sv.List("fcurves")) > 0 {
-				r.warn("animation", t.Name, "the NLA strip %q animates its influence or time, which is left out", sv.String("name"))
-			}
 			sf := sv.Int("flag")
-			// A strip's influence counts only when it is set by hand; otherwise the strip plays in full.
-			influence := 1.0
-			if sf&stripInfluence != 0 {
-				influence = sv.Float("influence")
-			}
-			t.Strips = append(t.Strips, NLAStrip{
+			s := NLAStrip{
 				Name: sv.String("name"), Action: r.action(sv.Get("act")), SlotHandle: int(sv.Int("action_slot_handle")),
 				Start: sv.Float("start"), End: sv.Float("end"), ActStart: sv.Float("actstart"), ActEnd: sv.Float("actend"),
-				Repeat: sv.Float("repeat"), Scale: sv.Float("scale"), Mute: sf&stripMut != 0, Reverse: sf&stripReverse != 0, Influence: influence,
+				Repeat: sv.Float("repeat"), Scale: sv.Float("scale"), Mute: sf&stripMut != 0, Reverse: sf&stripReverse != 0,
 				Blend: int(sv.Int("blendmode")), Extend: int(sv.Int("extendmode")), Flags: int(sf),
-			})
+				Influence: sv.Float("influence"), AnimInfluence: sf&stripInfluence != 0, BlendIn: sv.Float("blendin"), BlendOut: sv.Float("blendout"), AnimTime: sf&stripTime != 0,
+			}
+			// The strip's own F-curves animate its influence and time.
+			for _, fc := range sv.List("fcurves") {
+				c := r.fcurve(t.Name, fc)
+				switch c.Path {
+				case "influence":
+					s.InfluenceCurve = c
+				case "strip_time":
+					s.TimeCurve = c
+				}
+			}
+			t.Strips = append(t.Strips, s)
 		}
 		d.Tracks = append(d.Tracks, t)
 	}
@@ -403,7 +412,30 @@ func (t NLATrack) at(frame float64) (Layer, bool) {
 	if s == nil || s.Mute || s.Action == nil {
 		return Layer{}, false
 	}
-	return s.layer(at), true
+	l := s.layer(at)
+	if s.AnimTime && s.TimeCurve != nil {
+		l.Frame = s.TimeCurve.Eval(at)
+	}
+	l.Influence = s.influence(at)
+	return l, true
+}
+
+// influence is the strip's influence where it plays at frame at, the scene frame or the end of the strip that holds it: the influence set by hand, animated or not, or else 1, faded in from 0 at the strip's start over BlendIn frames and out to 0 at its end over BlendOut.
+func (s *NLAStrip) influence(at float64) float64 {
+	if s.AnimInfluence {
+		if s.InfluenceCurve != nil {
+			return s.InfluenceCurve.Eval(at)
+		}
+		return s.Influence
+	}
+	w := 1.0
+	if s.BlendIn > 0 && at < s.Start+s.BlendIn {
+		w = (at - s.Start) / s.BlendIn
+	}
+	if s.BlendOut > 0 && at > s.End-s.BlendOut {
+		w = min(w, (s.End-at)/s.BlendOut)
+	}
+	return max(w, 0)
 }
 
 // layer maps a scene frame from the strip's start to its end to the action frame it plays: the frames since the start, slowed by the strip's scale, wrap around the action's range for each repeat, except that the strip's end plays the end of its last repeat (the action's last frame after whole repeats) rather than wrapping back; a reversed strip plays the range backwards.
@@ -426,7 +458,7 @@ func (s *NLAStrip) layer(frame float64) Layer {
 	if s.Reverse {
 		f = s.ActEnd - into
 	}
-	return Layer{Action: s.Action, SlotHandle: s.SlotHandle, Frame: f, Blend: s.Blend, Influence: s.Influence}
+	return Layer{Action: s.Action, SlotHandle: s.SlotHandle, Frame: f, Blend: s.Blend, Influence: 1}
 }
 
 // Transform is the location, rotation and scale channels Blender animates on an object (with its delta transform) or a pose bone, and that make its matrix.

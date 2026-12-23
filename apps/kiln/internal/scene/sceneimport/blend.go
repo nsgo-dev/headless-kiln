@@ -684,7 +684,7 @@ func (bi *blendImport) activeClips() []ActiveClip {
 	return out
 }
 
-// pose leaves every object and shape key, and its bones when bones is set, as Blender shows them at a scene frame: each ID's layers (blend.AnimData.Layers) set over its own values bottom first, each layer replacing what it keys, then the transform channels, pose bone channels and shape key values its drivers set (blend.State.Driven), a driver kiln cannot evaluate being reported. A layer that adds, subtracts or multiplies, or plays at a partial influence, is set in full, which is reported.
+// pose leaves every object and shape key, and its bones when bones is set, as Blender shows them at a scene frame: the values each ID's layers blend (blend.AnimData.Blend) over its own, then the transform channels, pose bone channels and shape key values its drivers set (blend.State.Driven), a driver kiln cannot evaluate being reported.
 func (bi *blendImport) pose(frame float64, bones bool) {
 	var st *blend.State
 	state := func() *blend.State {
@@ -696,45 +696,30 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 		}
 		return st
 	}
-	type layer struct {
-		ch    blend.Channels
-		frame float64
-	}
-	layers := func(o *blend.Object, d *blend.AnimData, idType string) []layer {
-		var out []layer
-		for _, l := range d.Layers(frame) {
-			s := l.Action.SlotFor(l.SlotHandle, idType)
-			if s == nil {
-				continue
-			}
-			// Replace and combine (0 and 4) give the action's own values over the rest pose.
-			if (l.Blend != 0 && l.Blend != 4) || math.Abs(l.Influence-1) > 1e-6 {
-				bi.bd.drop("pose", o.Name, fmt.Sprintf("the action %q blends in mode %d at influence %g; the scene at frame %g takes it in full", l.Action.Name, l.Blend, l.Influence, frame))
-			}
-			out = append(out, layer{s.Channels(), l.Frame})
-		}
-		return out
-	}
 	for _, o := range bi.sc.Objects {
 		poses := map[string]blend.Transform{}
 		if n := bi.nodes[o]; n != nil && o.Anim != nil {
-			ls := layers(o, o.Anim, "OB")
+			vals := o.Blended(frame)
 			t := o.Transform
-			for _, l := range ls {
-				blend.Apply(l.ch.Object, l.frame, &t)
-				if o.Armature == nil || !bones {
-					continue
-				}
-				for _, b := range o.Armature.Bones {
-					if cs := l.ch.Bones[b.Name]; cs != nil {
-						p, ok := poses[b.Name]
+			var bone func(name string) *blend.Transform
+			bp := map[string]*blend.Transform{}
+			if o.Armature != nil && bones {
+				bone = func(name string) *blend.Transform {
+					p := bp[name]
+					if p == nil {
+						pose, ok := o.Pose[name]
 						if !ok {
-							p = bonePose(o, b)
+							pose = restPose
 						}
-						blend.Apply(cs, l.frame, &p)
-						poses[b.Name] = p
+						p = &pose
+						bp[name] = p
 					}
+					return p
 				}
+			}
+			moved := blend.SetTransforms(vals, &t, bone)
+			for name, p := range bp {
+				poses[name] = *p
 			}
 			driven := false
 			if len(o.Anim.Drivers) > 0 {
@@ -745,7 +730,7 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 				driven = state().Driven(o, &t, bp, nil)
 			}
 			// An object hanging from a bone or from a parent left out keeps its place, as its clips do.
-			if (len(ls) > 0 || driven) && o.ParentBone == "" && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
+			if (moved || driven) && o.ParentBone == "" && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
 				n.m = bi.objectLocal(o, t)
 				bi.shown[o] = t
 			}
@@ -767,11 +752,10 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 			continue
 		}
 		keys := o.Mesh.ShapeKeys[1:]
-		for _, l := range layers(o, o.Mesh.KeyAnim, "KE") {
-			for k, kb := range keys {
-				if fc := l.ch.Keys[kb.Name]; fc != nil && !kb.Mute && k < len(morph.weights) {
-					morph.weights[k] = slid(kb, fc.Eval(l.frame))
-				}
+		blended := o.KeysBlended(frame)
+		for k, kb := range keys {
+			if v, ok := blended[kb.Name]; ok && !kb.Mute && k < len(morph.weights) {
+				morph.weights[k] = slid(kb, v)
 			}
 		}
 		if len(o.Mesh.KeyAnim.Drivers) > 0 {

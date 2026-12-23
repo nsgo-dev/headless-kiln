@@ -108,6 +108,8 @@ type idProp struct {
 	f   float64
 	i   int64
 	set bool
+	// def is the default its UI data sets, 0 without one.
+	def float64
 }
 
 // The ID property types the modifier settings use.
@@ -145,7 +147,25 @@ func idProps(f *File, g Value) map[string]idProp {
 		default:
 			continue
 		}
+		v.def = idPropDefault(f, p)
 		out[p.String("name")] = v
 	}
 	return out
+}
+
+// idPropDefault reads the default value of a number ID property p from its UI data.
+func idPropDefault(f *File, p Value) float64 {
+	b := p.Deref("ui_data")
+	if b == nil {
+		return 0
+	}
+	switch p.Int("type") {
+	case idpFloat, idpDouble:
+		return f.ViewAs(b, "IDPropertyUIDataFloat").Float("default_value")
+	case idpInt:
+		return f.ViewAs(b, "IDPropertyUIDataInt").Float("default_value")
+	case idpBool:
+		return f.ViewAs(b, "IDPropertyUIDataBool").Float("default_value")
+	}
+	return 0
 }

@@ -1,0 +1,261 @@
+package blend
+
+import (
+	"math"
+	"strings"
+)
+
+// NLA blending was written from the Blender manual's NLA pages (strip blend modes, influence, blend in and out) and the behaviour of Blender 5.2 observed through bpy (testdata/gen/make_nlablend_fixtures.py), without reference to Blender's source.
+
+// Channel is one element of an animated property: an RNA path such as location or pose.bones["Arm"].scale, and its array index.
+type Channel struct {
+	Path  string
+	Index int
+}
+
+// Layer blend modes (Layer.Blend), numbered as bpy's NlaStrip.blend_type and AnimData.action_blend_type enums number them.
+const (
+	blendReplace  = 0
+	blendAdd      = 1
+	blendSubtract = 2
+	blendMultiply = 3
+	blendCombine  = 4
+)
+
+// Blend returns the value at frame of every channel d animates through its slots for an ID of type idType, as Blender blends its layers (Layers). Every channel that the active action or a strip of a track that plays animates starts from its default, def, even where no strip plays it, a quaternion's four together; each layer then blends the values its curves take at its frame over the result below by its influence: Replace moves toward them, Add and Subtract add or subtract them, Multiply scales by them, and Combine adds their change from the default, scales a scale by their ratio to it and turns the rotation of a quaternion below, normalized, by theirs. An active action with no NLA tracks under it, or over an NLA switched off, is set in full.
+func (d *AnimData) Blend(frame float64, idType string, def func(Channel) float64) map[Channel]float64 {
+	if d == nil {
+		return nil
+	}
+	out := map[Channel]float64{}
+	start := func(a *Action, handle int) {
+		if a == nil {
+			return
+		}
+		if s := a.SlotFor(handle, idType); s != nil {
+			for _, c := range s.Curves {
+				first, n := c.Index, 1
+				if isQuaternion(c.Path) {
+					// A quaternion is animated whole.
+					first, n = 0, 4
+				}
+				for i := range n {
+					if ch := (Channel{c.Path, first + i}); !has(out, ch) {
+						out[ch] = def(ch)
+					}
+				}
+			}
+		}
+	}
+	if !d.NLAOff {
+		for _, t := range d.Tracks {
+			if t.Mute || (d.SoloTrack && !t.Solo) {
+				continue
+			}
+			for _, s := range t.Strips {
+				if !s.Mute {
+					start(s.Action, s.SlotHandle)
+				}
+			}
+		}
+	}
+	start(d.Action, d.SlotHandle)
+	value := func(ch Channel) float64 {
+		if v, ok := out[ch]; ok {
+			return v
+		}
+		return def(ch)
+	}
+	// Without NLA tracks to play, or with the NLA switched off, the active action is set in full whatever its blending.
+	plain := d.NLAOff || len(d.Tracks) == 0
+	for _, l := range d.Layers(frame) {
+		s := l.Action.SlotFor(l.SlotHandle, idType)
+		if s == nil {
+			continue
+		}
+		mode, w := l.Blend, l.Influence
+		if plain {
+			mode, w = blendReplace, 1
+		}
+		// A quaternion blends whole: the layer gives every component, the ones it does not key at their defaults.
+		var quats map[string]*[4]float64
+		for _, c := range s.Curves {
+			v := c.Eval(l.Frame)
+			if isQuaternion(c.Path) {
+				if c.Index < 0 || c.Index > 3 {
+					continue
+				}
+				if quats == nil {
+					quats = map[string]*[4]float64{}
+				}
+				q := quats[c.Path]
+				if q == nil {
+					q = &[4]float64{}
+					for i := range q {
+						q[i] = def(Channel{c.Path, i})
+					}
+					quats[c.Path] = q
+				}
+				q[c.Index] = v
+				continue
+			}
+			ch := Channel{c.Path, c.Index}
+			out[ch] = blendValue(mode, w, value(ch), v, def(ch), isScale(c.Path))
+		}
+		for path, q := range quats {
+			var lower [4]float64
+			for i := range lower {
+				lower[i] = value(Channel{path, i})
+			}
+			var r [4]float64
+			if mode == blendCombine {
+				r = quatMul(quatNormal(lower), quatPow(*q, w))
+			} else {
+				for i := range r {
+					r[i] = blendValue(mode, w, lower[i], q[i], def(Channel{path, i}), false)
+				}
+			}
+			for i, v := range r {
+				out[Channel{path, i}] = v
+			}
+		}
+	}
+	return out
+}
+
+func has(m map[Channel]float64, ch Channel) bool {
+	_, ok := m[ch]
+	return ok
+}
+
+// blendValue blends a layer's value v over the value below, lower, by influence w in mode; def is the channel's default, and scale marks a scale channel, which Combine multiplies.
+func blendValue(mode int, w, lower, v, def float64, scale bool) float64 {
+	switch mode {
+	case blendAdd:
+		return lower + v*w
+	case blendSubtract:
+		return lower - v*w
+	case blendMultiply:
+		return lower * (1 - w + v*w)
+	case blendCombine:
+		if scale && def != 0 {
+			return lower * math.Pow(v/def, w)
+		}
+		return lower + (v-def)*w
+	default:
+		return lower + (v-lower)*w
+	}
+}
+
+// isQuaternion reports whether path is a quaternion rotation, of an ID or a pose bone, delta or not.
+func isQuaternion(path string) bool {
+	_, prop, ok := splitPath(path)
+	return ok && strings.HasSuffix(prop, "rotation_quaternion")
+}
+
+// isScale reports whether path is a scale, of an ID or a pose bone, delta or not.
+func isScale(path string) bool {
+	_, prop, ok := splitPath(path)
+	return ok && (prop == "scale" || prop == "delta_scale")
+}
+
+// quatMul is the Hamilton product a b of quaternions (w, x, y, z).
+func quatMul(a, b [4]float64) [4]float64 {
+	return [4]float64{
+		a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+		a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+		a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+		a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0],
+	}
+}
+
+// quatNormal is q scaled to unit length, the identity for 0.
+func quatNormal(q [4]float64) [4]float64 {
+	n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3])
+	if n == 0 {
+		return [4]float64{1}
+	}
+	return [4]float64{q[0] / n, q[1] / n, q[2] / n, q[3] / n}
+}
+
+// quatPow is the rotation q, normalized, scaled to t of its angle about the same axis.
+func quatPow(q [4]float64, t float64) [4]float64 {
+	n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3])
+	if n == 0 {
+		return [4]float64{1}
+	}
+	half := math.Acos(max(-1, min(1, q[0]/n)))
+	s := math.Sin(half)
+	if s < 1e-12 {
+		return [4]float64{1}
+	}
+	k := math.Sin(t*half) / (s * n)
+	return [4]float64{math.Cos(t * half), q[1] * k, q[2] * k, q[3] * k}
+}
+
+// channelDefault is the value a channel of an ID with custom properties props blends from: an identity transform's for an object's or a pose bone's transform, a custom property's default, 1 for a constraint's influence and 0 for anything else, such as a shape key's value.
+func channelDefault(props map[string]idProp) func(Channel) float64 {
+	id := identityTransform()
+	return func(ch Channel) float64 {
+		if name, ok := customProp(ch.Path); ok {
+			return props[name].def
+		}
+		if _, ok := constraintInfluence(ch.Path); ok {
+			return 1
+		}
+		owner, prop, ok := splitPath(ch.Path)
+		if f := transformChannels[prop]; ok && f != nil && (owner == (pathOwner{}) || owner.kind == "pose.bones") {
+			if dst := f(&id); ch.Index >= 0 && ch.Index < len(dst) {
+				return dst[ch.Index]
+			}
+		}
+		return 0
+	}
+}
+
+// SetTransforms sets the transform channels among vals: an ID's own on t when t is not nil, and a pose bone's on the transform bone returns for its name when bone is not nil. It reports whether it set any of the ID's own.
+func SetTransforms(vals map[Channel]float64, t *Transform, bone func(name string) *Transform) bool {
+	set := false
+	for ch, v := range vals {
+		owner, prop, ok := splitPath(ch.Path)
+		f := transformChannels[prop]
+		if !ok || f == nil {
+			continue
+		}
+		var dst []float64
+		switch {
+		case owner == (pathOwner{}) && t != nil:
+			dst, set = f(t), true
+		case owner.kind == "pose.bones" && bone != nil:
+			dst = f(bone(owner.name))
+		}
+		if ch.Index >= 0 && ch.Index < len(dst) {
+			dst[ch.Index] = v
+		}
+	}
+	return set
+}
+
+// KeyValues picks the shape key values out of vals by key name.
+func KeyValues(vals map[Channel]float64) map[string]float64 {
+	out := map[string]float64{}
+	for ch, v := range vals {
+		if name, ok := keyBlockValue(ch.Path); ok && ch.Index == 0 {
+			out[name] = v
+		}
+	}
+	return out
+}
+
+// Blended returns the values o's own animation (o.Anim) gives the channels it animates at frame, blended as Blend blends them, each custom property from its default.
+func (o *Object) Blended(frame float64) map[Channel]float64 {
+	return o.Anim.Blend(frame, "OB", channelDefault(idProps(o.Value.f, o.Value.Sub("id").Get("properties"))))
+}
+
+// KeysBlended returns the value the shape key animation of o's mesh gives each key it animates at frame, by key name, blended as Blend blends them.
+func (o *Object) KeysBlended(frame float64) map[string]float64 {
+	if o.Mesh == nil {
+		return nil
+	}
+	return KeyValues(o.Mesh.KeyAnim.Blend(frame, "KE", channelDefault(nil)))
+}
