@@ -10,7 +10,6 @@ func TestDeform3MatchesBlender(t *testing.T) {
 	sc, golden := loadDeformFixture(t, "deform3_b52")
 	reported := map[string]string{
 		"MeshDeformDynamic": "dynamic bind",
-		"LaplacianBound":    "bound Laplacian Deform",
 	}
 	seen := 0
 	for _, o := range sc.Objects {

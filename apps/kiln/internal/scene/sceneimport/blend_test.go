@@ -458,7 +458,7 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 // TestConvertBlendDeform3MatchesBlenderGLTF converts the third deform fixture (testdata/gen/make_deform3_fixtures.py), the deformers that keep bind data, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The objects whose modifier settings kiln reports are left out of the comparison, and must be reported.
 func TestConvertBlendDeform3MatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform/deform3_b52")
-	unevaluated := map[string]bool{"MeshDeformDynamic": false, "LaplacianBound": false}
+	unevaluated := map[string]bool{"MeshDeformDynamic": false}
 	for _, d := range rep.Dropped {
 		if _, ok := unevaluated[d.Target]; !ok || d.Kind != "modifier" {
 			t.Errorf("dropped %+v", d)
