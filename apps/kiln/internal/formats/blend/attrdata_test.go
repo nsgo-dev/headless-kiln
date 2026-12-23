@@ -128,7 +128,7 @@ func TestAttributeDataMatchesBlender(t *testing.T) {
 // ngonMisses is how many of the fixture's 60 star-shaped n-gons kiln draws with other triangles than Blender does.
 const ngonMisses = 5
 
-// TestNgonTrianglesMatchBlender checks that star-shaped n-gons, flat and bent, are drawn with the triangles Blender draws them with, but for the known few whose ear order kiln's ear clipping does not reproduce.
+// TestNgonTrianglesMatchBlender checks that star-shaped n-gons, flat and bent, are drawn with the triangles Blender draws them with, listed in Blender's order, but for the known few whose ear order kiln's ear clipping does not reproduce.
 func TestNgonTrianglesMatchBlender(t *testing.T) {
 	g := readAttrDataGolden(t)
 	var m *Mesh
@@ -147,8 +147,14 @@ func TestNgonTrianglesMatchBlender(t *testing.T) {
 	}
 	misses := 0
 	for f := range m.Faces() {
-		if !sameTriangles(m.Triangles(f), want[f]) {
+		got := m.Triangles(f)
+		if !sameTriangles(got, want[f]) {
 			misses++
+			continue
+		}
+		// Hair particles number the triangles of an n-gon and their corners as Blender lists them.
+		if !slices.Equal(got, want[f]) {
+			t.Errorf("n-gon %d: triangles %v, want them in Blender's order %v", f, got, want[f])
 		}
 	}
 	if misses > ngonMisses {
