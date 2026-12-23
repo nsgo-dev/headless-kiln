@@ -279,6 +279,43 @@ func TestBlendPointCloudCommands(t *testing.T) {
 	}
 }
 
+// TestBlendEvaluateRender converts testdata/rendermode_b52.blend of the .blend importer with -evaluate render, whose render levels and resolutions draw more triangles than the default viewport settings, and imports it so; -evaluate takes viewport or render, for a .blend file only.
+func TestBlendEvaluateRender(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "scene", "sceneimport", "testdata", "rendermode_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "rendermode.blend")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	triangles := map[string]int{}
+	for _, mode := range []string{"viewport", "render"} {
+		code, st, stderr := clitest1.RunCapture(t, "convert", in, "-evaluate", mode, "-o", filepath.Join(dir, mode+".glb"), "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("convert -evaluate %s: exit %d\n%s\n%s", mode, code, st, stderr)
+		}
+		var res cliassemble3.ConvertResult
+		clitest1.DecodeOne(t, st, &res)
+		if res.Blend == nil {
+			t.Fatalf("convert -evaluate %s: no report", mode)
+		}
+		triangles[mode] = res.Blend.Triangles
+	}
+	if triangles["render"] <= triangles["viewport"] {
+		t.Errorf("triangles %v, want more with render", triangles)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "import", in, "-evaluate", "render", "-o", filepath.Join(dir, "render.scene.yaml"), "-json"); code != clicore.ExitOK {
+		t.Fatalf("import -evaluate render: exit %d\n%s\n%s", code, st, stderr)
+	}
+	for _, args := range [][]string{{"convert", in, "-evaluate", "final"}, {"convert", filepath.Join(dir, "render.glb"), "-evaluate", "render"}} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}
+
 // TestBlendCurvesImport imports the Curves fixture of package blendhair, whose curves NSGo Game draws as glTF lines: the scene frames and previews them.
 func TestBlendCurvesImport(t *testing.T) {
 	dir := t.TempDir()

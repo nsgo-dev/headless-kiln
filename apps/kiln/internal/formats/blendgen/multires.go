@@ -14,11 +14,14 @@ const (
 	multiresCustomNormals = 8
 )
 
-// Multires evaluates the Multiresolution modifier at its viewport level: the mesh subdivided onto its Catmull-Clark limit surface as Subsurf does, with the modifier's quality, boundary and UV smoothing and creases, each vertex then moved by the displacement sculpted into the mesh (see multiresDisplace). Attributes are carried as Subsurf carries them. A level of 0 leaves the mesh as it is.
+// Multires evaluates the Multiresolution modifier at its viewport level, or its render level when evaluated for a render (blend.Modifier.ForRender): the mesh subdivided onto its Catmull-Clark limit surface as Subsurf does, with the modifier's quality, boundary and UV smoothing and creases, each vertex then moved by the displacement sculpted into the mesh (see multiresDisplace). Attributes are carried as Subsurf carries them. A level of 0 leaves the mesh as it is.
 func Multires(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	total := int(v.Int("totlvl"))
 	levels := min(int(v.Int("lvl")), total)
+	if md.ForRender() {
+		levels = min(int(v.Int("renderlvl")), total)
+	}
 	if levels <= 0 || len(m.Positions) == 0 {
 		return m, nil
 	}

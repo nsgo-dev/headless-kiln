@@ -19,7 +19,7 @@ const (
 	screwMerge        = 256
 )
 
-// Screw is Blender's Screw modifier: it sweeps every vertex and edge of the mesh round an axis, the object's own X, Y or Z through its origin or the axis object's, in steps (the viewport count, as Blender evaluates for display) for each of its iterations, turning by its angle and rising along the axis by its screw offset (the axis object's distance along the axis with Object Screw) each iteration. The copies of the vertices follow the originals row by row, each edge becomes a strip of faces, and a sweep of a full turn without rise closes on itself rather than repeating the first row. Vertices within the merge distance of the axis, when merging and the sweep does not rise, sit on the axis once rather than in every row, closing the faces at them to triangles.
+// Screw is Blender's Screw modifier: it sweeps every vertex and edge of the mesh round an axis, the object's own X, Y or Z through its origin or the axis object's, in steps (the viewport count, as Blender evaluates for display, or the render count when evaluated for a render, blend.Modifier.ForRender) for each of its iterations, turning by its angle and rising along the axis by its screw offset (the axis object's distance along the axis with Object Screw) each iteration. The copies of the vertices follow the originals row by row, each edge becomes a strip of faces, and a sweep of a full turn without rise closes on itself rather than repeating the first row. Vertices within the merge distance of the axis, when merging and the sweep does not rise, sit on the axis once rather than in every row, closing the faces at them to triangles.
 //
 // The original faces are left out: their edges run in their winding and give the faces swept from them their flat shading and material slot, while edges without a face take the modifier's smooth shading. A mesh with UV maps gets U along the sweep (its fraction of a turn, or of the sweep with Stretch U): faces swept from an original face's edge add it to the UV of each vertex's last corner, and the others take V along the axis (the coordinate from the object's origin, or its fraction of the profile's extent with Stretch V).
 //
@@ -28,6 +28,9 @@ func Screw(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 	v := md.Value
 	flag := v.Int("flag")
 	steps, iters := max(int(v.Int("steps")), 1), max(int(v.Int("iter")), 1)
+	if md.ForRender() {
+		steps = max(int(v.Int("render_steps")), 1)
+	}
 	angle, rise := v.Float("angle"), v.Float("screw_ofs")
 	ax := int(v.Int("axis"))
 	if ax < 0 || ax > 2 {
