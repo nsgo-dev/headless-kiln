@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -16,12 +15,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
-
-var MeshsolarpodCommand = &clikit.Command{
-	Name:    "meshsolarpod",
-	Summary: "Generate procedural sci-fi solar power pod, orbital photovoltaic wing, and sun-tracker array GLBs",
-	Define:  mslpDefine,
-}
 
 const (
 	mslpDefaultStyle  = "outpost"
@@ -74,100 +67,93 @@ type mslpResult struct {
 	mslpReport
 }
 
-func mslpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		panels  int
-		tilt    float64
-		deploy  float64
-		seed    int64
-		asJSON  bool
-	)
+// mslpStyles maps the -style values of gen mesh solararray that build the deployable outpost power pod, orbital space-station dual wing and hex-petal sun-tracking heliostat kiln gen mesh solarpod made, before it was merged into solararray, to that builder's own style names.
+var mslpStyles = map[string]string{"outpost": "outpost", "dual-wing": "orbital", "hex-petal": "tracker"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslpDefaultStyle, "solar pod `style`: outpost, orbital, or tracker")
-	fs.Float64Var(&width, "width", mslpDefaultWidth, "overall deployed `width` in meters (> 0)")
-	fs.Float64Var(&depth, "depth", mslpDefaultDepth, "overall footprint `depth` in meters (> 0)")
-	fs.Float64Var(&height, "height", mslpDefaultHeight, "overall deployed `height` in meters (> 0)")
-	fs.IntVar(&panels, "panels", mslpDefaultPanels, "photovoltaic `panels` per wing or petals for tracker (2..8; style default when omitted)")
-	fs.Float64Var(&tilt, "tilt", mslpDefaultTilt, "solar array elevation `tilt` angle in degrees (-60..60)")
-	fs.Float64Var(&deploy, "deploy", mslpDefaultDeploy, "wing deployment `ratio` in [0, 1] (0=stowed, 1=deployed)")
-	fs.Int64Var(&seed, "seed", mslpDefaultSeed, "deterministic PRNG `seed` for structural and status variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mslpOnly are the flags that only those styles read.
+var mslpOnly = []string{"deploy"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh solarpod takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh solarpod needs -o <output.glb>")
-		}
+// mslpFlags are those styles' own flags.
+type mslpFlags struct {
+	deploy float64
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "outpost", "orbital", "tracker":
-		default:
-			return clikit.Usagef("-style must be outpost, orbital, or tracker, got %q", style)
-		}
+func (f *mslpFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.deploy, "deploy", mslpDefaultDeploy, "with -style outpost, dual-wing or hex-petal, wing deployment `ratio` in [0, 1] (0=stowed, 1=deployed)")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if panels < mslpMinPanels || panels > mslpMaxPanels {
-			return clikit.Usagef("-panels must be in [%d, %d], got %d", mslpMinPanels, mslpMaxPanels, panels)
-		}
-		if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < mslpMinTilt || tilt > mslpMaxTilt {
-			return clikit.Usagef("-tilt must be finite and in [%g, %g], got %v", mslpMinTilt, mslpMaxTilt, tilt)
-		}
-		if math.IsNaN(deploy) || math.IsInf(deploy, 0) || deploy < 0 || deploy > 1 {
-			return clikit.Usagef("-deploy must be finite and in [0, 1], got %v", deploy)
-		}
+// mslpArgs are the solar array flags those styles read besides their own.
+type mslpArgs struct {
+	style                string
+	width, depth, height float64
+	panels               int
+	tilt                 float64
+	seed                 int64
+	out                  string
+	asJSON               bool
+	flags                mslpFlags
+}
 
-		panelsExplicit := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "panels" {
-				panelsExplicit = true
-			}
-		})
-
-		opts := mslpOptions{
-			Style:          style,
-			Width:          width,
-			Depth:          depth,
-			Height:         height,
-			Panels:         panels,
-			PanelsExplicit: panelsExplicit,
-			Tilt:           tilt,
-			Deploy:         deploy,
-			Seed:           seed,
+// mslpRun builds -style outpost, dual-wing or hex-petal with those builds' own defaults for every flag left unset: 3.6 m wide, 2.2 m deep, 2.8 m high, tilted 28 degrees, fully deployed, seed 1 and each style's own panel count.
+func mslpRun(a *clikit.IO, set map[string]bool, v mslpArgs) error {
+	for _, name := range []string{"material", "lit", "yaw", "cell-color", "frame-color", "base-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		rep, err := mslpWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mslpResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshsolarpod"},
-			mslpReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, panels=%d, tilt=%.1f, deploy=%.2f, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Panels, rep.Tilt, rep.Deploy, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	width := mslraPick(set, "width", v.width, mslpDefaultWidth)
+	depth := mslraPick(set, "depth", v.depth, mslpDefaultDepth)
+	height := mslraPick(set, "height", v.height, mslpDefaultHeight)
+	panels := mslraPick(set, "panels", v.panels, mslpDefaultPanels)
+	tilt := mslraPick(set, "tilt", v.tilt, mslpDefaultTilt)
+	seed := mslraPick(set, "seed", v.seed, mslpDefaultSeed)
+	deploy := v.flags.deploy
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0 with -style %s, got %v", v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0 with -style %s, got %v", v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0 with -style %s, got %v", v.style, height)
+	}
+	if panels < mslpMinPanels || panels > mslpMaxPanels {
+		return clikit.Usagef("-panels must be in [%d, %d] with -style %s, got %d", mslpMinPanels, mslpMaxPanels, v.style, panels)
+	}
+	if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < mslpMinTilt || tilt > mslpMaxTilt {
+		return clikit.Usagef("-tilt must be finite and in [%g, %g] with -style %s, got %v", mslpMinTilt, mslpMaxTilt, v.style, tilt)
+	}
+	if math.IsNaN(deploy) || math.IsInf(deploy, 0) || deploy < 0 || deploy > 1 {
+		return clikit.Usagef("-deploy must be finite and in [0, 1], got %v", deploy)
+	}
+
+	opts := mslpOptions{
+		Style:          mslpStyles[v.style],
+		Width:          width,
+		Depth:          depth,
+		Height:         height,
+		Panels:         panels,
+		PanelsExplicit: set["panels"],
+		Tilt:           tilt,
+		Deploy:         deploy,
+		Seed:           seed,
+	}
+
+	rep, err := mslpWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mslpResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshsolararray"},
+		mslpReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, panels=%d, tilt=%.1f, deploy=%.2f, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Panels, rep.Tilt, rep.Deploy, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // --- Material & Submesh Accumulators ---

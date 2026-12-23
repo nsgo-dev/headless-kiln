@@ -214,6 +214,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh generator` | `meshgeneratorpod` |
 | `gen mesh serverrack` | `meshserverblade` |
 | `gen mesh reactorcore` | `meshreactor` |
+| `gen mesh solararray` | `meshsolar` and `meshsolarpod` |
 | `gen mesh holotable` | `meshhologramtable` |
 | `gen mesh teleporter` | `meshteleporterpad` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |

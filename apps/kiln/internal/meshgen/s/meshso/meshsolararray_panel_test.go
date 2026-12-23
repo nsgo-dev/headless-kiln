@@ -18,7 +18,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 	// JSON tracker run with custom panels, tilt, yaw, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "solar",
+		"gen", "mesh", "solararray",
 		"-style", "tracker",
 		"-panels", "4",
 		"-tilt", "42.5",
@@ -29,7 +29,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTracker,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh solar tracker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh solararray tracker exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mslrResult
@@ -59,10 +59,10 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "solar",
+		"gen", "mesh", "solararray", "-style", "panel-row",
 		"-o", outArray,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh solar array exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh solararray array exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outArray) ||
 		!strings.Contains(stdout.String(), "style=array") ||
@@ -76,14 +76,14 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"gen", "mesh", "solar",
+			"gen", "mesh", "solararray",
 			"-style", st,
 			"-panels", "2",
 			"-tilt", "25",
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh solar %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh solararray %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mslrResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -103,15 +103,15 @@ func TestMeshSolarCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"gen", "mesh", "solar"}},
-		{"extra positional arg", []string{"gen", "mesh", "solar", "-o", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "solar", "-style", "nuclear", "-o", out}},
-		{"panels too low", []string{"gen", "mesh", "solar", "-panels", "0", "-o", out}},
-		{"panels too high", []string{"gen", "mesh", "solar", "-panels", "9", "-o", out}},
-		{"tilt negative", []string{"gen", "mesh", "solar", "-tilt", "-1", "-o", out}},
-		{"tilt too high", []string{"gen", "mesh", "solar", "-tilt", "90", "-o", out}},
-		{"yaw out of range", []string{"gen", "mesh", "solar", "-yaw", "220", "-o", out}},
-		{"bad cell color", []string{"gen", "mesh", "solar", "-cell-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "solararray"}},
+		{"extra positional arg", []string{"gen", "mesh", "solararray", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "solararray", "-style", "nuclear", "-o", out}},
+		{"panels too low", []string{"gen", "mesh", "solararray", "-style", "panel-row", "-panels", "0", "-o", out}},
+		{"panels too high", []string{"gen", "mesh", "solararray", "-style", "panel-row", "-panels", "9", "-o", out}},
+		{"tilt negative", []string{"gen", "mesh", "solararray", "-style", "panel-row", "-tilt", "-1", "-o", out}},
+		{"tilt too high", []string{"gen", "mesh", "solararray", "-style", "panel-row", "-tilt", "90", "-o", out}},
+		{"yaw out of range", []string{"gen", "mesh", "solararray", "-style", "panel-row", "-yaw", "220", "-o", out}},
+		{"bad cell color", []string{"gen", "mesh", "solararray", "-cell-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {
