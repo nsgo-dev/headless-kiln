@@ -57,6 +57,8 @@ func (l *GreasePencilLayer) At(frame float64) int {
 // Drawing is one drawing: its strokes in drawing order.
 type Drawing struct {
 	Strokes []Stroke
+	// VertexGroups are the names of the vertex groups the strokes' Weights index.
+	VertexGroups []string
 }
 
 // Stroke is one stroke of a drawing, with a value per point.
@@ -76,6 +78,8 @@ type Stroke struct {
 	FillOpacity float32
 	// Type is the stroke's curve type: CurvePoly, CurveCatmullRom, CurveBezier or CurveNURBS.
 	Type int
+	// Weights are each point's vertex group weights, nil when the drawing has none.
+	Weights [][]Weight
 }
 
 // Curve types (the curve_type attribute), as Blender numbers them.
@@ -266,10 +270,20 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 	var cyclic []bool
 	var material []int32
 	var types []byte
+	var weights [][]Weight
 	for _, a := range r.attrs(geo, [][]string{{"point_data"}, nil, nil, nil, {"curve_data"}}, nil) {
 		switch a.domain {
 		case domainPoint:
 			switch {
+			case a.kind == "MDeformVert":
+				if dverts := r.f.ElemsAs(a.block, "MDeformVert"); len(dverts) == np {
+					weights = make([][]Weight, np)
+					for i, dv := range dverts {
+						for _, w := range r.f.ElemsAs(dv.Deref("dw"), "MDeformWeight") {
+							weights[i] = append(weights[i], Weight{Group: int(w.Int("def_nr")), Weight: float32(w.Float("weight"))})
+						}
+					}
+				}
 			case a.name == "position" && a.kind == "float3":
 				pos = r.floats(&a, np, 3)
 			case a.name == "radius" && a.kind == "float":
@@ -298,6 +312,9 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 		r.warn("grease_pencil", object, "a drawing's %d point positions could not be read and it is left out", np)
 		return d
 	}
+	for _, g := range geo.List("vertex_group_names") {
+		d.VertexGroups = append(d.VertexGroups, g.String("name"))
+	}
 	for c := range nc {
 		lo, hi := int(offsets[c]), int(offsets[c+1])
 		if lo < 0 || hi < lo || hi > np {
@@ -310,6 +327,9 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 			s.Opacity = append(s.Opacity, orDefault(opacity, i, 1))
 			if colors != nil {
 				s.Colors = append(s.Colors, [4]float32{colors[i*4], colors[i*4+1], colors[i*4+2], colors[i*4+3]})
+			}
+			if weights != nil {
+				s.Weights = append(s.Weights, weights[i])
 			}
 		}
 		if cyclic != nil {

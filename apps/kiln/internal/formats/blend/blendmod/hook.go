@@ -3,6 +3,7 @@ package blendmod
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -14,7 +15,7 @@ const (
 	warpInvert         = 2
 )
 
-// Hook is the Hook modifier: its vertices, those it lists or else those of its vertex group, follow the hook object, or the posed bone of it the hook names (its pose matrix, at its head), as it has moved since it was hooked (its world transform after the inverse stored when hooking), each by strength times its vertex group weight times the falloff of its distance from the centre. A modifier without a hook object moves nothing.
+// Hook is the Hook modifier: its vertices, those it lists or else those of its vertex group (every vertex for a Grease Pencil hook, whose falloff takes the square root of the distance), follow the hook object, or the posed bone of it the hook names (its pose matrix, at its head), as it has moved since it was hooked (its world transform after the inverse stored when hooking), each by strength times its vertex group weight times the falloff of its distance from the centre. A modifier without a hook object moves nothing.
 func Hook(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	target := md.Objects["object"]
@@ -36,7 +37,9 @@ func Hook(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 		}
 	}
 	weights := groupWeights(o, m, v.String("name"), v.Int("flag")&hookInvert != 0)
-	if indices == nil && weights == nil {
+	// A Grease Pencil hook (one without an index list) hooks every point, its influence weighing them, and measures its falloff by the square root of each point's distance from the centre, as Blender 5.2's does.
+	gp := !v.Has("indexar")
+	if indices == nil && weights == nil && !gp {
 		return m, nil
 	}
 	inv, _ := o.World.Inverse()
@@ -56,7 +59,11 @@ func Hook(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 		if hooked != nil && !hooked[vi] {
 			return p
 		}
-		w := strength * weightAt(weights, vi) * falloff(kind, curve, dist(p, centre), radius)
+		d := dist(p, centre)
+		if gp {
+			d = math.Sqrt(d)
+		}
+		w := strength * weightAt(weights, vi) * falloff(kind, curve, d, radius)
 		if w == 0 {
 			return p
 		}

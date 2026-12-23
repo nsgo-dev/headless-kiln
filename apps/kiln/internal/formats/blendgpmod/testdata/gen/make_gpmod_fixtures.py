@@ -71,6 +71,39 @@ pivot.rotation_euler = (0.0, 0.0, 0.4)
 pivot.scale = (1.0, 1.2, 1.0)
 scene.collection.objects.link(pivot)
 
+hook = bpy.data.objects.new("HookTarget", None)
+hook.location = (0.2, 0.1, 0.0)
+hook.rotation_euler = (0.0, 0.3, 0.2)
+scene.collection.objects.link(hook)
+
+lt = bpy.data.lattices.new("Lat")
+lt.points_u, lt.points_v, lt.points_w = 3, 3, 2
+lattice = bpy.data.objects.new("Lattice", lt)
+lattice.location = (0.0, 0.1, 0.2)
+lattice.scale = (2.6, 2.4, 1.2)
+scene.collection.objects.link(lattice)
+for i, p in enumerate(lt.points):
+    x, y, z = p.co
+    p.co_deform = (x + 0.08 * y, y + 0.1 * x * x, z + 0.05 * (i % 3))
+
+arm_data = bpy.data.armatures.new("Arm")
+arm = bpy.data.objects.new("Arm", arm_data)
+arm.location = (0.1, 0.0, 0.0)
+arm.rotation_euler = (0.0, 0.0, 0.2)
+scene.collection.objects.link(arm)
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode="EDIT")
+root = arm_data.edit_bones.new("Root")
+root.head, root.tail = (-1.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+tip = arm_data.edit_bones.new("Tip")
+tip.head, tip.tail, tip.parent = (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), root
+bpy.ops.object.mode_set(mode="OBJECT")
+arm.pose.bones["Root"].rotation_mode = "XYZ"
+arm.pose.bones["Root"].rotation_euler = (0.0, 0.0, 0.15)
+arm.pose.bones["Tip"].rotation_mode = "XYZ"
+arm.pose.bones["Tip"].rotation_euler = (0.2, 0.0, 0.5)
+arm.pose.bones["Tip"].location = (0.0, 0.1, 0.0)
+
 OBJECTS = []
 
 
@@ -90,6 +123,14 @@ def obj(name, kind, **props):
 
 
 obj("Plain", None)
+# Vertex groups belong to the Grease Pencil data, so the first object adds them for all; the weights go on the shared drawings' points, numbered across their strokes.
+for name in ("W", "Root", "Tip"):
+    OBJECTS[0].vertex_groups.new(name=name)
+for layer, n in ((a, 13), (b, 9)):
+    d = layer.frames[0].drawing
+    d.set_vertex_weights(vertex_group_name="W", indices=list(range(1, n)), weights=[i / (n - 1) for i in range(1, n)], assign_mode="REPLACE")
+    d.set_vertex_weights(vertex_group_name="Root", indices=list(range(n - 1)), weights=[1 - i / (n - 1) for i in range(n - 1)], assign_mode="REPLACE")
+    d.set_vertex_weights(vertex_group_name="Tip", indices=list(range(2, n)), weights=[0.2 + 0.6 * i / (n - 1) for i in range(2, n)], assign_mode="REPLACE")
 obj("Thickness", "GREASE_PENCIL_THICKNESS", thickness_factor=2.5)
 obj("ThicknessUniform", "GREASE_PENCIL_THICKNESS", use_uniform_thickness=True, thickness=0.04)
 obj("Opacity", "GREASE_PENCIL_OPACITY", color_factor=0.4)
@@ -119,6 +160,12 @@ obj("ArrayObject", "GREASE_PENCIL_ARRAY", count=3, use_relative_offset=False, us
 obj("ArrayMaterial", "GREASE_PENCIL_ARRAY", count=2, constant_offset=(0, 0, 0.5), use_constant_offset=True, use_relative_offset=False, replace_material=2)
 obj("Array", "GREASE_PENCIL_ARRAY", count=3, use_relative_offset=False, use_constant_offset=True, constant_offset=(0.5, 0.1, 0))
 obj("ArrayRelative", "GREASE_PENCIL_ARRAY", count=2, relative_offset=(1, 0.5, 0))
+obj("LatticeAll", "GREASE_PENCIL_LATTICE", object="Lattice")
+obj("LatticeWeighted", "GREASE_PENCIL_LATTICE", object="Lattice", strength=0.7, vertex_group_name="W")
+obj("HookFull", "GREASE_PENCIL_HOOK", object="HookTarget", strength=0.8, falloff_type="NONE")
+obj("HookFalloff", "GREASE_PENCIL_HOOK", object="HookTarget", falloff_type="SMOOTH", falloff_radius=1.2, vertex_group_name="W", invert_vertex_group=True)
+obj("ArmatureGroups", "GREASE_PENCIL_ARMATURE", object="Arm")
+obj("ArmatureMasked", "GREASE_PENCIL_ARMATURE", object="Arm", vertex_group_name="W")
 obj("Smooth", "GREASE_PENCIL_SMOOTH", factor=0.6, step=2)
 obj("SmoothAll", "GREASE_PENCIL_SMOOTH", factor=0.8, step=3, use_edit_strength=True, use_edit_thickness=True, use_smooth_ends=True)
 obj("Subdiv", "GREASE_PENCIL_SUBDIV", level=2)

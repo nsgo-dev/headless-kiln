@@ -2,6 +2,7 @@ package blendgpmod
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -11,6 +12,7 @@ type point struct {
 	pos             [3]float64
 	radius, opacity float64
 	color           [4]float64
+	weights         []blend.Weight
 }
 
 // points returns the points of s.
@@ -23,14 +25,21 @@ func points(s *blend.Stroke) []point {
 				p.color[k] = float64(c)
 			}
 		}
+		if i < len(s.Weights) {
+			p.weights = s.Weights[i]
+		}
 		ps[i] = p
 	}
 	return ps
 }
 
-// setPoints replaces the points of s with ps, keeping its vertex colours absent when it had none.
+// setPoints replaces the points of s with ps, keeping its vertex colours and weights absent when it had none.
 func setPoints(s *blend.Stroke, ps []point) {
-	colors := s.Colors != nil
+	colors, weights := s.Colors != nil, s.Weights != nil
+	s.Weights = nil
+	if weights {
+		s.Weights = make([][]blend.Weight, len(ps))
+	}
 	s.Positions = make([][3]float32, len(ps))
 	s.Radius = make([]float32, len(ps))
 	s.Opacity = make([]float32, len(ps))
@@ -44,13 +53,24 @@ func setPoints(s *blend.Stroke, ps []point) {
 		if colors {
 			s.Colors[i] = [4]float32{float32(p.color[0]), float32(p.color[1]), float32(p.color[2]), float32(p.color[3])}
 		}
+		if weights {
+			s.Weights[i] = p.weights
+		}
 	}
 }
 
-// sum returns Σ w[i]·ps[i] over every value of the points.
+// sum returns Σ w[i]·ps[i] over every value of the points, vertex group by vertex group for their weights.
 func sum(ps []point, w []float64) point {
 	var out point
 	for i, p := range ps {
+		for _, pw := range p.weights {
+			k := slices.IndexFunc(out.weights, func(x blend.Weight) bool { return x.Group == pw.Group })
+			if k < 0 {
+				out.weights = append(out.weights, blend.Weight{Group: pw.Group})
+				k = len(out.weights) - 1
+			}
+			out.weights[k].Weight += float32(w[i]) * pw.Weight
+		}
 		for k := range 3 {
 			out.pos[k] += w[i] * p.pos[k]
 		}
