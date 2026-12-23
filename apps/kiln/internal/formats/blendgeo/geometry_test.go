@@ -374,6 +374,9 @@ func TestSetMeshNormal(t *testing.T) { checkGeometryFixture(t, "normal_b52") }
 // geomTol, when a test sets it, is the tolerance attribute attr is held to in subtest name in place of floatTol.
 var geomTol func(name, attr string) float64
 
+// TestExtrudeMesh holds Extrude Mesh to Blender in each mode.
+func TestExtrudeMesh(t *testing.T) { checkGeometryFixture(t, "extrude_b52") }
+
 // TestSubdivideMesh holds Subdivide Mesh and Subdivision Surface to Blender. Below the first level, byte colours inside a face that is not a quad are held to one step of their sRGB bytes, which Blender's float rounding there moves either way. With UV Smooth set to All, the 2D vectors of SubsurfUV5 are not compared: on the test mesh's pentagon, whose corners include a non-manifold vertex, kiln's differ from Blender's by up to 0.08. SubsurfUVAllGrid holds the mode exactly on a manifold mesh.
 func TestSubdivideMesh(t *testing.T) {
 	geomTol = func(name, attr string) float64 {
