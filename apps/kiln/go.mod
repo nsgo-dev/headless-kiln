@@ -6,7 +6,7 @@ require (
 	github.com/hpinc/go3mf v0.24.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nsgo-dev/nsgo v0.7.0
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261222131325-74dd4f085e10
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261222163613-6f92a11b0451
 	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
