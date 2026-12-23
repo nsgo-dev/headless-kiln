@@ -55,18 +55,15 @@ func boneInfo(x *gn.Exec) error {
 		if !ok {
 			return blend.Identity()
 		}
-		if b.Connected {
-			t.Loc, t.DLoc = [3]float64{}, [3]float64{}
-		}
 		return t.Matrix()
 	}
 	var pose func(b *blend.Bone) blend.Mat4
 	pose = func(b *blend.Bone) blend.Mat4 {
-		if b.Parent == nil {
-			return b.Rest.Mul(basis(b))
+		parent := blend.Identity()
+		if b.Parent != nil {
+			parent = pose(b.Parent)
 		}
-		inv, _ := b.Parent.Rest.Inverse()
-		return pose(b.Parent).Mul(inv.Mul(b.Rest)).Mul(basis(b))
+		return b.PoseMatrix(parent, basis(b))
 	}
 	channel := blend.Identity()
 	if t, ok := channels[bone.Name]; ok {

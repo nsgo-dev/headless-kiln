@@ -591,27 +591,17 @@ func (st *State) world(o *Object) Mat4 {
 	return pw.Mul(m)
 }
 
-// bonePosed is bone b's posed matrix in armature object o's space at the state.
+// bonePosed is bone b's posed matrix in armature object o's space at the state, as it inherits its parent's.
 func (st *State) bonePosed(o *Object, b *Bone) Mat4 {
 	parent := Identity()
 	if b.Parent != nil {
 		parent = st.bonePosed(o, b.Parent)
 	}
-	return parent.Mul(st.boneLocal(o, b))
-}
-
-// boneLocal is bone b's posed matrix relative to its parent bone at the state: its rest relative to the parent's rest, times its pose.
-func (st *State) boneLocal(o *Object, b *Bone) Mat4 {
-	local := b.Rest
-	if b.Parent != nil {
-		if inv, ok := b.Parent.Rest.Inverse(); ok {
-			local = inv.Mul(b.Rest)
-		}
-	}
+	basis := Identity()
 	if t, ok := st.Objects[o].Pose[b.Name]; ok {
-		local = local.Mul(t.Matrix())
+		basis = t.Matrix()
 	}
-	return local
+	return b.PoseMatrix(parent, basis)
 }
 
 // rotationOf returns the rotation of m with its scale divided out.

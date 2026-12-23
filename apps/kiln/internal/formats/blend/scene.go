@@ -334,6 +334,10 @@ type Bone struct {
 	Length float64
 	// Deform is false for a bone set not to deform.
 	Deform bool
+	// NoInheritRotation is a bone whose Inherit Rotation is off, InheritScale how it takes on its parent's scale, and NoLocalLocation a bone whose Local Location is off, which reads its pose location in its parent's axes rather than its own; PoseMatrix poses a bone by them.
+	NoInheritRotation bool
+	InheritScale      InheritScale
+	NoLocalLocation   bool
 	// Relative is the bone's relative parenting: an object parented to it follows how the pose moves the bone from its rest, rather than the bone itself.
 	Relative bool
 	// Connected is a bone whose head stays on its parent's tail, so its pose location and anything constraints do to its location are ignored.
@@ -978,7 +982,7 @@ func (r *reader) armature(v Value) *Armature {
 	walk = func(list []Value, parent *Bone) {
 		for _, bv := range list {
 			flag := bv.Int("flag")
-			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<22) == 0, Relative: flag&(1<<23) != 0, Connected: flag&(1<<4) != 0}
+			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<12) == 0, Relative: flag&(1<<23) != 0, Connected: flag&(1<<4) != 0, NoInheritRotation: flag&(1<<9) != 0, InheritScale: InheritScale(bv.Int("inherit_scale_mode")), NoLocalLocation: flag&(1<<22) != 0}
 			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
 			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
 			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}

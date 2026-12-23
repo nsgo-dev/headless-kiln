@@ -547,7 +547,7 @@ func childOf(x *solveCtx) (blend.Mat4, bool) {
 	d := x.c.Data
 	flag := d.Int("flag")
 	// Child Of reads its target's world matrix in the owner space whatever its target space says, as Blender 5.2 does for a bone owner in Pose Space.
-	t := invert(x.space).Mul(x.tarWorld[0])
+	t := x.toOwn(x.tarWorld[0])
 	if flag&511 != 511 {
 		l, r, s := translation(t), normalized3(t), size(t)
 		e := matEuler(r, 1)

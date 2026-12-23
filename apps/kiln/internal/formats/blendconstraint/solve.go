@@ -152,34 +152,30 @@ func (sv *solver) setBone(o *blend.Object, b *blend.Bone, m blend.Mat4) {
 	}
 }
 
-// boneUnconstrained is b's pose matrix through its parent's final one, before its own constraints: the parent's pose times b's rest relative to the parent's rest times b's pose transform.
+// boneUnconstrained is b's pose matrix through its parent's final one, before its own constraints: its pose transform under the parent's pose as b inherits it.
 func (sv *solver) boneUnconstrained(o *blend.Object, b *blend.Bone) blend.Mat4 {
-	m := restLocal(b)
-	if b.Parent != nil {
-		m = sv.bone(o, b.Parent).Mul(m)
+	return b.PoseMatrix(sv.parentPose(o, b), sv.basis(o, b))
+}
+
+// parentPose is the final pose matrix of b's parent, the identity for a root bone.
+func (sv *solver) parentPose(o *blend.Object, b *blend.Bone) blend.Mat4 {
+	if b.Parent == nil {
+		return identity()
 	}
-	return m.Mul(sv.basis(o, b))
+	return sv.bone(o, b.Parent)
 }
 
 // basis is b's pose transform at the state.
 func (sv *solver) basis(o *blend.Object, b *blend.Bone) blend.Mat4 {
 	if os := sv.state(o); os != nil {
 		if t, ok := os.Pose[b.Name]; ok {
-			return connected(b, t.Matrix())
+			return t.Matrix()
 		}
 	}
 	if t, ok := o.Pose[b.Name]; ok {
-		return connected(b, t.Matrix())
+		return t.Matrix()
 	}
 	return identity()
-}
-
-// connected drops the location from a connected bone's pose transform m.
-func connected(b *blend.Bone, m blend.Mat4) blend.Mat4 {
-	if b.Connected && b.Parent != nil {
-		setTranslation(&m, vec3{})
-	}
-	return m
 }
 
 // refWorld is r's world matrix: the object's, or the bone's posed in the armature, its location moved toward the tail by headTail of the bone's length.
@@ -233,6 +229,33 @@ func (sv *solver) spaceMat(r ref, space int, c *Constraint) blend.Mat4 {
 	return identity()
 }
 
+// inheritLocal reports whether r is a bone read in its Local Space that does not inherit its parent's rotation and scale fully or reads its location in its parent's axes, so that no one matrix turns its pose matrices into its pose transforms; toSpace and fromSpace then pose it as its bone does (blend.Bone.PoseMatrix), under its parent's final pose matrix, which inheritLocal returns.
+func (sv *solver) inheritLocal(r ref, space int) (blend.Mat4, bool) {
+	if r.b == nil || space != spaceLocal || (r.b.InheritsFully() && !r.b.NoLocalLocation) {
+		return blend.Mat4{}, false
+	}
+	parent := sv.parentPose(r.o, r.b)
+	_, ok := r.b.BasisMatrix(parent, identity())
+	return parent, ok
+}
+
+// toSpace reads r's world matrix w in space, as spaceMat⁻¹·w.
+func (sv *solver) toSpace(r ref, space int, c *Constraint, w blend.Mat4) blend.Mat4 {
+	if parent, ok := sv.inheritLocal(r, space); ok {
+		m, _ := r.b.BasisMatrix(parent, invert(sv.world(r.o)).Mul(w))
+		return m
+	}
+	return invert(sv.spaceMat(r, space, c)).Mul(w)
+}
+
+// fromSpace is the world matrix of r that space reads as m, the inverse of toSpace.
+func (sv *solver) fromSpace(r ref, space int, c *Constraint, m blend.Mat4) blend.Mat4 {
+	if parent, ok := sv.inheritLocal(r, space); ok {
+		return sv.world(r.o).Mul(r.b.PoseMatrix(parent, m))
+	}
+	return sv.spaceMat(r, space, c).Mul(m)
+}
+
 // unconstrainedLocal is o's own transform matrix at the state.
 func (sv *solver) unconstrainedLocal(o *blend.Object) blend.Mat4 {
 	if os := sv.state(o); os != nil {
@@ -261,7 +284,7 @@ func (sv *solver) targetMat(c *Constraint, t Target, owner ref) (blend.Mat4, ble
 		rel := fromMat3(or.transpose().mul(tr), vec3{})
 		return rel.Mul(local).Mul(invert(rel)), w, true
 	}
-	return invert(sv.spaceMat(r, c.TarSpace, c)).Mul(w), w, true
+	return sv.toSpace(r, c.TarSpace, c, w), w, true
 }
 
 // apply applies the stack cs to owner r's world matrix w.
@@ -287,18 +310,16 @@ func (sv *solver) apply(r ref, cs []*Constraint, w blend.Mat4) blend.Mat4 {
 		if !ok || (needsTarget[c.Kind] && len(x.tars) == 0) {
 			continue
 		}
-		sm := sv.spaceMat(r, c.OwnSpace, c)
-		x.space = sm
-		x.own = invert(sm).Mul(w)
+		x.own = sv.toSpace(r, c.OwnSpace, c, w)
 		x.world = w
 		out, changed := fn(x)
 		if !changed {
 			continue
 		}
 		if ownInfluence[c.Kind] {
-			w = sm.Mul(out)
+			w = sv.fromSpace(r, c.OwnSpace, c, out)
 		} else {
-			w = interpolate(w, sm.Mul(out), inf)
+			w = interpolate(w, sv.fromSpace(r, c.OwnSpace, c, out), inf)
 		}
 	}
 	return w
@@ -326,8 +347,7 @@ type solveCtx struct {
 	world blend.Mat4
 	tars  []blend.Mat4
 	valid []bool
-	// space is the owner space's matrix, and tarWorld each target's world matrix.
-	space    blend.Mat4
+	// tarWorld is each target's world matrix.
 	tarWorld []blend.Mat4
 	// inf is the constraint's influence at the frame.
 	inf float64
@@ -340,3 +360,8 @@ var needsTarget = map[string]bool{
 }
 
 var optionalTarget = map[string]bool{"pivot": true, "action": true}
+
+// toOwn reads world matrix w in the owner space, as x.own reads the owner's.
+func (x *solveCtx) toOwn(w blend.Mat4) blend.Mat4 {
+	return x.sv.toSpace(x.owner, x.c.OwnSpace, x.c, w)
+}

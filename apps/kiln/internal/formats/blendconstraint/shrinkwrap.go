@@ -141,7 +141,7 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 		to := r.apply(r.transpose().apply(trackNormal)).normalized()
 		res = fromMat3(rotationBetween(r.apply(axis).normalized(), to).mul(r), out)
 	}
-	return invert(x.space).Mul(res), true
+	return x.toOwn(res), true
 }
 
 // project casts a ray from p, in the target's space whose inverse world matrix is twi, along the constraint's projection axis in its projection space, and its opposite with Project Opposite, to the nearest face it meets within the projection limit (none for 0): the hit, and the direction the wrap modes keep their distance along, back toward where the ray came from, or the surface's normal for Above Surface. A nearest face the cull setting culls is no hit; Invert Cull swaps front and back for the opposite ray.
