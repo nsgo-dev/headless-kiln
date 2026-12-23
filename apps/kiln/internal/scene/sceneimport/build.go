@@ -236,9 +236,10 @@ type builder struct {
 	points []builtPoints
 	// chans records each node channel the clips write, for optimizeChannels.
 	chans []glbChannel
-	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, recording it in nests for nestSkins.
+	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, which ExportGLB writes in place (ExportOptions.KeepSkinnedInPlace).
 	skinsInPlace bool
-	nests        []skinNest
+	// inPlace are the nodes skinsInPlace keeps a skinned mesh on.
+	inPlace []*scene3d.Node
 	// mayDrawNothing lets the scene draw nothing, as one scene of a .blend file of several may.
 	mayDrawNothing bool
 }
@@ -842,13 +843,9 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 		bd.drop("skin_unweighted", sk.name, fmt.Sprintf("%d vertices no joint weighs on follow the mesh's own node", unweighted))
 	}
 	dr.Skin = skin
+	// With skinsInPlace the mesh stays on its object's node, which glTF's skinning ignores the transform of, so ExportGLB writes it under the object's name and parent.
 	if bd.skinsInPlace && len(n.draws) == 1 {
-		// The mesh stays on its object's node, which glTF's skinning ignores the transform of, so that nestSkins can write it under the object's name and parent.
-		var parents []string
-		for p := n.node.Parent(); p != nil; p = p.Parent() {
-			parents = append(parents, p.Name)
-		}
-		bd.nests = append(bd.nests, skinNest{name: n.node.Name, parents: parents})
+		bd.inPlace = append(bd.inPlace, n.node)
 	} else {
 		node := scene3d.NewNode(n.name + "_skin")
 		_ = bd.b.Layers["main"].AddChild(node)
