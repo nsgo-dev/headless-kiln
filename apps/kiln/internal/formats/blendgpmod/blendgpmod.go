@@ -27,6 +27,8 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencillattice":  lattice,
 	"greasepencilhook":     hook,
 	"greasepencilarmature": armature,
+	"greasepencilmulti":    multiply,
+	"greasepencilenvelope": envelope,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
