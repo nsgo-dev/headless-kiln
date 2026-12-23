@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc/legacytex"
 )
 
-// F-curve modifiers were written from the Blender manual (Graph Editor: F-Curve Modifiers) and the behaviour of Blender 5.2 observed through bpy's FCurve.evaluate, without reference to Blender's source; the fmod fixture in testdata holds them to that behaviour.
+// F-curve modifiers were written from the Blender manual (Graph Editor: F-Curve Modifiers) and the behaviour of Blender 5.2 observed through bpy's FCurve.evaluate, without reference to Blender's source; the fmod and smooth fixtures in testdata hold them to that behaviour.
 
 // F-curve modifier types (FModifier.Type), numbered as bpy's FModifier.type enum numbers them.
 const (
@@ -79,6 +79,10 @@ type FModifier struct {
 	Size, Strength, Phase, NoiseOffset, Roughness, Lacunarity float64
 	Depth                                                     int
 	LegacyNoise                                               bool
+
+	// Sigma and Width shape a smooth modifier's Gaussian: it averages the curve over the Width whole frames each side, weighted by a Gaussian of Sigma times Width frames.
+	Sigma float64
+	Width int
 }
 
 // Noise blend modes (FModifier.NoiseBlend), numbered as bpy's FModifierNoise.blend_type enum numbers them.
@@ -145,6 +149,8 @@ func (r *reader) fmodifier(v Value) FModifier {
 	case fmodStepped:
 		m.UseStepStart, m.UseStepEnd = df&1 != 0, df&2 != 0
 		m.Step, m.StepOffset, m.StepStart, m.StepEnd = d.Float("step_size"), d.Float("offset"), d.Float("start_frame"), d.Float("end_frame")
+	case fmodSmooth:
+		m.Sigma, m.Width = d.Float("sigma"), int(d.Int("filter_width"))
 	}
 	return m
 }
@@ -155,15 +161,13 @@ func fmodName(t int) string {
 		return "Filter"
 	case fmodPython:
 		return "Python"
-	case fmodSmooth:
-		return "Smooth (Gaussian)"
 	}
 	return "unknown"
 }
 
-// weight is how much of modifier m's effect Eval applies at frame: none when muted, outside its frame range or of a kind Eval does not apply; else its influence, faded in and out at the ends of its range.
+// weight is how much of modifier m's effect Eval applies at frame: none when muted or outside its frame range; else its influence, faded in and out at the ends of its range.
 func (m *FModifier) weight(frame float64) float64 {
-	if m.Muted || m.Type == fmodSmooth {
+	if m.Muted {
 		return 0
 	}
 	w := 1.0
@@ -184,7 +188,7 @@ func (m *FModifier) weight(frame float64) float64 {
 	return w
 }
 
-// modified evaluates the curve with its modifiers at frame: the modifiers that move time (cycles, stepped, the frame limits) map the frame from the last up, the curve is evaluated there, and the ones that change the value (generator, built-in function, envelope, the value limits, a cycle's offset) apply from the first down, each blended in by its weight.
+// modified evaluates the curve with its modifiers at frame: the modifiers that move time (cycles, stepped, the frame limits) map the frame from the last up, the curve is evaluated there, smoothed by a smooth modifier, and the ones that change the value (generator, built-in function, envelope, noise, the value limits, a cycle's offset) apply from the first down, each blended in by its weight. A cycles or smooth modifier acts only at the top of the stack, as Blender's does; below another, even a muted one, it does nothing.
 func (c *FCurve) modified(frame float64) float64 {
 	t := frame
 	cycle := make([]float64, len(c.Modifiers))
@@ -197,6 +201,9 @@ func (c *FCurve) modified(frame float64) float64 {
 		var mapped float64
 		switch m.Type {
 		case fmodCycles:
+			if i > 0 {
+				continue
+			}
 			mapped, cycle[i] = c.cycleTime(m, t)
 		case fmodStepped:
 			mapped = m.stepTime(t)
@@ -214,6 +221,11 @@ func (c *FCurve) modified(frame float64) float64 {
 		t += (mapped - t) * w
 	}
 	v := c.base(t)
+	if m := &c.Modifiers[0]; m.Type == fmodSmooth {
+		if w := m.weight(frame); w != 0 {
+			v += (c.smooth(m, t) - v) * w
+		}
+	}
 	for i := range c.Modifiers {
 		m := &c.Modifiers[i]
 		w := m.weight(frame)
@@ -241,6 +253,30 @@ func (c *FCurve) modified(frame float64) float64 {
 			out += cycle[i]
 		}
 		v += (out - v) * w
+	}
+	return v
+}
+
+// smooth is the curve at t, before its modifiers, smoothed by smooth modifier m: at each whole frame the Gaussian-weighted average of the curve over the m.Width frames each side, its weights exp(-k² / 2(Sigma Width)²) at k frames off, normalised, and between whole frames a linear blend of the two around t.
+func (c *FCurve) smooth(m *FModifier, t float64) float64 {
+	n := max(m.Width, 1)
+	s := m.Sigma * float64(n)
+	if s <= 0 {
+		return c.base(t)
+	}
+	at := func(f float64) float64 {
+		var sum, total float64
+		for k := -n; k <= n; k++ {
+			w := math.Exp(-float64(k*k) / (2 * s * s))
+			sum += w * c.base(f+float64(k))
+			total += w
+		}
+		return sum / total
+	}
+	f := math.Floor(t)
+	v := at(f)
+	if u := t - f; u != 0 {
+		v += (at(f+1) - v) * u
 	}
 	return v
 }
