@@ -18,9 +18,9 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "reactor",
-		"-preset", "tokamak",
-		"-radius", "1.8",
+		"gen", "mesh", "reactorcore",
+		"-style", "solenoid-tokamak",
+		"-diameter", "3.6",
 		"-height", "3.6",
 		"-coils", "14",
 		"-pipes", "6",
@@ -34,7 +34,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outTokamak,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh reactor tokamak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh reactorcore tokamak exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mrctResult
@@ -68,13 +68,13 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "reactor",
-		"-preset", "compact",
-		"-radius", "1.2",
+		"gen", "mesh", "reactorcore",
+		"-style", "compact",
+		"-diameter", "2.4",
 		"-height", "1.8",
 		"-o", outCompact,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh reactor compact exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh reactorcore compact exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCompact) || !strings.Contains(stdout.String(), "preset=compact") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -86,19 +86,19 @@ func TestMeshReactorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "reactor"},
-		{"gen", "mesh", "reactor", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "reactor", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "reactor", "-radius", "0", "-o", outPath},
-		{"gen", "mesh", "reactor", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "reactor", "-coils", "3", "-o", outPath},
-		{"gen", "mesh", "reactor", "-coils", "33", "-o", outPath},
-		{"gen", "mesh", "reactor", "-pipes", "1", "-o", outPath},
-		{"gen", "mesh", "reactor", "-pipes", "17", "-o", outPath},
-		{"gen", "mesh", "reactor", "-rings", "1", "-o", outPath},
-		{"gen", "mesh", "reactor", "-rings", "17", "-o", outPath},
-		{"gen", "mesh", "reactor", "-segments", "7", "-o", outPath},
-		{"gen", "mesh", "reactor", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "reactorcore"},
+		{"gen", "mesh", "reactorcore", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-diameter", "0", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-coils", "3", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-coils", "33", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-pipes", "1", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-pipes", "17", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-rings", "1", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-rings", "17", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,23 @@ func TestMeshReactorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "reactor", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "reactorcore", "-style", "solenoid-tokamak", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad core-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	}
+}
+
+func TestMeshReactorFlagsRejectedElsewhere(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "reactorcore", "-style", "arcane", "-catwalk=false", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "compact", "-material", "copper", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "dilithium-warp", "-lit=false", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "warp", "-rings", "4", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-core-color", "#ff0000", "-o", outPath},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
+		}
 	}
 }

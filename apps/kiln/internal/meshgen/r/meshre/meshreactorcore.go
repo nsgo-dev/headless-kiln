@@ -47,7 +47,7 @@ const (
 
 var MeshreactorcoreCommand = &clikit.Command{
 	Name:    "meshreactorcore",
-	Summary: "Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, and heavy-water fission reactor GLBs",
+	Summary: "Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and room-sized tokamak, warp, fission, arcane, and compact reactor core GLBs",
 	Define:  mrctcDefine,
 }
 
@@ -164,10 +164,11 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		material string
 		seed     int64
 		asJSON   bool
+		prop     mrctFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrctcDefaultStyle, "reactor core `style`: warp, tokamak, or fission")
+	fs.StringVar(&style, "style", mrctcDefaultStyle, "reactor core `style`: warp, tokamak, or fission, or solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact for the room-sized tokamak with a central solenoid, dilithium warp core, pressurized fission vessel, arcane crystal cradle and boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes")
 	fs.Float64Var(&diameter, "diameter", 0, "overall reactor `diameter` in meters (0 = style default; otherwise in [2.0, 24.0])")
 	fs.Float64Var(&height, "height", 0, "overall reactor `height` in meters (0 = style default; otherwise in [2.5, 32.0])")
 	fs.IntVar(&coils, "coils", 0, "magnetic containment coil ring `count` (0 = style default; otherwise in [3, 16])")
@@ -177,6 +178,7 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&material, "material", mrctcDefaultMaterial, "material `preset`: titanium, industrial, copper, ceramic, or weathered")
 	fs.Int64Var(&seed, "seed", mrctcDefaultSeed, "deterministic PRNG `seed` for conduit, valve, and hardware variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	prop.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -188,8 +190,20 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if mrctValidStyle(styleNorm) {
+			return mrctRun(a, set, mrctArgs{
+				style: styleNorm, diameter: diameter, height: height, coils: coils, pipes: pipes, seed: seed, out: outPath, asJSON: asJSON, flags: prop,
+			})
+		}
 		if !mrctcValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be warp, tokamak, or fission, got %q", style)
+			return clikit.Usagef("-style must be warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact, got %q", style)
+		}
+		for _, name := range mrctOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact only", name)
+			}
 		}
 		matNorm := strings.ToLower(strings.TrimSpace(material))
 		if !mrctcValidMaterial(matNorm) {
