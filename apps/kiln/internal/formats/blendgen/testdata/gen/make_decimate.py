@@ -145,7 +145,15 @@ decimate(primitive("UnsubPrism", bpy.ops.mesh.primitive_cylinder_add, subdivide=
 decimate(primitive("UnsubCylinderFan", bpy.ops.mesh.primitive_cylinder_add, subdivide=1, vertices=8, end_fill_type="TRIFAN"), "exact", decimate_type="UNSUBDIV", iterations=1)
 decimate(primitive("UnsubMonkey", bpy.ops.mesh.primitive_monkey_add), "close", decimate_type="UNSUBDIV", iterations=1)
 
-# Collapse: kiln's own quadric collapses, held to Blender's within a distance.
+# Collapse: meshes of triangles whose errors never tie collapse as Blender's do; quads and the ties of symmetric meshes are held to Blender's within a distance.
+jitter = __import__("random").Random(11)
+ob = primitive("CollapseIco", bpy.ops.mesh.primitive_ico_sphere_add, subdivisions=2)
+for v in ob.data.vertices:
+    v.co *= 1 + jitter.uniform(-0.08, 0.08)
+decimate(ob, "exact", ratio=0.5, use_collapse_triangulate=True)
+verts = [(x + jitter.uniform(-0.2, 0.2), y + jitter.uniform(-0.2, 0.2), jitter.uniform(-0.3, 0.3)) for y in range(5) for x in range(5)]
+faces = [t for y in range(4) for x in range(4) for t in ((y * 5 + x, y * 5 + x + 1, (y + 1) * 5 + x + 1), (y * 5 + x, (y + 1) * 5 + x + 1, (y + 1) * 5 + x))]
+decimate(from_data("CollapseOpen", verts, faces), "exact", ratio=0.4, use_collapse_triangulate=True)
 decimate(primitive("CollapseSphere", bpy.ops.mesh.primitive_uv_sphere_add, segments=16, ring_count=8), "close", ratio=0.5, use_collapse_triangulate=True)
 decimate(primitive("CollapseMonkey", bpy.ops.mesh.primitive_monkey_add), "close", ratio=0.3, use_collapse_triangulate=True)
 decimate(primitive("CollapseQuads", bpy.ops.mesh.primitive_torus_add), "close", ratio=0.5)
