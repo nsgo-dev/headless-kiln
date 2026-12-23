@@ -13,8 +13,6 @@ var Generators = []*clikit.Command{
 	MeshforgeCommand,
 	MeshforgehearthCommand,
 	MeshforkliftCommand,
-	MeshforkliftpropCommand,
-	MeshforklifttruckCommand,
 	MeshfortressCommand,
 	MeshfortuneboxCommand,
 	MeshfoundryCommand,
