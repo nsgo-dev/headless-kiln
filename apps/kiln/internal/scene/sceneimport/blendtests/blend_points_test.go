@@ -12,6 +12,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
@@ -170,6 +173,43 @@ func TestConvertBlendPointClouds(t *testing.T) {
 		}
 	}
 }
+
+// TestConvertBlendPointCloudSizes builds the converted fixture as an NSGo Game scene and holds each point it draws to its world-space diameter, twice the radius Blender gives it, which NSGo Game reads from _RADIUS.
+func TestConvertBlendPointCloudSizes(t *testing.T) {
+	glb, _, rec := readPointFixture(t, sceneimport.BlendOptions{})
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd := &sceneformat.SceneDoc{Version: 2, Name: "points", Layers: []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{{ID: "points", Model: "points.glb"}}}}}
+	b, err := scenemodel.Build(sd, scene3d.NewNode("root"), pointModels{"points.glb": doc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, pc := range b.PointClouds {
+		r, ok := rec[pc.Node.Name]
+		if !ok {
+			continue
+		}
+		seen++
+		if !pc.SizeAttenuation || pc.Size != 1 || len(pc.Cloud.Sizes) != len(r.Radius) {
+			t.Fatalf("%s: size %v, attenuated %t, %d sizes; want world sizes for %d points", pc.Node.Name, pc.Size, pc.SizeAttenuation, len(pc.Cloud.Sizes), len(r.Radius))
+		}
+		for i, s := range pc.Cloud.Sizes {
+			if w := 2 * r.Radius[i]; math.Abs(float64(s)-w) > 1e-5 {
+				t.Errorf("%s point %d is %v across, want %v", pc.Node.Name, i, s, w)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("the scene draws %d of the fixture's 2 point clouds", seen)
+	}
+}
+
+type pointModels map[string]*gltf.Document
+
+func (m pointModels) Model(path string) (*gltf.Document, error) { return m[path], nil }
 
 // TestConvertBlendPointCloudSpheres draws the fixture's points as spheres: 80 triangles each, every vertex at its point's radius from the point in the world, carrying the point's attributes.
 func TestConvertBlendPointCloudSpheres(t *testing.T) {

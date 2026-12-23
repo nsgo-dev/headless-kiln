@@ -32,7 +32,7 @@ func (bi *blendImport) curves(o *blend.Object) (ixDraw, bool) {
 		return ixDraw{}, false
 	}
 	if slices.ContainsFunc(o.Materials, func(mt *blend.Material) bool { return mt != nil }) {
-		// NSGo Game draws glTF lines with their material, but its ExportGLB writes no lines to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
+		// NSGo Game draws glTF lines with their material, but kiln writes the lines itself (addPointPrimitives) and leaves materials out.
 		bi.bd.drop("material", o.Name, "the curves' material is left out of their glTF lines")
 	}
 	ip := bi.glPoints(o, pointMesh(&blend.PointCloud{Name: c.Name, Positions: e.Positions, Radius: e.Radius, Attributes: e.Attributes, Materials: c.Materials}))

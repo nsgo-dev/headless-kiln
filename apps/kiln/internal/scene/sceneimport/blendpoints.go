@@ -55,7 +55,7 @@ func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw 
 		return bi.meshDraw(o, sphereMesh(m, pc.Radius))
 	}
 	if slices.ContainsFunc(o.Materials, func(mt *blend.Material) bool { return mt != nil }) {
-		// NSGo Game draws glTF points with their material from nsgo-game#4257 on (https://github.com/nsgo-dev/nsgo-game/issues/4257), but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
+		// NSGo Game draws glTF points with their material, but kiln writes the points itself (addPointPrimitives) and leaves materials out.
 		bi.bd.drop("material", o.Name, "the point cloud's material is left out of its glTF points; -point-cloud spheres draws the points as spheres with it")
 	}
 	return ixDraw{points: bi.glPoints(o, m)}
@@ -113,9 +113,7 @@ func pointMesh(pc *blend.PointCloud) *blend.Mesh {
 	return m
 }
 
-// sphereMesh works around NSGo Game drawing glTF points at one size, without a per-point size attribute (https://github.com/nsgo-dev/nsgo-game/issues/4868): -point-cloud spheres draws each point at its radius this way.
-//
-// sphereMesh returns the mesh of points m with each point made a sphere of its radius, an icosahedron subdivided once into 80 triangles, its vertices carrying the point's colours and attributes.
+// sphereMesh returns the mesh of points m with each point made a sphere of its radius, an icosahedron subdivided once into 80 triangles, its vertices carrying the point's colours and attributes: -point-cloud spheres draws points as shaded spheres, as Cycles renders a point cloud, for viewers that draw glTF points flat or at one size.
 func sphereMesh(m *blend.Mesh, radius []float32) *blend.Mesh {
 	verts, tris := icosphere()
 	nv := len(verts)
@@ -189,7 +187,7 @@ func icosphere() ([][3]float32, [][3]int32) {
 	return verts, out
 }
 
-// addPointPrimitives works around ExportGLB writing no points or lines (https://github.com/nsgo-dev/nsgo-game/issues/4867): scenemodel.Built.PointClouds and Built.Lines, from nsgo-game#4257, are read from glTF but not written. Drop it once ExportGLB writes them.
+// addPointPrimitives works around ExportGLB's point clouds and lines: ExportGLB writes them from nsgo-game#4867 on (https://github.com/nsgo-dev/nsgo-game/issues/4867), but a scenemodel.PointCloudDrawable or LineDrawable built outside scenemodel cannot carry a material ID, so ExportGLB gives each its own copy of a material (scenemodel.PointCloudDrawable's hasMaterialID and materialID are unexported, pkg/scenemodel/point_cloud.go:50, and LineDrawable's, lines.go:39), and, every cloud then having a material of its own, copies of one cloud no longer share a mesh (exportExtraPrimitivesMesh, export_glb_points_lines.go:31). Drop it, writing the points and lines through Built.PointClouds and Built.Lines with their materials, once a built drawable can name a material ID.
 //
 // addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points, or for curves one LINES primitive (mode 1) joining them by its indices: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh. In a GLB of several glTF scenes, the nodes are looked for among scope, those of the scene pts was built for.
 func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) math3d.Vec3, scope map[int]bool) ([]byte, []Drop, error) {
