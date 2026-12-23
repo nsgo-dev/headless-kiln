@@ -1,4 +1,4 @@
-package meshat
+package meshq
 
 import (
 	"errors"
@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	matvqDefaultStyle  = "utility"
 	matvqDefaultWidth  = 0.0
 	matvqDefaultDepth  = 0.0
 	matvqDefaultHeight = 0.0
@@ -27,12 +26,6 @@ const (
 	matvqDefaultLit    = true
 	matvqDefaultSeed   = int64(1)
 )
-
-var MeshatvCommand = &clikit.Command{
-	Name:    "meshatv",
-	Summary: "Generate procedural 4x4 utility quad bike ATV, motocross sport quad, and tactical recon 4-wheeler GLBs",
-	Define:  matvqDefine,
-}
 
 type matvqOptions struct {
 	Style  string
@@ -67,84 +60,90 @@ type matvqResult struct {
 	matvqReport
 }
 
-func matvqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		steer   float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// matvqStyles maps the -preset values of gen mesh quadbike that build the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler kiln gen mesh atv made, before it was merged into quadbike, to that builder's own style names.
+var matvqStyles = map[string]string{"ranch": "utility", "motocross": "sport", "tactical": "tactical"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", matvqDefaultStyle, "ATV `style`: utility, sport, or tactical")
-	fs.Float64Var(&width, "width", matvqDefaultWidth, "overall lateral `width` in metres (0 preserves style proportion)")
-	fs.Float64Var(&depth, "depth", matvqDefaultDepth, "overall `depth` (length) in metres (0 preserves style proportion)")
-	fs.Float64Var(&height, "height", matvqDefaultHeight, "overall `height` in metres (0 uses style default: 1.28 utility, 1.12 sport, 1.72 tactical)")
-	fs.Float64Var(&steer, "steer", matvqDefaultSteer, "front wheel and handlebar `steering` angle in degrees (-30..30)")
-	fs.BoolVar(&lit, "lit", matvqDefaultLit, "illuminate twin front LED headlights and rear brake taillight")
-	fs.Int64Var(&seed, "seed", matvqDefaultSeed, "deterministic PRNG `seed` for subtle tread and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// matvqOnly are the flags that only those presets read.
+var matvqOnly = []string{"lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh atv takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh atv needs -o <output.glb>")
-		}
+// matvqFlags are those presets' own flags.
+type matvqFlags struct {
+	lit bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "utility", "sport", "tactical":
-		default:
-			return clikit.Usagef("-style must be utility, sport, or tactical, got %q", style)
-		}
+func (f *matvqFlags) define(fs *flag.FlagSet) {
+	fs.BoolVar(&f.lit, "lit", matvqDefaultLit, "with -preset ranch, motocross or tactical, light the twin front LED headlights and rear brake taillight")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if math.IsNaN(steer) || math.IsInf(steer, 0) || steer < -30 || steer > 30 {
-			return clikit.Usagef("-steer must be finite and in [-30, 30], got %v", steer)
-		}
+// matvqArgs are the quadbike flags those presets read besides their own.
+type matvqArgs struct {
+	preset                       string
+	width, length, height, steer float64
+	seed                         int64
+	out                          string
+	asJSON                       bool
+	flags                        matvqFlags
+}
 
-		opts := matvqOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Steer:  steer,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := matvqWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := matvqResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshatv"},
-			matvqReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, steer=%.1fdeg, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Height, rep.Depth, rep.Steer, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func matvqPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// matvqRun builds -preset ranch, motocross or tactical with those builds' own defaults for every flag left unset: a size of 0, which keeps each build's proportions, no steering and seed 1.
+func matvqRun(a *clikit.IO, set map[string]bool, v matvqArgs) error {
+	for _, name := range []string{"wheel-radius", "racks", "segments", "paint-color", "frame-color", "tire-color", "seat-color", "light-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	width := matvqPick(set, "width", v.width, matvqDefaultWidth)
+	depth := matvqPick(set, "length", v.length, matvqDefaultDepth)
+	height := matvqPick(set, "height", v.height, matvqDefaultHeight)
+	steer := matvqPick(set, "steer-angle", v.steer, matvqDefaultSteer)
+	seed := matvqPick(set, "seed", v.seed, matvqDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0 with -preset %s, got %v", v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-length must be finite and >= 0 with -preset %s, got %v", v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0 with -preset %s, got %v", v.preset, height)
+	}
+	if math.IsNaN(steer) || math.IsInf(steer, 0) || steer < -30 || steer > 30 {
+		return clikit.Usagef("-steer-angle must be finite and in [-30, 30] with -preset %s, got %v", v.preset, steer)
+	}
+
+	opts := matvqOptions{
+		Style:  matvqStyles[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Steer:  steer,
+		Lit:    v.flags.lit,
+		Seed:   seed,
+	}
+
+	rep, err := matvqWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := matvqResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshquadbike"},
+		matvqReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, size=%.2fx%.2fx%.2fm, steer=%.1fdeg, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Height, rep.Depth, rep.Steer, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // ============================================================================
@@ -1726,7 +1725,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 	switch opts.Style {
 	case "utility", "sport", "tactical":
 	default:
-		return nil, matvqReport{}, fmt.Errorf("gen mesh atv: unknown style %q", opts.Style)
+		return nil, matvqReport{}, fmt.Errorf("gen mesh quadbike: unknown style %q", opts.Style)
 	}
 
 	ms := matvqNewMeshSet()
@@ -1852,7 +1851,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("atv")
 	if err := root.AddChild(node); err != nil {
-		return nil, matvqReport{}, fmt.Errorf("gen mesh atv: build scene graph: %w", err)
+		return nil, matvqReport{}, fmt.Errorf("gen mesh quadbike: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1922,7 +1921,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 
 func matvqWriteGLB(outPath string, opts matvqOptions) (matvqReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return matvqReport{}, errors.New("gen mesh atv: output path is required")
+		return matvqReport{}, errors.New("gen mesh quadbike: output path is required")
 	}
 	built, rep, err := matvqBuild(opts)
 	if err != nil {
@@ -1930,13 +1929,13 @@ func matvqWriteGLB(outPath string, opts matvqOptions) (matvqReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return matvqReport{}, fmt.Errorf("gen mesh atv: export glb: %w", err)
+		return matvqReport{}, fmt.Errorf("gen mesh quadbike: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return matvqReport{}, fmt.Errorf("gen mesh atv: mkdir: %w", err)
+		return matvqReport{}, fmt.Errorf("gen mesh quadbike: mkdir: %w", err)
 	}
 	if err := matvqWriteFileAtomic(outPath, glbBytes); err != nil {
-		return matvqReport{}, fmt.Errorf("gen mesh atv: write %s: %w", outPath, err)
+		return matvqReport{}, fmt.Errorf("gen mesh quadbike: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

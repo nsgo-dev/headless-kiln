@@ -182,6 +182,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex circuitry` | `texcircuit` |
 | `gen tex circuitgold` | `texcircuitboard` |
 | `gen mesh ambulance` | `meshambulancevan` |
+| `gen mesh quadbike` | `meshatv` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
