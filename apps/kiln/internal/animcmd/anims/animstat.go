@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -14,7 +13,7 @@ import (
 
 var AnimstatCommand = &clikit.Command{
 	Name:    "animstat",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Inspect animation clips, motion range, loop closure, and CI/CD budgets in a GLB",
 	Define:  asttDefine,
 }
@@ -54,9 +53,11 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("animstat takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animstat input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animstat", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if maxClips < 0 {
 			return clikit.Usagef("-max-clips must be >= 0, got %d", maxClips)
 		}
@@ -80,7 +81,7 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animstat"},
 		}
 
-		rep, err := animcore.InspectAnimStatGLB(in, animcore.AnimStatOptions{
+		rep, err := animcore.InspectAnimStatGLB(src, animcore.AnimStatOptions{
 			Clip:              clip,
 			MaxClips:          maxClips,
 			MaxDuration:       maxDuration,
@@ -103,6 +104,7 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
+		rep.Input = in
 
 		doc.AnimStatReport = &rep
 		if !asJSON {

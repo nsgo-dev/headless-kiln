@@ -197,7 +197,7 @@ func TestAnimResampleCLIErrors(t *testing.T) {
 		{"missing_output", []string{"animresample", inPath}, ExitUsage},
 		{"bad_fps_zero", []string{"animresample", "-fps", "0", "-o", outPath, inPath}, ExitUsage},
 		{"bad_fps_high", []string{"animresample", "-fps", "300", "-o", outPath, inPath}, ExitUsage},
-		{"bad_input_ext", []string{"animresample", "-o", outPath, filepath.Join(dir, "in.obj")}, ExitUsage},
+		{"bad_input_ext", []string{"animresample", "-o", outPath, filepath.Join(dir, "in.txt")}, ExitUsage},
 		{"bad_output_ext", []string{"animresample", "-o", filepath.Join(dir, "out.obj"), inPath}, ExitUsage},
 		{"unknown_clip_json", []string{"animresample", "-clip", "Missing", "-json", "-o", outPath, inPath}, ExitFailed},
 	}

@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animtrimCommand = &cliassemble2.Command{
 	Name:    "animtrim",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Trim static lead-in/tail dead air or crop animation clips to an exact time range",
 	Define:  atrmDefine,
 }
@@ -59,9 +60,11 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animtrim takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animtrim input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animtrim", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animtrim requires -o <output.glb>")
 		}
@@ -115,7 +118,7 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animimport.TrimAnimGLB(in, out, animimport.AnimTrimOptions{
+		rep, err := animimport.TrimAnimGLB(src, out, animimport.AnimTrimOptions{
 			Clip:         clip,
 			Auto:         auto,
 			AutoExplicit: autoExplicit,
@@ -134,6 +137,7 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimTrimReport = &rep
 		if !asJSON {

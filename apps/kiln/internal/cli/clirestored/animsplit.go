@@ -11,12 +11,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var animsplitCommand = &cliassemble2.Command{
 	Name:    "animsplit",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Split a monolithic glTF animation timeline into multiple named clips with exact boundary interpolation",
 	Define:  asplDefineCommand,
 }
@@ -55,9 +56,11 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return clicore.Usagef("animsplit takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animsplit input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animsplit", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			return clicore.Usagef("animsplit requires -o <output.glb>")
 		}
@@ -98,7 +101,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 					names = append(names, n)
 				}
 			}
-			glb, err := os.ReadFile(in)
+			glb, err := os.ReadFile(src)
 			if err != nil {
 				return fail(err)
 			}
@@ -125,7 +128,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			}
 		}
 
-		rep, err := animimport.SplitAnimGLB(in, out, animimport.AnimSplitOptions{
+		rep, err := animimport.SplitAnimGLB(src, out, animimport.AnimSplitOptions{
 			SourceClip: clipName,
 			Ranges:     ranges,
 			KeepSource: keepSource,
@@ -134,6 +137,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimSplitReport = &rep
 		if !asJSON {

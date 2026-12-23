@@ -150,7 +150,7 @@ func TestAnimBakeCLIUsageErrors(t *testing.T) {
 	if code, _, _ := clitest1.RunCapture(t, "animbake"); code != clicore.ExitUsage {
 		t.Fatalf("missing arg: exit %d, want %d", code, clicore.ExitUsage)
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.obj"); code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
+	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.txt"); code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
 		t.Fatalf("non-glb arg: exit %d stderr=%q", code, stderr)
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.glb", "-pos-tol", "-1"); code != clicore.ExitUsage || !strings.Contains(stderr, "-pos-tol") {

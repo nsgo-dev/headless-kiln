@@ -73,7 +73,7 @@ func (c *Command) Kit(a *App) *clikit.Command {
 
 // kitIO returns a's streams.
 func (a *App) KitIO() *clikit.IO {
-	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator}
+	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator, ImportModel: climesh.ImportModelGLB}
 }
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.

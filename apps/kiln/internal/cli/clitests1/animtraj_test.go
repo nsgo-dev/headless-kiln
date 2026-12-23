@@ -199,7 +199,7 @@ func TestAnimTrajCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"no args", []string{"animtraj"}},
-		{"non-glb input", []string{"animtraj", filepath.Join(dir, "in.obj")}},
+		{"non-glb input", []string{"animtraj", filepath.Join(dir, "in.txt")}},
 		{"low fps", []string{"animtraj", inPath, "-fps", "0.5"}},
 		{"high fps", []string{"animtraj", inPath, "-fps", "300"}},
 		{"negative contact height", []string{"animtraj", inPath, "-contact-height", "-0.1"}},

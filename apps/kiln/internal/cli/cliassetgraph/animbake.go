@@ -76,9 +76,11 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("animbake takes one animated .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animbake input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animbake", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".baked.glb"
 		} else if !strings.EqualFold(filepath.Ext(out), ".glb") {
@@ -146,7 +148,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		glb, err := os.ReadFile(in)
+		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
 		}

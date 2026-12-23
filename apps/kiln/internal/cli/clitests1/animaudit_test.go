@@ -232,7 +232,7 @@ func TestAnimAuditCLIErrors(t *testing.T) {
 	}
 
 	// Non-.glb extension -> ExitUsage.
-	code, _, stderr := clitest1.RunCapture(t, "animaudit", filepath.Join(dir, "model.obj"))
+	code, _, stderr := clitest1.RunCapture(t, "animaudit", filepath.Join(dir, "model.txt"))
 	if code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
 		t.Fatalf("bad ext: code=%d stderr=%s", code, stderr)
 	}

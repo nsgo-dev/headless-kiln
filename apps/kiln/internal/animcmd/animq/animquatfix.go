@@ -12,7 +12,7 @@ import (
 
 var AnimquatfixCommand = &clikit.Command{
 	Name:    "animquatfix",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations",
 	Define:  aqfxDefine,
 }
@@ -44,9 +44,11 @@ func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("animquatfix takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animquatfix input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animquatfix", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("animquatfix requires -o <output.glb>")
 		}
@@ -69,10 +71,11 @@ func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := animslice.FixAnimQuatsGLB(in, out, opts)
+		rep, err := animslice.FixAnimQuatsGLB(src, out, opts)
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimQuatFixReport = &rep
 		if !asJSON {

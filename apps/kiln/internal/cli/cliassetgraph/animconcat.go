@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animconcatCommand = &cliassemble2.Command{
 	Name:    "animconcat",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Chain multiple animation clips into a single montage with smooth crossfade transitions",
 	Define:  acncDefine,
 }
@@ -47,9 +48,11 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animconcat takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animconcat input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animconcat", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animconcat requires -o <output.glb>")
 		}
@@ -76,7 +79,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.ConcatAnimGLB(in, out, animslice.AnimConcatOptions{
+		rep, err := animslice.ConcatAnimGLB(src, out, animslice.AnimConcatOptions{
 			Clips:    clips,
 			OutName:  outName,
 			BlendSec: blendSec,
@@ -86,6 +89,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimConcatReport = &rep
 		if !asJSON {

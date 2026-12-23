@@ -13,7 +13,7 @@ import (
 
 var AnimresampleCommand = &clikit.Command{
 	Name:    "animresample",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Bake and resample glTF animation tracks onto a uniform game framerate",
 	Define:  arsmDefineCommand,
 }
@@ -45,9 +45,11 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			return clikit.Usagef("animresample takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animresample input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animresample", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("animresample requires -o <output.glb>")
 		}
@@ -66,7 +68,7 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := animrootmotion.ResampleAnimFPSGLB(in, out, animrootmotion.AnimResampleFPSOptions{
+		rep, err := animrootmotion.ResampleAnimFPSGLB(src, out, animrootmotion.AnimResampleFPSOptions{
 			FPS:        fps,
 			Clip:       clip,
 			IncludeEnd: includeEnd,
@@ -75,6 +77,7 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimResampleFPSReport = &rep
 		if !asJSON {

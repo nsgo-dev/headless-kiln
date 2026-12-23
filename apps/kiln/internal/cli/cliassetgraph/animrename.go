@@ -9,11 +9,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animrenameCommand = &cliassemble2.Command{
 	Name:    "animrename",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Batch-rename glTF animation clips and skeleton bone/node names (Mixamo/Blender prefix stripper and clip mapper)",
 	Define:  arnmDefine,
 }
@@ -52,9 +53,11 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("animrename takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animrename input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animrename", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("animrename requires -o <output.glb>")
 		}
@@ -84,7 +87,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animcore.RenameAnimGLB(in, out, animcore.AnimRenameOptions{
+		rep, err := animcore.RenameAnimGLB(src, out, animcore.AnimRenameOptions{
 			ClipMap:         clipMap,
 			StripClipPrefix: stripClipPrefix,
 			AddClipPrefix:   addClipPrefix,
@@ -98,6 +101,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimRenameReport = &rep
 		if !asJSON {

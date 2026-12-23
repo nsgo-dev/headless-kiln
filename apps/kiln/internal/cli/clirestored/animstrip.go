@@ -10,11 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animstripCommand = &cliassemble2.Command{
 	Name:    "animstrip",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Strip animation tracks, filter clips, collapse constant channels, and normalize rotation quaternions in a .glb",
 	Define:  astrDefineCommand,
 }
@@ -51,9 +52,11 @@ func astrDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return clicore.Usagef("animstrip takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clicore.Usagef("animstrip input %q must be a .glb file", in)
+		src, done, err := a.KitIO().ModelGLB("animstrip", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if out == "" {
 			return clicore.Usagef("animstrip requires -o <output.glb>")
 		}
@@ -77,7 +80,7 @@ func astrDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := animslice.StripAnimGLB(in, out, animslice.AnimStripOptions{
+		rep, err := animslice.StripAnimGLB(src, out, animslice.AnimStripOptions{
 			KeepClips:        keepList,
 			DropClips:        dropList,
 			DropScale:        dropScale,
@@ -89,6 +92,7 @@ func astrDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimStripReport = &rep
 		if !asJSON {

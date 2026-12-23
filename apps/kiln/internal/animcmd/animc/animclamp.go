@@ -13,7 +13,7 @@ import (
 
 var AnimclampCommand = &clikit.Command{
 	Name:    "animclamp",
-	Args:    "<input.glb>",
+	Args:    "<model" + clikit.ModelArgExts + ">",
 	Summary: "Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits",
 	Define:  aclpDefine,
 }
@@ -57,9 +57,11 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("animclamp takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return clikit.Usagef("animclamp input %q must be a .glb file", in)
+		src, done, err := a.ModelGLB("animclamp", in)
+		if err != nil {
+			return err
 		}
+		defer done()
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("animclamp requires -o <output.glb>")
 		}
@@ -181,10 +183,11 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := animslice.ClampAnimGLB(in, out, opts)
+		rep, err := animslice.ClampAnimGLB(src, out, opts)
 		if err != nil {
 			return fail(err)
 		}
+		rep.Input = in
 
 		doc.AnimClampReport = &rep
 		if !asJSON {

@@ -236,7 +236,7 @@ func TestAnimQuatFixCLIErrors(t *testing.T) {
 		},
 		{
 			name:     "non-glb input",
-			args:     []string{"animquatfix", "-o", out, filepath.Join(dir, "in.obj")},
+			args:     []string{"animquatfix", "-o", out, filepath.Join(dir, "in.txt")},
 			wantCode: ExitUsage,
 		},
 		{

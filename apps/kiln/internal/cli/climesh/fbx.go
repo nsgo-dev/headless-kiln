@@ -210,20 +210,35 @@ func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	case IsBlend(path):
 		glb, _, err = ConvertBlendFile(path, sceneimport.BlendOptions{})
 	case isOBJOrSTL(path):
-		var sc *sceneclothedit1.Scene
-		if sc, _, err = LoadAssetScene(path); err != nil {
-			return nil, true, err
-		}
-		var anims []scenemodel.GLBAnimation
-		clips, _ := scenefbx.ModelClips(sc.Built, 30)
-		for _, mc := range clips {
-			anims = append(anims, mc.Animation)
-		}
-		glb, _, err = sceneexportglb.ExportGLB(sc.Built, anims)
+		glb, err = assetSceneGLB(path)
 	default:
 		return nil, false, nil
 	}
 	return glb, true, err
+}
+
+// assetSceneGLB loads the model at path as kiln import stages it and writes it as a .glb, its clips sampled at 30 frames a second, as kiln convert does for an .obj, .stl or .gltf.
+func assetSceneGLB(path string) ([]byte, error) {
+	sc, _, err := LoadAssetScene(path)
+	if err != nil {
+		return nil, err
+	}
+	var anims []scenemodel.GLBAnimation
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
+	for _, mc := range clips {
+		anims = append(anims, mc.Animation)
+	}
+	glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
+	return glb, err
+}
+
+// ImportModelGLB is ImportGLB that also converts a .gltf, as kiln convert does, for a command that reads only .glb files (clikit.IO.ImportModel).
+func ImportModelGLB(path string) (glb []byte, ok bool, err error) {
+	if strings.EqualFold(filepath.Ext(path), ".gltf") {
+		glb, err = assetSceneGLB(path)
+		return glb, true, err
+	}
+	return ImportGLB(path)
 }
 
 // isOBJOrSTL reports whether path names an .obj or .stl file.
