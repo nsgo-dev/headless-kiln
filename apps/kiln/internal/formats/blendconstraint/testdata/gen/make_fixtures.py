@@ -832,6 +832,50 @@ def ik_limits(x):
     ik_case("ik_rotation", x + 3, use_rotation=True)
 
 
+@case
+def ik_limits_one(x):
+    # Each chain reaches one limit at a time: a swing limit on one bone, or a twist limit on one.
+    swing = {"root": dict(use_ik_limit_x=True, ik_min_x=-0.1, ik_max_x=0.1, use_ik_limit_z=True, ik_min_z=-0.2, ik_max_z=0.15)}
+    ik_case("ik_limit_swing", x, rig=ik_rig("ik_limit_swing", x, bones=swing))
+    twist = {"mid": dict(use_ik_limit_y=True, ik_min_y=-0.05, ik_max_y=0.05)}
+    ik_case("ik_limit_twist", x + 1.5, rig=ik_rig("ik_limit_twist", x + 1.5, bones=twist))
+
+
+@case
+def ik_rotations(x):
+    for i, props in enumerate([dict(), dict(use_location=False), dict(orient_weight=0.3, weight=0.6, use_stretch=True), dict(use_tail=False)]):
+        name = "ik_rotation_%d" % i
+        rig = ik_rig(name, x + 1.5 * i, bones={"mid": dict(ik_stretch=0.3)} if i == 2 else None)
+        c = ik_case(name, x + 1.5 * i, rig=rig, use_rotation=True, **props)
+        wobble(c.target, (0.3, -0.2, 0.5), (0.6, 0.5, 0.4), "rotation_euler")
+
+
+@case
+def ik_pole_influences(x):
+    for i, props in enumerate([dict(influence=0.5), dict(influence=0.3, use_tail=False, use_rotation=False)]):
+        name = "ik_pole_influence_%d" % i
+        pole = empty(name + "_pole", loc=(x + 1.5 * i - 1, 2.5, 1))
+        wobble(pole, (x + 1.5 * i - 1, 2.5, 1), (0.5, 0.4, 0.3))
+        ik_case(name, x + 1.5 * i, pole_target=pole, pole_angle=0.4, **props)
+
+
+@case
+def ik_locks_one(x):
+    # Bones free about one axis, posed away from their rest.
+    bones = {"root": dict(lock_ik_x=True, lock_ik_y=True), "mid": dict(lock_ik_y=True, lock_ik_z=True)}
+    ik_case("ik_lock_one", x, reach=1.2, rig=ik_rig("ik_lock_one", x, bones=bones))
+
+
+@case
+def ik_shared(x):
+    # Two IK constraints whose chains share bones: one from the same root, one rooted at the middle bone.
+    for i, n in enumerate([0, 1]):
+        name = "ik_shared_%d" % i
+        ao = ik_case(name, x + 1.5 * i).id_data
+        t = ik_target(name + "_t2", x + 1.5 * i - 0.5, 0.8)
+        add(ao.pose.bones["mid"], "IK", target=t, chain_count=n)
+
+
 def main():
     name = ARGS[1] if len(ARGS) > 1 else "constraints_b52"
     reset()
