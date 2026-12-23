@@ -26,48 +26,15 @@ func distributePointsInGrid(x *gn.Exec) error {
 	if err != nil {
 		return err
 	}
+	in, err := scatterInputs(x, x.Prop("custom1"))
+	if err != nil {
+		return err
+	}
 	var pos []gn.Vec3
-	switch mode := x.Prop("custom1"); mode {
-	case distributeRandom:
-		density, err := x.Single("Density", gn.TFloat)
-		if err != nil {
+	if g != nil {
+		if pos, err = in.scatter(g); err != nil {
 			return err
 		}
-		seed, err := x.Single("Seed", gn.TInt)
-		if err != nil {
-			return err
-		}
-		if g != nil {
-			if pos, err = gridRandom(g, float64(density.F[0]), seed.I[0]); err != nil {
-				return err
-			}
-		}
-	case distributeGrid:
-		spacing, err := x.Single("Spacing", gn.TVector)
-		if err != nil {
-			return err
-		}
-		threshold, err := x.Single("Threshold", gn.TFloat)
-		if err != nil {
-			return err
-		}
-		if g != nil {
-			sp := spacing.Vec(0)
-			var step [3]float64
-			ok := true
-			for a, s := range [3]float32{sp.X, sp.Y, sp.Z} {
-				col := math.Sqrt(g.Transform[4*a]*g.Transform[4*a] + g.Transform[4*a+1]*g.Transform[4*a+1] + g.Transform[4*a+2]*g.Transform[4*a+2])
-				step[a] = math.Abs(float64(s)) / col
-				ok = ok && step[a] > 0 && !math.IsInf(step[a], 0) && !math.IsNaN(step[a])
-			}
-			if ok {
-				if pos, err = gridLattice(g, step, float64(threshold.F[0])); err != nil {
-					return err
-				}
-			}
-		}
-	default:
-		return fmt.Errorf("Distribute Points in Grid mode %d is not evaluated", mode)
 	}
 	pc := &gn.PointCloud{}
 	a := gn.NewArray(gn.TVector, len(pos))
@@ -75,6 +42,104 @@ func distributePointsInGrid(x *gn.Exec) error {
 		a.SetVec(i, p)
 	}
 	pc.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: a})
+	x.Set("Points", gn.GeometryValue(&gn.Geometry{Points: pc}))
+	return nil
+}
+
+// scatterSettings are the inputs of Distribute Points in Grid and in Volume that the mode reads.
+type scatterSettings struct {
+	mode      int64
+	density   float64
+	seed      int32
+	spacing   gn.Vec3
+	threshold float64
+}
+
+// scatterInputs reads the inputs mode uses.
+func scatterInputs(x *gn.Exec, mode int64) (scatterSettings, error) {
+	in := scatterSettings{mode: mode}
+	switch mode {
+	case distributeRandom:
+		density, err := x.Single("Density", gn.TFloat)
+		if err != nil {
+			return in, err
+		}
+		seed, err := x.Single("Seed", gn.TInt)
+		if err != nil {
+			return in, err
+		}
+		in.density, in.seed = float64(density.F[0]), seed.I[0]
+	case distributeGrid:
+		spacing, err := x.Single("Spacing", gn.TVector)
+		if err != nil {
+			return in, err
+		}
+		threshold, err := x.Single("Threshold", gn.TFloat)
+		if err != nil {
+			return in, err
+		}
+		in.spacing, in.threshold = spacing.Vec(0), float64(threshold.F[0])
+	default:
+		return in, fmt.Errorf("Distribute Points mode %d is not evaluated", mode)
+	}
+	return in, nil
+}
+
+// scatter returns the points the settings place in float grid g.
+func (in scatterSettings) scatter(g *gn.Grid) ([]gn.Vec3, error) {
+	if in.mode == distributeRandom {
+		return gridRandom(g, in.density, in.seed)
+	}
+	var step [3]float64
+	for a, s := range [3]float32{in.spacing.X, in.spacing.Y, in.spacing.Z} {
+		col := math.Sqrt(g.Transform[4*a]*g.Transform[4*a] + g.Transform[4*a+1]*g.Transform[4*a+1] + g.Transform[4*a+2]*g.Transform[4*a+2])
+		step[a] = math.Abs(float64(s)) / col
+		if !(step[a] > 0) || math.IsInf(step[a], 0) {
+			return nil, nil
+		}
+	}
+	return gridLattice(g, step, in.threshold)
+}
+
+// distributePointsInVolume scatters points in each float grid of the volume, in the volume's order and each from the same Seed, as Distribute Points in Grid does by the same Mode, and gives every point a radius of 0.05; grids of other types hold no points.
+func distributePointsInVolume(x *gn.Exec) error {
+	geo, err := x.Geometry("Volume")
+	if err != nil {
+		return err
+	}
+	mode, err := x.Single("Mode", gn.TMenu)
+	if err != nil {
+		return err
+	}
+	in, err := scatterInputs(x, int64(mode.I[0]))
+	if err != nil {
+		return err
+	}
+	var pos []gn.Vec3
+	if geo.Volume != nil {
+		for _, ng := range geo.Volume.Grids {
+			if ng.Grid == nil || ng.Grid.Type != gn.TFloat {
+				continue
+			}
+			p, err := in.scatter(ng.Grid)
+			if err != nil {
+				return err
+			}
+			if len(pos)+len(p) > maxVoxels {
+				return fmt.Errorf("the volume's grids make more than %d points", maxVoxels)
+			}
+			pos = append(pos, p...)
+		}
+	}
+	a := gn.NewArray(gn.TVector, len(pos))
+	r := gn.NewArray(gn.TFloat, len(pos))
+	for i, p := range pos {
+		a.SetVec(i, p)
+		r.F[i] = 0.05
+	}
+	pc := &gn.PointCloud{}
+	pc.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: a})
+	pc.Set(&gn.Attribute{Name: "radius", Domain: gn.Point, DataType: gn.DFloat, Data: r})
 	x.Set("Points", gn.GeometryValue(&gn.Geometry{Points: pc}))
 	return nil
 }
