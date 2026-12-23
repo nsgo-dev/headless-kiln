@@ -1,4 +1,4 @@
-// Package gnutil evaluates the utility nodes of Blender's geometry nodes that carry values rather than compute them: bundles (Combine, Separate and Join Bundle, Get and Store Bundle Item, Get Nested Bundle Paths), Enable Output, and the List Length and Get List Item nodes that read the lists Get Nested Bundle Paths makes. Closures need the evaluator's frames and are evaluated by package gn.
+// Package gnutil evaluates the utility nodes of Blender's geometry nodes that carry values rather than compute them: bundles (Combine, Separate and Join Bundle, Get and Store Bundle Item, Get Nested Bundle Paths) and Enable Output. Closures need the evaluator's frames and are evaluated by package gn.
 //
 // Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_bundle_fixtures.py, without reference to Blender's source code.
 package gnutil
@@ -17,8 +17,6 @@ func Nodes() gn.Registry {
 		"NodeStoreBundleItem":      {Exec: storeBundleItem},
 		"NodeGetNestedBundlePaths": {Exec: nestedBundlePaths},
 		"NodeEnableOutput":         {Exec: enableOutput},
-		"GeometryNodeListLength":   {Exec: listLength},
-		"GeometryNodeListGetItem":  {Exec: listGetItem},
 	}
 }
 

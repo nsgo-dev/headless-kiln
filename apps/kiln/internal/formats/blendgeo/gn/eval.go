@@ -89,6 +89,8 @@ type frame struct {
 	zone   *Zone
 	call   *Node
 	caller *frame
+	// args are the inputs of a call of the frame's closure by a node other than Evaluate Closure, by name.
+	args map[string]Value
 	// repeat is set for an iteration of a repeat zone, whose parent is the frame that runs the zone.
 	repeat *repeatStep
 	depth  int
@@ -328,6 +330,11 @@ func (f *frame) run(n *Node) (map[*Socket]Value, error) {
 		}
 		return nil, fmt.Errorf("%s: %w", n.Label(), err)
 	}
+	if x.lists {
+		if err := x.listOutputs(); err != nil {
+			return nil, fmt.Errorf("%s: %w", n.Label(), err)
+		}
+	}
 	f.done[n] = x.outs
 	return x.outs, nil
 }
@@ -353,6 +360,9 @@ type Exec struct {
 	Env  *Env
 	f    *frame
 	outs map[*Socket]Value
+	// lists is set once a list is read as a field, making the node's field outputs lists of the longest one's length.
+	lists bool
+	listN int
 }
 
 // In returns the value of the input with the identifier or name key, as its socket's type; a missing socket is an error.
@@ -378,6 +388,9 @@ func (x *Exec) Field(key string, t Type) (*Field, error) {
 	v, err := x.In(key)
 	if err != nil {
 		return nil, err
+	}
+	if v.List != nil {
+		v = FieldValue(x.listField(v.List))
 	}
 	if v.Field == nil {
 		return nil, fmt.Errorf("the input %s is a %s, not a %s", key, v.Type, t)

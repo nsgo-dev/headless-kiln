@@ -44,7 +44,15 @@ func evaluateClosure(x *Exec) error {
 
 // closureInput is the value the call of the frame's closure gives the input s of the zone's Closure Input node: the caller's input of the same name, zero when there is none or its type does not convert.
 func (f *frame) closureInput(s *Socket) (Value, error) {
-	if f.zone == nil || f.call == nil || s.Node != f.zone.In {
+	if f.zone == nil || s.Node != f.zone.In {
+		return ZeroValue(s.Type), nil
+	}
+	if f.call == nil {
+		if v, ok := f.args[s.Name]; ok {
+			if c, ok := v.Convert(s.Type); ok {
+				return c, nil
+			}
+		}
 		return ZeroValue(s.Type), nil
 	}
 	// The first input of an Evaluate Closure node is the closure itself.
@@ -60,6 +68,24 @@ func (f *frame) closureInput(s *Socket) (Value, error) {
 		return c, nil
 	}
 	return ZeroValue(s.Type), nil
+}
+
+// CallClosure calls closure c with the inputs args, by name, as a node that is not Evaluate Closure calls one, and returns its outputs by name; the first of several outputs of one name is the one returned.
+func (x *Exec) CallClosure(c *Closure, args map[string]Value) (map[string]Value, error) {
+	cf := newFrame(x.Env, c.frame.tree, c.frame, nil)
+	cf.zone, cf.args = c.Zone, args
+	out := map[string]Value{}
+	for _, r := range ItemSockets(c.Zone.Out.Inputs) {
+		if _, ok := out[r.Name]; ok {
+			continue
+		}
+		v, err := cf.input(r)
+		if err != nil {
+			return nil, err
+		}
+		out[r.Name] = v
+	}
+	return out, nil
 }
 
 // byName returns the socket of ss named name, nil for none.

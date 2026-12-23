@@ -16,10 +16,31 @@ type Value struct {
 	ID       blend.Value
 	// List is set for a list of a data type, one element per value, as the socket's list structure carries it.
 	List *Array
+	// Items is set for a list of another type, such as geometry or objects, one value per item; it is non-nil, if empty, for such a list.
+	Items []Value
 }
 
 // ListValue returns the value that is list a.
 func ListValue(a *Array) Value { return Value{Type: a.Type, List: a} }
+
+// ItemsValue returns the list of type t, not a data type, of the values items.
+func ItemsValue(t Type, items []Value) Value {
+	if items == nil {
+		items = []Value{}
+	}
+	return Value{Type: t, Items: items}
+}
+
+// IsList reports whether v is a list.
+func (v Value) IsList() bool { return v.List != nil || v.Items != nil }
+
+// Len is the number of items of list v, 0 for a value that is not a list.
+func (v Value) Len() int {
+	if v.List != nil {
+		return v.List.Len()
+	}
+	return len(v.Items)
+}
 
 // FieldValue returns the value that is field f.
 func FieldValue(f *Field) Value { return Value{Type: f.Type, Field: f} }
@@ -45,6 +66,12 @@ func (v Value) Convert(to Type) (Value, bool) {
 	if v.Type == to {
 		return v, true
 	}
+	if v.List != nil && to.Data() {
+		if !CanConvert(v.Type, to) {
+			return Value{}, false
+		}
+		return ListValue(ConvertArray(v.List, to)), true
+	}
 	if v.Field != nil && to.Data() {
 		f, ok := Convert(v.Field, to)
 		if !ok {
@@ -61,8 +88,8 @@ func (v Value) String() string {
 		return v.Field.single.String()
 	case v.Field != nil:
 		return fmt.Sprintf("%s field", v.Type)
-	case v.List != nil:
-		return fmt.Sprintf("%s list of %d", v.Type, v.List.Len())
+	case v.IsList():
+		return fmt.Sprintf("%s list of %d", v.Type, v.Len())
 	}
 	return v.Type.String()
 }
