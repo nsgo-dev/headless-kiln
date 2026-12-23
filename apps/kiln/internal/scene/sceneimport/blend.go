@@ -50,6 +50,9 @@ type BlendOptions struct {
 	PointCloud string
 	// FileName is the .blend's own file name, such as scene.blend, which names the directory Blender keeps a simulation's disk cache in (blendcache_scene); without it such caches are not found.
 	FileName string
+	// scene names the scene read, empty for the active one; anyScene lets it draw nothing, as ConvertBlend reads every scene and requires only one of them to draw.
+	scene    string
+	anyScene bool
 }
 
 // The poses BlendOptions.Pose takes.
@@ -86,7 +89,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	if dir == "" || !fs.ValidPath(dir) {
 		dir = "."
 	}
-	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName})
+	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName, Scene: opts.scene})
 	if err != nil {
 		return nil, nil, rep, nil, fmt.Errorf("scene: %w", err)
 	}
@@ -98,6 +101,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	read := len(sc.Warnings)
 	bd := newBuilder(&rep)
 	bd.skinsInPlace = true
+	bd.mayDrawNothing = opts.anyScene
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
 		tex:            &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
@@ -158,11 +162,48 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	return b, anims, rep, bi, err
 }
 
-// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG.
+// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (joinScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
 func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
-	b, anims, rep, bi, err := readBlend(data, fsys, dir, opts)
+	opts.anyScene = true
+	glb, rep, sc, err := convertBlendScene(data, fsys, dir, opts)
 	if err != nil {
 		return nil, rep, err
+	}
+	draws := rep.draws()
+	parts := []blendScenePart{{name: sc.Name, glb: glb}}
+	if len(sc.Scenes) > 1 {
+		rep.Scenes = sc.Scenes
+		var others []sceneReport
+		for _, name := range sc.Scenes {
+			if name == sc.Name {
+				continue
+			}
+			o := opts
+			o.scene = name
+			g, r, _, err := convertBlendScene(data, fsys, dir, o)
+			if err != nil {
+				return nil, rep, fmt.Errorf("%w (scene %s)", err, name)
+			}
+			parts = append(parts, blendScenePart{name: name, glb: g})
+			others = append(others, sceneReport{name: name, rep: r})
+			draws = draws || r.draws()
+		}
+		addSceneReports(&rep, others)
+	}
+	if !draws {
+		return nil, rep, errors.New("scene: the .blend file draws no triangles")
+	}
+	if glb, err = joinScenes(parts, sc.Scenes); err != nil {
+		return nil, rep, fmt.Errorf("scene: write the .blend's scenes: %w", err)
+	}
+	return glb, rep, nil
+}
+
+// convertBlendScene converts one scene of a .blend file, opts.scene or the active one, to a GLB of its own.
+func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, *blend.Scene, error) {
+	b, anims, rep, bi, err := readBlend(data, fsys, dir, opts)
+	if err != nil {
+		return nil, rep, nil, err
 	}
 	sources := bi.tex.sources
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
@@ -180,30 +221,30 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	}
 	exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
 	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
-		return nil, rep, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
 	glb, err := nestSkins(buf.Bytes(), bi.bd.nests)
 	if err != nil {
-		return nil, rep, fmt.Errorf("scene: place the .blend's skinned meshes: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: place the .blend's skinned meshes: %w", err)
 	}
 	if glb, err = keepSourceImages(glb, sources); err != nil {
-		return nil, rep, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
 	}
 	glb, drops, err := addPointPrimitives(glb, bi.bd.points, bi.bd.point)
 	if err != nil {
-		return nil, rep, fmt.Errorf("scene: add the .blend point clouds: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
 	}
 	rep.Dropped = append(rep.Dropped, drops...)
 	if glb, err = addMaterialExtensions(glb, bi.exts); err != nil {
-		return nil, rep, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
 	}
 	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
-		return nil, rep, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
 	}
 	if glb, err = optimizeChannels(glb, bi.bd.chans); err != nil {
-		return nil, rep, fmt.Errorf("scene: optimize the .blend's animation channels: %w", err)
+		return nil, rep, nil, fmt.Errorf("scene: optimize the .blend's animation channels: %w", err)
 	}
-	return glb, rep, nil
+	return glb, rep, bi.sc, nil
 }
 
 type blendImport struct {
@@ -667,7 +708,7 @@ func (bi *blendImport) armatureActions(add func(*blend.Action, blendUse)) {
 		}
 		if len(slots) == 0 {
 			if !bi.played(a) {
-				bi.bd.drop("animation", a.Name, "no object plays the action, which is left out: "+why)
+				bi.bd.drop("animation", a.Name, unplayed+", which is left out: "+why)
 			}
 			continue
 		}

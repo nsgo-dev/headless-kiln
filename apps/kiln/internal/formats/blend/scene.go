@@ -16,6 +16,8 @@ type Scene struct {
 	Version int
 	// Name is the scene's name.
 	Name string
+	// Scenes names every scene the file holds, in file order, which is bpy.data.scenes' order and the order Blender's glTF exporter writes them as glTF scenes in; Options.Scene picks the one Read takes out.
+	Scenes []string
 	// FileName is the .blend's file name as Options.FileName gives it, which Blender names a simulation's disk cache directory after (blendcache_<name without .blend>); empty when not given.
 	FileName string
 	// Objects lists every object of the scene's collections, each after its parent.
@@ -392,6 +394,8 @@ type Options struct {
 	Open func(path string) ([]byte, error)
 	// FileName is the .blend's own file name, such as scene.blend, which the file does not record; Scene.FileName carries it to what reads files named after it, such as a simulation's disk cache.
 	FileName string
+	// Scene names the scene to take out, one of Scene.Scenes; empty takes the active scene.
+	Scene string
 }
 
 // ReadOptions is Read with options.
@@ -449,7 +453,7 @@ func (r *reader) warn(kind, target, format string, args ...any) {
 // keepGLTF ends each warning about data Read leaves out.
 const keepGLTF = "; export glTF from Blender to keep it"
 
-// Scene takes out the file's active scene: the one the file was saved showing, else its first.
+// Scene takes out the file's active scene: the one the file was saved showing, else its first, as Blender's glTF exporter makes it the glTF file's default scene.
 func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
@@ -480,9 +484,24 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	if r.sc.WorkingSpace != "Linear Rec.709" {
 		r.warn("color_space", r.sc.WorkingSpace, "the file's working colour space is %s; kiln reads its colours as Linear Rec.709, the space glTF takes them in", r.sc.WorkingSpace)
 	}
-	if !scene.Valid() {
-		if scs := f.BlocksByCode(IDCode("SC")); len(scs) > 0 {
-			scene = f.View(scs[0])
+	scs := f.BlocksByCode(IDCode("SC"))
+	for _, b := range scs {
+		r.sc.Scenes = append(r.sc.Scenes, f.View(b).IDName())
+	}
+	if opts.Scene != "" {
+		i := slices.Index(r.sc.Scenes, opts.Scene)
+		if i < 0 {
+			return nil, fmt.Errorf("blend: the file has no scene %q", opts.Scene)
+		}
+		scene = f.View(scs[i])
+	}
+	if !scene.Valid() && len(scs) > 0 {
+		scene = f.View(scs[0])
+	}
+	// bpy.data.scenes lists the scenes linked from libraries after the file's own, and Blender's glTF exporter writes them too.
+	for _, b := range f.BlocksByCode(placeholderCode) {
+		if name := f.View(b).String("name"); strings.HasPrefix(name, "SC") {
+			r.warn("linked_library", name[2:], "the scene is linked from a library and is left out%s", keepGLTF)
 		}
 	}
 	var obs []*Block

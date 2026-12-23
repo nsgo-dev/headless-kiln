@@ -12,4 +12,6 @@ How the channels of a .blend scene's clips are thinned in blendstep.go (optimize
 - blender/exp/animation/sampled/object/keyframes.py, armature/keyframes.py and shapekeys/keyframes.py (fcurve_is_constant and which keys a constant channel keeps), for when a channel holds, which channels are left out and which keep only their first and last keys;
 - blender/exp/animation/sampled/object/sampler.py, armature/sampler.py and shapekeys/sampler.py (__gather_interpolation), for whether a sampled channel is written STEP or LINEAR.
 
+Which scenes the GLB of a .blend file holds in blendscenes.go (joinScenes), every scene in the file's order, a background set among them, with the active scene the default one and an empty scene written with its name alone, follows the same exporter's blender/exp/gather.py (gather_gltf2 and __gather_scene), rewritten in Go over the GLBs kiln writes for each scene.
+
 What Blender's colour management, world mist, light probes and speakers mean was taken from the Blender manual and Blender's Python API and matched to the values Blender 5.2 reports by the generator in testdata/gen, without using Blender's GPL source.
