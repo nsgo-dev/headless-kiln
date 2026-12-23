@@ -153,6 +153,8 @@ type ixMesh struct {
 	col    [][4]float64
 	groups [][]uint32
 	points []int
+	// uvSets are the UV sets after uv, written as TEXCOORD_1 on, v up as uv.
+	uvSets [][][2]float64
 	// targets are the mesh's morph targets, which an ixDraw's morph names.
 	targets []ixTarget
 	// custom are the mesh's custom vertex attributes, written as glTF attributes of their names.
@@ -560,6 +562,17 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 			if m.uv != nil {
 				mesh.UVs = append(mesh.UVs, math3d.Vec2{X: float32(m.uv[v][0]), Y: float32(1 - m.uv[v][1])})
 			}
+			for i, set := range m.uvSets {
+				t := math3d.Vec2{X: float32(set[v][0]), Y: float32(1 - set[v][1])}
+				if i == 0 {
+					mesh.UV2s = append(mesh.UV2s, t)
+					continue
+				}
+				for len(mesh.ExtraUVs) < i {
+					mesh.ExtraUVs = append(mesh.ExtraUVs, nil)
+				}
+				mesh.ExtraUVs[i-1] = append(mesh.ExtraUVs[i-1], t)
+			}
 			if m.col != nil {
 				c := m.col[v]
 				colors = append(colors, math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: float32(c[3])})
@@ -588,7 +601,7 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 				// A skinned or morphed mesh keeps one vertex per corner the skin weighs and the targets move, so its normals are smoothed over the vertices as they are rather than split at creases.
 				mesh.Normals = smoothNormals(mesh)
 			} else if err := mesh.GenerateNormals(true, math.Pi/3); err != nil {
-				// GenerateNormals splits vertices at creases and carries LinearColors and UVs with them.
+				// GenerateNormals splits vertices at creases and carries LinearColors and the UV sets with them.
 				return fmt.Errorf("scene: mesh %s normals: %w", m.name, err)
 			}
 		}
