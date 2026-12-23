@@ -958,3 +958,78 @@ func TestViewKeyboardShortcutsHeadless(t *testing.T) {
 		t.Fatalf("[ shortcut clip = %q, want idle", pl.ClipName)
 	}
 }
+
+func TestViewPersistentLiveGPUAndShadingFallback(t *testing.T) {
+	asset := loadTestCube(t)
+	st := NewState(asset)
+	st.Device = DeviceAuto
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return View(cx, st)
+	}, nsgotest.Size(640, 480), nsgotest.ManualFrames())
+
+	// On a GPU-capable window, kiln-preview stays on a persistent live gpu.View at rest.
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:kiln-preview-viewport-gpu")) == 1
+	})
+	app.FrameAt(time.Now())
+	app.Settle()
+
+	// Switching to CPU-only shading unmounts gpu.View.
+	st.SetShading(ShadingMatCap)
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:kiln-preview-viewport-gpu")) == 0
+	})
+
+	// Switching back to GPU-capable shading remounts gpu.View persistently.
+	st.SetShading(ShadingClay)
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:kiln-preview-viewport-gpu")) == 1
+	})
+}
+
+func TestViewGestureDoesNotBounceCameraBack(t *testing.T) {
+	asset := loadTestCube(t)
+	st := NewState(asset)
+	st.Device = DeviceAuto
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return View(cx, st)
+	}, nsgotest.Size(640, 480), nsgotest.ManualFrames())
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:kiln-preview-viewport-gpu")) == 1
+	})
+	app.FrameAt(time.Now())
+	app.Settle()
+
+	camBefore, revBefore, _ := st.Snapshot()
+
+	// Wheel gesture updates state once and must not bounce back via async cx.Post.
+	app.Wheel("id:kiln-preview-viewport-input", core.Point{Y: -60}, core.Modifiers{})
+	app.Settle()
+
+	camAfterWheel, revAfterWheel, _ := st.Snapshot()
+	if camAfterWheel.Distance >= camBefore.Distance {
+		t.Fatalf("wheel did not zoom in: %v -> %v", camBefore.Distance, camAfterWheel.Distance)
+	}
+	if revAfterWheel != revBefore+1 {
+		t.Fatalf("wheel bumped state revision by %d, want 1 (no feedback bounce)", revAfterWheel-revBefore)
+	}
+
+	// Non-stateful Settle passes must not change camera or revision.
+	app.Settle()
+	camSettled, revSettled, _ := st.Snapshot()
+	if camSettled != camAfterWheel || revSettled != revAfterWheel {
+		t.Fatalf("camera/rev drifted after settle: (%+v, %d) -> (%+v, %d)", camAfterWheel, revAfterWheel, camSettled, revSettled)
+	}
+
+	// Host-driven camera change (ResetCamera) still propagates cleanly.
+	st.ResetCamera()
+	app.Settle()
+	camReset, _, _ := st.Snapshot()
+	if camReset != st.Home {
+		t.Fatalf("ResetCamera did not restore home camera: got %+v, want %+v", camReset, st.Home)
+	}
+}

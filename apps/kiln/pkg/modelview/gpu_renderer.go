@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -39,6 +40,17 @@ func (o gpuFrameOptions) transparent() bool {
 	return !o.ShowSky && o.Background == 0
 }
 
+// shadowCacheKey captures the inputs that determine non-camera-dependent shadow
+// map contents so orbiting a static scene can reuse already-rendered shadow maps.
+type shadowCacheKey struct {
+	renderer    *scenemodel.Renderer
+	built       *scenemodel.Built
+	lightingRev uint64
+	animRev     uint64
+	shading     Shading
+	info        scenemodel.ShadowInfo
+}
+
 // gpuRenderer draws a built scenemodel onto a gpu.Device using scenemodel.Renderer,
 // supporting transparent compositing (matching kiln.Session Transparent: true),
 // Lit/Clay/Wireframe/Normal shading, ground grid, and lighting rebuilds.
@@ -54,11 +66,14 @@ type gpuRenderer struct {
 	ssrRTW int
 	ssrRTH int
 
-	lightingRev uint64
-	hasDrawn    bool
-	lastRev     uint64
-	lastW       int
-	lastH       int
+	lightingRev       uint64
+	hasDrawn          bool
+	lastRev           uint64
+	lastW             int
+	lastH             int
+	shadowValid       bool
+	shadowKey         shadowCacheKey
+	shadowRecordCount uint64
 }
 
 func newGPURenderer(dev *gpu.Device, built *scenemodel.Built, sampleCount int) (*gpuRenderer, error) {
@@ -138,6 +153,7 @@ func (r *gpuRenderer) SetBuilt(built *scenemodel.Built, lightingRev uint64) erro
 		r.lightingRev = lightingRev
 	}
 	r.hasDrawn = false
+	r.shadowValid = false
 	return nil
 }
 
@@ -160,6 +176,8 @@ func (r *gpuRenderer) rebuildForLighting(rev uint64) error {
 	}
 	r.scene = sr
 	r.lightingRev = rev
+	r.hasDrawn = false
+	r.shadowValid = false
 	return nil
 }
 
@@ -219,8 +237,10 @@ func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		return false, err
 	}
 	activeScene.SetViewport(float32(w), float32(h))
-	activeScene.ResetLODHistory()
-	activeScene.ResetVisibility()
+	if !r.hasDrawn {
+		activeScene.ResetLODHistory()
+		activeScene.ResetVisibility()
+	}
 
 	useSceneLighting := r.built != nil && r.built.HasSceneLighting()
 	if useSceneLighting {
@@ -234,12 +254,28 @@ func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 	}
 
 	// Record depth prepass and shadow maps, matching kiln.Session's pipeline so
-	// still and live renders agree in shading, shadows, and framing.
+	// still and live renders agree in shading, shadows, and framing. Skip
+	// re-recording shadow maps when scene, lighting, pose, and shading are
+	// unchanged and active shadows do not depend on the camera frustum or eye.
 	if err := activeScene.RecordDepthPrepass(enc); err != nil {
 		return false, err
 	}
 	if useSceneLighting && sceneShading == scenemodel.ShadingLit {
-		activeScene.RecordShadows(enc)
+		info := activeScene.ShadowInfo()
+		key := shadowCacheKey{
+			renderer:    activeScene,
+			built:       r.built,
+			lightingRev: r.lightingRev,
+			animRev:     opts.AnimRev,
+			shading:     shading,
+			info:        info,
+		}
+		if !r.shadowValid || r.shadowKey != key || shadowsDependOnCamera(r.built, info) {
+			activeScene.RecordShadows(enc)
+			r.shadowRecordCount++
+			r.shadowKey = key
+			r.shadowValid = true
+		}
 	}
 
 	wantWire := shading == ShadingWireframe || opts.ShowWireframe
@@ -402,7 +438,42 @@ func (r *gpuRenderer) Close() error {
 		r.scene = nil
 	}
 	r.hasDrawn = false
+	r.shadowValid = false
 	return err
+}
+
+// shadowsDependOnCamera reports whether any active shadow pass depends on the
+// camera frustum or eye position (such as CSM cascades, directional maxDistance
+// clipping, distance-faded local lights, or view-dependent terrain chunks).
+func shadowsDependOnCamera(built *scenemodel.Built, info scenemodel.ShadowInfo) bool {
+	if !info.Directional.Active && !info.Spot.Active && !info.Point.Active {
+		return false
+	}
+	if info.Directional.Active {
+		if info.Directional.TileCount > 1 || info.Directional.Cascades[0].Far > 0 || info.Directional.Cascades[0].TexelSize > 0 {
+			return true
+		}
+	}
+	if built == nil {
+		return true
+	}
+	if len(built.TerrainList) > 0 {
+		return true
+	}
+	for _, l := range built.Lights {
+		if l == nil || !l.Doc.Shadows {
+			continue
+		}
+		if l.Doc.Kind == sceneformat.LightDirectional && l.Doc.Shadow.MaxDistance > 0 {
+			return true
+		}
+		if l.Doc.Kind == sceneformat.LightPoint || l.Doc.Kind == sceneformat.LightSpot || l.Doc.Kind == sceneformat.LightArea {
+			if l.Doc.Fade.Begin > 0 || l.Doc.Fade.Length > 0 || l.Doc.Fade.Shadow > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func noSky(*gpu.RenderPass) {}

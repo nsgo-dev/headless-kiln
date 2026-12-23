@@ -377,6 +377,18 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 	return img, devInfo, nil
 }
 
+func (s *stillSession) resolvedMSAA(fallback int) int {
+	if s != nil && s.session != nil {
+		if m := s.session.Options().MSAA; m > 0 {
+			return m
+		}
+	}
+	if fallback > 0 {
+		return fallback
+	}
+	return defaultCPUMSAA
+}
+
 func (s *stillSession) Close() error {
 	if s == nil {
 		return nil

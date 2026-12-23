@@ -83,6 +83,10 @@ func (c *Controller) SetCamera(cam OrbitCamera) {
 		return
 	}
 	c.mu.Lock()
+	if c.hasCamera && c.camera == cam {
+		c.mu.Unlock()
+		return
+	}
 	c.camera = cam
 	c.hasCamera = true
 	c.revision++

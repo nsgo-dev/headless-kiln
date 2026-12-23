@@ -99,7 +99,11 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 			s.info = rendercore.CPUDeviceInfo(o.Device, "the hardware renderer cannot draw this configuration: "+err.Error())
 		}
 		if s.info.Device == rendercore.DeviceCPU {
-			msaa, err = openMSAA(firstMSAA)
+			fallbackMSAA := firstMSAA
+			if o.Device == rendercore.DeviceAuto && fromScene {
+				fallbackMSAA = 1
+			}
+			msaa, err = openMSAA(fallbackMSAA)
 		}
 	}
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"image"
 	"io/fs"
 	"math"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -20,15 +21,27 @@ import (
 )
 
 const (
-	maxSpinStepDelta       = 100 * time.Millisecond
-	stillSessionIdle       = 400 * time.Millisecond
-	stillSurfaceScale      = float32(1)
-	defaultScaleSettleWait = 150 * time.Millisecond
+	maxSpinStepDelta         = 100 * time.Millisecond
+	stillSessionIdle         = 400 * time.Millisecond
+	stillSurfaceScale        = float32(1)
+	defaultScaleSettleWait   = 150 * time.Millisecond
+	defaultInteractiveSettle = 150 * time.Millisecond
+	defaultLiveIdleCooldown  = 1500 * time.Millisecond
 )
 
 // scaleSettleDelay controls how long reactive DisplayScaleFunc changes must
 // settle before scheduling a sharper still render; tests may override it.
 var scaleSettleDelay = defaultScaleSettleWait
+
+// interactiveSettleDelay controls how long interactive software draft gestures
+// (wheel, pinch, drag on CPU fallback or CPU-only shading) must settle before
+// scheduling a sharp full-resolution still render; tests may override it.
+var interactiveSettleDelay = defaultInteractiveSettle
+
+// liveIdleCooldown controls how long an embedded non-Live view keeps its
+// OnDemand gpu.View mounted after a drag, wheel, or pinch gesture ends before
+// capturing and unmounting back to a still image; tests may override it.
+var liveIdleCooldown = defaultLiveIdleCooldown
 
 // stillMaxDimCPU bounds off-GPU still dimensions; tests may override it to keep
 // clamping tests fast on slow CI runners.
@@ -37,6 +50,48 @@ var stillMaxDimCPU = maxStillDimCPU
 // testOnStillImage is an optional white-box hook used by package tests to
 // observe still images delivered to a mounted View.
 var testOnStillImage func(testID string, img *image.RGBA)
+
+// testOnGPUFrame is an optional white-box hook used by package tests to observe
+// OnFrame invocations on a mounted gpu.View.
+var testOnGPUFrame func(testID string, drew bool)
+
+// testOnLiveEffect is an optional white-box hook used by package tests to count
+// live-mode mount/unmount effect evaluations.
+var testOnLiveEffect func(testID string)
+
+// sharedPipelineCaches holds process-wide GPU pipeline caches keyed by backing
+// directory ("" for the shared in-memory cache when cx.CacheDir() is empty).
+var (
+	sharedPipelineCacheMu sync.Mutex
+	sharedPipelineCaches  = map[string]*gpu.PipelineCache{}
+)
+
+func sharedPipelineCache(cx *core.Scope) *gpu.PipelineCache {
+	dir := ""
+	if cx != nil && cx.CacheDir() != "" {
+		dir = filepath.Join(cx.CacheDir(), "pipelines")
+	}
+	sharedPipelineCacheMu.Lock()
+	defer sharedPipelineCacheMu.Unlock()
+	if c, ok := sharedPipelineCaches[dir]; ok {
+		return c
+	}
+	if dir != "" {
+		if c, err := gpu.NewPipelineCache(dir); err == nil {
+			sharedPipelineCaches[dir] = c
+			return c
+		}
+		if mem, ok := sharedPipelineCaches[""]; ok {
+			return mem
+		}
+		c := gpu.NewMemoryPipelineCache()
+		sharedPipelineCaches[""] = c
+		return c
+	}
+	c := gpu.NewMemoryPipelineCache()
+	sharedPipelineCaches[dir] = c
+	return c
+}
 
 // stillSem bounds concurrent offscreen still renders across all mounted models
 // so screens displaying dozens of models stay responsive without exhausting
@@ -213,6 +268,7 @@ type stillJob struct {
 	cfg         stillRenderConfig
 	sceneRev    uint64
 	renderRev   uint64
+	draft       bool
 	expectEmpty bool
 }
 
@@ -223,10 +279,10 @@ type stillWorker struct {
 	started bool
 	wake    chan struct{}
 	done    chan struct{}
-	onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int)
+	onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int, devInfo kiln.DeviceInfo, sh Shading, draft bool)
 }
 
-func newStillWorker(onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int)) *stillWorker {
+func newStillWorker(onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int, devInfo kiln.DeviceInfo, sh Shading, draft bool)) *stillWorker {
 	return &stillWorker{
 		wake:    make(chan struct{}, 1),
 		done:    make(chan struct{}),
@@ -338,7 +394,8 @@ func (w *stillWorker) loop() {
 
 		sess.SetScene(job.scene)
 		sceneCam := job.cam.SceneCamera(float32(job.w), float32(job.h))
-		img, _, err := sess.render(sceneCam, job.w, job.h, job.cfg)
+		img, devInfo, err := sess.render(sceneCam, job.w, job.h, job.cfg)
+		resolvedMSAA := sess.resolvedMSAA(job.cfg.MSAA)
 		<-stillSem
 
 		w.mu.Lock()
@@ -349,7 +406,7 @@ func (w *stillWorker) loop() {
 			return
 		}
 		if err == nil && img != nil && w.onImage != nil {
-			w.onImage(img, job.sceneRev, job.renderRev, job.cfg.MSAA)
+			w.onImage(img, job.sceneRev, job.renderRev, resolvedMSAA, devInfo, job.cfg.Shading, job.draft)
 		}
 		if !morePending {
 			idleTimer.Reset(stillSessionIdle)
@@ -425,8 +482,11 @@ func View(cx *core.Scope, props Props) core.Node {
 		spinSpeed = DefaultSpinSpeed
 	}
 
+	pipelineCache := sharedPipelineCache(cx)
+
 	noEnvGPU := !cx.Env().SupportsGPU()
 	gpuFailedSig := core.NewSignal(cx, deviceMode == kiln.DeviceCPU || (noEnvGPU && deviceMode != kiln.DeviceGPU))
+	stillGPUFailedSig := core.NewSignal(cx, false)
 	if noEnvGPU && deviceMode == kiln.DeviceGPU && props.OnError != nil {
 		cx.Post(func() {
 			if !cx.Disposed() {
@@ -441,16 +501,31 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 		return !gpuFailedSig.Get()
 	}
+	canUseGPUUntracked := func() bool {
+		if deviceMode == kiln.DeviceCPU || noEnvGPU {
+			return false
+		}
+		return !gpuFailedSig.GetUntracked()
+	}
+	canUseStillGPU := func() bool {
+		if !canUseGPUUntracked() {
+			return false
+		}
+		return !stillGPUFailedSig.GetUntracked()
+	}
 
 	// Signals driving UI updates.
 	stillVerSig := core.NewSignal(cx, uint64(0))
 	liveDrawnSig := core.NewSignal(cx, false)
 	draggingSig := core.NewSignal(cx, false)
+	pinchingSig := core.NewSignal(cx, false)
+	gestureHoldSig := core.NewSignal(cx, false)
 	gpuMountedSig := core.NewSignal(cx, false)
 	gpuNoMSAA4Sig := core.NewSignal(cx, false)
 	liveSamplesSig := core.NewSignal(cx, defaultGPUMSAA)
 	hasSceneSig := core.NewSignal(cx, false)
-	ctrlTickSig := core.NewSignal(cx, uint64(0))
+	ctrlLiveSig := core.NewSignal(cx, false)
+	ctrlShadingSig := core.NewSignal(cx, ShadingLit)
 
 	// Engine-goroutine-confined state.
 	var (
@@ -477,16 +552,22 @@ func View(cx *core.Scope, props Props) core.Node {
 		stillW         int
 		stillH         int
 		stillMSAA      int
+		stillDraft     bool
 
 		schedSceneRev  uint64
 		schedRenderRev uint64
 		schedW         int
 		schedH         int
 		schedMSAA      int
+		schedDraft     bool
 
-		scaleSettleTimer *time.Timer
-		scaleSettleGen   uint64
-		hasDisplayScale  bool
+		scaleSettleTimer       *time.Timer
+		scaleSettleGen         uint64
+		hasDisplayScale        bool
+		interactiveSettleTimer *time.Timer
+		interactiveSettleGen   uint64
+		gestureHoldTimer       *time.Timer
+		gestureHoldGen         uint64
 
 		// Live GPU state (only populated while gpuMountedSig is true).
 		gpuR         *gpuRenderer
@@ -532,14 +613,24 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 	}
 
-	worker := newStillWorker(func(img *image.RGBA, sRev, rRev uint64, msaa int) {
+	worker := newStillWorker(func(img *image.RGBA, sRev, rRev uint64, msaa int, devInfo kiln.DeviceInfo, sh Shading, draft bool) {
 		cx.Post(func() {
 			if cx.Disposed() || img == nil {
 				return
 			}
+			if deviceMode == kiln.DeviceAuto && !isCPURasterShading(sh) && devInfo.Device == kiln.DeviceCPU && devInfo.Fallback != "" {
+				if !stillGPUFailedSig.GetUntracked() {
+					stillGPUFailedSig.Set(true)
+				}
+			}
 			// Ignore stills from a superseded scene or render revision unless we have no image yet.
-			if stillImg != nil && (sRev < stillSceneRev || (sRev == stillSceneRev && rRev < stillRenderRev)) {
-				return
+			if stillImg != nil {
+				if sRev < stillSceneRev || (sRev == stillSceneRev && rRev < stillRenderRev) {
+					return
+				}
+				if sRev == stillSceneRev && rRev == stillRenderRev && draft && !stillDraft {
+					return
+				}
 			}
 			stillImg = img
 			stillSceneRev = sRev
@@ -547,6 +638,7 @@ func View(cx *core.Scope, props Props) core.Node {
 			stillW = img.Bounds().Dx()
 			stillH = img.Bounds().Dy()
 			stillMSAA = msaa
+			stillDraft = draft
 			stillImgVer++
 			stillVerSig.Set(stillImgVer)
 			if hook := testOnStillImage; hook != nil {
@@ -554,6 +646,12 @@ func View(cx *core.Scope, props Props) core.Node {
 			}
 		})
 	})
+
+	wakeGPU := func() {
+		if gpuDev != nil {
+			gpuDev.Waker().Wake()
+		}
+	}
 
 	type viewRenderOpts struct {
 		Shading       Shading
@@ -599,28 +697,37 @@ func View(cx *core.Scope, props Props) core.Node {
 		return resolveViewMSAA(props.MSAA, useGPU && !gpuNoMSAA4Sig.GetUntracked(), activeScene, sh)
 	}
 
-	currentStillTarget := func() (pw, ph, msaa int, dev string, ro viewRenderOpts) {
+	currentStillTarget := func() (pw, ph, targetMSAA, reqMSAA int, dev string, ro viewRenderOpts) {
 		ro = effectiveRenderOpts()
-		useGPU := canUseGPU() && !isCPURasterShading(ro.Shading)
+		useGPU := canUseStillGPU() && !isCPURasterShading(ro.Shading)
 		pw, ph = computeStillSize(layoutW, layoutH, cx.Env().PixelRatio(), displayScale, useGPU)
-		msaa = effectiveMSAA(useGPU, ro.Shading)
+		targetMSAA = effectiveMSAA(useGPU, ro.Shading)
+		reqMSAA = props.MSAA
 		if useGPU {
 			dev = deviceMode
+			if reqMSAA <= 0 && gpuNoMSAA4Sig.GetUntracked() {
+				reqMSAA = defaultCPUMSAA
+			}
 		} else {
 			dev = kiln.DeviceCPU
+			if reqMSAA <= 0 {
+				reqMSAA = defaultCPUMSAA
+			}
 		}
-		return pw, ph, msaa, dev, ro
+		return pw, ph, targetMSAA, reqMSAA, dev, ro
 	}
 
 	stillCoversTarget := func(pw, ph, msaa int) bool {
 		if stillImg != nil &&
+			!stillDraft &&
 			stillSceneRev == sceneRev &&
 			stillRenderRev == renderRev &&
 			stillW >= pw && stillH >= ph &&
 			stillMSAA == msaa {
 			return true
 		}
-		if schedSceneRev == sceneRev &&
+		if !schedDraft &&
+			schedSceneRev == sceneRev &&
 			schedRenderRev == renderRev &&
 			schedW >= pw && schedH >= ph &&
 			schedMSAA == msaa {
@@ -637,27 +744,56 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 	}
 
-	scheduleStill := func() {
+	cancelInteractiveSettle := func() {
+		interactiveSettleGen++
+		if interactiveSettleTimer != nil {
+			interactiveSettleTimer.Stop()
+			interactiveSettleTimer = nil
+		}
+	}
+
+	cancelGestureHold := func() {
+		gestureHoldGen++
+		if gestureHoldTimer != nil {
+			gestureHoldTimer.Stop()
+			gestureHoldTimer = nil
+		}
+	}
+
+	scheduleStillJob := func(draft bool) {
 		if activeScene == nil || activeScene.Built() == nil {
 			return
 		}
 		cancelScaleSettle()
-		pw, ph, msaa, dev, ro := currentStillTarget()
+		if !draft {
+			cancelInteractiveSettle()
+		}
+		pw, ph, targetMSAA, reqMSAA, dev, ro := currentStillTarget()
 		if pw <= 0 || ph <= 0 {
 			return
 		}
+		w, h := pw, ph
+		cfgMSAA := reqMSAA
+		schedTargetMSAA := targetMSAA
+		if draft {
+			w, h = computeDraftStillSize(pw, ph)
+			cfgMSAA = defaultCPUMSAA
+			schedTargetMSAA = defaultCPUMSAA
+		}
 		schedSceneRev = sceneRev
 		schedRenderRev = renderRev
-		schedW = pw
-		schedH = ph
-		schedMSAA = msaa
+		schedW = w
+		schedH = h
+		schedMSAA = schedTargetMSAA
+		schedDraft = draft
 		worker.Schedule(stillJob{
 			scene:     activeScene,
 			cam:       orbitCam,
-			w:         pw,
-			h:         ph,
+			w:         w,
+			h:         h,
 			sceneRev:  sceneRev,
 			renderRev: renderRev,
+			draft:     draft,
 			cfg: stillRenderConfig{
 				Shading:       ro.Shading,
 				Matcap:        ro.Matcap,
@@ -670,8 +806,58 @@ func View(cx *core.Scope, props Props) core.Node {
 				Background:    ro.Background,
 				LightingRev:   lightingRev,
 				Device:        dev,
-				MSAA:          msaa,
+				MSAA:          cfgMSAA,
 			},
+		})
+	}
+
+	scheduleStill := func() {
+		scheduleStillJob(false)
+	}
+
+	scheduleInteractiveSettle := func() {
+		cancelInteractiveSettle()
+		delay := interactiveSettleDelay
+		if delay <= 0 {
+			scheduleStill()
+			return
+		}
+		gen := interactiveSettleGen
+		interactiveSettleTimer = time.AfterFunc(delay, func() {
+			cx.Post(func() {
+				if cx.Disposed() || interactiveSettleGen != gen || gpuMountedSig.GetUntracked() {
+					return
+				}
+				interactiveSettleTimer = nil
+				scheduleStill()
+			})
+		})
+	}
+
+	armGestureHold := func() {
+		cancelGestureHold()
+		if !canUseGPUUntracked() || !hasSceneSig.GetUntracked() || isCPURasterShading(effectiveRenderOpts().Shading) {
+			return
+		}
+		delay := liveIdleCooldown
+		if delay <= 0 {
+			if gestureHoldSig.GetUntracked() {
+				gestureHoldSig.Set(false)
+			}
+			return
+		}
+		if !gestureHoldSig.GetUntracked() {
+			gestureHoldSig.Set(true)
+		}
+		gen := gestureHoldGen
+		gestureHoldTimer = time.AfterFunc(delay, func() {
+			cx.Post(func() {
+				if cx.Disposed() || gestureHoldGen != gen {
+					return
+				}
+				gestureHoldTimer = nil
+				gestureHoldSig.Set(false)
+			})
 		})
 	}
 
@@ -679,22 +865,48 @@ func View(cx *core.Scope, props Props) core.Node {
 		if !canUseGPU() || !hasSceneSig.Get() {
 			return false
 		}
+		var sh Shading
 		if props.Controller != nil {
-			_ = ctrlTickSig.Get()
+			sh = ctrlShadingSig.Get()
+		} else {
+			sh = normalizeShading(readShading())
 		}
-		if isCPURasterShading(effectiveRenderOpts().Shading) {
+		if isCPURasterShading(sh) {
 			return false
 		}
-		if draggingSig.Get() {
+		if draggingSig.Get() || pinchingSig.Get() || gestureHoldSig.Get() {
 			return true
 		}
 		if readSpin() {
 			return true
 		}
+		if props.Controller != nil && ctrlLiveSig.Get() {
+			return true
+		}
+		return false
+	}
+
+	wantLiveUntracked := func() bool {
+		if !canUseGPUUntracked() || !hasSceneSig.GetUntracked() {
+			return false
+		}
+		var sh Shading
 		if props.Controller != nil {
-			if props.Controller.snapshot().Live {
-				return true
-			}
+			sh = ctrlShadingSig.GetUntracked()
+		} else {
+			sh = normalizeShading(readShading())
+		}
+		if isCPURasterShading(sh) {
+			return false
+		}
+		if draggingSig.GetUntracked() || pinchingSig.GetUntracked() || gestureHoldSig.GetUntracked() {
+			return true
+		}
+		if readSpin() {
+			return true
+		}
+		if props.Controller != nil && ctrlLiveSig.GetUntracked() {
+			return true
 		}
 		return false
 	}
@@ -749,6 +961,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				stillW = w
 				stillH = h
 				stillMSAA = capturedMSAA
+				stillDraft = false
 				stillImgVer++
 				stillVerSig.Set(stillImgVer)
 				if hook := testOnStillImage; hook != nil {
@@ -758,7 +971,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				// If DisplayScale needs a higher-resolution still than the live
 				// surface captured, re-render in the background while keeping this
 				// captured frame visible so there is no flash.
-				if pw, ph, msaa, _, _ := currentStillTarget(); pw > 0 && ph > 0 && !stillCoversTarget(pw, ph, msaa) {
+				if pw, ph, targetMSAA, _, _, _ := currentStillTarget(); pw > 0 && ph > 0 && !stillCoversTarget(pw, ph, targetMSAA) {
 					scheduleStill()
 				}
 				return
@@ -777,27 +990,69 @@ func View(cx *core.Scope, props Props) core.Node {
 	}
 
 	// Subscribe to imperative Controller updates when provided.
-	var unsubCtrl func()
+	var (
+		unsubCtrl       func()
+		lastCtrlOpts    viewRenderOpts
+		hasLastCtrlOpts bool
+	)
 	if props.Controller != nil {
 		syncFromController := func(initial bool) {
 			cs := props.Controller.snapshot()
+			changed := initial
 			if cs.HasScene && cs.Scene != nil && cs.Scene.Built() != nil {
-				activeScene = cs.Scene
-				sceneRev = cs.SceneRev
-				hasSceneSig.Set(true)
+				if activeScene != cs.Scene || sceneRev != cs.SceneRev {
+					activeScene = cs.Scene
+					sceneRev = cs.SceneRev
+					hasSceneSig.Set(true)
+					changed = true
+				}
 			}
 			if cs.HasCamera {
-				orbitCam = cs.Camera
-				hasFramedBounds = true
+				if !hasFramedBounds || orbitCam != cs.Camera {
+					orbitCam = cs.Camera
+					hasFramedBounds = true
+					changed = true
+				}
 			}
-			animRev = cs.AnimRev
-			lightingRev = cs.LightingRev
+			if animRev != cs.AnimRev {
+				animRev = cs.AnimRev
+				changed = true
+			}
+			if lightingRev != cs.LightingRev {
+				lightingRev = cs.LightingRev
+				changed = true
+			}
+			nextOpts := viewRenderOpts{
+				Shading:       normalizeShading(cs.Shading),
+				Matcap:        normalizeMatcap(cs.Matcap),
+				ShowGrid:      cs.ShowGrid,
+				ShowWireframe: cs.ShowWireframe,
+				ShowBounds:    cs.ShowBounds,
+				ShowSkeleton:  cs.ShowSkeleton,
+				ShowColliders: cs.ShowColliders,
+				ShowSky:       cs.ShowSky,
+				Background:    cs.Background,
+			}
+			if !hasLastCtrlOpts || lastCtrlOpts != nextOpts {
+				lastCtrlOpts = nextOpts
+				hasLastCtrlOpts = true
+				changed = true
+			}
+			if ctrlLiveSig.GetUntracked() != cs.Live {
+				ctrlLiveSig.Set(cs.Live)
+			}
+			if ctrlShadingSig.GetUntracked() != nextOpts.Shading {
+				ctrlShadingSig.Set(nextOpts.Shading)
+			}
+			if !changed {
+				return
+			}
 			renderRev++
 			if !initial {
-				ctrlTickSig.Set(cs.Revision)
 				if gpuMountedSig.GetUntracked() {
 					syncLiveSamples()
-				} else {
+					wakeGPU()
+				} else if !wantLiveUntracked() {
 					scheduleStill()
 				}
 			}
@@ -819,9 +1074,13 @@ func View(cx *core.Scope, props Props) core.Node {
 	// Track live mode transitions: mount gpu.View only when live is needed and
 	// release it (after capturing the last frame) when returning to rest.
 	cx.Effect(func() {
+		if hook := testOnLiveEffect; hook != nil {
+			hook(props.TestID)
+		}
 		live := wantLiveNow()
 		noMSAA4 := gpuNoMSAA4Sig.Get()
 		if live {
+			cancelInteractiveSettle()
 			gpuDraining = false
 			gpuWantExit = false
 			ro := effectiveRenderOpts()
@@ -833,6 +1092,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				gpuMountedSig.Set(true)
 			} else if gpuPresented {
 				liveDrawnSig.Set(true)
+				wakeGPU()
 			}
 			return
 		}
@@ -843,8 +1103,8 @@ func View(cx *core.Scope, props Props) core.Node {
 				return
 			}
 			// If a frame with the latest renderRev has already been submitted,
-			// read it back now; otherwise mark gpuWantExit so OnFrame captures it
-			// right after drawing the latest state.
+			// read it back now; otherwise mark gpuWantExit and wake the OnDemand
+			// view so OnFrame draws and captures the latest state.
 			if gpuR != nil && gpuDrawn && gpuR.lastRev == renderRev {
 				beginLiveExit()
 			} else {
@@ -852,6 +1112,8 @@ func View(cx *core.Scope, props Props) core.Node {
 				if gpuDev == nil {
 					finishLiveUnmount()
 					scheduleStill()
+				} else {
+					wakeGPU()
 				}
 			}
 		}
@@ -876,8 +1138,8 @@ func View(cx *core.Scope, props Props) core.Node {
 			if activeScene == nil || activeScene.Built() == nil || layoutW <= 0 || layoutH <= 0 || gpuMountedSig.GetUntracked() {
 				return
 			}
-			pw, ph, msaa, _, _ := currentStillTarget()
-			if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
+			pw, ph, targetMSAA, _, _, _ := currentStillTarget()
+			if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, targetMSAA) {
 				return
 			}
 			gen := scaleSettleGen
@@ -891,8 +1153,8 @@ func View(cx *core.Scope, props Props) core.Node {
 					if cx.Disposed() || scaleSettleGen != gen || gpuMountedSig.GetUntracked() {
 						return
 					}
-					pw, ph, msaa, _, _ := currentStillTarget()
-					if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
+					pw, ph, targetMSAA, _, _, _ := currentStillTarget()
+					if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, targetMSAA) {
 						return
 					}
 					scheduleStill()
@@ -918,7 +1180,8 @@ func View(cx *core.Scope, props Props) core.Node {
 			renderRev++
 			if gpuMountedSig.GetUntracked() {
 				syncLiveSamples()
-			} else {
+				wakeGPU()
+			} else if !wantLiveUntracked() {
 				scheduleStill()
 			}
 		})
@@ -939,7 +1202,8 @@ func View(cx *core.Scope, props Props) core.Node {
 			renderRev++
 			if gpuMountedSig.GetUntracked() {
 				syncLiveSamples()
-			} else {
+				wakeGPU()
+			} else if !wantLiveUntracked() {
 				scheduleStill()
 			}
 		})
@@ -1013,7 +1277,8 @@ func View(cx *core.Scope, props Props) core.Node {
 						renderRev++
 						if gpuMountedSig.GetUntracked() {
 							syncLiveSamples()
-						} else {
+							wakeGPU()
+						} else if !wantLiveUntracked() {
 							scheduleStill()
 						}
 						if props.OnBuild != nil {
@@ -1062,6 +1327,7 @@ func View(cx *core.Scope, props Props) core.Node {
 						props.Controller.SetCamera(orbitCam)
 					}
 					renderRev++
+					wakeGPU()
 				}
 			}
 			lastAt = at
@@ -1080,6 +1346,8 @@ func View(cx *core.Scope, props Props) core.Node {
 
 	cx.Cleanup(func() {
 		cancelScaleSettle()
+		cancelInteractiveSettle()
+		cancelGestureHold()
 		buildGen.Add(1)
 		if buildCancel != nil {
 			buildCancel()
@@ -1173,10 +1441,12 @@ func View(cx *core.Scope, props Props) core.Node {
 					localDev = nil
 				})
 				return gpu.View(liveCX, gpu.ViewProps{
-					TestID:      childTestID(props.TestID, "gpu"),
-					DepthFormat: liveDepthFormat,
-					SampleCount: samples,
-					Style:       fillStyle,
+					TestID:        childTestID(props.TestID, "gpu"),
+					DepthFormat:   liveDepthFormat,
+					SampleCount:   samples,
+					OnDemand:      true,
+					PipelineCache: pipelineCache,
+					Style:         fillStyle,
 					OnReady: func(dev *gpu.Device) {
 						_ = localR.Close()
 						if gpuR == localR {
@@ -1250,6 +1520,9 @@ func View(cx *core.Scope, props Props) core.Node {
 							fallBackGPU(err.Error())
 							return
 						}
+						if hook := testOnGPUFrame; hook != nil {
+							hook(props.TestID, drew)
+						}
 						if drew {
 							firstLiveFrame := !gpuDrawn
 							gpuDrawn = true
@@ -1283,10 +1556,14 @@ func View(cx *core.Scope, props Props) core.Node {
 								liveDrawnSig.Set(true)
 							}
 						}
+						if canUseGPUUntracked() && readSpin() && !draggingSig.GetUntracked() && !gpuWantExit {
+							// Keep OnDemand spinning at full display refresh rate without dropping alternate frames.
+							wakeGPU()
+						}
 						if gpuWantExit && gpuDrawn && !gpuDraining {
 							// Defer exit capture to after EndFrame submits this frame.
 							cx.Post(func() {
-								if !cx.Disposed() && gpuWantExit && !wantLiveNow() {
+								if !cx.Disposed() && gpuWantExit && !wantLiveUntracked() {
 									beginLiveExit()
 								}
 							})
@@ -1305,7 +1582,7 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 	}
 
-	syncCameraAfterGesture := func() {
+	syncCameraAfterGesture := func(interactive bool) {
 		if props.Controller != nil {
 			props.Controller.SetCamera(orbitCam)
 		}
@@ -1313,8 +1590,33 @@ func View(cx *core.Scope, props Props) core.Node {
 			props.OnCameraChange(orbitCam)
 		}
 		renderRev++
-		if !gpuMountedSig.GetUntracked() {
+		if gpuMountedSig.GetUntracked() {
+			wakeGPU()
+			return
+		}
+		if wantLiveUntracked() {
+			return
+		}
+		if interactive {
+			scheduleStillJob(true)
+			scheduleInteractiveSettle()
+		} else {
 			scheduleStill()
+		}
+	}
+
+	finishDrag := func(wasOrbit, moved bool) {
+		if moved {
+			if canUseGPUUntracked() && !isCPURasterShading(effectiveRenderOpts().Shading) && liveIdleCooldown > 0 {
+				armGestureHold()
+			}
+			draggingSig.Set(false)
+			if !gpuMountedSig.GetUntracked() && !wantLiveUntracked() {
+				scheduleStill()
+			}
+		}
+		if wasOrbit && moved && props.OnDragEnd != nil {
+			props.OnDragEnd(orbitCam.Angle())
 		}
 	}
 
@@ -1355,12 +1657,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				wasOrbit := gest.kind == dragOrbit
 				moved := gest.moved
 				gest.kind = dragNone
-				if moved {
-					draggingSig.Set(false)
-				}
-				if wasOrbit && moved && props.OnDragEnd != nil {
-					props.OnDragEnd(orbitCam.Angle())
-				}
+				finishDrag(wasOrbit, moved)
 				return
 			}
 			switch gest.kind {
@@ -1375,10 +1672,11 @@ func View(cx *core.Scope, props Props) core.Node {
 				}
 				if !gest.moved {
 					gest.moved = true
+					cancelGestureHold()
 					draggingSig.Set(true)
 				}
 				orbitCam.OrbitPixels(dx, dy)
-				syncCameraAfterGesture()
+				syncCameraAfterGesture(true)
 			case dragPan:
 				dx := float32(ev.Position.X - gest.lastLocalPos.X)
 				dy := float32(ev.Position.Y - gest.lastLocalPos.Y)
@@ -1392,10 +1690,11 @@ func View(cx *core.Scope, props Props) core.Node {
 				}
 				if !gest.moved {
 					gest.moved = true
+					cancelGestureHold()
 					draggingSig.Set(true)
 				}
 				orbitCam.PanPixels(dx, dy, h)
-				syncCameraAfterGesture()
+				syncCameraAfterGesture(true)
 			}
 		},
 		OnMouseUp: func(ev core.MouseButtonEvent) {
@@ -1405,17 +1704,13 @@ func View(cx *core.Scope, props Props) core.Node {
 			wasOrbit := gest.kind == dragOrbit
 			moved := gest.moved
 			gest.kind = dragNone
-			if moved {
-				draggingSig.Set(false)
-			}
-			if wasOrbit && moved && props.OnDragEnd != nil {
-				props.OnDragEnd(orbitCam.Angle())
-			}
+			finishDrag(wasOrbit, moved)
 		},
 	}
 
 	if props.AllowPanZoom {
 		inputLayer.OnWheel = func(ev core.WheelEvent) bool {
+			armGestureHold()
 			if ev.Touchpad {
 				if ev.Modifiers.Control || ev.Modifiers.Platform {
 					orbitCam.ZoomWheel(float32(ev.Delta.Y))
@@ -1426,28 +1721,42 @@ func View(cx *core.Scope, props Props) core.Node {
 					}
 					orbitCam.PanPixels(float32(ev.Delta.X), float32(ev.Delta.Y), h)
 				}
-				syncCameraAfterGesture()
+				syncCameraAfterGesture(true)
 				return true
 			}
 			orbitCam.ZoomWheel(float32(ev.Delta.Y))
-			syncCameraAfterGesture()
+			syncCameraAfterGesture(true)
 			return true
 		}
 		inputLayer.OnPinch = func(ev core.GestureEvent) {
 			switch ev.Phase {
 			case core.GestureBegan:
 				gest.pinchLast = ev.Value
+				cancelGestureHold()
+				if canUseGPUUntracked() && !isCPURasterShading(effectiveRenderOpts().Shading) {
+					pinchingSig.Set(true)
+				}
 			case core.GestureChanged, core.GestureEnded:
 				if gest.pinchLast > 0 && ev.Value > 0 {
 					orbitCam.ZoomBy(ev.Value / gest.pinchLast)
-					syncCameraAfterGesture()
+					syncCameraAfterGesture(true)
 				}
 				gest.pinchLast = ev.Value
 				if ev.Phase == core.GestureEnded {
 					gest.pinchLast = 0
+					if pinchingSig.GetUntracked() {
+						armGestureHold()
+						pinchingSig.Set(false)
+					} else if !gpuMountedSig.GetUntracked() && !wantLiveUntracked() {
+						scheduleStill()
+					}
 				}
 			default:
 				gest.pinchLast = 0
+				if pinchingSig.GetUntracked() {
+					armGestureHold()
+					pinchingSig.Set(false)
+				}
 			}
 		}
 	}
@@ -1477,7 +1786,9 @@ func View(cx *core.Scope, props Props) core.Node {
 			if w > 0 && h > 0 && (w != layoutW || h != layoutH) {
 				layoutW, layoutH = w, h
 				renderRev++
-				if !gpuMountedSig.GetUntracked() {
+				if gpuMountedSig.GetUntracked() {
+					wakeGPU()
+				} else if !wantLiveUntracked() {
 					scheduleStill()
 				}
 			}
@@ -1487,6 +1798,10 @@ func View(cx *core.Scope, props Props) core.Node {
 		},
 		Children: children,
 	}
+}
+
+func computeDraftStillSize(pw, ph int) (int, int) {
+	return max(1, pw/2), max(1, ph/2)
 }
 
 func childTestID(base, suffix string) string {

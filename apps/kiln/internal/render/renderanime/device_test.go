@@ -103,6 +103,52 @@ func TestDeviceAutoFallsBackToCPU(t *testing.T) {
 	}
 }
 
+func TestDeviceAutoFallbackDropsAutoMSAAFromScene(t *testing.T) {
+	withoutHardwareGPU(t)
+	data := `version: 4
+name: AutoMSAAFallback
+environment:
+  antialiasing: msaa4x
+layers:
+  - name: main
+    objects:
+      - id: cam
+        posZ: 4
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        rotX: -0.9
+        light:
+          kind: directional
+          intensity: 3
+      - id: box
+        csg:
+          shape: box
+          size: [1, 1, 1]
+`
+	b := buildScene(t, []byte(data), "auto_msaa.scene.yaml")
+
+	// DeviceAuto with MSAA 0 (auto from scene) drops to MSAA 1 on CPU fallback.
+	autoSess := newSession(t, b, rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceAuto})
+	if info := autoSess.DeviceInfo(); info.Device != rendercore.DeviceCPU || info.Fallback == "" {
+		t.Fatalf("DeviceInfo = %+v, want cpu fallback with reason", info)
+	}
+	if got := autoSess.Options().MSAA; got != 1 {
+		t.Fatalf("DeviceAuto fallback auto MSAA = %d, want 1", got)
+	}
+
+	// Explicit DeviceCPU preserves explicit MSAA 4 and scene-authored MSAA 4.
+	cpuExplicit := newSession(t, b, rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceCPU, MSAA: 4})
+	if got := cpuExplicit.Options().MSAA; got != 4 {
+		t.Fatalf("DeviceCPU explicit MSAA = %d, want 4", got)
+	}
+	cpuFromScene := newSession(t, b, rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceCPU})
+	if got := cpuFromScene.Options().MSAA; got != 4 {
+		t.Fatalf("DeviceCPU scene MSAA = %d, want 4", got)
+	}
+}
+
 func TestDeviceCPUShadingRecordsReason(t *testing.T) {
 	s := newSession(t, loadBasic(t), rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceGPU, Shading: rendercore.ShadingMatcap})
 	if info := s.DeviceInfo(); info.Device != rendercore.DeviceCPU || info.Fallback == "" {
