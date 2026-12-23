@@ -98,6 +98,9 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	if S <= 1e-6 {
 		return none, nil, rep, fmt.Errorf("clip %s: the legs have no length", o.Kind)
 	}
+	if err := checkLegReach(rp, legs, m, o.Kind); err != nil {
+		return none, nil, rep, err
+	}
 	rep.LegLength = animcore.R6(S)
 
 	// Estimate the hanging skirt's lateral envelope from its fitted joints, in the same space as the shoulders.
@@ -319,6 +322,28 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	}
 	rep.HipDrop = animcore.R6(g.drop + p.KneeBend)
 	return g, times, rep, nil
+}
+
+// minLegShare is the least share of a rig's standing height its legs may span for a gait: a human's legs are about half of it, a chibi's or a goblin's a third, and a rig fitted to a model without legs, such as a robot on treads, puts its hips, knees and ankles in the bottom few percent, where a walk would shuffle hundreds of steps a minute.
+const minLegShare = 0.15
+
+// checkLegReach fails when the legs of a rig span too little of its standing height, from the ankles to its highest joint, to walk on: the rig was fitted to a model whose legs it could not find.
+func checkLegReach(rp *animclipedit.RigPose, legs [2]animcore.GaitLeg, m *anim3d.BoneMap, kind string) error {
+	ground := min(legs[0].Ankle.Y, legs[1].Ankle.Y)
+	top := ground
+	for _, g := range rp.RestG {
+		top = max(top, g.Pos.Y)
+	}
+	height := float64(top - ground)
+	if height <= 1e-6 {
+		return nil
+	}
+	share := (legs[0].Length + legs[1].Length) / 2 / height
+	if share >= minLegShare {
+		return nil
+	}
+	return fmt.Errorf("clip %s: the leg chains %s > %s > %s and %s > %s > %s span %.0f%% of the rig's %.3g m standing height, less than the %.0f%% a gait needs, so the rig found no legs on the model; if it has legs, rig it again with kiln rig -landmark placing crotch, hip.L, knee.L, ankle.L, hip.R, knee.R and ankle.R", kind,
+		m.Bones["LeftUpperLeg"], m.Bones["LeftLowerLeg"], m.Bones["LeftFoot"], m.Bones["RightUpperLeg"], m.Bones["RightLowerLeg"], m.Bones["RightFoot"], 100*share, height, 100*minLegShare)
 }
 
 // sample poses g at times, keying the legs by IK, and returns the clip with rep completed; with footsteps it marks a footstep event as each foot lands, wasDown saying which feet are down before frame zero.
