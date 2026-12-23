@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendLightCameraAnimationMatchesBlender converts the light and camera animation fixture (testdata/gen/make_animptr_fixtures.py) and compares its KHR_animation_pointer channels with those of Blender 5.2's glTF export, in the units of Blender's still lights: a point light's intensity and colour, a spot's intensity and cones, a sun's intensity, and a camera's vertical field of view and clip planes, at every frame, with nothing reported.
+// TestConvertBlendLightCameraAnimationMatchesBlender converts the light and camera animation fixture (testdata/gen/make_animptr_fixtures.py) and compares its KHR_animation_pointer channels with those of Blender 5.2's glTF export, in the units of Blender's still lights: a point light's intensity and colour, a spot's intensity and cones, a sun's intensity, and a camera's vertical field of view and clip planes, at every frame, with nothing reported but the materials' animation, which the tests below hold.
 func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 	data, err := os.ReadFile(blendTestdata + "deform/animptr_b52.blend")
 	if err != nil {
@@ -27,7 +27,7 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range rep.Dropped {
-		if d.Target != "Mat" {
+		if d.Target != "Mat" && d.Target != "Brick" {
 			t.Errorf("dropped %+v", d)
 		}
 	}
@@ -109,6 +109,82 @@ func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
 	if !strings.Contains(string(glb), `"alphaMode":"BLEND"`) {
 		t.Error("the material whose alpha is keyed does not blend")
 	}
+}
+
+// TestConvertBlendNodePropertyAnimationMatchesCycles converts the planes of the same fixture whose materials animate properties of their nodes other than socket values, a colour ramp's stop, a curves node's point and the clamp switches of Math, Mix and Map Range nodes, and holds their pointer channels to what Cycles bakes of them at every frame (animptr_b52.json): their emission, or the Float Curve's roughness, within 1e-4. The Brick Texture's animated offset, which only its baked map carries, is reported and writes no channel.
+func TestConvertBlendNodePropertyAnimationMatchesCycles(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "deform/animptr_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(blendTestdata + "deform/animptr_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refs map[string]struct {
+		Kind   string
+		Values [][]float32
+	}
+	if err := json.Unmarshal(raw, &refs); err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drops := map[string][]string{}
+	for _, d := range rep.Dropped {
+		drops[d.Target] = append(drops[d.Target], d.Detail)
+	}
+	if b := drops["Brick"]; len(b) != 1 || !strings.Contains(b[0], `nodes["Brick Texture"].offset[0], which only its baked maps carry`) {
+		t.Errorf("Brick reported %q, want its offset as carried by its baked maps alone", b)
+	}
+	got := pointerTracks(t, glb)
+	for key := range got {
+		if strings.HasPrefix(key, "Brick.") {
+			t.Errorf("%s: a channel for the material whose animation only its maps carry", key)
+		}
+	}
+	if len(refs) != 7 {
+		t.Fatalf("%d references, want 7", len(refs))
+	}
+	worst := 0.0
+	for name, ref := range refs {
+		if d := drops[name]; len(d) > 0 {
+			t.Errorf("%s reported %q", name, d)
+		}
+		var vals []float32
+		width := 1
+		if ref.Kind == "rough" {
+			vals = got[name+".roughnessFactor"]
+		} else {
+			f, k := got[name+".emissiveFactor"], got[name+".emissiveStrength"]
+			if len(f) != 3*len(k) {
+				t.Errorf("%s: emissiveFactor has %d values and emissiveStrength %d", name, len(f), len(k))
+				continue
+			}
+			for i := range f {
+				vals = append(vals, f[i]*k[i/3])
+			}
+			width = 3
+		}
+		// A clip spans its action's keys; Cycles' later frames hold the last key's values.
+		if len(vals) == 0 || len(vals)%width != 0 || len(vals)/width > len(ref.Values) {
+			t.Errorf("%s: %d values; have %v", name, len(vals), keysOf(got))
+			continue
+		}
+		for f := range len(vals) / width {
+			for c := range width {
+				g, w := vals[f*width+c], ref.Values[f][c]
+				worst = math.Max(worst, math.Abs(float64(g-w)))
+				if math.Abs(float64(g-w)) > 1e-4*max(1, math.Abs(float64(w))) {
+					t.Errorf("%s at frame %d: %v, Cycles %v", name, f+1, vals[f*width:f*width+width], ref.Values[f])
+					break
+				}
+			}
+		}
+	}
+	t.Logf("largest difference from Cycles: %.2g", worst)
 }
 
 // comparePointers compares the channels got with want, each first passed through still[key] where it is set, at a relative tolerance of 1e-4.

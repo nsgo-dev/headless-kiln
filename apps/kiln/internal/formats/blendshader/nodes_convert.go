@@ -15,7 +15,7 @@ func init() {
 
 func mathNode(x *nc) {
 	op := blendfunc.MathOp(x.n.v.Int("custom1"))
-	clampRes := x.n.v.Int("custom2") != 0
+	clampRes := x.propBool("use_clamp", x.n.v.Int("custom2") != 0)
 	var ops [3]operand
 	for i := range ops {
 		if i < len(x.n.in) {
@@ -46,7 +46,7 @@ func vectorMathNode(x *nc) {
 func mapRangeNode(x *nc) {
 	st := x.n.v.Get("storage")
 	interp := blendfunc.MapRangeInterpolation(st.Int("interpolation_type"))
-	clampRes := st.Int("clamp") != 0
+	clampRes := x.propBool("clamp", st.Int("clamp") != 0)
 	if in := x.n.socket("Vector"); in != nil && in.avail {
 		v, fmn, fmx, tmn, tmx, steps := x.get("Vector"), x.get("From_Min_FLOAT3"), x.get("From_Max_FLOAT3"), x.get("To_Min_FLOAT3"), x.get("To_Max_FLOAT3"), x.get("Steps_FLOAT3")
 		r := x.out("Vector")

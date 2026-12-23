@@ -128,10 +128,31 @@ func (g *graph) override(outer *node, nv blend.Value, list string, i int, def ve
 	if g.socket == nil || outer != nil {
 		return def
 	}
-	name := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(nv.String("name"))
 	v := [3]float32{def.X, def.Y, def.Z}
-	g.socket(fmt.Sprintf("nodes[\"%s\"].%s[%d].default_value", name, list, i), &v)
+	g.socket(fmt.Sprintf("%s.%s[%d].default_value", nodeRNA(nv), list, i), &v)
 	return vec{X: v[0], Y: v[1], Z: v[2]}
+}
+
+// nodeRNA is the RNA path of node nv in its tree, nodes["<name>"], as an F-curve addresses it.
+func nodeRNA(nv blend.Value) string {
+	return `nodes["` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(nv.String("name")) + `"]`
+}
+
+// prop returns vals, the components of the property of x's node at rel, its RNA path below the node such as color_ramp.elements[1].position, as Options.Property sets them for a node of the material's own tree.
+func (x *nc) prop(rel string, vals ...float32) []float32 {
+	if f := x.c.opts.Property; f != nil && x.n.outer == nil && x.n.v.Valid() {
+		f(nodeRNA(x.n.v)+"."+rel, vals)
+	}
+	return vals
+}
+
+// propBool returns the boolean property of x's node at rel, whose saved value is v, as Options.Property sets it.
+func (x *nc) propBool(rel string, v bool) bool {
+	f := float32(0)
+	if v {
+		f = 1
+	}
+	return x.prop(rel, f)[0] != 0
 }
 
 // socketDefault reads a socket's default_value: a float, int or boolean into X, a vector or colour into X, Y, Z.

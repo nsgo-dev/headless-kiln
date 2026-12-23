@@ -5,6 +5,7 @@ import (
 	"image"
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -14,6 +15,8 @@ import (
 type Options struct {
 	// Socket, when set, may change the default value of a socket of the material's own nodes, given by its RNA path, such as nodes["Principled BSDF"].inputs[0].default_value, and its value: a float, int or boolean in its first component, a vector or colour in all three. It evaluates the tree as an animation sets it.
 	Socket func(path string, v *[3]float32)
+	// Property, when set, may change a property other than a socket's default value of the material's own nodes, given by its RNA path, such as nodes["Color Ramp"].color_ramp.elements[1].position, and its components, one for a float, int or boolean (0 or 1): a colour ramp's stops' positions and colours (color_ramp.elements[i].position and .color), a curves node's points (mapping.curves[c].points[p].location) and the clamp switches of the Mix (clamp_factor, clamp_result), Map Range (clamp), Math and legacy MixRGB (use_clamp) nodes. It evaluates the tree as an animation sets it.
+	Property func(path string, v []float32)
 	// Image decodes an image a node samples, packed in the file or on disk; nil, or an error, leaves the image missing, which Cycles draws magenta.
 	Image func(img *blend.Image) (image.Image, error)
 	// Size is the width and height of baked maps; 0 takes the largest image the material samples, or DefaultSize when it samples none.
@@ -65,6 +68,17 @@ func Compile(m *blend.Material, opts Options) *Shader {
 	s.p = s.c.p
 	s.p.matIndex = float32(m.Value.Int("index"))
 	return s
+}
+
+// Varies reports whether the material output reaches the node of the material's own tree named name, other than a shader node, and whether what it gives varies over the surface, so that only the maps Bake makes carry it rather than the factors.
+func (s *Shader) Varies(name string) (reached, varies bool) {
+	for n, v := range s.c.varies {
+		if n.outer != nil || !n.v.Valid() || n.v.String("name") != name || slices.ContainsFunc(n.out, func(o *output) bool { return o.typ == sockShader }) {
+			continue
+		}
+		reached, varies = true, varies || v
+	}
+	return reached, varies
 }
 
 // NeedsMesh reports whether the material's maps depend on the object they are baked for, beyond its render UV map: its geometry, other attributes or tangents. A material that does not can be baked once for every object that uses it.

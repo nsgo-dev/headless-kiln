@@ -6,6 +6,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
@@ -106,6 +107,34 @@ func actionFrames(a *blend.Action, fps float64) ([]float64, []float32) {
 // socketPath matches the RNA path of the default value of a socket of a material's own node, which blendshader.Options.Socket sets.
 var socketPath = regexp.MustCompile(`^nodes\[".*"\]\.(?:inputs|outputs)\[\d+\]\.default_value$`)
 
+// propertyPath matches the RNA path of a property of a material's own node other than a socket's default value, which blendshader.Options.Property sets: a colour ramp stop's position or colour, a curves node's point, or a Mix, Map Range, Math or MixRGB node's clamp switch.
+var propertyPath = regexp.MustCompile(`^nodes\[".*"\]\.(?:color_ramp\.elements\[\d+\]\.(position|color)|mapping\.curves\[\d+\]\.points\[\d+\]\.(location)|clamp_factor|clamp_result|clamp|use_clamp)$`)
+
+// propertyWidth is the number of components of the property at path, which propertyPath matches: four for a colour, two for a point's location and one for the rest.
+func propertyWidth(path string) int {
+	m := propertyPath.FindStringSubmatch(path)
+	switch {
+	case m == nil:
+		return 0
+	case m[1] == "color":
+		return 4
+	case m[2] == "location":
+		return 2
+	}
+	return 1
+}
+
+// nodeOfPath is the name of the node of the RNA path of a node tree's property, such as nodes["Color Ramp"].color_ramp.elements[1].position, "" for none.
+func nodeOfPath(path string) string {
+	m := nodeName.FindStringSubmatch(path)
+	if m == nil {
+		return ""
+	}
+	return strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(m[1])
+}
+
+var nodeName = regexp.MustCompile(`^nodes\["((?:[^"\\]|\\.)*)"\]`)
+
 // matFactors are a material's glTF factors at one frame.
 type matFactors struct {
 	base         [4]float32
@@ -203,26 +232,37 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 		if s == nil || len(s.Curves) == 0 {
 			continue
 		}
-		var curves []*blend.FCurve
+		var curves, props, other []*blend.FCurve
 		for _, c := range s.Curves {
 			switch {
 			case socketPath.MatchString(c.Path) && c.Index >= 0 && c.Index < 3:
 				curves = append(curves, c)
 			case socketPath.MatchString(c.Path) && c.Index == 3:
 				// A colour socket's alpha, which Cycles does not read.
+			case c.Index >= 0 && c.Index < propertyWidth(c.Path):
+				props = append(props, c)
 			default:
+				other = append(other, c)
+			}
+		}
+		// What a node that varies over the surface gives reaches only the maps baked at the saved frame, which glTF cannot animate.
+		still := blendshader.Compile(m, bi.shaderOptions(m))
+		for _, c := range slices.Concat(curves, props, other) {
+			if reached, varies := still.Varies(nodeOfPath(c.Path)); reached && varies {
+				bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the material's node tree's %s[%d], which only its baked maps carry; they keep its saved value", st.Action.Name, c.Path, c.Index))
+			} else if slices.Contains(other, c) {
 				bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the material's node tree's %s[%d], which kiln does not import", st.Action.Name, c.Path, c.Index))
 			}
 		}
-		if len(curves) == 0 {
+		if len(curves) == 0 && len(props) == 0 {
 			continue
 		}
 		frames, times := actionFrames(st.Action, fps)
 		at := make([]matFactors, len(frames))
 		for i, f := range frames {
 			opts := bi.shaderOptions(m)
-			// A socket's driver overrides its animation, as in Blender.
-			driven := opts.Socket
+			// A socket's or property's driver overrides its animation, as in Blender.
+			driven, drivenProp := opts.Socket, opts.Property
 			opts.Socket = func(path string, v *[3]float32) {
 				for _, c := range curves {
 					if c.Path == path {
@@ -231,6 +271,16 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 				}
 				if driven != nil {
 					driven(path, v)
+				}
+			}
+			opts.Property = func(path string, v []float32) {
+				for _, c := range props {
+					if c.Path == path && c.Index < len(v) {
+						v[c.Index] = float32(c.Eval(f))
+					}
+				}
+				if drivenProp != nil {
+					drivenProp(path, v)
 				}
 			}
 			r, u := blendshader.Compile(m, opts).Factors()
@@ -523,11 +573,12 @@ func (bi *blendImport) driveData(frame float64) {
 			}
 			sockets := map[blend.Channel]float32{}
 			for _, c := range m.NodeAnim.Drivers {
-				if !socketPath.MatchString(c.Path) || c.Index < 0 || c.Index > 3 {
+				socket := socketPath.MatchString(c.Path) && c.Index >= 0 && c.Index <= 3
+				if !socket && (c.Index < 0 || c.Index >= propertyWidth(c.Path)) {
 					unread(m.Name, "material's node tree", c)
 					continue
 				}
-				if v, ok := value(m.Name, c); ok && c.Index < 3 {
+				if v, ok := value(m.Name, c); ok && (!socket || c.Index < 3) {
 					sockets[blend.Channel{Path: c.Path, Index: c.Index}] = float32(v)
 				}
 			}

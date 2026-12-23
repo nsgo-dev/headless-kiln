@@ -207,7 +207,7 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 type blendImport struct {
 	// ptrClips are the light, camera and material clips ConvertBlend writes as KHR_animation_pointer channels.
 	ptrClips []pointerClip
-	// drivenSockets holds the values the drivers of a material's node tree give the default values of its own nodes' sockets, by RNA path and component (driveData).
+	// drivenSockets holds the values the drivers of a material's node tree give the default values of its own nodes' sockets and the properties blendshader.Options.Property sets, by RNA path and component (driveData).
 	drivenSockets map[*blend.Material]map[blend.Channel]float32
 	sc            *blend.Scene
 	// at is the scene as the modifiers see it: at frame 0 in rest pose, as Blender's glTF exporter evaluates time-dependent modifiers such as Wave, or at the file's frame with -pose current.

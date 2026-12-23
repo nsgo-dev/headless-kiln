@@ -145,6 +145,8 @@ type compiler struct {
 	users map[*node]map[string]bool
 	// moves is set when the displacement, compiled before the surface, moves the mesh's vertices.
 	moves bool
+	// varies holds, for each node compiled by its kind, whether what it gives varies over the surface.
+	varies map[*node]bool
 }
 
 // nc is the compile context of one node: its inputs as operands, its outputs as registers, and the step it adds.
@@ -163,7 +165,7 @@ type compileFor struct {
 }
 
 func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
-	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}}
+	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}, varies: map[*node]bool{}}
 	c.findUsers(cf.displace)
 	if g.output != nil {
 		x := &nc{c: c, n: g.output}
@@ -265,6 +267,7 @@ func (c *compiler) node(n *node) {
 	}
 	if f := nodeKinds[n.idname]; f != nil {
 		f(x)
+		c.varies[n] = x.vary
 		return
 	}
 	if why, ok := cyclesDrops[n.idname]; ok {
