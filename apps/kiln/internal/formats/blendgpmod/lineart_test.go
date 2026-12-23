@@ -77,9 +77,15 @@ func nearLines(p [3]float64, lines [][][3]float64, tol float64) bool {
 	return false
 }
 
-// TestLineArtMatchesBlender evaluates every Line Art object of the fixture and holds its lines to Blender's: the cells of a fine grid they pass through, a measure of the length they cover, within 2%, and nearly all of each set within a hair of the other. Through the orthographic camera, where Blender puts some points at another depth along the view, the lines are compared as the camera sees them. Blender draws some stretches twice, where a line where faces cross runs along an edge, and chains the lines into strokes in its own way, so the stroke count and the total length are only logged.
+// TestLineArtMatchesBlender evaluates every Line Art object of the fixtures, the second with materials whose occlusion effectiveness is 0, 2 and 3, and holds its lines to Blender's: the cells of a fine grid they pass through, a measure of the length they cover, within 2%, and nearly all of each set within a hair of the other. Through the orthographic camera, where Blender puts some points at another depth along the view, the lines are compared as the camera sees them. Blender draws some stretches twice, where a line where faces cross runs along an edge, and chains the lines into strokes in its own way, so the stroke count and the total length are only logged.
 func TestLineArtMatchesBlender(t *testing.T) {
-	data, err := os.ReadFile("testdata/lineart_b52.json")
+	for _, fixture := range []string{"lineart_b52", "lineart_occlusion_b52"} {
+		t.Run(fixture, func(t *testing.T) { lineartMatchesBlender(t, fixture) })
+	}
+}
+
+func lineartMatchesBlender(t *testing.T, fixture string) {
+	data, err := os.ReadFile("testdata/" + fixture + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +93,7 @@ func TestLineArtMatchesBlender(t *testing.T) {
 	if err := json.Unmarshal(data, &g); err != nil {
 		t.Fatal(err)
 	}
-	data, err = os.ReadFile("testdata/lineart_b52.blend")
+	data, err = os.ReadFile("testdata/" + fixture + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}

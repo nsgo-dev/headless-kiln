@@ -36,7 +36,7 @@ const (
 	materialMaskEnabled        = 1 << 0
 )
 
-// lineart is the Line Art modifier: on its target layer it adds the feature lines of the meshes of its source collection, object or the scene as its camera (the scene's, or its own) sees them: contours, where a face turns away from the camera next to one facing it, an edge with one face among them; creases, edges between faces bent further than the crease threshold from flat, only between faces shaded flat unless Crease On Smooth Surfaces is on, and the edges marked sharp; borders between materials; edges marked for Freestyle; loose edges; light contours, where a face turns away from the light contour object next to one facing it, and loose edges and edges with one face, a sun lighting along its direction and any other object from where it is, less the parts in the shadow of any face; and the lines where their faces cross those of any mesh of the scene, drawn when the mesh of the two Blender loads first is a source and kept by the intersection mask when the masks of the two meshes' collections together share a bit with it, or equal it for an exact match. The material mask likewise keeps a line by the masks of the materials of the faces in front of it, not those it lies on. A line reaching into the camera's frame widened by the overscan is kept whole, cut where the faces of any mesh of the scene in front of it from the camera start or stop hiding it, and the pieces hidden by as many faces as the occlusion levels allow, none by default, are kept. Pieces that meet end to end at the same level are chained into strokes, drawn half as wide as the modifier's radius, with its opacity and material, and pulled towards the camera by the stroke depth offset. The meshes are taken as their data has them, before their own modifiers, and every face hides a line once, whatever its material's occlusion effectiveness, both of which are noted; how Blender picks the way a chain goes on where several lines meet differs, so the strokes may split differently, and the chaining and smoothing settings, shadows and vertex groups are left out.
+// lineart is the Line Art modifier: on its target layer it adds the feature lines of the meshes of its source collection, object or the scene as its camera (the scene's, or its own) sees them: contours, where a face turns away from the camera next to one facing it, an edge with one face among them; creases, edges between faces bent further than the crease threshold from flat, only between faces shaded flat unless Crease On Smooth Surfaces is on, and the edges marked sharp; borders between materials; edges marked for Freestyle; loose edges; light contours, where a face turns away from the light contour object next to one facing it, and loose edges and edges with one face, a sun lighting along its direction and any other object from where it is, less the parts in the shadow of any face; and the lines where their faces cross those of any mesh of the scene, drawn when the mesh of the two Blender loads first is a source and kept by the intersection mask when the masks of the two meshes' collections together share a bit with it, or equal it for an exact match. The material mask likewise keeps a line by the masks of the materials of the faces in front of it, not those it lies on. A line reaching into the camera's frame widened by the overscan is kept whole, cut where the faces of any mesh of the scene in front of it from the camera start or stop hiding it, and the pieces hidden by as many levels as the occlusion levels allow, none by default, are kept, each face in front hiding them by its material's occlusion effectiveness, 1 by default; a face that hides nothing hides the lines where faces cross altogether, casts no shadow and, next to a face that does hide, counts towards no contour. Pieces that meet end to end at the same level are chained into strokes, drawn half as wide as the modifier's radius, with its opacity and material, and pulled towards the camera by the stroke depth offset. The meshes are taken as their data has them, before their own modifiers, which is noted; how Blender picks the way a chain goes on where several lines meet differs, so the strokes may split differently, and the chaining and smoothing settings, shadows and vertex groups are left out.
 func lineart(e *Eval, md blend.Modifier) error {
 	v := md.Value
 	l := &e.Object.GreasePencil.Layers[e.Layer]
@@ -80,7 +80,6 @@ func lineart(e *Eval, md blend.Modifier) error {
 		sources = md.Scene.Objects
 	}
 	// Every mesh of the scene hides lines and crosses the source meshes; only the sources draw their own.
-	noted := map[*blend.Material]bool{}
 	geo := &lineartGeometry{cam: cam, intersectionMask: lineartMask{bits: uint8(v.Int("intersection_mask")), match: switches&lineartIntersectionMatch != 0}}
 	if switches&lineartMaterialMask != 0 {
 		geo.materialMask = &lineartMask{bits: uint8(v.Int("material_mask_bits")), match: switches&lineartMaterialMaskMatch != 0}
@@ -97,12 +96,6 @@ func lineart(e *Eval, md blend.Modifier) error {
 			if m.Viewport {
 				e.Note("the Line Art modifier %s draws the mesh of %s as its data has it, before its modifiers", md.Name, o.Name)
 				break
-			}
-		}
-		for _, mat := range o.Materials {
-			if la := matLineart(mat); la.Valid() && la.Int("mat_occlusion") != 1 && !noted[mat] {
-				noted[mat] = true
-				e.Note("the Line Art modifier %s lets every face hide lines once: material %s's occlusion effectiveness is left out", md.Name, mat.Name)
 			}
 		}
 		geo.add(o, slices.Contains(sources, o), loads[o.Value.Block()], edges, flags, v.Float("crease_threshold"))
@@ -262,12 +255,19 @@ type lineartTri struct {
 	rank int
 	// mask is the intersection mask of its mesh's collection, and matMask its material's mask, which the lines behind it take on, no bits when the material sets none.
 	mask, matMask uint8
+	// occlusion is how many levels the triangle hides the lines behind it by, its material's occlusion effectiveness, 1 without one.
+	occlusion int
 }
 
 // lineartLine is a feature line of the source meshes, and the triangles it lies on, which do not hide it.
+// lineartHidesCrossing is how many levels a face that hides nothing hides the lines where faces cross by: more than any occlusion level, so they are never drawn behind it.
+const lineartHidesCrossing = 1 << 20
+
 type lineartLine struct {
 	a, b [3]float64
 	own  []int
+	// cross is whether it is a line where faces cross, which a face that hides nothing hides altogether.
+	cross bool
 }
 
 type lineartGeometry struct {
@@ -371,12 +371,18 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, load lineartLoad, ed
 	}
 	normals := make([][3]float64, nf)
 	faceTris := make([][]int, nf)
+	faceOcclusion := make([]int, nf)
 	for f := range nf {
-		matMask := uint8(0)
-		if la := matLineart(material(f)); la.Int("flags")&materialMaskEnabled != 0 {
+		matMask, occlusion := uint8(0), 1
+		la := matLineart(material(f))
+		if la.Int("flags")&materialMaskEnabled != 0 {
 			// Files keep the material's mask bits under the field's old name.
 			matMask = uint8(la.Int("transparency_mask"))
 		}
+		if la.Valid() {
+			occlusion = int(la.Int("mat_occlusion"))
+		}
+		faceOcclusion[f] = occlusion
 		corners := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
 		var n [3]float64
 		for i := range corners {
@@ -387,7 +393,7 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, load lineartLoad, ed
 		}
 		normals[f] = n
 		for i := 1; i+1 < len(corners); i++ {
-			t := lineartTri{p: [3][3]float64{pos[corners[0]], pos[corners[i]], pos[corners[i+1]]}, n: n, source: source, mask: load.mask, matMask: matMask, rank: load.rank}
+			t := lineartTri{p: [3][3]float64{pos[corners[0]], pos[corners[i]], pos[corners[i+1]]}, n: n, source: source, mask: load.mask, matMask: matMask, occlusion: occlusion, rank: load.rank}
 			g.project(&t)
 			faceTris[f] = append(faceTris[f], len(g.tris))
 			g.tris = append(g.tris, t)
@@ -432,11 +438,21 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, load lineartLoad, ed
 		a, b := pos[ed[0]], pos[ed[1]]
 		fs := around[key{min(ed[0], ed[1]), max(ed[0], ed[1])}]
 		on := len(fs) == 0 && edges&lineartLoose != 0
-		if edges&lineartContour != 0 && (len(fs) == 1 || len(fs) > 1 && (facing(fs[0], a) > 0) != (facing(fs[1], a) > 0)) {
+		// Next to a face that hides something, faces that hide nothing do not count towards contours.
+		var cs []int
+		for _, f := range fs {
+			if faceOcclusion[f] != 0 {
+				cs = append(cs, f)
+			}
+		}
+		if len(cs) == 0 {
+			cs = fs
+		}
+		if edges&lineartContour != 0 && (len(cs) == 1 || len(cs) > 1 && (facing(cs[0], a) > 0) != (facing(cs[1], a) > 0)) {
 			on = true
 		}
 		// A loose edge, or one with a single face, is a light contour too.
-		light := g.light != nil && (len(fs) < 2 || lit(fs[0], a) != lit(fs[1], a))
+		light := g.light != nil && (len(cs) < 2 || lit(cs[0], a) != lit(cs[1], a))
 		if len(fs) > 1 {
 			f0, f1 := fs[0], fs[1]
 			if edges&lineartCrease != 0 {
@@ -531,7 +547,7 @@ func (g *lineartGeometry) intersections() {
 				continue
 			}
 			if a, b, ok := triCross(g.tris[i], g.tris[j]); ok {
-				g.lines = append(g.lines, lineartLine{a: a, b: b, own: []int{i, j}})
+				g.lines = append(g.lines, lineartLine{a: a, b: b, own: []int{i, j}, cross: true})
 			}
 		}
 	}
@@ -618,7 +634,7 @@ func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 			continue
 		}
 		a, b := ln.a, ln.b
-		// Events where a triangle starts (d +1) or stops (-1) hiding the line along it, with the triangle's material mask bits.
+		// Events where a triangle starts (d its occlusion) or stops (d minus it) hiding the line along it, with the triangle's material mask bits.
 		type event struct {
 			u    float64
 			d    int
@@ -632,7 +648,11 @@ func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 				continue
 			}
 			if s, t, ok := g.cam.hides(tr, a, b); ok {
-				evs = append(evs, event{s, 1, tr.matMask, false}, event{t, -1, tr.matMask, true})
+				d := tr.occlusion
+				if ln.cross && d == 0 {
+					d = lineartHidesCrossing
+				}
+				evs = append(evs, event{s, d, tr.matMask, false}, event{t, -d, tr.matMask, true})
 			}
 		}
 		slices.SortFunc(evs, func(x, y event) int {
@@ -739,7 +759,7 @@ func (g *lineartGeometry) shadows() {
 		var cuts []cut
 		for i := range g.tris {
 			tr, bx := &g.tris[i], boxes[i]
-			if slices.Contains(ln.own, i) || bx.lo[0] > span.hi[0] || bx.hi[0] < span.lo[0] || bx.lo[1] > span.hi[1] || bx.hi[1] < span.lo[1] || bx.lo[2] > span.hi[2] || bx.hi[2] < span.lo[2] {
+			if slices.Contains(ln.own, i) || tr.occlusion == 0 || bx.lo[0] > span.hi[0] || bx.hi[0] < span.lo[0] || bx.lo[1] > span.hi[1] || bx.hi[1] < span.lo[1] || bx.lo[2] > span.hi[2] || bx.hi[2] < span.lo[2] {
 				continue
 			}
 			if s, t, ok := src.hides(tr, ln.a, ln.b); ok {

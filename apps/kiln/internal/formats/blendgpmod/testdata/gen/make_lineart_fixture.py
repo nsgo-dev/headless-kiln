@@ -1,6 +1,8 @@
 # Builds testdata/lineart_<suffix>.blend, a scene of a few meshes (a cube, a low UV sphere behind it, a cylinder through the cube, a two-material box, a ground plane with marked edges and a loose wire, the cylinder in a collection with an intersection mask and the box's top faces with a material mask bit) seen by a perspective camera, a point lamp and a sun, and one Grease Pencil object per Line Art setting, and lineart_<suffix>.json, the strokes Blender's Line Art makes for each object at frame 1, so blendgpmod's Line Art can be held to Blender's.
 #
-#   timeout 300 Blender -b --factory-startup --python make_lineart_fixture.py -- <testdata dir> <suffix>
+#   timeout 300 Blender -b --factory-startup --python make_lineart_fixture.py -- <testdata dir> <suffix> [occlusion]
+#
+# With occlusion it builds lineart_occlusion_<suffix> instead, the same scene with the sphere's material and the box's red faces hiding nothing, the box's blue faces hiding by two levels and the cylinder's by three.
 import bpy
 import bmesh
 import json
@@ -17,6 +19,8 @@ blendscrub.install()
 
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SUFFIX = args[0], args[1]
+OCCLUSION = args[2:] == ["occlusion"]
+NAME = "lineart_occlusion" if OCCLUSION else "lineart"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
@@ -90,6 +94,13 @@ wire = bpy.data.meshes.new("Wire")
 wire.from_pydata([(-2.5, -1.5, 0.3), (-2.0, -2.0, 1.6), (-1.2, -2.6, 0.8)], [(0, 1), (1, 2)], [])
 wo = bpy.data.objects.new("Wire", wire)
 src.objects.link(wo)
+
+if OCCLUSION:
+    for o, name, levels in ((bpy.data.objects["Sphere"], "Glass", 0), (cyl, "Thick", 3)):
+        o.data.materials.append(material(name, (0.5, 0.5, 0.5, 1)))
+        o.data.materials[name].lineart.mat_occlusion = levels
+    box.data.materials["Red"].lineart.mat_occlusion = 0
+    box.data.materials["Blue"].lineart.mat_occlusion = 2
 
 lamp = bpy.data.objects.new("Lamp", bpy.data.lights.new("Lamp", "POINT"))
 lamp.location = (1.7, -3.1, 3.9)
@@ -167,8 +178,8 @@ for ob in OBJECTS:
             strokes.append({"cyclic": s.cyclic, "material": s.material_index, "points": [[round(x, 5) for x in (*p.position, p.radius, p.opacity)] for p in s.points]})
     golden["objects"][ob.name] = strokes
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"lineart_{SUFFIX}.blend"), compress=True)
-with open(os.path.join(OUT, f"lineart_{SUFFIX}.json"), "w") as f:
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{NAME}_{SUFFIX}.blend"), compress=True)
+with open(os.path.join(OUT, f"{NAME}_{SUFFIX}.json"), "w") as f:
     f.write('{"blender": %s, "objects": {\n' % json.dumps(golden["blender"]))
     f.write(",\n".join("%s: %s" % (json.dumps(k), json.dumps(v, separators=(",", ":"))) for k, v in golden["objects"].items()))
     f.write("\n}}\n")
