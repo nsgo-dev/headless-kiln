@@ -6,6 +6,7 @@ package subdiv
 import (
 	"errors"
 	"math"
+	"slices"
 )
 
 // Infinite is the sharpness of an infinitely sharp edge or vertex, OpenSubdiv's SHARPNESS_INFINITE; any sharpness at or above it never decays.
@@ -173,7 +174,7 @@ func (s *Surface) Positions(p [][3]float64) [][3]float64 {
 	for i, x := range p {
 		copy(in[3*i:], x[:])
 	}
-	out := s.refine(s.levels, in, 3, !s.opts.Bilinear, s.opts.Limit && !s.opts.Bilinear)
+	out := s.refine(s.levels, in, 3, !s.opts.Bilinear, s.opts.Limit && !s.opts.Bilinear, Ptex{})
 	res := make([][3]float64, s.NumVerts)
 	for i := range res {
 		copy(res[i][:], out[3*i:])
@@ -183,16 +184,29 @@ func (s *Surface) Positions(p [][3]float64) [][3]float64 {
 
 // Varying subdivides per-vertex data of dim components bilinearly, as Blender carries vertex groups, colours and other point attributes.
 func (s *Surface) Varying(in []float64, dim int) []float64 {
-	return s.refine(s.levels, in, dim, false, false)
+	return s.refine(s.levels, in, dim, false, false, Ptex{})
 }
 
-// refine carries per-vertex data down levels and returns it at the subdivided vertices.
-func (s *Surface) refine(levels []*level, data []float64, dim int, smoothRules, limit bool) []float64 {
+// Ptex holds what Blender does to the values at the first level's corners of the quads it splits a face of other than four corners into, which it stores in the attribute's own type, such as an integer, before the levels below interpolate them: Edge is applied to each edge point of an edge with faces around it none of which is a quad, and Face to the face point of each face that is not a quad. Either may be nil.
+type Ptex struct {
+	Edge, Face func([]float64)
+}
+
+// VaryingPtex is Varying applying ptex.
+func (s *Surface) VaryingPtex(in []float64, dim int, ptex Ptex) []float64 {
+	return s.refine(s.levels, in, dim, false, false, ptex)
+}
+
+// refine carries per-vertex data down levels and returns it at the subdivided vertices, applying ptex to the first level.
+func (s *Surface) refine(levels []*level, data []float64, dim int, smoothRules, limit bool, ptex Ptex) []float64 {
 	for i, l := range levels[:len(levels)-1] {
 		if smoothRules {
 			data = l.vertex(levels[i+1], data, dim)
 		} else {
 			data = l.varying(levels[i+1], data, dim)
+		}
+		if i == 0 {
+			l.ptexCorners(data, dim, ptex)
 		}
 	}
 	last := levels[len(levels)-1]
@@ -210,6 +224,11 @@ func (s *Surface) refine(levels []*level, data []float64, dim int, smoothRules, 
 
 // FaceVarying subdivides per-corner data of dim components, such as a UV map, by mode: corners of a vertex holding equal values form one region (data of two components is taken for a UV map, whose faces wound one way round in it and those wound the other never share a region, as Blender has them), the edges between different values are its boundaries, and each region subdivides as a mesh of its own, onto the limit surface when the surface is. It returns the data at each subdivided corner.
 func (s *Surface) FaceVarying(in []float64, dim int, mode FVarMode) []float64 {
+	return s.faceVarying(in, dim, mode, Ptex{})
+}
+
+// faceVarying is FaceVarying applying ptex to the first level.
+func (s *Surface) faceVarying(in []float64, dim int, mode FVarMode, ptex Ptex) []float64 {
 	levels, data := s.fvarLevels(in, dim, mode)
 	smoothRules := mode != FVarLinear && !s.opts.Bilinear
 	for i, l := range levels[:len(levels)-1] {
@@ -217,6 +236,9 @@ func (s *Surface) FaceVarying(in []float64, dim int, mode FVarMode) []float64 {
 			data = l.vertex(levels[i+1], data, dim)
 		} else {
 			data = l.varying(levels[i+1], data, dim)
+		}
+		if i == 0 {
+			l.ptexCorners(data, dim, ptex)
 		}
 	}
 	last := levels[len(levels)-1]
@@ -234,6 +256,31 @@ func (s *Surface) FaceVarying(in []float64, dim int, mode FVarMode) []float64 {
 // Corner subdivides per-corner data of dim components bilinearly within each face, as Blender carries colours and other corner attributes.
 func (s *Surface) Corner(in []float64, dim int) []float64 {
 	return s.FaceVarying(in, dim, FVarLinear)
+}
+
+// CornerPtex is Corner applying ptex.
+func (s *Surface) CornerPtex(in []float64, dim int, ptex Ptex) []float64 {
+	return s.faceVarying(in, dim, FVarLinear, ptex)
+}
+
+// ptexCorners applies ptex to the values, in data on l's child, of the edge points and face points it names.
+func (l *level) ptexCorners(data []float64, dim int, ptex Ptex) {
+	at := func(f func([]float64), v int) {
+		if f != nil {
+			f(data[v*dim : (v+1)*dim])
+		}
+	}
+	ne := len(l.ev)
+	for e := range ne {
+		if fs := l.edgeFaces(e); len(fs) > 0 && !slices.ContainsFunc(fs, func(f int32) bool { return l.fo[f+1]-l.fo[f] == 4 }) {
+			at(ptex.Edge, l.nv+e)
+		}
+	}
+	for f := range l.numFaces() {
+		if l.fo[f+1]-l.fo[f] != 4 {
+			at(ptex.Face, l.nv+ne+f)
+		}
+	}
 }
 
 // limit moves data on the last level l to the limit surface (only the vertices without faces when facesToo is false), refining the sharp corners OpenSubdiv keeps down to the isolation level.
