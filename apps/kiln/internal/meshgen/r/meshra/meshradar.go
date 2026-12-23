@@ -13,9 +13,15 @@ import (
 
 var MeshradarCommand = &clikit.Command{
 	Name:    "meshradar",
-	Summary: "Generate procedural parabolic satellite dish, military surveillance radar, naval scanner, rooftop dish, and deep-space radio telescope GLBs",
+	Summary: "Generate procedural military surveillance radar and naval scanner GLBs",
 	Define:  mrdrDefine,
 }
+
+// mrdrDefaultStyle is the radar's default style; its dish style, the library default, moved to gen mesh satellitedish.
+const mrdrDefaultStyle = "military"
+
+// mrdrDishPresets are the gen mesh satellitedish presets that build the dish styles gen mesh radar used to make.
+var mrdrDishPresets = map[string]string{"dish": "pedestal", "rooftop": "rooftop-plate", "observatory": "observatory-pier"}
 
 type mrdrResult struct {
 	clikit.Result
@@ -37,8 +43,8 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "radar `style`: dish, military, naval, rooftop, or observatory")
-	fs.Float64Var(&radius, "radius", defaults.Radius, "dish radius or scanner half-width in `meters` (0 uses style default: dish/military 1.5, naval 0.85, rooftop 0.45, observatory 4.0)")
+	fs.StringVar(&style, "style", mrdrDefaultStyle, "radar `style`: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes")
+	fs.Float64Var(&radius, "radius", defaults.Radius, "scanner half-width in `meters` (0 uses style default: military 1.5, naval 0.85)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "azimuth rotation `angle` in degrees (-180..180)")
 	fs.Float64Var(&elevation, "elev", defaults.Elevation, "dish pitch tilt `angle` in degrees (0..85)")
 	fs.StringVar(&dishColor, "dish-color", "", "dish or scanner base `color` in #RRGGBB hex (empty uses style default)")
@@ -57,9 +63,11 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case "dish", "military", "naval", "rooftop", "observatory":
+		case "military", "naval":
+		case "dish", "rooftop", "observatory":
+			return clikit.Usagef("-style %s moved to kiln gen mesh satellitedish: run it with -preset %s, where -radius R is -diameter 2R", style, mrdrDishPresets[style])
 		default:
-			return clikit.Usagef("-style must be dish, military, naval, rooftop, or observatory, got %q", style)
+			return clikit.Usagef("-style must be military or naval, got %q", style)
 		}
 
 		radiusExplicit := false
