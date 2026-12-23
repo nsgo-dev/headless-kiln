@@ -176,7 +176,10 @@ type Mesh struct {
 	VertexGroups []string
 	// ShapeKeys are the mesh's shape keys, the reference (basis) key first, each a full set of positions.
 	ShapeKeys []ShapeKey
-	// KeyAnim is what animates the shape keys' values.
+	// AbsoluteKeys marks absolute shape keys, which the mesh blends by its evaluation time EvalTime (AbsoluteWeights) rather than by their values.
+	AbsoluteKeys bool
+	EvalTime     float64
+	// KeyAnim is what animates the shape keys' values, or the evaluation time of absolute ones.
 	KeyAnim *AnimData
 	// Materials are the mesh's own material slots.
 	Materials []*Material
@@ -225,7 +228,10 @@ type ShapeKey struct {
 	SliderMin, SliderMax float32
 	// VertexGroup, when set, names the vertex group whose weights scale the key's offset at each vertex.
 	VertexGroup string
-	Positions   [][3]float32
+	// Frame and Interp place an absolute key along the evaluation time and say how the shape passes it.
+	Frame     float64
+	Interp    int
+	Positions [][3]float32
 }
 
 // Faces is the mesh's face count.

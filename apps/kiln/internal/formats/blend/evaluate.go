@@ -180,6 +180,14 @@ func (st *State) drive(o *Object, os *ObjectState, c *FCurve, keys bool) {
 			os.Keys[name], os.KeysMoved = v, true
 			return
 		}
+		if c.Path == "eval_time" && o.Mesh.AbsoluteKeys {
+			// Absolute keys take their weights from the evaluation time.
+			for name, w := range o.Mesh.AbsoluteKeyValues(v) {
+				os.Keys[name] = w
+			}
+			os.KeysMoved = true
+			return
+		}
 		st.problem(o.Name, "the driven shape key property %s is not set", c.Path)
 		return
 	}
@@ -247,6 +255,12 @@ func (st *State) Driven(o *Object, t *Transform, pose map[string]Transform, keys
 		for _, c := range o.Mesh.KeyAnim.Drivers {
 			if name, ok := keyBlockValue(c.Path); ok && st.set[c] {
 				keys[name], set = os.Keys[name], true
+			}
+			if c.Path == "eval_time" && o.Mesh.AbsoluteKeys && st.set[c] {
+				for _, k := range o.Mesh.ShapeKeys[1:] {
+					keys[k.Name] = os.Keys[k.Name]
+				}
+				set = true
 			}
 		}
 	}

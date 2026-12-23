@@ -252,10 +252,27 @@ func (o *Object) Blended(frame float64) map[Channel]float64 {
 	return o.Anim.Blend(frame, "OB", channelDefault(idProps(o.Value.f, o.Value.Sub("id").Get("properties"))))
 }
 
-// KeysBlended returns the value the shape key animation of o's mesh gives each key it animates at frame, by key name, blended as Blend blends them.
+// KeysBlended returns the value the shape key animation of o's mesh gives each key it animates at frame, by key name, blended as Blend blends them. For absolute keys it is every key's weight at the evaluation time the animation gives, none when it does not animate it.
 func (o *Object) KeysBlended(frame float64) map[string]float64 {
 	if o.Mesh == nil {
 		return nil
 	}
-	return KeyValues(o.Mesh.KeyAnim.Blend(frame, "KE", channelDefault(nil)))
+	vals := o.Mesh.KeyAnim.Blend(frame, "KE", channelDefault(nil))
+	if !o.Mesh.AbsoluteKeys {
+		return KeyValues(vals)
+	}
+	t, ok := vals[Channel{"eval_time", 0}]
+	if !ok {
+		return nil
+	}
+	return o.Mesh.AbsoluteKeyValues(t)
+}
+
+// AbsoluteKeyValues returns AbsoluteWeights at evaluation time t by key name.
+func (m *Mesh) AbsoluteKeyValues(t float64) map[string]float64 {
+	out := map[string]float64{}
+	for i, w := range m.AbsoluteWeights(t) {
+		out[m.ShapeKeys[i+1].Name] = w
+	}
+	return out
 }
