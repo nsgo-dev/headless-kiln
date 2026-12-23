@@ -455,7 +455,7 @@ func TestDriversWithoutExportLeaveNoExtras(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bytes.Contains(baked, []byte(animrootmotion.DriverExtrasKey)) {
-		t.Error("a bake without -export stores drivers")
+		t.Error("a bake without -store stores drivers")
 	}
 	if d, err := animrootmotion.ReadDrivers(baked); err != nil || len(d) != 0 {
 		t.Errorf("read %v, %v", d, err)

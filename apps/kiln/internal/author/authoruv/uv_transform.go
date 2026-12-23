@@ -31,7 +31,7 @@ type UVTransformOptions struct {
 	// RotateDeg rotates UVs counter-clockwise in degrees around the rotation pivot.
 	RotateDeg float64
 	// Pivot overrides the pivot point for both Scale and RotateDeg when HasPivot is true.
-	// When HasPivot is false, Scale pivots around (0, 0) and RotateDeg pivots around (0.5, 0.5).
+	// When HasPivot is false, Scale and RotateDeg pivot around the UV centre (0.5, 0.5), as kiln uv -uv-scale and -uv-rotate do.
 	Pivot [2]float64
 	// HasPivot records that Pivot was explicitly provided.
 	HasPivot bool
@@ -151,7 +151,7 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		return UVTransformReport{}, err
 	}
 
-	scalePivot := [2]float64{0, 0}
+	scalePivot := [2]float64{0.5, 0.5}
 	rotPivot := [2]float64{0.5, 0.5}
 	if opts.HasPivot {
 		scalePivot = opts.Pivot

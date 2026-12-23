@@ -28,7 +28,7 @@ type CollisionCommandResult struct {
 	GLB       string             `json:"glb,omitempty"`
 	Ragdoll   *collision.Ragdoll `json:"ragdoll,omitempty"`
 	Collision *CollisionReport   `json:"collision,omitempty"`
-	// ExportFiles are the engine physics assets -export wrote.
+	// ExportFiles are the engine physics assets -engine wrote.
 	ExportFiles []string `json:"exportFiles,omitempty"`
 	// UnityPackage is the .unitypackage -unitypackage wrote.
 	UnityPackage string `json:"unityPackage,omitempty"`

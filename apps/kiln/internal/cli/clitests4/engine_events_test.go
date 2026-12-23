@@ -22,11 +22,11 @@ func TestClipEventsExportCLI(t *testing.T) {
 	rig := filepath.Join(dir, "rig.glb")
 	for _, engine := range animimport.Engines {
 		out := filepath.Join(dir, "idle."+engine+animimport.EngineEventsExt(engine))
-		code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-clip", "idle", "-export", engine, "-o", out, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-clip", "idle", "-engine", engine, "-o", out, "-json")
 		var r clispatial.ClipResult
 		clitest1.DecodeOne(t, stdout, &r)
 		if code != clicore.ExitOK || r.Output != out {
-			t.Fatalf("-export %s: exit %d %+v\n%s", engine, code, r, stderr)
+			t.Fatalf("-engine %s: exit %d %+v\n%s", engine, code, r, stderr)
 		}
 		raw, err := os.ReadFile(out)
 		if err != nil {
@@ -57,17 +57,17 @@ func TestClipEventsExportCLI(t *testing.T) {
 		}
 	}
 
-	code, _, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-export", "godot")
+	code, _, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-engine", "godot")
 	if code != clicore.ExitOK {
-		t.Fatalf("-export without -o: exit %d\n%s", code, stderr)
+		t.Fatalf("-engine without -o: exit %d\n%s", code, stderr)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "rig.events.tres")); err != nil {
 		t.Fatalf("default output: %v", err)
 	}
 	for _, args := range [][]string{
-		{"-export", "maya"},
-		{"-export", "unity", "-o", filepath.Join(dir, "x.json")},
-		{"-export", "unity", "-add", "0.1:x"},
+		{"-engine", "maya"},
+		{"-engine", "unity", "-o", filepath.Join(dir, "x.json")},
+		{"-engine", "unity", "-add", "0.1:x"},
 		{"-curves", "motion.json", "-clip", "idle"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"clip", "events", rig}, args...)...); code != clicore.ExitUsage {
@@ -85,8 +85,8 @@ func TestClipEventsExportRootMotionCurves(t *testing.T) {
 		t.Fatalf("rootmotion -curve: exit %d\n%s", code, stderr)
 	}
 	out := filepath.Join(dir, "walk.events.unreal.json")
-	if code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-export", "unreal", "-curves", motion, "-o", out); code != clicore.ExitOK {
-		t.Fatalf("-export unreal -curves: exit %d\n%s\n%s", code, stdout, stderr)
+	if code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-engine", "unreal", "-curves", motion, "-o", out); code != clicore.ExitOK {
+		t.Fatalf("-engine unreal -curves: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	var side struct {
 		Sequences []struct {

@@ -180,7 +180,7 @@ func TestPivotCLIGameEngineNormalize(t *testing.T) {
 		"-origin", "bottom-center",
 		"-fit-height", "4.0",
 		"-rotate-y", "90",
-		"-z-up-to-y-up",
+		"-axis-convert", "z-up-to-y-up",
 		"-offset", "0,0.5,0",
 		"-o", outPath,
 		"-json",
@@ -196,8 +196,8 @@ func TestPivotCLIGameEngineNormalize(t *testing.T) {
 	if !doc.OK || doc.Command != "pivot" {
 		t.Fatalf("unexpected result: %+v", doc)
 	}
-	if doc.Origin != "bottom-center" || !doc.ZUpConverted || doc.RotateYDeg != 90 {
-		t.Fatalf("unexpected metadata: origin=%q zUp=%v rotateY=%v", doc.Origin, doc.ZUpConverted, doc.RotateYDeg)
+	if doc.Origin != "bottom-center" || doc.AxisConvert != "z-up-to-y-up" || doc.RotateYDeg != 90 {
+		t.Fatalf("unexpected metadata: origin=%q axis=%q rotateY=%v", doc.Origin, doc.AxisConvert, doc.RotateYDeg)
 	}
 	if math.Abs(doc.ScaleApplied-2.0) > 1e-4 {
 		t.Fatalf("scaleApplied = %v, want 2.0", doc.ScaleApplied)

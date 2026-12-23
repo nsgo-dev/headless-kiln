@@ -39,7 +39,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&mode, "mode", "unpack", "operation `mode`: unpack or pack")
-	fs.StringVar(&dir, "dir", "", "texture `directory` (output directory for unpack, defaults to <stem>_textures; input directory for pack, required)")
+	fs.StringVar(&dir, "tex-dir", "", "texture `directory` (output directory for unpack, defaults to <stem>_textures; input directory for pack, required)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required for -mode pack)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -79,7 +79,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		case "pack":
 			srcDir := strings.TrimSpace(dir)
 			if srcDir == "" {
-				return clikit.Usagef("glbtex -mode pack requires -dir <tex-dir>")
+				return clikit.Usagef("glbtex -mode pack requires -tex-dir <dir>")
 			}
 			outPath := strings.TrimSpace(out)
 			if outPath == "" {

@@ -167,7 +167,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&cleanupStr, "cleanup", "", climesh.CleanupUsage)
 	visibleFrom := climesh.DefineVisibleFrom(fs, "the triangles")
 	fs.Float64Var(&minIsland, "min-island", scenemesh.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
-	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
+	fs.StringVar(&reportPath, "report-out", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.Define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .dae, .usda or .usdz output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body_weight, body_muscle, body_height_torso, body_chest, body_hips, body_waist, body_shoulders, body_arm_length, body_leg_length and body_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda or .usdz output")
@@ -405,10 +405,10 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if reportPath != "" {
 			if !decimating {
-				return clicore.Usagef("-report needs -decimate, -target-tris or -lods, the decimation it compares")
+				return clicore.Usagef("-report-out needs -decimate, -target-tris or -lods, the decimation it compares")
 			}
 			if !strings.EqualFold(filepath.Ext(reportPath), ".png") {
-				return clicore.Usagef("-report %q must end with .png", reportPath)
+				return clicore.Usagef("-report-out %q must end with .png", reportPath)
 			}
 		}
 		if len(addShapes) > 0 && !sceneexportmesh.FormatKeepsMorphs(format) {

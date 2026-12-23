@@ -67,7 +67,7 @@ type Report struct {
 // Export adds rules' foliage layers to ex, an NSGo export of res whose layers are lw: each layer's density map PNG, the meshes its generators build, and the layers themselves in the terrain file's foliage list, which NSGo Game's scenemodel scatters and draws with the terrain. It counts every layer's instances with NSGo Game's own world3d.Scatter and warns about an empty density map and about instances above a budget.
 func Export(res *sceneterraingen.TerrainResult, lw *sceneterraingen.TerrainLayerWeights, ex *sceneterraingen.TerrainExport, rules *Rules, opts Options) (*Report, []diag.Diagnostic, error) {
 	if ex.Format != string(sceneterraingen.TerrainExportNSGo) {
-		return nil, nil, fmt.Errorf("foliage: needs -export nsgo, got %s", ex.Format)
+		return nil, nil, fmt.Errorf("foliage: needs -engine nsgo, got %s", ex.Format)
 	}
 	if lw == nil {
 		lw = sceneterraingen.DefaultTerrainLayerWeights(res)

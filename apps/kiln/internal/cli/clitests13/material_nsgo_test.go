@@ -143,7 +143,7 @@ func renderSpherePNG(t *testing.T, scene, out string) *image.NRGBA {
 	return n
 }
 
-// TestMaterialExportNSGoRendersAsModel exports a sphere's glTF material with material -export nsgo and renders the sphere twice through NSGo Game's renderer: with its own material, as Kiln draws it, and with the written material file naming the scene object's material. The two must match but for the 8-bit sRGB colours of the file.
+// TestMaterialExportNSGoRendersAsModel exports a sphere's glTF material with material -engine nsgo and renders the sphere twice through NSGo Game's renderer: with its own material, as Kiln draws it, and with the written material file naming the scene object's material. The two must match but for the 8-bit sRGB colours of the file.
 func TestMaterialExportNSGoRendersAsModel(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -159,8 +159,8 @@ func TestMaterialExportNSGoRendersAsModel(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeSphereGLB(t, filepath.Join(dir, "sphere.glb"), c.mat, c.ext)
-			if code, stdout, stderr := clitest1.RunCapture(t, "material", "-export", "nsgo", "-out-dir", dir, "-json", filepath.Join(dir, "sphere.glb")); code != clicore.ExitOK {
-				t.Fatalf("material -export nsgo: exit %d\n%s\n%s", code, stdout, stderr)
+			if code, stdout, stderr := clitest1.RunCapture(t, "material", "-engine", "nsgo", "-out-dir", dir, "-json", filepath.Join(dir, "sphere.glb")); code != clicore.ExitOK {
+				t.Fatalf("material -engine nsgo: exit %d\n%s\n%s", code, stdout, stderr)
 			}
 			file := "nsgo/" + c.mat["name"].(string) + ".material.yaml"
 			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err != nil {
@@ -207,13 +207,13 @@ func TestMaterialExportNSGoRendersAsModel(t *testing.T) {
 	}
 }
 
-// TestMaterialExportNSGoToonPackRim exports a sphere's material, which has no toon look, with material -export nsgo -toon, and checks that its NSGo Game file draws the default toon pack's rim as close to how the pack shaders draw it as NSGo Game's rim can. Kiln has no renderer of the pack shaders, so the reference is the file drawn with toon.rim 0 plus the pack's rim term, rim_lut(N·V, 1 - N·L) times kiln_rim_strength, added in linear light at each pixel's point on the sphere, which the scene draws without tone mapping. The same construction with NSGo Game's own rim term must reproduce the file drawn with toon.rim 1, which holds the reconstruction to the renderer. Both files leave out the outline, which covers the silhouette's edge.
+// TestMaterialExportNSGoToonPackRim exports a sphere's material, which has no toon look, with material -engine nsgo -toon, and checks that its NSGo Game file draws the default toon pack's rim as close to how the pack shaders draw it as NSGo Game's rim can. Kiln has no renderer of the pack shaders, so the reference is the file drawn with toon.rim 0 plus the pack's rim term, rim_lut(N·V, 1 - N·L) times kiln_rim_strength, added in linear light at each pixel's point on the sphere, which the scene draws without tone mapping. The same construction with NSGo Game's own rim term must reproduce the file drawn with toon.rim 1, which holds the reconstruction to the renderer. Both files leave out the outline, which covers the silhouette's edge.
 func TestMaterialExportNSGoToonPackRim(t *testing.T) {
 	dir := t.TempDir()
 	writeSphereGLB(t, filepath.Join(dir, "sphere.glb"), map[string]any{"name": "clay", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.8, 0.3, 0.2, 1}, "metallicFactor": 0}}, nil)
-	code, stdout, stderr := clitest1.RunCapture(t, "material", "-export", "nsgo", "-toon", "-out-dir", dir, "-json", filepath.Join(dir, "sphere.glb"))
+	code, stdout, stderr := clitest1.RunCapture(t, "material", "-engine", "nsgo", "-toon", "-out-dir", dir, "-json", filepath.Join(dir, "sphere.glb"))
 	if code != clicore.ExitOK {
-		t.Fatalf("material -export nsgo -toon: exit %d\n%s\n%s", code, stdout, stderr)
+		t.Fatalf("material -engine nsgo -toon: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	var rep struct {
 		Toon *authornormal.ToonExportReport `json:"toon"`

@@ -201,7 +201,7 @@ func matswapLibrary(name string, roughnessDelta, emissiveScale float64, emissive
 	}, nil
 }
 
-// matswapTagShading tags the materials named in rep that a -library material with a character shading role replaced, as kiln material -export reads them.
+// matswapTagShading tags the materials named in rep that a -library material with a character shading role replaced, as kiln material -engine reads them.
 func matswapTagShading(glb []byte, rep authorbuild.MatSwapReport) ([]byte, error) {
 	if rep.Library == "" {
 		return glb, nil

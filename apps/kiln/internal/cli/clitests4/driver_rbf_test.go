@@ -84,7 +84,7 @@ func TestDriverCLIRBF(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, side, py := filepath.Join(dir, "out.glb"), filepath.Join(dir, "rbf.json"), filepath.Join(dir, "arm.rbf.py")
-	code, stdout, stderr := clitest1.RunCapture(t, "driver", in, "-rbf", spec, "-export", "-rbf-json", side, "-unreal", py, "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "driver", in, "-rbf", spec, "-store", "-rbf-json", side, "-unreal", py, "-o", out, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("driver: %d %s %s", code, stdout, stderr)
 	}

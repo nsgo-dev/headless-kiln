@@ -106,16 +106,16 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
 	fs.StringVar(&mapsSpec, "maps", "", fmt.Sprintf("also write erosion data maps as 16-bit grayscale PNGs at heightmap resolution: comma-separated `names` from %s, or all (flow, wear and deposition need -erode, talus -thermal)", strings.Join(sceneterraingen.TerrainErosionMapNames(), ", ")))
 	fs.StringVar(&mapsOut, "maps-out", "", "path `prefix` for -maps files, written as <prefix>.<map>.png (default: -o without .glb, else <out-dir>/terrain)")
-	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -export is set)")
-	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(sceneterraingen.TerrainExportFormats(), ", ")))
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export files")
+	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -engine is set)")
+	fs.StringVar(&exportFormat, "engine", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(sceneterraingen.TerrainExportFormats(), ", ")))
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -engine files")
 	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
 	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules), which may test this terrain's erosion maps: `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]`")
-	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
-	fs.BoolVar(&layerArray, "layer-array", false, "with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
-	fs.StringVar(&foliageSpec, "foliage", "", fmt.Sprintf("with -export nsgo, add NSGo Game foliage layers to the terrain file, each with a density map from its splat layers and erosion maps: a `preset` (%s) or a rules file (see kiln spec foliagerules); also writes a scene placing the terrain", strings.Join(sceneterrainfoliage.Presets(), ", ")))
+	fs.BoolVar(&weightMaps, "weightmaps", false, "with -engine nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
+	fs.BoolVar(&layerArray, "layer-array", false, "with -engine, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
+	fs.StringVar(&foliageSpec, "foliage", "", fmt.Sprintf("with -engine nsgo, add NSGo Game foliage layers to the terrain file, each with a density map from its splat layers and erosion maps: a `preset` (%s) or a rules file (see kiln spec foliagerules); also writes a scene placing the terrain", strings.Join(sceneterrainfoliage.Presets(), ", ")))
 	fs.IntVar(&foliageBudget, "foliage-budget", sceneterrainfoliage.DefaultBudget, "warn when -foliage places more than `N` instances at full density, counted with NSGo Game's own scatter")
-	fs.StringVar(&collider, "collider", "", "with -export nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
+	fs.StringVar(&collider, "collider", "", "with -engine nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	noiseControls := defineTerrainNoiseFlags(fs)
 
@@ -124,7 +124,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("terrain takes no positional arguments, got %d", len(args))
 		}
 		if out == "" && exportFormat == "" {
-			return clicore.Usagef("terrain needs -o <out.glb> or -export <format>")
+			return clicore.Usagef("terrain needs -o <out.glb> or -engine <format>")
 		}
 		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o must end in .glb, got %q", out)

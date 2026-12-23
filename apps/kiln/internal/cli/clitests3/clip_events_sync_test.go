@@ -38,7 +38,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 	rig := filepath.Join(dir, "rig.glb")
 
 	out := filepath.Join(dir, "rig.events.unreal.json")
-	code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-export", "unreal", "-sync-markers", "-sync-group", "locomotion", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-engine", "unreal", "-sync-markers", "-sync-group", "locomotion", "-o", out, "-json")
 	var res clispatial.ClipResult
 	clitest1.DecodeOne(t, stdout, &res)
 	if code != clicore.ExitOK {
@@ -114,7 +114,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 		t.Errorf("the editor script beside the sidecar adds no sync markers (err %v)", err)
 	}
 	// The same rig exports the same bytes.
-	code, _, stderr = clitest1.RunCapture(t, "clip", "events", rig, "-export", "unreal", "-sync-markers", "-sync-group", "locomotion", "-o", out+".again.json")
+	code, _, stderr = clitest1.RunCapture(t, "clip", "events", rig, "-engine", "unreal", "-sync-markers", "-sync-group", "locomotion", "-o", out+".again.json")
 	again, err := os.ReadFile(out + ".again.json")
 	if code != clicore.ExitOK || err != nil || !bytes.Equal(raw, again) {
 		t.Errorf("second export differs (exit %d, err %v)\n%s", code, err, stderr)
@@ -122,7 +122,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 
 	for engine, want := range map[string]string{"unity": "functionName: foot_plant_r\n        data: locomotion\n", "godot": "metadata/sync_markers = [{\"name\": "} {
 		path := clicore.EngineEventsPath(rig, engine)
-		if code, _, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-export", engine, "-clip", "run", "-sync-markers", "-sync-group", "locomotion", "-o", path); code != clicore.ExitOK {
+		if code, _, stderr := clitest1.RunCapture(t, "clip", "events", rig, "-engine", engine, "-clip", "run", "-sync-markers", "-sync-group", "locomotion", "-o", path); code != clicore.ExitOK {
 			t.Fatalf("%s: exit %d\n%s", engine, code, stderr)
 		}
 		if b, err := os.ReadFile(path); err != nil || !strings.Contains(string(b), want) {
@@ -131,8 +131,8 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 	}
 
 	for _, args := range [][]string{
-		{"clip", "events", rig, "-export", "unreal", "-sync-group", "locomotion"},
-		{"clip", "events", rig, "-export", "unreal", "-feet", "LeftFoot"},
+		{"clip", "events", rig, "-engine", "unreal", "-sync-group", "locomotion"},
+		{"clip", "events", rig, "-engine", "unreal", "-feet", "LeftFoot"},
 		{"clip", "events", rig, "-clip", "walk", "-sync-markers", "-list"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {

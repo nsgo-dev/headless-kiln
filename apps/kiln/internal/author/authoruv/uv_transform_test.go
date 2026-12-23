@@ -145,11 +145,12 @@ func TestUVTransformScaleAndOffset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TransformBuiltUV: %v", err)
 	}
+	// The scale is about the UV centre (0.5, 0.5), then the offset moves the result.
 	want := []math3d.Vec2{
-		{X: 0.5, Y: -0.25},
-		{X: 2.5, Y: -0.25},
-		{X: 2.5, Y: 2.75},
-		{X: 0.5, Y: 2.75},
+		{X: 0, Y: -1.25},
+		{X: 2, Y: -1.25},
+		{X: 2, Y: 1.75},
+		{X: 0, Y: 1.75},
 	}
 	got := b.Drawables[0].Parts[0].Mesh.UVs
 	for i := range want {
@@ -160,8 +161,8 @@ func TestUVTransformScaleAndOffset(t *testing.T) {
 	if rep.OutOfUnitBefore != 0 || rep.OutOfUnitAfter != 4 {
 		t.Fatalf("outOfUnit = %d -> %d, want 0 -> 4", rep.OutOfUnitBefore, rep.OutOfUnitAfter)
 	}
-	if rep.BoundsAfterMin != [2]float64{0.5, -0.25} || rep.BoundsAfterMax != [2]float64{2.5, 2.75} {
-		t.Fatalf("boundsAfter = %v..%v, want [0.5 -0.25]..[2.5 2.75]", rep.BoundsAfterMin, rep.BoundsAfterMax)
+	if rep.BoundsAfterMin != [2]float64{0, -1.25} || rep.BoundsAfterMax != [2]float64{2, 1.75} {
+		t.Fatalf("boundsAfter = %v..%v, want [0 -1.25]..[2 1.75]", rep.BoundsAfterMin, rep.BoundsAfterMax)
 	}
 }
 

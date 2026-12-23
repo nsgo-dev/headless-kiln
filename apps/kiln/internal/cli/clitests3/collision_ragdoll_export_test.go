@@ -60,7 +60,7 @@ func testQuatRotate(q [4]float64, v cadcore.Vec3) cadcore.Vec3 {
 	return v.Add(t.Scale(q[3])).Add(u.Cross(t))
 }
 
-// TestCollisionRagdollExport exports the autorigged humanoid's ragdoll for every engine twice and checks the files match, that the ragdoll YAML is the one written without -export, and that every engine's sidecar lists every body and joint with numbers that map back onto the YAML's.
+// TestCollisionRagdollExport exports the autorigged humanoid's ragdoll for every engine twice and checks the files match, that the ragdoll YAML is the one written without -engine, and that every engine's sidecar lists every body and joint with numbers that map back onto the YAML's.
 func TestCollisionRagdollExport(t *testing.T) {
 	dir := t.TempDir()
 	rigged, _ := clitest4.RigModel(t, dir, clitest2.RigHuman)
@@ -71,7 +71,7 @@ func TestCollisionRagdollExport(t *testing.T) {
 		t.Fatalf("collision -ragdoll: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	if strings.Contains(stdout, "exportFiles") {
-		t.Error("the report without -export lists export files")
+		t.Error("the report without -engine lists export files")
 	}
 
 	var outs []map[string][]byte
@@ -81,9 +81,9 @@ func TestCollisionRagdollExport(t *testing.T) {
 			t.Fatal(err)
 		}
 		yamlPath := filepath.Join(outDir, "human.ragdoll.yaml")
-		code, stdout, stderr := clitest1.RunCapture(t, "collision", rigged, "-ragdoll", "-o", yamlPath, "-export", "unreal,unity,godot,nsgo", "-out-dir", outDir, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "collision", rigged, "-ragdoll", "-o", yamlPath, "-engine", "unreal,unity,godot,nsgo", "-out-dir", outDir, "-json")
 		if code != clicore.ExitOK {
-			t.Fatalf("collision -ragdoll -export (run %d): exit %d\n%s\n%s", run, code, stdout, stderr)
+			t.Fatalf("collision -ragdoll -engine (run %d): exit %d\n%s\n%s", run, code, stdout, stderr)
 		}
 		var res clicore.CollisionCommandResult
 		clitest1.DecodeOne(t, stdout, &res)
@@ -120,7 +120,7 @@ func TestCollisionRagdollExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(plain, outs[0]["human.ragdoll.yaml"]) {
-		t.Error("-export changed the ragdoll YAML")
+		t.Error("-engine changed the ragdoll YAML")
 	}
 
 	var rag collision.Ragdoll
@@ -249,10 +249,10 @@ func TestCollisionRagdollExport(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{rigged, "-ragdoll", "-export", "unity"}, "-export and -out-dir go together"},
-		{[]string{rigged, "-ragdoll", "-out-dir", dir, "-json"}, "-export and -out-dir go together"},
-		{[]string{rigged, "-ragdoll", "-export", "cryengine", "-out-dir", dir}, "want one of"},
-		{[]string{rigged, "-mode", "hull", "-o", filepath.Join(dir, "x.glb"), "-export", "unity", "-out-dir", dir}, "-export needs -ragdoll"},
+		{[]string{rigged, "-ragdoll", "-engine", "unity"}, "-engine and -out-dir go together"},
+		{[]string{rigged, "-ragdoll", "-out-dir", dir, "-json"}, "-engine and -out-dir go together"},
+		{[]string{rigged, "-ragdoll", "-engine", "cryengine", "-out-dir", dir}, "want one of"},
+		{[]string{rigged, "-mode", "hull", "-o", filepath.Join(dir, "x.glb"), "-engine", "unity", "-out-dir", dir}, "-engine needs -ragdoll"},
 	} {
 		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"collision"}, tc.args...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stdout+stderr, tc.want) {
@@ -266,8 +266,8 @@ func TestCollisionRagdollExportNSGoFalls(t *testing.T) {
 	dir := t.TempDir()
 	rigged, _ := clitest4.RigModel(t, dir, clitest2.RigHuman)
 	yamlPath := filepath.Join(dir, "human.ragdoll.yaml")
-	if code, stdout, stderr := clitest1.RunCapture(t, "collision", rigged, "-ragdoll", "-o", yamlPath, "-export", "nsgo", "-out-dir", dir); code != clicore.ExitOK {
-		t.Fatalf("collision -ragdoll -export nsgo: exit %d\n%s\n%s", code, stdout, stderr)
+	if code, stdout, stderr := clitest1.RunCapture(t, "collision", rigged, "-ragdoll", "-o", yamlPath, "-engine", "nsgo", "-out-dir", dir); code != clicore.ExitOK {
+		t.Fatalf("collision -ragdoll -engine nsgo: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	var rag collision.Ragdoll
 	raw, err := os.ReadFile(yamlPath)

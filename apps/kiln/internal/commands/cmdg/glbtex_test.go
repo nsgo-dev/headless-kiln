@@ -161,7 +161,7 @@ func TestGLBTexCLIUnpackAndPack(t *testing.T) {
 
 	// 1. Unpack with -json.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"glbtex", "-mode", "unpack", "-dir", texDir, "-json", inPath}, nil, &stdout, &stderr)
+	code := Run([]string{"glbtex", "-mode", "unpack", "-tex-dir", texDir, "-json", inPath}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("unpack exit = %d, want 0; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -195,7 +195,7 @@ func TestGLBTexCLIUnpackAndPack(t *testing.T) {
 	// 2. Pack with -json.
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"glbtex", "-mode", "pack", "-dir", texDir, "-o", outGLB, "-json", inPath}, nil, &stdout, &stderr)
+	code = Run([]string{"glbtex", "-mode", "pack", "-tex-dir", texDir, "-o", outGLB, "-json", inPath}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("pack exit = %d, want 0; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -231,8 +231,8 @@ func TestGLBTexCLIUsageErrors(t *testing.T) {
 		{"missing_input", []string{"glbtex"}},
 		{"bad_mode", []string{"glbtex", "-mode", "bogus", inPath}},
 		{"pack_missing_dir", []string{"glbtex", "-mode", "pack", "-o", filepath.Join(dir, "out.glb"), inPath}},
-		{"pack_missing_out", []string{"glbtex", "-mode", "pack", "-dir", dir, inPath}},
-		{"pack_bad_ext", []string{"glbtex", "-mode", "pack", "-dir", dir, "-o", filepath.Join(dir, "out.png"), inPath}},
+		{"pack_missing_out", []string{"glbtex", "-mode", "pack", "-tex-dir", dir, inPath}},
+		{"pack_bad_ext", []string{"glbtex", "-mode", "pack", "-tex-dir", dir, "-o", filepath.Join(dir, "out.png"), inPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

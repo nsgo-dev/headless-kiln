@@ -35,10 +35,10 @@ func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 	glbOut := fs.String("glb", "", "optional .glb `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
 	modeStr := fs.String("mode", "", "collider `mode` for .glb export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
-	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(authormeshislands.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
-	outDir := fs.String("out-dir", "", "output `directory` for -export")
+	export := fs.String("engine", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(authormeshislands.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
+	outDir := fs.String("out-dir", "", "output `directory` for -engine")
 	var unity clikit.UnityPackage
-	unity.Define(fs, "-export unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<model name>)")
+	unity.Define(fs, "-engine unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<model name>)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -56,12 +56,12 @@ func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if len(engines) > 0 && !*ragdoll {
-			return clicore.Usagef("-export needs -ragdoll")
+			return clicore.Usagef("-engine needs -ragdoll")
 		}
 		if (len(engines) > 0) != (*outDir != "") {
-			return clicore.Usagef("-export and -out-dir go together")
+			return clicore.Usagef("-engine and -out-dir go together")
 		}
-		if err := unity.Check(slices.Contains(engines, "unity"), "-export unity", "Assets/Kiln/"+ragdollStem(inPath)); err != nil {
+		if err := unity.Check(slices.Contains(engines, "unity"), "-engine unity", "Assets/Kiln/"+ragdollStem(inPath)); err != nil {
 			return err
 		}
 		if *ragdoll {
@@ -71,7 +71,7 @@ func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// ragdollStem names the -export files after the input model.
+// ragdollStem names the -engine files after the input model.
 func ragdollStem(inPath string) string {
 	return clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
 }
@@ -81,7 +81,7 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 		return clicore.Usagef("-mass must be finite and positive")
 	}
 	if outPath == "" && glbOutPath == "" && !jsonOut && len(engines) == 0 {
-		return clicore.Usagef("collision -ragdoll needs -o <file.ragdoll.yaml>, -glb <file.glb>, -export <engines> or -json")
+		return clicore.Usagef("collision -ragdoll needs -o <file.ragdoll.yaml>, -glb <file.glb>, -engine <engines> or -json")
 	}
 	if glbOutPath != "" && !strings.EqualFold(filepath.Ext(glbOutPath), ".glb") {
 		return clicore.Usagef("-glb needs a .glb output path")
@@ -168,7 +168,7 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 		}
 		if unity.File != "" {
 			if err := unity.PackFiles(sources); err != nil {
-				return fmt.Errorf("collision -export: %w", err)
+				return fmt.Errorf("collision -engine: %w", err)
 			}
 			rep.UnityPackage = unity.File
 		}

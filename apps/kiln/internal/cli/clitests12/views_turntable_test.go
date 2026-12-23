@@ -77,7 +77,7 @@ layers:
 	// kiln views: 6-angle turnaround sheet + individual tile directory + clay + wireframe.
 	vSheet := filepath.Join(t.TempDir(), "views.png")
 	vTileDir := filepath.Join(t.TempDir(), "tiles")
-	code, stV, stderr := clitest1.RunCapture(t, "views", spinScene, "-target", "crate", "-size", "48x36", "-shading", "clay", "-wireframe", "-o", vSheet, "-dir", vTileDir, "-json")
+	code, stV, stderr := clitest1.RunCapture(t, "views", spinScene, "-target", "crate", "-size", "48x36", "-shading", "clay", "-wireframe", "-o", vSheet, "-tiles-dir", vTileDir, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln views: exit %d, stderr=%s", code, stderr)
 	}

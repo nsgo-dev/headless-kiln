@@ -181,7 +181,7 @@ func TestMeshboundsfixAndRagdollUnityPackage(t *testing.T) {
 	rigged, _ := clitest4.RigModel(t, t.TempDir(), clitest2.RigHuman)
 	stem := strings.TrimSuffix(filepath.Base(rigged), ".glb")
 	clitest4.UnityPackageRuns(t, "Assets/Kiln/"+stem, func(t *testing.T, dir, pkg string, extra ...string) map[string]string {
-		runUnity(t, append([]string{"collision", rigged, "-ragdoll", "-export", "unity,godot", "-out-dir", dir, "-unitypackage", pkg}, extra...)...)
+		runUnity(t, append([]string{"collision", rigged, "-ragdoll", "-engine", "unity,godot", "-out-dir", dir, "-unitypackage", pkg}, extra...)...)
 		return map[string]string{stem + ".ragdoll.unity.json": filepath.Join(dir, stem+".ragdoll.unity.json"), "Editor/KilnRagdollImporter.cs": filepath.Join(dir, "KilnRagdollImporter.cs")}
 	})
 }
@@ -253,7 +253,7 @@ func TestUnityPackageUsageMore(t *testing.T) {
 		{"navmesh", "-o", filepath.Join(dir, "n.json"), "-engine", "godot"},
 		{"acoustics", "-engine", "godot", "-out-dir", filepath.Join(dir, "ac")},
 		{"meshboundsfix", "-o", filepath.Join(dir, "m.glb")},
-		{"collision", "-ragdoll", "-export", "godot", "-out-dir", filepath.Join(dir, "col")},
+		{"collision", "-ragdoll", "-engine", "godot", "-out-dir", filepath.Join(dir, "col")},
 	} {
 		// The model argument goes last, where the commands that take one read it.
 		last := []string{glb}

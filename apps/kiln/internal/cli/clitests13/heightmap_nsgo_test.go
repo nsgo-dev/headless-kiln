@@ -131,13 +131,13 @@ layers:
         material: ` + material + "\n"
 }
 
-// TestMaterialExportNSGoHeightMap exports a brick wall's material with material -export nsgo -height-map and renders the wall through NSGo Game at a grazing angle: with the written heightMap, 8 cm deep on a wall whose texture repeats every metre, the parallax march shifts the bricks against the same material without it.
+// TestMaterialExportNSGoHeightMap exports a brick wall's material with material -engine nsgo -height-map and renders the wall through NSGo Game at a grazing angle: with the written heightMap, 8 cm deep on a wall whose texture repeats every metre, the parallax march shifts the bricks against the same material without it.
 func TestMaterialExportNSGoHeightMap(t *testing.T) {
 	dir := t.TempDir()
 	_, height := heightBricks(t, dir)
 	writeWallGLB(t, filepath.Join(dir, "wall.glb"))
-	if code, stdout, stderr := clitest1.RunCapture(t, "material", "-export", "nsgo", "-height-map", "wall="+height, "-height-depth", "0.08", "-out-dir", dir, "-json", filepath.Join(dir, "wall.glb")); code != clicore.ExitOK {
-		t.Fatalf("material -export nsgo -height-map: exit %d\n%s\n%s", code, stdout, stderr)
+	if code, stdout, stderr := clitest1.RunCapture(t, "material", "-engine", "nsgo", "-height-map", "wall="+height, "-height-depth", "0.08", "-out-dir", dir, "-json", filepath.Join(dir, "wall.glb")); code != clicore.ExitOK {
+		t.Fatalf("material -engine nsgo -height-map: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "nsgo", "wall.material.yaml"))
 	if err != nil {
@@ -197,10 +197,10 @@ func TestMaterialExportHeightMapUsage(t *testing.T) {
 	model := filepath.Join(dir, "wall.glb")
 	writeWallGLB(t, model)
 	for _, c := range [][]string{
-		{"-export", "godot", "-height-map", "wall=h.png"},
-		{"-export", "nsgo", "-height-depth", "0.05"},
-		{"-export", "nsgo", "-height-map", "wall=h.png", "-height-depth", "0"},
-		{"-export", "nsgo", "-height-map", "wall"},
+		{"-engine", "godot", "-height-map", "wall=h.png"},
+		{"-engine", "nsgo", "-height-depth", "0.05"},
+		{"-engine", "nsgo", "-height-map", "wall=h.png", "-height-depth", "0"},
+		{"-engine", "nsgo", "-height-map", "wall"},
 		{"-height-map", "wall=h.png"},
 	} {
 		args := append(append([]string{"material"}, c...), "-out-dir", dir, model)

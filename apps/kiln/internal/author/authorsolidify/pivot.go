@@ -101,33 +101,16 @@ func ParsePivotFitAxis(s string) (PivotFitAxis, error) {
 	}
 }
 
-// PivotUnits selects a unit-conversion scale multiplier into glTF metres.
+// PivotUnits selects a unit-conversion scale multiplier into glTF metres, one of authorcore.UnitPresets.
 type PivotUnits string
 
-const (
-	PivotUnitsM   PivotUnits = "m"
-	PivotUnitsCmM PivotUnits = "cm-to-m"
-	PivotUnitsMmM PivotUnits = "mm-to-m"
-	PivotUnitsInM PivotUnits = "in-to-m"
-	PivotUnitsFtM PivotUnits = "ft-to-m"
-)
+// PivotUnitsNone keeps the model's units.
+const PivotUnitsNone PivotUnits = "none"
 
 // ParsePivotUnits parses a -units value into a canonical PivotUnits and its metre multiplier.
 func ParsePivotUnits(s string) (PivotUnits, float64, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", string(PivotUnitsM):
-		return PivotUnitsM, 1.0, nil
-	case string(PivotUnitsCmM):
-		return PivotUnitsCmM, 0.01, nil
-	case string(PivotUnitsMmM):
-		return PivotUnitsMmM, 0.001, nil
-	case string(PivotUnitsInM):
-		return PivotUnitsInM, 0.0254, nil
-	case string(PivotUnitsFtM):
-		return PivotUnitsFtM, 0.3048, nil
-	default:
-		return "", 0, fmt.Errorf("want m, cm-to-m, mm-to-m, in-to-m or ft-to-m, got %q", s)
-	}
+	name, factor, err := authorcore.ParseUnitPreset(s)
+	return PivotUnits(name), factor, err
 }
 
 // PivotOptions configures PivotBuilt and PivotMesh (Blender Set Origin + Apply Transforms + Game-Engine Axis/Scale Normalization).
@@ -142,12 +125,12 @@ type PivotOptions struct {
 	FitSize float64
 	// FitAxis is the extent FitSize matches: max (the longest, default), x, y or z.
 	FitAxis PivotFitAxis
-	// Units applies a standard unit-to-metre scale conversion (m, cm-to-m, mm-to-m, in-to-m, ft-to-m).
+	// Units applies a standard unit conversion of authorcore.UnitPresets.
 	Units PivotUnits
 	// RotateYDeg rotates the mesh around the Y axis in degrees (e.g. 180 to flip -Z/+Z forward).
 	RotateYDeg float64
-	// ZUpToYUp converts raw Z-up coordinates (x, y, z) to glTF Y-up (x, z, -y).
-	ZUpToYUp bool
+	// AxisConvert turns or mirrors the model by one of authorcore.AxisConvertPresets before RotateYDeg, such as z-up-to-y-up for raw Z-up coordinates; empty is none.
+	AxisConvert string
 	// Offset is an optional explicit translation applied after -origin.
 	Offset [3]float64
 	// Cursor is the world-space point moved to (0, 0, 0) when Origin is PivotOriginCursor.
@@ -163,7 +146,7 @@ func DefaultPivotOptions() PivotOptions {
 	return PivotOptions{
 		Origin: PivotOriginBottomCenter,
 		Scale:  1.0,
-		Units:  PivotUnitsM,
+		Units:  PivotUnitsNone,
 	}
 }
 
@@ -179,6 +162,12 @@ func (o *PivotOptions) Normalize() (float64, error) {
 		return 0, fmt.Errorf("pivot: invalid units: %w", err)
 	}
 	o.Units = units
+
+	axis, _, err := authorcore.ParseAxisConvert(o.AxisConvert)
+	if err != nil {
+		return 0, fmt.Errorf("pivot: invalid %w", err)
+	}
+	o.AxisConvert = axis
 
 	if math.IsNaN(o.Scale) || math.IsInf(o.Scale, 0) || o.Scale < 0 {
 		return 0, fmt.Errorf("pivot: scale must be > 0, got %v", o.Scale)
@@ -238,7 +227,7 @@ type PivotReport struct {
 	FitAxis         string      `json:"fitAxis,omitempty"`
 	ScaleApplied    float64     `json:"scaleApplied"`
 	RotateYDeg      float64     `json:"rotateYDeg"`
-	ZUpConverted    bool        `json:"zUpConverted"`
+	AxisConvert     string      `json:"axisConvert,omitempty"`
 	Shift           [3]float64  `json:"shift"`
 	BoundsBefore    PivotBounds `json:"boundsBefore"`
 	BoundsAfter     PivotBounds `json:"boundsAfter"`
@@ -295,7 +284,7 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 		OriginY:      string(opts.OriginY),
 		ScaleApplied: 1.0,
 		RotateYDeg:   pivCleanZero(opts.RotateYDeg),
-		ZUpConverted: opts.ZUpToYUp,
+		AxisConvert:  pivAxisReport(opts.AxisConvert),
 	}
 
 	if bb, ok := pivMeasureBounds(b); ok {
@@ -322,8 +311,8 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 	rep.FlippedParts = flippedParts
 
 	// 2. Apply axis/facing orientation before scale/origin so fit-height and bounding pivots use the final orientation.
-	if opts.ZUpToYUp {
-		pivApplyZUpToYUp(b)
+	if _, m, _ := authorcore.ParseAxisConvert(opts.AxisConvert); opts.AxisConvert != "none" {
+		pivApplyAxisConvert(b, m)
 	}
 	if opts.RotateYDeg != 0 {
 		pivApplyRotateY(b, opts.RotateYDeg)
@@ -753,40 +742,27 @@ func pivTransformMorphTargets(d *scenemodel.Drawable, pi int, posFn, normFn func
 	_ = d.SetMorphTargets(pi, out)
 }
 
-func pivZUpVec3(v math3d.Vec3) math3d.Vec3 {
-	return math3d.Vec3{
-		X: pivCleanZero32(v.X),
-		Y: pivCleanZero32(v.Z),
-		Z: pivCleanZero32(-v.Y),
+// pivAxisReport is the report's name for the axis conversion axis, empty when there is none.
+func pivAxisReport(axis string) string {
+	if axis == "none" {
+		return ""
 	}
+	return axis
 }
 
-func pivApplyZUpToYUp(b *scenemodel.Built) {
+// pivApplyAxisConvert applies the row-major matrix m of an axis-convert preset to every visible part, flipping the winding of the ones it mirrors.
+func pivApplyAxisConvert(b *scenemodel.Built, m [3][3]float64) {
+	col := func(j int) math3d.Vec4 {
+		return math3d.Vec4{X: float32(m[0][j]), Y: float32(m[1][j]), Z: float32(m[2][j])}
+	}
+	wm := math3d.Mat4FromCols(col(0), col(1), col(2), math3d.Vec4{W: 1})
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !pivNodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			pivApplyZUpMesh(&p.Mesh)
-			for li := range p.LODs {
-				pivApplyZUpMesh(&p.LODs[li].Mesh)
-			}
-			pivTransformMorphTargets(d, pi, pivZUpVec3, pivZUpVec3)
+			pivTransformPart(&d.Parts[pi], d, pi, wm)
 		}
-	}
-}
-
-func pivApplyZUpMesh(m *render3d.Mesh) {
-	for i, pos := range m.Positions {
-		m.Positions[i] = pivZUpVec3(pos)
-	}
-	for i, nrm := range m.Normals {
-		m.Normals[i] = pivNormVec3(pivZUpVec3(nrm))
-	}
-	for i, tan := range m.Tangents {
-		t := pivNormVec3(pivZUpVec3(math3d.Vec3{X: tan.X, Y: tan.Y, Z: tan.Z}))
-		m.Tangents[i] = math3d.Vec4{X: t.X, Y: t.Y, Z: t.Z, W: tan.W}
 	}
 }
 

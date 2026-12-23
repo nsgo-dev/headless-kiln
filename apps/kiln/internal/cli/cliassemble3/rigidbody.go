@@ -138,7 +138,7 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Float64Var(&contactWin, "contact-window", sceneboids.DefaultRigidContactWindow, "-contact-events: `seconds` within which a pair's next contact begin folds into its last event instead of making another")
 	fs.IntVar(&contactMax, "contact-max-per-frame", sceneboids.DefaultRigidContactMaxPerFrame, "-contact-events: most new events `N` a frame keeps, the fastest; 0 keeps all")
 	fs.StringVar(&groundSurf, "ground-surface", "default", "-contact-events: surface type `name` of the -ground plane; a body's comes from a bodies rule's surface or its materials' kiln surfacetype tags")
-	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the output's clip events for an engine's importer, as clip events -export does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
+	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the output's clip events for an engine's importer, as clip events -engine does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

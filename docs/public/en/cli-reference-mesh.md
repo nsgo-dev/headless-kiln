@@ -62,7 +62,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |
 | `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
-| `-report file` |  | with -decimate, -target-tris or -lods, also write a PNG file comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres |
+| `-report-out file` |  | with -decimate, -target-tris or -lods, also write a PNG file comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres |
 | `-shear axis:dir:amount` |  | linearly shear vertices along axis:dir:amount proportional to normalized position along axis (e.g. y:x:0.3) |
 | `-shrinkwrap file` |  | project vertices onto the nearest surface point of target mesh file (.glb, .gltf, .obj or .stl) |
 | `-shrinkwrap-offset distance` |  | with -shrinkwrap, offset projected vertices along the target surface normal by distance (metres) |
@@ -465,7 +465,7 @@ kiln meshtransform [flags] <input.glb>
 | `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
 | `-scale s` | `1,1,1` | uniform s or per-axis sx,sy,sz scale (non-zero on all axes) |
 | `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
-| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m |
+| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
 
 ## kiln meshoutline
 
@@ -751,15 +751,15 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim` |  | bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed |
+| `-bake-morphs` |  | bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed |
 | `-bind method` | `mvc` | binding method: mvc (mean value coordinates) |
 | `-cage file` |  | closed cage file (model or scene) at rest, the shape the target binds to (required) |
-| `-clip name` |  | cage clip name to bake with -anim (the only clip when omitted; required when the cage has several) |
+| `-clip name` |  | cage clip name to bake with -bake-morphs (the only clip when omitted; required when the cage has several) |
 | `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
+| `-fps rate` | `30` | sample rate of the -bake-morphs bake in frames per second (1-240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-meshdeform.glb); -anim writes .glb, .fbx, .dae, .usda or .usdz |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-meshdeform.glb); -bake-morphs writes .glb, .fbx, .dae, .usda or .usdz |
 | `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
 | `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 

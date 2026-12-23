@@ -49,7 +49,7 @@ func (s *usdStage) writeMtlx(path string, g sceneexportmtlx.MtlxGraph) {
 	s.close()
 }
 
-// mtlxMaterial is material um in the MaterialX writer's terms, its maps written beside the layer as the preview surface writes them. NSGo Game's scenemodel.Material carries no KHR_materials_specular, clear coat texture or clear coat normal map, so a USD export writes no specular lobe and an untextured coat, where material -export mtlx, reading the glTF, writes both: https://github.com/nsgo-dev/nsgo-game/issues/4088.
+// mtlxMaterial is material um in the MaterialX writer's terms, its maps written beside the layer as the preview surface writes them. NSGo Game's scenemodel.Material carries no KHR_materials_specular, clear coat texture or clear coat normal map, so a USD export writes no specular lobe and an untextured coat, where material -engine mtlx, reading the glTF, writes both: https://github.com/nsgo-dev/nsgo-game/issues/4088.
 func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.MtlxMaterial {
 	m := um.Mat
 	uv := m.UVTransform

@@ -529,7 +529,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			}
 		}
 		if kf.name == "foliagerules" {
-			args = []string{"terrain", "-resolution", "33", "-erode", "200", "-export", "nsgo", "-out-dir", "foliage", "-foliage", file} // foliage rules are layers of an exported terrain
+			args = []string{"terrain", "-resolution", "33", "-erode", "200", "-engine", "nsgo", "-out-dir", "foliage", "-foliage", file} // foliage rules are layers of an exported terrain
 		}
 		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-json")...); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)

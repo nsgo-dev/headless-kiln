@@ -36,7 +36,7 @@ func defineScore(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&concept, "concept", "", "the concept's front view `image` the face is scored against (required)")
 	fs.StringVar(&vrmPath, "vrm", "", "count the VRM presets bound in this .vrm `file`, the character's export, rather than the shapes the model carries")
 	fs.StringVar(&out, "o", "", "write the score to this JSON `file`, such as review/score.json")
-	fs.StringVar(&dir, "dir", "", "keep the renders the score is measured on in this `dir`")
+	fs.StringVar(&dir, "renders-dir", "", "keep the renders the score is measured on in this `dir`")
 	fs.StringVar(&device, "device", "auto", "render `device`, as kiln render takes it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {

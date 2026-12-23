@@ -8,9 +8,9 @@ import (
 
 // RAW layouts.
 const (
-	// FormatR16 is Unreal's Landscape heightmap: 16-bit little-endian unsigned samples, row 0 at the -Z edge and columns along +X, as `kiln terrain -export unreal` writes it.
+	// FormatR16 is Unreal's Landscape heightmap: 16-bit little-endian unsigned samples, row 0 at the -Z edge and columns along +X, as `kiln terrain -engine unreal` writes it.
 	FormatR16 = "r16"
-	// FormatUnityRaw is Unity's terrain heightmap: the same samples with X mirrored against Kiln's axes, as `kiln terrain -export unity` writes it.
+	// FormatUnityRaw is Unity's terrain heightmap: the same samples with X mirrored against Kiln's axes, as `kiln terrain -engine unity` writes it.
 	FormatUnityRaw = "raw"
 	// FormatR32 is 32-bit little-endian float samples in metres, the float RAW of World Machine and Gaea; neither Unity nor Unreal reads or writes one.
 	FormatR32 = "r32"

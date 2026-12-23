@@ -76,7 +76,7 @@ func defineDamage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&impactStr, "impact", "", "point `x,y,z` damage spreads from (default a seeded point on the upper surface)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic `seed` for decals, impact point, fracture and noise")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` (default out/<name>-damage)")
-	fs.StringVar(&export, "export", "", "write swap sidecars for the `engines` "+strings.Join(authormeshcolorbake.DamageExportEngines, ", ")+" (comma-separated)")
+	fs.StringVar(&export, "engine", "", "write swap sidecars for the `engines` "+strings.Join(authormeshcolorbake.DamageExportEngines, ", ")+" (comma-separated)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

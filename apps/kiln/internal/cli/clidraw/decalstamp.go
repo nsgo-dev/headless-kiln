@@ -99,20 +99,20 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	fs.StringVar(&outNormal, "out-normal", "", "optional output stamped tangent-space normal PNG `file`")
 	fs.StringVar(&outORM, "out-orm", "", "optional output stamped ORM PNG `file`")
 	fs.StringVar(&basePath, "base", "", "optional base albedo PNG `file` (defaults to the GLB's embedded baseColor texture or baseColorFactor)")
-	fs.StringVar(&decalPath, "decal", "", "custom RGBA decal PNG `file` to project")
+	fs.StringVar(&decalPath, "texture", "", "custom RGBA decal PNG `file` to project")
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("procedural decal `preset` (%s)", strings.Join(mediatrimsheet.DecalTypes(), ", ")))
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultDecalSeed, "deterministic integer `seed` for -preset")
 	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` for -preset")
-	fs.StringVar(&originStr, "origin", "", "3D world-space projector center `x,y,z` (default: mesh front surface center)")
+	fs.StringVar(&originStr, "pos", "", "3D world-space projector center `x,y,z` (default: mesh front surface center)")
 	fs.StringVar(&dirStr, "dir", "0,0,-1", "projection ray direction `x,y,z`")
 	fs.StringVar(&upStr, "up", "0,1,0", "projector up hint vector `x,y,z`")
 	fs.Float64Var(&projSize, "size", authormeshcolorbake.DefaultDecalStampSize, "projector width and height in world `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", authormeshcolorbake.DefaultDecalStampDepth, "projection box depth thickness in world `metres` (> 0)")
-	fs.Float64Var(&rollDeg, "roll", 0, "in-plane rotation in `degrees` counter-clockwise around the view axis")
+	fs.Float64Var(&rollDeg, "rot", 0, "in-plane rotation in `degrees` counter-clockwise around the view axis")
 	fs.Float64Var(&opacity, "opacity", authormeshcolorbake.DefaultDecalStampOpacity, "decal opacity multiplier `0..1`")
-	fs.Float64Var(&cutoffDeg, "backface-cutoff", authormeshcolorbake.DefaultDecalStampBackfaceCutoffDeg, "maximum surface normal angle from -dir in `degrees` (0..180)")
+	fs.Float64Var(&cutoffDeg, "max-angle", authormeshcolorbake.DefaultDecalStampBackfaceCutoffDeg, "maximum surface normal angle from -dir in `degrees` (0..180)")
 	fs.StringVar(&blendStr, "blend", string(authormeshcolorbake.DecalBlendOver), "compositing blend `mode` (over, multiply, or add)")
-	fs.Var(&stampsRaw, "stamp", "repeatable stamp `spec` as semicolon-separated key=value pairs (decal, preset, origin, dir, up, size, depth, roll, opacity, backface-cutoff, blend, seed, color); omitted keys inherit top-level flags")
+	fs.Var(&stampsRaw, "stamp", "repeatable stamp `spec` as semicolon-separated key=value pairs (texture, preset, pos, dir, up, size, depth, rot, opacity, max-angle, blend, seed, color); omitted keys inherit top-level flags")
 	fs.IntVar(&texSize, "tex-size", authormeshcolorbake.DefaultDecalStampTexSize, fmt.Sprintf("square output UV texture resolution in `pixels` (%d..%d)", authormeshcolorbake.MinDecalStampTexSize, authormeshcolorbake.MaxDecalStampTexSize))
 	fs.IntVar(&dilate, "dilate", authormeshcolorbake.DefaultDecalStampDilate, fmt.Sprintf("UV gutter dilation radius in `pixels` (0..%d)", authormeshcolorbake.MaxDecalStampDilate))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -136,13 +136,13 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("-depth must be > 0, got %v", depth)
 		}
 		if math.IsNaN(rollDeg) || math.IsInf(rollDeg, 0) {
-			return clicore.Usagef("-roll must be finite, got %v", rollDeg)
+			return clicore.Usagef("-rot must be finite, got %v", rollDeg)
 		}
 		if math.IsNaN(opacity) || math.IsInf(opacity, 0) || opacity < 0 || opacity > 1 {
 			return clicore.Usagef("-opacity must be in [0, 1], got %v", opacity)
 		}
 		if math.IsNaN(cutoffDeg) || math.IsInf(cutoffDeg, 0) || cutoffDeg < 0 || cutoffDeg > 180 {
-			return clicore.Usagef("-backface-cutoff must be in [0, 180], got %v", cutoffDeg)
+			return clicore.Usagef("-max-angle must be in [0, 180], got %v", cutoffDeg)
 		}
 		blendMode, err := authormeshcolorbake.ParseDecalBlendMode(blendStr)
 		if err != nil {
@@ -169,7 +169,7 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		if strings.TrimSpace(originStr) != "" {
 			origin, err = clispatial.ParseVec3CSV(originStr)
 			if err != nil {
-				return clicore.Usagef("-origin: %v", err)
+				return clicore.Usagef("-pos: %v", err)
 			}
 			hasOrigin = true
 		}
@@ -177,7 +177,7 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		decalPath = strings.TrimSpace(decalPath)
 		preset = strings.TrimSpace(preset)
 		if decalPath != "" && preset != "" {
-			return clicore.Usagef("-decal and -preset are mutually exclusive")
+			return clicore.Usagef("-texture and -preset are mutually exclusive")
 		}
 		if preset != "" {
 			if _, err := mediatrimsheet.ParseDecalType(preset); err != nil {
@@ -205,7 +205,7 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		var stampSpecs []authormeshcolorbake.DecalStampSpec
 		if len(stampsRaw) == 0 {
 			if decalPath == "" && preset == "" {
-				return clicore.Usagef("decalstamp requires -decal <png>, -preset <name>, or -stamp <spec>")
+				return clicore.Usagef("decalstamp requires -texture <png>, -preset <name>, or -stamp <spec>")
 			}
 			sp, err := buildDecalStampFromDefaults(defaults)
 			if err != nil {
@@ -353,7 +353,7 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (authormeshcolorba
 		k = strings.ToLower(strings.TrimSpace(k))
 		v = strings.TrimSpace(v)
 		switch k {
-		case "decal":
+		case "texture":
 			cfg.decalPath = v
 			cfg.preset = ""
 			decalSet = true
@@ -372,10 +372,10 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (authormeshcolorba
 			cfg.seed = n
 		case "color":
 			cfg.colorHex = v
-		case "origin":
+		case "pos":
 			vec, err := clispatial.ParseVec3CSV(v)
 			if err != nil {
-				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("origin: %w", err)
+				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("pos: %w", err)
 			}
 			cfg.origin = vec
 			cfg.hasOrigin = true
@@ -403,10 +403,10 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (authormeshcolorba
 				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("depth must be > 0, got %q", v)
 			}
 			cfg.depth = f
-		case "roll":
+		case "rot":
 			f, err := strconv.ParseFloat(v, 64)
 			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("roll must be finite, got %q", v)
+				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("rot must be finite, got %q", v)
 			}
 			cfg.rollDeg = f
 		case "opacity":
@@ -415,10 +415,10 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (authormeshcolorba
 				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("opacity must be in [0, 1], got %q", v)
 			}
 			cfg.opacity = f
-		case "backface-cutoff":
+		case "max-angle":
 			f, err := strconv.ParseFloat(v, 64)
 			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 || f > 180 {
-				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("backface-cutoff must be in [0, 180], got %q", v)
+				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("max-angle must be in [0, 180], got %q", v)
 			}
 			cfg.cutoffDeg = f
 		case "blend":
@@ -428,14 +428,17 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (authormeshcolorba
 			}
 			cfg.blend = bm
 		default:
+			if renamed, ok := decalStampRenamedKeys[k]; ok {
+				return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("stamp key %s is now %s, as the -%s flag is", k, renamed, renamed)
+			}
 			return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("unknown stamp key %q", k)
 		}
 	}
 	if decalSet && presetSet {
-		return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("decal and preset are mutually exclusive")
+		return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("texture and preset are mutually exclusive")
 	}
 	if cfg.decalPath == "" && cfg.preset == "" {
-		return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("stamp requires decal=<png> or preset=<name>")
+		return authormeshcolorbake.DecalStampSpec{}, fmt.Errorf("stamp requires texture=<png> or preset=<name>")
 	}
 	return buildDecalStampFromDefaults(cfg)
 }
@@ -500,3 +503,6 @@ func readDecalImage(path string) (image.Image, error) {
 	}
 	return img, nil
 }
+
+// decalStampRenamedKeys maps each -stamp key renamed to match kiln decal's flags to its new name.
+var decalStampRenamedKeys = map[string]string{"decal": "texture", "origin": "pos", "roll": "rot", "backface-cutoff": "max-angle"}

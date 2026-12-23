@@ -23,7 +23,7 @@ const (
 	MaterialCategoryMetals  MaterialCategory = "metals"
 	MaterialCategoryNatural MaterialCategory = "natural"
 	MaterialCategorySciFi   MaterialCategory = "scifi"
-	// MaterialCategoryCharacter holds skin, eye and hair, which carry a character shading role for material -export.
+	// MaterialCategoryCharacter holds skin, eye and hair, which carry a character shading role for material -engine.
 	MaterialCategoryCharacter MaterialCategory = "character"
 )
 
@@ -72,7 +72,7 @@ type MaterialPreset struct {
 	DoubleSided        bool             `json:"doubleSided,omitempty"`
 	Emissive           [3]float64       `json:"emissive"`
 	EmissiveStrength   float64          `json:"emissiveStrength,omitempty"`
-	// Shading is the character shading role and its parameters, which applying the preset tags the material with (extras.kiln_shading) for material -export.
+	// Shading is the character shading role and its parameters, which applying the preset tags the material with (extras.kiln_shading) for material -engine.
 	Shading *CharacterShading `json:"shading,omitempty"`
 }
 
@@ -365,7 +365,7 @@ var calibratedMaterialPresets = []MaterialPreset{
 		EmissiveStrength: 4.0,
 	},
 
-	// Character (metallic 0; shading roles for material -export)
+	// Character (metallic 0; shading roles for material -engine)
 	{
 		Name:        "skin",
 		Category:    MaterialCategoryCharacter,

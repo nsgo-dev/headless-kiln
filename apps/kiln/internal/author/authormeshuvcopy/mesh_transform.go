@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -33,9 +34,9 @@ type MeshTransformOptions struct {
 	RotateDeg [3]float64
 	// Scale specifies per-axis scale multipliers [sx, sy, sz]; all axes must be non-zero.
 	Scale [3]float64
-	// AxisConvert selects a coordinate-system or cardinal-turn preset: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y or neg-quarter-y.
+	// AxisConvert selects a coordinate-system or cardinal-turn preset of authorcore.AxisConvertPresets.
 	AxisConvert string
-	// Units selects a physical unit scaling preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m.
+	// Units selects a physical unit scaling preset of authorcore.UnitPresets.
 	Units string
 	// Pivot is the point the scale and rotation keep fixed: origin (default), center or bottom-center of the bounding box before the transform.
 	Pivot string
@@ -93,51 +94,22 @@ func ParseMeshTransformPivot(s string) (string, error) {
 	}
 }
 
-// ParseMeshTransformAxisConvert validates and canonicalizes an axis-conversion preset name.
+// ParseMeshTransformAxisConvert validates and canonicalizes an axis-conversion preset name, one of authorcore.AxisConvertPresets.
 func ParseMeshTransformAxisConvert(s string) (string, error) {
-	v := strings.ToLower(strings.TrimSpace(s))
-	if v == "" {
-		return "none", nil
+	name, _, err := authorcore.ParseAxisConvert(s)
+	if err != nil {
+		return "", fmt.Errorf("meshtransform: %w", err)
 	}
-	switch v {
-	case "none", "z-up-to-y-up", "y-up-to-z-up", "flip-z", "flip-front", "quarter-y", "neg-quarter-y":
-		return v, nil
-	default:
-		return "", fmt.Errorf("meshtransform: axis-convert %q must be none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y or neg-quarter-y", s)
-	}
+	return name, nil
 }
 
-// ParseMeshTransformUnits validates and canonicalizes a unit-conversion preset name.
+// ParseMeshTransformUnits validates and canonicalizes a unit-conversion preset name, one of authorcore.UnitPresets.
 func ParseMeshTransformUnits(s string) (string, error) {
-	v := strings.ToLower(strings.TrimSpace(s))
-	if v == "" {
-		return "none", nil
+	name, _, err := authorcore.ParseUnitPreset(s)
+	if err != nil {
+		return "", fmt.Errorf("meshtransform: %w", err)
 	}
-	switch v {
-	case "none", "cm-to-m", "mm-to-m", "m-to-cm", "m-to-mm", "inch-to-m", "ft-to-m":
-		return v, nil
-	default:
-		return "", fmt.Errorf("meshtransform: units %q must be none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m", s)
-	}
-}
-
-func mtrnUnitsFactor(u string) float64 {
-	switch u {
-	case "cm-to-m":
-		return 0.01
-	case "mm-to-m":
-		return 0.001
-	case "m-to-cm":
-		return 100.0
-	case "m-to-mm":
-		return 1000.0
-	case "inch-to-m":
-		return 0.0254
-	case "ft-to-m":
-		return 0.3048
-	default:
-		return 1.0
-	}
+	return name, nil
 }
 
 func mtrnNormalizeOptions(o *MeshTransformOptions) error {
@@ -178,9 +150,15 @@ func mtrnNormalizeOptions(o *MeshTransformOptions) error {
 }
 
 func mtrnBuildLinear(opts MeshTransformOptions) (lin [3][3]float64, invT [3][3]float64, det float64, err error) {
-	uf := mtrnUnitsFactor(opts.Units)
+	_, uf, err := authorcore.ParseUnitPreset(opts.Units)
+	if err != nil {
+		return lin, invT, det, err
+	}
 	mUnits := mtrnDiag3(uf, uf, uf)
-	mAxis := mtrnAxisMatrix(opts.AxisConvert)
+	_, mAxis, err := authorcore.ParseAxisConvert(opts.AxisConvert)
+	if err != nil {
+		return lin, invT, det, err
+	}
 	mScale := mtrnDiag3(opts.Scale[0], opts.Scale[1], opts.Scale[2])
 	mRot := mtrnEulerXYZ(opts.RotateDeg)
 
@@ -642,54 +620,6 @@ func mtrnDiag3(x, y, z float64) [3][3]float64 {
 		{x, 0, 0},
 		{0, y, 0},
 		{0, 0, z},
-	}
-}
-
-func mtrnAxisMatrix(axis string) [3][3]float64 {
-	switch axis {
-	case "z-up-to-y-up":
-		// -90 deg around X: (x, y, z) -> (x, z, -y)
-		return [3][3]float64{
-			{1, 0, 0},
-			{0, 0, 1},
-			{0, -1, 0},
-		}
-	case "y-up-to-z-up":
-		// +90 deg around X: (x, y, z) -> (x, -z, y)
-		return [3][3]float64{
-			{1, 0, 0},
-			{0, 0, -1},
-			{0, 1, 0},
-		}
-	case "flip-z":
-		return [3][3]float64{
-			{1, 0, 0},
-			{0, 1, 0},
-			{0, 0, -1},
-		}
-	case "flip-front":
-		// 180 deg around Y: (x, y, z) -> (-x, y, -z)
-		return [3][3]float64{
-			{-1, 0, 0},
-			{0, 1, 0},
-			{0, 0, -1},
-		}
-	case "quarter-y":
-		// +90 deg around Y: (x, y, z) -> (z, y, -x)
-		return [3][3]float64{
-			{0, 0, 1},
-			{0, 1, 0},
-			{-1, 0, 0},
-		}
-	case "neg-quarter-y":
-		// -90 deg around Y: (x, y, z) -> (-z, y, x)
-		return [3][3]float64{
-			{0, 0, -1},
-			{0, 1, 0},
-			{1, 0, 0},
-		}
-	default:
-		return mtrnDiag3(1, 1, 1)
 	}
 }
 

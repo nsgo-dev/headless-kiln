@@ -358,7 +358,7 @@ func (x *matxExport) writeToonUnreal(model string) ([]MatExportAsset, error) {
 		return nil, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Toon materials of %s, written by kiln material -export unreal -toon.\n", filepath.Base(model))
+	fmt.Fprintf(&b, "# Toon materials of %s, written by kiln material -engine unreal -toon.\n", filepath.Base(model))
 	b.WriteString("# Run in the Unreal Editor (Tools > Execute Python Script): it imports the textures beside this script into DEST, builds M_KilnToon and M_KilnToonOutline from the Custom expression code beside it and creates a Material Instance of M_KilnToon per material and one of M_KilnToonOutline for the model.\n")
 	b.WriteString("# Left to do by hand: assigning the instances to the mesh's material slots and the outline instance as its Overlay Material, and driving kiln_light_direction, kiln_light_color and kiln_ambient_color from the scene's key light.\n")
 	fmt.Fprintf(&b, "import os\n\nimport unreal\n\nDEST = %s\n\n", py("/Game/Kiln/"+stem))

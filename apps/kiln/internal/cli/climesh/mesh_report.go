@@ -196,7 +196,7 @@ func reportLabel(name string, tris int, dev *scenemesh.Deviation) string {
 	return s
 }
 
-// lodMeasure measures each level of kiln mesh -lods against the base model and renders it into the -report sheet. A nil *lodMeasure does nothing.
+// lodMeasure measures each level of kiln mesh -lods against the base model and renders it into the -report-out sheet. A nil *lodMeasure does nothing.
 type LodMeasure struct {
 	file      string
 	freeSeams bool

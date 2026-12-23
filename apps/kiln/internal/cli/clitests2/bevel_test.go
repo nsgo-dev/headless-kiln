@@ -87,7 +87,7 @@ func TestBevelCLISolidifyQuad(t *testing.T) {
 	clitest2.WriteTransformedTestGLB(t, inPath, "quad", clitest1.MakeCLIFlatQuad(), math3d.TransformIdentity())
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"bevel", inPath, "-solidify", "0.1", "-width", "0", "-offset", "-1", "-o", outPath, "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"bevel", inPath, "-thickness", "0.1", "-width", "0", "-offset", "-1", "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln bevel -solidify exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -114,9 +114,9 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 		{"segments too low", []string{"bevel", "a.glb", "-segments", "0"}},
 		{"segments too high", []string{"bevel", "a.glb", "-segments", "17"}},
 		{"angle out of range", []string{"bevel", "a.glb", "-angle", "200"}},
-		{"negative solidify", []string{"bevel", "a.glb", "-solidify", "-0.1"}},
-		{"offset out of range", []string{"bevel", "a.glb", "-solidify", "0.1", "-offset", "2"}},
-		{"no active operation", []string{"bevel", "a.glb", "-width", "0", "-solidify", "0", "-weighted-normals=false"}},
+		{"negative solidify", []string{"bevel", "a.glb", "-thickness", "-0.1"}},
+		{"offset out of range", []string{"bevel", "a.glb", "-thickness", "0.1", "-offset", "2"}},
+		{"no active operation", []string{"bevel", "a.glb", "-width", "0", "-thickness", "0", "-weighted-normals=false"}},
 		{"bad output ext", []string{"bevel", "a.glb", "-o", "out.png"}},
 		{"unknown affect", []string{"bevel", "a.glb", "-affect", "faces"}},
 		{"unknown profile", []string{"bevel", "a.glb", "-profile", "round"}},

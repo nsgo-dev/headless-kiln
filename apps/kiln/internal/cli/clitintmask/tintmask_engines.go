@@ -12,7 +12,7 @@ import (
 
 // Every engine computes the same tint as scene.ApplyTintPalette, in linear light: the mask channels sum to at most 1, so the tint is white blended towards each channel's colour by its weight, multiplied into the tintable base.
 //
-// Unity: Shader Graph's Custom Function node in File mode calls <Name>_float or <Name>_half from an .hlsl file, and Color properties reach shaders in linear in the Linear colour space (docs.unity3d.com Custom-Function-Node and Material properties). Unreal: a Custom expression's Code is a function body over its named inputs; VectorParameter values are linear; the Python calls are those kiln material -export unreal uses, plus MaterialEditingLibrary.create_material_expression, connect_material_expressions and connect_material_property for the parent material. Godot 4: source_color uniforms decode sRGB, and .tres ext_resource paths resolve against the resource's directory.
+// Unity: Shader Graph's Custom Function node in File mode calls <Name>_float or <Name>_half from an .hlsl file, and Color properties reach shaders in linear in the Linear colour space (docs.unity3d.com Custom-Function-Node and Material properties). Unreal: a Custom expression's Code is a function body over its named inputs; VectorParameter values are linear; the Python calls are those kiln material -engine unreal uses, plus MaterialEditingLibrary.create_material_expression, connect_material_expressions and connect_material_property for the parent material. Godot 4: source_color uniforms decode sRGB, and .tres ext_resource paths resolve against the resource's directory.
 
 // tintRoleParams are each engine's parameter names, per palette role, with the base and mask textures.
 var tintRoleParams = map[string][6]string{

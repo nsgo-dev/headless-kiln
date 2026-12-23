@@ -25,7 +25,7 @@ func TestDamageCLIWritesStagesAndSidecars(t *testing.T) {
 	clitest1.WriteCADPolyGLB(t, in, "crate", box)
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"damage", in, "-stages", "3", "-decals", "0", "-chunks", "6", "-missing", "0.5", "-export", "godot,unreal", "-out-dir", out, "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"damage", in, "-stages", "3", "-decals", "0", "-chunks", "6", "-missing", "0.5", "-engine", "godot,unreal", "-out-dir", out, "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("damage exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}

@@ -20,13 +20,16 @@ import (
 
 // Calibrated studio lighting rig style names.
 const (
-	LightingStyleThreePoint = "three-point"
+	LightingStyleThreePoint = "3-point"
 	LightingStyleRembrandt  = "rembrandt"
 	LightingStyleProduct    = "product"
 	LightingStyleSilhouette = "silhouette"
-	LightingStyleOutdoorSun = "outdoor-sun"
+	LightingStyleOutdoorSun = "outdoor"
 	LightingStyleCyberDual  = "cyber-dual"
 )
+
+// lightingRigAliases maps the earlier style names to the ones kiln studio's presets share.
+var lightingRigAliases = map[string]string{"three-point": LightingStyleThreePoint, "outdoor-sun": LightingStyleOutdoorSun}
 
 // Default correlated color temperatures (Kelvin) and valid range for KelvinToLinearRGB.
 const (
@@ -487,6 +490,9 @@ func lookupRigDefinition(name string) (rigStyleDefinition, error) {
 	norm := strings.ToLower(strings.TrimSpace(name))
 	if norm == "" {
 		norm = LightingStyleThreePoint
+	}
+	if alias, ok := lightingRigAliases[norm]; ok {
+		norm = alias
 	}
 	for _, s := range lightingRigStyles {
 		if s.meta.Name == norm {

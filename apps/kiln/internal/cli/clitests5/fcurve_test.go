@@ -96,9 +96,9 @@ func TestFCurveCLIErrors(t *testing.T) {
 // TestFCurveCLIExportNSGo writes -key curves as NSGo Game curve resources: an exact one with its endless cycles as extrapolate, and one whose quart easing and noise are baked, each reported with its measured error.
 func TestFCurveCLIExportNSGo(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "curves")
-	code, stdout, stderr := clitest1.RunCapture(t, "fcurve", "-export", "nsgo", "-key", "jump = 0:0; 0.3:1@bezier; 0.6:0.2@back-out; 1:0 | cycles:mode=mirror", "-key", "shake = 0:0@quart-out; 1:1 | noise:strength=0.2,scale=8", "-fps", "60", "-seed", "7", "-o", dir, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "fcurve", "-engine", "nsgo", "-key", "jump = 0:0; 0.3:1@bezier; 0.6:0.2@back-out; 1:0 | cycles:mode=mirror", "-key", "shake = 0:0@quart-out; 1:1 | noise:strength=0.2,scale=8", "-fps", "60", "-seed", "7", "-o", dir, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("fcurve -export exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("fcurve -engine exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var resp struct {
 		OK     bool `json:"ok"`
@@ -140,13 +140,13 @@ func TestFCurveCLIExportNSGo(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-export", "godot", "-key", "a = 0:0", "-o", dir}, "-export"},
-		{[]string{"-export", "nsgo", "-o", dir}, "-key"},
-		{[]string{"-key", "a = 0:0", "-o", dir}, "-export"},
-		{[]string{"-export", "nsgo", "-key", "a = 0:0,1", "-o", dir}, "-key"},
-		{[]string{"-export", "nsgo", "-key", "a = 0:0", "-joints", "Root", "-o", dir}, "-joints"},
-		{[]string{"-export", "nsgo", "-key", "a = 0:0"}, "-o"},
-		{[]string{"walk.glb", "-export", "nsgo", "-key", "a = 0:0", "-o", dir}, "-key"},
+		{[]string{"-engine", "godot", "-key", "a = 0:0", "-o", dir}, "-engine"},
+		{[]string{"-engine", "nsgo", "-o", dir}, "-key"},
+		{[]string{"-key", "a = 0:0", "-o", dir}, "-engine"},
+		{[]string{"-engine", "nsgo", "-key", "a = 0:0,1", "-o", dir}, "-key"},
+		{[]string{"-engine", "nsgo", "-key", "a = 0:0", "-joints", "Root", "-o", dir}, "-joints"},
+		{[]string{"-engine", "nsgo", "-key", "a = 0:0"}, "-o"},
+		{[]string{"walk.glb", "-engine", "nsgo", "-key", "a = 0:0", "-o", dir}, "-key"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"fcurve"}, tc.args...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {

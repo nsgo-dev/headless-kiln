@@ -151,7 +151,7 @@ func DecodeSidecar(data []byte) (Sidecar, error) {
 	return s, nil
 }
 
-// Engines engine-shaped files are written for, as kiln rig events -export names them.
+// Engines engine-shaped files are written for, as kiln rig events -engine names them.
 const (
 	EngineUnity  = "unity"
 	EngineUnreal = "unreal"

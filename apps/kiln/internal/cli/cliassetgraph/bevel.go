@@ -67,9 +67,9 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&clampOverlap, "clamp-overlap", true, "clamp bevel width per part so beveled edges never self-intersect on short edges")
 	fs.BoolVar(&weightedNormals, "weighted-normals", true, "apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly")
 	fs.BoolVar(&flatNormals, "flat-normals", false, "shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals)")
-	fs.Float64Var(&solidify, "solidify", 0, "shell solidify thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
+	fs.Float64Var(&solidify, "thickness", 0, "solidify shell thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
 	fs.Float64Var(&offset, "offset", authorsolidify.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
-	fs.BoolVar(&fillRim, "fill-rim", true, "with -solidify, stitch open boundary loops with UV-mapped rim quads")
+	fs.BoolVar(&fillRim, "rim", true, "with -thickness, stitch open boundary loops with UV-mapped rim quads")
 	fs.StringVar(&affectStr, "affect", string(authorsolidify.BevelAffectEdges), "bevel `target`: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1)")
 	fs.BoolVar(&weights, "weights", false, "bevel only the edges with a bevel weight in the edge marks, each -width times its weight wide, whatever -angle says (Blender's Weight limit method)")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
@@ -89,7 +89,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-angle must be in [0, 180], got %v", angleDeg)
 		}
 		if math.IsNaN(solidify) || math.IsInf(solidify, 0) || solidify < 0 {
-			return clicore.Usagef("-solidify must be >= 0, got %v", solidify)
+			return clicore.Usagef("-thickness must be >= 0, got %v", solidify)
 		}
 		if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < -1 || offset > 1 {
 			return clicore.Usagef("-offset must be in [-1, 1], got %v", offset)
@@ -119,7 +119,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-weights picks the edges by their bevel weights; drop -select material, vgroup and edges")
 		}
 		if width == 0 && solidify == 0 && !weightedNormals && !flatNormals {
-			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, -weighted-normals or -flat-normals)")
+			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -thickness > 0, -weighted-normals or -flat-normals)")
 		}
 
 		inPath := args[0]

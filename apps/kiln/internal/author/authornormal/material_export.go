@@ -33,7 +33,7 @@ const (
 	MatExportNSGo      = "nsgo"
 )
 
-// MaterialExportTargets lists the -export targets of ExportMaterials.
+// MaterialExportTargets lists the -engine targets of ExportMaterials.
 var MaterialExportTargets = []string{MatExportUnityURP, MatExportUnityHDRP, MatExportGodot, MatExportUnreal, MatExportMtlx, MatExportNSGo}
 
 // MaterialExportOptions configures ExportMaterials.

@@ -62,7 +62,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		unity                                                clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output `.glb` with the markers as socket empty nodes (default out/<name>-spawns.glb)")
-	fs.StringVar(&reportPath, "report", "", "placement report JSON `file` (default <-o stem>.spawns.json)")
+	fs.StringVar(&reportPath, "report-out", "", "placement report JSON `file` (default <-o stem>.spawns.json)")
 	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects), unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (<input>.spawns.scene.yaml beside the input: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives)")
 	fs.BoolVar(&writeScene, "write-scene", false, "-engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo)")
 	fs.StringVar(&previewPath, "preview", "", "write a top-down PNG `file` of the walkable floor with spawns and respawns in team colours, pickups and objectives")
@@ -172,7 +172,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			reportPath = outStem + ".spawns.json"
 		}
 		if !strings.EqualFold(filepath.Ext(reportPath), ".json") {
-			return clicore.Usagef("-report %q must end with .json", reportPath)
+			return clicore.Usagef("-report-out %q must end with .json", reportPath)
 		}
 		if err := unity.Check(slices.Contains(engineList, "unity"), "-engine unity", "Assets/Kiln/"+filepath.Base(outStem)); err != nil {
 			return err
