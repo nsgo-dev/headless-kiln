@@ -13,7 +13,7 @@ import (
 
 var MeshgarbageCommand = &clikit.Command{
 	Name:    "meshgarbage",
-	Summary: "Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff)",
+	Summary: "Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff, rear-compactor, front-dumpster, sideloader)",
 	Define:  mgrbDefine,
 }
 
@@ -42,10 +42,11 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glassColor    string
 		lightColor    string
 		asJSON        bool
+		truck         mgrbtFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "vehicle `preset`: rearloader, frontloader, recycling, sweeper, or rolloff")
+	fs.StringVar(&preset, "preset", defaults.Preset, "vehicle `preset`: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -61,6 +62,7 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cab glass PBR base `color` in #RRGGBB hex (empty uses preset default)")
 	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive roof beacon and work-light `color` in #RRGGBB hex (empty uses preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	truck.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -72,10 +74,22 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mgrbtStyles[preset]; ok {
+			return mgrbtRun(a, set, mgrbtArgs{
+				preset: preset, width: width, length: length, height: height, seed: seed, out: outPath, asJSON: asJSON, flags: truck,
+			})
+		}
 		switch preset {
 		case "rearloader", "frontloader", "recycling", "sweeper", "rolloff":
 		default:
-			return clikit.Usagef("-preset must be rearloader, frontloader, recycling, sweeper, or rolloff, got %q", preset)
+			return clikit.Usagef("-preset must be rearloader, frontloader, recycling, sweeper, rolloff, rear-compactor, front-dumpster, or sideloader, got %q", preset)
+		}
+		for _, name := range mgrbtOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset rear-compactor, front-dumpster, or sideloader only", name)
+			}
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
