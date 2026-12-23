@@ -79,10 +79,9 @@ func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, 
 		// A PBD constraint of stiffness k removes the share k of its error over the CPU's iterations; an XPBD one removes w/(w+alpha/h^2) of it.
 		sw.Distances = append(sw.Distances, physics3d.DistanceConstraint{A: c.a, B: c.b, RestLength: float32(c.restLength), Compliance: float32(w * (1 - k) / k * h * h)})
 	}
-	// Each tether pulls on its own pinned copy of its pin, appended after the cloth's particles where step never reads: GPUSoftSim's graph colouring keeps two constraints on one particle out of a batch even when that particle is pinned, so the hundreds of tethers on one pin of a fine sheet would each take a batch of their own (https://github.com/nsgo-dev/nsgo-game/issues/4994). The copy stays put because GPUSoftSim has no moving pins (ClothGPUGap keeps a body's on the CPU).
+	// Each tether pulls on its pin, which stays put because GPUSoftSim has no moving pins (ClothGPUGap keeps a body's on the CPU); GPUSoftSim's constraint colouring lets the tethers sharing a pinned particle take one batch.
 	for _, t := range tethers {
-		sw.Distances = append(sw.Distances, physics3d.DistanceConstraint{A: t.p, B: len(sw.Particles), RestLength: float32(t.length), MaxOnly: true})
-		sw.Particles = append(sw.Particles, physics3d.Particle{Pos: sw.Particles[t.pin].Pos, PrevPos: sw.Particles[t.pin].Pos, Pinned: true})
+		sw.Distances = append(sw.Distances, physics3d.DistanceConstraint{A: t.p, B: t.pin, RestLength: float32(t.length), MaxOnly: true})
 	}
 	var planes []gpuxpbd.PlaneCollider
 	if norm.hasFloorY {
