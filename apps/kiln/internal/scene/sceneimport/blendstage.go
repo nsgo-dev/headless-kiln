@@ -216,6 +216,7 @@ func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, us
 		doc.RotX, doc.RotY, doc.RotZ = f32(rot[0]), f32(rot[1]), f32(rot[2])
 		out = append(out, doc)
 	}
+	// The scene cannot scale gravity with the model, as NSGo Game has no per-scene 3D gravity (https://github.com/nsgo-dev/nsgo-game/issues/4909).
 	if k != 1 && slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil }) {
 		s.drop("rigid_body", "scale", "the scene scales the model by %.6g but not the project's gravity, so its rigid bodies move as they would in a world that many times as large", k)
 	}
