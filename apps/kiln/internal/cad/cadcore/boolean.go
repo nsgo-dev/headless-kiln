@@ -446,6 +446,14 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	}
 
 	rep := out.CheckTopology()
+	if rep.BoundaryEdges > 0 {
+		// Near-degenerate crossings, such as two operands' triangle diagonals passing within the weld distance of one another, can leave one crossing as a few points just farther apart than csgWeldEps, the triangles around them meeting along a crack; welding the crack's ends closes it when they lie within csgCoplEps.
+		if closed := closeCracks(out, csgCoplEps); closed != nil {
+			if crep := closed.CheckTopology(); crep.Watertight && crep.NonManifoldEdges == 0 && crep.BoundaryEdges == 0 && crep.OrientationErrors == 0 {
+				out, rep = closed, crep
+			}
+		}
+	}
 	if !rep.Watertight || rep.NonManifoldEdges > 0 || rep.BoundaryEdges > 0 || rep.OrientationErrors > 0 {
 		return nil, fmt.Errorf("boolean %s produced non-manifold geometry (boundary=%d, nonManifold=%d, orientErr=%d)",
 			op, rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors)
@@ -459,6 +467,123 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 			op, mrep.BoundaryEdges, mrep.NonManifoldEdges, mrep.OrientationErrors)
 	}
 	return merged, nil
+}
+
+// closeCracks returns m with the ends of its open edges that lie within eps of one another welded into one vertex and the faces that collapse dropped, or nil when no two ends are that close.
+func closeCracks(m *PolyMesh, eps float64) *PolyMesh {
+	canon := m.weldedVerts()
+	count := make(map[EdgeKey]int, len(m.Faces)*3)
+	for _, f := range m.Faces {
+		for i, v := range f.Verts {
+			a, b := canon[v], canon[f.Verts[(i+1)%len(f.Verts)]]
+			if a != b {
+				count[MakeEdgeKey(a, b)]++
+			}
+		}
+	}
+	var ends []int
+	seen := make(map[int]bool)
+	for e, n := range count {
+		if n != 1 {
+			continue
+		}
+		for _, v := range [2]int{e.A, e.B} {
+			if !seen[v] {
+				seen[v] = true
+				ends = append(ends, v)
+			}
+		}
+	}
+	slices.Sort(ends)
+	w := newPointWelder(eps)
+	firstOf := make(map[int]int, len(ends))
+	merged := false
+	for _, v := range ends {
+		wi := w.Add(m.Verts[v])
+		if f, ok := firstOf[wi]; ok {
+			canon[v] = f
+			merged = true
+		} else {
+			firstOf[wi] = v
+		}
+	}
+	if !merged {
+		return nil
+	}
+	for i, c := range canon {
+		canon[i] = canon[c]
+	}
+	// The faces as they are once welded, less those that collapse and the pairs that become one face both ways round, slivers along the crack that enclose nothing.
+	rings := make([][]int, len(m.Faces))
+	byVerts := make(map[string][]int)
+	for i, f := range m.Faces {
+		vs := make([]int, 0, len(f.Verts))
+		for _, v := range f.Verts {
+			vs = append(vs, canon[v])
+		}
+		if vs = dedupRing(vs); len(vs) < 3 {
+			continue
+		}
+		rings[i] = vs
+		key := fmt.Sprint(slices.Sorted(slices.Values(vs)))
+		byVerts[key] = append(byVerts[key], i)
+	}
+	for _, fs := range byVerts {
+		for x := 0; x < len(fs); x++ {
+			for y := x + 1; y < len(fs); y++ {
+				if p, q := rings[fs[x]], rings[fs[y]]; p != nil && q != nil && reversedRing(p, q) {
+					rings[fs[x]], rings[fs[y]] = nil, nil
+				}
+			}
+		}
+	}
+	out := NewPolyMesh()
+	remap := make([]int, len(m.Verts))
+	for i := range remap {
+		remap[i] = -1
+	}
+	vert := func(c int) int {
+		if remap[c] < 0 {
+			remap[c] = out.AddVert(m.Verts[c])
+		}
+		return remap[c]
+	}
+	for i, f := range m.Faces {
+		if rings[i] == nil {
+			continue
+		}
+		vs := make([]int, len(rings[i]))
+		for j, c := range rings[i] {
+			vs[j] = vert(c)
+		}
+		fi := out.AddFace(vs, f.Tag, f.Smooth)
+		out.Faces[fi].Material = f.Material
+		out.Faces[fi].Surface = f.Surface
+	}
+	for k, sw := range m.SharpEdges {
+		if a, b := remap[canon[k.A]], remap[canon[k.B]]; a >= 0 && b >= 0 && a != b {
+			out.SetEdgeSharp(a, b, sw)
+		}
+	}
+	return out
+}
+
+// reversedRing reports whether ring q runs through the vertices of ring p in the opposite direction.
+func reversedRing(p, q []int) bool {
+	n := len(p)
+	if len(q) != n {
+		return false
+	}
+	k := slices.Index(q, p[0])
+	if k < 0 {
+		return false
+	}
+	for i := range n {
+		if q[((k-i)%n+n)%n] != p[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMesh, error) {

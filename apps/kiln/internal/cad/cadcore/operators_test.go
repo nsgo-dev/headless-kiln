@@ -139,3 +139,46 @@ func TestSpatialAndCraftsmanshipDiagnostics(t *testing.T) {
 		t.Fatalf("pipe cross-section area = %g, want %g", cs.Area, wantPipeArea)
 	}
 }
+
+// TestBooleanClosesCracksAtNearlyCoincidentCrossings cuts a hole through a box whose coordinates went through float32, so that the box's and the cutter's triangle diagonals cross the hole's walls within a few weld distances of one another; the engine used to leave the crossing as points just too far apart to weld and fail as non-manifold.
+func TestBooleanClosesCracksAtNearlyCoincidentCrossings(t *testing.T) {
+	cuboid := func(lo, hi Vec3) *PolyMesh {
+		m := NewPolyMesh()
+		for z := range 2 {
+			for y := range 2 {
+				for x := range 2 {
+					p := lo
+					if x == 1 {
+						p.X = hi.X
+					}
+					if y == 1 {
+						p.Y = hi.Y
+					}
+					if z == 1 {
+						p.Z = hi.Z
+					}
+					m.AddVert(p)
+				}
+			}
+		}
+		for _, f := range [][]int{{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}} {
+			m.Faces = append(m.Faces, Face{Verts: f})
+		}
+		return m
+	}
+	f32 := func(v float64) float64 { return float64(float32(v)) }
+	for i, c := range [][2][2]Vec3{
+		{{{-1, -0.8, f32(-0.6)}, {1, f32(0.8), 0.6}}, {{-0.85, -0.4, -1}, {-0.35, 0.2, 1}}},
+		{{{-1, -0.8, f32(-0.6)}, {1, 0.8, 0.6}}, {{-0.85, f32(-0.4), -1}, {-0.35, f32(0.2), 1}}},
+	} {
+		out, err := Boolean(cuboid(c[0][0], c[0][1]), cuboid(c[1][0], c[1][1]), BoolSubtract)
+		if err != nil {
+			t.Fatalf("case %d: %v", i, err)
+		}
+		rep := out.CheckTopology()
+		want := 2*1.6*1.2 - 0.5*0.6*1.2
+		if !rep.Watertight || rep.Genus != 1 || math.Abs(rep.Volume-want) > 1e-5 {
+			t.Errorf("case %d: watertight %v, genus %d, volume %v, want a closed genus 1 mesh of volume %v", i, rep.Watertight, rep.Genus, rep.Volume, want)
+		}
+	}
+}
