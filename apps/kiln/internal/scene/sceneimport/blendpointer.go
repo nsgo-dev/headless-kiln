@@ -53,12 +53,15 @@ func (bi *blendImport) pointerClips() []pointerClip {
 		default:
 			continue
 		}
-		bi.reportDrivers(o.Name, map[string]string{scenecore2.PointerLight: "light", scenecore2.PointerCamera: "camera"}[kind], anim)
 		for _, st := range anim.Actions() {
 			s := st.Action.SlotFor(st.SlotHandle, idType)
 			if s == nil || len(s.Curves) == 0 {
 				continue
 			}
+			// A driver overrides the animation of its property, as in Blender (driveData).
+			curves := slices.DeleteFunc(slices.Clone(s.Curves), func(c *blend.FCurve) bool {
+				return slices.ContainsFunc(anim.Drivers, func(d *blend.FCurve) bool { return d.Path == c.Path && d.Index == c.Index })
+			})
 			frames, times := actionFrames(st.Action, fps)
 			props := map[string][]float32{}
 			var order []string
@@ -72,9 +75,9 @@ func (bi *blendImport) pointerClips() []pointerClip {
 			}
 			for _, f := range frames {
 				if kind == scenecore2.PointerLight {
-					bi.lightPointers(o, st.Action, s.Curves, f, put)
+					bi.lightPointers(o, st.Action, curves, f, put)
 				} else {
-					bi.cameraPointers(o, st.Action, s.Curves, f, put)
+					bi.cameraPointers(o, st.Action, curves, f, put)
 				}
 			}
 			for _, prop := range order {
@@ -85,13 +88,6 @@ func (bi *blendImport) pointerClips() []pointerClip {
 	}
 	bi.materialClips(fps, add)
 	return out
-}
-
-// reportDrivers reports the drivers of d, which animates the data (what) of name, as left out.
-func (bi *blendImport) reportDrivers(name, what string, d *blend.AnimData) {
-	if d != nil && len(d.Drivers) > 0 {
-		bi.bd.drop("animation", name, fmt.Sprintf("the %s has drivers, which kiln does not import; it keeps its saved values", what))
-	}
 }
 
 // actionFrames returns the frames of a's range, one apart, and their times in seconds, as the object clips sample them.
@@ -161,8 +157,6 @@ func (bi *blendImport) materialClips(fps float64, add func(string, scenecore4.Po
 
 // materialAnim adds the tracks of the actions that animate m, which the glTF materials idx are made of.
 func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, add func(string, scenecore4.PointerTrack)) {
-	bi.reportDrivers(m.Name, "material", m.Anim)
-	bi.reportDrivers(m.Name, "material's node tree", m.NodeAnim)
 	for _, st := range m.Anim.Actions() {
 		s := st.Action.SlotFor(st.SlotHandle, "MA")
 		if s == nil || len(s.Curves) == 0 {
@@ -227,11 +221,16 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 		at := make([]matFactors, len(frames))
 		for i, f := range frames {
 			opts := bi.shaderOptions(m)
+			// A socket's driver overrides its animation, as in Blender.
+			driven := opts.Socket
 			opts.Socket = func(path string, v *[3]float32) {
 				for _, c := range curves {
 					if c.Path == path {
 						v[c.Index] = float32(c.Eval(f))
 					}
+				}
+				if driven != nil {
+					driven(path, v)
 				}
 			}
 			r, u := blendshader.Compile(m, opts).Factors()
@@ -411,4 +410,130 @@ func addPointerClips(glb []byte, clips []pointerClip) ([]byte, error) {
 		}
 	}
 	return glb, nil
+}
+
+// driveData sets on the data of the scene's lights, cameras and materials the values their drivers give at frame, as Blender's exporter evaluates them: a light's power, exposure, colour and spot cone, a camera's focal length, sensor and clip range, the viewport colour, metallic and roughness of a material without nodes, and the default values of the sockets of a material's own nodes, which its node tree is then evaluated with. Other driven data and drivers kiln cannot evaluate are reported, keeping their saved values.
+func (bi *blendImport) driveData(frame float64) {
+	var st *blend.State
+	value := func(target string, c *blend.FCurve) (float64, bool) {
+		if st == nil {
+			st = bi.sc.Evaluate(frame)
+		}
+		v, err := st.DriverValue(c)
+		if err != nil {
+			bi.bd.drop("driver", target, fmt.Sprintf("the driver of %s[%d] is not evaluated: %v", c.Path, c.Index, err))
+			return 0, false
+		}
+		return v, true
+	}
+	unread := func(target, what string, c *blend.FCurve) {
+		bi.bd.drop("driver", target, fmt.Sprintf("the %s's driven %s[%d] is not imported; it keeps its saved value", what, c.Path, c.Index))
+	}
+	lights := map[*blend.Light]*blend.Light{}
+	cams := map[*blend.Camera]*blend.Camera{}
+	mats := map[*blend.Material]bool{}
+	for _, o := range bi.sc.Objects {
+		if o.Light != nil && o.Light.Anim != nil && len(o.Light.Anim.Drivers) > 0 {
+			if l, ok := lights[o.Light]; ok {
+				o.Light = l
+			} else {
+				l := *o.Light
+				for _, c := range o.Light.Anim.Drivers {
+					v, ok := value(o.Name, c)
+					if !ok {
+						continue
+					}
+					switch {
+					case c.Path == "energy":
+						l.Energy = v
+					case c.Path == "exposure":
+						l.Exposure = v
+					case c.Path == "color" && c.Index >= 0 && c.Index < 3:
+						l.Color[c.Index] = v
+					case c.Path == "spot_size":
+						l.SpotSize = v
+					case c.Path == "spot_blend":
+						l.SpotBlend = v
+					default:
+						unread(o.Name, "light", c)
+					}
+				}
+				lights[o.Light] = &l
+				o.Light = &l
+			}
+		}
+		if o.Camera != nil && o.Camera.Anim != nil && len(o.Camera.Anim.Drivers) > 0 {
+			if c, ok := cams[o.Camera]; ok {
+				o.Camera = c
+			} else {
+				cam := *o.Camera
+				for _, c := range o.Camera.Anim.Drivers {
+					v, ok := value(o.Name, c)
+					if !ok {
+						continue
+					}
+					switch c.Path {
+					case "lens":
+						cam.Lens = v
+					case "sensor_width":
+						cam.SensorX = v
+					case "sensor_height":
+						cam.SensorY = v
+					case "clip_start":
+						cam.ClipStart = v
+					case "clip_end":
+						cam.ClipEnd = v
+					default:
+						unread(o.Name, "camera", c)
+					}
+				}
+				cams[o.Camera] = &cam
+				o.Camera = &cam
+			}
+		}
+		for _, m := range o.Materials {
+			if m == nil || mats[m] {
+				continue
+			}
+			mats[m] = true
+			if m.Anim != nil {
+				for _, c := range m.Anim.Drivers {
+					v, ok := value(m.Name, c)
+					if !ok {
+						continue
+					}
+					switch {
+					case !m.Nodes && c.Path == "diffuse_color" && c.Index >= 0 && c.Index < 4:
+						m.BaseColor[c.Index] = float32(v)
+					case !m.Nodes && c.Path == "metallic":
+						m.Metallic = float32(v)
+					case !m.Nodes && c.Path == "roughness":
+						m.Roughness = float32(v)
+					default:
+						unread(m.Name, "material", c)
+					}
+				}
+			}
+			if m.NodeAnim == nil || len(m.NodeAnim.Drivers) == 0 {
+				continue
+			}
+			if !m.Nodes {
+				bi.bd.drop("driver", m.Name, "the material's node tree has drivers, but the material does not use nodes and draws in its viewport colour")
+				continue
+			}
+			sockets := map[blend.Channel]float32{}
+			for _, c := range m.NodeAnim.Drivers {
+				if !socketPath.MatchString(c.Path) || c.Index < 0 || c.Index > 3 {
+					unread(m.Name, "material's node tree", c)
+					continue
+				}
+				if v, ok := value(m.Name, c); ok && c.Index < 3 {
+					sockets[blend.Channel{Path: c.Path, Index: c.Index}] = float32(v)
+				}
+			}
+			if len(sockets) > 0 {
+				bi.drivenSockets[m] = sockets
+			}
+		}
+	}
 }

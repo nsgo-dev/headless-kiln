@@ -274,6 +274,21 @@ func keyBlockValue(path string) (string, bool) {
 }
 
 // driverValue evaluates driver d over st.
+// DriverValue evaluates the driver of c at the state, mapped through c's keys, samples and modifiers when it has any, as Blender sets a driven property of any data, such as a light's power or a material's socket.
+func (st *State) DriverValue(c *FCurve) (float64, error) {
+	if c.Driver == nil {
+		return 0, fmt.Errorf("%s[%d] has no driver", c.Path, c.Index)
+	}
+	v, err := st.driverValue(c.Driver)
+	if err != nil {
+		return 0, err
+	}
+	if len(c.Keys) > 0 || len(c.Samples) > 0 || len(c.Modifiers) > 0 {
+		v = c.Eval(v)
+	}
+	return v, nil
+}
+
 func (st *State) driverValue(d *Driver) (float64, error) {
 	vals := map[string]float64{}
 	var all []float64
