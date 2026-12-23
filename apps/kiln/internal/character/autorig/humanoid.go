@@ -374,15 +374,14 @@ func (f *fitter) fitTorso() {
 			f.byTrunk[s] = false
 		}
 	}
-	// The torso's centre: the mean centroid of its layers between the crotch and the lower armpit, of the trunk alone when an armpit was found from it, so an arm that rises beside it from the hip does not pull the centre over.
+	// The torso's centre: the median centroid of its layers between the crotch and the lower armpit, of the trunk alone when an armpit was found from it, so an arm that rises beside it from the hip does not pull the centre over, nor a bag or holster worn on one side the layers it hangs over.
 	lowArm := f.topJ
 	for s := range 2 {
 		if f.armpitJ[s] >= 0 {
 			lowArm = min(lowArm, f.armpitJ[s])
 		}
 	}
-	var sum float64
-	n := 0
+	var mids []float64
 	for j := f.crotchJ; j < lowArm; j++ {
 		area, si := 0, 0
 		cs := f.torso[j]
@@ -394,13 +393,13 @@ func (f *fitter) fitTorso() {
 			si += f.comps[c].sumI
 		}
 		if area > 0 {
-			sum += float64(si) / float64(area)
-			n++
+			mids = append(mids, float64(si)/float64(area))
 		}
 	}
 	f.cx = f.xb
-	if n > 0 {
-		f.cx = sum / float64(n)
+	if n := len(mids); n > 0 {
+		slices.Sort(mids)
+		f.cx = (mids[(n-1)/2] + mids[n/2]) / 2
 	}
 	for s := range 2 {
 		name := "armpit" + sideName(s)
