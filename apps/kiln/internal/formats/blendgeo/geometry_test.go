@@ -133,6 +133,9 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 		t.Errorf("%sno mesh, Blender %v", at, w.Mesh.Counts)
 	default:
 		m := g.Mesh
+		if geomAlign {
+			m = alignMesh(m, w)
+		}
 		got := [4]int{m.Size(gn.Point), m.Size(gn.Edge), m.Size(gn.Face), m.Size(gn.Corner)}
 		if got != w.Mesh.Counts {
 			t.Errorf("%smesh counts %v, Blender %v", at, got, w.Mesh.Counts)
@@ -407,6 +410,129 @@ func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "curve/topology_b
 
 // TestVolumeOperations holds Field to Grid, Voxel Index, the grid derivatives, Voxelize Grid and Clip Grid to Blender's grids.
 func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b52") }
+
+// geomAlign, when a test sets it, has each mesh's elements matched to Blender's by position before they are compared, for nodes whose element order is their algorithm's own.
+var geomAlign bool
+
+// alignMesh returns m with its vertices, edges, faces and corners in the order of Blender's mesh w: the vertices at the same positions, the edges between the same vertices, oriented as Blender's, and the faces around the same vertices, wound the same way and starting at the same corner. It returns m as it is when the two do not match so.
+func alignMesh(m *gn.Mesh, w *geomTruth) *gn.Mesh {
+	decode := func(name string) []byte {
+		a, ok := w.Mesh.Attributes[name]
+		if !ok {
+			return nil
+		}
+		raw, _ := base64.StdEncoding.DecodeString(a.Data)
+		return raw
+	}
+	ints := func(raw []byte) []int32 {
+		out := make([]int32, len(raw)/4)
+		for i := range out {
+			out[i] = int32(binary.LittleEndian.Uint32(raw[i*4:]))
+		}
+		return out
+	}
+	pos, edgeVerts, cornerVerts := decode("position"), ints(decode(".edge_verts")), ints(decode(".corner_vert"))
+	fo, _ := base64.StdEncoding.DecodeString(w.Mesh.FaceOffsets)
+	offsets := ints(fo)
+	nv := len(pos) / 12
+	if nv != m.Verts() || len(edgeVerts)/2 != len(m.Edges) || len(offsets) != len(m.FaceOffsets) || len(cornerVerts) != len(m.CornerVerts) {
+		return m
+	}
+	// vert[i] is the vertex of m at Blender's vertex i.
+	ps := m.Positions()
+	vert := make([]int, nv)
+	to := make([]int32, nv)
+	for i := range nv {
+		f := func(k int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(pos[i*12+k*4:])) }
+		vert[i] = -1
+		for j := range nv {
+			p := ps.Vec(j)
+			if math.Abs(float64(p.X-f(0))) < 1e-5 && math.Abs(float64(p.Y-f(1))) < 1e-5 && math.Abs(float64(p.Z-f(2))) < 1e-5 {
+				vert[i] = j
+				to[j] = int32(i)
+				break
+			}
+		}
+		if vert[i] < 0 {
+			return m
+		}
+	}
+	edgeOf := map[[2]int32]int{}
+	for e, ev := range m.Edges {
+		a, b := to[ev[0]], to[ev[1]]
+		edgeOf[[2]int32{min(a, b), max(a, b)}] = e
+	}
+	edges := make([][2]int32, len(m.Edges))
+	edge := make([]int, len(m.Edges))
+	edgeTo := make([]int32, len(m.Edges))
+	for i := range edges {
+		a, b := edgeVerts[2*i], edgeVerts[2*i+1]
+		e, ok := edgeOf[[2]int32{min(a, b), max(a, b)}]
+		if !ok {
+			return m
+		}
+		edges[i], edge[i], edgeTo[e] = [2]int32{a, b}, e, int32(i)
+	}
+	// faceAt finds the face of m around Blender's corner vertices vs, in their order, and the corner of m at each.
+	faceAt := func(vs []int32) (int, []int) {
+		for f := range m.Faces() {
+			lo, hi := int(m.FaceOffsets[f]), int(m.FaceOffsets[f+1])
+			if hi-lo != len(vs) {
+				continue
+			}
+			for r := range len(vs) {
+				ok := true
+				for k := range vs {
+					if to[m.CornerVerts[lo+(r+k)%len(vs)]] != vs[k] {
+						ok = false
+						break
+					}
+				}
+				if ok {
+					cs := make([]int, len(vs))
+					for k := range cs {
+						cs[k] = lo + (r+k)%len(vs)
+					}
+					return f, cs
+				}
+			}
+		}
+		return -1, nil
+	}
+	face := make([]int, len(offsets)-1)
+	var corner []int
+	cedges := gn.MeshCornerEdges(m)
+	var ce []int32
+	for i := range face {
+		f, cs := faceAt(cornerVerts[offsets[i]:offsets[i+1]])
+		if f < 0 {
+			return m
+		}
+		face[i] = f
+		corner = append(corner, cs...)
+		for _, c := range cs {
+			ce = append(ce, edgeTo[cedges[c]])
+		}
+	}
+	out := &gn.Mesh{Src: m.Src, Edges: edges, FaceOffsets: offsets, CornerVerts: cornerVerts, CornerEdges: ce}
+	order := map[gn.Domain][]int{gn.Point: vert, gn.Edge: edge, gn.Face: face, gn.Corner: corner}
+	for _, a := range m.List {
+		data := gn.NewArray(a.Data.Type, len(order[a.Domain]))
+		src := a.Data.Expand(m.Size(a.Domain))
+		for i, j := range order[a.Domain] {
+			data.Copy(i, src, j)
+		}
+		out.Set(&gn.Attribute{Name: a.Name, Domain: a.Domain, DataType: a.DataType, Data: data})
+	}
+	return out
+}
+
+// TestConvexHull holds Convex Hull to Blender, its vertices, edges and faces matched to Blender's by position, as kiln's quickhull finds them in another order.
+func TestConvexHull(t *testing.T) {
+	geomAlign = true
+	t.Cleanup(func() { geomAlign = false })
+	checkGeometryFixture(t, "mesh/hull_b52")
+}
 
 // TestDualMesh holds Dual Mesh to Blender with and without its boundary.
 func TestDualMesh(t *testing.T) { checkGeometryFixture(t, "mesh/dual_b52") }
