@@ -28,17 +28,17 @@ func TestMeshAmbulanceVanAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "ambulancevan",
-				"-style", tc.name,
+				"gen", "mesh", "ambulance",
+				"-preset", tc.name,
 				"-width", "2.35",
-				"-depth", "6.40",
+				"-length", "6.40",
 				"-height", "2.85",
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh ambulancevan %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh ambulance %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mambvResult
@@ -258,32 +258,42 @@ func TestMeshAmbulanceVanValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_output",
-			args: []string{"gen", "mesh", "ambulancevan"},
+			args: []string{"gen", "mesh", "ambulance"},
 			want: "-o",
 		},
 		{
 			name: "bad_style",
-			args: []string{"gen", "mesh", "ambulancevan", "-style", "hovercraft", "-o", out},
-			want: "-style",
+			args: []string{"gen", "mesh", "ambulance", "-preset", "hovercraft", "-o", out},
+			want: "-preset",
 		},
 		{
 			name: "bad_width",
-			args: []string{"gen", "mesh", "ambulancevan", "-width", "0.5", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-preset", "modular", "-width", "0.5", "-o", out},
 			want: "-width",
 		},
 		{
-			name: "bad_depth",
-			args: []string{"gen", "mesh", "ambulancevan", "-depth", "15.0", "-o", out},
-			want: "-depth",
+			name: "bad_length",
+			args: []string{"gen", "mesh", "ambulance", "-preset", "euro", "-length", "15.0", "-o", out},
+			want: "-length",
 		},
 		{
 			name: "bad_height",
-			args: []string{"gen", "mesh", "ambulancevan", "-height", "1.0", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-preset", "field", "-height", "1.0", "-o", out},
 			want: "-height",
 		},
 		{
+			name: "box_flag_on_modular",
+			args: []string{"gen", "mesh", "ambulance", "-preset", "modular", "-door-open", "0.5", "-o", out},
+			want: "-door-open",
+		},
+		{
+			name: "open_on_box",
+			args: []string{"gen", "mesh", "ambulance", "-preset", "box", "-open", "-o", out},
+			want: "-open",
+		},
+		{
 			name: "extra_positional",
-			args: []string{"gen", "mesh", "ambulancevan", "-o", out, "extra"},
+			args: []string{"gen", "mesh", "ambulance", "-o", out, "extra"},
 			want: "positional",
 		},
 	}

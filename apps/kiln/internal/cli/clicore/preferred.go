@@ -148,6 +148,7 @@ var MergedCommands = []Merged{
 	{"texresize", "glbopt", "run kiln glbopt -textures-only -max-texture 1024 for its defaults; -max-size is -max-texture, -format is -texture-format, -pow2 keeps its name and -jpeg-quality keeps its name but defaults to 90 rather than 85, and -json reports the images under textures; glbopt resizes with Catmull-Rom rather than a box filter, so resized maps differ, and -texture-format jpeg keeps normal maps PNG"},
 	{"heightbake", "texheightbake", "run it with the same flags, as it was only renamed; it writes the same normal.png, ao.png, curvature.png and heightbake.json"},
 	{"vfxtrail", "vfx", "run it with the same -type, as slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe and shockwave-ring are vfx types; -angle is -arc-deg and -twist is -twist-deg, which keep the trail types' defaults when unset, and -inner-radius, -outer-radius, -tilt, -turns, -height, -blades, -points, -segments, -head-color, -tail-color, -emissive, -with-texture and -seed keep their names"},
+	{"meshambulancevan", "gen mesh ambulance", "run it with -preset modular, its default, or with -preset euro or field for its other styles, each with its own defaults for the flags left unset; -style is -preset, -depth is -length, and -width, -height, -open, -lit and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
