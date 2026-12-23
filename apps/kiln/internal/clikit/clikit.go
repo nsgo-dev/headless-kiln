@@ -454,7 +454,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"gen mesh road":          {"color": "surface-color"},
 	"gen mesh rock":          {"color": "base-color"},
 	"gen mesh roof":          {"color": "base-color"},
-	"gen mesh runealtar":     {"glow": "glow-intensity"},
 	"gen mesh satellitedish": {"elevation": "elev", "azimuth": "yaw"},
 	"gen mesh stairs":        {"color": "base-color"},
 	"gen mesh submarinedock": {"lights": "lit"},
@@ -469,19 +468,18 @@ var CommandRenamedFlags = map[string]map[string]string{
 
 // RenamedFlagNotes adds to the hint of a CommandRenamedFlags rename, keyed "<command> -<old name>", what changed besides the name, such as a -mask of substrings that became -joints, which takes globs.
 var RenamedFlagNotes = map[string]string{
-	"animadd -mask-prefix":     jointsPrefixNote,
-	"animblend -mask-prefix":   jointsPrefixNote,
-	"animclamp -mask":          jointsSubstringNote,
-	"animscale -node":          jointsSubstringNote,
-	"animshift -mask":          jointsSubstringNote,
-	"animstagger -mask":        jointsSubstringNote,
-	"pivot -z-up-to-y-up":      "write -axis-convert z-up-to-y-up",
-	"corrective -time":         frameNote,
-	"dqs -time":                frameNote,
-	"pose -time":               frameNote,
-	"seam -keep-uv-seams":      "it has the opposite sense, so -keep-uv-seams is -ignore-seams=false",
-	"texemboss -angle":         "it counts clockwise from the top as texbevel's -light-angle does, so the old -angle A is -light-angle 90-A and the old default 135, top-left, is 315",
-	"gen mesh runealtar -glow": "-lit=false turns the glow off, as -glow 0 did",
+	"animadd -mask-prefix":   jointsPrefixNote,
+	"animblend -mask-prefix": jointsPrefixNote,
+	"animclamp -mask":        jointsSubstringNote,
+	"animscale -node":        jointsSubstringNote,
+	"animshift -mask":        jointsSubstringNote,
+	"animstagger -mask":      jointsSubstringNote,
+	"pivot -z-up-to-y-up":    "write -axis-convert z-up-to-y-up",
+	"corrective -time":       frameNote,
+	"dqs -time":              frameNote,
+	"pose -time":             frameNote,
+	"seam -keep-uv-seams":    "it has the opposite sense, so -keep-uv-seams is -ignore-seams=false",
+	"texemboss -angle":       "it counts clockwise from the top as texbevel's -light-angle does, so the old -angle A is -light-angle 90-A and the old default 135, top-left, is 315",
 }
 
 const (

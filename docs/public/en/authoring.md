@@ -204,6 +204,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh grandfatherclock` | `meshgrandfather` |
 | `gen mesh bridgearch` | `mesharchbridge` |
 | `gen mesh gargoyle` | `meshgargoyleperch` |
+| `gen mesh altar` | `meshaltarstone` and `meshrunealtar` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

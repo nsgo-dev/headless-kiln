@@ -1,13 +1,11 @@
-package meshru
+package meshal
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"math/rand"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -26,12 +24,6 @@ const (
 	mrnaMinPillars = 2
 	mrnaMaxPillars = 8
 )
-
-var MeshrunealtarCommand = &clikit.Command{
-	Name:    "meshrunealtar",
-	Summary: "Generate procedural RPG rune altar GLBs (enchanting, druidic, obsidian)",
-	Define:  mrnaAltarDefine,
-}
 
 type mrnaOptions struct {
 	style   string
@@ -65,94 +57,100 @@ type mrnaAltarResult struct {
 	mrnaReport
 }
 
-func mrnaAltarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		pillars int
-		lit     bool
-		glow    float64
-		seed    int64
-		asJSON  bool
-	)
+// mrnaStyleValues are the -style values of gen mesh altar that build the altars kiln gen mesh runealtar built before it was merged into altar, each naming the runealtar style it builds.
+var mrnaStyleValues = map[string]string{
+	"arcane-enchanting": "enchanting",
+	"druidic-table":     "druidic",
+	"obsidian-shrine":   "obsidian",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrnaDefaultStyle, "altar `style`: enchanting, druidic, or obsidian")
-	fs.Float64Var(&width, "width", 0, "altar footprint `width` in meters (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "altar footprint `depth` in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall altar `height` in meters (0 uses style default)")
-	fs.IntVar(&pillars, "pillars", 0, "number of surrounding pillars, monoliths, or braziers (2..8; 0 uses style default)")
-	fs.BoolVar(&lit, "lit", true, "light the runes and crystals with emissive glow")
-	fs.Float64Var(&glow, "glow-intensity", mrnaDefaultGlow, "emissive rune and crystal `intensity` multiplier with -lit (>= 0)")
-	fs.Int64Var(&seed, "seed", mrnaDefaultSeed, "deterministic PRNG `seed`")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mrnaStyleNames lists mrnaStyleValues in help order.
+var mrnaStyleNames = []string{"arcane-enchanting", "druidic-table", "obsidian-shrine"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh runealtar takes no positional arguments, got %d", len(args))
+// mrnaArgs are the altar flags the runealtar styles read.
+type mrnaArgs struct {
+	style                string
+	width, depth, height float64
+	pillars              int
+	lit                  bool
+	glow                 float64
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
+
+// mrnaRun builds a runealtar style with its own builder: -width, -depth, -height, -pillars, -lit, -glow-intensity and -seed keep their names, each taking the style's default when unset and runealtar's range when set.
+func mrnaRun(a *clikit.IO, set map[string]bool, v mrnaArgs) error {
+	for _, name := range []string{"steps", "candles", "stone-color", "cloth-color", "accent-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh runealtar needs -o <output.glb>")
-		}
-
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mrnaValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be enchanting, druidic, or obsidian, got %q", style)
-		}
-
-		visited := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			visited[f.Name] = true
-		})
-
-		if visited["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
+	}
+	var width, depth, height float64
+	var pillars int
+	if set["width"] {
+		width = v.width
+		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
 			return clikit.Usagef("-width must be finite and > 0, got %v", width)
 		}
-		if visited["depth"] && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0) {
+	}
+	if set["depth"] {
+		depth = v.depth
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
 			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
 		}
-		if visited["height"] && (math.IsNaN(height) || math.IsInf(height, 0) || height <= 0) {
+	}
+	if set["height"] {
+		height = v.height
+		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
-		if visited["pillars"] && (pillars < mrnaMinPillars || pillars > mrnaMaxPillars) {
+	}
+	if set["pillars"] {
+		pillars = v.pillars
+		if pillars < mrnaMinPillars || pillars > mrnaMaxPillars {
 			return clikit.Usagef("-pillars must be in [%d, %d], got %d", mrnaMinPillars, mrnaMaxPillars, pillars)
 		}
-		if math.IsNaN(glow) || math.IsInf(glow, 0) || glow < 0 {
-			return clikit.Usagef("-glow-intensity must be finite and >= 0, got %v", glow)
-		}
-		if !lit {
-			glow = 0
-		}
-
-		opts := mrnaOptions{
-			style:   styleNorm,
-			width:   width,
-			depth:   depth,
-			height:  height,
-			pillars: pillars,
-			glow:    glow,
-			seed:    seed,
-		}
-
-		rep, err := mrnaWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mrnaAltarResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshrunealtar"},
-			mrnaReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, pillars=%d, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Pillars, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	glow := mrnaDefaultGlow
+	if set["glow-intensity"] {
+		glow = v.glow
+	}
+	if math.IsNaN(glow) || math.IsInf(glow, 0) || glow < 0 {
+		return clikit.Usagef("-glow-intensity must be finite and >= 0, got %v", glow)
+	}
+	if set["lit"] && !v.lit {
+		glow = 0
+	}
+	seed := mrnaDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mrnaOptions{
+		style:   mrnaStyleValues[v.style],
+		width:   width,
+		depth:   depth,
+		height:  height,
+		pillars: pillars,
+		glow:    glow,
+		seed:    seed,
+	}
+
+	rep, err := mrnaWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mrnaAltarResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshaltar"},
+		mrnaReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, pillars=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Pillars, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mrnaValidStyle(s string) bool {
