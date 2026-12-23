@@ -100,7 +100,9 @@ type Drop struct {
 
 // ixNode, ixDraw, ixMesh and ixSkin are a file's scene in its own frame, as both readers give it.
 type ixNode struct {
-	name  string
+	name string
+	// label names the node in reports when its name alone does not, such as armature:bone for a joint, whose bone names repeat across armatures.
+	label string
 	m     polymesh.Mat4
 	draws []ixDraw
 	kids  []*ixNode
@@ -108,6 +110,14 @@ type ixNode struct {
 	// camera and light are what the node carries besides geometry, looking down its -Z in glTF's frame.
 	camera *sceneformat.Camera3DDoc
 	light  *sceneformat.LightDoc
+}
+
+// reported is the name reports give n: its label, or its name without one.
+func (n *ixNode) reported() string {
+	if n.label != "" {
+		return n.label
+	}
+	return n.name
 }
 
 type ixDraw struct {
@@ -278,9 +288,9 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 	var place func(n *ixNode, parent *scene3d.Node)
 	place = func(n *ixNode, parent *scene3d.Node) {
 		n.node = scene3d.NewNode(n.name)
-		n.node.SetLocal(bd.transform(n.m, n.name))
+		n.node.SetLocal(bd.transform(n.m, n.reported()))
 		if err := parent.AddChild(n.node); err != nil {
-			bd.drop("hierarchy", n.name, err.Error())
+			bd.drop("hierarchy", n.reported(), err.Error())
 		}
 		if parent == root {
 			if _, dup := bd.b.Objects[n.name]; !dup {
@@ -793,7 +803,7 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 		ro := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathRotation}
 		sc := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathScale}
 		for i, m := range ch.matrices {
-			t := bd.transform(m, ch.node.name)
+			t := bd.transform(m, ch.node.reported())
 			if i > 0 && ro.Rotations[i-1].Dot(t.Rot) < 0 {
 				t.Rot = math3d.Quat{X: -t.Rot.X, Y: -t.Rot.Y, Z: -t.Rot.Z, W: -t.Rot.W}
 			}

@@ -105,3 +105,38 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 		t.Error("no clip bakes a constrained object")
 	}
 }
+
+// TestBlendBoneReportsNameTheArmature checks that the import's reports name a bone with its armature, armature:bone, since the constraint fixture's armatures repeat the same bone names.
+func TestBlendBoneReportsNameTheArmature(t *testing.T) {
+	data, err := os.ReadFile("../../formats/blendconstraint/testdata/constraints_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects, bones, qualifiedBones := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, o := range bi.sc.Objects {
+		objects[o.Name] = true
+		if o.Armature == nil {
+			continue
+		}
+		for _, b := range o.Armature.Bones {
+			bones[b.Name] = true
+			qualifiedBones[o.Name+":"+b.Name] = true
+		}
+	}
+	qualified := 0
+	for _, d := range rep.Dropped {
+		if bones[d.Target] && !objects[d.Target] {
+			t.Errorf("%s report names bone %q without its armature: %s", d.Kind, d.Target, d.Detail)
+		}
+		if d.Kind == "shear" && qualifiedBones[d.Target] {
+			qualified++
+		}
+	}
+	if qualified == 0 {
+		t.Error("no shear report names a bone as armature:bone")
+	}
+}

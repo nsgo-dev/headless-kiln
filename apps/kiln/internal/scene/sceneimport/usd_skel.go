@@ -113,7 +113,8 @@ func (s *usdSkins) rigidJoint(b *usdread.SkinBinding, sk *usdread.Skeleton) (int
 func (s *usdSkins) addJoints(sk *usdread.Skeleton, out *ixNode) {
 	nodes := make([]*ixNode, len(sk.Joints))
 	for j, tok := range sk.Joints {
-		nodes[j] = &ixNode{name: tok[strings.LastIndexByte(tok, '/')+1:], m: sk.Rest[j]}
+		name := tok[strings.LastIndexByte(tok, '/')+1:]
+		nodes[j] = &ixNode{name: name, label: out.name + ":" + name, m: sk.Rest[j]}
 	}
 	for j, n := range nodes {
 		if p := sk.Parents[j]; p >= 0 {
