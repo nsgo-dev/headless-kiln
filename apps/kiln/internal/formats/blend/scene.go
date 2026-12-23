@@ -233,9 +233,10 @@ type Mesh struct {
 	version int
 	// faceStrength is each face's Weighted Normal face strength (-16384 weak, 0 medium, 16384 strong), nil when the mesh stores none.
 	faceStrength []int32
-	// Instances are the copies a Geometry Nodes modifier places beside the mesh, in the object's space, and Points the point cloud it makes; LeftOut says what else it made that the mesh does not carry, such as curves. All are empty for a mesh no such modifier made.
+	// Instances are the copies a Geometry Nodes modifier places beside the mesh, in the object's space, Points the point cloud it makes and Curves its curves; LeftOut says what else it made that the mesh does not carry, such as the curves of its instances. All are empty for a mesh no such modifier made. A Curves object's modifiers start from a mesh with no elements carrying its curves in Curves.
 	Instances []MeshInstance
 	Points    *PointCloud
+	Curves    *Curves
 	LeftOut   []string
 }
 

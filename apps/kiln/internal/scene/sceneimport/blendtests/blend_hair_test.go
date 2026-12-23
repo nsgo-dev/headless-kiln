@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendCurvesObjects converts the Curves fixture of package blendhair: each Curves object becomes one LINES primitive through the points Blender evaluates its curves to, joined as Blender joins them, with the radius and the other attributes as underscore attributes and the first colour attribute as COLOR_0, while Bézier and NURBS curves, modifiers and materials are reported.
+// TestConvertBlendCurvesObjects converts the Curves fixture of package blendhair: each Curves object becomes one LINES primitive through the points Blender evaluates its curves to, joined as Blender joins them, with the radius and the other attributes as underscore attributes and the first colour attribute as COLOR_0, while Bézier and NURBS curves and materials are reported, and the Geometry Nodes modifier that passes Modified's curves on is evaluated.
 func TestConvertBlendCurvesObjects(t *testing.T) {
 	data, err := os.ReadFile("../../../formats/blendhair/testdata/curves_b52.blend")
 	if err != nil {
@@ -62,7 +62,6 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 	}
 	for _, d := range []struct{ kind, target, detail string }{
 		{"curves", "Mixed", "1 Bézier and 1 NURBS curves are left out"},
-		{"modifier", "Modified", "is not evaluated on curves"},
 		{"material", "Hair", "the curves' material is left out of their glTF lines"},
 	} {
 		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
@@ -70,6 +69,73 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 		}) {
 			t.Errorf("report does not drop %s %s: %+v", d.kind, d.target, rep.Dropped)
 		}
+	}
+	for _, d := range rep.Dropped {
+		if d.Target == "Modified" {
+			t.Errorf("report drops %+v", d)
+		}
+	}
+}
+
+// TestConvertBlendCurvesModifiers converts the Curves objects of package blendgeo's hairmod fixture: each draws what its Geometry Nodes modifiers make, its curves as lines through the points Blender evaluates them to, and child nodes a mesh as triangles, points as points and each instance, and none of the modifiers is reported.
+func TestConvertBlendCurvesModifiers(t *testing.T) {
+	data, err := os.ReadFile("../../../formats/blendgeo/testdata/curve/hairmod_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		if d.Kind == "modifier" || d.Kind == "geometry_nodes" {
+			t.Errorf("report drops %+v", d)
+		}
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes := map[string][]gltf.PrimitiveMode{}
+	kids := map[string]int{}
+	byIndex := map[int]string{}
+	for i, n := range doc.Nodes {
+		byIndex[i] = n.Name
+	}
+	for _, n := range doc.Nodes {
+		if n.Mesh >= 0 {
+			for _, p := range doc.Meshes[n.Mesh].Primitives {
+				modes[n.Name] = append(modes[n.Name], p.Mode)
+			}
+		}
+		for _, c := range n.Children {
+			if strings.HasPrefix(byIndex[c], n.Name+".instance.") {
+				kids[n.Name]++
+			}
+		}
+	}
+	for name, want := range map[string][]gltf.PrimitiveMode{
+		"Pass":            {gltf.ModeLines},
+		"Offset":          {gltf.ModeLines},
+		"Resample":        {gltf.ModeLines},
+		"Stack":           {gltf.ModeLines},
+		"Poly":            {gltf.ModeLines},
+		"Empty":           {gltf.ModeLines},
+		"ToMesh":          nil,
+		"ToMesh.mesh":     {gltf.ModeTriangles},
+		"ToPoints.points": {gltf.ModePoints},
+		"Join":            {gltf.ModeLines},
+		"Join.mesh":       {gltf.ModeTriangles},
+	} {
+		got := slices.Clone(modes[name])
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s draws primitives of modes %v, want %v", name, got, want)
+		}
+	}
+	if kids["Instances"] != 18 {
+		t.Errorf("Instances has %d instance nodes, want 18, one on each point", kids["Instances"])
 	}
 }
 

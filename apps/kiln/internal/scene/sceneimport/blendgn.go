@@ -8,14 +8,25 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// geometryNodesDraws adds to node n of mesh object o what its Geometry Nodes modifiers make beside its mesh: their point cloud as points, as a point cloud object draws, and each instance as a child node at the instance's transform, drawing the instanced mesh, made once however many instances place it, or the instanced object as it draws itself, both unskinned; an instanced mesh whose transform shears, which a node cannot keep, is drawn moved by it instead. Blender's glTF exporter likewise writes each instance as a node of its own.
+// geometryNodesDraws adds to node n of mesh or Curves object o what its Geometry Nodes modifiers make beside its mesh, or its curves: their point cloud as points, as a point cloud object draws, and each instance as a child node at the instance's transform, drawing the instanced mesh, made once however many instances place it, or the instanced object as it draws itself, both unskinned; an instanced mesh whose transform shears, which a node cannot keep, is drawn moved by it instead. Blender's glTF exporter likewise writes each instance as a node of its own.
 func (bi *blendImport) geometryNodesDraws(o *blend.Object, n *ixNode) {
 	m := bi.modifiedMeshes[o]
 	if m == nil {
 		return
 	}
+	// A Curves object's node draws its curves as lines, and a GLB node holds one mesh, so the mesh and points its modifiers make are drawn by child nodes, <object>.mesh and <object>.points.
+	if o.Curves != nil && len(m.Positions) > 0 {
+		d := bi.meshDraw(o, m)
+		d.skin, d.morph = nil, nil
+		n.kids = append(n.kids, &ixNode{name: o.Name + ".mesh", m: polymesh.Identity(), draws: []ixDraw{d}})
+	}
 	if m.Points != nil && len(m.Points.Positions) > 0 {
-		n.draws = append(n.draws, bi.pointCloud(o, m.Points))
+		d := bi.pointCloud(o, m.Points)
+		if o.Curves != nil {
+			n.kids = append(n.kids, &ixNode{name: o.Name + ".points", m: polymesh.Identity(), draws: []ixDraw{d}})
+		} else {
+			n.draws = append(n.draws, d)
+		}
 	}
 	for i, mi := range m.Instances {
 		kid := &ixNode{name: fmt.Sprintf("%s.instance.%d", o.Name, i), m: mi.Transform}

@@ -101,17 +101,29 @@ func checkGeometryFixture(t *testing.T, name string) {
 	for _, on := range names {
 		t.Run(on, func(t *testing.T) {
 			o := objects[on]
-			if o == nil || o.Mesh == nil {
-				t.Fatalf("the file has no mesh object %s", on)
+			if o == nil || (o.Mesh == nil && o.Curves == nil) {
+				t.Fatalf("the file has no mesh or Curves object %s", on)
 			}
+			// A Curves object's modifiers start from its curves, carried on a mesh without elements, as the importer starts them.
 			m := o.Mesh
-			g := &gn.Geometry{Mesh: gn.FromBlend(m)}
+			if o.Curves != nil {
+				m = &blend.Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}
+			}
+			var mods []blend.Modifier
 			for _, md := range o.Modifiers {
-				if md.Kind != "nodes" {
+				if md.Kind == "nodes" {
+					mods = append(mods, md)
+				}
+			}
+			g := &gn.Geometry{Mesh: gn.FromBlend(m)}
+			for i, md := range mods {
+				if i+1 < len(mods) {
+					if m, err = gn.EvalModifier(env, o, m, md); err != nil {
+						t.Fatal(err)
+					}
 					continue
 				}
-				g, err = gn.EvalModifierGeometry(env, o, m, md)
-				if err != nil {
+				if g, err = gn.EvalModifierGeometry(env, o, m, md); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -367,6 +379,9 @@ func TestMeshOperations(t *testing.T) { checkGeometryFixture(t, "mesh/meshop_b52
 func TestSplines(t *testing.T) { checkGeometryFixture(t, "curve/spline_b52") }
 
 func TestSampling(t *testing.T) { checkGeometryFixture(t, "mesh/sample_b52") }
+
+// TestCurvesObjects holds the Geometry Nodes modifiers of Curves objects to Blender: the curves they start from, with their attributes, and the curves, mesh, points and instances they make, through two modifiers in turn.
+func TestCurvesObjects(t *testing.T) { checkGeometryFixture(t, "curve/hairmod_b52") }
 
 // TestCurveFrames holds the normals of curves, Set Curve Normal, Curve to Points and Curve to Mesh with profiles to Blender.
 func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "curve/frame_b52") }
