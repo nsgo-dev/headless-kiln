@@ -45,6 +45,17 @@ def vector_field(c):
     return c.n("ShaderNodeCombineXYZ", {0: vx, 1: vy, 2: vz}).outputs[0]
 
 
+def dyadic(c):
+    """A density field exact in single precision at voxel centres a power of two apart: x^2 + xy + x/4 - y/2 + z/2."""
+    sep = c.n("ShaderNodeSeparateXYZ", {0: c.n("GeometryNodeInputPosition").outputs[0]})
+    x, y, z = sep.outputs[0], sep.outputs[1], sep.outputs[2]
+    xx = c.n("ShaderNodeMath", {0: x, 1: x}, operation="MULTIPLY").outputs[0]
+    xy = c.n("ShaderNodeMath", {0: x, 1: y}, operation="MULTIPLY").outputs[0]
+    lin = c.n("ShaderNodeVectorMath", {0: c.n("GeometryNodeInputPosition").outputs[0], 1: (0.25, -0.5, 0.5)}, operation="DOT_PRODUCT").outputs["Value"]
+    s = c.n("ShaderNodeMath", {0: xx, 1: xy}, operation="ADD").outputs[0]
+    return c.n("ShaderNodeMath", {0: s, 1: lin}, operation="ADD").outputs[0]
+
+
 def field_to_grid():
     for name, res, density, bg in (("Tiled", (9, 10, 9), 0.7, 0.0), ("Sparse", (17, 3, 3), "steps", 0.25)):
         for dt in ("FLOAT", "VECTOR", "BOOLEAN"):
@@ -69,8 +80,9 @@ def derivatives():
     gr = c.n("GeometryNodeGridGradient", {"Grid": g})
     c.points(gr.outputs[0], "VECTOR")
     c.done()
+    # The Laplacian amplifies rounding by the inverse square of the voxel size, so this case keeps every value exact in single precision: voxel sizes and coefficients that are powers of two, and a field whose Laplacian is 2 inside.
     c = Case("Laplacian")
-    _, g = cube(c, (9, 10, 11), density=field(c), background=0.1)
+    _, g = cube(c, (9, 5, 17), density=dyadic(c), background=0.125)
     lp = c.n("GeometryNodeGridLaplacian", {"Grid": g})
     c.points(lp.outputs[0])
     c.done()
