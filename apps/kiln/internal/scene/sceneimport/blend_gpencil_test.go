@@ -171,7 +171,7 @@ func TestBlendGreasePencilClip(t *testing.T) {
 	}
 }
 
-// TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, and a modifier it does not evaluate is reported.
+// TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, a modifier it does not evaluate is reported, Build is reported as not animated and a Time Offset modifier changes the keys the clip shows.
 func TestBlendGreasePencilModifiers(t *testing.T) {
 	data, err := os.ReadFile("../../formats/blendgpmod/testdata/gpmod_b52.blend")
 	if err != nil {
@@ -209,5 +209,40 @@ func TestBlendGreasePencilModifiers(t *testing.T) {
 	plain, mirrored := triangles("Plain"), triangles("MirrorX")
 	if plain == 0 || mirrored != 2*plain {
 		t.Errorf("MirrorX draws %d triangles, want twice Plain's %d", mirrored, plain)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+		return d.Kind == "modifier" && d.Target == "BuildSequential" && strings.Contains(d.Detail, "not animated")
+	}) {
+		t.Errorf("no report that the Build modifier is not animated: %+v", rep.Dropped)
+	}
+	// TimeReverse plays the keys at frames 1, 4, 6 and 9 backwards over the scene's frames 1 to 20: frame f shows the key at or before 20 - f.
+	var clip *gltf.Animation
+	for i := range doc.Animations {
+		if doc.Animations[i].Name == "TimeReverse drawings" {
+			clip = &doc.Animations[i]
+		}
+	}
+	if clip == nil {
+		t.Fatal("no clip TimeReverse drawings")
+	}
+	for _, c := range []struct {
+		frame float64
+		want  []string
+	}{
+		{1, []string{"T1 frame 9", "T2 frame 9"}},
+		{12, []string{"T1 frame 6", "T2 frame 6"}},
+		{15, []string{"T1 frame 4", "T2 frame 4"}},
+		{19, []string{"T1 frame 1", "T2 frame 1"}},
+	} {
+		var got []string
+		for _, s := range clip.Sample(float32(c.frame / 24)) {
+			if s.Path == gltf.PathScale && s.Scale.Len() > 0.5 {
+				got = append(got, doc.Nodes[s.Node].Name)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("TimeReverse at frame %v shows %v, want %v", c.frame, got, c.want)
+		}
 	}
 }
