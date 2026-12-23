@@ -7,13 +7,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Modifiers evaluates the simulation modifiers kiln reads baked caches of, by blend.Modifier.Kind, each at its scene's frame, as Blender shows a baked simulation. Cloth and softbody move the mesh's vertices to their point cache's world positions, taken into the object's space by its world transform; a cache whose point count is not the vertex count of the mesh entering the modifier, or one that is not baked, is an error, and the mesh comes out without its shape keys, which the simulation took in. fluid turns a liquid domain into the liquid mesh its cache holds for the frame (see fluid). collision and surface, which only let other simulations read the mesh as a collider or a force field's surface, leave it as it is, as Blender does.
+// Modifiers evaluates the simulation modifiers kiln reads baked caches of, by blend.Modifier.Kind, each at its scene's frame, as Blender shows a baked simulation. Cloth and softbody move the mesh's vertices to their point cache's world positions, taken into the object's space by its world transform; a cache whose point count is not the vertex count of the mesh entering the modifier, or one that is not baked, is an error, and the mesh comes out without its shape keys, which the simulation took in. fluid turns a liquid domain into the liquid mesh its cache holds for the frame (see fluid). collision and surface, which only let other simulations read the mesh as a collider or a force field's surface, leave it as it is, as Blender does; dynamicpaint shows a canvas's baked vertex surfaces as vertex colours, weights or displacement (see dynamicPaint).
 var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){
 	"cloth":     cached,
 	"softbody":  cached,
 	"fluid":     fluid,
 	"collision": unchanged,
 	"surface":   unchanged,
+	// The Dynamic Paint modifier shows a canvas's baked vertex surfaces (see dynamicPaint).
+	"dynamicpaint": dynamicPaint,
 }
 
 // unchanged is a modifier that leaves the mesh as it is.
