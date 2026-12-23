@@ -1,8 +1,13 @@
 package blend
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -450,4 +455,92 @@ func TestWarnings(t *testing.T) {
 			}
 		}
 	}
+}
+
+// localPath returns where data first holds a path that would leak the home directory, user name or temporary directory of the machine that wrote a fixture, or -1; testdata/gen/blendscrub.py rewrites such paths to /home/kiln, C:\kiln and /tmp/.
+func localPath(data []byte) int {
+	at := -1
+	for _, needle := range []string{"/Users/", `:\Users\`, `:\users\`, "/var/folders/"} {
+		if i := bytes.Index(data, []byte(needle)); i >= 0 && (at < 0 || i < at) {
+			at = i
+		}
+	}
+	for off := 0; ; {
+		i := bytes.Index(data[off:], []byte("/home/"))
+		if i < 0 {
+			break
+		}
+		i += off
+		rest := data[i+len("/home/"):]
+		if !bytes.HasPrefix(rest, []byte("kiln")) || len(rest) > 4 && rest[4] != '/' && rest[4] != 0 {
+			if at < 0 || i < at {
+				at = i
+			}
+			break
+		}
+		off = i + 1
+	}
+	return at
+}
+
+// TestFixturesCarryNoLocalPaths fails when a committed binary fixture anywhere under apps/kiln holds a local path: .blend files decompressed, the other binary formats Kiln reads as they are.
+func TestFixturesCarryNoLocalPaths(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
+		t.Fatalf("module root not found: %v", err)
+	}
+	checked := 0
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if strings.HasPrefix(d.Name(), ".") && path != root {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(path))
+		switch ext {
+		case ".blend", ".blend1", ".glb", ".fbx", ".abc", ".vdb", ".bphys":
+		default:
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(ext, ".blend") {
+			if data, err = decompressFixture(data); err != nil {
+				t.Errorf("%s: %v", path, err)
+				return nil
+			}
+		}
+		checked++
+		if at := localPath(data); at >= 0 {
+			t.Errorf("%s holds a local path at byte %d: %q; run testdata/gen/blendscrub.py on it", path, at, data[at:min(at+48, len(data))])
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 100 {
+		t.Fatalf("checked only %d fixtures; the walk missed testdata", checked)
+	}
+}
+
+// decompressFixture returns a .blend file's bytes decompressed as Parse would.
+func decompressFixture(data []byte) ([]byte, error) {
+	switch {
+	case len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b:
+		zr, err := gzip.NewReader(bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
+		return io.ReadAll(zr)
+	case len(data) >= 4 && binary.LittleEndian.Uint32(data) == zstdMagic:
+		return decompressZstd(data)
+	}
+	return data, nil
 }
