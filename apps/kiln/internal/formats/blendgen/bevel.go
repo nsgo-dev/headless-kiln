@@ -18,6 +18,7 @@ const (
 	bevelNoClamp       = 8192
 	bevelHardenNormals = -32768
 	bevelAffectEdges   = 1
+	bevelAffectVerts   = 0
 	bevelMarkSeam      = 1
 	bevelMarkSharp     = 2
 
@@ -28,7 +29,7 @@ const (
 	bevelAbsolute = 4
 )
 
-// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, with Mark Seam, Mark Sharp and Harden Normals, as BevelMesh bevels them. Other settings are errors naming them.
+// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, with Mark Seam, Mark Sharp and Harden Normals, or on vertices in one segment as bevelVertices describes, as BevelMesh bevels them. Other settings are errors naming them.
 func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	out, err := bevelModifier(o, m, md)
 	if err != nil {
@@ -41,8 +42,8 @@ func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
 	v := md.Value
 	switch {
-	case v.Int("affect_type") != bevelAffectEdges:
-		return nil, errors.New("bevel: affecting vertices is not evaluated")
+	case v.Int("affect_type") != bevelAffectEdges && v.Int("affect_type") != bevelAffectVerts:
+		return nil, fmt.Errorf("bevel: the affect type %d is not evaluated", v.Int("affect_type"))
 	case v.Int("val_flags") < bevelOffset || v.Int("val_flags") > bevelAbsolute:
 		return nil, fmt.Errorf("bevel: the width type %d is not evaluated", v.Int("val_flags"))
 	case v.Int("profile_type") != 0:
@@ -57,6 +58,9 @@ func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled
 		return nil, errors.New("bevel: the Cutoff vertex mesh is not evaluated")
 	}
 	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0}
+	if v.Int("affect_type") == bevelAffectVerts {
+		return bevelVertices(o, m, md, opts)
+	}
 	edges := meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
 	opts.Edges = make([][2]int32, 0, len(edges))
 	switch lim := v.Int("lim_flags"); lim {
@@ -198,6 +202,8 @@ type BevelOptions struct {
 	MarkSeam, MarkSharp bool
 	// HardenNormals gives the mesh custom normals that keep the original faces shaded as they were, without the new faces, and shade the new faces smoothly into them: a corner of a bevel along a face takes that face's normal, a point inside a profile the mean of the normals of the two faces of the bevel either side of it, and the middle of a corner patch its faces' normals weighted by their angles there.
 	HardenNormals bool
+	// VertexSlides, when set, bevels vertices rather than Edges, as Blender's Bevel affecting vertices does, in one segment: each key is a vertex to bevel and the other end of one of its edges, and its value how far along that edge from the vertex the vertex's new vertex lies. Each vertex's every edge needs one.
+	VertexSlides map[[2]int32]float64
 	// CopyPoints gives each new vertex the point attributes of the vertex it is made from, as the Mesh Bevel node does, rather than interpolating them as the modifier does.
 	CopyPoints bool
 }
@@ -234,6 +240,13 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	}
 	if f := b.clampFactor(); opts.Clamp && f < 1 {
 		opts.Width *= f
+		if opts.VertexSlides != nil {
+			slides := make(map[[2]int32]float64, len(opts.VertexSlides))
+			for k, d := range opts.VertexSlides {
+				slides[k] = d * f
+			}
+			opts.VertexSlides = slides
+		}
 		opts.Sides = slices.Clone(opts.Sides)
 		for i := range opts.Sides {
 			for k := range opts.Sides[i] {
@@ -368,6 +381,9 @@ func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
 		b.corners[k] = append(b.corners[k], int32(c))
 	}
 	for i, e := range opts.Edges {
+		if opts.VertexSlides != nil {
+			break
+		}
 		w := opts.Width
 		if opts.Widths != nil {
 			w *= opts.Widths[i]
@@ -431,6 +447,12 @@ func (b *beveller) run() error {
 	for k := range b.width {
 		touched[k[0]], touched[k[1]] = true, true
 	}
+	if b.opts.VertexSlides != nil && b.opts.Segments != 1 {
+		return fmt.Errorf("bevel: a vertex bevel of %d segments is not evaluated", b.opts.Segments)
+	}
+	for k := range b.opts.VertexSlides {
+		touched[k[0]] = true
+	}
 	index := make([]int32, len(m.Positions))
 	for v := range m.Positions {
 		index[v] = -1
@@ -448,6 +470,12 @@ func (b *beveller) run() error {
 	// Each corner at a bevelled vertex becomes the point where the offsets of its bevelled edges meet, or slides along its edge that is not bevelled.
 	for v, cs := range vcorners {
 		if len(cs) == 0 {
+			continue
+		}
+		if b.opts.VertexSlides != nil {
+			if err := b.vertexSlides(int32(v), cs); err != nil {
+				return err
+			}
 			continue
 		}
 		if len(cs) != 3 {
@@ -642,7 +670,11 @@ func (b *beveller) run() error {
 		if len(cs) == 0 {
 			continue
 		}
-		if err := b.patch(int32(v), cs, emit); err != nil {
+		patch := b.patch
+		if b.opts.VertexSlides != nil {
+			patch = b.vertexPatch
+		}
+		if err := patch(int32(v), cs, emit); err != nil {
 			return err
 		}
 	}
@@ -835,21 +867,9 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 			return nil
 		}
 	}
-	// Walk the corners about the vertex: the next corner is across this one's incoming edge.
-	order := []int32{cs[0]}
-	for len(order) < len(cs) {
-		c := order[len(order)-1]
-		p := b.vert(b.prev[c])
-		var nxt int32 = -1
-		for _, d := range cs {
-			if b.vert(b.next[d]) == p {
-				nxt = d
-			}
-		}
-		if nxt < 0 || slices.Contains(order, nxt) {
-			return fmt.Errorf("bevel: the faces about vertex %d do not close around it", v)
-		}
-		order = append(order, nxt)
+	order, err := b.around(v, cs)
+	if err != nil {
+		return err
 	}
 	var ring []int32
 	var ends [][]int32
@@ -951,6 +971,26 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 		return fmt.Errorf("bevel: a corner patch of %d segments is not evaluated", b.opts.Segments)
 	}
 	return nil
+}
+
+// around returns the corners cs of vertex v in order about it, each across the incoming edge of the one before.
+func (b *beveller) around(v int32, cs []int32) ([]int32, error) {
+	order := []int32{cs[0]}
+	for len(order) < len(cs) {
+		c := order[len(order)-1]
+		p := b.vert(b.prev[c])
+		var nxt int32 = -1
+		for _, d := range cs {
+			if b.vert(b.next[d]) == p {
+				nxt = d
+			}
+		}
+		if nxt < 0 || slices.Contains(order, nxt) {
+			return nil, fmt.Errorf("bevel: the faces about vertex %d do not close around it", v)
+		}
+		order = append(order, nxt)
+	}
+	return order, nil
 }
 
 // profileMid is the corner of the i-th profile about vertex v, as edgeEnd places it.

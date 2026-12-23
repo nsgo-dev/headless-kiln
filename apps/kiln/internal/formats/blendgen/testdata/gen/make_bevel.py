@@ -218,8 +218,26 @@ obj("CubeOneEdgeHarden", cube("CubeOneEdgeHarden", {0: 1.0}), limit_method="WEIG
 obj("CubeOneEdgeHardenSmooth", cube("CubeOneEdgeHardenSmooth", {0: 1.0}, smooth=True), limit_method="WEIGHT", segments=3, harden_normals=True)
 obj("CubeHardenSmooth2", cube("CubeHardenSmooth2", smooth=True), limit_method="NONE", segments=2, harden_normals=True)
 obj("PrismHarden", prism("PrismHarden"), limit_method="NONE", segments=1, harden_normals=True)
-# Settings kiln reports: affecting vertices.
-obj("CubeVertices", cube("CubeVertices"), True, limit_method="NONE", affect="VERTICES")
+# Affecting vertices, in one segment: every width type, on a box with a slanted side, a pyramid's apex and a prism's 60 degree corners, by bevel weight, by vertex group and clamped.
+obj("CubeVertices", cube("CubeVertices"), limit_method="NONE", affect="VERTICES")
+for kind in ("OFFSET", "WIDTH", "DEPTH", "PERCENT", "ABSOLUTE"):
+    name = "SkewVertices" + kind.title()
+    obj(name, block(name, skew), limit_method="NONE", affect="VERTICES", offset_type=kind, width=10 if kind == "PERCENT" else 0.2)
+obj("PyramidVertices", pyramid("PyramidVertices"), limit_method="NONE", affect="VERTICES", offset_type="WIDTH")
+obj("PrismVertices", prism("PrismVertices"), limit_method="NONE", affect="VERTICES", offset_type="DEPTH")
+me = cube("CubeVerticesWeight")
+bw = me.attributes.new("bevel_weight_vert", "FLOAT", "POINT")
+for i, w in ((0, 1.0), (3, 0.5), (6, 0.25)):
+    bw.data[i].value = w
+obj("CubeVerticesWeight", me, limit_method="WEIGHT", affect="VERTICES")
+ob = obj("CubeVerticesGroup", cube("CubeVerticesGroup"), limit_method="VGROUP", affect="VERTICES")
+limit = ob.vertex_groups.new(name="Limit")
+for v, w in ((0, 1.0), (2, 0.5), (5, 0.4), (7, 0.9)):
+    limit.add([v], w, "REPLACE")
+ob.modifiers["Bevel"].vertex_group = "Limit"
+obj("CubeVerticesClamped", cube("CubeVerticesClamped"), limit_method="NONE", affect="VERTICES", width=1.5)
+# Settings kiln reports: a vertex bevel of more than one segment, whose middle Blender places by a rule not reproduced.
+obj("CubeVertices2", cube("CubeVertices2"), True, limit_method="NONE", affect="VERTICES", segments=2)
 
 
 dg = bpy.context.evaluated_depsgraph_get()
