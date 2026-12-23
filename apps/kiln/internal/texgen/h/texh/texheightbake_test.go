@@ -1,4 +1,4 @@
-package cmdh
+package texh
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-func TestHeightBakeCLIOperations(t *testing.T) {
+func TestTexheightbakeOperations(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "height.png")
 	src := image.NewNRGBA(image.Rect(0, 0, 24, 24))
@@ -31,14 +31,14 @@ func TestHeightBakeCLIOperations(t *testing.T) {
 	// OpenGL default with -json.
 	outGL := filepath.Join(dir, "out_gl")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"heightbake", inPath, "-out-dir", outGL, "-strength", "6", "-ao-radius", "6", "-ao-strength", "2.0", "-curvature-strength", "5.0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("heightbake gl exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	if code := Run([]string{"texheightbake", inPath, "-out-dir", outGL, "-strength", "6", "-ao-radius", "6", "-ao-strength", "2.0", "-curvature-strength", "5.0", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texheightbake gl exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
-	var doc hbakResult
+	var doc thbkResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "heightbake" || doc.Width != 24 || doc.Height != 24 || doc.DirectX || !doc.Tile || doc.Strength != 6 {
+	if !doc.OK || doc.Command != "texheightbake" || doc.Width != 24 || doc.Height != 24 || doc.DirectX || !doc.Tile || doc.Strength != 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	for _, name := range []string{"normal.png", "ao.png", "curvature.png", "heightbake.json"} {
@@ -52,8 +52,8 @@ func TestHeightBakeCLIOperations(t *testing.T) {
 	outDX := filepath.Join(dir, "out_dx")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"heightbake", inPath, "-out-dir", outDX, "-strength", "6", "-directx", "-tile=false"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("heightbake dx exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texheightbake", inPath, "-out-dir", outDX, "-strength", "6", "-directx", "-tile=false"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texheightbake dx exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDX) || !strings.Contains(stdout.String(), "directx") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -64,24 +64,24 @@ func TestHeightBakeCLIOperations(t *testing.T) {
 	}
 }
 
-func TestHeightBakeCLIUsageErrors(t *testing.T) {
+func TestTexheightbakeUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.png")
 	outDir := filepath.Join(dir, "out")
 	clikittest.WriteNRGBA(t, inPath, clikittest.SolidNRGBA(4, 4, color.NRGBA{R: 128, G: 128, B: 128, A: 255}))
 
 	cases := [][]string{
-		{"heightbake"},
-		{"heightbake", inPath},
-		{"heightbake", inPath, "extra.png", "-out-dir", outDir},
-		{"heightbake", inPath, "-out-dir", outDir, "-strength", "0.05"},
-		{"heightbake", inPath, "-out-dir", outDir, "-strength", "40"},
-		{"heightbake", inPath, "-out-dir", outDir, "-ao-radius", "0"},
-		{"heightbake", inPath, "-out-dir", outDir, "-ao-radius", "64"},
-		{"heightbake", inPath, "-out-dir", outDir, "-ao-strength", "-0.5"},
-		{"heightbake", inPath, "-out-dir", outDir, "-ao-strength", "5"},
-		{"heightbake", inPath, "-out-dir", outDir, "-curvature-strength", "0.05"},
-		{"heightbake", inPath, "-out-dir", outDir, "-curvature-strength", "20"},
+		{"texheightbake"},
+		{"texheightbake", inPath},
+		{"texheightbake", inPath, "extra.png", "-out-dir", outDir},
+		{"texheightbake", inPath, "-out-dir", outDir, "-strength", "0.05"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-strength", "40"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-ao-radius", "0"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-ao-radius", "64"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-ao-strength", "-0.5"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-ao-strength", "5"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-curvature-strength", "0.05"},
+		{"texheightbake", inPath, "-out-dir", outDir, "-curvature-strength", "20"},
 	}
 
 	for _, args := range cases {
