@@ -1,4 +1,4 @@
-# Builds testdata/mesh/tangent_b52.blend, objects whose Geometry Nodes modifiers store UV Tangent's tangents of a UV map or of a UV field, by each method, on flat and smooth meshes; and tangent_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/tangent_b52.blend, objects whose Geometry Nodes modifiers store UV Tangent's tangents of a UV map or of a UV field, by each method, on flat and smooth meshes, and Pack UV Islands' packing of a UV map; and tangent_b52.json, the whole geometry set Blender evaluates for each.
 #
 #   timeout 300 Blender -b --factory-startup --python make_tangent_fixtures.py -- <testdata dir>/mesh
 import os
@@ -66,6 +66,37 @@ def cases():
     case("TanExactMirror", gnlib.grid_mesh("TanExactMirror", 5), "Exact", uv=mirrored, smooth=True)
 
 
+def pack_case():
+    """Pack UV Islands of a UV map of islands of distinct sizes, one of them two quads joined at an edge, with a margin and without rotation: a layout without ties, whose places Blender's packing and kiln's agree on."""
+    verts, faces = [], []
+    for x, w, h in ((0, 1, 3), (3, 1, 1), (6, 0.5, 0.7), (9, 1.2, 1.1)):
+        b = len(verts)
+        verts += [(x, 0, 0), (x + w, 0, 0), (x + w, h, 0), (x, h, 0)]
+        faces.append((b, b + 1, b + 2, b + 3))
+    b = len(verts)
+    verts += [(12, 0, 0), (13, 0, 0), (14, 0, 0), (14, 1, 0), (13, 1, 0), (12, 1, 0)]
+    faces += [(b, b + 1, b + 4, b + 5), (b + 1, b + 2, b + 3, b + 4)]
+    me = bpy.data.meshes.new("PackIslands")
+    me.from_pydata(verts, [], faces)
+    me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for l in me.loops:
+        p = me.vertices[l.vertex_index].co
+        uv.data[l.index].uv = (p.x, p.y)
+    ob = gnlib.add_object("PackIslands", me, (row[0] * 6, 0, 0))
+    row[0] += 1
+    t = gnlib.Tree("PackIslands")
+    a = t.node("GeometryNodeInputNamedAttribute", data_type="FLOAT_VECTOR")
+    a.inputs["Name"].default_value = "UVMap"
+    n = t.node("GeometryNodeUVPackIslands")
+    n.inputs["Margin"].default_value = 0.02
+    n.inputs["Rotate"].default_value = False
+    t.link(a.outputs[0], n.inputs["UV"])
+    t.output("p", n.outputs[0], "NodeSocketVector", "CORNER")
+    t.attach(ob)
+
+
 cases()
+pack_case()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "tangent_b52.blend"), compress=True)
 gnlib.record_geometry(os.path.join(OUT, "tangent_b52.json"))
