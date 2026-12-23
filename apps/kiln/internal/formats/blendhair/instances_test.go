@@ -81,3 +81,47 @@ func TestInstancesMatchBlender(t *testing.T) {
 		t.Errorf("Picked does not read as picking its collection's three objects at random")
 	}
 }
+
+// TestHairInstancesMatchBlender holds the copies the edited hair systems of testdata/hairinstances_b52.blend make to those testdata/gen/make_hair_instances.py records Blender making: the same objects on the same hairs, at world transforms within 1e-4. The hairs grow from a sphere shaded flat, one shaded smooth and a plane, every third root moved along its face, and copy one object with and without its rotation, scale and location, and a collection one object at a time and whole.
+func TestHairInstancesMatchBlender(t *testing.T) {
+	raw, err := os.ReadFile("testdata/hairinstances_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Per emitter, each copy's object, hair and world transform, by rows.
+	var want map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("testdata/hairinstances_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := readBlend(t, data)
+	for name, copies := range want {
+		o := object(t, sc, name)
+		s := ReadSystem(o.Modifiers[0])
+		if s == nil || s.Instancing == nil || !s.Hair || !s.Edited {
+			t.Fatalf("%s: no edited hair system rendered as objects read", name)
+		}
+		got, skipped := s.HairInstances(o.Mesh, o.World)
+		if skipped > 0 || len(got) != len(copies) {
+			t.Errorf("%s: %d copies with %d hairs left out, want %d", name, len(got), skipped, len(copies))
+			continue
+		}
+		for k, w := range copies {
+			var rows [16]float64
+			for i := range rows {
+				rows[i] = w[2+i].(float64)
+			}
+			m, g := polymesh.FromRows(rows), got[k]
+			var worst float64
+			for i := range m {
+				worst = max(worst, math.Abs(g.World[i]-m[i]))
+			}
+			if g.Object.Name != w[0].(string) || g.Particle != int(w[1].(float64)) || worst > 1e-4 {
+				t.Errorf("%s copy %d: %s on hair %d, %g off; want %s on hair %v", name, k, g.Object.Name, g.Particle, worst, w[0], w[1])
+			}
+		}
+	}
+}

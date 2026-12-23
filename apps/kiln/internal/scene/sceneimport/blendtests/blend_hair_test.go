@@ -206,7 +206,6 @@ func TestConvertBlendHairParticles(t *testing.T) {
 		{"material", "Scalp", `the material of hair particle system "Groom" is left out of its glTF lines`},
 		{"particles", "Kids", "grows child hairs"},
 		{"simulation", "Dyn", "are not simulated"},
-		{"particles", "Tufts", "renders its hairs as objects or a collection"},
 		{"particles", "Bent", "modifiers before it change the mesh"},
 	} {
 		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
@@ -399,39 +398,9 @@ func TestConvertBlendParticleInstances(t *testing.T) {
 	if err := doc.ComputeWorldMatrices(); err != nil {
 		t.Fatal(err)
 	}
-	// glTF's frame turns Blender's (x, y, z) to (x, z, -y), the copied mesh's points and the copies' places alike.
-	yUp := func(x, y, z float64) math3d.Vec3 { return math3d.Vec3{X: float32(x), Y: float32(z), Z: float32(-y)} }
 	for name, frames := range want {
-		if name == "Picked" || name == "Varied" {
-			continue
-		}
-		at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == name+"."+name })
-		if at < 0 {
-			t.Errorf("no node %s.%s", name, name)
-			continue
-		}
-		kids := doc.Nodes[at].Children
-		if len(kids) != len(frames["7"]) {
-			t.Errorf("%s: %d copies, want %d", name, len(kids), len(frames["7"]))
-			continue
-		}
-		for k, w := range frames["7"] {
-			n := doc.Nodes[kids[k]]
-			if n.Name != w[0].(string) {
-				t.Errorf("%s copy %d is of %s, want %s", name, k, n.Name, w[0])
-			}
-			m := func(r, c int) float64 { return w[2+4*r+c].(float64) }
-			for _, v := range [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
-				b := [3]float64{}
-				for r := range 3 {
-					b[r] = m(r, 0)*v[0] + m(r, 1)*v[1] + m(r, 2)*v[2] + m(r, 3)
-				}
-				g, e := n.WorldMatrix.TransformPoint(yUp(v[0], v[1], v[2])), yUp(b[0], b[1], b[2])
-				if math.Abs(float64(g.X-e.X)) > 1e-4 || math.Abs(float64(g.Y-e.Y)) > 1e-4 || math.Abs(float64(g.Z-e.Z)) > 1e-4 {
-					t.Errorf("%s copy %d takes %v to %v, want Blender's %v", name, k, v, g, e)
-					break
-				}
-			}
+		if name != "Picked" && name != "Varied" {
+			assertCopies(t, doc, name, frames["7"])
 		}
 	}
 	for _, d := range [][2]string{{"Picked", "at random"}, {"Varied", "random sizes"}} {
@@ -447,5 +416,75 @@ func TestConvertBlendParticleInstances(t *testing.T) {
 	}
 	if at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Plain" }); at < 0 || doc.Nodes[at].Mesh < 0 {
 		t.Errorf("Plain, which shows its emitter, is missing or draws no mesh")
+	}
+}
+
+// TestConvertBlendHairInstances converts testdata/hairinstances_b52.blend, edited hair rendered as an object or a collection, and holds the copies in each node <emitter>.<system> to the world matrices Blender instances them at.
+func TestConvertBlendHairInstances(t *testing.T) {
+	data, err := os.ReadFile("../../../formats/blendhair/testdata/hairinstances_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../../formats/blendhair/testdata/hairinstances_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	for name, copies := range want {
+		assertCopies(t, doc, name, copies)
+	}
+	for _, x := range rep.Dropped {
+		if x.Kind == "particles" {
+			t.Errorf("hair copies reported: %+v", x)
+		}
+	}
+}
+
+// assertCopies holds the children of node <name>.<name> of doc to copies, each the name of the object Blender copies, the particle it stands on and the copy's world matrix by rows, within 1e-4.
+func assertCopies(t *testing.T, doc *gltf.Document, name string, copies [][]any) {
+	t.Helper()
+	at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == name+"."+name })
+	if at < 0 {
+		t.Errorf("no node %s.%s", name, name)
+		return
+	}
+	kids := doc.Nodes[at].Children
+	if len(kids) != len(copies) {
+		t.Errorf("%s: %d copies, want %d", name, len(kids), len(copies))
+		return
+	}
+	// glTF's frame turns Blender's (x, y, z) to (x, z, -y), the copied mesh's points and the copies' places alike.
+	yUp := func(x, y, z float64) math3d.Vec3 { return math3d.Vec3{X: float32(x), Y: float32(z), Z: float32(-y)} }
+	for k, w := range copies {
+		n := doc.Nodes[kids[k]]
+		if n.Name != w[0].(string) {
+			t.Errorf("%s copy %d is of %s, want %s", name, k, n.Name, w[0])
+		}
+		m := func(r, c int) float64 { return w[2+4*r+c].(float64) }
+		for _, v := range [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
+			b := [3]float64{}
+			for r := range 3 {
+				b[r] = m(r, 0)*v[0] + m(r, 1)*v[1] + m(r, 2)*v[2] + m(r, 3)
+			}
+			g, e := n.WorldMatrix.TransformPoint(yUp(v[0], v[1], v[2])), yUp(b[0], b[1], b[2])
+			if math.Abs(float64(g.X-e.X)) > 1e-4 || math.Abs(float64(g.Y-e.Y)) > 1e-4 || math.Abs(float64(g.Z-e.Z)) > 1e-4 {
+				t.Errorf("%s copy %d takes %v to %v, want Blender's %v", name, k, v, g, e)
+				break
+			}
+		}
 	}
 }
