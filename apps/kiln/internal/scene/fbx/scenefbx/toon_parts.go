@@ -114,11 +114,13 @@ type ToonHead struct {
 
 // ToonReport is what ToonCharacter did.
 type ToonReport struct {
-	Parts        []ToonPartReport `json:"parts"`
-	Head         *ToonHead        `json:"head,omitempty"`
-	FaceVertices int              `json:"faceVertices,omitempty"`
-	LineTexels   int              `json:"lineTexels,omitempty"`
-	MouthTexels  int              `json:"mouthTexels,omitempty"`
+	Parts []ToonPartReport `json:"parts"`
+	Head  *ToonHead        `json:"head,omitempty"`
+	// Materials are the parts a model of several materials drew, one per material, kept whole.
+	Materials    []ToonMaterialReport `json:"materials,omitempty"`
+	FaceVertices int                  `json:"faceVertices,omitempty"`
+	LineTexels   int                  `json:"lineTexels,omitempty"`
+	MouthTexels  int                  `json:"mouthTexels,omitempty"`
 	// FaceShadow is the size of the face texture laid out for the face shadow map, as WxH, when the face has one.
 	FaceShadow string `json:"faceShadow,omitempty"`
 }

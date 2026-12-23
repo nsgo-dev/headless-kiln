@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -559,5 +560,138 @@ func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
 		if kept := p.Part == "skin" || p.Part == "face"; kept != (len(p.Colors) == 0) {
 			t.Errorf("%s flat colours %v, want none on the kept parts and some on the others", p.Part, p.Colors)
 		}
+	}
+}
+
+// writeToonMaterialsFigure writes the toon figure as a rigged or modelled character comes, a material for each of its parts, named as such characters name them, over the same atlas, with a green hood over the back and top of the head, and returns its path. Material.003, the legs' skin with the cloth above them, is the one material whose name says nothing.
+func writeToonMaterialsFigure(t *testing.T, dir string) string {
+	t.Helper()
+	atlas := image.NewNRGBA(image.Rect(0, 0, 16*cellCount, 16))
+	for y := range 16 {
+		for x := range 16 * cellCount {
+			atlas.SetNRGBA(x, y, toonFigureColors[x/16])
+		}
+	}
+	src := toonFigureMesh()
+	names := []string{"Face", "Body_SKIN", "Hair", "Tops_CLOTH", "EyeIris", "Material.003", "Hood"}
+	meshes := make([]render3d.Mesh, len(names))
+	add := func(m *render3d.Mesh, ps, ns [3]math3d.Vec3, uvs [3]math3d.Vec2) {
+		for k := range 3 {
+			m.Indices = append(m.Indices, uint32(len(m.Positions)))
+			m.Positions, m.Normals, m.UVs = append(m.Positions, ps[k]), append(m.Normals, ns[k]), append(m.UVs, uvs[k])
+		}
+	}
+	for i := 0; i+2 < len(src.Indices); i += 3 {
+		var ps, ns [3]math3d.Vec3
+		var uvs [3]math3d.Vec2
+		var u, y float32
+		for k := range 3 {
+			v := src.Indices[i+k]
+			ps[k], ns[k], uvs[k] = src.Positions[v], src.Normals[v], src.UVs[v]
+			u, y = u+uvs[k].X/3, y+ps[k].Y/3
+		}
+		part := 3
+		switch cell := int(u * cellCount); {
+		case cell == cellSkin && y > 1.03:
+			part = 0
+		case cell == cellSkin && y > 0.9:
+			part = 1
+		case cell == cellHair:
+			part = 2
+		case cell == cellEye:
+			part = 4
+		case cell == cellSkin, cell == cellCloth && y < 0.6:
+			part = 5
+		}
+		add(&meshes[part], ps, ns, uvs)
+	}
+	// The hood: a shell standing a little off the hair over the back and top of the head, down to the neck.
+	const segs, rings = 32, 12
+	center := math3d.Vec3{Y: 1.1}
+	dir3 := func(th, a float64) math3d.Vec3 {
+		return math3d.Vec3{X: float32(math.Sin(th) * math.Sin(a)), Y: float32(math.Cos(th)), Z: float32(math.Sin(th) * math.Cos(a))}
+	}
+	for i := range rings {
+		t0, t1 := 0.05+2.0*float64(i)/rings, 0.05+2.0*float64(i+1)/rings
+		for j := range segs {
+			a0, a1 := math.Pi/2+math.Pi*float64(j)/segs, math.Pi/2+math.Pi*float64(j+1)/segs
+			ds := [4]math3d.Vec3{dir3(t0, a0), dir3(t1, a0), dir3(t1, a1), dir3(t0, a1)}
+			var ps [4]math3d.Vec3
+			for k := range ps {
+				ps[k] = center.Add(ds[k].Scale(0.1))
+			}
+			uv := [3]math3d.Vec2{{X: 0.5, Y: 0.5}, {X: 0.5, Y: 0.5}, {X: 0.5, Y: 0.5}}
+			add(&meshes[6], [3]math3d.Vec3{ps[0], ps[1], ps[2]}, [3]math3d.Vec3{ds[0], ds[1], ds[2]}, uv)
+			add(&meshes[6], [3]math3d.Vec3{ps[0], ps[2], ps[3]}, [3]math3d.Vec3{ds[0], ds[2], ds[3]}, uv)
+		}
+	}
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	n := scene3d.NewNode("figure")
+	_ = layer.AddChild(n)
+	d := &scenemodel.Drawable{Node: n, Object: "figure"}
+	tex := &scenemodel.Texture{Name: "albedo", Image: atlas}
+	for k, name := range names {
+		mat := scenemodel.Material{Name: name, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: tex, Roughness: 0.6, AlphaMode: render3d.AlphaOpaque}
+		if name == "Hood" {
+			mat.BaseColorTexture, mat.BaseColor = nil, math3d.Vec4{X: 0.045, Y: 0.19, Z: 0.045, W: 1}
+		}
+		d.Parts = append(d.Parts, scenemodel.Part{Mesh: meshes[k], MeshID: uint32(k + 1), Material: mat, MaterialID: uint32(k + 1)})
+	}
+	b := &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{d},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"figure": n},
+	}
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "materials.glb")
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestMeshToonKeepsMaterialsWhole holds -toon on a model of several materials to keeping each whole as one part, by its name where a word of it says, so a hood over the head is cloth rather than hair, and else by most of its surface, warning about a material whose surface is split; a generated model's one material still splits colour by colour.
+func TestMeshToonKeepsMaterialsWhole(t *testing.T) {
+	dir := t.TempDir()
+	res := runMeshJSON(t, writeToonMaterialsFigure(t, dir), "-toon", "-o", filepath.Join(dir, "toon.glb"))
+	if res.Toon == nil || len(res.Toon.Materials) != 7 {
+		t.Fatalf("toon report = %+v, want the seven materials", res.Toon)
+	}
+	want := map[string][2]string{
+		"Face": {"face", "name"}, "Body_SKIN": {"skin", "name"}, "Hair": {"hair", "name"}, "Tops_CLOTH": {"cloth", "name"},
+		"EyeIris": {"face", "name"}, "Hood": {"cloth", "name"}, "Material.003": {"skin", "surface"},
+	}
+	for _, m := range res.Toon.Materials {
+		if w := want[m.Name]; m.Part != w[0] || m.By != w[1] || m.Unsure != (m.Name == "Material.003") {
+			t.Errorf("material %+v, want part %s by %s, unsure only for Material.003", m, w[0], w[1])
+		}
+	}
+	// Each material's triangles stay together in one part: one part for each material's number.
+	byNumber := map[string]int{}
+	for _, p := range res.Toon.Parts {
+		_, n, _ := strings.Cut(p.Material, "-")
+		byNumber[n]++
+	}
+	if len(byNumber) != 7 || slices.ContainsFunc(slices.Collect(maps.Values(byNumber)), func(c int) bool { return c != 1 }) {
+		t.Errorf("parts %v by material number, want one part for each of the seven", byNumber)
+	}
+	var warned []string
+	for _, d := range res.Diagnostics {
+		if d.Code == diag.CodeToonMaterialUnsure {
+			warned = append(warned, d.Message)
+		}
+	}
+	if len(warned) != 1 || !strings.Contains(warned[0], `"Material.003"`) {
+		t.Errorf("toon-material-unsure warnings %q, want one naming Material.003", warned)
+	}
+
+	one := runMeshJSON(t, writeToonFigure(t, dir), "-toon", "-o", filepath.Join(dir, "one.glb"))
+	if one.Toon == nil || len(one.Toon.Materials) != 0 || len(one.Toon.Parts) != 4 {
+		t.Errorf("one material: toon report = %+v, want its four parts split by colour and no materials kept whole", one.Toon)
 	}
 }
