@@ -163,6 +163,7 @@ var MergedCommands = []Merged{
 	{"meshkayakboat", "gen mesh kayak", "run it with -preset sea-touring, its default, or playboat or sit-on-top for -style whitewater and fishing; -depth is -length and -height is -depth, which keep its ranges and style defaults with these presets, and -width, -paddle and -seed keep their names"},
 	{"meshhovercraftboat", "gen mesh hovercraft", "run it with -preset patrol, its default, or landing-craft or passenger-ferry for -style military and ferry; -depth is -length, and -width, -height, -rudder, -lit and -seed keep their names, ranges and defaults with these presets"},
 	{"meshjetskiboat", "gen mesh jetski", "run it with -preset sport, its default, or coast-guard or wave-runner for -style rescue and touring; -depth is -length and -steer is -steer-angle, which defaults to 0 and takes -25 to 25 with these presets, and -width, -height, -lit and -seed keep their names"},
+	{"meshsailboatcraft", "gen mesh sailboat", "run it with -style coastal-sloop, its default, or tanbark-cutter or outrigger for -style cutter and outrigger; -width, -depth, -height, -sail and -seed keep their names, ranges and defaults with these styles"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
