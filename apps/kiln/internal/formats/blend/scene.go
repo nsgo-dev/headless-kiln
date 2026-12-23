@@ -483,6 +483,11 @@ func (r *reader) notExported(b *Block) bool {
 	return false
 }
 
+// CollectionObjects lists the blocks of the objects of collection col and its child collections, each once, in file order.
+func CollectionObjects(col Value) []*Block {
+	return collectionObjects(col)
+}
+
 // collectionObjects lists the objects of collection col and its child collections, each once, in file order.
 func collectionObjects(col Value) []*Block {
 	var obs []*Block

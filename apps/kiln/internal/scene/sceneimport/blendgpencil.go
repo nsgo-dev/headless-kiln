@@ -77,6 +77,19 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 		if l.Hidden {
 			continue
 		}
+		if len(l.Frames) == 0 {
+			// A layer with no keys shows nothing, but a Line Art modifier draws on it all the same: Blender gives it a drawing at each frame evaluated.
+			dr, notes := blendgpmod.Apply(o, li, &blend.Drawing{}, blendgpmod.Key{Shown: true, Frame: frame, Start: int(frame)})
+			for _, note := range notes {
+				bi.bd.drop("modifier", o.Name, note+"; export glTF from Blender to keep it")
+			}
+			if len(dr.Strokes) > 0 {
+				if d := bi.gpDraw(o, dr, l); d.mesh != nil && len(d.mesh.pos) > 0 {
+					n.kids = append(n.kids, &ixNode{name: l.Name, m: gpShown(l, true), draws: []ixDraw{d}})
+				}
+			}
+			continue
+		}
 		lf := bi.gpLayerFrame(o, li, frame)
 		for ki, k := range l.Frames {
 			if k.Drawing < 0 || gp.Drawings[k.Drawing] == nil {

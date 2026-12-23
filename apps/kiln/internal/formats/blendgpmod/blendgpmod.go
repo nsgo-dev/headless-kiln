@@ -30,6 +30,7 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencilmulti":    multiply,
 	"greasepencilenvelope": envelope,
 	"greasepencilbuild":    build,
+	"greasepencillineart":  lineart,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
