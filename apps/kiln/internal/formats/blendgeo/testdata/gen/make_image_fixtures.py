@@ -1,4 +1,4 @@
-# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests and in the other formats kiln decodes (imagefiles.py), an image whose file is missing, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
+# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests and in the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, an image whose file is missing, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
 #
 #   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_image_fixtures.py -- <testdata dir>/images
 import os
@@ -81,6 +81,14 @@ for suffix, path in imagefiles.write_all(os.path.join(OUT, "tmp"), "formats", W,
     os.remove(path)
     img.name = "Format" + "".join(p.title() for p in reversed(suffix.split(".")))
     formats[img.name] = img
+# A float picture beyond 0 and 1, below 0 in places, with alphas below 1, as OpenEXR and Radiance HDR files (imagefiles.FLOAT), packed.
+fpix = [(-0.6 + 0.5 * (i % W), 2.4 - 0.7 * (i // W), 0.3 * (i % 4), 1.0 if i % 3 else 0.4 + 0.03 * i) for i in range(W * H)]
+for suffix, path in imagefiles.write_all(os.path.join(OUT, "tmp"), "float", W, H, fpix, imagefiles.FLOAT).items():
+    img = bpy.data.images.load(path)
+    img.pack()
+    os.remove(path)
+    img.name = "Float" + suffix.title()
+    formats[img.name] = img
 os.rmdir(os.path.join(OUT, "tmp"))
 # An image whose file is not there, which Blender samples as zero.
 missing = make_image("Missing", "sRGB")
@@ -155,7 +163,7 @@ texture("none", None)
 texture("missing", missing)
 for name, img in formats.items():
     texture(name.lower(), img, "Closest")
-for name, img, frame in (("info", image_input(srgb), 0), ("info_none", None, 0), ("info_seq", seq, 2), ("info_seq0", seq, 0), ("info_opaque", opaque, 0), ("info_rgb", rgb, 0)):
+for name, img, frame in (("info", image_input(srgb), 0), ("info_none", None, 0), ("info_seq", seq, 2), ("info_seq0", seq, 0), ("info_opaque", opaque, 0), ("info_rgb", rgb, 0), ("info_exr", formats["FloatExr"], 0), ("info_hdr", formats["FloatHdr"], 0)):
     n = t.node("GeometryNodeImageInfo")
     n.inputs["Frame"].default_value = frame
     if isinstance(img, bpy.types.NodeSocket):

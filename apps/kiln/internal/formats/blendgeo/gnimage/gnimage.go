@@ -122,6 +122,12 @@ func toTexture(img *blend.Image, pix image.Image) (*texture, error) {
 	case *image.NRGBA64, *image.RGBA64, *image.Gray16:
 		deep = true
 	}
+	// A float file (OpenEXR, Radiance HDR) keeps its values, beyond 0 and 1 too.
+	fl, _ := pix.(*blend.FloatImage)
+	if img.Generated != nil {
+		fl = nil
+	}
+	deep = deep || fl != nil
 	mode := img.AlphaMode
 	associate := !data && (mode == "straight" || mode == "premul")
 	t.associate = !data && mode == "straight"
@@ -130,8 +136,12 @@ func toTexture(img *blend.Image, pix image.Image) (*texture, error) {
 		for x := range t.w {
 			var v [4]float32
 			if deep {
-				c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
-				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+				if fl != nil {
+					copy(v[:], fl.Pix[(y*t.w+x)*4:])
+				} else {
+					c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
+					v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+				}
 				if !data && mode == "premul" && v[3] > 0 {
 					v[0], v[1], v[2] = v[0]/v[3], v[1]/v[3], v[2]/v[3]
 				}
@@ -171,6 +181,9 @@ func hasAlpha(pix image.Image) bool {
 			}
 		}
 		return false
+	case *blend.FloatImage:
+		// Blender gives a float picture an alpha channel, a Radiance HDR's too.
+		return true
 	case *image.RGBA, *image.RGBA64:
 		b := p.Bounds()
 		for y := b.Min.Y; y < b.Max.Y; y++ {

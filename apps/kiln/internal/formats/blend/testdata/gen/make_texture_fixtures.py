@@ -1,4 +1,4 @@
-# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
+# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -244,6 +244,26 @@ def build_formats():
         displaced("Disp" + name, image_tex(name, img), direction="RGB_TO_XYZ")
 
 
+# A float picture beyond 0 and 1, below 0 in places, with alphas from 0.35 to 1.
+FPIX = [(-0.6 + 0.4 * x, 2.4 - 0.45 * y, 0.3 * ((x * y) % 5), 1.0 if (x + y) % 4 else 0.35 + 0.05 * x) for y in range(H) for x in range(W)]
+
+
+def build_float():
+    """The float picture as OpenEXR and Radiance HDR files (imagefiles.FLOAT), packed, OpenEXR also with straight alpha."""
+    for suffix, path in imagefiles.write_all(TMP, "Float", W, H, FPIX, imagefiles.FLOAT).items():
+        for alpha in ("", "Straight"):
+            if alpha and suffix != "exr":
+                continue
+            img = bpy.data.images.load(path, check_existing=False)
+            name = "Float" + suffix.title() + alpha
+            img.name = name
+            if alpha:
+                img.alpha_mode = "STRAIGHT"
+            img.pack()
+            img.filepath = "//textures/float.%s" % suffix
+            displaced("Disp" + name, image_tex(name, img), direction="RGB_TO_XYZ")
+
+
 def build_wave_warp():
     clouds = texture("WaveClouds", "CLOUDS", noise_scale=0.45, cloud_type="COLOR")
     wave = {"height": 0.5, "width": 1.6, "narrowness": 1.2, "speed": 0.0, "start_position_x": -0.4}
@@ -280,6 +300,7 @@ build_coords()
 build_images()
 build_formats()
 build_wave_warp()
+build_float()
 bpy.context.view_layer.update()
 truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}}
 os.makedirs(OUT, exist_ok=True)
