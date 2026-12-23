@@ -101,8 +101,8 @@ func TestTexDiffCLIUsageAndDimensionErrors(t *testing.T) {
 		{"texdiff"},
 		{"texdiff", pathA},
 		{"texdiff", pathA, pathA, pathA},
-		{"texdiff", pathA, pathA, "-tol", "-1"},
-		{"texdiff", pathA, pathA, "-tol", "256"},
+		{"texdiff", pathA, pathA, "-tolerance", "-1"},
+		{"texdiff", pathA, pathA, "-tolerance", "256"},
 		{"texdiff", pathA, pathA, "-max-mismatch-pct", "-1"},
 		{"texdiff", pathA, pathA, "-max-mismatch-pct", "101"},
 		{"texdiff", pathA, pathA, "-min-psnr", "-5"},
@@ -147,7 +147,7 @@ func TestTexDiffFailOnDiffAndPanel(t *testing.T) {
 		return code, stdout.String()
 	}
 
-	if code, out := run(pathA, pathA, "-tol", "0", "-fail-on-diff", "-json"); code != ExitOK {
+	if code, out := run(pathA, pathA, "-tolerance", "0", "-fail-on-diff", "-json"); code != ExitOK {
 		t.Fatalf("identical -fail-on-diff: exit %d\n%s", code, out)
 	} else {
 		var doc tdifResult
@@ -160,7 +160,7 @@ func TestTexDiffFailOnDiffAndPanel(t *testing.T) {
 	}
 
 	panel := filepath.Join(dir, "panel.png")
-	code, out := run(pathA, pathB, "-tol", "0", "-compare-alpha", "-visual", "panel", "-o", panel, "-json")
+	code, out := run(pathA, pathB, "-tolerance", "0", "-compare-alpha", "-visual", "panel", "-o", panel, "-json")
 	if code != ExitOK {
 		t.Fatalf("panel: exit %d\n%s", code, out)
 	}
@@ -176,14 +176,14 @@ func TestTexDiffFailOnDiffAndPanel(t *testing.T) {
 		t.Fatalf("panel size = %v, want 64x16", b)
 	}
 
-	// -fail-on-diff fails on any pixel beyond -tol, even where -max-mismatch-pct lets the comparison pass.
-	if code, out := run(pathA, pathB, "-tol", "10", "-fail-on-diff"); code != ExitOK {
-		t.Errorf("-tol 10 -fail-on-diff: exit %d, want ExitOK\n%s", code, out)
+	// -fail-on-diff fails on any pixel beyond -tolerance, even where -max-mismatch-pct lets the comparison pass.
+	if code, out := run(pathA, pathB, "-tolerance", "10", "-fail-on-diff"); code != ExitOK {
+		t.Errorf("-tolerance 10 -fail-on-diff: exit %d, want ExitOK\n%s", code, out)
 	}
-	if code, out := run(pathA, pathB, "-tol", "5", "-max-mismatch-pct", "50", "-fail-on-diff"); code != ExitFailed {
-		t.Errorf("-tol 5 -max-mismatch-pct 50 -fail-on-diff: exit %d, want ExitFailed\n%s", code, out)
+	if code, out := run(pathA, pathB, "-tolerance", "5", "-max-mismatch-pct", "50", "-fail-on-diff"); code != ExitFailed {
+		t.Errorf("-tolerance 5 -max-mismatch-pct 50 -fail-on-diff: exit %d, want ExitFailed\n%s", code, out)
 	}
-	if code, out := run(pathA, pathB, "-tol", "5", "-max-mismatch-pct", "50"); code != ExitOK {
-		t.Errorf("-tol 5 -max-mismatch-pct 50: exit %d, want ExitOK\n%s", code, out)
+	if code, out := run(pathA, pathB, "-tolerance", "5", "-max-mismatch-pct", "50"); code != ExitOK {
+		t.Errorf("-tolerance 5 -max-mismatch-pct 50: exit %d, want ExitOK\n%s", code, out)
 	}
 }

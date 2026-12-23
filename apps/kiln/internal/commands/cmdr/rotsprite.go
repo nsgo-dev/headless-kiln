@@ -173,7 +173,7 @@ func rotspriteDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&angle, "angle", 0, "turn by `degrees`, counter-clockwise on screen; negative turns clockwise")
 	fs.StringVar(&anglesArg, "angles", "", "write a sheet of frames at these `angles` instead: start:stop:step with the stop left out (0:360:22.5 is 16 directions), or a list such as 0,45,90")
 	fs.StringVar(&meta, "meta", "", "the -angles sheet's JSON `file` of each frame's angle and rectangle (default -o with .json)")
-	fs.IntVar(&columns, "columns", 0, "frames per row of the -angles sheet (default all in one row)")
+	fs.IntVar(&columns, "cols", 0, "frames per row of the -angles sheet (default all in one row)")
 	fs.Var(&pivot, "pivot", "centre of rotation as `x,y` pixels from the top left corner of the image (default its centre, w/2,h/2)")
 	fs.BoolVar(&crop, "crop", false, "keep the image's own size, cutting off what turns beyond it, instead of growing the canvas to fit")
 	fs.IntVar(&tolerance, "tolerance", 0, fmt.Sprintf("how far apart, per channel (0-%d), two opaque colours may be and still match when the sprite is enlarged; 0 matches exactly", rotsprite.MaxTolerance))
@@ -204,11 +204,11 @@ func rotspriteDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		default:
 			return clikit.Usagef("rotsprite needs -angle or -angles")
 		}
-		if !set["angles"] && (set["meta"] || set["columns"]) {
-			return clikit.Usagef("-meta and -columns need -angles")
+		if !set["angles"] && (set["meta"] || set["cols"]) {
+			return clikit.Usagef("-meta and -cols need -angles")
 		}
 		if columns < 0 {
-			return clikit.Usagef("-columns must not be negative, got %d", columns)
+			return clikit.Usagef("-cols must not be negative, got %d", columns)
 		}
 		if tolerance < 0 || tolerance > rotsprite.MaxTolerance {
 			return clikit.Usagef("-tolerance must lie in 0..%d, got %d", rotsprite.MaxTolerance, tolerance)

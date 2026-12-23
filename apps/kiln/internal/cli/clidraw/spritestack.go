@@ -78,7 +78,7 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.IntVar(&layers, "layers", 0, fmt.Sprintf("`N` layers the model's height is cut into (1-%d; default one pixel's size each)", spritestack.MaxLayers))
 	fs.Float64Var(&layerHeight, "layer-height", 0, "height of a layer in `metres` instead of -layers")
 	fs.Float64Var(&step, "step", 1, "`pixels` each layer is drawn above the one below, recorded in the sidecar and drawn by the Godot script, the GameMaker snippet and -preview")
-	fs.IntVar(&columns, "columns", 0, "layers per sheet row `N` (0 lays every layer in one strip)")
+	fs.IntVar(&columns, "cols", 0, "layers per sheet row `N` (0 lays every layer in one strip)")
 	fs.StringVar(&resPath, "res-path", "res://", "Godot `directory` the sheet and script sit in, as the scene references them")
 	fs.BoolVar(&preview, "preview", false, "also draw the stack at each -preview-angles as a game draws it, side by side, into <out>-preview.png")
 	fs.StringVar(&anglesArg, "preview-angles", "0,45,90,135,180,225,270,315", "comma-separated `degrees` -preview turns the stack to, clockwise on screen")
@@ -112,7 +112,7 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		case !(step >= 0) || math.IsInf(step, 0):
 			return clicore.Usagef("-step must be zero or more pixels, got %v", step)
 		case columns < 0:
-			return clicore.Usagef("-columns must be zero or more, got %d", columns)
+			return clicore.Usagef("-cols must be zero or more, got %d", columns)
 		case previewScale < 1 || previewScale > 16:
 			return clicore.Usagef("-preview-scale must be from 1 to 16, got %d", previewScale)
 		}

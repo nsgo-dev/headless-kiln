@@ -277,13 +277,13 @@ kiln texdiff [flags] <image-a> <image-b>
 | --- | --- | --- |
 | `-amplify factor` | `8` | visual error amplification factor (1..64) |
 | `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
-| `-fail-on-diff` |  | exit 1 when any pixel differs beyond -tol, whatever -max-mismatch-pct and -min-psnr allow |
+| `-fail-on-diff` |  | exit 1 when any pixel differs beyond -tolerance, whatever -max-mismatch-pct and -min-psnr allow |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
 | `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
 | `-o file` |  | optional output PNG file for the visual diff image |
 | `-strict` |  | exit non-zero when the comparison fails thresholds |
-| `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
+| `-tolerance N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay, side-by-side or panel, a labelled A \| B \| DIFF sheet with the mismatched pixels boxed) |
 
 ## kiln textransform

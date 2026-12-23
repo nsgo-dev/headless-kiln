@@ -81,9 +81,9 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&tangents, "recalc-tangents", false, "recompute glTF tangents after mirroring")
 	fs.BoolVar(&world, "world", false, "mirror across the plane in world space, through each part's node transform, instead of in the part's own space")
 	mirrorBonesFlag(fs, &groups)
-	fs.BoolVar(&snap, "snap", false, "Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute")
-	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol")
-	fs.Float64Var(&tol, "tol", authormeshchair.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit and -snap")
+	fs.BoolVar(&snap, "snap", false, "Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tolerance, and vertices within -tolerance of the plane onto it, keeping topology and every other attribute")
+	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tolerance")
+	fs.Float64Var(&tol, "tolerance", authormeshchair.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit and -snap")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-mirrored.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -114,7 +114,7 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-uv-offset-u must be a finite number, got %v", uvOffsetU)
 		}
 		if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
-			return clicore.Usagef("-tol must be >= 0, got %v", tol)
+			return clicore.Usagef("-tolerance must be >= 0, got %v", tol)
 		}
 		if audit && snap {
 			return clicore.Usagef("-snap cannot be combined with -audit")
@@ -158,7 +158,7 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			doc.SymmetryAuditReport = rep
 			if !rep.Passed {
 				doc.Error = fmt.Sprintf(
-					"symmetry audit failed across %s=%.6g: %.2f%% symmetric (%d/%d unmatched), max %.6f m exceeds -tol %.6f m",
+					"symmetry audit failed across %s=%.6g: %.2f%% symmetric (%d/%d unmatched), max %.6f m exceeds -tolerance %.6f m",
 					rep.Axis, rep.PlaneOffset, rep.SymmetricVertexPercent, rep.UnmatchedVertices, rep.TotalVertices, rep.MaxAsymmetry, rep.Tolerance,
 				)
 			}

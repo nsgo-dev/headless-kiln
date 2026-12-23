@@ -665,7 +665,7 @@ kiln abilityicons [flags] <spec.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-columns row` |  | frames a row of the sheet (default one row per ability, the statuses after) |
+| `-cols row` |  | frames a row of the sheet (default one row per ability, the statuses after) |
 | `-cooldown fraction` | `0.6` | fraction of its cooldown an ability's cooldown frame shows left, above 0 and below 1 |
 | `-frame shape` | `square` | icon frame shape: round, square (with rounded corners) or hex |
 | `-icons` |  | also write each frame as \<name>/\<frame>.png in -o |
@@ -947,7 +947,7 @@ kiln matops [flags] list <model.glb> | merge <model.glb> | edit <model.glb> | as
 | `-part name` |  | assign: part or node name or glob pattern (such as "Armor\_\*") |
 | `-rename name` |  | edit: new name for matched material slot |
 | `-roughness [0, 1]` | `-1` | edit: perceptual roughness override in \[0, 1\] |
-| `-tol tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
+| `-tolerance tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
 
 ## kiln parts
 
@@ -3666,7 +3666,7 @@ kiln reference [flags] <image.png | image.jpg | file.reference.yaml>
 | `-rect VIEW=X,Y,W,H` |  | a view's rectangle in the image, as VIEW=X,Y,W,H in pixels from the top-left corner, instead of finding it; repeatable, for every view or none |
 | `-scale AXIS=X1,Y1,X2,Y2,METRES` |  | with -perspective and -lines, a known length AXIS=X1,Y1,X2,Y2,METRES between two pixels on that axis's line through the origin; without it the camera stands 10 m from the origin |
 | `-scene file` |  | with -perspective, the scene file the solved cameras are written to (default \<reference name>.camera.yaml beside the reference) |
-| `-tol int` | `32` | largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour |
+| `-tolerance int` | `32` | largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour |
 | `-views views` | `front` | the views the image shows, comma-separated, left to right: front, back, right, left, top or bottom |
 
 ## kiln compare
@@ -5545,7 +5545,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-audit` |  | audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol |
+| `-audit` |  | audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tolerance |
 | `-axis axis` | `x` | symmetry plane normal axis: x, y or z, or several such as xz to mirror across each in turn, every pass copying the copies before it |
 | `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
@@ -5558,8 +5558,8 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-recalc-tangents` |  | recompute glTF tangents after mirroring |
 | `-recompute-normals` |  | recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam |
 | `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
-| `-snap` |  | Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute |
-| `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit and -snap |
+| `-snap` |  | Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tolerance, and vertices within -tolerance of the plane onto it, keeping topology and every other attribute |
+| `-tolerance tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit and -snap |
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
 | `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 | `-world` |  | mirror across the plane in world space, through each part's node transform, instead of in the part's own space |
@@ -10115,7 +10115,7 @@ kiln matchset [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-colors int` | `6` | piece colours, 3 to 8, taken in order from red, orange, yellow, green, blue, purple, pink, white, each with its own silhouette (default the level's) |
-| `-columns row` |  | frames a row of the sheet (default a square grid) |
+| `-cols row` |  | frames a row of the sheet (default a square grid) |
 | `-hint-frames frames` | `8` | frames of each piece's hint (selected) pulse, which loops; 0 draws none |
 | `-hint-ms milliseconds` | `70` | milliseconds each hint frame shows |
 | `-hp stages` | `3` | hit-point stages drawn of each blocker kind, 1 to 9, more where the level's blockers start higher |
@@ -10149,7 +10149,7 @@ kiln mergeset [flags]
 | --- | --- | --- |
 | `-chains chains` | `plant,coin,gem` | comma-separated chains, each id\[=theme\]\[:tiers\]: a theme of plant, coin, gem, potion, star, or another id drawn in one with =theme, such as herb=plant:6 |
 | `-charges taps` | `12` | taps a level-1 generator holds when full, at least 1; level k holds k times as many |
-| `-columns row` |  | frames a row of the sheet (default a square grid) |
+| `-cols row` |  | frames a row of the sheet (default a square grid) |
 | `-energy energy` | `1` | energy a generator tap spends, 0 or more |
 | `-extras frames` |  | comma-separated extra frames to draw: order, crate (an order board's card and a crate over unopened cells) |
 | `-gen-levels levels` | `2` | levels of each chain's generator, a chain \<chain>\_gen whose levels merge up; 0 draws none, else 2 to 4 |
@@ -10909,7 +10909,7 @@ kiln tileset [flags] <kit dir>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cell metres` | `1` | the kit's cell edge in metres: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0 |
-| `-columns int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
+| `-cols int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-frames N` | `8` | N frames (2-64) of every tile drawn from an animated piece, one whose file has a glTF clip (the first; it moves nodes, not skins or morph targets), sampled evenly over the longest clip with each looping over its own: the first frame in the tile's cell, the others in cells after the layout's and the variants', which the -nsgo file plays as the tile's animation; 0 renders every piece at rest |
 | `-godot file` |  | also write a Godot 4 TileSet file (.tres) with terrain peering bits |
@@ -11207,7 +11207,7 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-columns N` |  | layers per sheet row N (0 lays every layer in one strip) |
+| `-cols N` |  | layers per sheet row N (0 lays every layer in one strip) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate, stage included |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -11433,7 +11433,7 @@ kiln rotsprite [flags] <in.png>
 | --- | --- | --- |
 | `-angle degrees` |  | turn by degrees, counter-clockwise on screen; negative turns clockwise |
 | `-angles angles` |  | write a sheet of frames at these angles instead: start:stop:step with the stop left out (0:360:22.5 is 16 directions), or a list such as 0,45,90 |
-| `-columns int` |  | frames per row of the -angles sheet (default all in one row) |
+| `-cols int` |  | frames per row of the -angles sheet (default all in one row) |
 | `-crop` |  | keep the image's own size, cutting off what turns beyond it, instead of growing the canvas to fit |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-meta file` |  | the -angles sheet's JSON file of each frame's angle and rectangle (default -o with .json) |
@@ -11452,7 +11452,7 @@ kiln colorcycle [flags] <image.png>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-blend` |  | move each range smoothly, mixing every colour between the two it lies between, as in Mark Ferrari's demos, instead of a whole index at a time |
-| `-columns int` |  | frames per row of the sheet (default all in one row) |
+| `-cols int` |  | frames per row of the sheet (default all in one row) |
 | `-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read) |
 | `-fps rate` | `12` | frame rate in frames per second (1-240) |
 | `-frames frames` |  | write this many frames (default one loop: until every range is back at its start) |
@@ -11579,7 +11579,7 @@ kiln cropset [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-columns row` |  | frames a row of the sheet (default one crop a row) |
+| `-cols row` |  | frames a row of the sheet (default one crop a row) |
 | `-crops crops` | `wheat,carrot,tomato,corn,pumpkin,strawberry` | comma-separated built-in crops to draw, in order |
 | `-days days` |  | watered days a stage takes, farming.CropKind.DaysPerStage, for every crop (default each crop's own) |
 | `-growing stages` | `2` | growing stages between sprout and ripe, 1 to 6; each crop has this plus three farming stages (seed, sprout, ripe) |

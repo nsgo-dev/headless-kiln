@@ -62,7 +62,7 @@ func cropsetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&size, "size", 32, fmt.Sprintf("frame side in art `pixels`, a multiple of 4 from %d to %d", cropart.MinSize, cropart.MaxSize))
 	fs.IntVar(&scale, "scale", 1, fmt.Sprintf("`times` each art pixel is enlarged, 1 to %d", cropart.MaxScale))
 	fs.IntVar(&days, "days", 0, "watered `days` a stage takes, farming.CropKind.DaysPerStage, for every crop (default each crop's own)")
-	fs.IntVar(&cols, "columns", 0, "frames a `row` of the sheet (default one crop a row)")
+	fs.IntVar(&cols, "cols", 0, "frames a `row` of the sheet (default one crop a row)")
 	fs.StringVar(&pkg, "package", "crops", "Go `package` name of "+FileGo)
 	fs.Uint64Var(&seed, "seed", 1, "random `seed` of the leaves' jitter and the soil's speckles; the same flags and seed write the same bytes")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -75,7 +75,7 @@ func cropsetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-package must be a Go package name, got %q", pkg)
 		}
 		if cols < 0 {
-			return clikit.Usagef("-columns must be 0 or more, got %d", cols)
+			return clikit.Usagef("-cols must be 0 or more, got %d", cols)
 		}
 		var ids []string
 		for id := range strings.SplitSeq(crops, ",") {

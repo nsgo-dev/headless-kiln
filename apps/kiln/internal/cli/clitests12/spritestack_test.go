@@ -243,7 +243,7 @@ func TestSpritestackVox(t *testing.T) {
 	if err := os.WriteFile(in, stackVox(palette), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc, layers, sc := runStack(t, in, "-columns", "3", "-step", "2", "-o", filepath.Join(dir, "checker.png"))
+	doc, layers, sc := runStack(t, in, "-cols", "3", "-step", "2", "-o", filepath.Join(dir, "checker.png"))
 	if doc.Source != "vox" || len(layers) != 4 || sc.LayerSize != [2]int{3, 2} || sc.Columns != 3 || sc.Rows != 2 || sc.Step != 2 || doc.Voxels != 12 {
 		t.Fatalf("result %+v, sidecar %+v", doc, sc)
 	}

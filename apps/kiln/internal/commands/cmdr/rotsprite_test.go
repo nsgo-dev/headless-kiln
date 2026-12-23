@@ -123,7 +123,7 @@ func TestRotspriteEndToEnd(t *testing.T) {
 
 	// A sheet of directions: one cell for all frames, the pivot at the same place in each, and the sidecar repeating the -json frames.
 	sheetPath := filepath.Join(dir, "out", "arrow-dirs.png")
-	s := runRotsprite(t, in, "-angles", "0:360:45", "-columns", "3", "-pivot", "1,2.5", "-o", sheetPath)
+	s := runRotsprite(t, in, "-angles", "0:360:45", "-cols", "3", "-pivot", "1,2.5", "-o", sheetPath)
 	if s.Meta != filepath.Join(dir, "out", "arrow-dirs.json") || len(s.Sheet.Frames) != 8 {
 		t.Fatalf("meta %q, %d frames", s.Meta, len(s.Sheet.Frames))
 	}
@@ -189,7 +189,7 @@ func TestRotspriteUsage(t *testing.T) {
 		{in, "-angles", "0:360:0"},
 		{in, "-angles", "0:360:0.1"},
 		{in, "-angles", "a,b"},
-		{in, "-angle", "10", "-columns", "2"},
+		{in, "-angle", "10", "-cols", "2"},
 		{in, "-angle", "10", "-pivot", "3"},
 		{in, "-angle", "10", "-tolerance", "300"},
 		{in, "-angle", "10", "-o", filepath.Join(dir, "x.jpg")},

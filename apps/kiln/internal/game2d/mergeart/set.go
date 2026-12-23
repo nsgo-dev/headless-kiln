@@ -200,7 +200,7 @@ func (s *Set) Sheet(name string, columns int) (*image.NRGBA, []byte, error) {
 	stride := s.Size + sheetPad
 	w, h := cols*stride-sheetPad, rows*stride-sheetPad
 	if w > 8192 || h > 8192 {
-		return nil, nil, fmt.Errorf("a sheet of %d frames of %d pixels is %dx%d, beyond 8192 a side; lower -size or set -columns", n, s.Size, w, h)
+		return nil, nil, fmt.Errorf("a sheet of %d frames of %d pixels is %dx%d, beyond 8192 a side; lower -size or set -cols", n, s.Size, w, h)
 	}
 	sheet := image.NewNRGBA(image.Rect(0, 0, w, h))
 	at := &spritesheet.Atlas{

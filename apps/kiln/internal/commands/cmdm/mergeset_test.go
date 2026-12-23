@@ -151,7 +151,7 @@ func TestMergesetUsage(t *testing.T) {
 		{"-extras", "order,order"},
 		{"-style", "vector"},
 		{"-size", "8"},
-		{"-columns", "-1"},
+		{"-cols", "-1"},
 		{"-name", "a/b"},
 		{"-preview", "board.gif"},
 		{"-preview", "board.png", "-gen-levels", "0"},

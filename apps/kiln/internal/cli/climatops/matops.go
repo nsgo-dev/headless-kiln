@@ -32,7 +32,7 @@ var MatopsCommand = &cliassemble2.Command{
 
 var matopsFlags = map[string][]string{
 	"list":   {},
-	"merge":  {"o", "tol", "join-parts"},
+	"merge":  {"o", "tolerance", "join-parts"},
 	"edit":   {"o", "match", "color", "roughness", "metallic", "emissive", "emissive-intensity", "double-sided", "alpha", "rename", "basecolor-tex", "normal-tex", "orm-tex"},
 	"assign": {"o", "part", "material"},
 }
@@ -93,7 +93,7 @@ func defineMatOps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON            bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` for merge, edit or assign")
-	fs.Float64Var(&tol, "tol", scenelod.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
+	fs.Float64Var(&tol, "tolerance", scenelod.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
 	fs.BoolVar(&joinParts, "join-parts", false, "merge: concatenate compatible static rigid parts sharing a material to reduce draw calls")
 	fs.StringVar(&matchPattern, "match", "", "edit: material slot `name` or glob pattern (such as \"*\" or \"Steel_*\")")
 	fs.StringVar(&colorHex, "color", "", "edit: sRGB base color override `#rrggbb` or #rrggbbaa")
@@ -163,7 +163,7 @@ func defineMatOps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		case "merge":
 			if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
-				return clicore.Usagef("-tol must be >= 0, got %v", tol)
+				return clicore.Usagef("-tolerance must be >= 0, got %v", tol)
 			}
 			if out == "" {
 				out = filepath.Join("out", clicore.SceneBase(modelPath)+"-merged.glb")
