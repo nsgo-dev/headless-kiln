@@ -18,12 +18,13 @@ func TestMeshATMKioskAllStylesAndGLBValidity(t *testing.T) {
 
 	styles := []struct {
 		name            string
+		flag            string
 		defaultMaterial string
 		minSubmeshes    int
 	}{
-		{"lobby", "bank-blue", 12},
-		{"wall", "brushed-steel", 12},
-		{"cyber", "neon-slate", 12},
+		{"lobby", "lobby", "bank-blue", 12},
+		{"wall", "wall", "brushed-steel", 12},
+		{"cyber", "crypto-terminal", "neon-slate", 12},
 	}
 
 	for _, tc := range styles {
@@ -31,14 +32,14 @@ func TestMeshATMKioskAllStylesAndGLBValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "atmkiosk",
-				"-style", tc.name,
+				"gen", "mesh", "atm",
+				"-preset", tc.flag,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh atmkiosk %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh atm %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc matmkResult
@@ -199,8 +200,8 @@ func TestMeshATMKioskDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "mesh", "atmkiosk",
-			"-style", "cyber",
+			"gen", "mesh", "atm",
+			"-preset", "crypto-terminal",
 			"-material", "obsidian",
 			"-seed", "99",
 			"-o", out,
@@ -232,13 +233,15 @@ func TestMeshATMKioskValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"gen", "mesh", "atmkiosk"}, "-o"},
-		{"positional", []string{"gen", "mesh", "atmkiosk", "-o", out, "extra"}, "positional"},
-		{"bad_style", []string{"gen", "mesh", "atmkiosk", "-o", out, "-style", "drive"}, "-style"},
-		{"bad_material", []string{"gen", "mesh", "atmkiosk", "-o", out, "-material", "wood"}, "-material"},
-		{"bad_width", []string{"gen", "mesh", "atmkiosk", "-o", out, "-width", "0.1"}, "-width"},
-		{"bad_depth", []string{"gen", "mesh", "atmkiosk", "-o", out, "-depth", "9.0"}, "-depth"},
-		{"bad_height", []string{"gen", "mesh", "atmkiosk", "-o", out, "-height", "0.2"}, "-height"},
+		{"missing_out", []string{"gen", "mesh", "atm", "-preset", "lobby"}, "-o"},
+		{"positional", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "extra"}, "positional"},
+		{"bad_preset", []string{"gen", "mesh", "atm", "-o", out, "-preset", "drive"}, "-preset"},
+		{"scale_on_kiosk", []string{"gen", "mesh", "atm", "-o", out, "-preset", "wall", "-scale", "2"}, "-scale"},
+		{"material_on_bank", []string{"gen", "mesh", "atm", "-o", out, "-preset", "bank", "-material", "obsidian"}, "-material"},
+		{"bad_material", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-material", "wood"}, "-material"},
+		{"bad_width", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-width", "0.1"}, "-width"},
+		{"bad_depth", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-depth", "9.0"}, "-depth"},
+		{"bad_height", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-height", "0.2"}, "-height"},
 	}
 
 	for _, tc := range cases {

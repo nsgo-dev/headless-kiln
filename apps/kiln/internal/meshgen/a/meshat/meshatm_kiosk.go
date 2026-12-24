@@ -2,7 +2,6 @@ package meshat
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -17,12 +16,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
-
-var MeshatmkioskCommand = &clikit.Command{
-	Name:    "meshatmkiosk",
-	Summary: "Generate procedural bank ATM & self-service street kiosk GLBs (lobby, wall, cyber)",
-	Define:  matmkDefine,
-}
 
 const (
 	matmkStyleLobby = "lobby"
@@ -77,86 +70,84 @@ type matmkResult struct {
 	matmkReport
 }
 
-func matmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// matmkPresets are the -preset values of gen mesh atm that build the kiosks kiln gen mesh atmkiosk built before it was merged into atm, each naming the atmkiosk style it builds.
+var matmkPresets = map[string]string{
+	"lobby":           matmkStyleLobby,
+	"wall":            matmkStyleWall,
+	"crypto-terminal": matmkStyleCyber,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", matmkDefaultStyle, "kiosk `style`: lobby, wall, or cyber")
-	fs.StringVar(&material, "material", "", "material `preset`: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default)")
-	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters (0 = style default; 0.40..4.00)")
-	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters (0 = style default; 0.30..3.00)")
-	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters (0 = style default; 1.00..3.50)")
-	fs.BoolVar(&lit, "lit", true, "enable recessed glowing touchscreen, backlit marquee header, green card-slot bezel, and status LEDs")
-	fs.Int64Var(&seed, "seed", matmkDefaultSeed, "deterministic PRNG `seed` for panel trim, vent louvers, and cyber conduit variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// matmkPresetNames lists matmkPresets in help order.
+var matmkPresetNames = []string{"lobby", "wall", "crypto-terminal"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh atmkiosk takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh atmkiosk needs -o <output.glb>")
-		}
+// matmkArgs are the atm flags the atmkiosk presets read.
+type matmkArgs struct {
+	preset, material     string
+	width, depth, height float64
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !matmkValidStyle(style) {
-			return clikit.Usagef("-style must be lobby, wall, or cyber, got %q", style)
+// matmkRun builds an atmkiosk style with its own builder: -material, -width, -depth, -height, -lit and -seed keep their names, each taking atmkiosk's default when unset and its range when set.
+func matmkRun(a *clikit.IO, set map[string]bool, v matmkArgs) error {
+	for _, name := range []string{"scale", "canopy", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		material = strings.ToLower(strings.TrimSpace(material))
-		if material == "" {
-			material = matmkDefaultMaterial(style)
-		}
-		if !matmkValidMaterial(material) {
-			return clikit.Usagef("-material must be bank-blue, brushed-steel, obsidian, or neon-slate, got %q", material)
-		}
-
-		if !matmkValidDim(width, matmkMinWidth, matmkMaxWidth) {
-			return clikit.Usagef("-width must be 0 or in [%.2f, %.2f], got %v", matmkMinWidth, matmkMaxWidth, width)
-		}
-		if !matmkValidDim(depth, matmkMinDepth, matmkMaxDepth) {
-			return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f], got %v", matmkMinDepth, matmkMaxDepth, depth)
-		}
-		if !matmkValidDim(height, matmkMinHeight, matmkMaxHeight) {
-			return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", matmkMinHeight, matmkMaxHeight, height)
-		}
-
-		opts := matmkOptions{
-			Style:    style,
-			Material: material,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := matmkWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := matmkResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshatmkiosk"},
-			matmkReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, lit=%t, verts=%d, tris=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	style := matmkPresets[v.preset]
+	material := strings.ToLower(strings.TrimSpace(v.material))
+	if material == "" {
+		material = matmkDefaultMaterial(style)
+	}
+	if !matmkValidMaterial(material) {
+		return clikit.Usagef("-material must be bank-blue, brushed-steel, obsidian, or neon-slate, got %q", material)
+	}
+	width, depth, height := v.width, v.depth, v.height
+	if !matmkValidDim(width, matmkMinWidth, matmkMaxWidth) {
+		return clikit.Usagef("-width must be 0 or in [%.2f, %.2f], got %v", matmkMinWidth, matmkMaxWidth, width)
+	}
+	if !matmkValidDim(depth, matmkMinDepth, matmkMaxDepth) {
+		return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f], got %v", matmkMinDepth, matmkMaxDepth, depth)
+	}
+	if !matmkValidDim(height, matmkMinHeight, matmkMaxHeight) {
+		return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", matmkMinHeight, matmkMaxHeight, height)
+	}
+	lit := true
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := matmkDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := matmkOptions{
+		Style:    style,
+		Material: material,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := matmkWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := matmkResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshatm"},
+		matmkReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, material=%s, size=%.2fx%.2fx%.2f, lit=%t, verts=%d, tris=%d)\n",
+			rep.Output, v.preset, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func matmkValidStyle(style string) bool {

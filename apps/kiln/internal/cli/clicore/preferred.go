@@ -210,6 +210,7 @@ var MergedCommands = []Merged{
 	{"mesharcadebox", "gen mesh arcade", "run it with -style woodgrain-upright for its default -style upright, or candy-cab or cyber for -style candy and cyber, each with its own defaults for the flags left unset; -material, -width, -depth, -height, -lit and -seed keep their names and ranges with these styles"},
 	{"mesharcadecab", "gen mesh arcade", "run it with -style classic-upright for its default -style upright, or astro-candy or racer-pod for -style candy and racer, each with its own defaults for the flags left unset; -width, -depth, -height, -players, -stool and -seed keep their names and ranges with these styles"},
 	{"meshairlockdoor", "gen mesh airlock", "run it with -preset starship, its default, or dogged-bulkhead or bunker for -style submarine and bunker, each with its own defaults for the flags left unset; -style is -preset, and -material, -width, -depth, -height, -open, -lit and -seed keep their names and ranges with these presets"},
+	{"meshatmkiosk", "gen mesh atm", "run it with -preset lobby, its default, wall, or crypto-terminal for -style cyber, each with its own defaults for the flags left unset; -style is -preset, and -material, -width, -depth, -height, -lit and -seed keep their names and ranges with these presets"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

@@ -44,7 +44,7 @@ const (
 
 var MeshatmCommand = &clikit.Command{
 	Name:    "meshatm",
-	Summary: "Generate procedural urban bank ATM, store kiosk, walk-up bay, drive-up pedestal, heist-damaged ATM, and cyberpunk credit terminal GLBs",
+	Summary: "Generate procedural urban bank ATM, store kiosk, walk-up bay, drive-up pedestal, heist-damaged ATM, cyberpunk credit terminal, bank lobby kiosk, wall-mount cash dispenser, and neon crypto terminal GLBs",
 	Define:  matmDefine,
 }
 
@@ -88,14 +88,23 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color   string
 		seed    int64
 		asJSON  bool
+
+		material string
+		width    float64
+		depth    float64
+		height   float64
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", matmDefaultPreset, "ATM `preset`: bank, store, walkup, cyber, heist, or driveup")
-	fs.Float64Var(&scale, "scale", matmDefaultScale, "uniform `scale` multiplier (> 0)")
+	fs.StringVar(&preset, "preset", matmDefaultPreset, "ATM `preset`: bank, store, walkup, cyber, heist, driveup, or one of "+strings.Join(matmkPresetNames, ", ")+", the freestanding bank lobby kiosk with privacy hood, recessed wall-mount street cash dispenser and cyberpunk neon crypto terminal sized by -width, -depth and -height")
+	fs.Float64Var(&scale, "scale", matmDefaultScale, "uniform `scale` multiplier (> 0); "+strings.Join(matmkPresetNames, ", ")+" take -width, -depth and -height")
 	fs.BoolVar(&lit, "lit", matmDefaultLit, "include emissive glowing screen, header marquee, and card-slot LED")
 	fs.BoolVar(&canopy, "canopy", false, "include protective top rain hood/canopy (defaults true for walkup and driveup unless explicitly set)")
 	fs.StringVar(&color, "color", "", "cabinet `color` scheme: navy, silver, black, green, or cyber (empty uses preset default)")
+	fs.StringVar(&material, "material", "", "material `preset` with "+strings.Join(matmkPresetNames, ", ")+": bank-blue, brushed-steel, obsidian, or neon-slate (empty uses preset default); the other presets take -color")
+	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 0.40..4.00)")
+	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 0.30..3.00)")
+	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 1.00..3.50)")
 	fs.Int64Var(&seed, "seed", matmDefaultSeed, "deterministic PRNG `seed` for heist debris, wires, and subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -112,8 +121,20 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if preset == "" {
 			preset = matmDefaultPreset
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			set[f.Name] = true
+		})
+		if matmkPresets[preset] != "" {
+			return matmkRun(a, set, matmkArgs{preset: preset, material: material, width: width, depth: depth, height: height, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		if !matmValidPreset(preset) {
-			return clikit.Usagef("-preset must be bank, store, walkup, cyber, heist, or driveup, got %q", preset)
+			return clikit.Usagef("-preset must be bank, store, walkup, cyber, heist, driveup, or %s, got %q", strings.Join(matmkPresetNames, ", "), preset)
+		}
+		for _, name := range []string{"material", "width", "depth", "height"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(matmkPresetNames, ", "))
+			}
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > 100 {
