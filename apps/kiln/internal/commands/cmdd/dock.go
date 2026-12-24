@@ -59,7 +59,7 @@ func defineDock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&dockType, "type", sceneobject.DefaultDockType, "waterfront asset `type`: "+strings.Join(sceneobject.DockTypes(), ", "))
+	fs.StringVar(&dockType, "type", sceneobject.DefaultDockType, "waterfront asset `type`: "+strings.Join(sceneobject.DockTypes(), ", ")+"; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower")
 	fs.StringVar(&theme, "theme", sceneobject.DefaultDockTheme, "material `theme`: "+strings.Join(sceneobject.DockThemes(), ", "))
 	fs.Float64Var(&length, "length", sceneobject.DefaultDockLength, "structure length along Z (or tower/boom reference) in `metres`")
 	fs.Float64Var(&width, "width", sceneobject.DefaultDockWidth, "structure width along X (or base diameter reference) in `metres`")

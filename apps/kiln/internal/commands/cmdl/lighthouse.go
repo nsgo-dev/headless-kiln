@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -15,14 +16,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenelighthousegen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 )
 
-// lighthouseCommand generates procedural coastal lighthouse, Fresnel lens
-// lantern room, and foghorn station prop assets with optional companion
-// NSGo Game v4 .scene.yaml output.
+// LighthouseCommand generates procedural coastal lighthouse, Fresnel lens lantern room, foghorn station and maritime navigation prop assets with optional companion NSGo Game v4 .scene.yaml output.
 var LighthouseCommand = &clikit.Command{
 	Name:    "lighthouse",
-	Summary: "Generate procedural coastal lighthouse, Fresnel lens lantern room and foghorn station prop assets",
+	Summary: "Generate procedural coastal lighthouse, Fresnel lens lantern room, foghorn station and maritime navigation assets (bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands)",
 	Define:  lghtDefine,
 }
 
@@ -60,9 +60,9 @@ func lghtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenemarina.DefaultLighthouseType,
-		fmt.Sprintf("lighthouse prop `preset`: %s", strings.Join(scenemarina.LighthouseTypes(), ", ")))
+		fmt.Sprintf("lighthouse prop `preset`: %s, or one of the coastal kit types %s; kiln gen mesh lighthouse makes a single parametric lighthouse tower", strings.Join(scenemarina.LighthouseTypes(), ", "), strings.Join(hrbrTypeNames, ", ")))
 	fs.StringVar(&style, "style", scenemarina.DefaultLighthouseStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenemarina.LighthouseStyles(), ", ")))
+		fmt.Sprintf("material and lighting `style`: %s, or with the coastal kit types %s (default %s)", strings.Join(scenemarina.LighthouseStyles(), ", "), strings.Join(sceneprop.HarborStyles(), ", "), sceneprop.DefaultHarborStyle))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
@@ -89,7 +89,9 @@ func lghtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			depthExplicit  bool
 			heightExplicit bool
 		)
+		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) {
+			set[f.Name] = true
 			switch f.Name {
 			case "width":
 				widthExplicit = true
@@ -107,6 +109,13 @@ func lghtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if heightExplicit && height <= 0 {
 			return clikit.Usagef("-height must be positive, got %v", height)
+		}
+
+		if hrbrTypes[preset] != "" {
+			return hrbrRun(a, set, hrbrArgs{assetType: preset, style: style, width: width, depth: depth, height: height, sceneOut: sceneOut, seed: seed, out: out, asJSON: asJSON})
+		}
+		if slices.Contains(sceneprop.HarborStyles(), style) {
+			return clikit.Usagef("-style %s applies only to -type %s", style, strings.Join(hrbrTypeNames, ", "))
 		}
 
 		opts := scenemarina.LighthouseOptions{

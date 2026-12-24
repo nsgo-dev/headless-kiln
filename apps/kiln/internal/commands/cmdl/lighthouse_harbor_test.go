@@ -1,4 +1,4 @@
-package cmdh
+package cmdl
 
 import (
 	"bytes"
@@ -17,14 +17,14 @@ func TestHarborCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
 	styles := sceneprop.HarborStyles()
 
-	for i, preset := range sceneprop.HarborTypes() {
+	for i, preset := range hrbrTypeNames {
 		style := styles[i%len(styles)]
 		t.Run(preset, func(t *testing.T) {
 			outGLB := filepath.Join(dir, preset+".glb")
 			outScene := filepath.Join(dir, preset+".scene.yaml")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"harbor",
+				"lighthouse",
 				"-type", preset,
 				"-style", style,
 				"-seed", "7",
@@ -33,14 +33,14 @@ func TestHarborCLIAllPresetsAndScene(t *testing.T) {
 				"-json",
 			}, strings.NewReader(""), &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("kiln harbor %s/%s failed (exit %d): %s", preset, style, code, stderr.String())
+				t.Fatalf("kiln lighthouse %s/%s failed (exit %d): %s", preset, style, code, stderr.String())
 			}
 
 			var doc hrbrResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("decode json (%s): %v\nraw: %s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "harbor" || doc.Type != preset || doc.Style != style {
+			if !doc.OK || doc.Command != "lighthouse" || doc.Type != hrbrTypes[preset] || doc.Style != style {
 				t.Fatalf("unexpected envelope for %s: %+v", preset, doc)
 			}
 			if doc.SceneFile != outScene || doc.Vertices <= 0 || doc.Triangles <= 0 || !doc.HasUVs || !doc.HasTangents {
@@ -81,12 +81,12 @@ func TestHarborCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"harbor", "-type", "lighthouse-tower", "-style", "storm-beacon", "-seed", "29", "-o", out,
+			"lighthouse", "-type", "lighthouse-tower", "-style", "storm-beacon", "-seed", "29", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("kiln harbor failed: %s", stderr.String())
+			t.Fatalf("kiln lighthouse failed: %s", stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "generated harbor lighthouse-tower") {
+		if !strings.Contains(stdout.String(), "generated lighthouse-tower lighthouse asset") {
 			t.Fatalf("unexpected human output: %s", stdout.String())
 		}
 	}
@@ -100,7 +100,7 @@ func TestHarborCLIDeterminism(t *testing.T) {
 		t.Fatalf("read out2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("kiln harbor outputs are not byte-for-byte deterministic")
+		t.Fatalf("kiln lighthouse harbor-type outputs are not byte-for-byte deterministic")
 	}
 }
 
@@ -111,14 +111,16 @@ func TestHarborCLIInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"harbor", "-type", "lighthouse-tower"}},
-		{"bad ext", []string{"harbor", "-o", filepath.Join(dir, "out.obj")}},
-		{"positional arg", []string{"harbor", "extra", "-o", outGLB}},
-		{"bad type", []string{"harbor", "-type", "aircraft-carrier", "-o", outGLB}},
-		{"bad style", []string{"harbor", "-style", "neon", "-o", outGLB}},
-		{"negative width", []string{"harbor", "-width", "-1", "-o", outGLB}},
-		{"zero depth override", []string{"harbor", "-depth", "0", "-o", outGLB}},
-		{"zero height override", []string{"harbor", "-height", "0", "-o", outGLB}},
+		{"missing -o", []string{"lighthouse", "-type", "lighthouse-tower"}},
+		{"bad ext", []string{"lighthouse", "-type", "lighthouse-tower", "-o", filepath.Join(dir, "out.obj")}},
+		{"positional arg", []string{"lighthouse", "-type", "lighthouse-tower", "extra", "-o", outGLB}},
+		{"bad type", []string{"lighthouse", "-type", "aircraft-carrier", "-o", outGLB}},
+		{"bad style", []string{"lighthouse", "-type", "lighthouse-tower", "-style", "neon", "-o", outGLB}},
+		{"lighthouse style on harbor type", []string{"lighthouse", "-type", "sea-wall", "-style", "maine-striped", "-o", outGLB}},
+		{"harbor style on lighthouse type", []string{"lighthouse", "-type", "beacon-tower", "-style", "nordic-stone", "-o", outGLB}},
+		{"negative width", []string{"lighthouse", "-type", "lighthouse-tower", "-width", "-1", "-o", outGLB}},
+		{"zero depth override", []string{"lighthouse", "-type", "lighthouse-tower", "-depth", "0", "-o", outGLB}},
+		{"zero height override", []string{"lighthouse", "-type", "lighthouse-tower", "-height", "0", "-o", outGLB}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
