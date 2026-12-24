@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpixelscale"
 	"image"
 	"image/color"
 	"image/png"
@@ -160,26 +161,36 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		preset   string
-		size     int
 		panels   int
 		bevel    float64
 		wear     float64
 		emissive bool
 		seed     int64
+		tint     string
+		mode     string
+		width    int
+		height   int
 		asJSON   bool
 	)
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required)")
-	fs.StringVar(&preset, "preset", txsfDefaultPreset, "sci-fi paneling material `preset` ("+strings.Join(txsfPresetNames, ", ")+")")
-	fs.IntVar(&size, "size", txsfDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", txsfMinSize, txsfMaxSize))
-	fs.IntVar(&panels, "panels", txsfDefaultPanels, fmt.Sprintf("base panel grid subdivision `density` (%d..%d)", txsfMinPanels, txsfMaxPanels))
-	fs.Float64Var(&bevel, "bevel", txsfDefaultBevel, fmt.Sprintf("panel seam bevel `width` (%g..%g)", txsfMinBevel, txsfMaxBevel))
-	fs.Float64Var(&wear, "wear", txsfDefaultWear, fmt.Sprintf("edge wear, scratches, and grime `intensity` (%g..%g; uses preset default when omitted)", txsfMinWear, txsfMaxWear))
+	fs.StringVar(&preset, "preset", txsfDefaultPreset, "sci-fi paneling material `preset` ("+strings.Join(txsfPresetNames, ", ")+"), or one that writes one -mode map to the -o PNG, coloured by -tint: armor-plates (subdivided armour plates), ribbed-bulkhead (ribbed corridor wall bays), greeble (dense mechanical detail) or trim (horizontal trim-sheet bands)")
+	fs.IntVar(&panels, "panels", txsfDefaultPanels, fmt.Sprintf("base panel grid subdivision `density` (%d..%d; %d..%d with the single-map presets)", txsfMinPanels, txsfMaxPanels, mediatexpixelscale.MinTexPanelGrid, mediatexpixelscale.MaxTexPanelGrid))
+	fs.Float64Var(&bevel, "bevel", txsfDefaultBevel, fmt.Sprintf("panel seam bevel `width` (%g..%g; %g by default and %g..%g with the single-map presets)", txsfMinBevel, txsfMaxBevel, mediatexpixelscale.DefaultTexPanelBevel, mediatexpixelscale.MinTexPanelBevel, mediatexpixelscale.MaxTexPanelBevel))
+	fs.Float64Var(&wear, "wear", txsfDefaultWear, fmt.Sprintf("edge wear, scratches, and grime `intensity` (%g..%g; uses preset default when omitted, %g with the single-map presets)", txsfMinWear, txsfMaxWear, mediatexpixelscale.DefaultTexPanelWear))
 	fs.BoolVar(&emissive, "emissive", true, "generate emissive status strips, conduits, and indicator accents")
+	fs.StringVar(&tint, "tint", string(mediatexpixelscale.DefaultTexPanelPreset), "with the single-map presets, armour colour `palette` ("+strings.Join(mediatexpixelscale.ListTexPanelPresets(), ", ")+")")
+	fs.StringVar(&mode, "mode", "albedo", "with the single-map presets, the `map` to write: albedo, height (grayscale height) or emissive (the glowing lights on black)")
+	fs.IntVar(&width, "width", txsfDefaultSize, fmt.Sprintf("with the single-map presets, output `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim))
+	fs.IntVar(&height, "height", txsfDefaultSize, fmt.Sprintf("with the single-map presets, output `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txsfMinSize, txsfMaxSize)
 	fs.Int64Var(&seed, "seed", txsfDefaultSeed, "deterministic integer `seed` for panel layout, greebles, and surface wear")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex scifi takes no positional arguments, got %d", len(args))
 		}
@@ -187,10 +198,28 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			return clikit.Usagef("gen tex scifi requires -o <dir-or-prefix.png>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(preset)); txsfPanelPresets[key] != "" {
+			return tpnlRun(a, set, txsfPanelArgs{
+				preset: key, out: out, tint: tint, mode: strings.ToLower(strings.TrimSpace(mode)),
+				width: width, height: height, panels: panels,
+				bevel: bevel, wear: wear, emissive: emissive, seed: seed, asJSON: asJSON,
+			})
+		}
+		for _, name := range txsfPanelOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(txsfPanelNames, ", "))
+			}
+		}
 		spec, err := txsfLookupPreset(preset)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
+		if width != height {
+			return clikit.Usagef("-size takes one number, N, with -preset %s, whose maps are square", spec.name)
+		}
+		size := width
 		if err := txsfCheckIntRange("size", size, txsfMinSize, txsfMaxSize); err != nil {
 			return err
 		}
@@ -436,7 +465,7 @@ func txsfLookupPreset(name string) (txsfPresetSpec, error) {
 			panelHeightRange: 0.16,
 		}, nil
 	default:
-		return txsfPresetSpec{}, fmt.Errorf("unknown preset %q (expected one of: %s)", name, strings.Join(txsfPresetNames, ", "))
+		return txsfPresetSpec{}, fmt.Errorf("unknown preset %q (expected one of: %s)", name, strings.Join(append(append([]string{}, txsfPresetNames...), txsfPanelNames...), ", "))
 	}
 }
 

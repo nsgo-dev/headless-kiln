@@ -246,6 +246,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex corrugated` | `texcorrugatedtin` and `texcorrugatedrust` |
 | `gen tex chainlink` | `texchainlinkfence` |
 | `gen tex metalplate` | `texmetal` |
+| `gen tex scifi` | `texpanel` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

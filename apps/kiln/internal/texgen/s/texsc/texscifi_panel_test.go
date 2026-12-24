@@ -1,4 +1,4 @@
-package texpa
+package texsc
 
 import (
 	"bytes"
@@ -10,21 +10,21 @@ import (
 	"testing"
 )
 
-func TestTexPanelCLIOperations(t *testing.T) {
+func TestTexScifiPanelCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "hull.png")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "panel",
+		"gen", "tex", "scifi", "-preset", "armor-plates",
 		"-width", "128",
 		"-height", "96",
-		"-mode", "bulkhead",
-		"-preset", "orbital-white",
-		"-grid", "4",
+		"-preset", "ribbed-bulkhead",
+		"-tint", "orbital-white",
+		"-panels", "4",
 		"-bevel", "0.05",
 		"-wear", "0.25",
-		"-lights",
+		"-emissive",
 		"-seed", "7",
 		"-o", outPath,
 		"-json",
@@ -63,12 +63,12 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "panel",
+		"gen", "tex", "scifi", "-preset", "armor-plates",
 		"-width", "64",
 		"-height", "64",
-		"-mode", "greeble",
-		"-preset", "cyber-dark",
-		"-heightmap",
+		"-preset", "greeble",
+		"-tint", "cyber-dark",
+		"-mode", "height",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex panel heightmap exit %d, stderr=%s", code, stderr.String())
@@ -91,12 +91,12 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "panel",
+		"gen", "tex", "scifi", "-preset", "armor-plates",
 		"-width", "96",
 		"-height", "96",
-		"-mode", "trim",
-		"-preset", "cyber-dark",
-		"-emissive",
+		"-preset", "trim",
+		"-tint", "cyber-dark",
+		"-mode", "emissive",
 		"-o", emissiveOut,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -111,25 +111,25 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexPanelCLIUsageErrors(t *testing.T) {
+func TestTexScifiPanelCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "panel"},
-		{"gen", "tex", "panel", "extra-arg", "-o", outPath},
-		{"gen", "tex", "panel", "-heightmap", "-emissive", "-o", outPath},
-		{"gen", "tex", "panel", "-mode", "unknown", "-o", outPath},
-		{"gen", "tex", "panel", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "panel", "-width", "32", "-o", outPath},
-		{"gen", "tex", "panel", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "panel", "-height", "16", "-o", outPath},
-		{"gen", "tex", "panel", "-grid", "1", "-o", outPath},
-		{"gen", "tex", "panel", "-grid", "32", "-o", outPath},
-		{"gen", "tex", "panel", "-bevel", "0.005", "-o", outPath},
-		{"gen", "tex", "panel", "-bevel", "0.5", "-o", outPath},
-		{"gen", "tex", "panel", "-wear", "-0.1", "-o", outPath},
-		{"gen", "tex", "panel", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates"},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "extra-arg", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-mode", "normal", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-tint", "unknown", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-width", "32", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-height", "16", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-panels", "1", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-panels", "32", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-bevel", "0.005", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-bevel", "0.5", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "scifi", "-preset", "armor-plates", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -141,7 +141,7 @@ func TestTexPanelCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits one valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "panel", "-heightmap", "-emissive", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "scifi", "-preset", "armor-plates", "-mode", "normal", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("mutually exclusive flags with -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
@@ -150,5 +150,19 @@ func TestTexPanelCLIUsageErrors(t *testing.T) {
 	}
 	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
+	}
+}
+
+func TestTexScifiPanelFlagsOnOwnPresets(t *testing.T) {
+	outDir := t.TempDir()
+	for _, args := range [][]string{
+		{"gen", "tex", "scifi", "-o", outDir, "-tint", "titanium"},
+		{"gen", "tex", "scifi", "-o", outDir, "-preset", "deck", "-mode", "height"},
+		{"gen", "tex", "scifi", "-o", outDir, "-preset", "cyber", "-width", "128"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
 	}
 }
