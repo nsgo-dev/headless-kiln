@@ -49,7 +49,7 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&margin, "margin", mediatexfoam.DefaultDilateMargin, "dilation margin in `pixels` (0 fills the entire image)")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DilateModeAlpha), "foreground detection `mode`: alpha, color or mask")
 	fs.StringVar(&methodStr, "method", string(mediatexfoam.DilateMethodDiffusion), "color propagation `method`: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi)")
-	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha threshold `0..254` for alpha mode (pixels with A > threshold are foreground)")
+	fs.IntVar(&alphaThreshold, "alpha-threshold", 1, "lowest alpha `1..255` a pixel needs to count as foreground in alpha mode")
 	fs.StringVar(&bgStr, "bg", "#000000", "background gutter hex `color` (#RRGGBB) for color mode")
 	fs.Float64Var(&bgTolerance, "bg-tolerance", mediatexfoam.DefaultDilateBGTolerance, "RGB distance `tolerance` from -bg for color mode")
 	fs.StringVar(&maskPath, "mask", "", "foreground mask PNG `file` for mask mode (luminance > 0.5 is foreground)")
@@ -75,8 +75,8 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if margin < 0 {
 			return clicore.Usagef("-margin must be >= 0, got %d", margin)
 		}
-		if alphaThreshold < 0 || alphaThreshold > 254 {
-			return clicore.Usagef("-alpha-threshold must be between 0 and 254, got %d", alphaThreshold)
+		if alphaThreshold < 1 || alphaThreshold > 255 {
+			return clicore.Usagef("-alpha-threshold must be between 1 and 255, got %d", alphaThreshold)
 		}
 
 		var keepAlphaSet, bgSet, bgToleranceSet bool

@@ -30,7 +30,7 @@ func tbndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha cutoff `value` (0..254); pixels with A > threshold count as visible")
+	fs.IntVar(&alphaThreshold, "alpha-threshold", 1, "lowest alpha `value` (1..255) a pixel needs to count as visible")
 	fs.IntVar(&margin, "margin", 0, "transparent border padding in `pixels` (0..256) around the trimmed bounding box when writing -o")
 	fs.BoolVar(&pow2, "pow2", false, "expand trimmed canvas centered up to the next power-of-two width and height when writing -o")
 	fs.BoolVar(&square, "square", false, "pad trimmed canvas centered to a square (max(w,h) x max(w,h)) when writing -o")
@@ -41,8 +41,8 @@ func tbndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("texbounds takes one image <input-image>, got %d arguments", len(args))
 		}
-		if alphaThreshold < 0 || alphaThreshold > 254 {
-			return clikit.Usagef("-alpha-threshold must be between 0 and 254, got %d", alphaThreshold)
+		if alphaThreshold < 1 || alphaThreshold > 255 {
+			return clikit.Usagef("-alpha-threshold must be between 1 and 255, got %d", alphaThreshold)
 		}
 		if margin < 0 || margin > 256 {
 			return clikit.Usagef("-margin must be between 0 and 256, got %d", margin)

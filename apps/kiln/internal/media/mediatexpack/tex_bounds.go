@@ -13,13 +13,12 @@ import (
 )
 
 const (
-	tbndMaxAlphaThreshold = 254
-	tbndMaxMargin         = 256
+	tbndMaxMargin = 256
 )
 
 // TexBoundsOptions configures AnalyzeTextureBounds and AnalyzeTextureBoundsFile.
 type TexBoundsOptions struct {
-	// AlphaThreshold is the exclusive alpha cutoff (0..254); pixels with A > AlphaThreshold are visible.
+	// AlphaThreshold is the lowest alpha a pixel needs to count as visible (1..255); 0 means 1.
 	AlphaThreshold uint8
 	// Margin adds transparent pixel padding around the trimmed bounding box (0..256).
 	Margin int
@@ -67,6 +66,7 @@ func AnalyzeTextureBounds(src image.Image, opts TexBoundsOptions) (*image.NRGBA,
 		return nil, TexBoundsReport{}, err
 	}
 
+	alphaThreshold := max(opts.AlphaThreshold, 1)
 	in := InternalToNRGBA(src)
 	w, h := in.Bounds().Dx(), in.Bounds().Dy()
 	if w <= 0 || h <= 0 {
@@ -89,7 +89,7 @@ func AnalyzeTextureBounds(src image.Image, opts TexBoundsOptions) (*image.NRGBA,
 			default:
 				semiTransPixels++
 			}
-			if a > opts.AlphaThreshold {
+			if a >= alphaThreshold {
 				occupiedPixels++
 				if x < minX {
 					minX = x
@@ -194,7 +194,7 @@ func AnalyzeTextureBoundsFile(inPath, outPath string, opts TexBoundsOptions) (Te
 
 	if trimmedOut != "" {
 		if !report.HasContent || outImg == nil {
-			return TexBoundsReport{}, fmt.Errorf("media: cannot write trimmed image %s: input has no pixels above alpha threshold %d", trimmedOut, opts.AlphaThreshold)
+			return TexBoundsReport{}, fmt.Errorf("media: cannot write trimmed image %s: input has no pixels at or above alpha threshold %d", trimmedOut, max(opts.AlphaThreshold, 1))
 		}
 		if err := os.MkdirAll(filepath.Dir(trimmedOut), 0o755); err != nil {
 			return TexBoundsReport{}, fmt.Errorf("media: mkdir %s: %w", filepath.Dir(trimmedOut), err)
@@ -209,9 +209,6 @@ func AnalyzeTextureBoundsFile(inPath, outPath string, opts TexBoundsOptions) (Te
 }
 
 func tbndValidateOptions(opts TexBoundsOptions) error {
-	if opts.AlphaThreshold > tbndMaxAlphaThreshold {
-		return fmt.Errorf("media: alpha-threshold must be between 0 and %d, got %d", tbndMaxAlphaThreshold, opts.AlphaThreshold)
-	}
 	if opts.Margin < 0 || opts.Margin > tbndMaxMargin {
 		return fmt.Errorf("media: margin must be between 0 and %d, got %d", tbndMaxMargin, opts.Margin)
 	}

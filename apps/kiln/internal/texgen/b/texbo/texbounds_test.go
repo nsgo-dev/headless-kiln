@@ -78,8 +78,8 @@ func TestTexBoundsCLIUsageErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"texbounds"},
 		{"texbounds", imgPath, imgPath},
-		{"texbounds", imgPath, "-alpha-threshold", "-1"},
-		{"texbounds", imgPath, "-alpha-threshold", "255"},
+		{"texbounds", imgPath, "-alpha-threshold", "0"},
+		{"texbounds", imgPath, "-alpha-threshold", "256"},
 		{"texbounds", imgPath, "-margin", "-1"},
 		{"texbounds", imgPath, "-margin", "257"},
 	}

@@ -22,7 +22,7 @@ const (
 )
 
 const (
-	ttrmMaxAlphaThreshold = 254
+	ttrmMaxAlphaThreshold = 255
 	ttrmMaxTolerance      = 255
 	ttrmMaxPadding        = 4096
 )
@@ -31,8 +31,7 @@ const (
 type TexTrimOptions struct {
 	// Mode selects margin detection: "alpha" (default) or "color".
 	Mode string
-	// AlphaThreshold is the inclusive alpha cutoff (0..254) for "alpha" mode;
-	// pixels with alpha <= AlphaThreshold are trimmed.
+	// AlphaThreshold is the lowest alpha a pixel needs to be kept in "alpha" mode (1..255), 0 meaning 1; pixels below it are trimmed.
 	AlphaThreshold int
 	// BgColor is an optional hex color (#RRGGBB, RRGGBB, #RGB, or RGB) for "color" mode.
 	// When empty, the top-left pixel (0,0) is sampled as the background color.
@@ -53,7 +52,7 @@ type TexTrimOptions struct {
 func DefaultTexTrimOptions() TexTrimOptions {
 	return TexTrimOptions{
 		Mode:           TexTrimModeAlpha,
-		AlphaThreshold: 0,
+		AlphaThreshold: 1,
 		Tolerance:      0,
 		Padding:        0,
 	}
@@ -253,7 +252,7 @@ func ttrmResolveOptions(opts TexTrimOptions) (ttrmResolved, error) {
 	}
 
 	if opts.AlphaThreshold < 0 || opts.AlphaThreshold > ttrmMaxAlphaThreshold {
-		return ttrmResolved{}, fmt.Errorf("media: alpha-threshold must be in [0, %d], got %d", ttrmMaxAlphaThreshold, opts.AlphaThreshold)
+		return ttrmResolved{}, fmt.Errorf("media: alpha-threshold must be in [1, %d], got %d", ttrmMaxAlphaThreshold, opts.AlphaThreshold)
 	}
 	if opts.Tolerance < 0 || opts.Tolerance > ttrmMaxTolerance {
 		return ttrmResolved{}, fmt.Errorf("media: tolerance must be in [0, %d], got %d", ttrmMaxTolerance, opts.Tolerance)
@@ -264,7 +263,7 @@ func ttrmResolveOptions(opts TexTrimOptions) (ttrmResolved, error) {
 
 	res := ttrmResolved{
 		mode:           mode,
-		alphaThreshold: uint8(opts.AlphaThreshold),
+		alphaThreshold: uint8(max(opts.AlphaThreshold, 1)),
 		tolerance:      opts.Tolerance,
 		padding:        opts.Padding,
 		square:         opts.Square,
@@ -310,7 +309,7 @@ func ttrmParseHexColor(s string) (color.NRGBA, error) {
 
 func ttrmIsBackground(r, g, b, a uint8, mode string, alphaThreshold, bgR, bgG, bgB uint8, tolerance int) bool {
 	if mode == TexTrimModeAlpha {
-		return a <= alphaThreshold
+		return a < alphaThreshold
 	}
 	return ttrmAbsDiff(r, bgR) <= tolerance &&
 		ttrmAbsDiff(g, bgG) <= tolerance &&
