@@ -28,7 +28,7 @@ func TestTexShingleCLIJSONAndMultiMap(t *testing.T) {
 		"-out-ao", outAO,
 		"-width", "64",
 		"-height", "64",
-		"-preset", "fishscale",
+		"-preset", "cedar",
 		"-mode", "albedo",
 		"-rows", "6",
 		"-cols", "6",
@@ -72,7 +72,7 @@ func TestTexShingleCLIJSONAndMultiMap(t *testing.T) {
 	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
-	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "fishscale" || doc.Mode != "albedo" || doc.Seed != 77 {
+	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "cedar" || doc.Mode != "albedo" || doc.Seed != 77 {
 		t.Fatalf("unexpected report fields: %+v", doc)
 	}
 	if doc.Output != outAlbedo || doc.OutNormal != outNormal || doc.OutRoughness != outRough || doc.OutHeight != outHeight || doc.OutAO != outAO {
@@ -133,6 +133,7 @@ func TestTexShingleCLIValidationErrors(t *testing.T) {
 		{"missing-o", []string{"gen", "tex", "shingle", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "shingle", "-o", out, "extra", "-json"}, ExitUsage},
 		{"bad-preset", []string{"gen", "tex", "shingle", "-o", out, "-preset", "bamboo", "-json"}, ExitUsage},
+		{"moved-preset", []string{"gen", "tex", "shingle", "-o", out, "-preset", "fishscale", "-json"}, ExitUsage},
 		{"bad-mode", []string{"gen", "tex", "shingle", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
 		{"small-width", []string{"gen", "tex", "shingle", "-o", out, "-width", "4", "-json"}, ExitUsage},
 		{"bad-rows", []string{"gen", "tex", "shingle", "-o", out, "-rows", "1", "-json"}, ExitUsage},
