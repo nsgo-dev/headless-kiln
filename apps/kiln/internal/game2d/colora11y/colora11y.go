@@ -15,7 +15,7 @@ import (
 // Vision is a colour vision a colour is seen with.
 type Vision string
 
-// The visions colours are checked under. Normal and the three dichromacies are NSGo Game's a11y modes; a11y has no achromatopsia, so Kiln simulates it as kiln texcolorblind does, with Rec. 709 luminance in linear RGB. NSGo Game issue: https://github.com/nsgo-dev/nsgo-game/issues/4154
+// The visions colours are checked under, NSGo Game's a11y modes but high contrast; a11y simulates achromatopsia with Rec. 709 luminance in linear RGB, as kiln texcolorblind does.
 const (
 	Normal        Vision = "normal"
 	Protanopia    Vision = "protanopia"
@@ -32,10 +32,6 @@ var (
 
 // ParseVision parses a vision name; a11y.ParseColorVision's aliases (none for normal) are accepted, its high-contrast mode is not a vision.
 func ParseVision(s string) (Vision, bool) {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if Vision(s) == Achromatopsia {
-		return Achromatopsia, true
-	}
 	m, ok := a11y.ParseColorVision(s)
 	if !ok || m == a11y.VisionHighContrast {
 		return "", false
@@ -45,21 +41,15 @@ func ParseVision(s string) (Vision, bool) {
 
 func (v Vision) mode() (a11y.ColorVision, bool) {
 	m, ok := a11y.ParseColorVision(string(v))
-	return m, ok && v != Achromatopsia
+	return m, ok && m != a11y.VisionHighContrast
 }
 
-// Simulate returns c as v sees it at severity in [0, 1]: a11y.Simulate at full severity and a11y.SimulateAt below it, or for achromatopsia linear RGB moved toward its Rec. 709 luminance by severity. Normal vision and severity 0 return c; alpha is kept.
+// Simulate returns c as v sees it at severity in [0, 1]: a11y.Simulate at full severity and a11y.SimulateAt below it. Normal vision and severity 0 return c; alpha is kept.
 func Simulate(c core.Color, v Vision, severity float64) core.Color {
 	if v == Normal || !(severity > 0) {
 		return c
 	}
 	severity = min(severity, 1)
-	if v == Achromatopsia {
-		r, g, b, _ := c.Components()
-		lr, lg, lb := linear(r), linear(g), linear(b)
-		y := 0.2126*lr + 0.7152*lg + 0.0722*lb
-		return pack(encode(lr+(y-lr)*severity), encode(lg+(y-lg)*severity), encode(lb+(y-lb)*severity), uint32(c&0xff))
-	}
 	m, ok := v.mode()
 	if !ok {
 		return c
@@ -155,14 +145,6 @@ func linear(u float64) float64 {
 		return u / 12.92
 	}
 	return math.Pow((u+0.055)/1.055, 2.4)
-}
-
-func encode(c float64) float64 {
-	c = min(max(c, 0), 1)
-	if c <= 0.0031308 {
-		return 12.92 * c
-	}
-	return 1.055*math.Pow(c, 1/2.4) - 0.055
 }
 
 func pack(r, g, b float64, alpha uint32) core.Color {

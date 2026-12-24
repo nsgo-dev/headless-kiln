@@ -60,7 +60,7 @@ func (r *Result) NSGoSheet(frames map[string]mediasprite.SpriteRect, atlasW, atl
 	return sheet, nil
 }
 
-// EncodeNSGoScene writes an NSGo Game 2D scene named name the size of the sprite, an object per shard of sheet (from NSGoSheet) with its origin at the shard's centre of mass where it lies on the sprite, so at rest the shards rebuild it. A shard with collider pieces is a dynamic body2d of its mass moving at its Velocity of momentum, with a collider2d of shape sprite; one without is a plain sprite. NSGo Game collides a dynamic sprite body on the convex hull of its pieces rather than each piece (nsgo-game v0.7.0 pkg/sceneformat/physics.go:1272 and physics_sprite.go:168, https://github.com/nsgo-dev/nsgo-game/issues/4231), so a shard concave in the sprite's outline collides a little wider than its pixels.
+// EncodeNSGoScene writes an NSGo Game 2D scene named name the size of the sprite, an object per shard of sheet (from NSGoSheet) with its origin at the shard's centre of mass where it lies on the sprite, so at rest the shards rebuild it. A shard with collider pieces is a dynamic body2d of its mass moving at its Velocity of momentum, with a collider2d of shape sprite; one without is a plain sprite. NSGo Game collides a dynamic sprite body on a compound of its pieces, so a shard concave in the sprite's outline collides on its pixels.
 func (r *Result) EncodeNSGoScene(sheet *spritephysics.Sheet, name, atlas string, momentum float64) ([]byte, error) {
 	if len(sheet.Frames) != len(r.Shards) {
 		return nil, fmt.Errorf("nsgo: %d frames for %d shards", len(sheet.Frames), len(r.Shards))

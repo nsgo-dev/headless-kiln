@@ -2,7 +2,6 @@ package parallax
 
 import (
 	"fmt"
-	"math"
 	"path"
 	"strings"
 
@@ -31,7 +30,7 @@ func NSGoAtlasName(l Layer) string {
 //
 // The scene's virtual viewport is one layer, Width x Height, and its camera rests at the world origin, where every layer shows its PNG exactly as it is: NSGo Game scrolls a layer by its parallax factor times the camera's position (pkg/sceneformat/build.go:1906), so at the origin no factor moves any layer, and each layer's picture sits centred on it, from -Width/2, -Height/2. Layers come farthest first, ordered from 0, each with its scroll factor as parallaxX and parallaxY, as parallax.tscn sets scroll_scale on both axes: panning the camera by d moves a layer by its factor times d on screen.
 //
-// With Tile blend each layer repeats every Width points. NSGo Game repeats a layer by drawing it at whole multiples of repeatWidth over just the periods the camera sees, which covers the view only when the layer's content lies in [0, repeatWidth) (pkg/sceneformat/build.go:2008-2013 and :1968-1976, https://github.com/nsgo-dev/nsgo-game/issues/4240); a picture from -Width/2 would leave the view's right part empty. So a repeating layer shows its picture as two sprites of two frames that cover [0, Width) exactly once: the picture's head, from its left edge, at Width/2, and its tail, the rest, at 0, which is the same periodic picture. For an odd Width the split falls on the nearest whole column, half a point from Width/2, and the edge of the view can miss half a point of a period.
+// With Tile blend each layer repeats every Width points; NSGo Game picks the copies it draws from the layer's content bounds as well as the view, so the picture centred on the origin covers the view at any pan.
 func NSGo(m Manifest) (scene []byte, atlases []NSGoFile, err error) {
 	if m.Width < 1 || m.Height < 1 {
 		return nil, nil, fmt.Errorf("parallax: nsgo needs a layer size, got %dx%d", m.Width, m.Height)
@@ -58,27 +57,11 @@ func NSGo(m Manifest) (scene []byte, atlases []NSGoFile, err error) {
 			ParallaxX: &f,
 			ParallaxY: &f,
 		}
-		sheet := &spritephysics.Sheet{Version: 1, Width: m.Width, Height: m.Height}
-		piece := func(name string, col, width int, x float64) {
-			sheet.Frames = append(sheet.Frames, spritephysics.FrameShapes{Name: name, X: col, W: width, H: m.Height, SourceW: width, SourceH: m.Height})
-			ld.Objects = append(ld.Objects, sceneformat.ObjectDoc{
-				ID: name, X: float32(x), Y: float32(-h / 2),
-				Sprite: &sceneformat.SpriteRef{Atlas: atlas, Frame: name},
-			})
-		}
-		// x is where the picture's left edge goes in the layer, -Width/2 brought into [0, Width) for a repeating layer; k is how many of its columns fall past Width there.
-		x := -w / 2
-		k := 0
-		if repeat {
-			x = math.Mod(x, w) + w
-			k = int(math.Round(x)) % m.Width
-		}
-		if k == 0 {
-			piece(stem, 0, m.Width, x)
-		} else {
-			piece(stem+"-head", 0, m.Width-k, x)
-			piece(stem+"-tail", m.Width-k, k, x-float64(k))
-		}
+		sheet := &spritephysics.Sheet{Version: 1, Width: m.Width, Height: m.Height, Frames: []spritephysics.FrameShapes{{Name: stem, W: m.Width, H: m.Height, SourceW: m.Width, SourceH: m.Height}}}
+		ld.Objects = []sceneformat.ObjectDoc{{
+			ID: stem, X: float32(-w / 2), Y: float32(-h / 2),
+			Sprite: &sceneformat.SpriteRef{Atlas: atlas, Frame: stem},
+		}}
 		if repeat {
 			ld.RepeatX = true
 			ld.RepeatWidth = float32(m.Width)

@@ -53,10 +53,10 @@ A point where the spline turns by at least `corners.angle` gets the `outer` spri
 | Engine | Files | Holds |
 |---|---|---|
 | preview | `<name>.preview.png` | The shape drawn on the CPU, the same pixels on every run; `-show-collider` draws the collider over it. |
-| `nsgo` | `<name>.scene.yaml` | NSGo Game `polygon2d` objects for the fill, each tile and each corner, and a static `segment` collider per collider edge. |
+| `nsgo` | `<name>.scene.yaml` | NSGo Game `polygon2d` objects for the fill, each tile and each corner, and a static `chain` collider along each collider outline, looped on a closed shape. |
 | `godot` | `<name>.tscn` | Per spline a repeating `Polygon2D` fill, a `Polygon2D` per sprite listing its tiles, and a `StaticBody2D` with a `CollisionPolygon2D` (closed) or a `ConcavePolygonShape2D` of segments (open). |
 | `unity` | `<name>.spriteshape.json`, `KilnSpriteShape.cs` | Assets > Kiln > Build Sprite Shape on the sidecar makes a prefab of mesh renderers with a `PolygonCollider2D` (closed) or `EdgeCollider2D` (open). `-unitypackage` packs them with the sprites. |
 
-Godot gets `Polygon2D`s rather than a textured `Line2D` because a `Line2D` repeats one texture along the whole line, so it could not change sprites between segments or place corners. NSGo Game scenes get one object per tile and segment colliders because `polygon2d` takes a single outline and `collider2d` has no polygon or chain shape.
+Godot gets `Polygon2D`s rather than a textured `Line2D` because a `Line2D` repeats one texture along the whole line, so it could not change sprites between segments or place corners. NSGo Game scenes get one object per tile because `polygon2d` takes a single outline.
 
 `collider.offset` moves the collider out (or, negative, in) along the normal, and `collider.tolerance` simplifies it, two pixels by default.

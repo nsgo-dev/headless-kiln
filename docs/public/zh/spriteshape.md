@@ -53,10 +53,10 @@ splines:
 | 引擎 | 文件 | 内容 |
 |---|---|---|
 | 预览 | `<name>.preview.png` | 在 CPU 上绘制的形状，每次运行像素相同；`-show-collider` 会把碰撞体画在上面。 |
-| `nsgo` | `<name>.scene.yaml` | NSGo Game 的 `polygon2d` 对象：填充、每块边缘和每个转角各一个，另有每条碰撞边一个静态 `segment` 碰撞体。 |
+| `nsgo` | `<name>.scene.yaml` | NSGo Game 的 `polygon2d` 对象：填充、每块边缘和每个转角各一个，另有沿每条碰撞轮廓的一个静态 `chain` 碰撞体，封闭形状首尾相连。 |
 | `godot` | `<name>.tscn` | 每条样条一个平铺的 `Polygon2D` 填充、每种精灵一个列出其各块的 `Polygon2D`，以及一个 `StaticBody2D`，闭合时带 `CollisionPolygon2D`，开放时带由线段组成的 `ConcavePolygonShape2D`。 |
 | `unity` | `<name>.spriteshape.json`、`KilnSpriteShape.cs` | 对边车文件执行 Assets > Kiln > Build Sprite Shape，会生成由网格渲染器组成的预制体，闭合时带 `PolygonCollider2D`，开放时带 `EdgeCollider2D`。`-unitypackage` 会把它们和精灵一起打包。 |
 
-Godot 用的是 `Polygon2D` 而不是带贴图的 `Line2D`，因为 `Line2D` 沿整条线重复同一张贴图，无法在段之间换精灵，也放不了转角。NSGo Game 场景里每块一个对象、碰撞体用线段，是因为 `polygon2d` 只接受一条轮廓，而 `collider2d` 没有多边形或链形状。
+Godot 用的是 `Polygon2D` 而不是带贴图的 `Line2D`，因为 `Line2D` 沿整条线重复同一张贴图，无法在段之间换精灵，也放不了转角。NSGo Game 场景里每块一个对象，是因为 `polygon2d` 只接受一条轮廓。
 
 `collider.offset` 让碰撞体沿法线向外移动（负值向内），`collider.tolerance` 控制碰撞体的简化程度，默认两个像素。

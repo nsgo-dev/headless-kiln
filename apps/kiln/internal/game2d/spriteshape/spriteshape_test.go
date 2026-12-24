@@ -504,7 +504,7 @@ func TestUnity(t *testing.T) {
 	}
 }
 
-// TestNSGoSceneLoads writes the shape as an NSGo Game scene beside its sprites, loads it through kiln's 2D loader, builds its physics with NSGo Game and drops a ball on the flat top of a block, which must come to rest on it.
+// TestNSGoSceneLoads writes the shape as an NSGo Game scene beside its sprites, loads it through kiln's 2D loader, builds its physics with NSGo Game, one chain body per collider outline, and drops a ball on the flat top of a block, which must come to rest on it.
 func TestNSGoSceneLoads(t *testing.T) {
 	src := strings.Replace(platform, "splines:\n", `splines:
   - name: block
@@ -544,9 +544,7 @@ func TestNSGoSceneLoads(t *testing.T) {
 			}
 		}
 	}
-	segs := 0
 	for _, b := range r.Splines {
-		segs += len(b.Collider)
 		tiles += 1 + len(b.Corners)
 		for _, sg := range b.Segments {
 			tiles += len(sg.Tiles)
@@ -567,12 +565,13 @@ func TestNSGoSceneLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ps.RigidBodies2D) != segs {
-		t.Fatalf("%d bodies, want one per collider segment, %d", len(ps.RigidBodies2D), segs)
+	// Each collider outline is one chain, which collider2d takes since NSGo Game 4116.
+	if len(ps.RigidBodies2D) != len(r.Splines) {
+		t.Fatalf("%d bodies, want one per spline, %d", len(ps.RigidBodies2D), len(r.Splines))
 	}
 	for id, rb := range ps.RigidBodies2D {
-		if rb.Shape.Kind != physics.ShapeSegment {
-			t.Errorf("%s is a %v, want a segment", id, rb.Shape.Kind)
+		if rb.Shape.Kind != physics.ShapeChain {
+			t.Errorf("%s is a %v, want a chain", id, rb.Shape.Kind)
 		}
 	}
 	ppu := r.PixelsPerUnit

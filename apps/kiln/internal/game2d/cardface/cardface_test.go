@@ -167,7 +167,10 @@ func TestRulesAndTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := cardFields(&set.Cards[0], "Strike", map[string]string{"flavor": "Swing."})
+	f, err := cardFields(&set.Cards[0], "Strike", func(s string) string { return s }, map[string]string{"flavor": "Swing."})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := tpl.expand(f); got != "{ATTACK} One Enemy: 6/Swing." {
 		t.Errorf("expand = %q", got)
 	}
@@ -444,5 +447,89 @@ func TestPrint(t *testing.T) {
 	}
 	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
 		t.Errorf("the PNG with pHYs does not decode: %v", err)
+	}
+}
+
+// TestCardSetPresentation draws a card set whose cards carry their own rules text, flavour, attributes and art, which deck.ParseCardSet reads since NSGo Game 4145: the text fills its placeholders from the effects, the flavour and attributes are template fields and the art resolves against the card set's directory, while the layout's cards still override them.
+func TestCardSetPresentation(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "cards", "pics"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	art, err := os.ReadFile(filepath.Join("testdata", "art", "strike.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cards", "pics", "slash.png"), art, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	deckSrc := `version: 1
+cards:
+  - id: slash
+    name: Slash
+    cost: 1
+    type: attack
+    rarity: common
+    target: one_enemy
+    effects:
+      - {op: damage, args: {amount: 7}}
+    art: pics/slash.png
+    text: Deal {amount} damage twice.
+    flavor: Quick and low.
+    attrs: {faction: ember}
+  - id: guard
+    name: Guard
+    cost: 1
+    type: skill
+    rarity: common
+    target: self
+    effects:
+      - {op: block, args: {amount: 5}}
+    flavor: Hold.
+`
+	deckPath := filepath.Join(dir, "cards", "set.yaml")
+	if err := os.WriteFile(deckPath, []byte(deckSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := deck.ParseCardSet([]byte(deckSrc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := `version: 1
+art: {rect: [18, 56, 214, 136], path: 'art/{id}.png'}
+boxes:
+  - {name: rules, text: '{rules}', rect: [26, 212, 198, 60]}
+  - {name: flavor, text: '{flavor}', rect: [26, 280, 198, 20]}
+  - {name: faction, text: '{attrs.faction}', rect: [26, 310, 198, 20]}
+cards:
+  guard: {flavor: Stand firm.}
+`
+	res, err := Build(Options{Layout: parse(t, src), LayoutFile: "t.cardface.yaml", LayoutData: []byte(src), BaseDir: dir, Deck: set, DeckFile: deckPath, DeckData: []byte(deckSrc)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]map[string]string{}
+	for _, f := range res.Faces {
+		boxes[f.ID] = map[string]string{}
+		for _, b := range f.Report.Boxes {
+			boxes[f.ID][b.Name] = b.Text
+		}
+		if f.ID == "slash" && (f.Report.ArtMissing || filepath.Base(f.Report.Art) != "slash.png") {
+			t.Errorf("slash art %q, missing %v", f.Report.Art, f.Report.ArtMissing)
+		}
+	}
+	want := map[string]map[string]string{
+		"slash": {"rules": "Deal 7 damage twice.", "flavor": "Quick and low.", "faction": "ember"},
+		"guard": {"rules": "Gain 5 Block.", "flavor": "Stand firm."},
+	}
+	for id, w := range want {
+		for name, text := range w {
+			if got := boxes[id][name]; got != text {
+				t.Errorf("%s %s box %q, want %q", id, name, got, text)
+			}
+		}
+	}
+	if _, ok := boxes["guard"]["faction"]; ok {
+		t.Errorf("guard has no faction but drew %q", boxes["guard"]["faction"])
 	}
 }

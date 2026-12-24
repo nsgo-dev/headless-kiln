@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"go/format"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/farming"
 )
 
-// Data is the crop data file: NSGo Game's farming package has no file format or loader for crop kinds, only the farming.CropKind struct (https://github.com/nsgo-dev/nsgo-game/issues/4251), so each crop is written with CropKind's own field names beside the frames that show it.
+// Data is the crop data file, which adds what NSGo Game's crops document (CropsFile) has no field for: the atlas, its image, the soil frames and each crop's produce colour. Each crop is written with CropKind's own field names beside the frames that show it.
 type Data struct {
 	Version int    `json:"version"`
 	Atlas   string `json:"atlas"`
@@ -29,6 +31,20 @@ func (s *Set) DataFile(atlas, image string) ([]byte, error) {
 		return nil, err
 	}
 	return append(data, '\n'), nil
+}
+
+// CropsFile is s's crops document, the NSGo Game farming.CropBook that farming.LoadCropsFS reads and game check validates: each crop kind with its frames by stage and its withered frame.
+func (s *Set) CropsFile() ([]byte, error) {
+	b := &farming.CropBook{Version: farming.CropsFormatVersion}
+	for _, k := range s.Kinds {
+		b.Crops = append(b.Crops, k.CropKind())
+	}
+	return farming.EncodeCrops(b)
+}
+
+// CropKind is k as an NSGo Game farming.CropKind.
+func (k Kind) CropKind() farming.CropKind {
+	return farming.CropKind{ID: k.ID, Stages: k.Stages, DaysPerStage: k.DaysPerStage, Frames: k.Frames, WitheredFrame: k.Withered}
 }
 
 // GoIdent is a crop ID as an exported Go identifier.

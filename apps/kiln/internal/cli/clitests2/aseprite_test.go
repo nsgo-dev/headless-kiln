@@ -418,6 +418,9 @@ func TestAsepriteScene(t *testing.T) {
 		t.Fatalf("scene %+v, entry %q", doc.Scene, doc.States.Entry)
 	}
 	data := mustRead(t, scenePath)
+	if bytes.Contains(data, []byte("originX")) {
+		t.Fatalf("the scene sets an origin, which would override the frames' pivots:\n%s", data)
+	}
 
 	rep, err := assetcheck.Check(os.DirFS(game))
 	if err != nil {
@@ -462,6 +465,10 @@ func TestAsepriteScene(t *testing.T) {
 		t.Helper()
 		if sm.State() != state || shown() != name(frameAt(tg, ms)) {
 			t.Fatalf("%d ms into %s: state %s showing %s, want %s showing %s", ms, tg.name, sm.State(), shown(), state, name(frameAt(tg, ms)))
+		}
+		// Each trimmed frame carries the pivot in the untrimmed canvas, which NSGo Game applies on every frame change.
+		if hero.Sprite.OriginX != 4 || hero.Sprite.OriginY != 8 {
+			t.Fatalf("%d ms into %s: sprite origin %v,%v, want the pivot 4,8", ms, tg.name, hero.Sprite.OriginX, hero.Sprite.OriginY)
 		}
 	}
 	idle, attack, taunt := sceneTags[0], sceneTags[1], sceneTags[2]

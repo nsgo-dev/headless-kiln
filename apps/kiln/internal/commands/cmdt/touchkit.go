@@ -198,6 +198,16 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
+		kit, err := touchkit.Generate(layout, opts)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
+		// The layout's skins name the sharpest atlas; every scale's measures its regions in the same points.
+		top := 1
+		for _, at := range kit.Atlases {
+			top = max(top, at.Scale)
+		}
+		layout = kit.SkinLayout(touchkit.Stem(name, top) + ".json")
 		data, err := input.EncodeTouchLayout(layout)
 		if err != nil {
 			return err
@@ -213,10 +223,6 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ds[i].Locate(data)
 		}
 		doc.Diagnostics, doc.Placement = ds, placed
-		kit, err := touchkit.Generate(layout, opts)
-		if err != nil {
-			return clikit.Usagef("%v", err)
-		}
 		doc.Regions, doc.Sprites = kit.Regions, kit.Sprites
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err

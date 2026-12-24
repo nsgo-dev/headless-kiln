@@ -137,6 +137,23 @@ func sprites(l input.TouchLayout) ([]Sprite, []ControlRegions) {
 	return out, regions
 }
 
+// SkinLayout returns the kit's layout with its controls skinned by the kit's sprites: Atlas names atlas, the atlas JSON's path relative to the layout file, and each control's skin its regions by role, which input.TouchControls.SetSkinRegions draws. An 8-way d-pad's skin holds no directions: TouchControls draws both of a diagonal's over the base, and each of kiln's direction sprites is the whole pad with one arm pressed, so the second would cover the first.
+func (k *Kit) SkinLayout(atlas string) input.TouchLayout {
+	l := k.Layout
+	l.Atlas = atlas
+	l.Controls = slices.Clone(l.Controls)
+	for _, cr := range k.Regions {
+		i := slices.IndexFunc(l.Controls, func(c input.TouchControlSpec) bool { return c.ID == cr.ID })
+		r := cr.Regions
+		skin := &input.TouchSkin{Idle: r["idle"], Pressed: r["pressed"], KnobIdle: r["knobIdle"], KnobPressed: r["knobPressed"]}
+		if l.Controls[i].Kind == input.TouchKindDPad && l.Controls[i].Ways != 8 {
+			skin.Up, skin.Down, skin.Left, skin.Right = r["up"], r["down"], r["left"], r["right"]
+		}
+		l.Controls[i].Skin = skin
+	}
+	return l
+}
+
 // atlasPad and atlasExtrude keep bilinear sampling of one sprite from reading its neighbours, as kiln uikit packs.
 const (
 	atlasPad     = 2
@@ -206,7 +223,7 @@ func Stem(name string, scale int) string {
 
 // ---- Atlas JSON ----
 //
-// The atlas JSON is TexturePacker's JSON (Array), which NSGo Game's sprite.LoadAtlas reads, dividing frames by meta.scale so every scale measures them in points. meta.layout names the touch layout and meta.controls each control's regions, since a touch layout has no field that names art. https://github.com/nsgo-dev/nsgo-game/issues/4161
+// The atlas JSON is TexturePacker's JSON (Array), which NSGo Game's sprite.LoadAtlas reads, dividing frames by meta.scale so every scale measures them in points. meta.layout names the touch layout and meta.controls each control's regions by role, including the diagonals of an 8-way d-pad that a layout's skins have no place for.
 
 type tpRect struct {
 	X int `json:"x"`

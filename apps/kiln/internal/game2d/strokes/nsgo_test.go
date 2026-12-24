@@ -120,7 +120,7 @@ func TestNSGoScene(t *testing.T) {
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "nsgo-strokes.png"), got, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.01})
 }
 
-// TestNSGoSceneNotes checks what the scene cannot carry is named: a blend mode, and a layer's opacity applied stroke by stroke.
+// TestNSGoSceneNotes checks what the scene cannot carry is named, a blend mode and a layer's opacity applied stroke by stroke, and that the opacity is the layer's.
 func TestNSGoSceneNotes(t *testing.T) {
 	d := parse(t, `version: 1
 width: 32
@@ -139,12 +139,15 @@ layers:
 	if len(notes) != 2 || !strings.Contains(notes[0], "add blend") || !strings.Contains(notes[1], "opacity 0.5") {
 		t.Errorf("notes %q", notes)
 	}
-	if c := doc.Layers[0].Objects[0].Components["line2d"].(map[string]any)["color"]; c != "#ffffff80" {
-		t.Errorf("line colour %v, want the layer's opacity in its alpha", c)
+	if op := doc.Layers[0].Opacity; op == nil || *op != 0.5 {
+		t.Errorf("layer opacity %v, want 0.5", op)
+	}
+	if c := doc.Layers[0].Objects[0].Components["line2d"].(map[string]any)["color"]; c != "#ffffffff" {
+		t.Errorf("line colour %v, want the stroke's own alpha", c)
 	}
 }
 
-// TestNSGoSceneLongStroke checks a stroke with more points than sprite.Line takes stops keeps every point and a resampled width curve, and still draws.
+// TestNSGoSceneLongStroke checks a stroke of 1500 points keeps a width stop per point and still draws.
 func TestNSGoSceneLongStroke(t *testing.T) {
 	var b strings.Builder
 	for i := range 1500 {
@@ -154,7 +157,7 @@ func TestNSGoSceneLongStroke(t *testing.T) {
 	d := parse(t, "version: 1\nwidth: 64\nheight: 32\nlayers:\n  - frames:\n      - frame: 1\n        strokes:\n          - {thickness: 4, points: ["+strings.TrimSuffix(b.String(), ", ")+"]}\n")
 	_, built, _ := buildNSGo(t, d, 1)
 	l := built.Layers[0].Lines[0].Line
-	if len(l.Points) != 1500 || len(l.WidthCurve) != nsgoMaxStops || l.WidthCurve[0].T != 0 || l.WidthCurve[nsgoMaxStops-1].T != 1 {
+	if len(l.Points) != 1500 || len(l.WidthCurve) != 1500 || l.WidthCurve[0].T != 0 || l.WidthCurve[1499].T != 1 {
 		t.Fatalf("line of %d points with %d width stops", len(l.Points), len(l.WidthCurve))
 	}
 	if len(l.Vertices()) == 0 {
@@ -162,9 +165,9 @@ func TestNSGoSceneLongStroke(t *testing.T) {
 	}
 }
 
-func TestNSGoColorAvoidsZero(t *testing.T) {
-	if got := nsgoColor(RGBA{}, 0); got == "#00000000" {
-		t.Errorf("transparent black written as %s, which NSGo Game draws opaque white", got)
+func TestNSGoColor(t *testing.T) {
+	if got := nsgoColor(RGBA{}, 0); got != "#00000000" {
+		t.Errorf("transparent black written as %s", got)
 	}
 	if got := nsgoColor(RGBA{1, 0.5, 0, 1}, 0.25); got != "#ff800040" {
 		t.Errorf("colour %s", got)

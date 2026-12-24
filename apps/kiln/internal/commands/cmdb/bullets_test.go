@@ -43,11 +43,11 @@ func TestBulletsPresetEndToEnd(t *testing.T) {
 	args := []string{"-preset", "flower", "-duration", "2s", "-area", "160x120", "-o", filepath.Join(out, "flower.bullets.yaml"),
 		"-preview", filepath.Join(out, "flower.gif"), "-strip", filepath.Join(out, "strip.png"), "-heatmap", filepath.Join(out, "heat.png"), "-sprites", filepath.Join(dir, "sprites"), "-scale", "0.5"}
 	doc, _ := runBullets(t, ExitOK, args...)
-	if !doc.OK || doc.Command != "bullets" || doc.Preset != "flower" || len(doc.Patterns) != 8 || doc.Steps != 120 || doc.FPS != 60 {
+	if !doc.OK || doc.Command != "bullets" || doc.Preset != "flower" || len(doc.Patterns) != 1 || doc.Steps != 120 || doc.FPS != 60 {
 		t.Fatalf("report %+v", doc)
 	}
-	if doc.Patterns[0].Name != "flower-1" || doc.Patterns[0].Line != 3 || doc.Patterns[1].Seed != 2 {
-		t.Errorf("patterns %+v", doc.Patterns[:2])
+	if doc.Patterns[0].Name != "flower" || doc.Patterns[0].Line != 3 {
+		t.Errorf("patterns %+v", doc.Patterns)
 	}
 	if len(doc.Timeline) != 20 || doc.QA.PeakCount == 0 || len(doc.QA.Windows) != 0 || len(doc.StripTimes) != 4 {
 		t.Errorf("timeline %d samples, qa %+v, strip times %v", len(doc.Timeline), doc.QA, doc.StripTimes)
@@ -182,10 +182,10 @@ func TestBulletsParseError(t *testing.T) {
 
 func TestBulletsPatternFlag(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "wave.bullets.yaml")
-	runBullets(t, ExitOK, "-preset", "wave", "-duration", "1s", "-o", path)
-	doc, _ := runBullets(t, ExitOK, path, "-pattern", "wave-3", "-duration", "1s")
-	if len(doc.Patterns) != 1 || doc.Patterns[0].Name != "wave-3" || doc.Patterns[0].Line == 0 {
+	path := filepath.Join(dir, "aimed.bullets.yaml")
+	runBullets(t, ExitOK, "-preset", "aimed", "-duration", "1s", "-o", path)
+	doc, _ := runBullets(t, ExitOK, path, "-pattern", "aimed-3", "-duration", "1s")
+	if len(doc.Patterns) != 1 || doc.Patterns[0].Name != "aimed-3" || doc.Patterns[0].Line == 0 {
 		t.Errorf("patterns %+v", doc.Patterns)
 	}
 }

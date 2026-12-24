@@ -39,7 +39,7 @@ func Frames() []string { return []string{FrameOrb, FrameNeedle, FrameStar} }
 // BurstGap is the time between the shots of one aimed volley.
 const BurstGap = 80 * time.Millisecond
 
-// MaxPatterns bounds how many patterns one preset writes: a flower writes a ring per sample of its petal and a wave a ring per phase of its sweep.
+// MaxPatterns bounds how many patterns one preset writes, an aimed burst's shots.
 const MaxPatterns = 256
 
 // Params are a preset's settings. DefaultParams gives each preset's; Generate reads only the fields PresetFields lists for the preset, plus Name, Duration, Radius and Frame.
@@ -113,7 +113,7 @@ func PresetFields(preset string) []string {
 	return nil
 }
 
-// Generate writes the preset as a pattern file that bullets.Parse accepts. Patterns NSGo Game's three kinds cannot express in one pattern are written as several: a flower as one ring per sample of a petal, each at the speed of the rose curve there, and a wave as one ring per phase of its sweep, each firing every period: https://github.com/nsgo-dev/nsgo-game/issues/4150
+// Generate writes the preset as a pattern file that bullets.Parse accepts. A flower is one ring whose speed curve follows the rose curve over a petal, its count rounded up to whole petals, and a wave one ring of its streams sweeping by a sine of its period; an aimed burst is a pattern per shot.
 func Generate(preset string, p Params) (*bullets.File, error) {
 	if !slices.Contains(Presets(), preset) {
 		return nil, fmt.Errorf("unknown preset %q (want %s)", preset, strings.Join(Presets(), ", "))
@@ -155,27 +155,21 @@ func Generate(preset string, p Params) (*bullets.File, error) {
 			pats = append(pats, b)
 		}
 	case PresetFlower:
-		m := (p.Count + p.Arms - 1) / p.Arms
+		// A ring's i-th bullet flies at the speed curve's (i mod m)-th share, m bullets a petal, each turned i x 360/(arms m) degrees from the first petal's tip.
+		m := min((p.Count+p.Arms-1)/p.Arms, bullets.MaxCount/p.Arms)
+		b := base
+		b.Name, b.Kind, b.Count = p.Name, bullets.Ring, p.Arms*m
+		b.SpeedCurve = make([]float32, m)
 		for j := range m {
-			rel := float64(j) * 360 / float64(p.Arms*m)
-			b := base
-			b.Name, b.Kind, b.Count = numbered(p.Name, j, m), bullets.Ring, p.Arms
-			b.Angle = float32(p.Angle + rel)
-			b.Speed = float32(p.Speed * RoseSpeed(p.Arms, rel))
-			pats = append(pats, b)
+			b.SpeedCurve[j] = float32(RoseSpeed(p.Arms, float64(j)*360/float64(p.Arms*m)))
 		}
+		pats = append(pats, b)
 	case PresetWave:
-		phases := max(2, int(math.Round(p.Period.Seconds()*p.Rate)))
-		for j := range min(phases, shots) {
-			b := base
-			b.Name, b.Kind, b.Count = numbered(p.Name, j, phases), bullets.Ring, p.Arms
-			b.Angle = float32(p.Angle + p.Spread/2*math.Sin(2*math.Pi*float64(j)/float64(phases)))
-			b.Spin = 0
-			b.Delay = time.Duration(j) * interval
-			b.Interval = time.Duration(phases) * interval
-			b.Shots = (shots - j + phases - 1) / phases
-			pats = append(pats, b)
-		}
+		b := base
+		b.Name, b.Kind, b.Count = p.Name, bullets.Ring, p.Arms
+		b.Spin = 0
+		b.Sweep, b.SweepPeriod = float32(p.Spread/2), p.Period
+		pats = append(pats, b)
 	case PresetSpray:
 		b := base
 		b.Name, b.Kind, b.Count, b.Spread = p.Name, bullets.Aimed, p.Count, float32(p.Spread)

@@ -50,33 +50,28 @@ func TestPresetsRoundTripThroughParse(t *testing.T) {
 }
 
 func TestPresetShapes(t *testing.T) {
+	// A flower is one ring with a speed curve and a wave one ring with a sweep, which bullets.Pattern has since NSGo Game 4150.
 	flower := generate(t, PresetFlower, nil)
-	if len(flower.Patterns) != 8 {
-		t.Fatalf("a 48-bullet, 6-petal flower should be 8 rings, got %d", len(flower.Patterns))
+	if len(flower.Patterns) != 1 {
+		t.Fatalf("a flower should be one ring, got %d patterns", len(flower.Patterns))
 	}
-	tip, mid := flower.Patterns[0], flower.Patterns[4]
-	if tip.Kind != bullets.Ring || tip.Count != 6 || tip.Speed != 110 || mid.Speed >= tip.Speed {
-		t.Errorf("flower rings %+v / %+v: the petal tip should be the fastest", tip, mid)
+	fl := flower.Patterns[0]
+	if fl.Kind != bullets.Ring || fl.Count != 48 || fl.Speed != 110 || len(fl.SpeedCurve) != 8 || fl.SpeedCurve[0] != 1 || fl.SpeedCurve[4] >= 1 {
+		t.Errorf("flower %+v: 48 bullets with the petal tip the fastest", fl)
 	}
-	if want := float32(110 * RoseSpeed(6, 30)); math.Abs(float64(mid.Speed-want)) > 1e-4 || math.Abs(float64(mid.Speed)-44) > 1e-3 {
-		t.Errorf("between petals a flower bullet flies at %v, want %v (0.4 of 110)", mid.Speed, want)
+	if want := RoseSpeed(6, 30); math.Abs(float64(fl.SpeedCurve[4])-want) > 1e-6 || math.Abs(want-0.4) > 1e-6 {
+		t.Errorf("between petals a flower bullet flies at %v of its speed, want %v (0.4)", fl.SpeedCurve[4], want)
 	}
 	wave := generate(t, PresetWave, nil)
-	if len(wave.Patterns) != 24 {
-		t.Fatalf("a 1.2 s wave at 20 shots a second should have 24 phases, got %d", len(wave.Patterns))
+	if len(wave.Patterns) != 1 {
+		t.Fatalf("a wave should be one ring, got %d patterns", len(wave.Patterns))
 	}
-	total := 0
-	for j, p := range wave.Patterns {
-		total += p.Shots
-		if p.Interval != 1200*time.Millisecond || p.Delay != time.Duration(j)*50*time.Millisecond {
-			t.Errorf("wave phase %d fires every %v from %v", j, p.Interval, p.Delay)
-		}
+	if w := wave.Patterns[0]; w.Shots != 80 || w.Interval != 50*time.Millisecond || w.SweepPeriod != 1200*time.Millisecond || w.Sweep == 0 || w.Spin != 0 {
+		t.Errorf("a 4 s wave at 20 shots a second sweeping every 1.2 s: %+v", w)
 	}
-	if total != 80 {
-		t.Errorf("a 4 s wave at 20 shots a second fires %d shots, want 80", total)
-	}
-	if a := wave.Patterns[6].Angle; math.Abs(float64(a)-110) > 1e-4 {
-		t.Errorf("a quarter of the way through its sweep the wave points at %v degrees, want 110", a)
+	// A quarter of the way through its sweep, the sixth shot, the wave points at its angle plus half its spread.
+	if w := wave.Patterns[0]; math.Abs(float64(w.Angle+w.Sweep)-110) > 1e-4 {
+		t.Errorf("a quarter of the way through its sweep the wave points at %v degrees, want 110", w.Angle+w.Sweep)
 	}
 	aimed := generate(t, PresetAimed, nil)
 	if len(aimed.Patterns) != 3 || aimed.Patterns[2].Delay != 2*BurstGap || !aimed.Patterns[0].FaceHeading || aimed.Patterns[0].Spread != 40 {
@@ -101,7 +96,6 @@ func TestGenerateRefuses(t *testing.T) {
 		{PresetAimed, func(p *Params) { p.Spread = 0 }},
 		{PresetAimed, func(p *Params) { p.Rate = 20 }},
 		{PresetWave, func(p *Params) { p.Period = 0 }},
-		{PresetWave, func(p *Params) { p.Period, p.Duration = time.Minute, 20*time.Second }},
 		{PresetSpray, func(p *Params) { p.Spread = 400 }},
 		{PresetFlower, func(p *Params) { p.Duration = 0 }},
 	} {

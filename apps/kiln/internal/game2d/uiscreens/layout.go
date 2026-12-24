@@ -98,6 +98,10 @@ func (b *builder) toggle(id, key, label, setting, value string, checked bool, wi
 		n.Group = setting
 	} else {
 		n.Style = "switch"
+		// A theme's switch variation of toggle, as kiln uikit writes, pictures switches; the toggle type pictures radio buttons.
+		if v, ok := b.theme.File.Variations["switch"]; ok && v.Base == "toggle" {
+			n.Variation = "switch"
+		}
 		n.Bind = map[string]string{"state": setting}
 		b.spec.Bindings = append(b.spec.Bindings, Binding{ID: id, Property: "state", Path: setting})
 	}

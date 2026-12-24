@@ -548,7 +548,7 @@ make_brushes()
 
 // ---- NSGo Game ----
 //
-// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field and progress_bar types, with tab and tooltip variations of button and panel. The theme cannot give a slider, toggle, checkbox or scrollbar their pictures (gameui draws those parts in theme colours, https://github.com/nsgo-dev/nsgo-game/issues/4105), so they take the palette's colours and their sprites are there for gameui.NineSlice.
+// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field, progress_bar, slider, toggle and scrollbar types, with tab and tooltip variations of button and panel and a switch variation of toggle. Sliders, toggles, progress fills and scrollbars take their sprites as theme parts: a slider's track, fill and thumb, a progress bar's fill, a scrollbar's track and thumb, and a toggle's off picture as its track and on picture as its check, which gameui draws over the track while checked. The toggle type takes the checkbox sprites and its switch variation the toggle sprites, whose pictures hold their knob, so the switch's knob part is an empty box.
 
 func (k *Kit) nsgoFiles(name, prefix string) ([]File, error) {
 	a := &k.Atlases[0]
@@ -577,6 +577,9 @@ func (k *Kit) nsgoFiles(name, prefix string) ([]File, error) {
 	}
 	return append(out, File{Name: name + ".theme.yaml", Data: theme}), nil
 }
+
+// noKnob names the empty style box of the switch variation's knob, which the toggle sprites draw themselves.
+const noKnob = "switch_knob_none"
 
 func (k *Kit) nsgoTheme(name, prefix string) ([]byte, error) {
 	c := k.c
@@ -638,8 +641,30 @@ func (k *Kit) nsgoTheme(name, prefix string) ([]byte, error) {
 	if st := state("panel_normal", true); st != nil {
 		t.Types["panel"] = resource.WidgetStyle{Normal: st}
 	}
+	parts := func(named map[string]string) map[string]resource.ThemePartStyle {
+		out := map[string]resource.ThemePartStyle{}
+		for part, sprite := range named {
+			p := resource.ThemePartStyle{Normal: box(sprite + "_normal"), Hover: box(sprite + "_hover"), Pressed: box(sprite + "_pressed"), Disabled: box(sprite + "_disabled")}
+			if p != (resource.ThemePartStyle{}) {
+				out[part] = p
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
 	if st := state("progress_bg_normal", true); st != nil {
-		t.Types["progress_bar"] = resource.WidgetStyle{Normal: st}
+		t.Types["progress_bar"] = resource.WidgetStyle{Normal: st, Parts: parts(map[string]string{"fill": "progress_fill"})}
+	}
+	if p := parts(map[string]string{"track": "slider_track", "fill": "slider_fill", "thumb": "slider_thumb"}); p != nil {
+		t.Types["slider"] = resource.WidgetStyle{Parts: p}
+	}
+	if p := parts(map[string]string{"track": "scrollbar_track", "thumb": "scrollbar_thumb"}); p != nil {
+		t.Types["scrollbar"] = resource.WidgetStyle{Parts: p}
+	}
+	if p := parts(map[string]string{"track": "checkbox_off", "check": "checkbox_on"}); p != nil {
+		t.Types["toggle"] = resource.WidgetStyle{Parts: p}
 	}
 	t.Variations = map[string]resource.ThemeVariation{}
 	if st := styled("tab"); st.Normal != nil && t.Types["button"].Normal != nil {
@@ -647,6 +672,11 @@ func (k *Kit) nsgoTheme(name, prefix string) ([]byte, error) {
 	}
 	if st := state("tooltip_normal", true); st != nil && t.Types["panel"].Normal != nil {
 		t.Variations["tooltip"] = resource.ThemeVariation{Base: "panel", WidgetStyle: resource.WidgetStyle{Normal: st}}
+	}
+	if p := parts(map[string]string{"track": "toggle_off", "check": "toggle_on"}); p != nil && t.Types["toggle"].Parts != nil {
+		t.StyleBoxes[noKnob] = resource.StyleBox{Kind: "flat"}
+		p["knob"] = resource.ThemePartStyle{Normal: noKnob}
+		t.Variations["switch"] = resource.ThemeVariation{Base: "toggle", WidgetStyle: resource.WidgetStyle{Parts: p}}
 	}
 	if len(t.Variations) == 0 {
 		t.Variations = nil

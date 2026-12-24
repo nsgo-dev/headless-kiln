@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/skeletal"
 	"github.com/nsgo-dev/nsgo-game/pkg/sprite"
@@ -442,5 +443,23 @@ func TestNSGoSkelFigure(t *testing.T) {
 	}
 	if _, err := skeletal.Load(a); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestNSGoSkelEventPayload checks that an event's payload reaches NSGo Game's skeletal.Load as the event's string, as it does Spine's.
+func TestNSGoSkelEventPayload(t *testing.T) {
+	r := buildBlobs(t)
+	keys := make([]Offset, len(r.Bones))
+	for i := range keys {
+		keys[i] = NoOffset
+	}
+	r.Animations = []Animation{{Name: "walk", Duration: 1, Times: []float64{0, 1}, Keys: [][]Offset{keys, keys}, Events: []Event{{Time: 0.5, Name: "footstep", Payload: "left"}}}}
+	sd, _ := loadNSGo(t, r, "")
+	a := sd.Animations["walk"]
+	if a == nil || len(a.Events) != 1 {
+		t.Fatalf("animation %+v", a)
+	}
+	if e := a.Events[0]; e.Name != "footstep" || e.String != "left" || e.Time != 500*time.Millisecond {
+		t.Fatalf("event %+v", e)
 	}
 }

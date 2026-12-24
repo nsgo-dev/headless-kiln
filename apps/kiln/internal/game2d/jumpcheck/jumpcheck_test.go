@@ -471,3 +471,47 @@ func checkKilnTilemap(t *testing.T, file string) {
 		t.Errorf("traps %+v, want the pit floor", res.Traps)
 	}
 }
+
+// TestDropInput drops the player through a one-way floor onto the exit below it with the controller's own drop input, platformer.Config.DropThrough since NSGo Game 4149: down with a jump press by default, down alone with DropDown, and never with DropNone.
+func TestDropInput(t *testing.T) {
+	lv := func() *Level {
+		return ascii(t,
+			"#........#",
+			"#.@......#",
+			"#========#",
+			"#........#",
+			"#..E.....#",
+			"##########")
+	}
+	for drop, want := range map[platformer.DropInput]bool{platformer.DropDownJump: true, platformer.DropDown: true, platformer.DropNone: false} {
+		cfg := exact()
+		cfg.DropThrough = drop
+		if got := reached(check(t, lv(), cfg), KindExit); got != want {
+			t.Errorf("drop_through %q: exit reached %v, want %v", drop, got, want)
+		}
+	}
+}
+
+// TestDashDirections holds that a dash up at the top of a jump reaches a ledge 98 pixels above the player's head, beyond the 72.5-pixel jump and a horizontal dash, once platformer.Config.DashDirections (NSGo Game 4149) lets the controller dash up.
+func TestDashDirections(t *testing.T) {
+	lv := func() *Level {
+		return ascii(t,
+			"#####",
+			"#.E.#",
+			"#...#",
+			"#...#",
+			"#...#",
+			"#...#",
+			"#...#",
+			"#...#",
+			"#.@.#",
+			"#####")
+	}
+	for dirs, want := range map[platformer.DashDirections]bool{platformer.DashHorizontal: false, platformer.DashFour: true, platformer.DashEight: true} {
+		cfg := exact()
+		cfg.DashSpeed, cfg.DashTime, cfg.DashDirections = 300, 150*time.Millisecond, dirs
+		if got := reached(check(t, lv(), cfg), KindExit); got != want {
+			t.Errorf("dash_directions %q: exit reached %v, want %v", dirs, got, want)
+		}
+	}
+}

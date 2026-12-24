@@ -188,7 +188,11 @@ func Build(o Options) (*Result, error) {
 				res.Diagnostics = append(res.Diagnostics, d)
 			}
 		}
-		r.cards = append(r.cards, card{index: i, def: def, fields: cardFields(def, name, r.l.Cards[def.ID])})
+		fields, err := cardFields(def, name, r.translate, r.l.Cards[def.ID])
+		if err != nil {
+			return nil, err
+		}
+		r.cards = append(r.cards, card{index: i, def: def, fields: fields})
 	}
 	for _, c := range r.cards {
 		img, rep, ds, err := r.face(c, 1, false)
@@ -249,6 +253,16 @@ func (r *renderer) loadStrings() error {
 }
 
 // path resolves a layout path against the base directory.
+// translate returns the string tables' text for key in the locale, or key when they have none.
+func (r *renderer) translate(key string) string {
+	if r.table != nil {
+		if s, ok := r.table.Lookup(r.locale, key); ok {
+			return s
+		}
+	}
+	return key
+}
+
 func (r *renderer) path(p string) string {
 	if p == "" || filepath.IsAbs(p) {
 		return p
@@ -347,8 +361,14 @@ func (r *renderer) face(c card, s float64, square bool) (*image.NRGBA, CardRepor
 		fill(img, ShapeRect, ar, 0, bg)
 		rel := l.art.expand(c.fields)
 		field := "art.path"
+		file := r.path(rel)
+		if c.def.Art != "" {
+			rel = c.def.ArtPath(filepath.ToSlash(r.o.DeckFile))
+			field, file = "", filepath.FromSlash(rel)
+		}
 		if p, ok := l.Cards[c.def.ID][FieldArt]; ok {
 			rel, field = p, loaderr.Join("cards", c.def.ID, FieldArt)
+			file = r.path(rel)
 		}
 		rep.Art = rel
 		var missing string
@@ -356,7 +376,7 @@ func (r *renderer) face(c card, s float64, square bool) (*image.NRGBA, CardRepor
 			missing = "art.path is empty for this card"
 		} else {
 			px := ar.pixels()
-			e := r.loadArt(r.path(rel), px.Dx(), px.Dy())
+			e := r.loadArt(file, px.Dx(), px.Dy())
 			if s == 1 {
 				ds = append(ds, e.ds...)
 			}
@@ -376,7 +396,12 @@ func (r *renderer) face(c card, s float64, square bool) (*image.NRGBA, CardRepor
 			placeholder(img, ar.inset(ar.w()*0.2), shade(bg, 1.35), max(1, 2*s))
 			d := diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeCardfaceArtMissing, Stage: diag.StageBuild, Object: c.def.ID,
 				Message: fmt.Sprintf("card %s: %s; the art region shows a placeholder", c.def.ID, missing), Fix: "add the art file, or set the card's art in the layout's cards"}
-			r.locate(&d, field, c)
+			if field == "" {
+				d.File, d.Field = r.o.DeckFile, fmt.Sprintf("cards[%d].art", c.index)
+				d.Locate(r.o.DeckData)
+			} else {
+				r.locate(&d, field, c)
+			}
 			ds = append(ds, d)
 		}
 		stroke(img, ShapeRect, ar, 0, max(1, 1.5*s), shade(fc, 0.6))

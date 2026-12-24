@@ -84,6 +84,10 @@ func TestTexAtlasPolygonEndToEnd(t *testing.T) {
 		if int(f.X) != e.Frame.X || int(f.Y) != e.Frame.Y || int(f.Width) != e.SourceSize.W {
 			t.Fatalf("%s: loader frame %+v, texatlas %+v", e.Name, f, e)
 		}
+		// sprite.LoadAtlas reads the mesh, so NSGo Game draws only its triangles and never the neighbours packed into the frame's rectangle.
+		if f.Mesh == nil || len(f.Mesh.Triangles) == 0 || len(f.Mesh.Vertices) != len(f.Mesh.UV) {
+			t.Fatalf("%s: sprite.LoadAtlas read no mesh: %+v", e.Name, f.Mesh)
+		}
 	}
 
 	// The same inputs write the same bytes.

@@ -241,3 +241,24 @@ func TestNSGoSpriteRestsOnOutline(t *testing.T) {
 		t.Fatalf("the tee still moves at %v", rb.VY)
 	}
 }
+
+// TestNSGoDynamicSpriteKeepsPieces checks that NSGo Game gives the tee's dynamic body a compound of its pieces rather than their convex hull, which would fill the notches beside its stem.
+func TestNSGoDynamicSpriteKeepsPieces(t *testing.T) {
+	s, sheetPNG := nsgoTestSheet(t)
+	_, ps := buildNSGoScene(t, writeNSGoProject(t, s, sheetPNG, BodyDynamic))
+	tee := frameNamed(t, s, "tee")
+	pieces := 0
+	for _, p := range tee.Polygons {
+		pieces += len(p.Pieces)
+	}
+	if pieces < 2 {
+		t.Fatalf("the tee has %d pieces, want a concave outline of several", pieces)
+	}
+	rb, ok := ps.RigidBodies2D[tee.Name]
+	if !ok {
+		t.Fatalf("no rigid body for %s", tee.Name)
+	}
+	if rb.Shape.Kind != physics.ShapeCompound || rb.Shape.Compound == nil || len(rb.Shape.Compound.Children) != pieces {
+		t.Fatalf("the tee's dynamic body collides on a %v, want a compound of its %d pieces", rb.Shape.Kind, pieces)
+	}
+}
