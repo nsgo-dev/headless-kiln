@@ -7731,7 +7731,7 @@ kiln gen mesh guardbooth [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: olive, white, wood, industrial, or scifi (empty uses preset default) |
 | `-gate` | `true` | include adjacent striped drop-arm barrier gate (defaults false for sentry unless set) |
-| `-gate-open` |  | raise barrier gate arm into open position |
+| `-gate-open fraction` |  | barrier arm raise fraction in \[0, 1\]: 1 raises the arm fully and turns the lane signals to open |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive interior desk light, warning beacon, and status strips |
 | `-o file` |  | output GLB file (required) |
@@ -12932,7 +12932,7 @@ kiln gen mesh recordplayer [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cover` | `true` | include hinged clear tinted acrylic dust cover (or suitcase speaker lid) |
-| `-cover-open` |  | prop the hinged dust cover open at 45 degrees |
+| `-cover-open fraction` |  | dust cover opening fraction in \[0, 1\]: 1 props the hinged cover open at 45 degrees |
 | `-finish finish` |  | body and cabinet finish: walnut, black, silver, teal, or red (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13864,7 +13864,7 @@ kiln gen mesh serverrack [flags]
 | `-cables` | `true` | include patch cables, conduits, or liquid-coolant tubes |
 | `-chassis-color #RRGGBB` |  | optional #RRGGBB override for cabinet/frame steel material |
 | `-depth depth` |  | cabinet depth in meters (0 uses preset default) |
-| `-door-open angle` |  | front door opening angle in degrees \[0, 135\] |
+| `-door-open-angle angle` |  | front door opening angle in degrees \[0, 135\] |
 | `-glass-color #RRGGBB` |  | optional #RRGGBB override for tinted glass door/window material |
 | `-height height` |  | cabinet height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13874,7 +13874,7 @@ kiln gen mesh serverrack [flags]
 | `-material material` | `obsidian` | with -preset enterprise, liquid or mainframe, surface material preset: obsidian, titanium, cleanroom, or retro |
 | `-metal-color #RRGGBB` |  | optional #RRGGBB override for brushed aluminum faceplates and hardware |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots |
+| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots |
 | `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
 | `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
 | `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
@@ -14986,7 +14986,7 @@ kiln gen mesh spacesuit [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hose routing and locker detail |
 | `-segments segments` | `20` | radial subdivision segments (8..48) |
 | `-style style` | `eva` | spacesuit style: eva, locker, or heavy |
-| `-visor-open` |  | raise the gold EVA sun visor shield |
+| `-visor-open fraction` |  | sun visor raise fraction in \[0, 1\]: 1 raises the gold EVA visor shield fully |
 | `-width width` | `1.2` | base or locker bay width in meters (0.6..4.0) |
 
 ## kiln gen mesh speakerstack
