@@ -95,7 +95,7 @@ func TestDecalsRoom(t *testing.T) {
 	for _, o := range doc.Layers[0].Objects {
 		if o.ID == decalset.RootID {
 			for _, c := range o.Children {
-				if c.Decal == nil || !strings.HasPrefix(c.Decal.Texture, "room_decals/") {
+				if c.Decal == nil || !strings.HasPrefix(c.Decal.Texture, "room_decals/") || c.Decal.AngleFade == nil || *c.Decal.AngleFade != [2]float32{60, 85} {
 					t.Errorf("%s: decal %+v", c.ID, c.Decal)
 				}
 				n++

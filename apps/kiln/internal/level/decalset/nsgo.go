@@ -67,7 +67,7 @@ func ApplyNSGo(doc *sceneformat.SceneDoc, res *Result, textures string) error {
 			return fmt.Errorf("decals: the scene already has an object %q", d.ID)
 		}
 		rx, ry, rz := Euler(d.Right, d.Up, d.Normal)
-		doc32 := &sceneformat.DecalDoc{Texture: textures + "/" + d.Texture + ".png", Size: [3]float32{float32(d.Size[0]), float32(d.Size[1]), float32(d.Size[2])}, Layers: res.Layers}
+		doc32 := &sceneformat.DecalDoc{Texture: textures + "/" + d.Texture + ".png", Size: [3]float32{float32(d.Size[0]), float32(d.Size[1]), float32(d.Size[2])}, Layers: res.Layers, AngleFade: &[2]float32{float32(AngleFade[0]), float32(AngleFade[1])}}
 		if HasNormal(d.Texture) {
 			doc32.Normal = textures + "/" + d.Texture + "_normal.png"
 		}

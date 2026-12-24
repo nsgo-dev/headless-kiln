@@ -103,10 +103,10 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 		t.Fatalf("scene:\n%s", sraw)
 	}
 	near, far := model.VisibilityRange, card.VisibilityRange
-	lod := float64(near.End)
-	band := float64(near.EndMargin)
-	if near.Fade != sceneformat.VisibilityFadeSelf || far.Fade != sceneformat.VisibilityFadeSelf || far.Begin != near.End-near.EndMargin || far.BeginMargin != near.EndMargin || !(band > 0) {
-		t.Fatalf("visibility ranges %+v and %+v do not cross over one band", near, far)
+	lod := float64(far.Begin + far.BeginMargin)
+	band := float64(far.BeginMargin)
+	if near.Fade != sceneformat.VisibilityFadeDependencies || near.Parent != impostorshader.LODObjectImpostor || near.End != 0 || far.Fade != sceneformat.VisibilityFadeDependencies || !(band > 0) {
+		t.Fatalf("visibility ranges %+v and %+v do not hand the model over to the card", near, far)
 	}
 	if want := climesh.ImpostorLODDistance(float64(tr.radius), atlas/8); math.Abs(lod-want) > 1e-3 {
 		t.Errorf("crossover at %g m, want %g", lod, want)

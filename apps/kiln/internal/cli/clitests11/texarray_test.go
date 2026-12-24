@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 )
 
 // writeTexArrayLayers writes n distinct w x h RGBA layers named layer<i>.png into dir and returns their paths.
@@ -119,7 +121,8 @@ func TestTexArrayRejectsMismatchedLayers(t *testing.T) {
 	}{
 		{[]string{"-in", layers[0], odd, "-o", out}, clicore.ExitFailed, "same size"},
 		{[]string{"-in", layers[0], gray, "-o", out}, clicore.ExitFailed, "same channels"},
-		{[]string{"-in", layers[0], layers[1], "-o", filepath.Join(dir, "out.ktx2")}, clicore.ExitUsage, "layerCount"},
+		{[]string{"-in", layers[0], layers[1], "-o", filepath.Join(dir, "out.ktx2"), "-engine", "nsgo"}, clicore.ExitUsage, "imported as it is"},
+		{[]string{"-in", layers[0], layers[1], "-o", filepath.Join(dir, "out.ktx2"), "-layout", "grid"}, clicore.ExitUsage, "no layout"},
 		{[]string{"-in", layers[0], "-in", layers[1], gray, "-o", out}, clicore.ExitUsage, "ambiguous"},
 		{[]string{"-in", layers[0], "-o", out, "-srgb", "-linear"}, clicore.ExitUsage, "exclude"},
 	} {
@@ -209,8 +212,20 @@ func TestTexArrayEngineSettings(t *testing.T) {
 	if f.Image == nil || f.Image.SRGB == nil || !*f.Image.SRGB || f.Image.Mipmaps == nil || !*f.Image.Mipmaps {
 		t.Fatalf("nsgo sidecar image settings: %+v", f.Image)
 	}
-	if !slices.ContainsFunc(doc.Notes, func(n string) bool { return strings.HasPrefix(n, "nsgo: NSGo Game has no texture arrays") }) {
-		t.Errorf("no nsgo array note in %q", doc.Notes)
+	if a := f.Image.Array; a == nil || a.Columns != 4 || a.Rows != 2 {
+		t.Fatalf("nsgo sidecar array: %+v", a)
+	}
+	// NSGo Game's import settings cut the sheet the sidecar names into the layers in order.
+	sheet := clitest3.ReadTestNRGBA(t, out)
+	cells, err := f.Image.Array.Layers(sheet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cells {
+		want := clitest3.ReadTestNRGBA(t, layers[i])
+		if !sameNRGBA(c, want) {
+			t.Errorf("nsgo array layer %d is not %s", i, layers[i])
+		}
 	}
 
 	// A normal array without mips.
@@ -295,5 +310,50 @@ func TestTexsettingsShapeArray(t *testing.T) {
 	}
 	if a, err := clitintmask.ParseTexShape("array:4x2"); err != nil || a.Columns != 4 || a.Rows != 2 {
 		t.Errorf("array:4x2 = %+v, %v", a, err)
+	}
+}
+
+func sameNRGBA(a, b image.Image) bool {
+	if a.Bounds().Size() != b.Bounds().Size() {
+		return false
+	}
+	ab, bb := a.Bounds(), b.Bounds()
+	for y := range ab.Dy() {
+		for x := range ab.Dx() {
+			if color.NRGBAModel.Convert(a.At(ab.Min.X+x, ab.Min.Y+y)) != color.NRGBAModel.Convert(b.At(bb.Min.X+x, bb.Min.Y+y)) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func TestTexArrayWritesKTX2Array(t *testing.T) {
+	dir := t.TempDir()
+	layers := writeTexArrayLayers(t, dir, 3, 8, 4)
+	out := filepath.Join(dir, "out.ktx2")
+	doc, code, msg := runTexArray(t, "-in", filepath.Join(dir, "layer*.png"), "-o", out)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s", code, msg)
+	}
+	if doc.Layout != clitintmask.TexArrayLayoutKTX2 || doc.Columns != 3 || doc.Rows != 1 || doc.Width != 8 || doc.Height != 4 || !doc.SRGB {
+		t.Fatalf("report %+v", doc)
+	}
+	tex, err := ktx2.Decode(clitest3.ReadFile(t, out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tex.Layers != 3 || len(tex.Levels) != 4 || tex.Header.VkFormat != ktx2.VkFormatR8G8B8A8SRGB {
+		t.Fatalf("KTX2 layers %d, levels %d, vkFormat %d", tex.Layers, len(tex.Levels), tex.Header.VkFormat)
+	}
+	for i, p := range layers {
+		got, err := tex.DecodeLayerRGBA(0, i)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := clitest3.ReadTestNRGBA(t, p)
+		if !sameNRGBA(got, want) {
+			t.Errorf("KTX2 layer %d is not %s", i, p)
+		}
 	}
 }

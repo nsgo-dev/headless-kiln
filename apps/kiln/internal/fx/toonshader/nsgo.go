@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
-// NSGo Game: a material file whose shader names a .wgsl file draws through render3d.CustomMaterial with the camera at @group(0), the params at @group(1) (the uniform block material, then each texture and its <name>_sampler) and the per-draw PBRDrawUniform at @group(2) (pkg/scenemodel/custom_shader.go and docs/public/en/scenemodel.md of v0.7.0). It uploads texture params without sRGB decoding (scenemodel dynamic.go:2209 passes srgb false to acquireTexture) and colour params as their sRGB components (render3d custom_material.go:745), and applies neither its scene lights nor tone mapping to the shader's colour (https://github.com/nsgo-dev/nsgo-game/issues/4242), so kiln_toon.wgsl decodes and lights the surface itself and returns sRGB.
+// NSGo Game: a material file whose shader names a .wgsl file draws through render3d.CustomMaterial with the camera at @group(0), the params at @group(1) (the uniform block material, then each texture and its <name>_sampler) and the per-draw PBRDrawUniform at @group(2) (pkg/scenemodel/custom_shader.go and docs/public/en/scenemodel.md of v0.7.0). It uploads texture params without sRGB decoding (scenemodel dynamic.go:2209 passes srgb false to acquireTexture) and colour params as their sRGB components (render3d custom_material.go:745), and its scene include returns lit colour (pkg/scenemodel/custom_scene.go:84) but no light direction or intensity a toon ramp could step (https://github.com/nsgo-dev/nsgo-game/issues/4242), so kiln_toon.wgsl decodes and lights the surface itself and returns sRGB.
 
 // File names of the NSGo Game files, relative to the engine's directory.
 const (

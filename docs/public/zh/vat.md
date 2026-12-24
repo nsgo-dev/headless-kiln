@@ -103,6 +103,6 @@ kiln vat knight.glb -clip walk -nsgo -nsgo-time 0.4 -out-dir knight-vat
 kiln render knight-vat/knight.scene.yaml -device cpu -o walk.png
 ```
 
-NSGo Game 不给自定义着色器 `TEXCOORD_1`，所以着色器根据顶点索引找到每个顶点的纹素（[nsgo-game#4247](https://github.com/nsgo-dev/nsgo-game/issues/4247)）。因此 `<name>.glb` 把静止姿势网格存成一个按纹素顺序排列的图元。NSGo Game 以每通道 8 位读取纹理，也不读取 EXR（[nsgo-game#4118](https://github.com/nsgo-dev/nsgo-game/issues/4118)），所以 `-nsgo` 默认使用 `png8`，并拒绝其他格式。它也拒绝刚体模式和骨骼模式，因为这两种模式需要自定义着色器拿不到的查找属性。
+着色器根据顶点索引找到每个顶点的纹素，因此 `<name>.glb` 把静止姿势网格存成一个按纹素顺序排列的图元。`-nsgo` 接受 `png8` 或 `png16` 纹理，着色器在 `vat.json` 的包围范围内解码它们；`png16` 的材质让 NSGo Game 以浮点上传纹理（`texturePrecision`），因此保留全部 16 位。播放器只播放柔体模式，拒绝刚体模式和骨骼模式的包。
 
-着色器没有时钟（[nsgo-game#4130](https://github.com/nsgo-dev/nsgo-game/issues/4130)），所以游戏要在每帧设置以秒为单位的 `vat_time` 参数。`-nsgo-time` 设置它的初始值，也就是 `kiln render` 显示的姿势。要播放叠放的其他片段，就按 `clips` 表中那个片段的行设置 `vat_start_row`、`vat_frame_count`、`vat_fps` 和 `vat_loop`。自定义着色器拿不到场景灯光，所以着色器自己用一盏朝向 `vat_light_dir` 的平行光照亮 `vat_color`；`vat_ambient` 是每个面都能得到的光照比例，为 1 时以无光照方式绘制该颜色。这个物体不投射阴影，因为 NSGo Game 的阴影通道会画出静止姿势（[nsgo-game#4247](https://github.com/nsgo-dev/nsgo-game/issues/4247)）。它的剔除包围盒会扩大到能容纳每一帧。
+片段在场景时间加上以秒为单位的 `vat_time` 参数处播放，所以游戏推进场景时它就会播放。`-nsgo-time` 设置 `vat_time`，也就是 `kiln render` 显示的姿势。要播放叠放的其他片段，就按 `clips` 表中那个片段的行，在材质或物体的 `shaderParams` 中设置 `vat_start_row`、`vat_frame_count`、`vat_fps` 和 `vat_loop`。着色器用场景的灯光、阴影和雾照亮 `vat_color`，并投射动画形状的阴影；写出的场景带一盏主光和一盏半球光。它的剔除包围盒会扩大到能容纳每一帧。

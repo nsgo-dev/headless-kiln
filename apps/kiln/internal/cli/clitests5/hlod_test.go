@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -137,8 +138,8 @@ func TestHLODMerge(t *testing.T) {
 					t.Errorf("%s: visibility range %+v", o.ID, o.VisibilityRange)
 				}
 			} else if seen[o.ID] {
-				if o.VisibilityRange == nil || o.VisibilityRange.Fade != sceneformat.VisibilityFadeDependencies || o.VisibilityRange.End <= 0 {
-					t.Errorf("%s: visibility range %+v", o.ID, o.VisibilityRange)
+				if o.VisibilityRange == nil || o.VisibilityRange.Fade != sceneformat.VisibilityFadeDependencies || !strings.HasPrefix(o.VisibilityRange.Parent, "hlod1_") || o.VisibilityRange.End != 0 {
+					t.Errorf("%s: visibility range %+v, want its proxy as parent", o.ID, o.VisibilityRange)
 				}
 			} else if o.VisibilityRange != nil {
 				t.Errorf("%s keeps no HLOD but has visibility range %+v", o.ID, o.VisibilityRange)
@@ -247,13 +248,19 @@ func TestHLODLevel2(t *testing.T) {
 		t.Errorf("level 2 proxy %+v", top)
 	}
 	for _, c := range res.Cells[:4] {
-		if !(c.End-c.BeginMargin > c.Begin) || top.Begin >= c.End {
-			t.Errorf("%s draws from %v to %v, level 2 from %v", c.ID, c.Begin, c.End, top.Begin)
+		// End is the float32 sum the scene stores, so it matches the level 2 band to float32 precision.
+		if top.Begin < c.Begin+c.BeginMargin || math.Abs(c.End-(top.Begin+top.BeginMargin)) > 1e-4*c.End {
+			t.Errorf("%s draws from %v over %v to %v, level 2 from %v over %v", c.ID, c.Begin, c.BeginMargin, c.End, top.Begin, top.BeginMargin)
 		}
 	}
 	sc, ds, err := sceneclothedit1.Load(level, scenecore2.LoadOptions{})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load rewritten scene: %v %v", err, ds)
+	}
+	for _, c := range res.Cells[:4] {
+		if o := sceneobject.FindObjectDoc(sc.Doc, c.ID); o == nil || o.VisibilityRange == nil || o.VisibilityRange.Parent != top.ID {
+			t.Errorf("%s does not name %s as its parent", c.ID, top.ID)
+		}
 	}
 }
 

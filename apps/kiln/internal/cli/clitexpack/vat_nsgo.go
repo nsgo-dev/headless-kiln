@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-// NSGo Game v0.7.0 gives a custom WGSL material only POSITION, NORMAL and TEXCOORD_0 at @location(0) to @location(2) (pkg/render3d/custom_material.go:319, and pkg/scenemodel/normalmap.go:94 keeps COLOR_0 from custom shaders too), so the shader cannot read the bake's TEXCOORD_1 lookup UVs (https://github.com/nsgo-dev/nsgo-game/issues/4247). It finds each vertex's texel from @builtin(vertex_index) instead, which NSGo Game draws as the glTF vertex index of the part (indexed draws with base vertex 0, pkg/render3d/mesh.go:443), so kiln vat -nsgo writes the rest-pose mesh as one primitive in texel order (sceneclothproxy.VATBakeResult.MergedMeshGLB). NSGo Game uploads every params.texture image as RGBA8 without sRGB decoding (pkg/scenemodel/dynamic.go:2209 passes srgb false; pkg/render3d/texture.go:163 converts other images, 16-bit PNGs included, to 8 bits per channel, and :709 takes no float format), so only png8 bundles keep the precision they were baked with. The camera uniform and PBRDrawUniform carry no time (pkg/render3d/camera.go:22), so playback time is the vat_time param, which a game sets each frame. A custom shader gets no scene lights (https://github.com/nsgo-dev/nsgo-game/issues/4242), so the shader lights the surface itself and returns sRGB.
+// kiln vat -nsgo plays a soft bundle by @builtin(vertex_index), which NSGo Game draws as the glTF vertex index of the part (indexed draws with base vertex 0, pkg/render3d/mesh.go:443), so it writes the rest-pose mesh as one primitive in texel order (sceneclothproxy.VATBakeResult.MergedMeshGLB) and needs no lookup UVs. A png16 bundle's material names both textures in params.texturePrecision, so NSGo Game uploads them as floats and the shader reads every bit they were baked with; EXR bundles hold unremapped values the shader does not decode. The shader plays at frame.time, the scene time, plus the vat_time param, lights itself with the scene through scene_light_pbr and scene_output, and casts the shadow of the animated shape through vs_shadow (docs/public/en/scenemodel.md, custom shader materials).
 
 // Files kiln vat -nsgo writes into the bundle's nsgo directory, where the material and mesh take the input's name, as the scene beside vat.json does.
 const (
@@ -21,26 +21,19 @@ const (
 	VATNSGoShaderFile = "kiln_vat.wgsl"
 )
 
-// The NSGo Game material's params beyond the textures and vat.json constants: the playback time in seconds, the base colour, the world-space direction towards the shader's one directional light, and the share of light every side gets, 1 for unlit.
+// The NSGo Game material's params beyond the textures and vat.json constants: the playback offset in seconds, added to the scene time, and the base colour.
 const (
-	VATNSGoTime     = "vat_time"
-	VATNSGoColor    = "vat_color"
-	VATNSGoLightDir = "vat_light_dir"
-	VATNSGoAmbient  = "vat_ambient"
+	VATNSGoTime  = "vat_time"
+	VATNSGoColor = "vat_color"
 )
 
-var vatNSGoDefaultLight = [3]float32{0.4, 0.8, 0.45}
+const vatNSGoDefaultColor = "#c8c8c8"
 
-const (
-	vatNSGoDefaultAmbient = 0.35
-	vatNSGoDefaultColor   = "#c8c8c8"
-)
-
-// VATNSGoWGSL is kiln_vat.wgsl: the vertex stage plays a soft VAT bundle by vertex index, interpolating between neighbouring frames, and the fragment stage lights it with one directional light.
+// VATNSGoWGSL is kiln_vat.wgsl: the vertex stage plays a soft VAT bundle by vertex index, interpolating between neighbouring frames, vs_shadow casts the same shape's shadow, and the fragment stage lights it with the scene.
 const VATNSGoWGSL = `// Kiln vertex animation texture player for NSGo Game custom materials, written by kiln vat -nsgo for soft bundles.
-// NSGo Game gives a custom shader no TEXCOORD_1, so vertex i of the mesh (the bundle's nsgo/<name>.glb, one primitive in texel order) reads column i % vat_tex_width of row vat_start_row + frame * vat_rows_per_frame + i / vat_tex_width. vat_pos holds positions remapped into vat_bounds_min..vat_bounds_max (added to POSITION when vat_delta is 1) and vat_norm normals as rgb * 2 - 1, both png8 read as linear data with textureLoad.
-// vat_time is the playback time in seconds, which the game sets each frame since custom shaders get no clock (https://github.com/nsgo-dev/nsgo-game/issues/4130): frame = vat_time * vat_fps, wrapped when vat_loop is 1 and held at the last frame otherwise, blending linearly between neighbouring frames. vat_start_row, vat_frame_count, vat_fps and vat_loop select one clip from vat.json's clips table.
-// NSGo Game gives a custom shader neither its scene lights nor tone mapping (https://github.com/nsgo-dev/nsgo-game/issues/4242), so fs_main lights vat_color with one directional light towards vat_light_dir (world space) over vat_ambient, the share of light every side gets (1 draws vat_color unlit), and returns sRGB.
+// Vertex i of the mesh (the bundle's nsgo/<name>.glb, one primitive in texel order) reads column i % vat_tex_width of row vat_start_row + frame * vat_rows_per_frame + i / vat_tex_width. vat_pos holds positions remapped into vat_bounds_min..vat_bounds_max (added to POSITION when vat_delta is 1) and vat_norm normals as rgb * 2 - 1, both png8 or png16 read as linear data with textureLoad.
+// The clip plays at frame.time, the scene time, plus vat_time: frame = (frame.time + vat_time) * vat_fps, wrapped when vat_loop is 1 and held at the last frame otherwise, blending linearly between neighbouring frames. vat_start_row, vat_frame_count, vat_fps and vat_loop select one clip from vat.json's clips table; an object's shaderParams can set them per object.
+// fs_main lights vat_color with the scene's lights, shadows and fog, and vs_shadow draws the animated shape into shadow maps.
 
 struct PBRDrawUniform {
 	model: mat4x4<f32>,
@@ -61,32 +54,8 @@ struct VertexIn {
 
 struct VertexOut {
 	@builtin(position) clip: vec4<f32>,
-	@location(0) world_normal: vec3<f32>,
-	@location(1) uv: vec2<f32>,
-}
-
-fn kiln_srgb_to_linear_channel(c: f32) -> f32 {
-	let x = clamp(c, 0.0, 1.0);
-	if (x <= 0.04045) {
-		return x / 12.92;
-	}
-	return pow((x + 0.055) / 1.055, 2.4);
-}
-
-fn kiln_srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
-	return vec3<f32>(kiln_srgb_to_linear_channel(c.x), kiln_srgb_to_linear_channel(c.y), kiln_srgb_to_linear_channel(c.z));
-}
-
-fn kiln_linear_to_srgb_channel(c: f32) -> f32 {
-	let x = clamp(c, 0.0, 1.0);
-	if (x <= 0.0031308) {
-		return 12.92 * x;
-	}
-	return 1.055 * pow(x, 1.0 / 2.4) - 0.055;
-}
-
-fn kiln_linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-	return vec3<f32>(kiln_linear_to_srgb_channel(c.x), kiln_linear_to_srgb_channel(c.y), kiln_linear_to_srgb_channel(c.z));
+	@location(0) world_pos: vec3<f32>,
+	@location(1) world_normal: vec3<f32>,
 }
 
 // kiln_vat_frame wraps or clamps frame f into the clip.
@@ -105,32 +74,49 @@ fn kiln_vat_texel(vi: u32, f: f32) -> vec2<i32> {
 	return vec2<i32>(i32(vi % w), i32(row));
 }
 
-@vertex
-fn vs_main(in: VertexIn, @builtin(vertex_index) vi: u32) -> VertexOut {
-	let f = material.vat_time * material.vat_fps;
+struct KilnVATPose {
+	pos: vec3<f32>,
+	normal: vec3<f32>,
+}
+
+// kiln_vat_pose returns vertex vi's object-space position and normal at the current time.
+fn kiln_vat_pose(rest: vec3<f32>, vi: u32) -> KilnVATPose {
+	let f = (frame.time + material.vat_time) * material.vat_fps;
 	let f0 = floor(f);
 	let a = f - f0;
 	let t0 = kiln_vat_texel(vi, kiln_vat_frame(f0));
 	let t1 = kiln_vat_texel(vi, kiln_vat_frame(f0 + 1.0));
 	let span = material.vat_bounds_max - material.vat_bounds_min;
-	var p = material.vat_bounds_min + mix(textureLoad(vat_pos, t0, 0).rgb, textureLoad(vat_pos, t1, 0).rgb, a) * span;
+	var out: KilnVATPose;
+	out.pos = material.vat_bounds_min + mix(textureLoad(vat_pos, t0, 0).rgb, textureLoad(vat_pos, t1, 0).rgb, a) * span;
 	if (material.vat_delta > 0.5) {
-		p = p + in.pos;
+		out.pos = out.pos + rest;
 	}
-	let n = mix(textureLoad(vat_norm, t0, 0).rgb, textureLoad(vat_norm, t1, 0).rgb, a) * 2.0 - 1.0;
-	var out: VertexOut;
-	out.clip = camera.view_proj * (pbr_draw.model * vec4<f32>(p, 1.0));
-	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(n, 0.0)).xyz;
-	out.uv = in.uv;
+	out.normal = mix(textureLoad(vat_norm, t0, 0).rgb, textureLoad(vat_norm, t1, 0).rgb, a) * 2.0 - 1.0;
 	return out;
+}
+
+@vertex
+fn vs_main(in: VertexIn, @builtin(vertex_index) vi: u32) -> VertexOut {
+	let pose = kiln_vat_pose(in.pos, vi);
+	let world = pbr_draw.model * vec4<f32>(pose.pos, 1.0);
+	var out: VertexOut;
+	out.clip = camera.view_proj * world;
+	out.world_pos = world.xyz;
+	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(pose.normal, 0.0)).xyz;
+	return out;
+}
+
+@vertex
+fn vs_shadow(in: VertexIn, @builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+	return camera.view_proj * (pbr_draw.model * vec4<f32>(kiln_vat_pose(in.pos, vi).pos, 1.0));
 }
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-	let n = normalize(in.world_normal);
-	let l = normalize(material.vat_light_dir);
-	let shade = mix(max(dot(n, l), 0.0), 1.0, clamp(material.vat_ambient, 0.0, 1.0));
-	return vec4<f32>(kiln_linear_to_srgb(kiln_srgb_to_linear(material.vat_color.rgb) * shade), 1.0);
+	let base = scene_srgb_to_linear(material.vat_color.rgb);
+	let rgb = scene_light_pbr(in.world_pos, normalize(in.world_normal), base, 0.0, 1.0, in.clip, pbr_draw.visibility);
+	return scene_output(rgb);
 }
 `
 
@@ -142,7 +128,7 @@ type VATNSGo struct {
 	Scene    string `json:"scene"`
 }
 
-// writeVATNSGo writes the NSGo Game shader, material and merged mesh of a soft png8 bundle in outDir into its nsgo directory and the scene drawing them into outDir, where kiln render finds its files when outDir is the project root, naming files by their slash-separated paths from the project root, the nearest directory at or above outDir holding game.yaml, else outDir. The material starts at playback time t.
+// writeVATNSGo writes the NSGo Game shader, material and merged mesh of a soft PNG bundle in outDir into its nsgo directory and the scene drawing them into outDir, where kiln render finds its files when outDir is the project root, naming files by their slash-separated paths from the project root, the nearest directory at or above outDir holding game.yaml, else outDir. The material starts at playback time t.
 func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t float64) (*VATNSGo, error) {
 	root, err := climesh.NSGoProjectRoot(outDir)
 	if err != nil {
@@ -214,6 +200,11 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 		return 0
 	}
 	vec := func(v [3]float64) [3]float32 { return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])} }
+	// A 16-bit bundle reaches the shader as 32-bit floats, keeping every bit it was baked with.
+	var precision map[string]string
+	if m.Format == sceneclothproxy.VATFormatPNG16 {
+		precision = map[string]string{"vat_pos": resource.TexturePrecisionFloat, "vat_norm": resource.TexturePrecisionFloat}
+	}
 	repeat := false
 	mat := &resource.Material{
 		Header: resource.NewHeader(resource.KindMaterial),
@@ -222,16 +213,15 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 		Filter: "nearest",
 		Repeat: &repeat,
 		Params: resource.ShaderParams{
-			Textures: map[string]resource.ShaderTexture{"vat_pos": {Path: pos}, "vat_norm": {Path: norm}},
-			Colors:   map[string]string{VATNSGoColor: vatNSGoDefaultColor},
+			Textures:         map[string]resource.ShaderTexture{"vat_pos": {Path: pos}, "vat_norm": {Path: norm}},
+			TexturePrecision: precision,
+			Colors:           map[string]string{VATNSGoColor: vatNSGoDefaultColor},
 			Vec3: map[string][3]float32{
 				"vat_bounds_min": vec(m.BoundsMin),
 				"vat_bounds_max": vec(m.BoundsMax),
-				VATNSGoLightDir:  vatNSGoDefaultLight,
 			},
 			Scalars: map[string]float32{
 				VATNSGoTime:          float32(t),
-				VATNSGoAmbient:       vatNSGoDefaultAmbient,
 				"vat_fps":            float32(c.FPS),
 				"vat_frame_count":    float32(c.FrameCount),
 				"vat_start_row":      float32(c.StartRow),
@@ -252,7 +242,7 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 	return data, nil
 }
 
-// vatNSGoScene returns the NSGo Game scene drawing mesh with material, framed by a camera looking at the bounds' centre. The shader moves the vertices away from the rest-pose bounds NSGo Game culls with, and its shadow pass would draw the rest pose, so the object casts no shadow and grows its cull bounds until they hold every frame (https://github.com/nsgo-dev/nsgo-game/issues/4247).
+// vatNSGoScene returns the NSGo Game scene drawing mesh with material, framed by a camera looking at the bounds' centre and lit by a key light and a hemisphere light. The shader moves the vertices away from the rest-pose bounds NSGo Game culls with, so the object grows its cull bounds until they hold every frame.
 func vatNSGoScene(name, mesh, material string, res *sceneclothproxy.VATBakeResult) ([]byte, error) {
 	m := res.Metadata
 	lo, hi := m.BoundsMin, m.BoundsMax
@@ -273,12 +263,15 @@ func vatNSGoScene(name, mesh, material string, res *sceneclothproxy.VATBakeResul
 	const fov = 40
 	dist := 1.1 * radius / math.Sin(fov/2*math.Pi/180)
 	fovV := float32(fov)
-	// The camera looks at the centre from 30 degrees to the right and 15 degrees above, so the shader's light shows two sides.
+	keyIntensity, skyIntensity := float32(2.5), float32(0.6)
+	// The camera looks at the centre from 30 degrees to the right and 15 degrees above, and the key light shines from above its right shoulder, so two sides show.
 	az, el := 30*math.Pi/180, 15*math.Pi/180
 	eye := [3]float64{center[0] + dist*math.Cos(el)*math.Sin(az), center[1] + dist*math.Sin(el), center[2] + dist*math.Cos(el)*math.Cos(az)}
 	doc := &sceneformat.SceneDoc{Version: 4, Name: name + " VAT", Layers: []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{
 		{ID: "camera", X: float32(eye[0]), Y: float32(eye[1]), PosZ: float32(eye[2]), RotX: float32(-el), RotY: float32(az), Camera: &sceneformat.Camera3DDoc{FOV: &fovV, Current: true}},
-		{ID: "vat", Model: mesh, Material: material, CastShadow: sceneformat.CastShadowOff, ExtraCullMargin: float32(margin)},
+		{ID: "key", RotX: -0.9, RotY: 0.7, Light: &sceneformat.LightDoc{Kind: sceneformat.LightDirectional, Intensity: &keyIntensity, Shadows: true}},
+		{ID: "sky", Light: &sceneformat.LightDoc{Kind: sceneformat.LightHemisphere, Intensity: &skyIntensity}},
+		{ID: "vat", Model: mesh, Material: material, ExtraCullMargin: float32(margin)},
 	}}}}
 	data, err := sceneformat.Encode(doc)
 	if err != nil {

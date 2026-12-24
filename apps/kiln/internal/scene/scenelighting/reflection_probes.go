@@ -2,13 +2,11 @@ package scenelighting
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -208,106 +206,13 @@ func BakeReflectionProbeCubemap(sc *sceneclothedit1.Scene, p ReflectionProbePlac
 
 // PrefilterReflectionProbe returns the GGX specular mip chain NSGo Game builds from a reflection probe's cubemap when it loads one.
 func PrefilterReflectionProbe(cube *render3d.HDRCubemap) (*render3d.HDRCubemap, error) {
-	return prefilterReflectionProbe(cube)
+	return scenemodel.PrefilterReflectionProbe(cube, scenemodel.DefaultReflectionProbePrefilterOptions())
 }
 
-const (
-	vkFormatR16G16B16A16SFloat = 97
-	dfdModelRGBSDA             = 1
-	dfdChannelAlpha            = 15
-	dfdQualifierFloatSigned    = 0xC0
-	ktx2RGBA16FTexel           = 8
-)
-
-// EncodeReflectionProbeKTX2 writes a prefiltered cubemap as an uncompressed KTX2 cube texture in VK_FORMAT_R16G16B16A16_SFLOAT, one level per prefiltered mip with the faces in +X, -X, +Y, -Y, +Z, -Z order and alpha 1. NSGo Game's ktx2 encoder writes only 8-bit and block-compressed 2D images, so the container is assembled here (https://github.com/nsgo-dev/nsgo-game/issues/4085).
+// EncodeReflectionProbeKTX2 writes a prefiltered cubemap as the RGBA16F KTX2 cube texture a scene's reflectionProbe names, which NSGo Game loads as its prefiltered mip chain.
 func EncodeReflectionProbeKTX2(pref *render3d.HDRCubemap) ([]byte, error) {
-	if err := pref.Validate(); err != nil {
-		return nil, err
-	}
-	levels := 1 + len(pref.Mips)
-	faces := func(lvl int) [6][][3]float32 {
-		if lvl == 0 {
-			return pref.Faces
-		}
-		return pref.Mips[lvl-1]
-	}
-
-	const sampleCount = 4
-	dfdLen := 4 + 24 + 16*sampleCount
-	dfd := make([]byte, dfdLen)
-	binary.LittleEndian.PutUint32(dfd[0:], uint32(dfdLen))
-	binary.LittleEndian.PutUint32(dfd[4:], 0) // vendor Khronos, basic descriptor type
-	binary.LittleEndian.PutUint32(dfd[8:], ktx2.DFDVersionNumber|uint32(24+16*sampleCount)<<16)
-	dfd[12] = dfdModelRGBSDA
-	dfd[13] = ktx2.DFDPrimariesBT709
-	dfd[14] = ktx2.DFDTransferLinear
-	dfd[20] = ktx2RGBA16FTexel
-	for i, ch := range []uint8{0, 1, 2, dfdChannelAlpha} {
-		off := 28 + 16*i
-		binary.LittleEndian.PutUint16(dfd[off:], uint16(16*i))
-		dfd[off+2] = 15
-		dfd[off+3] = ch | dfdQualifierFloatSigned
-		binary.LittleEndian.PutUint32(dfd[off+8:], math.Float32bits(-1))
-		binary.LittleEndian.PutUint32(dfd[off+12:], math.Float32bits(1))
-	}
-
-	indexEnd := ktx2.HeaderSize + levels*ktx2.LevelIndexEntrySize
-	dfdOff := indexEnd
-	dataStart := align8(dfdOff + dfdLen)
-	// Levels are stored smallest first, as the KTX2 specification recommends for streaming.
-	offsets := make([]int, levels)
-	lengths := make([]int, levels)
-	pos := dataStart
-	for lvl := levels - 1; lvl >= 0; lvl-- {
-		w := max(1, pref.Size>>lvl)
-		lengths[lvl] = 6 * w * w * ktx2RGBA16FTexel
-		pos = align8(pos)
-		offsets[lvl] = pos
-		pos += lengths[lvl]
-	}
-	out := make([]byte, pos)
-	copy(out[0:12], ktx2.Identifier[:])
-	h := out[12:]
-	binary.LittleEndian.PutUint32(h[0:], vkFormatR16G16B16A16SFloat)
-	binary.LittleEndian.PutUint32(h[4:], 2)
-	binary.LittleEndian.PutUint32(h[8:], uint32(pref.Size))
-	binary.LittleEndian.PutUint32(h[12:], uint32(pref.Size))
-	binary.LittleEndian.PutUint32(h[24:], 6)
-	binary.LittleEndian.PutUint32(h[28:], uint32(levels))
-	binary.LittleEndian.PutUint32(h[36:], uint32(dfdOff))
-	binary.LittleEndian.PutUint32(h[40:], uint32(dfdLen))
-	for lvl := range levels {
-		e := out[ktx2.HeaderSize+lvl*ktx2.LevelIndexEntrySize:]
-		binary.LittleEndian.PutUint64(e[0:], uint64(offsets[lvl]))
-		binary.LittleEndian.PutUint64(e[8:], uint64(lengths[lvl]))
-		binary.LittleEndian.PutUint64(e[16:], uint64(lengths[lvl]))
-	}
-	copy(out[dfdOff:], dfd)
-	one := mediaexr.Float32ToHalf(1)
-	for lvl := range levels {
-		w := max(1, pref.Size>>lvl)
-		fs := faces(lvl)
-		dst := out[offsets[lvl]:]
-		for f := range 6 {
-			if len(fs[f]) != w*w {
-				return nil, fmt.Errorf("scene: prefiltered mip %d face %d has %d texels, want %d", lvl, f, len(fs[f]), w*w)
-			}
-			for i, c := range fs[f] {
-				o := ((f * w * w) + i) * ktx2RGBA16FTexel
-				binary.LittleEndian.PutUint16(dst[o:], mediaexr.Float32ToHalf(c[0]))
-				binary.LittleEndian.PutUint16(dst[o+2:], mediaexr.Float32ToHalf(c[1]))
-				binary.LittleEndian.PutUint16(dst[o+4:], mediaexr.Float32ToHalf(c[2]))
-				binary.LittleEndian.PutUint16(dst[o+6:], one)
-			}
-		}
-	}
-	if err := ktx2.Validate(out); err != nil {
-		return nil, fmt.Errorf("scene: reflection probe KTX2: %w", err)
-	}
-	return out, nil
+	return render3d.EncodeCubemapKTX2(pref, ktx2.FloatOptions{Format: ktx2.FormatRGBA16F})
 }
-
-func align8(n int) int { return (n + 7) &^ 7 }
 
 // LightProbeGridFromProbeGrid lays the probes of pg, which BuildProbeGrid placed at the centers of its grid cells, onto the lattice of a render3d.LightProbeGrid. A probe pruned inside a wall takes the irradiance of the nearest probe that was baked, as the runtime would otherwise blend black into the rooms beside it.
 func LightProbeGridFromProbeGrid(pg *scenepyramid.ProbeGridData) (*render3d.LightProbeGrid, error) {

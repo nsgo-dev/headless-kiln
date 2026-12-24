@@ -44,9 +44,9 @@ type WriteOptions struct {
 	AlphaCutoff float64
 	// KTX2 also writes every page as a UASTC KTX2 texture.
 	KTX2 bool
-	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's tint is its playhead (impostorshader.PlayheadTint). It needs a Mesh. NSGo Game gives scene shaders no clock or runtime params (https://github.com/nsgo-dev/nsgo-game/issues/4130).
+	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's tint is its playhead (impostorshader.PlayheadTint). It needs a Mesh. The game sets the playheads; NSGo Game now gives custom shaders frame.time and objects shaderParams (pkg/render3d/frame.go:18, docs/public/en/scenemodel.md custom shader materials), which this scene does not use yet (https://github.com/nsgo-dev/nsgo-game/issues/4130).
 	Scene bool
-	// SceneSprites writes the scene with sprite3d flipbooks of each clip's front view instead, each clip's strip under strips/, which play by themselves but cannot pick a cell by the camera's direction (https://github.com/nsgo-dev/nsgo-game/issues/4127).
+	// SceneSprites writes the scene with sprite3d flipbooks of each clip's front view instead, each clip's strip under strips/, which play by themselves but show the front view from every direction; sprite3d now takes a range and view directions (pkg/sceneformat/format.go:1757-1764), which this scene does not use yet (https://github.com/nsgo-dev/nsgo-game/issues/4127).
 	SceneSprites bool
 	// BlendViews blends the two nearest yaw views in the scene's shader.
 	BlendViews bool

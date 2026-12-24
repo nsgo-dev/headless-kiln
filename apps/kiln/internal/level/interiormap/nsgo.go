@@ -65,7 +65,7 @@ func NSGoMaterial(ar AtlasReport, shader, atlas string) ([]byte, error) {
 	return data, nil
 }
 
-// NSGoModels exports b, tagged by TagFacade, as the two models of the NSGo Game scene: shell, every part but the interior ones, and windows, only the interior parts, whose TEXCOORD_0.x is moved NSGoCellStride along per atlas cell. NSGo Game's scene objects replace every material of their model (sceneformat ObjectDoc.Material, format.go:1244 of v0.7.0) and its custom shaders read no TEXCOORD_1, so the windows draw from a model of their own with the cell in TEXCOORD_0. b is left as it was.
+// NSGoModels exports b, tagged by TagFacade, as the two models of the NSGo Game scene: shell, every part but the interior ones, and windows, only the interior parts, whose TEXCOORD_0.x is moved NSGoCellStride along per atlas cell. NSGo Game's scene objects replace every material of their model (sceneformat ObjectDoc.Material, format.go:1244 of v0.7.0), so the windows draw from a model of their own, with the cell in TEXCOORD_0 so the material needs no vertexInputs. b is left as it was.
 func NSGoModels(b *scenemodel.Built) (shell, windows []byte, err error) {
 	orig := b.Drawables
 	defer func() { b.Drawables = orig }()
