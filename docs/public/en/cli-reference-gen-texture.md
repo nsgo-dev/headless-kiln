@@ -280,7 +280,7 @@ kiln gen tex bark [flags]
 
 ## kiln gen tex barkbirch
 
-Synthesize seamless procedural white paper-birch, peeling silver-birch, and mature fissured birch bark PBR texture maps.
+Synthesize seamless procedural white paper-birch, peeling silver-birch, mature fissured, chalk-white peeling, silver, and mossy boreal birch bark PBR texture maps.
 
 ```sh
 kiln gen tex barkbirch [flags]
@@ -289,13 +289,13 @@ kiln gen tex barkbirch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
-| `-repeat repeat` | `3` | seamless pattern repeat count per tile (1..32) |
+| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height), or with the boreal birch styles an albedo PNG path with suffixed companions, a directory, or a prefix (required) |
+| `-repeat repeat` | `3` | seamless pattern repeat count per tile (1..32; 1..8, default 2, with the boreal birch styles) |
 | `-seed seed` | `42` | deterministic integer seed for lenticels, scars, and bark variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `paper` | birch bark style (paper, peeling, mature) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for bark tint |
-| `-wear wear` | `0.35` | weathering, peel, and fissure wear intensity (0..1) |
+| `-style style` | `paper` | birch bark style (paper, peeling, mature), or the boreal birch styles chalk-white, silver, mossy |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for bark tint, or with the boreal birch styles a named tint (natural, warm, cool, aged; default natural) |
+| `-wear wear` | `0.35` | weathering, peel, and fissure wear intensity (0..1; the style's own default with the boreal birch styles) |
 
 ## kiln gen tex barkpine
 
@@ -353,25 +353,6 @@ kiln gen tex basaltcolumn [flags]
 | `-style style` | `causeway` | basalt column style (causeway, coastal, rift) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt color override |
 | `-wear intensity` | `0.35` | weathering, edge chipping, and surface wear intensity (0..1) |
-
-## kiln gen tex birch
-
-Synthesize seamless procedural peeling paper birch, silver birch, and mossy boreal birch bark PBR textures.
-
-```sh
-kiln gen tex birch [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
-| `-repeat repeat` | `2` | periodic bark pattern repeat count per tile (1..8) |
-| `-seed seed` | `42` | deterministic integer seed for bark features and variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
-| `-style style` | `paper` | birch bark style (paper, silver, mossy) |
-| `-tint tint` | `natural` | bark color tint (natural, warm, cool, aged) |
-| `-wear wear` | `0.45` | peeling, fissure, and weathering wear intensity (0..1; uses style default when omitted) |
 
 ## kiln gen tex bone
 
@@ -3760,7 +3741,7 @@ kiln gen tex ribbedrubber [flags]
 
 ## kiln gen tex roof
 
-Synthesize seamless procedural terracotta, slate, thatch, and standing-seam metal roof PBR textures.
+Synthesize seamless procedural terracotta, slate, thatch, standing-seam metal, colorable clay barrel, stone slate, scallop, wood shake and straw thatch roofing, five-map Welsh, scalloped and mossy slate shingle, Victorian fish-scale shingle, and overlapping scale shingle PBR textures.
 
 ```sh
 kiln gen tex roof [flags]
@@ -3768,48 +3749,34 @@ kiln gen tex roof [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cols columns` | `8` | tile or panel columns across X (2..64) |
+| `-channel channel` | `albedo` | with the colorable roofing, primary output channel (albedo, height, roughness, mask), or with -mode fishscale (albedo, normal, roughness, height, ao) |
+| `-color1 #RRGGBB` |  | with the colorable roofing or -mode shingles, primary tile #RRGGBB hex color (defaults to style palette) |
+| `-color2 #RRGGBB` |  | with the colorable roofing or -mode shingles, secondary tile #RRGGBB hex color (defaults to style palette) |
+| `-cols columns` | `8` | tile or panel columns across X (2..64; 1..64 with the colorable roofing; default 6 with -mode fishscale) |
+| `-grain-strength intensity` | `0.65` | with -mode fishscale, wood grain, mineral grit, or slate cleavage intensity (0..1.5) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `terracotta` | roofing geometry mode (terracotta, slate, thatch, standing-seam) |
-| `-moss coverage` |  | mossy lichen seam coverage (0..1) |
-| `-o file` |  | output roof texture PNG file (required) |
-| `-preset preset` | `tuscan-clay` | material color preset (tuscan-clay, english-slate, cottage-thatch, copper-patina, charcoal-zinc, japanese-kawara) |
-| `-rows rows` | `8` | tile or eaves rows across Y (2..64) |
-| `-seed seed` | `1` | deterministic integer seed |
+| `-mode mode` | `terracotta` | roofing geometry mode (terracotta, slate, thatch, standing-seam), the colorable roofing clay-barrel, stone-slate, scallop, shake, straw-thatch, the slate shingles welsh-slate, scalloped-slate, mossy-slate, which write albedo, normal, roughness, ao and height maps into the directory -o, or the shingles fishscale, shingles |
+| `-moss coverage` |  | mossy lichen seam coverage (0..1; default 0.1 with the colorable roofing and 0.2 with -mode fishscale) |
+| `-moss-color #RRGGBB` | `#4A6132` | with the colorable roofing, moss and lichen #RRGGBB hex color |
+| `-o file` |  | output roof texture PNG file, or directory with the slate shingles (required) |
+| `-out-albedo file` |  | with -mode fishscale, optional companion albedo PNG file |
+| `-out-ao file` |  | with -mode fishscale, optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | with the colorable roofing or -mode fishscale, optional grayscale heightmap PNG file |
+| `-out-mask file` |  | with the colorable roofing, optional tile-vs-seam mask PNG file |
+| `-out-normal file` |  | with -mode fishscale, optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | with the colorable roofing or -mode fishscale, optional grayscale roughness PNG file |
+| `-overlap overlap` | `0.35` | with -mode fishscale, course overhang overlap fraction (0.05..0.75) |
+| `-preset preset` | `tuscan-clay` | material color preset (tuscan-clay, english-slate, cottage-thatch, copper-patina, charcoal-zinc, japanese-kawara), or with -mode shingles (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar; default emerald-dragon) |
+| `-repeat repeat` | `4` | with the slate shingles, shingle column repeat count per tile (1..32) |
+| `-rows rows` | `8` | tile or eaves rows across Y (2..64; 1..64 with the colorable roofing; default 10 with -mode shingles) |
+| `-seed seed` | `1` | deterministic integer seed (default 42 with the slate shingles) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-wear wear` | `0.2` | per-tile tonal aging, soot, and edge chipping wear (0..1) |
+| `-tint #RRGGBB` |  | with the slate shingles, optional slate base tint #RRGGBB hex color override |
+| `-variation jitter` | `0.2` | with -mode shingles, per-scale color and value jitter (0..1) |
+| `-wear wear` | `0.2` | per-tile tonal aging, soot, and edge chipping wear (0..1; default 0.35 with the slate shingles and 0.35 with -mode fishscale) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex roofing
-
-Synthesize seamless procedural terracotta, slate, scallop, wood shake, and thatch roofing PBR texture sets.
-
-```sh
-kiln gen tex roofing [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color1 #RRGGBB` |  | primary tile #RRGGBB hex color (defaults to style palette) |
-| `-color2 #RRGGBB` |  | secondary tile #RRGGBB hex color (defaults to style palette) |
-| `-cols columns` | `8` | tile or shingle columns across X (1..64) |
-| `-height height` | `512` | output texture height in pixels (1..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
-| `-moss amount` | `0.1` | moss and lichen overlap weathering amount (0..1) |
-| `-moss-color #RRGGBB` | `#4A6132` | moss and lichen #RRGGBB hex color |
-| `-o file` |  | output primary roofing texture PNG file (required) |
-| `-out-height file` |  | optional grayscale heightmap PNG file |
-| `-out-mask file` |  | optional tile-vs-seam mask PNG file |
-| `-out-roughness file` |  | optional grayscale roughness PNG file |
-| `-rows rows` | `8` | tile or shingle rows across Y (1..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `terracotta` | roofing tile style (terracotta, slate, scallop, shake, thatch) |
-| `-wear variation` | `0.2` | surface chipping and weathering variation (0..1) |
-| `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex rubbergrid
 
@@ -4033,7 +4000,7 @@ kiln gen tex satin [flags]
 
 ## kiln gen tex scale
 
-Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures.
+Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures, single-map teardrop, fish and lamellar scales, and five-map steel, gilded dragon and bronze scale armor.
 
 ```sh
 kiln gen tex scale [flags]
@@ -4041,11 +4008,13 @@ kiln gen tex scale [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-color1 #RRGGBB` |  | with the single-map scales, override scale center/highlight #RRGGBB color |
+| `-color2 #RRGGBB` |  | with the single-map scales, override scale edge/shadow #RRGGBB color |
 | `-cols columns` | `8` | overlapping scale columns across X (2..64) |
-| `-height height` | `256` | output texture height in pixels (16..4096) |
+| `-height height` | `256` | output texture height in pixels (16..4096; default 512 with the single-map scales) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
-| `-o file` |  | primary output scale texture PNG file (required) |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height; albedo or height with the single-map scales) |
+| `-o file` |  | primary output scale texture PNG file, or directory with the scale armor (required) |
 | `-out-albedo file` |  | optional companion seamless albedo PNG file |
 | `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
 | `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
@@ -4053,56 +4022,15 @@ kiln gen tex scale [flags]
 | `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
 | `-overlap overlap` | `0.55` | imbricated scale overlap factor (0.1..0.9) |
+| `-repeat repeat` | `4` | with the scale armor, seamless scale grid repeat factor (1..32) |
 | `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
-| `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail |
+| `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail (default 1 with the single-map scales) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi) |
+| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps into the directory -o |
+| `-tint preset` |  | with the single-map scales, color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar; default emerald-dragon), or with the scale armor an optional #RRGGBB base metal or lacquer tint |
+| `-variation jitter` | `0.2` | with the single-map scales, per-scale color and value jitter (0..1) |
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
-| `-width width` | `256` | output texture width in pixels (16..4096) |
-
-## kiln gen tex scales
-
-Synthesize seamless procedural dragon/fish scales, roof shingles, and scale-mail armor PBR textures.
-
-```sh
-kiln gen tex scales [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color1 #RRGGBB` |  | override scale center/highlight #RRGGBB color |
-| `-color2 #RRGGBB` |  | override scale edge/shadow #RRGGBB color |
-| `-cols columns` | `8` | scale columns across X (2..64) |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output scale texture PNG file (required) |
-| `-pattern pattern` | `dragon` | overlapping scale pattern (dragon, fish, shingles, armor) |
-| `-preset preset` | `emerald-dragon` | material color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar) |
-| `-rows rows` | `10` | scale rows across Y (2..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-variation jitter` | `0.2` | per-scale color and value jitter (0..1) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex scalesarmor
-
-Synthesize seamless procedural medieval steel scale mail, gilded dragon-scale cuirass, and oxidized bronze lamellar armor PBR maps.
-
-```sh
-kiln gen tex scalesarmor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
-| `-repeat repeat` | `4` | seamless scale grid repeat factor (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for forging, scratches, and patina |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `steel` | scale armor style (steel, dragon, bronze) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal or lacquer tint override |
-| `-wear intensity` | `0.35` | surface wear, scratches, polish, and patina intensity (0..1) |
+| `-width width` | `256` | output texture width in pixels (16..4096; default 512 with the single-map scales) |
 
 ## kiln gen tex scifi
 
@@ -4176,7 +4104,7 @@ kiln gen tex sequin [flags]
 
 ## kiln gen tex shingle
 
-Synthesize seamless procedural cedar wood shake, Victorian fish-scale, asphalt, mossy cabin, and diamond slate roof shingle PBR textures.
+Synthesize seamless procedural cedar wood shake, asphalt, mossy cabin, and diamond slate roof shingle PBR textures.
 
 ```sh
 kiln gen tex shingle [flags]
@@ -4197,7 +4125,7 @@ kiln gen tex shingle [flags]
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
 | `-overlap overlap` | `0.35` | course overhang overlap fraction (0.05..0.75) |
-| `-preset preset` | `cedar` | shingle material and geometry preset (cedar, fishscale, asphalt, mossy, diamond) |
+| `-preset preset` | `cedar` | shingle material and geometry preset (cedar, asphalt, mossy, diamond) |
 | `-rows rows` | `8` | shingle course rows across Y (2..64) |
 | `-seed seed` | `1` | deterministic integer seed for shingle variation |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
@@ -4352,25 +4280,6 @@ kiln gen tex slatefloor [flags]
 | `-style style` | `ashlar` | slate floor style (ashlar, multicolor, honed) |
 | `-tint tint` | `charcoal` | slate stone tint (charcoal, bluegrey, autumn, sage, graphite) |
 | `-wear wear` | `0.3` | surface scuffing, edge chipping, and crevice dust wear intensity (0..1) |
-
-## kiln gen tex slateroof
-
-Synthesize seamless procedural overlapping slate roof shingle PBR maps (rectangular Welsh slate, scalloped fish-scale, and weathered mossy slate).
-
-```sh
-kiln gen tex slateroof [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
-| `-repeat repeat` | `4` | shingle column repeat count per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `rectangular` | slate roof shingle style (rectangular, scalloped, mossy) |
-| `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex color override |
-| `-wear wear` | `0.35` | weathering, chipping, and moss/lichen wear intensity (0..1) |
 
 ## kiln gen tex slime
 
@@ -4618,31 +4527,6 @@ kiln gen tex stonewall [flags]
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-weathering weathering` | `0.25` | surface chipping and erosion weathering factor (0..1; uses preset default when omitted) |
-
-## kiln gen tex stripes
-
-Synthesize seamless procedural industrial hazard, chevron, racing, crosswalk, and barber-pole stripe textures.
-
-```sh
-kiln gen tex stripes [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color1 #RRGGBB` |  | primary stripe #RRGGBB or #RRGGBBAA hex color override |
-| `-color2 #RRGGBB` |  | background stripe #RRGGBB or #RRGGBBAA hex color override (ignored with -transparent) |
-| `-duty fraction` | `0.5` | primary stripe width fraction (0.05..0.95) |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output stripe texture PNG file (required) |
-| `-pattern pattern` | `hazard` | stripe pattern (hazard, chevron, racing, crosswalk, barber) |
-| `-preset preset` | `caution` | color palette preset (caution, danger, cyber, racing-red, road) |
-| `-repeat repeat` | `6` | integer tile repeat count for seamless tiling (1..64) |
-| `-seed seed` | `1` | deterministic seed for -wear distress noise |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-transparent` |  | make the background transparent alpha for trim-sheet and road-decal overlays |
-| `-wear amount` |  | painted-wear chipping and tire-scuff grime amount (0..1) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex stucco
 
@@ -5064,7 +4948,7 @@ kiln gen tex wallpaper [flags]
 
 ## kiln gen tex warning
 
-Synthesize seamless procedural industrial hazard stripes, chevrons, caution borders, radiation decals, and sci-fi airlock PBR maps.
+Synthesize seamless procedural industrial hazard stripes, chevrons, caution borders, radiation decals, and sci-fi airlock PBR maps, and single-map hazard, chevron, racing, crosswalk and barber-pole stripe textures.
 
 ```sh
 kiln gen tex warning [flags]
@@ -5072,8 +4956,9 @@ kiln gen tex warning [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color1 #RRGGBB` | `#f2b705` | primary safety hazard #RRGGBB hex color |
-| `-color2 #RRGGBB` | `#1c1e21` | secondary contrast #RRGGBB hex color |
+| `-color1 #RRGGBB` | `#f2b705` | primary safety hazard #RRGGBB hex color (#RRGGBB or #RRGGBBAA, defaulting to the -tint palette, with the single-map stripes) |
+| `-color2 #RRGGBB` | `#1c1e21` | secondary contrast #RRGGBB hex color (#RRGGBB or #RRGGBBAA, defaulting to the -tint palette and ignored with -transparent, with the single-map stripes) |
+| `-duty fraction` | `0.5` | with the single-map stripes, primary stripe width fraction (0.05..0.95) |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output mode (albedo, roughness, metallic, mask) |
@@ -5083,9 +4968,11 @@ kiln gen tex warning [flags]
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-seed seed` | `1` | deterministic integer seed for paint chipping and scuff variation |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-stripes count` | `6` | stripe repeat count per tile (2..24) |
-| `-style style` | `stripes` | hazard layout style (stripes, chevron, border, radiation, airlock) |
-| `-wear intensity` | `0.3` | chipped paint and scuffing intensity (0..1) |
+| `-stripes count` | `6` | stripe repeat count per tile (2..24; 1..64 with the single-map stripes) |
+| `-style style` | `stripes` | hazard layout style (stripes, chevron, border, radiation, airlock), or the single-map stripes hazard, chevron-stripes, racing, crosswalk, barber |
+| `-tint preset` | `caution` | with the single-map stripes, color palette preset (caution, danger, cyber, racing-red, road) |
+| `-transparent` |  | with the single-map stripes, make the background transparent alpha for trim-sheet and road-decal overlays |
+| `-wear intensity` | `0.3` | chipped paint and scuffing intensity (0..1; default 0 with the single-map stripes) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex water
@@ -5250,7 +5137,7 @@ kiln gen tex wetconcrete [flags]
 
 ## kiln gen tex wood
 
-Synthesize seamless procedural wood grain, floorboards, herringbone parquet, and end-grain PBR textures.
+Synthesize seamless procedural wood grain, floorboards, herringbone parquet, end-grain, continuous timber, and staggered, decking, parquet, chevron and shipdeck plank PBR textures.
 
 ```sh
 kiln gen tex wood [flags]
@@ -5258,71 +5145,32 @@ kiln gen tex wood [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bevel bevel` | `0.02` | with the plank layouts, plank edge bevel width (0..0.15) |
+| `-color1 #RRGGBB` | `#c69258` | with the plank layouts, primary earlywood #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#7b4b24` | with the plank layouts, secondary latewood #RRGGBB hex color |
 | `-distortion distortion` | `2.5` | fBm turbulence grain distortion (0..20) |
+| `-gap-color #RRGGBB` | `#24160c` | with the plank layouts, plank seam or caulk #RRGGBB hex color |
+| `-grain contrast` | `1` | with the plank layouts, wood ring and fiber contrast (0..2) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output wood texture PNG file (required) |
-| `-pattern pattern` | `planks` | wood layout pattern (planks, grain, herringbone, endgrain) |
-| `-planks-x columns` | `2` | plank columns across X for planks and herringbone (1..32) |
-| `-planks-y rows` | `6` | plank rows across Y (1..64) |
-| `-preset preset` | `oak` | wood species color preset (oak, walnut, pine, cherry, ebony, weathered) |
-| `-rings density` | `12` | annual wood ring density (1..100) |
-| `-seam fraction` | `0.03` | plank bevel seam gap fraction (0..0.25) |
+| `-knots intensity` | `0.3` | with the plank layouts, wood knot density and intensity (0..1), or with -pattern timber a whole number of knots (0..6; the species' default when omitted) |
+| `-mode mode` | `albedo` | with the plank layouts, primary output mode (albedo, height, roughness, mask) |
+| `-nails` |  | with the plank layouts, add recessed nail-head or wood-plug dots near plank ends |
+| `-o file` |  | output wood texture PNG file, or with -pattern timber the albedo PNG or a path prefix for its maps (required) |
+| `-out-height file` |  | with the plank layouts, optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | with the plank layouts, optional extra grayscale plank-vs-seam mask PNG file |
+| `-out-roughness file` |  | with the plank layouts, optional extra grayscale roughness map PNG file |
+| `-pattern pattern` | `planks` | wood layout pattern (planks, grain, herringbone, endgrain), timber for continuous timber with albedo, normal, roughness, height and ao maps, or the plank layouts staggered, decking, parquet, chevron, shipdeck |
+| `-planks-x columns` | `2` | plank columns across X for planks, herringbone and the plank layouts (1..32) |
+| `-planks-y rows` | `6` | plank rows across Y (1..64; default 8 with the plank layouts) |
+| `-preset preset` | `oak` | wood species color preset (oak, walnut, pine, cherry, ebony, weathered), or with -pattern timber its species (oak, walnut, pine, mahogany, driftwood, charred; default oak) |
+| `-rings density` | `12` | annual wood ring density (1..100; 2..48, the species' default when omitted, with -pattern timber) |
+| `-seam fraction` | `0.03` | plank bevel seam gap fraction (0..0.25; 0..0.15, default 0.025, with the plank layouts) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
+| `-varnish smoothness` | `0.35` | with -pattern timber, clearcoat gloss smoothness (0..1; the species' default when omitted) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex woodgrain
-
-Synthesize seamless procedural continuous timber woodgrain PBR textures with growth rings, knots, pores, medullary rays, and varnish.
-
-```sh
-kiln gen tex woodgrain [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-knots knots` | `2` | number of organic warped wood knots (0..6; uses preset default when omitted) |
-| `-o file` |  | output albedo PNG file or path prefix for PBR maps (required) |
-| `-preset preset` | `oak` | timber species preset (oak, walnut, pine, mahogany, driftwood, charred) |
-| `-rings frequency` | `12` | growth ring frequency per tile (2..48; uses preset default when omitted) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
-| `-varnish smoothness` | `0.35` | clearcoat gloss smoothness (0..1; uses preset default when omitted) |
-
-## kiln gen tex woodplank
-
-Synthesize seamless procedural wood plank, floorboard, decking, parquet, chevron, and shipdeck PBR maps.
-
-```sh
-kiln gen tex woodplank [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bevel bevel` | `0.02` | plank edge bevel width (0..0.15) |
-| `-color1 #RRGGBB` | `#c69258` | primary earlywood #RRGGBB hex color |
-| `-color2 #RRGGBB` | `#7b4b24` | secondary latewood #RRGGBB hex color |
-| `-cols columns` | `2` | plank columns across X (1..32) |
-| `-gap width` | `0.025` | plank seam width (0..0.15) |
-| `-gap-color #RRGGBB` | `#24160c` | plank seam or caulk #RRGGBB hex color |
-| `-grain contrast` | `1` | wood ring and fiber contrast (0..2) |
-| `-height height` | `512` | output texture height in pixels (1..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-knots intensity` | `0.3` | wood knot density and intensity (0..1) |
-| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
-| `-nails` |  | add recessed nail-head or wood-plug dots near plank ends |
-| `-o file` |  | output primary wood plank PNG file (required) |
-| `-out-height file` |  | optional extra grayscale heightmap PNG file |
-| `-out-mask file` |  | optional extra grayscale plank-vs-seam mask PNG file |
-| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
-| `-pattern pattern` | `staggered` | plank layout pattern (staggered, decking, parquet, chevron, shipdeck) |
-| `-rows rows` | `8` | plank rows across Y (1..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex woodshingles
 
