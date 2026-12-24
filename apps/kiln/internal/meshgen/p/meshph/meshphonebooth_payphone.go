@@ -1,4 +1,4 @@
-package meshpa
+package meshph
 
 import (
 	"errors"
@@ -28,7 +28,6 @@ const (
 	mpypbMatChrome    = "chrome"
 	mpypbMatNight     = "night"
 
-	mpypbDefaultStyle    = mpypbStyleBritish
 	mpypbDefaultMaterial = mpypbMatDefault
 	mpypbDefaultWidth    = 1.05
 	mpypbDefaultDepth    = 1.05
@@ -44,12 +43,6 @@ const (
 	mpypbMinHeight = 1.95
 	mpypbMaxHeight = 3.60
 )
-
-var MeshpayphoneboothCommand = &clikit.Command{
-	Name:    "meshpayphonebooth",
-	Summary: "Generate procedural street telephone booth and payphone kiosk GLBs (british, nyc, japanese)",
-	Define:  mpypbDefine,
-}
 
 type mpypbOptions struct {
 	Style    string
@@ -104,87 +97,109 @@ func mpypbValidMaterial(m string) bool {
 	}
 }
 
-func mpypbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		open     float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mpypbStyles maps the -style values of gen mesh phonebooth that build the red K6 domed phone box, 1980s NYC folding-door payphone booth and green-frame Japanese telephone kiosk kiln gen mesh payphonebooth made, before it was merged into phonebooth, to that builder's own style names.
+var mpypbStyles = map[string]string{"k6": mpypbStyleBritish, "nyc": mpypbStyleNYC, "green-kiosk": mpypbStyleJapanese}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mpypbDefaultStyle, "booth `style`: british, nyc, or japanese")
-	fs.StringVar(&material, "material", mpypbDefaultMaterial, "material `preset`: default, weathered, chrome, or night")
-	fs.Float64Var(&width, "width", mpypbDefaultWidth, "overall booth `width` in meters (0.75..2.20)")
-	fs.Float64Var(&depth, "depth", mpypbDefaultDepth, "overall booth `depth` in meters (0.75..2.20)")
-	fs.Float64Var(&height, "height", mpypbDefaultHeight, "overall booth `height` in meters (1.95..3.60)")
-	fs.Float64Var(&open, "open", mpypbDefaultOpen, "door opening `fraction` in [0.0, 1.0] (0 = closed, 1 = fully open)")
-	fs.BoolVar(&lit, "lit", mpypbDefaultLit, "enable illuminated interior ceiling lamp and backlit transom sign")
-	fs.Int64Var(&seed, "seed", mpypbDefaultSeed, "deterministic PRNG `seed` for subtle interior and hardware variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mpypbDoorDegrees is the angle in degrees that each style's door opens to at the builder's open fraction 1, so -door-angle d is the fraction d/mpypbDoorDegrees.
+var mpypbDoorDegrees = map[string]float64{mpypbStyleBritish: 85, mpypbStyleNYC: 80, mpypbStyleJapanese: 85}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh payphonebooth takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh payphonebooth needs -o <output.glb>")
-		}
+// mpypbOnly are the flags that only those styles read.
+var mpypbOnly = []string{"material", "width", "depth"}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mpypbValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be british, nyc, or japanese, got %q", style)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if !mpypbValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be default, weathered, chrome, or night, got %q", material)
-		}
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mpypbMinWidth || width > mpypbMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%.2f, %.2f], got %v", mpypbMinWidth, mpypbMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mpypbMinDepth || depth > mpypbMaxDepth {
-			return clikit.Usagef("-depth must be finite and in [%.2f, %.2f], got %v", mpypbMinDepth, mpypbMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mpypbMinHeight || height > mpypbMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%.2f, %.2f], got %v", mpypbMinHeight, mpypbMaxHeight, height)
-		}
-		if math.IsNaN(open) || math.IsInf(open, 0) || open < 0.0 || open > 1.0 {
-			return clikit.Usagef("-open must be finite and in [0.0, 1.0], got %v", open)
-		}
+// mpypbFlags are those styles' own flags.
+type mpypbFlags struct {
+	material string
+	width    float64
+	depth    float64
+}
 
-		opts := mpypbOptions{
-			Style:    styleNorm,
-			Material: matNorm,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Open:     open,
-			Lit:      lit,
-			Seed:     seed,
-		}
+func (f *mpypbFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.material, "material", mpypbDefaultMaterial, "with -style k6, nyc or green-kiosk, material `preset`: default, weathered, chrome, or night")
+	fs.Float64Var(&f.width, "width", mpypbDefaultWidth, "with -style k6, nyc or green-kiosk, overall booth `width` in meters (0.75..2.20)")
+	fs.Float64Var(&f.depth, "depth", mpypbDefaultDepth, "with -style k6, nyc or green-kiosk, overall booth `depth` in meters (0.75..2.20)")
+}
 
-		rep, err := mpypbWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
+// mpypbArgs are the phone booth flags those styles read besides their own.
+type mpypbArgs struct {
+	style     string
+	height    float64
+	doorAngle float64
+	lit       bool
+	seed      int64
+	out       string
+	asJSON    bool
+	flags     mpypbFlags
+}
 
-		doc := mpypbResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshpayphonebooth"},
-			mpypbReport: rep,
+// mpypbRun builds -style k6, nyc or green-kiosk with that builder's own defaults for the flags left unset: -height 2.45, the door a quarter open (21.25 degrees for k6 and green-kiosk, 20 for nyc), -lit and -seed 1; -height takes 1.95 to 3.60 meters and -door-angle 0 to 85 degrees, 80 for nyc, with them.
+func mpypbRun(a *clikit.IO, set map[string]bool, v mpypbArgs) error {
+	for _, name := range []string{"body-color", "glass-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	styleNorm := mpypbStyles[v.style]
+	material, width, depth := v.flags.material, v.flags.width, v.flags.depth
+	height := mpypbDefaultHeight
+	if set["height"] {
+		height = v.height
+	}
+	lit := mpypbDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mpypbDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	open := mpypbDefaultOpen
+	maxDeg := mpypbDoorDegrees[styleNorm]
+	if set["door-angle"] {
+		if math.IsNaN(v.doorAngle) || math.IsInf(v.doorAngle, 0) || v.doorAngle < 0 || v.doorAngle > maxDeg {
+			return clikit.Usagef("-door-angle must be in [0, %v] with -style %s, got %v", maxDeg, v.style, v.doorAngle)
+		}
+		open = v.doorAngle / maxDeg
+	}
+
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if !mpypbValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be default, weathered, chrome, or night, got %q", material)
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mpypbMinWidth || width > mpypbMaxWidth {
+		return clikit.Usagef("-width must be finite and in [%.2f, %.2f], got %v", mpypbMinWidth, mpypbMaxWidth, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mpypbMinDepth || depth > mpypbMaxDepth {
+		return clikit.Usagef("-depth must be finite and in [%.2f, %.2f], got %v", mpypbMinDepth, mpypbMaxDepth, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mpypbMinHeight || height > mpypbMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%.2f, %.2f] with -style %s, got %v", mpypbMinHeight, mpypbMaxHeight, v.style, height)
+	}
+
+	opts := mpypbOptions{
+		Style:    styleNorm,
+		Material: matNorm,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Open:     open,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := mpypbWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mpypbResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshphonebooth"},
+		mpypbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
