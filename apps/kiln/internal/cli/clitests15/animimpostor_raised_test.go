@@ -3,14 +3,13 @@ package clitests15
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
@@ -46,7 +45,8 @@ func bakeCharacterImpostor(t *testing.T, frame int) characterImpostor {
 	if card == nil {
 		t.Fatal("no scene object clip00_walk")
 	}
-	card.UserData.(*sceneformat.ObjectDoc).Tint = impostorshader.PlayheadTint(0, (float64(frame)+0.5)/m.Clips[0].FPS)
+	// The card plays its clip at the scene time.
+	c.impostor.Built.SeekTime(time.Duration((float64(frame) + 0.5) / m.Clips[0].FPS * float64(time.Second)))
 	c.toImpostor = card.WorldMatrix().TransformPoint(math3d.Vec3{}).Sub(vec(m.Pivot.World))
 
 	// The bake keeps the root in place, so the posed character stands its root's travel away from the cell's.

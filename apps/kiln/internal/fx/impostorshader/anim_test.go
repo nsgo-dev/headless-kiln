@@ -138,21 +138,9 @@ func TestAnimFrame(t *testing.T) {
 	}
 }
 
-func TestPlayheadTint(t *testing.T) {
-	for _, c := range []struct {
-		clip int
-		t    float64
-		want string
-	}{{0, 0, "#000000"}, {1, 0.25, "#0100fa"}, {3, 65.535, "#03ffff"}, {255, 70, "#fffffe"}, {-2, -1, "#000000"}} {
-		if got := PlayheadTint(c.clip, c.t); got != c.want {
-			t.Errorf("PlayheadTint(%d, %v) = %s, want %s", c.clip, c.t, got, c.want)
-		}
-	}
-}
-
 // animWGSLParams returns the material params NSGo Game declares for the animated WGSL shader of p.
 func animWGSLParams(p AnimParams) []render3d.ShaderParamDesc {
-	params := []render3d.ShaderParamDesc{{Name: ParamClip, Kind: render3d.ParamFloat}, {Name: ParamSpeed, Kind: render3d.ParamFloat, Default: float32(1)}, {Name: ParamTime, Kind: render3d.ParamFloat}, {Name: ParamTimeOffset, Kind: render3d.ParamFloat}}
+	params := []render3d.ShaderParamDesc{{Name: ParamClip, Kind: render3d.ParamFloat}, {Name: ParamSpeed, Kind: render3d.ParamFloat, Default: float32(1)}, {Name: ParamTimeOffset, Kind: render3d.ParamFloat}}
 	for _, kind := range []string{"albedo", "normal", "depth"} {
 		if (kind == "normal" && !p.HasNormal) || (kind == "depth" && !p.HasDepth) {
 			continue
@@ -179,6 +167,7 @@ func TestGeneratedAnimWGSLCompiles(t *testing.T) {
 				Source:       src,
 				Params:       params,
 				CameraLayout: &sentinel,
+				Frame:        true,
 				DrawLayout:   &sentinel,
 			})
 		}

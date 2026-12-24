@@ -78,7 +78,7 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,u
 | Unity | Time 节点接到 `Time` 输入 | `Clip`、`TimeOffset`、`Speed`，来自 `MaterialPropertyBlock` 或实例化属性 |
 | Unreal | Time 节点接到 `Time` 输入 | Instanced Static Mesh 的 `PerInstanceCustomData` 0、1、2，或 Custom Primitive Data |
 | Godot | `TIME` | `instance uniform` `kiln_clip`、`kiln_time_offset`、`kiln_speed`，用 `set_instance_shader_parameter` 设置 |
-| NSGo Game | 物体的 `tint` | 材质参数 `kiln_clip`、`kiln_time_offset`、`kiln_speed` |
+| NSGo Game | 场景时间（`frame.time`） | 材质参数 `kiln_clip`、`kiln_time_offset`、`kiln_speed`，在物体的 `shaderParams` 中逐个设置 |
 
-- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
-- `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角。它不需要游戏设置播放位置就能播放，但从任何方向看都显示正面视角。
+- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`，由每张卡片的 `shaderParams` 选择片段。卡片随场景时间播放，不需要游戏代码；在物体的 `shaderParams` 中，或用 `Built.SetShaderParam`，设置 `kiln_time_offset` 或 `kiln_speed` 即可错开它的步调。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
+- `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角，因此从任何方向看都显示正面视角。

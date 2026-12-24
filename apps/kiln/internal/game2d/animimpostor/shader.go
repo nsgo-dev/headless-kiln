@@ -61,7 +61,7 @@ func (r *Result) ShaderParams(alphaCutoff float64, blend bool) impostorshader.An
 func materialYAML(m *Metadata, shader string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "type: material\nversion: 1\nname: Animated impostor\nshader: %s\ndoubleSided: true\nfilter: linear\nrepeat: false\nparams:\n  float:\n", filepath.ToSlash(shader))
-	fmt.Fprintf(&b, "    %s: 0\n    %s: 1\n    %s: 0\n    %s: 0\n  texture:\n", impostorshader.ParamClip, impostorshader.ParamSpeed, impostorshader.ParamTime, impostorshader.ParamTimeOffset)
+	fmt.Fprintf(&b, "    %s: 0\n    %s: 1\n    %s: 0\n  texture:\n", impostorshader.ParamClip, impostorshader.ParamSpeed, impostorshader.ParamTimeOffset)
 	textures := map[string]string{}
 	for kind, pages := range map[string][]string{"albedo": m.Atlas.Albedo, "normal": m.Atlas.Normal, "depth": m.Atlas.Depth} {
 		for p, name := range pages {

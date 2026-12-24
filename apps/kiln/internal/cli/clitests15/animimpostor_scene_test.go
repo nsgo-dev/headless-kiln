@@ -55,7 +55,7 @@ func renderSceneCamera(t *testing.T, s *sceneclothedit1.Scene) *image.RGBA {
 	return img
 }
 
-// checkShaderScene holds the NSGo Game scene of the bake in out to the atlas: each clip's card is drawn by the animated WGSL shader with its playhead in its tint, and rendered on the CPU through the camera that baked a cell, from two yaws at two times set as a game sets them, it shows that cell's silhouette and not the others'.
+// checkShaderScene holds the NSGo Game scene of the bake in out to the atlas: each clip's card is drawn by the animated WGSL shader with its clip in its shaderParams, and rendered on the CPU through the camera that baked a cell, from two yaws at two scene times, it shows that cell's silhouette and not the others'.
 func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 	s := loadImpostorScene(t, out)
 	if len(s.Built.Sprites3D) != 0 {
@@ -69,8 +69,8 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 			t.Fatalf("no scene object %s", id)
 		}
 		docs[ci] = node.UserData.(*sceneformat.ObjectDoc)
-		if want := impostorshader.PlayheadTint(ci, 0); docs[ci].Tint != want {
-			t.Errorf("%s tint %q, want its playhead %s", id, docs[ci].Tint, want)
+		if sp := docs[ci].ShaderParams; sp == nil || sp.Float[impostorshader.ParamClip] != float32(ci) {
+			t.Errorf("%s shaderParams %+v, want %s %d", id, sp, impostorshader.ParamClip, ci)
 		}
 		shaded := 0
 		for _, d := range s.Built.Drawables {
@@ -99,7 +99,7 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 	type shot struct{ view, frame int }
 	shots := []shot{{0, 1}, {2, 1}, {0, 3}, {2, 3}}
 	render := func(sh shot) *image.RGBA {
-		docs[0].Tint = impostorshader.PlayheadTint(0, (float64(sh.frame)+0.5)/m.Clips[0].FPS)
+		s.Built.SeekTime(time.Duration((float64(sh.frame) + 0.5) / m.Clips[0].FPS * float64(time.Second)))
 		img, _, err := sess.Frame(cellCamera(m, sh.view, shift))
 		if err != nil {
 			t.Fatal(err)
@@ -134,7 +134,7 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 
 	// Raised 15 degrees, the depth ray-march moves the silhouette toward the figure's raised one but keeps it close to the level view's: a ray must not read the empty depth beside the silhouette as a surface and pull in a stray part of the figure. TestAnimimpostorShaderSceneRaised holds raised views to the figure itself.
 	for _, sh := range shots {
-		docs[0].Tint = impostorshader.PlayheadTint(0, (float64(sh.frame)+0.5)/m.Clips[0].FPS)
+		s.Built.SeekTime(time.Duration((float64(sh.frame) + 0.5) / m.Clips[0].FPS * float64(time.Second)))
 		img, _, err := sess.Frame(tiltedCellCamera(m, sh.view, shift, 15))
 		if err != nil {
 			t.Fatal(err)
@@ -145,14 +145,19 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 		}
 	}
 
-	// Through the scene's perspective camera, both clips at their third frame.
+	// Through the scene's perspective camera at scene time 0, each card offset to its clip's third frame, as a game staggers instances.
 	s.Built.Objects["clip01_idle"].SetVisible(true)
+	s.Built.SeekTime(0)
 	for ci := range docs {
-		docs[ci].Tint = impostorshader.PlayheadTint(ci, 2.5/m.Clips[ci].FPS)
+		if err := s.Built.SetShaderParam(docs[ci].ID, impostorshader.ParamTimeOffset, 2.5/m.Clips[ci].FPS); err != nil {
+			t.Fatal(err)
+		}
 	}
 	later := renderSceneCamera(t, s)
 	for ci := range docs {
-		docs[ci].Tint = impostorshader.PlayheadTint(ci, 0)
+		if err := s.Built.SetShaderParam(docs[ci].ID, impostorshader.ParamTimeOffset, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if bytes.Equal(renderSceneCamera(t, s).Pix, later.Pix) {
 		t.Error("the scene shows the same picture at two playheads")
