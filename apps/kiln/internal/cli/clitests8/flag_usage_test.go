@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -248,7 +249,16 @@ func TestTextureGeneratorWxH(t *testing.T) {
 			if code != clicore.ExitOK {
 				t.Fatalf("kiln %s -size %s: exit %d, stderr %q", c.Name, wxh, code, stderr)
 			}
-			pngs, _ := filepath.Glob(filepath.Join(dir, "*.png"))
+			// -o is a file for some generators and a directory or prefix for others, so every PNG anywhere under dir counts.
+			var pngs []string
+			if err := filepath.WalkDir(dir, func(p string, d iofs.DirEntry, err error) error {
+				if err == nil && !d.IsDir() && strings.HasSuffix(p, ".png") {
+					pngs = append(pngs, p)
+				}
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
 			if len(pngs) == 0 {
 				t.Fatalf("kiln %s -size %s wrote no PNG", c.Name, wxh)
 			}
