@@ -50,7 +50,8 @@ type tttmwRGB struct {
 }
 
 type tttmwOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   tttmwStyle
 	Repeat  int
 	HasTint bool
@@ -88,7 +89,8 @@ type tttmwResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -104,7 +106,10 @@ type tttmwResult struct {
 // tttmwRun draws a tatamiweave style with tatamiweave's generator into the directory -o; -size, -repeat, -tint, -wear and -seed take tatamiweave's defaults and ranges when unset, and -tint is an optional hex color, so every output tatamiweave wrote is written byte for byte.
 func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) error {
 	outDir := v.outPrefix
-	size := tttmiPickInt(set, "size", v.size, tttmwDefaultSize)
+	w, h := tttmwDefaultSize, tttmwDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
 	repeat := tttmiPickInt(set, "repeat", v.repeat, tttmwDefaultRepeat)
 	tintStr := ""
 	if set["tint"] {
@@ -124,8 +129,8 @@ func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) err
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if size < tttmwMinSize || size > tttmwMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tttmwMinSize, tttmwMaxSize, size)
+	if w < tttmwMinSize || w > tttmwMaxSize || h < tttmwMinSize || h > tttmwMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tttmwMinSize, tttmwMaxSize, v.size)
 	}
 	if repeat < tttmwMinRepeat || repeat > tttmwMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tttmwMinRepeat, tttmwMaxRepeat, repeat)
@@ -148,7 +153,8 @@ func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) err
 	}
 
 	opts := tttmwOptions{
-		Size:    size,
+		Width:   w,
+		Height:  h,
 		Style:   style,
 		Repeat:  repeat,
 		HasTint: hasTint,
@@ -194,7 +200,7 @@ func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) err
 		Roughness:        roughPath,
 		AO:               aoPath,
 		Height:           heightPath,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            string(opts.Style),
 		Repeat:           opts.Repeat,
 		Tint:             opts.TintHex,
@@ -206,9 +212,12 @@ func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) err
 		MeanHeight:       maps.meanHeight,
 		SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f)\n",
-			outDir, opts.Size, opts.Size, v.style, opts.Repeat, opts.Wear, opts.Seed,
+			outDir, opts.Width, opts.Height, v.style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.meanLuminance, maps.meanRoughness, maps.meanAO)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -260,20 +269,21 @@ func tttmwWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
-	size := opts.Size
-	n := size * size
+	w, h := opts.Width, opts.Height
+	n := w * h
 
 	albedos := make([]tttmwRGB, n)
 	heights := make([]float64, n)
 	roughs := make([]float64, n)
 	creviceAOs := make([]float64, n)
 
-	invSize := 1.0 / float64(size)
-	for y := 0; y < size; y++ {
-		v := float64(y) * invSize
-		row := y * size
-		for x := 0; x < size; x++ {
-			u := float64(x) * invSize
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tttmwEvalSample(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -283,20 +293,18 @@ func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
 		}
 	}
 
-	rect := image.Rect(0, 0, size, size)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	// Resolution-compensated gradient scale for consistent tangent-space normal relief.
-	gradScale := 2.8 * float64(size) * 0.015
-	if gradScale < 1.8 {
-		gradScale = 1.8
-	}
+	// Resolution-compensated gradient scale for consistent tangent-space normal relief; each axis spans one tile, so its slope scales with its own side.
+	gradScaleX := max(2.8*float64(w)*0.015, 1.8)
+	gradScaleY := max(2.8*float64(h)*0.015, 1.8)
 
-	aoRad := max(1, size/64)
+	aoRad := max(1, min(w, h)/64)
 	aoOffsets := [8][2]int{
 		{aoRad, 0}, {-aoRad, 0}, {0, aoRad}, {0, -aoRad},
 		{aoRad, aoRad}, {-aoRad, aoRad}, {aoRad, -aoRad}, {-aoRad, -aoRad},
@@ -304,13 +312,13 @@ func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
 
 	var sumLum, sumRough, sumAO, sumH float64
 
-	for y := 0; y < size; y++ {
-		ym1 := (y - 1 + size) % size
-		yp1 := (y + 1) % size
-		row := y * size
-		for x := 0; x < size; x++ {
-			xm1 := (x - 1 + size) % size
-			xp1 := (x + 1) % size
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 			idx := row + x
 
 			c := albedos[idx]
@@ -332,20 +340,20 @@ func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
 
 			// Toroidal Sobel normal map (OpenGL +Y up, +Z out).
-			hTL := heights[ym1*size+xm1]
-			hT := heights[ym1*size+x]
-			hTR := heights[ym1*size+xp1]
+			hTL := heights[ym1*w+xm1]
+			hT := heights[ym1*w+x]
+			hTR := heights[ym1*w+xp1]
 			hL := heights[row+xm1]
 			hR := heights[row+xp1]
-			hBL := heights[yp1*size+xm1]
-			hB := heights[yp1*size+x]
-			hBR := heights[yp1*size+xp1]
+			hBL := heights[yp1*w+xm1]
+			hB := heights[yp1*w+x]
+			hBR := heights[yp1*w+xp1]
 
 			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.125
 			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.125
 
-			nx := -dx * gradScale
-			ny := dy * gradScale
+			nx := -dx * gradScaleX
+			ny := dy * gradScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -362,9 +370,9 @@ func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
 			// Combine analytical seam/weave crevice AO with toroidal height-horizon occlusion.
 			occ := 0.0
 			for _, off := range aoOffsets {
-				ox := (x + off[0] + size) % size
-				oy := (y + off[1] + size) % size
-				diff := heights[oy*size+ox] - hv
+				ox := (x + off[0] + w) % w
+				oy := (y + off[1] + h) % h
+				diff := heights[oy*w+ox] - hv
 				if diff > 0 {
 					occ += diff
 				}
@@ -388,7 +396,7 @@ func tttmwSynthesize(opts tttmwOptions) tttmwMaps {
 		meanRoughness:    sumRough * invN,
 		meanAO:           sumAO * invN,
 		meanHeight:       sumH * invN,
-		seamlessEdgeDiff: tttmwComputeSeamMAE(albedos, size),
+		seamlessEdgeDiff: tttmwComputeSeamMAE(albedos, w, h),
 	}
 }
 
@@ -841,22 +849,22 @@ func tttmwApplyTint(base, tint tttmwRGB, strength float64) tttmwRGB {
 	return tttmwLerpRGB(base, tinted, tttmwClamp01(strength))
 }
 
-func tttmwComputeSeamMAE(albedos []tttmwRGB, size int) float64 {
-	if size <= 1 {
+func tttmwComputeSeamMAE(albedos []tttmwRGB, w, h int) float64 {
+	if w <= 1 || h <= 1 {
 		return 0
 	}
 	var sum float64
-	for y := 0; y < size; y++ {
-		a := albedos[y*size]
-		b := albedos[y*size+(size-1)]
+	for y := 0; y < h; y++ {
+		a := albedos[y*w]
+		b := albedos[y*w+(w-1)]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	for x := 0; x < size; x++ {
+	for x := 0; x < w; x++ {
 		a := albedos[x]
-		b := albedos[(size-1)*size+x]
+		b := albedos[(h-1)*w+x]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	return sum / float64(6*size)
+	return sum / float64(3*(w+h))
 }
 
 func tttmwPeriodicFBM(u, v float64, freqX, freqY, octaves int, seed uint64) float64 {

@@ -110,7 +110,8 @@ func TestTexTrackRubberCLIOperations(t *testing.T) {
 func TestTexTrackRubberStyleCharacteristics(t *testing.T) {
 	olympicMaps, err := ttrkrSynthesize(ttrkrOptions{
 		Style:  "olympic",
-		Size:   96,
+		Width:  96,
+		Height: 96,
 		Repeat: 3,
 		Wear:   0.2,
 		Seed:   42,
@@ -120,7 +121,8 @@ func TestTexTrackRubberStyleCharacteristics(t *testing.T) {
 	}
 	blueMaps, err := ttrkrSynthesize(ttrkrOptions{
 		Style:  "blue",
-		Size:   96,
+		Width:  96,
+		Height: 96,
 		Repeat: 3,
 		Wear:   0.2,
 		Seed:   42,
@@ -130,7 +132,8 @@ func TestTexTrackRubberStyleCharacteristics(t *testing.T) {
 	}
 	gymMaps, err := ttrkrSynthesize(ttrkrOptions{
 		Style:  "gym",
-		Size:   96,
+		Width:  96,
+		Height: 96,
 		Repeat: 3,
 		Wear:   0.2,
 		Seed:   42,
@@ -227,7 +230,8 @@ func TestTexTrackRubberDeterministicAndSeamless(t *testing.T) {
 	for _, style := range []string{"olympic", "blue", "gym"} {
 		maps, err := ttrkrSynthesize(ttrkrOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.3,
 			Seed:   21,
@@ -251,7 +255,8 @@ func TestTexTrackRubberDeterministicAndSeamless(t *testing.T) {
 func TestTexTrackRubberWearAndTintVariations(t *testing.T) {
 	clean, err := ttrkrSynthesize(ttrkrOptions{
 		Style:  "blue",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   7,
@@ -261,7 +266,8 @@ func TestTexTrackRubberWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := ttrkrSynthesize(ttrkrOptions{
 		Style:  "blue",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   7,

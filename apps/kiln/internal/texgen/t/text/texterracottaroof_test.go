@@ -171,7 +171,8 @@ func TestTexTerracottaRoofDeterminismAndSeamless(t *testing.T) {
 	// Verify seamless horizontal and vertical wrap continuity across all styles.
 	for _, style := range ttrcrStyles {
 		maps, err := ttrcrSynthesize(ttrcrOptions{
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Style:  style,
 			Repeat: 3,
 			Wear:   0.35,
@@ -198,7 +199,8 @@ func TestTexTerracottaRoofDeterminismAndSeamless(t *testing.T) {
 
 func TestTexTerracottaRoofWearAndTint(t *testing.T) {
 	lowWear, err := ttrcrSynthesize(ttrcrOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "tuscan",
 		Repeat: 2,
 		Wear:   0.0,
@@ -208,7 +210,8 @@ func TestTexTerracottaRoofWearAndTint(t *testing.T) {
 		t.Fatalf("lowWear: %v", err)
 	}
 	highWear, err := ttrcrSynthesize(ttrcrOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "tuscan",
 		Repeat: 2,
 		Wear:   1.0,
@@ -227,7 +230,8 @@ func TestTexTerracottaRoofWearAndTint(t *testing.T) {
 
 	// Jade-ceramic tint override on imperial tiles should shift green above red and blue.
 	jade, err := ttrcrSynthesize(ttrcrOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "imperial",
 		Repeat: 2,
 		Tint:   "#2E8B6E",

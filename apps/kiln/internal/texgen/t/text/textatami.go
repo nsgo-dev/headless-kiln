@@ -41,7 +41,8 @@ type tttmiResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -53,7 +54,8 @@ type tttmiResult struct {
 }
 
 type tttmiOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -110,7 +112,6 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -120,7 +121,7 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "classic", "tatami mat `style` ("+strings.Join(tttmiStyles, ", ")+"), or the close woven rush "+strings.Join(tttmwStyleNames, ", ")+", which writes -o as a directory")
-	fs.IntVar(&size, "size", tttmiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tttmiMinSize, tttmiMaxSize))
+	size := clikit.SizeVar(fs, tttmiDefaultSize, tttmiMinSize, tttmiMaxSize)
 	fs.IntVar(&repeat, "repeat", tttmiDefaultRepeat, fmt.Sprintf("tatami layout `repeats` per tile (%d..%d)", tttmiMinRepeat, tttmiMaxRepeat))
 	fs.StringVar(&tint, "tint", "fresh", "igusa rush and border color `tint` ("+strings.Join(tttmiTints, ", ")+"; with the woven rush, an optional #RRGGBB color blended into the rush)")
 	fs.Float64Var(&wear, "wear", tttmiDefaultWear, fmt.Sprintf("barefoot traffic wear and reed smoothing `intensity` (0..1; default %g with the woven rush)", tttmwDefaultWear))
@@ -151,8 +152,8 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tttmiTints, ", "), tint)
 		}
 
-		if size < tttmiMinSize || size > tttmiMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tttmiMinSize, tttmiMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tttmiMinRepeat || repeat > tttmiMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tttmiMinRepeat, tttmiMaxRepeat, repeat)
@@ -162,7 +163,8 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tttmiOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -197,7 +199,7 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -207,9 +209,12 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -248,7 +253,8 @@ func tttmiResolvePaths(outPrefix string) tttmiOutputPaths {
 // tttmiArgs are the tatami flags the merged tatamiweave styles read.
 type tttmiArgs struct {
 	style, outPrefix, tint string
-	size, repeat           int
+	size                   *clikit.Size
+	repeat                 int
 	wear                   float64
 	seed                   int64
 	asJSON                 bool
@@ -333,8 +339,8 @@ func tttmiGetPalette(tint string) tttmiPalette {
 }
 
 func tttmiSynthesize(opts tttmiOptions) tttmiMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	pal := tttmiGetPalette(opts.Tint)
 	seedU := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0x7a7a4d1e5f2b91c3
 
@@ -353,11 +359,11 @@ func tttmiSynthesize(opts tttmiOptions) tttmiMaps {
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			var col tttmiRGB
 			var hVal, roughVal, cavVal float64
@@ -381,29 +387,24 @@ func tttmiSynthesize(opts tttmiOptions) tttmiMaps {
 		}
 	}
 
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	// Scale normal gradient relative to resolution so features keep consistent slope.
-	slopeScale := normalStrength * (float64(n) / 256.0)
-	if slopeScale < 1.2 {
-		slopeScale = 1.2
-	}
-	if slopeScale > 6.5 {
-		slopeScale = 6.5
-	}
+	// Scale normal gradient relative to resolution so features keep consistent slope; each axis spans one tile, so its slope scales with its own side.
+	slopeScaleX := min(max(normalStrength*(float64(w)/256.0), 1.2), 6.5)
+	slopeScaleY := min(max(normalStrength*(float64(h)/256.0), 1.2), 6.5)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			col := albedoBuf[idx]
 			albedoImg.SetNRGBA(x, y, color.NRGBA{
@@ -420,17 +421,17 @@ func tttmiSynthesize(opts tttmiOptions) tttmiMaps {
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
 
 			// Periodic Sobel finite differences for seamless tangent-space normals.
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
-			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25 * slopeScale
-			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25 * slopeScale
+			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25 * slopeScaleX
+			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25 * slopeScaleY
 
 			nx := -dx
 			ny := -dy
@@ -451,14 +452,14 @@ func tttmiSynthesize(opts tttmiOptions) tttmiMaps {
 			hCenter := heightBuf[idx]
 			avgNear := (tl + tc + tr + ml + mr + bl + bc + br) * 0.125
 			r2 := 2
-			if n >= 256 {
+			if min(w, h) >= 256 {
 				r2 = 3
 			}
-			xm2 := (x - r2 + n) % n
-			xp2 := (x + r2) % n
-			ym2 := (y - r2 + n) % n
-			yp2 := (y + r2) % n
-			avgFar := (heightBuf[ym2*n+x] + heightBuf[yp2*n+x] + heightBuf[y*n+xm2] + heightBuf[y*n+xp2]) * 0.25
+			xm2 := (x - r2 + w) % w
+			xp2 := (x + r2) % w
+			ym2 := (y - r2 + h) % h
+			yp2 := (y + r2) % h
+			avgFar := (heightBuf[ym2*w+x] + heightBuf[yp2*w+x] + heightBuf[y*w+xm2] + heightBuf[y*w+xp2]) * 0.25
 
 			occNear := math.Max(0, avgNear-hCenter)
 			occFar := math.Max(0, avgFar-hCenter)

@@ -114,7 +114,8 @@ func TestTexTerracottaOctagonGlazedCabochons(t *testing.T) {
 		t.Fatalf("resolve tint: %v", err)
 	}
 	m := ttrctSynthesize(ttrctOptions{
-		Size:      128,
+		Width:     128,
+		Height:    128,
 		Repeat:    4,
 		Style:     "octagon",
 		Tint:      "terracotta",
@@ -141,7 +142,8 @@ func TestTexTerracottaSeamlessTileability(t *testing.T) {
 	for _, style := range ttrctStyles {
 		t.Run(style, func(t *testing.T) {
 			m := ttrctSynthesize(ttrctOptions{
-				Size:      128,
+				Width:     128,
+				Height:    128,
 				Repeat:    4,
 				Style:     style,
 				Tint:      "terracotta",
@@ -184,7 +186,8 @@ func TestTexTerracottaDeterminismAndSeedVariation(t *testing.T) {
 		t.Fatalf("resolve tint: %v", err)
 	}
 	opts := ttrctOptions{
-		Size:      64,
+		Width:     64,
+		Height:    64,
 		Repeat:    4,
 		Style:     "hex",
 		Tint:      "tuscan",
@@ -233,9 +236,9 @@ func TestTexTerracottaTintsAndWear(t *testing.T) {
 		t.Fatalf("resolve hex tint: %v", err)
 	}
 
-	ochre := ttrctSynthesize(ttrctOptions{Size: 48, Repeat: 3, Style: "saltillo", Tint: "ochre", TintColor: ochreRGB, Wear: 0.2, Seed: 42})
-	sienna := ttrctSynthesize(ttrctOptions{Size: 48, Repeat: 3, Style: "saltillo", Tint: "sienna", TintColor: siennaRGB, Wear: 0.2, Seed: 42})
-	custom := ttrctSynthesize(ttrctOptions{Size: 48, Repeat: 3, Style: "saltillo", Tint: "#d07040", TintColor: hexRGB, Wear: 0.2, Seed: 42})
+	ochre := ttrctSynthesize(ttrctOptions{Width: 48, Height: 48, Repeat: 3, Style: "saltillo", Tint: "ochre", TintColor: ochreRGB, Wear: 0.2, Seed: 42})
+	sienna := ttrctSynthesize(ttrctOptions{Width: 48, Height: 48, Repeat: 3, Style: "saltillo", Tint: "sienna", TintColor: siennaRGB, Wear: 0.2, Seed: 42})
+	custom := ttrctSynthesize(ttrctOptions{Width: 48, Height: 48, Repeat: 3, Style: "saltillo", Tint: "#d07040", TintColor: hexRGB, Wear: 0.2, Seed: 42})
 
 	if ochre.MeanLuminance <= sienna.MeanLuminance+0.04 {
 		t.Fatalf("expected ochre luminance (%.4f) > sienna luminance (%.4f)", ochre.MeanLuminance, sienna.MeanLuminance)
@@ -244,8 +247,8 @@ func TestTexTerracottaTintsAndWear(t *testing.T) {
 		t.Fatal("expected custom hex tint to differ from sienna")
 	}
 
-	lowWear := ttrctSynthesize(ttrctOptions{Size: 64, Repeat: 3, Style: "hex", Tint: "terracotta", TintColor: ochreRGB, Wear: 0.0, Seed: 42})
-	highWear := ttrctSynthesize(ttrctOptions{Size: 64, Repeat: 3, Style: "hex", Tint: "terracotta", TintColor: ochreRGB, Wear: 1.0, Seed: 42})
+	lowWear := ttrctSynthesize(ttrctOptions{Width: 64, Height: 64, Repeat: 3, Style: "hex", Tint: "terracotta", TintColor: ochreRGB, Wear: 0.0, Seed: 42})
+	highWear := ttrctSynthesize(ttrctOptions{Width: 64, Height: 64, Repeat: 3, Style: "hex", Tint: "terracotta", TintColor: ochreRGB, Wear: 1.0, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) || bytes.Equal(lowWear.Height.Pix, highWear.Height.Pix) {
 		t.Fatal("expected wear=1.0 to visibly alter albedo and height compared to wear=0.0")
 	}

@@ -138,7 +138,8 @@ func TestTexTatamiSeamlessTileability(t *testing.T) {
 	for _, style := range tttmiStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tttmiSynthesize(tttmiOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "fresh",
@@ -172,7 +173,8 @@ func TestTexTatamiSeamlessTileability(t *testing.T) {
 
 func TestTexTatamiDeterminismAndSeedVariation(t *testing.T) {
 	opts := tttmiOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "classic",
 		Repeat: 2,
 		Tint:   "aged",
@@ -207,9 +209,9 @@ func TestTexTatamiDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexTatamiTintsAndWear(t *testing.T) {
-	fresh := tttmiSynthesize(tttmiOptions{Size: 64, Style: "ryukyu", Repeat: 1, Tint: "fresh", Wear: 0.2, Seed: 42})
-	charcoal := tttmiSynthesize(tttmiOptions{Size: 64, Style: "ryukyu", Repeat: 1, Tint: "charcoal", Wear: 0.2, Seed: 42})
-	amber := tttmiSynthesize(tttmiOptions{Size: 64, Style: "ryukyu", Repeat: 1, Tint: "amber", Wear: 0.2, Seed: 42})
+	fresh := tttmiSynthesize(tttmiOptions{Width: 64, Height: 64, Style: "ryukyu", Repeat: 1, Tint: "fresh", Wear: 0.2, Seed: 42})
+	charcoal := tttmiSynthesize(tttmiOptions{Width: 64, Height: 64, Style: "ryukyu", Repeat: 1, Tint: "charcoal", Wear: 0.2, Seed: 42})
+	amber := tttmiSynthesize(tttmiOptions{Width: 64, Height: 64, Style: "ryukyu", Repeat: 1, Tint: "amber", Wear: 0.2, Seed: 42})
 
 	if fresh.MeanLuminance <= charcoal.MeanLuminance+0.15 {
 		t.Fatalf("expected fresh luminance (%.4f) > charcoal luminance (%.4f)", fresh.MeanLuminance, charcoal.MeanLuminance)
@@ -218,8 +220,8 @@ func TestTexTatamiTintsAndWear(t *testing.T) {
 		t.Fatal("expected amber tint to differ from fresh tint")
 	}
 
-	lowWear := tttmiSynthesize(tttmiOptions{Size: 64, Style: "dojo", Repeat: 1, Tint: "fresh", Wear: 0.0, Seed: 42})
-	highWear := tttmiSynthesize(tttmiOptions{Size: 64, Style: "dojo", Repeat: 1, Tint: "fresh", Wear: 0.9, Seed: 42})
+	lowWear := tttmiSynthesize(tttmiOptions{Width: 64, Height: 64, Style: "dojo", Repeat: 1, Tint: "fresh", Wear: 0.0, Seed: 42})
+	highWear := tttmiSynthesize(tttmiOptions{Width: 64, Height: 64, Style: "dojo", Repeat: 1, Tint: "fresh", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly modify dojo albedo")
 	}

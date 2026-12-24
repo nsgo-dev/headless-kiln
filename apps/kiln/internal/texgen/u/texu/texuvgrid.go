@@ -23,7 +23,6 @@ type tuvgResult struct {
 func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
-		size     int
 		tiles    int
 		subDiv   int
 		styleStr string
@@ -34,7 +33,7 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output UV calibration grid PNG `file` (required)")
-	fs.IntVar(&size, "size", mediatexwear.DefaultTexUVGridSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize))
+	size := clikit.SquareSizeVar(fs, mediatexwear.DefaultTexUVGridSize, mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize)
 	fs.IntVar(&tiles, "tiles", mediatexwear.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d; e.g. 8 gives A1..H8)", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles))
 	fs.IntVar(&subDiv, "subdiv", mediatexwear.DefaultTexUVGridSubDiv, fmt.Sprintf("sub-checker `divisions` per major tile (%d..%d)", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv))
 	fs.StringVar(&styleStr, "style", mediatexwear.DefaultTexUVGridStyle, "grid visual `style` ("+strings.Join(mediatexwear.ListTexUVGridStyles(), ", ")+")")
@@ -50,8 +49,8 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex uvgrid requires -o <output.png>")
 		}
-		if size < mediatexwear.MinTexUVGridSize || size > mediatexwear.MaxTexUVGridSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if tiles < mediatexwear.MinTexUVGridTiles || tiles > mediatexwear.MaxTexUVGridTiles {
 			return clikit.Usagef("-tiles must be between %d and %d, got %d", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles, tiles)
@@ -65,7 +64,7 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexwear.TexUVGridOptions{
-			Size:    size,
+			Size:    size.W,
 			Tiles:   tiles,
 			SubDiv:  subDiv,
 			Style:   style,

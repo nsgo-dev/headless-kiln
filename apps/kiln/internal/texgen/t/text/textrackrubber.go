@@ -39,7 +39,8 @@ var TextrackrubberCommand = &clikit.Command{
 type ttrkrOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type ttrkrReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -89,7 +91,6 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -99,7 +100,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", ttrkrDefaultStyle, "athletic rubber surface `style` ("+strings.Join(ttrkrValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", ttrkrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrkrMinSize, ttrkrMaxSize))
+	size := clikit.SizeVar(fs, ttrkrDefaultSize, ttrkrMinSize, ttrkrMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrkrDefaultRepeat, fmt.Sprintf("running lanes or interlocking gym tile `repeats` per tile (%d..%d)", ttrkrMinRepeat, ttrkrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base rubber tint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", ttrkrDefaultWear, fmt.Sprintf("spike scuffs, chalk dust, and lane wear `intensity` (%g..%g)", ttrkrMinWear, ttrkrMaxWear))
@@ -119,7 +120,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := ttrkrCheckIntRange("size", size, ttrkrMinSize, ttrkrMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := ttrkrCheckIntRange("repeat", repeat, ttrkrMinRepeat, ttrkrMaxRepeat); err != nil {
@@ -139,7 +140,8 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := ttrkrOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -157,7 +159,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -263,8 +265,8 @@ func ttrkrWritePNG(path string, img image.Image) error {
 }
 
 func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol ttrkrRGB
@@ -281,7 +283,7 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -303,11 +305,11 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 		hexRows++
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			macroNoise := ttrkrTileFBM(u, v, coarseFreq, coarseFreq, 3, seedBase^0x101)
 			detailNoise := ttrkrTileFBM(u, v, granuleFreq1, granuleFreq1, 3, seedBase^0x202)
@@ -365,7 +367,7 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	}
 
 	// Derive strictly seamless toroidal tangent-space normals via 3x3 Sobel filter.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 	baseNormStr := 2.4
 	switch opts.Style {
 	case "blue":
@@ -373,29 +375,31 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	case "gym":
 		baseNormStr = 3.0
 	}
-	normStr := ttrkrClamp(baseNormStr*(float64(n)/256.0), 1.0, 9.0)
+	// Each axis spans one tile, so its slope scales with its own side.
+	normStrX := ttrkrClamp(baseNormStr*(float64(w)/256.0), 1.0, 9.0)
+	normStrY := ttrkrClamp(baseNormStr*(float64(h)/256.0), 1.0, 9.0)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25
 			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -408,30 +412,30 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	}
 
 	// Derive strictly seamless toroidal AO, roughness, and height maps.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	aoStep1 := max(1, n/64)
-	aoStep2 := max(2, n/24)
+	aoStep1 := max(1, min(w, h)/64)
+	aoStep2 := max(2, min(w, h)/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
 			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + n) % n
-				xp := (x + step) % n
-				ym := (y - step + n) % n
-				yp := (y + step) % n
+				xm := (x - step + w) % w
+				xp := (x + step) % w
+				ym := (y - step + h) % h
+				yp := (y + step) % h
 
-				ring := (heightBuf[y*n+xm] + heightBuf[y*n+xp] +
-					heightBuf[ym*n+x] + heightBuf[yp*n+x] +
-					heightBuf[ym*n+xm] + heightBuf[ym*n+xp] +
-					heightBuf[yp*n+xm] + heightBuf[yp*n+xp]) * 0.125
+				ring := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -452,7 +456,7 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	seamDiff := ttrkrSeamlessEdgeDiff(albedoImg)
 
 	rep := ttrkrReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -464,6 +468,9 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 		MeanRoughness:    ttrkrRound4(sumRough * invN),
 		MeanAO:           ttrkrRound4(sumAO * invN),
 		SeamlessEdgeDiff: ttrkrRound4(seamDiff),
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &ttrkrMaps{
