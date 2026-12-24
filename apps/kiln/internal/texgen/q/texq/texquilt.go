@@ -40,7 +40,8 @@ type tqultRGB struct {
 
 type tqultOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -63,7 +64,8 @@ type tqultReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -107,7 +109,6 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tintStr   string
 		wear      float64
@@ -117,7 +118,7 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5 PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", tqultDefaultStyle, "quilted upholstery `style` ("+strings.Join(tqultValidStyles, ", ")+"), the dyed leathers "+strings.Join(tqltlStyleNames, ", ")+", or the leathers "+strings.Join(tlthqStyleNames, ", ")+", which write -o as a directory")
-	fs.IntVar(&size, "size", tqultDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tqultMinSize, tqultMaxSize))
+	size := clikit.SizeVar(fs, tqultDefaultSize, tqultMinSize, tqultMaxSize)
 	fs.IntVar(&repeat, "repeat", tqultDefaultRepeat, fmt.Sprintf("quilt pattern `repeats` per tile (%d..%d; default %d with the dyed leathers and %d with the leathers)", tqultMinRepeat, tqultMaxRepeat, tqltlDefaultRepeat, tlthqDefaultRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional base upholstery `color` (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of "+strings.Join(tqltlTints, ", ")+", default "+tqltlDefaultTint+"; with the leathers, an optional hex color)")
 	fs.Float64Var(&wear, "wear", tqultDefaultWear, fmt.Sprintf("surface patina, crest scuffing, and crease `wear` intensity (0..1; default %g with the dyed leathers and %g with the leathers)", tqltlDefaultWear, tlthqDefaultWear))
@@ -148,8 +149,8 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			all := append(append(append([]string{}, tqultValidStyles...), tqltlStyleNames...), tlthqStyleNames...)
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(all, ", "), styleStr)
 		}
-		if size < tqultMinSize || size > tqultMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tqultMinSize, tqultMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tqultMinRepeat || repeat > tqultMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tqultMinRepeat, tqultMaxRepeat, repeat)
@@ -170,7 +171,8 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tqultOptions{
 			Style:  spec.name,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   effectiveTint,
 			Wear:   wear,
@@ -204,7 +206,7 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -214,6 +216,9 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tqultRound4(maps.meanAO),
 			SeamlessEdgeDiff: tqultRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tqultResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texquilt"},
@@ -221,7 +226,7 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -231,7 +236,8 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 // tqultArgs are the quilt flags the merged quiltedleather and leatherquilt styles read.
 type tqultArgs struct {
 	style, outPrefix, tint string
-	size, repeat           int
+	size                   *clikit.Size
+	repeat                 int
 	wear                   float64
 	seed                   int64
 	asJSON                 bool
@@ -416,46 +422,47 @@ func tqultWritePNG(path string, img image.Image) error {
 }
 
 func tqultSynthesize(opts tqultOptions, spec tqultStyleSpec) tqultMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewGray(rect)
 	aoImg := image.NewGray(rect)
 	heightImg := image.NewGray(rect)
 
-	heights := make([]float64, n*n)
-	baseAO := make([]float64, n*n)
-	roughVals := make([]float64, n*n)
-	albedoVals := make([]tqultRGB, n*n)
+	heights := make([]float64, w*h)
+	baseAO := make([]float64, w*h)
+	roughVals := make([]float64, w*h)
+	albedoVals := make([]tqultRGB, w*h)
 
 	seed := uint64(opts.Seed)
 	rep := opts.Repeat
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
-			var h, rgh, ao float64
+			var hv, rgh, ao float64
 			var col tqultRGB
 
 			switch opts.Style {
 			case "chesterfield":
-				h, rgh, ao, col = tqultSampleChesterfield(u, v, rep, opts.Wear, seed, spec)
+				hv, rgh, ao, col = tqultSampleChesterfield(u, v, rep, opts.Wear, seed, spec)
 			case "diamond":
-				h, rgh, ao, col = tqultSampleDiamond(u, v, rep, opts.Wear, seed, spec)
+				hv, rgh, ao, col = tqultSampleDiamond(u, v, rep, opts.Wear, seed, spec)
 			case "channel":
-				h, rgh, ao, col = tqultSampleChannel(u, v, rep, opts.Wear, seed, spec)
+				hv, rgh, ao, col = tqultSampleChannel(u, v, rep, opts.Wear, seed, spec)
 			default:
-				h, rgh, ao, col = tqultSampleChesterfield(u, v, rep, opts.Wear, seed, spec)
+				hv, rgh, ao, col = tqultSampleChesterfield(u, v, rep, opts.Wear, seed, spec)
 			}
 
-			heights[idx] = tqultClamp01(h)
+			heights[idx] = tqultClamp01(hv)
 			baseAO[idx] = tqultClamp01(ao)
 			roughVals[idx] = tqultClamp01(rgh)
 			albedoVals[idx] = col
@@ -467,45 +474,44 @@ func tqultSynthesize(opts tqultOptions, spec tqultStyleSpec) tqultMaps {
 	}
 
 	// Second pass: derive tangent-space normals and local cavity-enhanced AO with periodic wrapping.
-	scaleGrad := spec.normalStrength * float64(n) / 256.0
-	if scaleGrad < 1.2 {
-		scaleGrad = 1.2
-	}
-	aoRad1 := tqultMaxInt(1, n/64)
-	aoRad2 := tqultMaxInt(2, n/24)
+	// Each axis spans one tile, so the slope and the cavity rings scale with that axis's side.
+	scaleGradX := max(spec.normalStrength*float64(w)/256.0, 1.2)
+	scaleGradY := max(spec.normalStrength*float64(h)/256.0, 1.2)
+	aoRad1X, aoRad1Y := tqultMaxInt(1, w/64), tqultMaxInt(1, h/64)
+	aoRad2X, aoRad2Y := tqultMaxInt(2, w/24), tqultMaxInt(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym1 := tqultWrapMod(y-1, n)
-		yp1 := tqultWrapMod(y+1, n)
-		ymR1 := tqultWrapMod(y-aoRad1, n)
-		ypR1 := tqultWrapMod(y+aoRad1, n)
-		ymR2 := tqultWrapMod(y-aoRad2, n)
-		ypR2 := tqultWrapMod(y+aoRad2, n)
+	for y := 0; y < h; y++ {
+		ym1 := tqultWrapMod(y-1, h)
+		yp1 := tqultWrapMod(y+1, h)
+		ymR1 := tqultWrapMod(y-aoRad1Y, h)
+		ypR1 := tqultWrapMod(y+aoRad1Y, h)
+		ymR2 := tqultWrapMod(y-aoRad2Y, h)
+		ypR2 := tqultWrapMod(y+aoRad2Y, h)
 
-		for x := 0; x < n; x++ {
-			xm1 := tqultWrapMod(x-1, n)
-			xp1 := tqultWrapMod(x+1, n)
-			xmR1 := tqultWrapMod(x-aoRad1, n)
-			xpR1 := tqultWrapMod(x+aoRad1, n)
-			xmR2 := tqultWrapMod(x-aoRad2, n)
-			xpR2 := tqultWrapMod(x+aoRad2, n)
+		for x := 0; x < w; x++ {
+			xm1 := tqultWrapMod(x-1, w)
+			xp1 := tqultWrapMod(x+1, w)
+			xmR1 := tqultWrapMod(x-aoRad1X, w)
+			xpR1 := tqultWrapMod(x+aoRad1X, w)
+			xmR2 := tqultWrapMod(x-aoRad2X, w)
+			xpR2 := tqultWrapMod(x+aoRad2X, w)
 
-			idx := y*n + x
+			idx := y*w + x
 			hC := heights[idx]
 
 			// 3x3 Sobel gradient on wrapped heightfield for smooth, noise-resilient normals.
-			tl := heights[ym1*n+xm1]
-			tc := heights[ym1*n+x]
-			tr := heights[ym1*n+xp1]
-			ml := heights[y*n+xm1]
-			mr := heights[y*n+xp1]
-			bl := heights[yp1*n+xm1]
-			bc := heights[yp1*n+x]
-			br := heights[yp1*n+xp1]
+			tl := heights[ym1*w+xm1]
+			tc := heights[ym1*w+x]
+			tr := heights[ym1*w+xp1]
+			ml := heights[y*w+xm1]
+			mr := heights[y*w+xp1]
+			bl := heights[yp1*w+xm1]
+			bc := heights[yp1*w+x]
+			br := heights[yp1*w+xp1]
 
-			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * scaleGrad
-			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * scaleGrad
+			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * scaleGradX
+			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * scaleGradY
 
 			nx := -dx
 			ny := -dy
@@ -523,8 +529,8 @@ func tqultSynthesize(opts tqultOptions, spec tqultStyleSpec) tqultMaps {
 			})
 
 			// Multi-ring wrapped cavity AO combined with analytical geometry AO.
-			avg1 := 0.25 * (heights[y*n+xmR1] + heights[y*n+xpR1] + heights[ymR1*n+x] + heights[ypR1*n+x])
-			avg2 := 0.25 * (heights[y*n+xmR2] + heights[y*n+xpR2] + heights[ymR2*n+x] + heights[ypR2*n+x])
+			avg1 := 0.25 * (heights[y*w+xmR1] + heights[y*w+xpR1] + heights[ymR1*w+x] + heights[ypR1*w+x])
+			avg2 := 0.25 * (heights[y*w+xmR2] + heights[y*w+xpR2] + heights[ymR2*w+x] + heights[ypR2*w+x])
 			cavity := tqultClamp01((avg1-hC)*1.8 + (avg2-hC)*1.1)
 			aoVal := tqultClamp01(baseAO[idx] * (1.0 - 0.35*cavity))
 			sumAO += aoVal
@@ -542,7 +548,7 @@ func tqultSynthesize(opts tqultOptions, spec tqultStyleSpec) tqultMaps {
 		}
 	}
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	return tqultMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,

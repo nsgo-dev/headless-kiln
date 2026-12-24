@@ -108,7 +108,8 @@ func TestTexQuiltSeamlessTilingContinuity(t *testing.T) {
 			}
 			maps := tqultSynthesize(tqultOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Tint:   spec.defaultTintHex,
 				Wear:   0.3,
@@ -138,7 +139,8 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 	spec, _ := tqultLookupStyle("chesterfield")
 	opts := tqultOptions{
 		Style:  "chesterfield",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   spec.defaultTintHex,
 		Wear:   0.25,

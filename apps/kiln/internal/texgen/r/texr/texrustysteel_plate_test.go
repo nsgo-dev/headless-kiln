@@ -18,7 +18,8 @@ func TestTexRustySteelPlateStylesAndMetrics(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps := trstpSynthesize(trstpConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 2,
 				Wear:   trstpStyleDefaultWear(style),
 				Seed:   42,
@@ -102,7 +103,8 @@ func TestTexRustySteelPlateSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps := trstpSynthesize(trstpConfig{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 2,
 				Wear:   trstpStyleDefaultWear(style),
 				Seed:   99,
@@ -129,7 +131,8 @@ func TestTexRustySteelPlateDeterminismWearAndTint(t *testing.T) {
 
 	cfg := trstpConfig{
 		Style:   "hull",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  2,
 		Wear:    0.55,
 		WearSet: true,
@@ -177,8 +180,8 @@ func TestTexRustySteelPlateDeterminismWearAndTint(t *testing.T) {
 	}
 
 	// Higher wear should increase rust coverage and mean roughness on peeling bulkhead.
-	lowWear := trstpSynthesize(trstpConfig{Style: "peeling", Size: 64, Repeat: 2, Wear: 0.10, WearSet: true, Seed: 7})
-	highWear := trstpSynthesize(trstpConfig{Style: "peeling", Size: 64, Repeat: 2, Wear: 0.90, WearSet: true, Seed: 7})
+	lowWear := trstpSynthesize(trstpConfig{Style: "peeling", Width: 64, Height: 64, Repeat: 2, Wear: 0.10, WearSet: true, Seed: 7})
+	highWear := trstpSynthesize(trstpConfig{Style: "peeling", Width: 64, Height: 64, Repeat: 2, Wear: 0.90, WearSet: true, Seed: 7})
 	if highWear.report.RustCoverage <= lowWear.report.RustCoverage+0.25 {
 		t.Fatalf("expected high wear rustCoverage (%.4f) > low wear (%.4f)", highWear.report.RustCoverage, lowWear.report.RustCoverage)
 	}
@@ -193,7 +196,8 @@ func TestTexRustySteelPlateDeterminismWearAndTint(t *testing.T) {
 	}
 	tinted := trstpSynthesize(trstpConfig{
 		Style:   "peeling",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  2,
 		Tint:    tintHex,
 		TintRGB: tintRGB,

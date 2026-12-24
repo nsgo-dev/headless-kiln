@@ -157,7 +157,8 @@ func TestTexLeatherQuiltSeamlessAndDeterminism(t *testing.T) {
 		for _, rep := range []int{1, 3, 4} {
 			opts := tlthqOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: rep,
 				Wear:   0.35,
 				Seed:   77,
@@ -171,8 +172,8 @@ func TestTexLeatherQuiltSeamlessAndDeterminism(t *testing.T) {
 			}
 		}
 
-		m1 := tlthqSynthesize(tlthqOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.25, Seed: 42})
-		m2 := tlthqSynthesize(tlthqOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.25, Seed: 42})
+		m1 := tlthqSynthesize(tlthqOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.25, Seed: 42})
+		m2 := tlthqSynthesize(tlthqOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.25, Seed: 42})
 		if !bytes.Equal(m1.Albedo.Pix, m2.Albedo.Pix) ||
 			!bytes.Equal(m1.Normal.Pix, m2.Normal.Pix) ||
 			!bytes.Equal(m1.Roughness.Pix, m2.Roughness.Pix) ||
@@ -181,7 +182,7 @@ func TestTexLeatherQuiltSeamlessAndDeterminism(t *testing.T) {
 			t.Fatalf("%s synthesis is not deterministic", style)
 		}
 
-		mDiff := tlthqSynthesize(tlthqOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.25, Seed: 43})
+		mDiff := tlthqSynthesize(tlthqOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.25, Seed: 43})
 		if bytes.Equal(m1.Albedo.Pix, mDiff.Albedo.Pix) {
 			t.Fatalf("%s different seed produced identical albedo", style)
 		}
@@ -197,8 +198,8 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	dir := t.TempDir()
 
 	// Wear variation check.
-	clean := tlthqSynthesize(tlthqOptions{Style: tlthqStyleChesterfield, Size: 48, Repeat: 2, Wear: 0.0, Seed: 42})
-	worn := tlthqSynthesize(tlthqOptions{Style: tlthqStyleChesterfield, Size: 48, Repeat: 2, Wear: 1.0, Seed: 42})
+	clean := tlthqSynthesize(tlthqOptions{Style: tlthqStyleChesterfield, Width: 48, Height: 48, Repeat: 2, Wear: 0.0, Seed: 42})
+	worn := tlthqSynthesize(tlthqOptions{Style: tlthqStyleChesterfield, Width: 48, Height: 48, Repeat: 2, Wear: 1.0, Seed: 42})
 	if bytes.Equal(clean.Albedo.Pix, worn.Albedo.Pix) {
 		t.Fatal("expected wear=1.0 to alter albedo compared to wear=0.0")
 	}

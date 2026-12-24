@@ -138,7 +138,8 @@ func TestTexRubberGridTextOutput(t *testing.T) {
 func TestTexRubberGridDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range trbrgStyles {
 		opts := trbrgOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.3,
@@ -174,14 +175,16 @@ func TestTexRubberGridDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexRubberGridTintAndWearVariations(t *testing.T) {
 	base := trbrgSynthesize(trbrgOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "coin",
 		Repeat: 2,
 		Wear:   0.2,
 		Seed:   42,
 	})
 	redTinted := trbrgSynthesize(trbrgOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "coin",
 		Repeat: 2,
 		Tint:   "#882222",
@@ -189,7 +192,8 @@ func TestTexRubberGridTintAndWearVariations(t *testing.T) {
 		Seed:   42,
 	})
 	blueShortHex := trbrgSynthesize(trbrgOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "coin",
 		Repeat: 2,
 		Tint:   "#248",
@@ -211,8 +215,8 @@ func TestTexRubberGridTintAndWearVariations(t *testing.T) {
 
 	// Higher wear should add dusty/scuffed brightness and shift roughness across styles.
 	for _, style := range trbrgStyles {
-		fresh := trbrgSynthesize(trbrgOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
-		worn := trbrgSynthesize(trbrgOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.95, Seed: 42})
+		fresh := trbrgSynthesize(trbrgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
+		worn := trbrgSynthesize(trbrgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.95, Seed: 42})
 		if worn.MeanLuminance <= fresh.MeanLuminance+0.015 {
 			t.Fatalf("%s: expected worn luminance (%.4f) > fresh (%.4f) + 0.015", style, worn.MeanLuminance, fresh.MeanLuminance)
 		}
@@ -226,7 +230,8 @@ func TestTexRubberGridSeamlessTileability(t *testing.T) {
 	for _, style := range trbrgStyles {
 		t.Run(style, func(t *testing.T) {
 			m := trbrgSynthesize(trbrgOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Wear:   0.3,

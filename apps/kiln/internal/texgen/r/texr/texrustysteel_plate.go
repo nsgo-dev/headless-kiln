@@ -38,7 +38,8 @@ var trstsPlateStyles = map[string]string{"hull-plate": "hull", "peeling": "peeli
 
 type trstpConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB trstpRGB
@@ -59,7 +60,8 @@ type trstpOutputs struct {
 type trstpReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -99,7 +101,7 @@ type trstpMaps struct {
 }
 
 // trstpRun draws the -style values in trstsPlateStyles, the generator kiln gen tex rustplate ran before it was merged into rustysteel: -repeat and -tint take its defaults when unset, and -wear its style's default.
-func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["repeat"] {
 		repeat = trstpDefaultRepeat
 	}
@@ -110,7 +112,10 @@ func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, 
 		wear = trstpDefaultWear
 	}
 	style := trstsPlateStyles[mergedStyle]
-	if err := trstpCheckIntRange("size", size, trstpMinSize, trstpMaxSize); err != nil {
+	if err := trstpCheckIntRange("size", size.W, trstpMinSize, trstpMaxSize); err != nil {
+		return err
+	}
+	if err := trstpCheckIntRange("size", size.H, trstpMinSize, trstpMaxSize); err != nil {
 		return err
 	}
 	if err := trstpCheckIntRange("repeat", repeat, trstpMinRepeat, trstpMaxRepeat); err != nil {
@@ -140,7 +145,8 @@ func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, 
 
 	cfg := trstpConfig{
 		Style:   style,
-		Size:    size,
+		Width:   size.W,
+		Height:  size.H,
 		Repeat:  repeat,
 		Tint:    tint,
 		TintRGB: tintRGB,
@@ -161,7 +167,7 @@ func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, 
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, rust=%.3f, seam=%.4f)\n",
-			report.Maps.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+			report.Maps.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 			report.RustCoverage, report.SeamlessEdgeDiff)
 	}
@@ -297,8 +303,8 @@ func trstpGenerateFiles(out string, cfg trstpConfig) (trstpReport, error) {
 }
 
 func trstpSynthesize(cfg trstpConfig) trstpMaps {
-	n := cfg.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := cfg.Width, cfg.Height
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -306,17 +312,18 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	creviceAO := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	creviceAO := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumRust float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	seedU := uint64(cfg.Seed)*0x9e3779b97f4a7c15 ^ 0xbf58476d1ce4e5b9
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			var smp trstpSample
 			switch cfg.Style {
 			case "hull":
@@ -329,10 +336,10 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 				smp = trstpEvalHull(u, v, cfg, seedU)
 			}
 
-			idx := y*n + x
-			h := trstpClamp01(smp.height)
+			idx := y*w + x
+			hv := trstpClamp01(smp.height)
 			r := trstpClamp01(smp.roughness)
-			heights[idx] = h
+			heights[idx] = hv
 			creviceAO[idx] = trstpClamp01(smp.creviceAO)
 
 			c := trstpClampRGB(smp.albedo)
@@ -344,7 +351,7 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 			})
 			ru8 := trstpToU8(r)
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: ru8, G: ru8, B: ru8, A: 255})
-			hu8 := trstpToU8(h)
+			hu8 := trstpToU8(hv)
 			heightImg.SetNRGBA(x, y, color.NRGBA{R: hu8, G: hu8, B: hu8, A: 255})
 
 			sumLuma += 0.2126*c.r + 0.7152*c.g + 0.0722*c.b
@@ -354,45 +361,36 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 	}
 
 	// Derive tangent-space normal map and cavity ambient occlusion with toroidal wrapping.
-	normalStrength := trstpStyleNormalStrength(cfg.Style) * (float64(n) / 256.0)
-	if normalStrength < 1.5 {
-		normalStrength = 1.5
-	}
-	if normalStrength > 14.0 {
-		normalStrength = 14.0
-	}
+	// Each axis spans one tile, so the slope and the AO sample offsets scale with that axis's side.
+	normalStrengthX := min(max(trstpStyleNormalStrength(cfg.Style)*(float64(w)/256.0), 1.5), 14.0)
+	normalStrengthY := min(max(trstpStyleNormalStrength(cfg.Style)*(float64(h)/256.0), 1.5), 14.0)
 
 	var sumAO float64
-	aoRadius := n / 64
-	if aoRadius < 1 {
-		aoRadius = 1
-	}
-	if aoRadius > 6 {
-		aoRadius = 6
-	}
+	aoRadiusX := min(max(w/64, 1), 6)
+	aoRadiusY := min(max(h/64, 1), 6)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 Sobel gradient on periodic height field.
-			tl := heights[ym*n+xm]
-			tc := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			ml := heights[y*n+xm]
-			mr := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			bc := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normalStrength * 0.25
-			ny := -dy * normalStrength * 0.25
+			nx := -dx * normalStrengthX * 0.25
+			ny := -dy * normalStrengthY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -407,33 +405,33 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 			})
 
 			// Horizon-style local cavity AO on periodic height field combined with geometric crevice AO.
-			hCenter := heights[y*n+x]
+			hCenter := heights[y*w+x]
 			var occ float64
 			samples := 0
 			for _, off := range [][2]int{
-				{-aoRadius, 0}, {aoRadius, 0}, {0, -aoRadius}, {0, aoRadius},
-				{-aoRadius, -aoRadius}, {aoRadius, -aoRadius}, {-aoRadius, aoRadius}, {aoRadius, aoRadius},
+				{-aoRadiusX, 0}, {aoRadiusX, 0}, {0, -aoRadiusY}, {0, aoRadiusY},
+				{-aoRadiusX, -aoRadiusY}, {aoRadiusX, -aoRadiusY}, {-aoRadiusX, aoRadiusY}, {aoRadiusX, aoRadiusY},
 			} {
-				sx := (x + off[0] + n) % n
-				sy := (y + off[1] + n) % n
-				diff := heights[sy*n+sx] - hCenter
+				sx := (x + off[0] + w) % w
+				sy := (y + off[1] + h) % h
+				diff := heights[sy*w+sx] - hCenter
 				if diff > 0 {
 					occ += diff
 				}
 				samples++
 			}
 			cavity := trstpClamp01(1.0 - (occ/float64(samples))*3.2)
-			aoVal := trstpClamp01(cavity * creviceAO[y*n+x])
+			aoVal := trstpClamp01(cavity * creviceAO[y*w+x])
 			aou8 := trstpToU8(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: aou8, G: aou8, B: aou8, A: 255})
 			sumAO += aoVal
 		}
 	}
 
-	totalPix := float64(n * n)
+	totalPix := float64(w * h)
 	seamDiff := trstpSeamlessEdgeDiff(albedoImg)
 
-	return trstpMaps{
+	maps := trstpMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -441,7 +439,7 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 		height:    heightImg,
 		report: trstpReport{
 			Style:            cfg.Style,
-			Size:             cfg.Size,
+			Resolution:       [2]int{w, h},
 			Repeat:           cfg.Repeat,
 			Tint:             cfg.Tint,
 			Wear:             cfg.Wear,
@@ -453,6 +451,10 @@ func trstpSynthesize(cfg trstpConfig) trstpMaps {
 			SeamlessEdgeDiff: seamDiff,
 		},
 	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps
 }
 
 func trstpStyleNormalStrength(style string) float64 {

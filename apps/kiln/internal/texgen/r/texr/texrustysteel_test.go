@@ -117,10 +117,10 @@ func TestTexRustySteelCLIOperations(t *testing.T) {
 
 	// Increasing wear on blistered painted steel exposes more rough rust, raising mean roughness.
 	lowWear := trstsGenerate(trstsOptions{
-		Size: 64, Repeat: 4, Style: trstsStyleBlistered, Tint: "navy", Wear: 0.15, Seed: 19,
+		Width: 64, Height: 64, Repeat: 4, Style: trstsStyleBlistered, Tint: "navy", Wear: 0.15, Seed: 19,
 	})
 	highWear := trstsGenerate(trstsOptions{
-		Size: 64, Repeat: 4, Style: trstsStyleBlistered, Tint: "navy", Wear: 0.85, Seed: 19,
+		Width: 64, Height: 64, Repeat: 4, Style: trstsStyleBlistered, Tint: "navy", Wear: 0.85, Seed: 19,
 	})
 	if highWear.MeanRoughness <= lowWear.MeanRoughness {
 		t.Fatalf("expected high-wear blistered roughness (%.4f) > low-wear roughness (%.4f)", highWear.MeanRoughness, lowWear.MeanRoughness)
@@ -182,7 +182,8 @@ func TestTexRustySteelDeterminismAndSeamless(t *testing.T) {
 	// Verify exact toroidal periodicity at u=0 vs u=1 and v=0 vs v=1 for every style.
 	for _, style := range []trstsStyle{trstsStyleHull, trstsStyleCorten, trstsStyleBlistered} {
 		opts := trstsOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Style:  style,
 			Tint:   "oxide",

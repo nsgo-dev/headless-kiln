@@ -179,7 +179,8 @@ func TestTexRedClayDeterministicAndSeamless(t *testing.T) {
 	for _, style := range trdclStyles {
 		maps, err := trdclSynthesize(trdclOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 2,
 			Wear:   0.4,
 			Seed:   42,
@@ -207,7 +208,8 @@ func TestTexRedClayWearAndTintVariations(t *testing.T) {
 	// Wear variation: higher wear deepens cracks/dust and alters height, AO, and albedo.
 	lowWear, err := trdclSynthesize(trdclOptions{
 		Style:  "laterite",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.05,
 		Seed:   42,
@@ -217,7 +219,8 @@ func TestTexRedClayWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := trdclSynthesize(trdclOptions{
 		Style:  "laterite",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.95,
 		Seed:   42,
@@ -236,7 +239,8 @@ func TestTexRedClayWearAndTintVariations(t *testing.T) {
 	// Tint variation: blue-slate tint should clearly increase B relative to default red clay.
 	base, err := trdclSynthesize(trdclOptions{
 		Style:  "terracotta",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Wear:   0.3,
 		Seed:   42,
@@ -246,7 +250,8 @@ func TestTexRedClayWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := trdclSynthesize(trdclOptions{
 		Style:  "terracotta",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Tint:   "#2E5FA8",
 		Wear:   0.3,
