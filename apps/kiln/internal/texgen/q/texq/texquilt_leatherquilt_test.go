@@ -1,4 +1,4 @@
-package texl
+package texq
 
 import (
 	"bytes"
@@ -54,14 +54,14 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 	meanRough := make(map[string]float64, len(tlthqStyles))
 	meanLuma := make(map[string]float64, len(tlthqStyles))
 
-	for _, style := range tlthqStyles {
-		t.Run(string(style), func(t *testing.T) {
-			outDir := filepath.Join(dir, string(style))
+	for _, style := range tlthqStyleNames {
+		t.Run(style, func(t *testing.T) {
+			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "leatherquilt",
+				"gen", "tex", "quilt", "-style", "burnished-chesterfield",
 				"-o", outDir,
-				"-style", string(style),
+				"-style", style,
 				"-size", "64",
 				"-repeat", "3",
 				"-wear", "0.3",
@@ -77,7 +77,7 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Style != string(style) ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != tlthqStyleValues[style] ||
 				doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
 				t.Fatalf("unexpected JSON doc: %+v", doc)
 			}
@@ -137,8 +137,8 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 				t.Fatalf("%s seamlessEdgeDiff %.4f > 0.08", style, doc.SeamlessEdgeDiff)
 			}
 
-			meanRough[string(style)] = doc.MeanRoughness
-			meanLuma[string(style)] = doc.MeanLuminance
+			meanRough[tlthqStyleValues[style]] = doc.MeanRoughness
+			meanLuma[tlthqStyleValues[style]] = doc.MeanLuminance
 		})
 	}
 
@@ -210,9 +210,9 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	outTint := filepath.Join(dir, "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "leatherquilt",
+		"gen", "tex", "quilt", "-style", "burnished-chesterfield",
 		"-o", outTint,
-		"-style", "chesterfield",
+		"-style", "burnished-chesterfield",
 		"-size", "48",
 		"-repeat", "2",
 		"-tint", "#1e4d8c",
@@ -246,7 +246,7 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "leatherquilt",
+		"gen", "tex", "quilt", "-style", "burnished-chesterfield",
 		"-o", outShort,
 		"-style", "cockpit",
 		"-size", "32",
@@ -266,16 +266,16 @@ func TestTexLeatherQuiltUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"gen", "tex", "leatherquilt"}},
-		{"positional arg", []string{"gen", "tex", "leatherquilt", "-o", dir, "extra"}},
-		{"bad style", []string{"gen", "tex", "leatherquilt", "-o", dir, "-style", "velvet"}},
-		{"size too small", []string{"gen", "tex", "leatherquilt", "-o", dir, "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "leatherquilt", "-o", dir, "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "leatherquilt", "-o", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "leatherquilt", "-o", dir, "-repeat", "32"}},
-		{"wear negative", []string{"gen", "tex", "leatherquilt", "-o", dir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"gen", "tex", "leatherquilt", "-o", dir, "-wear", "1.5"}},
-		{"invalid tint", []string{"gen", "tex", "leatherquilt", "-o", dir, "-tint", "not-a-hex"}},
+		{"missing out", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield"}},
+		{"positional arg", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "extra"}},
+		{"bad style", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-style", "velvet"}},
+		{"size too small", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "quilt", "-style", "burnished-chesterfield", "-o", dir, "-tint", "not-a-hex"}},
 	}
 
 	for _, tc := range cases {

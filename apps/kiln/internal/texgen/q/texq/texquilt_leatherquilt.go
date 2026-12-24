@@ -1,7 +1,6 @@
-package texl
+package texq
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -40,11 +39,15 @@ var tlthqStyles = []tlthqStyle{
 	tlthqStyleCockpit,
 }
 
-var TexleatherquiltCommand = &clikit.Command{
-	Name:    "texleatherquilt",
-	Summary: "Synthesize seamless procedural quilted leather PBR textures (chesterfield, gambeson, cockpit)",
-	Define:  tlthqDefine,
+// tlthqStyleValues maps the -style values of gen tex quilt that draw the leathers kiln gen tex leatherquilt drew, before it was merged into quilt, to the leatherquilt style each draws.
+var tlthqStyleValues = map[string]string{
+	"burnished-chesterfield": "chesterfield",
+	"brass-gambeson":         "gambeson",
+	"cockpit":                "cockpit",
 }
+
+// tlthqStyleNames lists tlthqStyleValues in help order.
+var tlthqStyleNames = []string{"burnished-chesterfield", "brass-gambeson", "cockpit"}
 
 type tlthqOptions struct {
 	Style   tlthqStyle
@@ -102,130 +105,109 @@ type tlthqMaps struct {
 	SeamlessEdgeDiff float64
 }
 
-func tlthqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintStr  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
+// tlthqRun draws a leatherquilt style with leatherquilt's generator into the directory -o; -size, -repeat, -tint, -wear and -seed take leatherquilt's defaults and ranges when unset, and -tint is an optional hex color, so every output leatherquilt wrote is written byte for byte.
+func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) error {
+	outDir := v.outPrefix
+	size := tqultPickInt(set, "size", v.size, tlthqDefaultSize)
+	repeat := tqultPickInt(set, "repeat", v.repeat, tlthqDefaultRepeat)
+	tintStr := tqultPick(set, "tint", v.tint, "")
+	wear := tqultPickFloat(set, "wear", v.wear, tlthqDefaultWear)
+	seed := tqultPickInt64(set, "seed", v.seed, tlthqDefaultSeed)
+	asJSON := v.asJSON
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", string(tlthqDefaultStyle), "quilted leather `style` (chesterfield, gambeson, cockpit)")
-	fs.IntVar(&size, "size", tlthqDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tlthqMinSize, tlthqMaxSize))
-	fs.IntVar(&repeat, "repeat", tlthqDefaultRepeat, fmt.Sprintf("diamond quilt `repeat` count per tile (%d..%d)", tlthqMinRepeat, tlthqMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional hex color `tint` override for base leather (e.g. #8B2635)")
-	fs.Float64Var(&wear, "wear", tlthqDefaultWear, "surface `wear`, rub marks, and creasing intensity (0..1)")
-	fs.Int64Var(&seed, "seed", tlthqDefaultSeed, "deterministic integer `seed` for grain, mottling, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex leatherquilt takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex leatherquilt requires -o <dir>")
-		}
-
-		style, err := tlthqParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if size < tlthqMinSize || size > tlthqMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tlthqMinSize, tlthqMaxSize, size)
-		}
-		if repeat < tlthqMinRepeat || repeat > tlthqMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tlthqMinRepeat, tlthqMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		var hasTint bool
-		var tintRGB tlthqRGB
-		var tintNorm string
-		tintTrim := strings.TrimSpace(tintStr)
-		if tintTrim != "" {
-			rgb, norm, err := tlthqParseHexColor(tintTrim)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = rgb
-			tintNorm = norm
-		}
-
-		opts := tlthqOptions{
-			Style:   style,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    tintNorm,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tlthqSynthesize(opts)
-
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
-		}
-
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{albedoPath, maps.Albedo},
-			{normalPath, maps.Normal},
-			{roughPath, maps.Roughness},
-			{aoPath, maps.AO},
-			{heightPath, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tlthqWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tlthqResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texleatherquilt"},
-			OutDir:           outDir,
-			Albedo:           albedoPath,
-			Normal:           normalPath,
-			Roughness:        roughPath,
-			AO:               aoPath,
-			Height:           heightPath,
-			Style:            string(opts.Style),
-			Size:             opts.Size,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			MeanHeight:       maps.MeanHeight,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+	style, err := tlthqParseStyle(rStyle)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
 	}
+	if size < tlthqMinSize || size > tlthqMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tlthqMinSize, tlthqMaxSize, size)
+	}
+	if repeat < tlthqMinRepeat || repeat > tlthqMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tlthqMinRepeat, tlthqMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	var hasTint bool
+	var tintRGB tlthqRGB
+	var tintNorm string
+	tintTrim := strings.TrimSpace(tintStr)
+	if tintTrim != "" {
+		rgb, norm, err := tlthqParseHexColor(tintTrim)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		hasTint = true
+		tintRGB = rgb
+		tintNorm = norm
+	}
+
+	opts := tlthqOptions{
+		Style:   style,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    tintNorm,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tlthqSynthesize(opts)
+
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fmt.Errorf("create output directory %s: %w", outDir, err)
+	}
+
+	albedoPath := filepath.Join(outDir, "albedo.png")
+	normalPath := filepath.Join(outDir, "normal.png")
+	roughPath := filepath.Join(outDir, "roughness.png")
+	aoPath := filepath.Join(outDir, "ao.png")
+	heightPath := filepath.Join(outDir, "height.png")
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{albedoPath, maps.Albedo},
+		{normalPath, maps.Normal},
+		{roughPath, maps.Roughness},
+		{aoPath, maps.AO},
+		{heightPath, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tlthqWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tlthqResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texquilt"},
+		OutDir:           outDir,
+		Albedo:           albedoPath,
+		Normal:           normalPath,
+		Roughness:        roughPath,
+		AO:               aoPath,
+		Height:           heightPath,
+		Style:            string(opts.Style),
+		Size:             opts.Size,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		MeanHeight:       maps.MeanHeight,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			outDir, opts.Size, opts.Size, v.style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tlthqParseStyle(s string) (tlthqStyle, error) {
