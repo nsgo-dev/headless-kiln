@@ -73,6 +73,14 @@ func (sv *solver) unconstrained(o *blend.Object) blend.Mat4 {
 		return m
 	}
 	m = o.ParentInverse.Mul(m)
+	if joined, ok := sv.s.pathed[o]; ok {
+		// The path's transform at this state replaces the one FollowPaths joined to the parent inverse.
+		if pm, ok := sv.parentPath(o); ok {
+			if inv, ok := joined.Inverse(); ok {
+				m = pm.Mul(inv).Mul(m)
+			}
+		}
+	}
 	pw := sv.world(o.Parent)
 	if o.ParentBone != "" && o.Parent.Armature != nil {
 		if b := boneNamed(o.Parent, o.ParentBone); b != nil && !b.Relative {

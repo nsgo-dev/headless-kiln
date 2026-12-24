@@ -158,6 +158,9 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	at.Frame = frame
 	bi.at = &at
 	bi.driveData(frame)
+	// Objects a curve parent moves along its path are placed where its path time at the posed frame puts them, before their nodes take their matrices.
+	bi.cons = blendconstraint.Read(sc)
+	bi.cons.FollowPaths(sc.Evaluate(frame))
 	bi.read()
 	bi.readConstraints()
 	bi.readRigid()

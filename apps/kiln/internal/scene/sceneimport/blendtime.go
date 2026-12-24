@@ -324,7 +324,8 @@ func (bi *blendImport) reportDataAnim() {
 // unfollowedData returns the paths of the curves cs of object o's data that kiln does not follow (reportDataAnim), each once.
 func unfollowedData(o *blend.Object, cs []*blend.FCurve) []string {
 	var left []string
-	if o.Mesh != nil {
+	// A curve object's mesh is made from the curve, so its data's curves are the curve's.
+	if o.Mesh != nil && o.Type == "mesh" {
 		vals := map[blend.Channel]float64{}
 		for _, c := range cs {
 			vals[blend.Channel{Path: c.Path, Index: c.Index}] = 0

@@ -78,14 +78,19 @@ type Stacks struct {
 	// ikBones holds each armature object's pose bones' IK settings by bone name, and itasc the armature objects posed by the iTaSC solver.
 	ikBones map[*blend.Object]map[string]ikBone
 	itasc   map[*blend.Object]bool
+	// pathed holds the objects a curve parent moves along its path (pathParented), each with the path's transform FollowPaths joined to its parent inverse, the identity until then.
+	pathed map[*blend.Object]blend.Mat4
 }
 
 // Read reads the constraint stacks of the scene's objects and pose bones.
 func Read(sc *blend.Scene) *Stacks {
-	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}, paths: map[*blend.Object]*curvePath{}, caches: map[*Constraint]*xformCache{}, clips: map[*blend.Block]*movieClip{}, ikBones: map[*blend.Object]map[string]ikBone{}, itasc: map[*blend.Object]bool{}}
+	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}, paths: map[*blend.Object]*curvePath{}, caches: map[*Constraint]*xformCache{}, clips: map[*blend.Block]*movieClip{}, ikBones: map[*blend.Object]map[string]ikBone{}, itasc: map[*blend.Object]bool{}, pathed: map[*blend.Object]blend.Mat4{}}
 	for _, o := range sc.Objects {
 		if b := o.Value.Block(); b != nil {
 			s.byBlock[b] = o
+		}
+		if pathParented(o) {
+			s.pathed[o] = blend.Identity()
 		}
 		if pose := o.Value.Get("pose"); o.Armature != nil && pose.Valid() {
 			s.itasc[o] = pose.Int("iksolver") == ikSolverITaSC
@@ -118,7 +123,13 @@ func Read(sc *blend.Scene) *Stacks {
 }
 
 // Any reports whether the scene has a constraint kiln evaluates.
-func (s *Stacks) Any() bool { return len(s.Objects) > 0 || len(s.Bones) > 0 }
+func (s *Stacks) Any() bool { return len(s.Objects) > 0 || len(s.Bones) > 0 || len(s.pathed) > 0 }
+
+// PathParented reports whether a curve parent with Path Animation on moves object o along its path, which Solve and FollowPaths place it by.
+func (s *Stacks) PathParented(o *blend.Object) bool {
+	_, ok := s.pathed[o]
+	return ok
+}
 
 func (s *Stacks) object(b *blend.Block) *blend.Object {
 	if b == nil {

@@ -887,6 +887,9 @@ func (r *reader) object(b *Block) *Object {
 	for _, md := range v.List("modifiers") {
 		o.Modifiers = append(o.Modifiers, r.modifier(md))
 	}
+	if o.Parent != nil && o.Parent.Type == "lattice" && v.Int("partype")&15 == parSkel {
+		o.Modifiers = append([]Modifier{r.latticeParentModifier(o.Parent)}, o.Modifiers...)
+	}
 	for _, g := range v.List("defbase") {
 		o.VertexGroups = append(o.VertexGroups, g.String("name"))
 	}
@@ -965,14 +968,9 @@ func (r *reader) local(o *Object, v Value) {
 		o.Local = o.ParentInverse.Mul(o.Local)
 		switch pt := v.Int("partype") & 15; pt {
 		case parObject:
-			// A curve with Path Animation on (Curve.use_path, bit 3 of its flag) moves its children along its path by its evaluation time.
-			if o.Parent.Type == "curve" && o.Parent.Value.Get("data").Int("flag")&(1<<3) != 0 {
-				r.warn("parent", o.Name, "the curve parent %s moves its children along its path, which is not evaluated; the object follows the curve object%s", o.Parent.Name, keepGLTF)
-			}
+			// A curve with Path Animation on (Curve.use_path, bit 3 of its flag) moves its children along its path by its evaluation time, which package blendconstraint places them by (Stacks.FollowPaths).
 		case parSkel:
-			if o.Parent.Type == "lattice" {
-				r.warn("parent", o.Name, "the lattice parent %s's deformation is not evaluated; the object follows the lattice object%s", o.Parent.Name, keepGLTF)
-			}
+			// A lattice parent deforms the object through the modifier it adds (latticeParentModifier).
 		case parBone:
 			o.ParentBone = v.String("parsubstr")
 		case parVert1, parVert3:
@@ -1069,6 +1067,18 @@ func (o *Object) SlotMaterials(mats []*Material) []*Material {
 		}
 	}
 	return out
+}
+
+// LatticeParentModifier is the name of the modifier an object parented to a lattice with the Lattice parent type gets ahead of its own, as Blender deforms such an object: a Lattice modifier on the parent at full strength, with no settings of its own (an invalid Value).
+const LatticeParentModifier = "Lattice parent"
+
+// FromLatticeParent reports whether m is the modifier a lattice parent adds (LatticeParentModifier) rather than one of the object's own.
+func (m Modifier) FromLatticeParent() bool {
+	return m.Name == LatticeParentModifier && !m.Value.Valid()
+}
+
+func (r *reader) latticeParentModifier(lat *Object) Modifier {
+	return Modifier{Name: LatticeParentModifier, Type: "LatticeModifierData", Kind: "lattice", Viewport: true, Render: true, Scene: r.sc, Objects: map[string]*Object{"object": lat}}
 }
 
 func (r *reader) modifier(md Value) Modifier {
