@@ -16,7 +16,7 @@ func TestTexAcousticTileCLIJSONAndAllStyles(t *testing.T) {
 	meanLumaByStyle := make(map[string]float64, len(tacstxStyles))
 	meanRoughByStyle := make(map[string]float64, len(tacstxStyles))
 
-	for _, style := range tacstxStyles {
+	for _, style := range tacstxStyleNames {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(dir, "tile_"+style)
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -25,7 +25,7 @@ func TestTexAcousticTileCLIJSONAndAllStyles(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "acoustictile",
+				"gen", "tex", "acoustic", "-style", "foam-tile",
 				"-o", outDir,
 				"-style", style,
 				"-size", "64",
@@ -66,7 +66,7 @@ func TestTexAcousticTileCLIJSONAndAllStyles(t *testing.T) {
 			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
-			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 {
+			if doc.Size != 64 || doc.Style != tacstxStyleValues[style] || doc.Repeat != 4 || doc.Seed != 101 {
 				t.Fatalf("unexpected report fields: %+v", doc)
 			}
 			if doc.Tint != "" {
@@ -88,8 +88,8 @@ func TestTexAcousticTileCLIJSONAndAllStyles(t *testing.T) {
 				t.Fatalf("style %s: meanHeight=%.4f out of plausible range", style, doc.MeanHeight)
 			}
 
-			meanLumaByStyle[style] = doc.MeanLuminance
-			meanRoughByStyle[style] = doc.MeanRoughness
+			meanLumaByStyle[tacstxStyleValues[style]] = doc.MeanLuminance
+			meanRoughByStyle[tacstxStyleValues[style]] = doc.MeanRoughness
 
 			expectedFiles := map[string]string{
 				"albedo.png":    doc.Albedo,
@@ -258,7 +258,7 @@ func TestTexAcousticTileOutputPathModesAndTextOutput(t *testing.T) {
 	outDir := filepath.Join(dir, "studio_foam") + string(os.PathSeparator)
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "acoustictile",
+		"gen", "tex", "acoustic", "-style", "foam-tile",
 		"-o", outDir,
 		"-style", "slat",
 		"-size", "32",
@@ -283,7 +283,7 @@ func TestTexAcousticTileOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "acoustictile",
+		"gen", "tex", "acoustic", "-style", "foam-tile",
 		"-o", pngPath,
 		"-style", "ceiling",
 		"-size", "32",
@@ -307,17 +307,17 @@ func TestTexAcousticTileValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing out", args: []string{"gen", "tex", "acoustictile"}},
-		{name: "positional arg", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "extra"}},
-		{name: "invalid style", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-style", "pyramid"}},
-		{name: "invalid tint", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-tint", "notacolor"}},
-		{name: "short hex tint", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-tint", "#fff"}},
-		{name: "size too small", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-size", "8"}},
-		{name: "size too large", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-size", "8192"}},
-		{name: "repeat too small", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-repeat", "0"}},
-		{name: "repeat too large", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-repeat", "128"}},
-		{name: "wear negative", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-wear", "-0.1"}},
-		{name: "wear above one", args: []string{"gen", "tex", "acoustictile", "-o", outDir, "-wear", "1.5"}},
+		{name: "missing out", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile"}},
+		{name: "positional arg", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "extra"}},
+		{name: "invalid style", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-style", "baffle"}},
+		{name: "invalid tint", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-tint", "notacolor"}},
+		{name: "short hex tint", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-tint", "#fff"}},
+		{name: "size too small", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-size", "8"}},
+		{name: "size too large", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-size", "8192"}},
+		{name: "repeat too small", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-repeat", "0"}},
+		{name: "repeat too large", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-repeat", "128"}},
+		{name: "wear negative", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-wear", "-0.1"}},
+		{name: "wear above one", args: []string{"gen", "tex", "acoustic", "-style", "foam-tile", "-o", outDir, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

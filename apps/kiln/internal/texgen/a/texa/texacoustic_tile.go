@@ -1,7 +1,6 @@
 package texa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -29,11 +28,15 @@ const (
 
 var tacstxStyles = []string{"foam", "ceiling", "slat"}
 
-var TexacoustictileCommand = &clikit.Command{
-	Name:    "texacoustictile",
-	Summary: "Synthesize seamless procedural studio acoustic foam, fissured mineral ceiling tile, and slatted oak acoustic panel PBR textures",
-	Define:  tacstxDefine,
+// tacstxStyleValues maps the -style values of gen tex acoustic that draw the tiles kiln gen tex acoustictile drew, before it was merged into acoustic, to the acoustictile style each draws.
+var tacstxStyleValues = map[string]string{
+	"foam-tile": "foam",
+	"ceiling":   "ceiling",
+	"slat":      "slat",
 }
+
+// tacstxStyleNames lists tacstxStyleValues in help order.
+var tacstxStyleNames = []string{"foam-tile", "ceiling", "slat"}
 
 type tacstxResult struct {
 	clikit.Result
@@ -92,134 +95,99 @@ type tacstxOutputPaths struct {
 	height    string
 }
 
-func tacstxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
+// tacstxRun draws an acoustictile style with acoustictile's generator; -size, -repeat, -tint, -wear and -seed take acoustictile's defaults and ranges when unset, and -tint is an optional #RRGGBB color, so every output acoustictile wrote is written byte for byte.
+func tacstxRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) error {
+	outPrefix := v.outPrefix
+	size := tacstPickInt(set, "size", v.size, tacstxDefaultSize)
+	repeat := tacstPickInt(set, "repeat", v.repeat, tacstxDefaultRepeat)
+	tint := tacstPick(set, "tint", v.tint, "")
+	wear := tacstPickFloat(set, "wear", v.wear, tacstxDefaultWear)
+	seed := tacstPickInt64(set, "seed", v.seed, tacstxDefaultSeed)
+	asJSON := v.asJSON
 
-	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG output (required)")
-	fs.StringVar(&style, "style", "foam", "acoustic tile pattern `style` ("+strings.Join(tacstxStyles, ", ")+")")
-	fs.IntVar(&size, "size", tacstxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tacstxMinSize, tacstxMaxSize))
-	fs.IntVar(&repeat, "repeat", tacstxDefaultRepeat, fmt.Sprintf("periodic tile `repeats` per axis (%d..%d)", tacstxMinRepeat, tacstxMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for the primary tile surface")
-	fs.Float64Var(&wear, "wear", tacstxDefaultWear, fmt.Sprintf("surface dust, yellowing, scuffing, and edge wear `intensity` (%g..%g)", tacstxMinWear, tacstxMaxWear))
-	fs.Int64Var(&seed, "seed", tacstxDefaultSeed, "deterministic integer `seed` for pores, fissures, wood grain, and wear")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex acoustictile takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex acoustictile requires -o <dir-or-prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tacstxIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tacstxStyles, ", "), style)
-		}
-
-		if size < tacstxMinSize || size > tacstxMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tacstxMinSize, tacstxMaxSize, size)
-		}
-		if repeat < tacstxMinRepeat || repeat > tacstxMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tacstxMinRepeat, tacstxMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tacstxMinWear || wear > tacstxMaxWear {
-			return clikit.Usagef("-wear must be between %g and %g, got %v", tacstxMinWear, tacstxMaxWear, wear)
-		}
-
-		normTint := ""
-		hasTint := false
-		var tintRGB tacstxRGB
-		if rawTint := strings.TrimSpace(tint); rawTint != "" {
-			rgb, ok := tacstxParseHex(rawTint)
-			if !ok {
-				return clikit.Usagef("-tint must be a #RRGGBB hex color, got %q", tint)
-			}
-			normTint = fmt.Sprintf("#%02x%02x%02x", tacstxToByte(rgb.r), tacstxToByte(rgb.g), tacstxToByte(rgb.b))
-			hasTint = true
-			tintRGB = rgb
-		}
-
-		opts := tacstxOptions{
-			Size:    size,
-			Style:   style,
-			Repeat:  repeat,
-			Tint:    normTint,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tacstxSynthesize(opts)
-		paths := tacstxResolvePaths(outPrefix)
-
-		if err := tacstxWritePNG(paths.albedo, maps.Albedo); err != nil {
-			return err
-		}
-		if err := tacstxWritePNG(paths.normal, maps.Normal); err != nil {
-			return err
-		}
-		if err := tacstxWritePNG(paths.roughness, maps.Roughness); err != nil {
-			return err
-		}
-		if err := tacstxWritePNG(paths.ao, maps.AO); err != nil {
-			return err
-		}
-		if err := tacstxWritePNG(paths.height, maps.Height); err != nil {
-			return err
-		}
-
-		doc := tacstxResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texacoustictile"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			MeanHeight:       maps.MeanHeight,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			tintLabel := opts.Tint
-			if tintLabel == "" {
-				tintLabel = "default"
-			}
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+	if size < tacstxMinSize || size > tacstxMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tacstxMinSize, tacstxMaxSize, size)
 	}
-}
-
-func tacstxIsValidStyle(s string) bool {
-	for _, v := range tacstxStyles {
-		if s == v {
-			return true
-		}
+	if repeat < tacstxMinRepeat || repeat > tacstxMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tacstxMinRepeat, tacstxMaxRepeat, repeat)
 	}
-	return false
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tacstxMinWear || wear > tacstxMaxWear {
+		return clikit.Usagef("-wear must be between %g and %g, got %v", tacstxMinWear, tacstxMaxWear, wear)
+	}
+
+	normTint := ""
+	hasTint := false
+	var tintRGB tacstxRGB
+	if rawTint := strings.TrimSpace(tint); rawTint != "" {
+		rgb, ok := tacstxParseHex(rawTint)
+		if !ok {
+			return clikit.Usagef("-tint must be a #RRGGBB hex color with -style %s, got %q", v.style, tint)
+		}
+		normTint = fmt.Sprintf("#%02x%02x%02x", tacstxToByte(rgb.r), tacstxToByte(rgb.g), tacstxToByte(rgb.b))
+		hasTint = true
+		tintRGB = rgb
+	}
+
+	opts := tacstxOptions{
+		Size:    size,
+		Style:   style,
+		Repeat:  repeat,
+		Tint:    normTint,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tacstxSynthesize(opts)
+	paths := tacstxResolvePaths(outPrefix)
+
+	if err := tacstxWritePNG(paths.albedo, maps.Albedo); err != nil {
+		return err
+	}
+	if err := tacstxWritePNG(paths.normal, maps.Normal); err != nil {
+		return err
+	}
+	if err := tacstxWritePNG(paths.roughness, maps.Roughness); err != nil {
+		return err
+	}
+	if err := tacstxWritePNG(paths.ao, maps.AO); err != nil {
+		return err
+	}
+	if err := tacstxWritePNG(paths.height, maps.Height); err != nil {
+		return err
+	}
+
+	doc := tacstxResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texacoustic"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		MeanHeight:       maps.MeanHeight,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		tintLabel := opts.Tint
+		if tintLabel == "" {
+			tintLabel = "default"
+		}
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, v.style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tacstxParseHex(s string) (tacstxRGB, bool) {

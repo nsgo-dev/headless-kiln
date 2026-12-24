@@ -1,7 +1,6 @@
 package texa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,11 +26,15 @@ const (
 var tacfmStyles = []string{"wedge", "pyramid", "eggcrate"}
 var tacfmTints = []string{"charcoal", "slate", "cobalt", "crimson", "ochre"}
 
-var TexacousticfoamCommand = &clikit.Command{
-	Name:    "texacousticfoam",
-	Summary: "Synthesize seamless procedural studio acoustic foam PBR textures (wedge, pyramid, and eggcrate profiles)",
-	Define:  tacfmDefine,
+// tacfmStyleValues maps the -style values of gen tex acoustic that draw the foam profiles kiln gen tex acousticfoam drew, before it was merged into acoustic, to the acousticfoam style each draws.
+var tacfmStyleValues = map[string]string{
+	"foam-wedge":   "wedge",
+	"foam-pyramid": "pyramid",
+	"eggcrate":     "eggcrate",
 }
+
+// tacfmStyleNames lists tacfmStyleValues in help order.
+var tacfmStyleNames = []string{"foam-wedge", "foam-pyramid", "eggcrate"}
 
 type tacfmResult struct {
 	clikit.Result
@@ -102,109 +105,83 @@ type tacfmSample struct {
 	tileID    uint64  // periodic tile identifier for subtle batch tint variation
 }
 
-func tacfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
+// tacfmRun draws an acousticfoam style with acousticfoam's generator; -size, -repeat, -tint, -wear and -seed take acousticfoam's defaults and ranges when unset, so every output acousticfoam wrote is written byte for byte.
+func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) error {
+	outPrefix := v.outPrefix
+	size := tacstPickInt(set, "size", v.size, tacfmDefaultSize)
+	repeat := tacstPickInt(set, "repeat", v.repeat, tacfmDefaultRepeat)
+	tint := tacstPick(set, "tint", v.tint, "charcoal")
+	wear := tacstPickFloat(set, "wear", v.wear, tacfmDefaultWear)
+	seed := tacstPickInt64(set, "seed", v.seed, tacfmDefaultSeed)
+	asJSON := v.asJSON
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
-	fs.StringVar(&style, "style", "wedge", "acoustic foam profile `style` ("+strings.Join(tacfmStyles, ", ")+")")
-	fs.IntVar(&size, "size", tacfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tacfmMinSize, tacfmMaxSize))
-	fs.IntVar(&repeat, "repeat", tacfmDefaultRepeat, fmt.Sprintf("acoustic module `repeats` per tile (%d..%d)", tacfmMinRepeat, tacfmMaxRepeat))
-	fs.StringVar(&tint, "tint", "charcoal", "polyurethane foam color `tint` ("+strings.Join(tacfmTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tacfmDefaultWear, "foam oxidation, valley dust, and ridge scuffing `wear` (0..1)")
-	fs.Int64Var(&seed, "seed", tacfmDefaultSeed, "deterministic integer `seed` for open-cell foam pores, speckle, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex acousticfoam takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex acousticfoam requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tacfmIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tacfmStyles, ", "), style)
-		}
-
-		tint = strings.ToLower(strings.TrimSpace(tint))
-		if !tacfmIsValidTint(tint) {
-			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tacfmTints, ", "), tint)
-		}
-
-		if size < tacfmMinSize || size > tacfmMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tacfmMinSize, tacfmMaxSize, size)
-		}
-		if repeat < tacfmMinRepeat || repeat > tacfmMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tacfmMinRepeat, tacfmMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		opts := tacfmOptions{
-			Size:   size,
-			Style:  style,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps := tacfmSynthesize(opts)
-		paths := tacfmResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tacfmWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tacfmResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texacousticfoam"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+	tint = strings.ToLower(strings.TrimSpace(tint))
+	if !tacfmIsValidTint(tint) {
+		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tacfmTints, ", "), v.style, tint)
 	}
+
+	if size < tacfmMinSize || size > tacfmMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tacfmMinSize, tacfmMaxSize, size)
+	}
+	if repeat < tacfmMinRepeat || repeat > tacfmMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tacfmMinRepeat, tacfmMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	opts := tacfmOptions{
+		Size:   size,
+		Style:  style,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps := tacfmSynthesize(opts)
+	paths := tacfmResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tacfmWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tacfmResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texacoustic"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, v.style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tacfmResolvePaths(outPrefix string) tacfmOutputPaths {
@@ -234,15 +211,6 @@ func tacfmResolvePaths(outPrefix string) tacfmOutputPaths {
 		ao:        stem + "_ao.png",
 		height:    stem + "_height.png",
 	}
-}
-
-func tacfmIsValidStyle(s string) bool {
-	for _, v := range tacfmStyles {
-		if s == v {
-			return true
-		}
-	}
-	return false
 }
 
 func tacfmIsValidTint(t string) bool {
