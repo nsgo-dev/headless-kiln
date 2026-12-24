@@ -3,7 +3,6 @@ package clitests13
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,7 +72,7 @@ func loadWorld(t *testing.T, path string) *voxel.World {
 	return w
 }
 
-// TestVoxelizeWorldVox writes a .vox as an NSGo Game voxel world voxel for voxel: MagicaVoxel's Z up becomes Y and its +Y becomes -Z, block IDs follow palette order, glass is transparent with a light opacity from _trans, the emitter glows, MATL _name names a block, and one material file per block colours it. Meshed one face at a time, the world shows 24 faces in 5 submeshes; by kind, 3.
+// TestVoxelizeWorldVox writes a .vox as an NSGo Game voxel world voxel for voxel: MagicaVoxel's Z up becomes Y and its +Y becomes -Z, block IDs follow palette order, glass is transparent with a light opacity from _trans, the emitter glows, MATL _name names a block and carries its colour, and the world lists one material file per block. Meshed one face at a time, the world shows 24 faces in 5 submeshes; by kind, 3.
 func TestVoxelizeWorldVox(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "lamp.vox")
@@ -114,7 +113,7 @@ func TestVoxelizeWorldVox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m, err := resource.ParseAs[*resource.Material](data); err != nil || m.Name != "window" || m.BaseColor != "#96d2ff" || m.Transmission != 0.75 {
+	if m, err := resource.ParseAs[*resource.Material](data); err != nil || m.Name != "window" || m.BaseColor != "" || m.Transmission != 0.75 {
 		t.Fatalf("window material %+v, %v", m, err)
 	}
 
@@ -123,15 +122,27 @@ func TestVoxelizeWorldVox(t *testing.T) {
 	if mesh.QuadCount != 24 || len(mesh.SubMeshes) != 5 {
 		t.Fatalf("mesh has %d quads in %d submeshes, want 24 in 5", mesh.QuadCount, len(mesh.SubMeshes))
 	}
-	// The authoring guide's snippet: each submesh's material file, found by its materialId, holds its block's colour.
-	materials := resource.NewLibrary(os.DirFS(rep.Materials))
+	// NSGo Game meshes each block in its colour.
+	if len(mesh.Colors) != len(mesh.Mesh.Positions) {
+		t.Fatalf("mesh has %d colours for %d vertices", len(mesh.Colors), len(mesh.Mesh.Positions))
+	}
+	// The authoring guide's snippet: voxel.LoadFS finds the material files the world lists, each block carries its colour, and each submesh's material, found by its materialId, holds its metal, glass or emission settings.
+	_, doc, err := voxel.LoadFS(os.DirFS(dir), "lamp.voxel.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := map[uint32]string{}
+	for _, m := range doc.Materials {
+		paths[m.ID] = voxel.ResolveMaterialPath("lamp.voxel.yaml", m.Path)
+	}
+	materials := resource.NewLibrary(os.DirFS(dir))
 	for i, sm := range mesh.SubMeshes {
-		mat, err := resource.LoadAs[*resource.Material](materials, fmt.Sprintf("%d.material.yaml", sm.MaterialID))
+		mat, err := resource.LoadAs[*resource.Material](materials, paths[sm.MaterialID])
 		if err != nil {
 			t.Fatal(err)
 		}
-		if mat.BaseColor != r.Blocks[i].Color {
-			t.Errorf("submesh %d material %d is %s, want %s", i, sm.MaterialID, mat.BaseColor, r.Blocks[i].Color)
+		if doc.Palette[i].Color != r.Blocks[i].Color || mat.BaseColor != "" {
+			t.Errorf("submesh %d: block colour %s, want %s; material %d colour %q, want white", i, doc.Palette[i].Color, r.Blocks[i].Color, sm.MaterialID, mat.BaseColor)
 		}
 		if _, glows := mat.EmissiveColor(); glows != (r.Blocks[i].Emissive > 0) {
 			t.Errorf("submesh %d material glows %v, block emissive %d", i, glows, r.Blocks[i].Emissive)
@@ -181,7 +192,7 @@ func TestVoxelizeWorldMesh(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		runs[i] = append(bytes.Replace(data, []byte("cornera"), []byte("cornerb"), 1), mat...)
+		runs[i] = append(bytes.ReplaceAll(data, []byte("cornera"), []byte("cornerb")), mat...)
 	}
 	if !bytes.Equal(runs[0], runs[1]) {
 		t.Fatal("two voxelize world runs differ")

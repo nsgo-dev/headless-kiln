@@ -114,16 +114,28 @@ func TestLDtkMatchesTMX(t *testing.T) {
 				t.Fatalf("%s: collision cell %d is %d, solid %v", name, i, col.IntGridCSV[i], s)
 			}
 		}
-		if m.Unit != 1 {
-			// NSGo Game's LDtk loader maps IntGrid cells onto the level's cells whatever the layer's grid size, so it misplaces the half-tile cells of a wang-corner map (https://github.com/nsgo-dev/nsgo-game/issues/4119).
-			continue
-		}
-		// The TMX's collision rectangles cover exactly the cells the project's IntGrid makes solid.
 		solid := make([]bool, m.Width*m.Height)
-		for _, o := range objectLayer(gx, "collision").Objects {
-			for y := int(o.Y / gx.TileHeight); y < int((o.Y+o.Height)/gx.TileHeight); y++ {
-				for x := int(o.X / gx.TileWidth); x < int((o.X+o.Width)/gx.TileWidth); x++ {
-					solid[y*m.Width+x] = true
+		if m.Unit == 1 {
+			// The TMX's collision rectangles cover exactly the cells the project's IntGrid makes solid.
+			for _, o := range objectLayer(gx, "collision").Objects {
+				for y := int(o.Y / gx.TileHeight); y < int((o.Y+o.Height)/gx.TileHeight); y++ {
+					for x := int(o.X / gx.TileWidth); x < int((o.X+o.Width)/gx.TileWidth); x++ {
+						solid[y*m.Width+x] = true
+					}
+				}
+			}
+		} else {
+			// NSGo Game merges a finer IntGrid layer onto the map's cells, so each of a wang-corner map's half-tile collision cells, at the layer's pixel offset, makes solid every tile cell it overlaps.
+			tw := m.Tileset.TileWidth
+			for i, s := range m.Solid {
+				if !s {
+					continue
+				}
+				x0, y0 := i%m.SolidWidth*col.GridSize+col.PxTotalOffsetX, i/m.SolidWidth*col.GridSize+col.PxTotalOffsetY
+				for y := max(0, y0/tw); y < min(m.Height, (y0+col.GridSize+tw-1)/tw); y++ {
+					for x := max(0, x0/tw); x < min(m.Width, (x0+col.GridSize+tw-1)/tw); x++ {
+						solid[y*m.Width+x] = true
+					}
 				}
 			}
 		}

@@ -102,12 +102,6 @@ func Simulate(doc *spawn.Document, opt SimOptions) *SimResult {
 	for _, c := range doc.Curves {
 		res.Curves = append(res.Curves, CurveStat{Name: c.Name})
 	}
-	pathLen := map[string]float64{}
-	for name, pts := range doc.Paths {
-		for k := 1; k < len(pts); k++ {
-			pathLen[name] += math.Hypot(pts[k].X-pts[k-1].X, pts[k].Y-pts[k-1].Y)
-		}
-	}
 	var kinds []string
 	for _, c := range doc.Curves {
 		for k := range c.Budgets {
@@ -148,7 +142,8 @@ func Simulate(doc *spawn.Document, opt SimOptions) *SimResult {
 		buf = dir.AppendStep(buf[:0], SimStep, opt.View, opt.Target)
 		for _, s := range buf {
 			life := opt.Lifetime
-			if l, ok := pathLen[s.SpawnPoint]; ok && opt.Speed > 0 {
+			// A spawn on a path walks the waypoints NSGo Game hands it.
+			if l := pathLength(s.Path); l > 0 && opt.Speed > 0 {
 				life = l / opt.Speed
 			}
 			live = append(live, alive{dies: now + max(life, SimStep), wave: s.Wave, enemy: s.Enemy})
@@ -223,3 +218,12 @@ func cmpFloat(a, b float64) int {
 }
 
 func ptr(v float64) *float64 { return &v }
+
+// pathLength is the length of the polyline through pts, 0 for fewer than two.
+func pathLength(pts []spawn.Vec2) float64 {
+	l := 0.0
+	for k := 1; k < len(pts); k++ {
+		l += math.Hypot(pts[k].X-pts[k-1].X, pts[k].Y-pts[k-1].Y)
+	}
+	return l
+}

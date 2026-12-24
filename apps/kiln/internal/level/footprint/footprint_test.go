@@ -220,7 +220,7 @@ func house() ([][3][3]float64, []Marker) {
 	return box([3]float64{-1.5, 0, -1.5}, [3]float64{1.5, 2, 0.5}), []Marker{{Name: "door", Pos: [3]float64{0, 0, 0.5}, Forward: [3]float64{0, 0, 1}}}
 }
 
-func TestDoorAddsAdjacentAndPlaces(t *testing.T) {
+func TestDoorAddsEntranceAndPlaces(t *testing.T) {
 	tris, doors := house()
 	res := compute(t, tris, doors, nil)
 	wantOK(t, res)
@@ -228,8 +228,8 @@ func TestDoorAddsAdjacentAndPlaces(t *testing.T) {
 	if want := []string{"xxx", "xxx"}; !slices.Equal(f.Mask, want) || f.Pivot != (placement.Cell{X: 1, Y: 1}) {
 		t.Fatalf("mask %q pivot %v, want %q pivot (1,1)", f.Mask, f.Pivot, want)
 	}
-	if !slices.Equal(f.Adjacent, []string{"road"}) {
-		t.Fatalf("adjacent %v, want [road]", f.Adjacent)
+	if want := []placement.Entrance{{Cell: placement.Cell{X: 1, Y: 2}, Requires: []string{"road"}}}; f.Adjacent != nil || !reflect.DeepEqual(f.Entrances, want) {
+		t.Fatalf("adjacent %v entrances %+v, want none and %+v", f.Adjacent, f.Entrances, want)
 	}
 	want := []Door{{Name: "door", Cell: placement.Cell{}, Front: placement.Cell{Y: 1}}}
 	if !reflect.DeepEqual(res.Doors, want) {
@@ -262,8 +262,12 @@ func TestDoorAddsAdjacentAndPlaces(t *testing.T) {
 	if r := place(at.Add(placement.Square.Rotate(res.Doors[0].Front, 1)), 1); !r.OK() {
 		t.Fatalf("road in front of the turned door refused: %v", r.Problems)
 	}
-	if r := place(placement.Cell{X: 10, Y: 10}, 0); r.OK() || r.Problems[0].Reason != placement.NotAdjacent {
-		t.Fatalf("road far away gave %v, want not adjacent", r.Problems)
+	if r := place(placement.Cell{X: 10, Y: 10}, 0); r.OK() || r.Problems[0].Reason != placement.EntranceMissingTag {
+		t.Fatalf("road far away gave %v, want entrance missing tag", r.Problems)
+	}
+	// A road along the back wall is not at the door.
+	if r := place(at.Add(placement.Cell{Y: -2}), 0); r.OK() || r.Problems[0].Reason != placement.EntranceMissingTag || r.Problems[0].Cell != at.Add(res.Doors[0].Front) {
+		t.Fatalf("road behind the house gave %v, want the door's entrance missing its tag", r.Problems)
 	}
 }
 

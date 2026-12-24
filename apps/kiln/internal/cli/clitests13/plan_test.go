@@ -118,11 +118,12 @@ func TestPlanCheck(t *testing.T) {
 	}
 }
 
-// planFulfilYAML has kiln generators that run, one that fails, and items kiln plan -fulfil leaves alone.
+// planFulfilYAML has kiln generators that run, one that fails, items kiln plan -fulfil leaves alone and a person's comment.
 const planFulfilYAML = `version: 1
 batches:
   - id: audio
     approval: approved-by-ana
+    # The coin sound ships first.
     assets:
       - {id: coin, kind: sound, target: sfx/pickup.wav, priority: high, generator: kiln sfx pickup -o sfx}
       - {id: theme, kind: music, target: music/theme.ogg, priority: low, generator: plugin suno --prompt theme}
@@ -133,6 +134,11 @@ batches:
       - {id: broken, kind: texture, target: tex/broken.png, priority: low, maxRetries: 1, generator: kiln gen tex wood -width 16 -height 16 -pattern nosuch}
       - {id: hero, kind: model, target: art/hero.glb, priority: high, generator: kiln tripo hero.png}
       - {id: done, kind: texture, target: tex/done.png, priority: low, status: picked, generator: kiln gen tex wood -width 16 -height 16}
+  - id: later
+    approval: asked-ana
+    approvalState: pending
+    assets:
+      - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln gen tex wood -width 16 -height 16}
 `
 
 func planActions(doc cliassetgraph.PlanResult) map[string]string {
@@ -167,7 +173,7 @@ func TestPlanFulfil(t *testing.T) {
 	doc := runPlan(t, clicore.ExitOK, "-fulfil", "-dry-run")
 	if got, want := planActions(doc), map[string]string{
 		"coin": "would-run planned", "theme": "skipped planned", "wood": "would-run placeholder",
-		"broken": "would-run planned", "hero": "skipped planned", "done": "skipped picked",
+		"broken": "would-run planned", "hero": "skipped planned", "done": "skipped picked", "bark": "skipped planned",
 	}; !maps.Equal(got, want) {
 		t.Errorf("-dry-run: %v, want %v", got, want)
 	}
@@ -186,14 +192,15 @@ func TestPlanFulfil(t *testing.T) {
 	if !doc.Written || plan.Batches[0].Assets[0].Status != "picked" || plan.Batches[1].Assets[0].Status != "placeholder" {
 		t.Errorf("-batch audio wrote %s", data)
 	}
-	if again, err := project.EncodeAssetsPlan(plan); err != nil || !bytes.Equal(again, data) {
-		t.Errorf("the written plan is not EncodeAssetsPlan's: %v", err)
+	// NSGo Game's UpdateAssetsPlanItem keeps a person's comments and the file's layout, which EncodeAssetsPlan's canonical form drops.
+	if !bytes.Contains(data, []byte("# The coin sound ships first.")) || !bytes.Contains(data, []byte("{id: theme, kind: music")) {
+		t.Errorf("the written plan lost its comment or layout:\n%s", data)
 	}
 
 	doc = runPlan(t, clicore.ExitFailed, "-fulfil")
 	if got, want := planActions(doc), map[string]string{
 		"coin": "skipped picked", "theme": "skipped planned", "wood": "ran picked",
-		"broken": "failed planned", "hero": "skipped planned", "done": "skipped picked",
+		"broken": "failed planned", "hero": "skipped planned", "done": "skipped picked", "bark": "skipped planned",
 	}; !maps.Equal(got, want) {
 		t.Errorf("-fulfil: %v, want %v", got, want)
 	}
@@ -205,16 +212,19 @@ func TestPlanFulfil(t *testing.T) {
 	}
 	plan, _ = readPlan(t, file)
 	broken := plan.Batches[1].Assets[1]
-	if plan.Batches[1].Assets[0].Status != "picked" || broken.Status != "" || !strings.Contains(broken.FallbackReason, "2 attempts") {
+	if plan.Batches[1].Assets[0].Status != "picked" || broken.Status != "" || broken.Attempts != 2 || !strings.Contains(broken.FallbackReason, "2 attempts") {
 		t.Errorf("after -fulfil: wood %q, broken %+v", plan.Batches[1].Assets[0].Status, broken)
 	}
 	if info, err := os.Stat(filepath.Join(dir, "tex", "wood.png")); err != nil || info.Size() < 100 {
 		t.Errorf("tex/wood.png: %v", err)
 	}
 
-	// An item that fell back is left until its fallbackReason is cleared.
+	// An item that used its attempts has given up, in later runs too, until its attempts are lowered; a pending batch waits for its approval.
 	doc = runPlan(t, clicore.ExitOK, "-fulfil")
-	if it := doc.Items[3]; it.Action != "skipped" || !strings.Contains(it.Reason, "fallbackReason") || doc.Written {
+	if it := doc.Items[6]; it.ID != "bark" || !strings.Contains(it.Reason, "approvalState is pending") {
+		t.Errorf("rerun: bark %+v", it)
+	}
+	if it := doc.Items[3]; it.Action != "skipped" || !strings.Contains(it.Reason, "gave up after 2 attempts") || doc.Written {
 		t.Errorf("rerun: broken %+v, written %v", it, doc.Written)
 	}
 	runPlan(t, clicore.ExitOK, "-check")

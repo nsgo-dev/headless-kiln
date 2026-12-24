@@ -6,11 +6,9 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/camera"
 	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // Registry is a component registry with NSGo Game's physics and vcam components, the ones Apply writes.
@@ -241,8 +239,9 @@ func (r *Result) objects() []sceneformat.ObjectDoc {
 			cam["zoom"] = z.Camera.Zoom
 			dz := round4(o.DeadZone)
 			cam["deadZoneLeft"], cam["deadZoneRight"], cam["deadZoneTop"], cam["deadZoneBottom"] = dz, dz, dz, dz
+			cam["confiner"] = z.ConfinerID
 			vc = sceneformat.ObjectDoc{ID: z.VCam, X: f32(cc[0]), Y: f32(cc[1])}
-			// NSGo Game reads no 2D confiner from a vcam, so the box object is the zone's view bounds for ApplyBounds2D.
+			// NSGo Game confines a 2D vcam's view to the box's scaled unit square.
 			conf = sceneformat.ObjectDoc{ID: z.ConfinerID, X: f32(cc[0]), Y: f32(cc[1]), ScaleX: f32p(math.Max(cs[0], 1)), ScaleY: f32p(math.Max(cs[1], 1))}
 			tr = sceneformat.ObjectDoc{ID: z.TriggerID, X: f32(tc[0]), Y: f32(tc[1]), Components: map[string]any{
 				sceneformat.Trigger2DComponentName: map[string]any{"version": sceneformat.PhysicsComponentVersion, "shape": "box", "width": round4(ts[0]), "height": round4(ts[1])},
@@ -326,35 +325,4 @@ func NewScene2D(name, source, level string, w, h float64, bounds Rect) *scenefor
 	return &sceneformat.SceneDoc{Version: 4, Name: name, VirtualWidth: float32(w), VirtualHeight: float32(h),
 		Camera: &sceneformat.CameraDoc{Bounds: &sceneformat.BoundsDoc{X: f32(bounds.Min[0]), Y: f32(bounds.Min[1]), Width: f32(s[0]), Height: f32(s[1])}},
 		Layers: []sceneformat.LayerDoc{{Name: "world", Tilemap: &sceneformat.TilemapDoc{Source: source, Level: level}}}}
-}
-
-// ApplyBounds2D gives each 2D vcam of sys that Apply wrote its zone's view bounds, read from the zone's confiner box object in doc. NSGo Game v0.7.0 builds 2D vcams with the scene camera's bounds only and reads no confiner for them, so the walk check calls this after BuildVCamDirector, as a game has to do the same in its own code; it reports how many vcams it bounded. NSGo Game issue: https://github.com/nsgo-dev/nsgo-game/issues/4163
-func ApplyBounds2D(sys *sceneformat.VCamSystem, doc *sceneformat.SceneDoc) int {
-	if sys == nil || doc == nil {
-		return 0
-	}
-	boxes := map[string]*core.Bounds{}
-	for li := range doc.Layers {
-		sceneformat.WalkObjects(doc.Layers[li].Objects, func(o, _ *sceneformat.ObjectDoc) bool {
-			if tagged(o) {
-				w, h := float64(o.EffectiveScaleX()), float64(o.EffectiveScaleY())
-				boxes[o.ID] = &core.Bounds{Origin: core.Point{X: core.Points(float64(o.X) - w/2), Y: core.Points(float64(o.Y) - h/2)}, Size: core.Size{Width: core.Points(w), Height: core.Points(h)}}
-			}
-			return true
-		})
-	}
-	n := 0
-	for id, vc := range sys.VCams {
-		b := boxes[id+"_confiner"]
-		if b == nil || vc.Dimension != camera.Dim2D {
-			continue
-		}
-		vc.Bounds2D = b
-		vc.Fixed2D.Bounds = b
-		if vc.Rig2D != nil && vc.Rig2D.Camera != nil {
-			vc.Rig2D.Camera.Bounds = b
-		}
-		n++
-	}
-	return n
 }

@@ -9,8 +9,6 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/vehicle3d"
 )
 
-// maxGhostFrames is the most frames vehicle3d reads in a ghost, an hour at 60 Hz. vehicle3d keeps its own limit unexported (https://github.com/nsgo-dev/nsgo-game/issues/4456), so Ghost mirrors it to refuse a lap with too many frames before building it.
-const maxGhostFrames = 60 * 60 * 60
 
 // GhostOptions shape the vehicle3d ghost lap Ghost writes.
 type GhostOptions struct {
@@ -36,8 +34,8 @@ func (l *Line) Ghost(opt GhostOptions) (*vehicle3d.Ghost, error) {
 	}
 	lapSteps := max(2, int(steps))
 	frames := (lapSteps+opt.Interval-1)/opt.Interval + 1
-	if frames > maxGhostFrames {
-		return nil, fmt.Errorf("a %.1f s lap at %d steps per second, a frame every %d steps, needs %d ghost frames, more than vehicle3d's %d; raise the interval or lower the rate", l.LapTime, opt.Rate, opt.Interval, frames, maxGhostFrames)
+	if frames > vehicle3d.MaxGhostFrames {
+		return nil, fmt.Errorf("a %.1f s lap at %d steps per second, a frame every %d steps, needs %d ghost frames, more than vehicle3d's %d; raise the interval or lower the rate", l.LapTime, opt.Rate, opt.Interval, frames, vehicle3d.MaxGhostFrames)
 	}
 	g := &vehicle3d.Ghost{Version: vehicle3d.GhostVersion, Name: opt.Name, Rate: opt.Rate, Interval: opt.Interval, LapSteps: lapSteps, Frames: make([]vehicle3d.GhostFrame, 0, frames)}
 	var prev [4]float64

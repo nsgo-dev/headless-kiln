@@ -153,7 +153,7 @@ type Station struct {
 	Time float64 `json:"time"`
 }
 
-// Checkpoint is a gate across the track, ready for vehicle3d.AddCheckpoint as a box trigger. vehicle3d has no file format for a track's checkpoints, so the raceline document carries them (https://github.com/nsgo-dev/nsgo-game/issues/4457).
+// Checkpoint is a gate across the track, ready for vehicle3d.AddCheckpointAt as a box trigger; VehicleTrack writes the gates in a vehicle3d track.
 type Checkpoint struct {
 	Index int `json:"index"`
 	// CentreS is the gate's distance along the centreline.

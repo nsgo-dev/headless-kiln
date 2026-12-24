@@ -37,7 +37,8 @@ func TestRacelineFromLayoutWritesEveryOutput(t *testing.T) {
 	ghost := filepath.Join(dir, "gp.ghost.yaml")
 	wps := filepath.Join(dir, "line.json")
 	preview := filepath.Join(dir, "gp.png")
-	doc, code, stderr := runRaceline(t, "-layout", "gp", "-o", out, "-ghost", ghost, "-interval", "3", "-waypoints", wps, "-preview", preview, "-preview-size", "128")
+	trackFile := filepath.Join(dir, "gp.track.yaml")
+	doc, code, stderr := runRaceline(t, "-layout", "gp", "-o", out, "-ghost", ghost, "-interval", "3", "-waypoints", wps, "-track", trackFile, "-preview", preview, "-preview-size", "128")
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("exit %d: %s %+v", code, stderr, doc)
 	}
@@ -65,6 +66,17 @@ func TestRacelineFromLayoutWritesEveryOutput(t *testing.T) {
 	}
 	if g.Interval != 3 || g.Rate != 60 || g.LapSteps != doc.GhostLapSteps || len(g.Frames) != doc.GhostFrames || g.Name != "gp racing line" {
 		t.Fatalf("ghost %q rate %d interval %d lap %d frames %d", g.Name, g.Rate, g.Interval, g.LapSteps, len(g.Frames))
+	}
+	tdata, err := os.ReadFile(trackFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := vehicle3d.ParseTrack(tdata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Track != trackFile || tr.Name != "gp racing line" || len(tr.Checkpoints) != doc.Checkpoints || len(tr.RacingLine) != doc.Stations || tr.Checkpoints[1].Rotation == ([4]float32{}) {
+		t.Fatalf("vehicle3d track %q with %d gates and %d waypoints, gate 1 turned %v", tr.Name, len(tr.Checkpoints), len(tr.RacingLine), tr.Checkpoints[1].Rotation)
 	}
 	wdata, err := os.ReadFile(wps)
 	if err != nil {
