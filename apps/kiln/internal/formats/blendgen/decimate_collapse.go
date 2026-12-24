@@ -67,8 +67,18 @@ type collapseItem struct {
 
 type collapseHeap []*collapseItem
 
-func (h collapseHeap) Len() int           { return len(h) }
-func (h collapseHeap) Less(i, j int) bool { return h[i].cost < h[j].cost }
+func (h collapseHeap) Len() int { return len(h) }
+
+// Less orders the collapses by error, and equal errors, as on symmetric meshes, by their vertices, so the collapse taken never depends on the order the candidates were queued in.
+func (h collapseHeap) Less(i, j int) bool {
+	if h[i].cost != h[j].cost {
+		return h[i].cost < h[j].cost
+	}
+	if h[i].a != h[j].a {
+		return h[i].a < h[j].a
+	}
+	return h[i].b < h[j].b
+}
 func (h collapseHeap) Swap(i, j int) {
 	h[i], h[j] = h[j], h[i]
 	h[i].heapIndex, h[j].heapIndex = i, j
@@ -122,6 +132,8 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 	c.stamp = make([]int32, nv)
 	c.q = make([]quadric, nv)
 	edgeTris := map[[2]int32][]int32{}
+	// edges lists the edges in the order the triangles first reach them, so the boundary planes add up and the collapses queue in the same order on every run.
+	var edges [][2]int32
 	for t, tr := range c.tris {
 		c.alive[t] = true
 		// Each triangle's plane counts once, whatever its area, as in the collapses Blender 5.2 makes.
@@ -136,11 +148,15 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 		for i, v := range tr {
 			c.vertTris[v] = append(c.vertTris[v], int32(t))
 			k := blend.EdgeKey(v, tr[(i+1)%3])
+			if edgeTris[k] == nil {
+				edges = append(edges, k)
+			}
 			edgeTris[k] = append(edgeTris[k], int32(t))
 		}
 	}
 	// A boundary edge holds its vertices to the plane through it square to its triangle, collapseBoundaryWeight times as hard as a triangle's plane.
-	for k, ts := range edgeTris {
+	for _, k := range edges {
+		ts := edgeTris[k]
 		if len(ts) != 1 {
 			continue
 		}
@@ -165,7 +181,7 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 	if flag&decimateSymmetry != 0 {
 		c.mirror = mirrorVerts(c.pos, axis)
 	}
-	for k := range edgeTris {
+	for _, k := range edges {
 		c.queue(k[0], k[1])
 	}
 	left := nt
@@ -334,17 +350,19 @@ func (c *collapser) collapse(a, b int32, p vec3) (int, bool) {
 	c.stamp[a]++
 	c.stamp[b] = -1
 	nb := map[int32]bool{}
+	var nbs []int32
 	for _, t := range keep {
 		for _, v := range c.tris[t] {
 			if v != a && !nb[v] {
 				nb[v] = true
+				nbs = append(nbs, v)
 				c.stamp[v]++
 				c.queue(a, v)
 			}
 		}
 	}
 	// The neighbours' other edges keep their errors, but their stamps moved; queue them again.
-	for v := range nb {
+	for _, v := range nbs {
 		seen := map[int32]bool{a: true}
 		for _, t := range c.vertTris[v] {
 			for _, w := range c.tris[t] {
