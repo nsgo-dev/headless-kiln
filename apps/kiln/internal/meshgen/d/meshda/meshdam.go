@@ -43,7 +43,7 @@ func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "dam `preset`: arch, gravity, weir, timber, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "dam `style`: arch, gravity, weir, timber, or scifi")
 	fs.Float64Var(&width, "width", defaults.Width, "dam span `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "dam wall `height` in meters (> 0)")
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "dam crest/wall `thickness` in meters (> 0)")
@@ -52,10 +52,10 @@ func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&waterLevel, "water-level", defaults.WaterLevel, "normalized reservoir `level` relative to dam height (0.10..0.98)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "span/curve tessellation `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&concreteColor, "concrete-color", defaults.ConcreteColor, "dam wall concrete/stone/timber `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "sluice gate, railing, and hardware `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "reservoir and spillway water `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&foamColor, "foam-color", defaults.FoamColor, "aerated foam or sci-fi emissive accent `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&concreteColor, "concrete-color", defaults.ConcreteColor, "dam wall concrete/stone/timber `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "sluice gate, railing, and hardware `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "reservoir and spillway water `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&foamColor, "foam-color", defaults.FoamColor, "aerated foam or sci-fi emissive accent `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,7 +71,7 @@ func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arch", "gravity", "weir", "timber", "scifi":
 		default:
-			return clikit.Usagef("-preset must be arch, gravity, weir, timber, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be arch, gravity, weir, timber, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

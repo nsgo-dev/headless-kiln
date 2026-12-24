@@ -20,7 +20,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "guitar",
-		"-preset", "electric",
+		"-style", "electric",
 		"-length", "1.04",
 		"-body-width", "0.34",
 		"-body-depth", "0.046",
@@ -71,7 +71,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "guitar",
-		"-preset", "lute",
+		"-style", "lute",
 		"-stand=false",
 		"-o", outLute,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshGuitarCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "guitar"},
 		{"gen", "mesh", "guitar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "guitar", "-preset", "ukulele", "-o", outPath},
+		{"gen", "mesh", "guitar", "-style", "ukulele", "-o", outPath},
 		{"gen", "mesh", "guitar", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "guitar", "-length", "0.1", "-o", outPath},
 		{"gen", "mesh", "guitar", "-body-width", "0.05", "-o", outPath},

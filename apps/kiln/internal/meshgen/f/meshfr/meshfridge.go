@@ -78,11 +78,11 @@ func mfrgFridgeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfrgDefaultPreset, "refrigerator `preset`: retro, modern, store, commercial, mini, or abandoned")
+	fs.StringVar(&preset, "style", mfrgDefaultPreset, "refrigerator `style`: retro, modern, store, commercial, mini, or abandoned")
 	fs.Float64Var(&scale, "scale", mfrgDefaultScale, "uniform scale `factor` (> 0)")
 	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: swing door open to reveal interior shelves and stocked drinks/food")
 	fs.BoolVar(&lit, "lit", true, "include interior lighting, backlit marquee, or digital display glow")
-	fs.StringVar(&color, "color", "", "exterior finish `color`: steel, mint, red, cream, black, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "exterior finish `color`: steel, mint, red, cream, black, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mfrgDefaultSeed, "deterministic PRNG `seed` for stocked items and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mfrgFridgeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		switch preset {
 		case "retro", "modern", "store", "commercial", "mini", "abandoned":
 		default:
-			return clikit.Usagef("-preset must be retro, modern, store, commercial, mini, or abandoned, got %q", preset)
+			return clikit.Usagef("-style must be retro, modern, store, commercial, mini, or abandoned, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1441,7 +1441,7 @@ func mfrgBuild(opts mfrgOptions) (*scenemodel.Built, mfrgReport, error) {
 	case "abandoned":
 		mfrgBuildAbandoned(opts, rng, b)
 	default:
-		return nil, mfrgReport{}, fmt.Errorf("gen mesh fridge: unknown preset %q", opts.Preset)
+		return nil, mfrgReport{}, fmt.Errorf("gen mesh fridge: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.

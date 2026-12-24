@@ -33,7 +33,7 @@ func TestMeshDivingBoardAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "divingboard",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -128,7 +128,7 @@ func TestMeshDivingBoardFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "divingboard",
-			"-preset", "springboard",
+			"-style", "springboard",
 			"-platform-height", "3.0",
 			"-scale", "1.2",
 			"-material", "steel",
@@ -225,7 +225,7 @@ func TestMeshDivingBoardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "divingboard"},
 		{"gen", "mesh", "divingboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "divingboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "divingboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "divingboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "divingboard", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "divingboard", "-platform-height", "-0.5", "-o", outPath},

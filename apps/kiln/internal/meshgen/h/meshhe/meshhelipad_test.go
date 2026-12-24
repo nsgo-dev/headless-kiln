@@ -19,7 +19,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "helipad",
-		"-preset", "rooftop",
+		"-style", "rooftop",
 		"-radius", "8.0",
 		"-deck-height", "2.2",
 		"-light-count", "8",
@@ -68,7 +68,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "helipad",
-		"-preset", "offshore",
+		"-style", "offshore",
 		"-radius", "9.0",
 		"-deck-height", "2.6",
 		"-windsock=false",
@@ -88,7 +88,7 @@ func TestMeshHelipadCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "helipad"},
 		{"gen", "mesh", "helipad", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "helipad", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "helipad", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "helipad", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "helipad", "-radius", "-2", "-o", outPath},
 		{"gen", "mesh", "helipad", "-deck-height", "0", "-o", outPath},

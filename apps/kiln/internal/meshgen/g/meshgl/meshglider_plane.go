@@ -77,7 +77,7 @@ func mgldpValidStyle(style string) bool {
 	}
 }
 
-// mgldpStyles maps the -preset values of gen mesh glider that build the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike kiln gen mesh gliderplane made, before it was merged into glider, to that builder's own style names.
+// mgldpStyles maps the -style values of gen mesh glider that build the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike kiln gen mesh gliderplane made, before it was merged into glider, to that builder's own style names.
 var mgldpStyles = map[string]string{"competition": "sailplane", "vintage": "vintage", "trike": "trike"}
 
 // mgldpOnly are the flags that only those presets read.
@@ -90,8 +90,8 @@ type mgldpFlags struct {
 }
 
 func (f *mgldpFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.height, "height", 0, "with -preset competition, vintage or trike, overall `height` in metres (0 uses the preset's own)")
-	fs.Float64Var(&f.bank, "bank", 0, "with -preset competition, vintage or trike, wing bank roll `angle` in degrees (-15..15)")
+	fs.Float64Var(&f.height, "height", 0, "with -style competition, vintage or trike, overall `height` in metres (0 uses the style's own)")
+	fs.Float64Var(&f.bank, "bank", 0, "with -style competition, vintage or trike, wing bank roll `angle` in degrees (-15..15)")
 }
 
 // mgldpArgs are the glider flags those presets read besides their own.
@@ -111,11 +111,11 @@ func mgldpPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mgldpRun builds -preset competition, vintage or trike with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, no bank and seed 1.
+// mgldpRun builds -style competition, vintage or trike with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, no bank and seed 1.
 func mgldpRun(a *clikit.IO, set map[string]bool, v mgldpArgs) error {
 	for _, name := range []string{"dihedral", "sweep-angle", "winglets", "segments", "wing-color", "accent-color", "frame-color", "glass-color", "glow-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width := mgldpPick(set, "wingspan", v.wingspan, 0)
@@ -136,7 +136,7 @@ func mgldpRun(a *clikit.IO, set map[string]bool, v mgldpArgs) error {
 			return clikit.Usagef("%s must be finite, got %v", dim.name, dim.val)
 		}
 		if dim.val != 0 && (dim.val < mgldpMinDim || dim.val > mgldpMaxDim) {
-			return clikit.Usagef("%s must be 0 or in [%v, %v] with -preset %s, got %v", dim.name, mgldpMinDim, mgldpMaxDim, v.preset, dim.val)
+			return clikit.Usagef("%s must be 0 or in [%v, %v] with -style %s, got %v", dim.name, mgldpMinDim, mgldpMaxDim, v.preset, dim.val)
 		}
 	}
 

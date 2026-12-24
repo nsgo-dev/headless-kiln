@@ -94,7 +94,7 @@ func mhckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhckDefaultPreset, "hockey `preset`: goal, boards, penaltybox, pond, street, or crease")
+	fs.StringVar(&preset, "style", mhckDefaultPreset, "hockey `style`: goal, boards, penaltybox, pond, street, or crease")
 	fs.Float64Var(&width, "width", mhckDefaultWidth, "goal, board section, or booth `width` in meters (> 0)")
 	fs.Float64Var(&goalHeight, "goal-height", mhckDefaultGoalHeight, "goal cage or dasher board `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mhckDefaultDepth, "goal cage or booth `depth` in meters (> 0)")
@@ -118,7 +118,7 @@ func mhckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "goal", "boards", "penaltybox", "pond", "street", "crease":
 		default:
-			return clikit.Usagef("-preset must be goal, boards, penaltybox, pond, street, or crease, got %q", preset)
+			return clikit.Usagef("-style must be goal, boards, penaltybox, pond, street, or crease, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
@@ -1090,7 +1090,7 @@ func mhckBuildScene(opts mhckOptions) (*scenemodel.Built, mhckReport, error) {
 	case "crease":
 		mhckBuildCrease(mats, opts, rng)
 	default:
-		return nil, mhckReport{}, fmt.Errorf("gen mesh hockey: unknown preset %q", opts.preset)
+		return nil, mhckReport{}, fmt.Errorf("gen mesh hockey: unknown style %q", opts.preset)
 	}
 
 	// Ground entire asset cleanly onto y=0.

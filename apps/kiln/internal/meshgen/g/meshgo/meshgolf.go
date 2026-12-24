@@ -90,7 +90,7 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mglfDefaultPreset, "golf prop `preset`: green, bag, teebox, range, or minigolf; kiln gen mesh golfcart makes golf carts")
+	fs.StringVar(&preset, "style", mglfDefaultPreset, "golf prop `style`: green, bag, teebox, range, or minigolf; kiln gen mesh golfcart makes golf carts")
 	fs.Float64Var(&scale, "scale", mglfDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&clubs, "clubs", mglfDefaultClubs, "number of `clubs` loaded in golf bags (1..14)")
 	fs.IntVar(&balls, "balls", mglfDefaultBalls, "number of golf `balls` placed on green, tee, or tray (0..24)")
@@ -113,9 +113,9 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "green", "bag", "teebox", "range", "minigolf":
 		case "cart":
-			return clikit.Usagef("-preset cart is now its own generator: run kiln gen mesh golfcart")
+			return clikit.Usagef("-style cart is now its own generator: run kiln gen mesh golfcart")
 		default:
-			return clikit.Usagef("-preset must be green, bag, teebox, range, or minigolf, got %q", preset)
+			return clikit.Usagef("-style must be green, bag, teebox, range, or minigolf, got %q", preset)
 		}
 
 		colorTheme = strings.ToLower(strings.TrimSpace(colorTheme))
@@ -1049,7 +1049,7 @@ func mglfBuild(opts mglfOptions) (*scenemodel.Built, mglfReport, error) {
 	case "minigolf":
 		mglfBuildMinigolf(opts, rng, &slots)
 	default:
-		return nil, mglfReport{}, fmt.Errorf("gen mesh golf: unsupported preset %q", opts.Preset)
+		return nil, mglfReport{}, fmt.Errorf("gen mesh golf: unsupported style %q", opts.Preset)
 	}
 
 	// Uniformly scale all vertices and ground global minimum Y to 0.

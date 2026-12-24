@@ -66,7 +66,7 @@ type mflkpResult struct {
 	mflkpReport
 }
 
-// mflkpStyles maps the -preset values of gen mesh forklift that build the warehouse electric forklift, rough-terrain yard forklift and sci-fi zero-G cargo exoloader kiln gen mesh forkliftprop made, before it was merged into forklift, to that builder's own style names.
+// mflkpStyles maps the -style values of gen mesh forklift that build the warehouse electric forklift, rough-terrain yard forklift and sci-fi zero-G cargo exoloader kiln gen mesh forkliftprop made, before it was merged into forklift, to that builder's own style names.
 var mflkpStyles = map[string]string{"electric": "warehouse", "yard": "yard", "scifi": "scifi"}
 
 // mflkpArgs are the forklift flags those presets read.
@@ -80,11 +80,11 @@ type mflkpArgs struct {
 	asJSON                      bool
 }
 
-// mflkpRun builds -preset electric, yard or scifi with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, and seed 1.
+// mflkpRun builds -style electric, yard or scifi with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, and seed 1.
 func mflkpRun(a *clikit.IO, set map[string]bool, v mflkpArgs) error {
 	for _, name := range append([]string{"pallet"}, mfrkOwnFlags...) {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width := mfklfPick(set, "width", v.width, 0)
@@ -100,13 +100,13 @@ func mflkpRun(a *clikit.IO, set map[string]bool, v mflkpArgs) error {
 	}
 
 	if !mflkpIsFinite(width) || (width != 0 && (width < mflkpMinWidth || width > mflkpMaxWidth)) {
-		return clikit.Usagef("-width must be 0 or in [%.1f, %.1f] with -preset %s, got %v", mflkpMinWidth, mflkpMaxWidth, v.preset, width)
+		return clikit.Usagef("-width must be 0 or in [%.1f, %.1f] with -style %s, got %v", mflkpMinWidth, mflkpMaxWidth, v.preset, width)
 	}
 	if !mflkpIsFinite(length) || (length != 0 && (length < mflkpMinLength || length > mflkpMaxLength)) {
-		return clikit.Usagef("-length must be 0 or in [%.1f, %.1f] with -preset %s, got %v", mflkpMinLength, mflkpMaxLength, v.preset, length)
+		return clikit.Usagef("-length must be 0 or in [%.1f, %.1f] with -style %s, got %v", mflkpMinLength, mflkpMaxLength, v.preset, length)
 	}
 	if !mflkpIsFinite(height) || (height != 0 && (height < mflkpMinHeight || height > mflkpMaxHeight)) {
-		return clikit.Usagef("-height must be 0 or in [%.1f, %.1f] with -preset %s, got %v", mflkpMinHeight, mflkpMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be 0 or in [%.1f, %.1f] with -style %s, got %v", mflkpMinHeight, mflkpMaxHeight, v.preset, height)
 	}
 	if !mflkpIsFinite(v.lift) || v.lift < 0 || v.lift > 1 {
 		return clikit.Usagef("-lift must be in [0.0, 1.0], got %v", v.lift)

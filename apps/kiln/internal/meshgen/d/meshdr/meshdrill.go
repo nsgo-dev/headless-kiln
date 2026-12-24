@@ -43,19 +43,19 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "drill `preset`: tbm, mole, handheld, or steampunk; kiln gen mesh drillpress makes drill presses")
-	fs.Float64Var(&radius, "radius", defaults.Radius, "base `radius` in meters (0 selects preset default)")
-	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 selects preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 selects preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "drill `style`: tbm, mole, handheld, or steampunk; kiln gen mesh drillpress makes drill presses")
+	fs.Float64Var(&radius, "radius", defaults.Radius, "base `radius` in meters (0 selects style default)")
+	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 selects style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 selects style default)")
 	fs.IntVar(&flutes, "flutes", defaults.Flutes, "helical flute or cutter spoke `count` (2..12)")
 	fs.Float64Var(&bitTwist, "bit-twist", defaults.BitTwist, "helical twist `turns` along the drill bit or auger (0.5..8.0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial mesh `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware orientation variation")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "painted body/housing `color` in #RRGGBB hex (empty selects preset default)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "painted body/housing `color` in #RRGGBB hex (empty selects style default)")
 	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "hardened-steel drill bit and cutter `color` in #RRGGBB hex")
 	fs.StringVar(&brassColor, "brass-color", defaults.BrassColor, "brass/copper fittings and gauge `color` in #RRGGBB hex")
 	fs.StringVar(&rubberColor, "rubber-color", defaults.RubberColor, "matte rubber grip and track `color` in #RRGGBB hex")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive work light or furnace `color` in #RRGGBB hex (empty selects preset default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive work light or furnace `color` in #RRGGBB hex (empty selects style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,9 +71,9 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tbm", "mole", "handheld", "steampunk":
 		case "press":
-			return clikit.Usagef("-preset press is now its own generator: run kiln gen mesh drillpress")
+			return clikit.Usagef("-style press is now its own generator: run kiln gen mesh drillpress")
 		default:
-			return clikit.Usagef("-preset must be tbm, mole, handheld, or steampunk, got %q", preset)
+			return clikit.Usagef("-style must be tbm, mole, handheld, or steampunk, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {

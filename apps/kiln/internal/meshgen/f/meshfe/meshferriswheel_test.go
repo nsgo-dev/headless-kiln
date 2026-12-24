@@ -20,7 +20,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ferriswheel",
-		"-preset", "carnival",
+		"-style", "carnival",
 		"-radius", "11.0",
 		"-hub-height", "14.2",
 		"-gondolas", "12",
@@ -71,7 +71,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "ferriswheel",
-		"-preset", "cyberpunk",
+		"-style", "cyberpunk",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh ferriswheel cyberpunk exit %d, stderr=%s", code, stderr.String())
@@ -88,7 +88,7 @@ func TestMeshFerrisWheelCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "ferriswheel"},
 		{"gen", "mesh", "ferriswheel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "ferriswheel", "-preset", "carousel", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-style", "carousel", "-o", outPath},
 		{"gen", "mesh", "ferriswheel", "-radius", "1.0", "-o", outPath},
 		{"gen", "mesh", "ferriswheel", "-radius", "90.0", "-o", outPath},
 		{"gen", "mesh", "ferriswheel", "-hub-height", "2.0", "-o", outPath},

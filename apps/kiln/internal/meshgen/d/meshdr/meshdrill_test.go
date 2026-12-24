@@ -20,7 +20,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "drill",
-		"-preset", "tbm",
+		"-style", "tbm",
 		"-radius", "3.0",
 		"-length", "12.0",
 		"-flutes", "6",
@@ -69,7 +69,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "drill",
-		"-preset", "handheld",
+		"-style", "handheld",
 		"-flutes", "2",
 		"-bit-twist", "4.0",
 		"-o", outHandheld,
@@ -88,7 +88,7 @@ func TestMeshDrillCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "drill"},
 		{"gen", "mesh", "drill", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "drill", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "drill", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "drill", "-radius", "-1", "-o", outPath},
 		{"gen", "mesh", "drill", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "drill", "-height", "-1", "-o", outPath},

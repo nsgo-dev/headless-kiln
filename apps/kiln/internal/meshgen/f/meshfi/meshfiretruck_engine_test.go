@@ -25,7 +25,7 @@ func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "firetruck",
-				"-preset", mfengTestPresets[style],
+				"-style", mfengTestPresets[style],
 				"-ladder-angle", "30",
 				"-lit=true",
 				"-seed", "42",
@@ -126,7 +126,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "35", "-seed", "99", "-o", p,
+			"gen", "mesh", "firetruck", "-style", "turntable", "-ladder-angle", "35", "-seed", "99", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh firetruck determinism run exit %d: %s", code, stderr.String())
 		}
@@ -147,7 +147,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdoutC, stderrC bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "35", "-seed", "100", "-o", outC,
+		"gen", "mesh", "firetruck", "-style", "turntable", "-ladder-angle", "35", "-seed", "100", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
 		t.Fatalf("gen mesh firetruck seed 100 run exit %d: %s", code, stderrC.String())
 	}
@@ -237,7 +237,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "firetruck", "-preset", "deck-gun", "-lit=false", "-ladder-angle", "10", "-o", outPlain,
+		"gen", "mesh", "firetruck", "-style", "deck-gun", "-lit=false", "-ladder-angle", "10", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh firetruck plain run exit %d: %s", code, stderr.String())
 	}
@@ -251,17 +251,17 @@ func TestMeshFireEngineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "firetruck", "-preset", "turntable"},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-width", "-2.5", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-length", "0", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-height", "-1.0", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "-5", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "75", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "crash", "-ladder-yaw", "20", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "ladder", "-lit", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable"},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-width", "-2.5", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-ladder-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "turntable", "-ladder-angle", "75", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "crash", "-ladder-yaw", "20", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "ladder", "-lit", "-o", outPath},
 	}
 
 	for _, args := range cases {

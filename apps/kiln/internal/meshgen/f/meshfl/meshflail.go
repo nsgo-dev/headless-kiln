@@ -91,11 +91,11 @@ func mflxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mflxDefaultPreset, "flail `preset`: knight, triple, twohand, gothic, meteor, or display")
+	fs.StringVar(&preset, "style", mflxDefaultPreset, "flail `style`: knight, triple, twohand, gothic, meteor, or display")
 	fs.Float64Var(&scale, "scale", mflxDefaultScale, "uniform scale `multiplier` (> 0)")
-	fs.IntVar(&heads, "heads", mflxDefaultHeads, "number of chained `heads` (1..3; defaults per preset when unset)")
-	fs.IntVar(&links, "links", mflxDefaultLinks, "chain `links` per head (4..14; defaults per preset when unset)")
-	fs.IntVar(&spikes, "spikes", mflxDefaultSpikes, "forged `spikes` per head (6..24; defaults per preset when unset)")
+	fs.IntVar(&heads, "heads", mflxDefaultHeads, "number of chained `heads` (1..3; defaults per style when unset)")
+	fs.IntVar(&links, "links", mflxDefaultLinks, "chain `links` per head (4..14; defaults per style when unset)")
+	fs.IntVar(&spikes, "spikes", mflxDefaultSpikes, "forged `spikes` per head (6..24; defaults per style when unset)")
 	fs.StringVar(&finish, "finish", mflxDefaultFinish, "metal `finish`: iron, steel, gilded, or weathered")
 	fs.Int64Var(&seed, "seed", mflxDefaultSeed, "deterministic PRNG `seed` for forged detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -111,7 +111,7 @@ func mflxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mflxValidPreset(preset) {
-			return clikit.Usagef("-preset must be knight, triple, twohand, gothic, meteor, or display, got %q", preset)
+			return clikit.Usagef("-style must be knight, triple, twohand, gothic, meteor, or display, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1341,7 +1341,7 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 	case "display":
 		mflxBuildDisplay(slots, opts, rng)
 	default:
-		return nil, mflxReport{}, fmt.Errorf("gen mesh flail: unsupported preset %q", opts.Preset)
+		return nil, mflxReport{}, fmt.Errorf("gen mesh flail: unsupported style %q", opts.Preset)
 	}
 
 	// Scale and ground cleanly on y = 0.

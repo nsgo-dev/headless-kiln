@@ -32,7 +32,7 @@ func TestMeshFlailPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "flail",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -124,7 +124,7 @@ func TestMeshFlailFlagsFinishesAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "flail",
-			"-preset", "gothic",
+			"-style", "gothic",
 			"-finish", "gilded",
 			"-heads", "2",
 			"-links", "10",
@@ -202,7 +202,7 @@ func TestMeshFlailCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "flail"},
 		{"gen", "mesh", "flail", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "flail", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "flail", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "flail", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "flail", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "flail", "-scale", "-1.5", "-o", outPath},

@@ -87,7 +87,7 @@ func mdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdrtDefaultPreset, "dartboard `preset`: cabinet, tournament, electronic, pubwall, target, or stand")
+	fs.StringVar(&preset, "style", mdrtDefaultPreset, "dartboard `style`: cabinet, tournament, electronic, pubwall, target, or stand")
 	fs.Float64Var(&scale, "scale", mdrtDefaultScale, "uniform model `scale` factor (0.1..20.0)")
 	fs.IntVar(&darts, "darts", mdrtDefaultDarts, "number of `darts` embedded in the board (0..9)")
 	fs.Float64Var(&doors, "doors", mdrtDefaultDoors, "cabinet door open `angle` in degrees (0..170)")
@@ -109,7 +109,7 @@ func mdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cabinet", "tournament", "electronic", "pubwall", "target", "stand":
 		default:
-			return clikit.Usagef("-preset must be cabinet, tournament, electronic, pubwall, target, or stand, got %q", preset)
+			return clikit.Usagef("-style must be cabinet, tournament, electronic, pubwall, target, or stand, got %q", preset)
 		}
 
 		wood = strings.ToLower(strings.TrimSpace(wood))
@@ -1048,7 +1048,7 @@ func mdrtBuildScene(opts mdrtOptions) (*scenemodel.Built, mdrtReport, error) {
 	case "stand":
 		mdrtBuildStand(mats, rng, opts)
 	default:
-		return nil, mdrtReport{}, fmt.Errorf("gen mesh dartboard: unsupported preset %q", opts.Preset)
+		return nil, mdrtReport{}, fmt.Errorf("gen mesh dartboard: unsupported style %q", opts.Preset)
 	}
 
 	matDefs := []struct {

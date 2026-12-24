@@ -175,7 +175,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "fume",
-		"-preset", "hood",
+		"-style", "hood",
 		"-scale", "1.1",
 		"-sash", "0.65",
 		"-glassware=true",
@@ -219,7 +219,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "fume",
-		"-preset", "glovebox",
+		"-style", "glovebox",
 		"-finish", "steel",
 		"-o", outGlove,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -239,7 +239,7 @@ func TestMeshFumeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "fume"},
 		{"gen", "mesh", "fume", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fume", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fume", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "fume", "-finish", "chrome", "-o", outPath},
 		{"gen", "mesh", "fume", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "fume", "-scale", "-1", "-o", outPath},

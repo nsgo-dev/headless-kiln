@@ -82,7 +82,7 @@ func mdjbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdjbDefaultPreset, "DJ booth `preset`: club, vinyl, festival, lounge, portable, or cyber")
+	fs.StringVar(&preset, "style", mdjbDefaultPreset, "DJ booth `style`: club, vinyl, festival, lounge, portable, or cyber")
 	fs.Float64Var(&scale, "scale", mdjbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include emissive LED facade, jog rings, and mixer meters")
 	fs.BoolVar(&monitors, "monitors", true, "include flanking booth monitor speakers")
@@ -104,7 +104,7 @@ func mdjbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "club", "vinyl", "festival", "lounge", "portable", "cyber":
 		default:
-			return clikit.Usagef("-preset must be club, vinyl, festival, lounge, portable, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be club, vinyl, festival, lounge, portable, or cyber, got %q", preset)
 		}
 
 		color = strings.ToLower(strings.TrimSpace(color))
@@ -1431,7 +1431,7 @@ func mdjbBuildScene(opts mdjbOptions) (*scenemodel.Built, mdjbReport, error) {
 	case "cyber":
 		mdjbBuildCyber(mp, opts, rng)
 	default:
-		return nil, mdjbReport{}, fmt.Errorf("gen mesh djbooth: unsupported preset %q", opts.Preset)
+		return nil, mdjbReport{}, fmt.Errorf("gen mesh djbooth: unsupported style %q", opts.Preset)
 	}
 
 	allSubs := []*mdjbSubmesh{mp.body, mp.trim, mp.ledMain, mp.ledAcc, mp.deck, mp.controls, mp.speaker}

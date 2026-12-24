@@ -33,7 +33,7 @@ func TestMeshHotdogCartAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "hotdogcart",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -126,7 +126,7 @@ func TestMeshHotdogCartFlagsScaleColorsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hotdogcart", "-preset", "nyc", "-color", "red", "-seed", "42", "-o", out,
+			"gen", "mesh", "hotdogcart", "-style", "nyc", "-color", "red", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -187,7 +187,7 @@ func TestMeshHotdogCartFlagsScaleColorsAndDeterminism(t *testing.T) {
 		outCol := filepath.Join(dir, "col_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hotdogcart", "-preset", "nyc", "-color", col, "-json", "-o", outCol,
+			"gen", "mesh", "hotdogcart", "-style", "nyc", "-color", col, "-json", "-o", outCol,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s failed: code=%d stderr=%s", col, code, stderr.String())
 		}
@@ -208,7 +208,7 @@ func TestMeshHotdogCartCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hotdogcart"},
 		{"gen", "mesh", "hotdogcart", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hotdogcart", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hotdogcart", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hotdogcart", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "hotdogcart", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "hotdogcart", "-color", "purple", "-o", outPath},

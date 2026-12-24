@@ -43,7 +43,7 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "graveyard `preset`: gothic, medieval, haunted, japanese, or memorial")
+	fs.StringVar(&preset, "style", defaults.Preset, "graveyard `style`: gothic, medieval, haunted, japanese, or memorial")
 	fs.Float64Var(&width, "width", defaults.Width, "plot `width` along X in meters (4..60)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "plot `depth` along Z in meters (4..60)")
 	fs.IntVar(&graves, "graves", defaults.Graves, "number of `graves` or headstone plots (2..64)")
@@ -52,11 +52,11 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&leaning, "leaning", defaults.Leaning, "headstone weathering tilt `factor` (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and curve `segments` (6..32)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&stoneColor, "stone-color", "", "headstone and monument stone `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&ironColor, "iron-color", "", "wrought-iron fence, gate, and hardware `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&groundColor, "ground-color", "", "earth, turf, or gravel ground `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&mossColor, "moss-color", "", "moss and turf accent `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive lantern and brazier glow `color` in #RRGGBB hex (default per preset)")
+	fs.StringVar(&stoneColor, "stone-color", "", "headstone and monument stone `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&ironColor, "iron-color", "", "wrought-iron fence, gate, and hardware `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&groundColor, "ground-color", "", "earth, turf, or gravel ground `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&mossColor, "moss-color", "", "moss and turf accent `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive lantern and brazier glow `color` in #RRGGBB hex (default per style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "gothic", "medieval", "haunted", "japanese", "memorial":
 		default:
-			return clikit.Usagef("-preset must be gothic, medieval, haunted, japanese, or memorial, got %q", preset)
+			return clikit.Usagef("-style must be gothic, medieval, haunted, japanese, or memorial, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 4.0 || width > 60.0 {

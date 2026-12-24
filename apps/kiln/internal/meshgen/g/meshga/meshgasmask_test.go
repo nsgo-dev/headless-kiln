@@ -22,7 +22,7 @@ func TestMeshGasMaskAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "gasmask",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -162,7 +162,7 @@ func TestMeshGasMaskFlagsAndTints(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "gasmask",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-tint", tint,
 			"-filters", "1",
 			"-hose=true",
@@ -184,7 +184,7 @@ func TestMeshGasMaskFlagsAndTints(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "gasmask",
-		"-preset", "vintage",
+		"-style", "vintage",
 		"-filters", "2",
 		"-hose=false",
 		"-json",
@@ -250,7 +250,7 @@ func TestMeshGasMaskUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "gasmask"}},
 		{"extra_positional", []string{"gen", "mesh", "gasmask", "-o", out, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "gasmask", "-preset", "medieval", "-o", out}},
+		{"bad_preset", []string{"gen", "mesh", "gasmask", "-style", "medieval", "-o", out}},
 		{"scale_zero", []string{"gen", "mesh", "gasmask", "-scale", "0", "-o", out}},
 		{"scale_negative", []string{"gen", "mesh", "gasmask", "-scale", "-1.5", "-o", out}},
 		{"scale_too_large", []string{"gen", "mesh", "gasmask", "-scale", "101", "-o", out}},

@@ -44,7 +44,7 @@ func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "factory `preset`: brick, foundry, assembly, chemical, or steampunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "factory `style`: brick, foundry, assembly, chemical, or steampunk")
 	fs.Float64Var(&length, "length", defaults.Length, "main hall `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "main hall `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main hall wall `height` in meters (> 0)")
@@ -73,7 +73,7 @@ func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "brick", "foundry", "assembly", "chemical", "steampunk":
 		default:
-			return clikit.Usagef("-preset must be brick, foundry, assembly, chemical, or steampunk, got %q", preset)
+			return clikit.Usagef("-style must be brick, foundry, assembly, chemical, or steampunk, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

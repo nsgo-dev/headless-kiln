@@ -206,7 +206,7 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "flintlock",
-		"-preset", "dueling",
+		"-style", "dueling",
 		"-finish", "gilded",
 		"-scale", "1.1",
 		"-ramrod=true",
@@ -246,7 +246,7 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "flintlock",
-		"-preset", "double",
+		"-style", "double",
 		"-finish", "silver",
 		"-o", outDouble,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -264,7 +264,7 @@ func TestMeshFlintlockCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "flintlock"},
 		{"gen", "mesh", "flintlock", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "flintlock", "-preset", "laser", "-o", outPath},
+		{"gen", "mesh", "flintlock", "-style", "laser", "-o", outPath},
 		{"gen", "mesh", "flintlock", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "flintlock", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "flintlock", "-scale", "-1.5", "-o", outPath},

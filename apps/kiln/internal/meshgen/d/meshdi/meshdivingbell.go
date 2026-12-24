@@ -72,12 +72,12 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdblDefaultPreset, "diving bell `preset`: bathysphere, saturation, victorian, artdeco, wrecked, or gantry")
+	fs.StringVar(&preset, "style", mdblDefaultPreset, "diving bell `style`: bathysphere, saturation, victorian, artdeco, wrecked, or gantry")
 	fs.Float64Var(&scale, "scale", mdblDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include emissive interior cabin glow and exterior dive floodlights")
 	fs.BoolVar(&tanks, "tanks", false, "include external breathing-gas cylinder rack (defaults true for saturation)")
 	fs.BoolVar(&cage, "cage", false, "include protective tubular bumper frame (defaults true for bathysphere, saturation, wrecked, gantry)")
-	fs.StringVar(&finish, "finish", "", "hull material `finish`: yellow, iron, copper, artdeco, or rusted (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "hull material `finish`: yellow, iron, copper, artdeco, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mdblDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "bathysphere", "saturation", "victorian", "artdeco", "wrecked", "gantry":
 		default:
-			return clikit.Usagef("-preset must be bathysphere, saturation, victorian, artdeco, wrecked, or gantry, got %q", preset)
+			return clikit.Usagef("-style must be bathysphere, saturation, victorian, artdeco, wrecked, or gantry, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1398,7 +1398,7 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 	case "gantry":
 		mdblBuildGantry(opts, parts)
 	default:
-		return nil, mdblBellResult{}, fmt.Errorf("gen mesh divingbell: unknown preset %q", opts.preset)
+		return nil, mdblBellResult{}, fmt.Errorf("gen mesh divingbell: unknown style %q", opts.preset)
 	}
 
 	bMin, bMax := mdblGroundAndScale(parts.all(), opts.scale)

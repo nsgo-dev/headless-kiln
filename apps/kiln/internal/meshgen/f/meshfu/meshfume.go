@@ -92,12 +92,12 @@ func mfumDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfumDefaultPreset, "containment `preset`: hood, glovebox, biosafety, industrial, scifi, or abandoned")
+	fs.StringVar(&preset, "style", mfumDefaultPreset, "containment `style`: hood, glovebox, biosafety, industrial, scifi, or abandoned")
 	fs.Float64Var(&scale, "scale", mfumDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&sash, "sash", mfumDefaultSash, "vertical glass sash open `height` in 0.0..1.0")
 	fs.BoolVar(&glassware, "glassware", mfumDefaultGlassware, "populate interior workdeck with flasks, beakers, and reagent bottles")
 	fs.BoolVar(&lit, "lit", mfumDefaultLit, "include lit interior fluorescent, UV, or containment task light")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: clinical, gray, steel, weathered, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: clinical, gray, steel, weathered, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mfumDefaultSeed, "deterministic PRNG `seed` for glassware placement and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -114,7 +114,7 @@ func mfumDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "hood", "glovebox", "biosafety", "industrial", "scifi", "abandoned":
 		default:
-			return clikit.Usagef("-preset must be hood, glovebox, biosafety, industrial, scifi, or abandoned, got %q", preset)
+			return clikit.Usagef("-style must be hood, glovebox, biosafety, industrial, scifi, or abandoned, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1380,7 +1380,7 @@ func mfumBuildScene(opts mfumOptions) (*scenemodel.Built, mfumReport, error) {
 	case "scifi":
 		b.buildSciFi()
 	default:
-		return nil, mfumReport{}, fmt.Errorf("gen mesh fume: unknown preset %q", opts.Preset)
+		return nil, mfumReport{}, fmt.Errorf("gen mesh fume: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y=0.

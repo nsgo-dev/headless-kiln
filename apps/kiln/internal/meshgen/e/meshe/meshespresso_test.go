@@ -162,7 +162,7 @@ func TestMeshEspressoCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "espresso",
-		"-preset", "commercial",
+		"-style", "commercial",
 		"-scale", "1.1",
 		"-groups", "2",
 		"-cups", "5",
@@ -206,7 +206,7 @@ func TestMeshEspressoCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "espresso",
-		"-preset", "barista",
+		"-style", "barista",
 		"-o", outBarista,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh espresso barista exit %d, stderr=%s", code, stderr.String())
@@ -223,7 +223,7 @@ func TestMeshEspressoCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "espresso"},
 		{"gen", "mesh", "espresso", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "espresso", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "espresso", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "espresso", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "espresso", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "espresso", "-groups", "0", "-o", outPath},

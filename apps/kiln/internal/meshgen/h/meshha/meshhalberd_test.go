@@ -22,7 +22,7 @@ func TestMeshHalberdAllPresetsAndGrounding(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "halberd",
-				"-preset", preset,
+				"-style", preset,
 				"-length", "2.25",
 				"-scale", "1.0",
 				"-tassel=true",
@@ -129,7 +129,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	// Determinism: two identical runs produce byte-identical GLBs.
 	out1 := filepath.Join(dir, "det1.glb")
 	out2 := filepath.Join(dir, "det2.glb")
-	argsBase := []string{"gen", "mesh", "halberd", "-preset", "guandao", "-finish", "darkiron", "-length", "2.4", "-scale", "1.2", "-tassel=true", "-rack=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "halberd", "-style", "guandao", "-finish", "darkiron", "-length", "2.4", "-scale", "1.2", "-tassel=true", "-rack=true", "-seed", "99"}
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string(nil), argsBase...), "-o", out)
@@ -181,7 +181,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	for _, fin := range finishes {
 		out := filepath.Join(dir, "fin-"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "halberd", "-preset", "ceremonial", "-finish", fin, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "halberd", "-style", "ceremonial", "-finish", fin, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit=%d stderr=%s", fin, code, stderr.String())
 		}
 	}
@@ -194,7 +194,7 @@ func TestMeshHalberdCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "halberd"},
 		{"gen", "mesh", "halberd", "extra", "-o", outPath},
-		{"gen", "mesh", "halberd", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "halberd", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "halberd", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "halberd", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "halberd", "-scale", "-1", "-o", outPath},

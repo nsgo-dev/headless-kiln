@@ -83,7 +83,7 @@ func mdgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdgrDefaultPreset, "dagger `preset`: rondel, stiletto, kris, kukri, kunai, or ritual")
+	fs.StringVar(&preset, "style", mdgrDefaultPreset, "dagger `style`: rondel, stiletto, kris, kukri, kunai, or ritual")
 	fs.Float64Var(&scale, "scale", mdgrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&sheath, "sheath", false, "include a fitted leather and metal scabbard beside the blade")
 	fs.BoolVar(&stand, "stand", false, "include a tabletop dagger display stand")
@@ -103,7 +103,7 @@ func mdgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mdgrValidPreset(preset) {
-			return clikit.Usagef("-preset must be rondel, stiletto, kris, kukri, kunai, or ritual, got %q", preset)
+			return clikit.Usagef("-style must be rondel, stiletto, kris, kukri, kunai, or ritual, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))

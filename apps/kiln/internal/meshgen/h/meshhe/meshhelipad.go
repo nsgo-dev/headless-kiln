@@ -46,7 +46,7 @@ func mhlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "helipad `preset`: rooftop, offshore, hospital, military, scifi, or one of "+strings.Join(mhlpdPresetNames, ", ")+", the elevated rooftop, military and sci-fi landing deck platforms with stairs, windsock mast and refuel station")
+	fs.StringVar(&preset, "style", defaults.Preset, "helipad `style`: rooftop, offshore, hospital, military, scifi, or one of "+strings.Join(mhlpdPresetNames, ", ")+", the elevated rooftop, military and sci-fi landing deck platforms with stairs, windsock mast and refuel station")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "landing pad outer `radius` in meters (> 0; 4.0..18.0, default 8, with "+strings.Join(mhlpdPresetNames, ", ")+")")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "landing deck elevation `height` above ground in meters (> 0; 0.25..10.0, default 2.4, with "+strings.Join(mhlpdPresetNames, ", ")+")")
 	fs.IntVar(&lightCount, "light-count", defaults.LightCount, "perimeter beacon `count` (0..64)")
@@ -61,7 +61,7 @@ func mhlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shape, "shape", mhlpdDefaultShape, "landing deck planform `shape` with "+strings.Join(mhlpdPresetNames, ", ")+": octagon or circle")
 	fs.StringVar(&material, "material", mhlpdDefaultMaterial, "deck material `preset` with "+strings.Join(mhlpdPresetNames, ", ")+": auto, concrete, steel, marston, or composite")
 	fs.Float64Var(&width, "width", mhlpdDefaultWidth, "optional lateral deck `width` override in meters with "+strings.Join(mhlpdPresetNames, ", ")+" (0 = match the diameter; 8.0..36.0)")
-	fs.BoolVar(&lit, "lit", mhlpdDefaultLit, "enable glowing perimeter touchdown beacons and mast obstruction lights with "+strings.Join(mhlpdPresetNames, ", ")+"; the other presets take -light-count")
+	fs.BoolVar(&lit, "lit", mhlpdDefaultLit, "enable glowing perimeter touchdown beacons and mast obstruction lights with "+strings.Join(mhlpdPresetNames, ", ")+"; the other styles take -light-count")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -84,11 +84,11 @@ func mhlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "rooftop", "offshore", "hospital", "military", "scifi":
 		default:
-			return clikit.Usagef("-preset must be rooftop, offshore, hospital, military, scifi, or %s, got %q", strings.Join(mhlpdPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be rooftop, offshore, hospital, military, scifi, or %s, got %q", strings.Join(mhlpdPresetNames, ", "), preset)
 		}
 		for _, name := range []string{"shape", "material", "width", "lit"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(mhlpdPresetNames, ", "))
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(mhlpdPresetNames, ", "))
 			}
 		}
 

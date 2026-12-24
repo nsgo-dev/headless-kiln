@@ -222,7 +222,7 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "dagger",
-		"-preset", "ritual",
+		"-style", "ritual",
 		"-finish", "arcane",
 		"-scale", "1.5",
 		"-sheath",
@@ -263,7 +263,7 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "dagger",
-		"-preset", "kunai",
+		"-style", "kunai",
 		"-finish", "obsidian",
 		"-count", "3",
 		"-o", outKunai,
@@ -284,7 +284,7 @@ func TestMeshDaggerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "dagger"},
 		{"gen", "mesh", "dagger", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dagger", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dagger", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "dagger", "-finish", "bronze", "-o", outPath},
 		{"gen", "mesh", "dagger", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "dagger", "-scale", "-1", "-o", outPath},

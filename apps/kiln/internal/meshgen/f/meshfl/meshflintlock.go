@@ -77,7 +77,7 @@ func mflkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mflkDefaultPreset, "flintlock `preset`: pistol, blunderbuss, musket, dueling, double, or steampunk")
+	fs.StringVar(&preset, "style", mflkDefaultPreset, "flintlock `style`: pistol, blunderbuss, musket, dueling, double, or steampunk")
 	fs.Float64Var(&scale, "scale", mflkDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&ramrod, "ramrod", true, "include under-barrel wooden ramrod")
 	fs.BoolVar(&bayonet, "bayonet", false, "attach triangular socket bayonet")
@@ -97,7 +97,7 @@ func mflkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mflkValidPreset(preset) {
-			return clikit.Usagef("-preset must be pistol, blunderbuss, musket, dueling, double, or steampunk, got %q", preset)
+			return clikit.Usagef("-style must be pistol, blunderbuss, musket, dueling, double, or steampunk, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -197,7 +197,7 @@ func mflkBuildScene(opts mflkOptions) (*scenemodel.Built, mflkReport, error) {
 		preset = mflkDefaultPreset
 	}
 	if !mflkValidPreset(preset) {
-		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: unsupported preset %q", opts.Preset)
+		return nil, mflkReport{}, fmt.Errorf("gen mesh flintlock: unsupported style %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {

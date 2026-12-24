@@ -186,7 +186,7 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "hopper",
-		"-preset", "ore",
+		"-style", "ore",
 		"-scale", "1.2",
 		"-grate=true",
 		"-fill=true",
@@ -230,7 +230,7 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hopper",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-grate=true",
 		"-fill=false",
 		"-ladder=false",
@@ -250,7 +250,7 @@ func TestMeshHopperCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hopper"},
 		{"gen", "mesh", "hopper", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hopper", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hopper", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hopper", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "hopper", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "hopper", "-color", "magenta", "-o", outPath},

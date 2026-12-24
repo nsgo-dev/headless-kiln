@@ -20,7 +20,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "glider",
-		"-preset", "sailplane",
+		"-style", "sailplane",
 		"-wingspan", "16.0",
 		"-length", "7.0",
 		"-dihedral", "5.0",
@@ -68,7 +68,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "glider",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-winglets=false",
 		"-glow-color", "#00f0ff",
 		"-o", outScifi,
@@ -87,7 +87,7 @@ func TestMeshGliderCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "glider"},
 		{"gen", "mesh", "glider", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "glider", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "glider", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "glider", "-wingspan", "-2", "-o", outPath},
 		{"gen", "mesh", "glider", "-wingspan", "50", "-o", outPath},
 		{"gen", "mesh", "glider", "-length", "-1", "-o", outPath},

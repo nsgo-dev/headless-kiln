@@ -19,7 +19,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "harp",
-		"-preset", "concert",
+		"-style", "concert",
 		"-height", "1.90",
 		"-width", "0.96",
 		"-depth", "0.48",
@@ -68,7 +68,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "harp",
-		"-preset", "laser",
+		"-style", "laser",
 		"-strings", "14",
 		"-glow-color", "#00ffaa",
 		"-o", outLaser,
@@ -87,7 +87,7 @@ func TestMeshHarpCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "harp"},
 		{"gen", "mesh", "harp", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "harp", "-preset", "guitar", "-o", outPath},
+		{"gen", "mesh", "harp", "-style", "guitar", "-o", outPath},
 		{"gen", "mesh", "harp", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "harp", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "harp", "-width", "0", "-o", outPath},

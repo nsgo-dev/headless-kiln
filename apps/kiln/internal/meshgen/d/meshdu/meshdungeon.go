@@ -44,7 +44,7 @@ func mdngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "dungeon `preset`: corridor, hall, prison, flooded, or obsidian")
+	fs.StringVar(&preset, "style", defaults.Preset, "dungeon `style`: corridor, hall, prison, flooded, or obsidian")
 	fs.Float64Var(&length, "length", defaults.Length, "room or corridor `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "room or corridor `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "vaulted ceiling apex `height` in meters (> 0)")
@@ -73,7 +73,7 @@ func mdngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "corridor", "hall", "prison", "flooded", "obsidian":
 		default:
-			return clikit.Usagef("-preset must be corridor, hall, prison, flooded, or obsidian, got %q", preset)
+			return clikit.Usagef("-style must be corridor, hall, prison, flooded, or obsidian, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

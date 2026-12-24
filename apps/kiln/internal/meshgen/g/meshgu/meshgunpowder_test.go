@@ -194,7 +194,7 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "gunpowder",
-		"-preset", "blasting",
+		"-style", "blasting",
 		"-scale", "1.25",
 		"-lit=true",
 		"-hoops", "6",
@@ -225,7 +225,7 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "gunpowder",
-		"-preset", "horn",
+		"-style", "horn",
 		"-color", "naval",
 		"-lit=false",
 		"-o", outPlain,
@@ -246,7 +246,7 @@ func TestMeshGunpowderCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gunpowder"},
 		{"gen", "mesh", "gunpowder", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gunpowder", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gunpowder", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gunpowder", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "gunpowder", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "gunpowder", "-hoops", "3", "-o", outPath},

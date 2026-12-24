@@ -217,7 +217,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "hoverboard",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-theme", "cyber",
 		"-scale", "1.1",
 		"-lit=true",
@@ -258,7 +258,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hoverboard",
-		"-preset", "retro",
+		"-style", "retro",
 		"-o", outRetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh hoverboard retro exit %d, stderr=%s", code, stderr.String())
@@ -275,7 +275,7 @@ func TestMeshHoverboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hoverboard"},
 		{"gen", "mesh", "hoverboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hoverboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hoverboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hoverboard", "-theme", "neon", "-o", outPath},
 		{"gen", "mesh", "hoverboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "hoverboard", "-scale", "-1.5", "-o", outPath},

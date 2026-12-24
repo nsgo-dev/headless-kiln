@@ -76,7 +76,7 @@ func mgpwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgpwDefaultPreset, "gunpowder prop `preset`: keg, stack, open, horn, magazine, or blasting")
+	fs.StringVar(&preset, "style", mgpwDefaultPreset, "gunpowder prop `style`: keg, stack, open, horn, magazine, or blasting")
 	fs.Float64Var(&scale, "scale", mgpwDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&lit, "lit", mgpwDefaultLit, "include lit glowing spark at the fuse tip")
 	fs.IntVar(&hoops, "hoops", mgpwDefaultHoops, "number of metal barrel `hoops` (4 or 6)")
@@ -97,7 +97,7 @@ func mgpwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "keg", "stack", "open", "horn", "magazine", "blasting":
 		default:
-			return clikit.Usagef("-preset must be keg, stack, open, horn, magazine, or blasting, got %q", preset)
+			return clikit.Usagef("-style must be keg, stack, open, horn, magazine, or blasting, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1336,7 +1336,7 @@ func mgpwBuild(opts mgpwOptions) (*scenemodel.Built, mgpwReport, error) {
 	case "blasting":
 		mgpwBuildBlasting(ms, opts, rng)
 	default:
-		return nil, mgpwReport{}, fmt.Errorf("gen mesh gunpowder: unsupported preset %q", opts.Preset)
+		return nil, mgpwReport{}, fmt.Errorf("gen mesh gunpowder: unsupported style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.

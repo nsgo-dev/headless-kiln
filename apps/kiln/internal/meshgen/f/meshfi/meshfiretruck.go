@@ -44,20 +44,20 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "fire truck `preset`: ladder, pumper, airport, brush, or vintage, or turntable, deck-gun, or crash for the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender, which take -lit, raise the ladder or monitor 25 degrees and keep their own size unless -width, -length or -height is set")
-	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall cab/body `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "fire truck `style`: ladder, pumper, airport, brush, or vintage, or turntable, deck-gun, or crash for the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender, which take -lit, raise the ladder or monitor 25 degrees and keep their own size unless -width, -length or -height is set")
+	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall cab/body `height` in meters (0 uses style default)")
 	fs.Float64Var(&ladderAngle, "ladder-angle", defaults.LadderAngle, "aerial ladder or turret elevation `degrees` (0..80)")
 	fs.Float64Var(&ladderExtend, "ladder-extend", defaults.LadderExtend, "aerial ladder or turret boom `extension` factor (0..1)")
 	fs.Float64Var(&ladderYaw, "ladder-yaw", defaults.LadderYaw, "turntable or turret yaw `degrees` (-180..180)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, cylinders, and bells (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle wheel and hardware variation")
-	fs.StringVar(&paintColor, "paint-color", "", "cab and body paint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&stripeColor, "stripe-color", "", "reflective stripe or brass accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&chromeColor, "chrome-color", "", "chrome grille, bumper, and ladder `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", "", "matte rubber tire `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive emergency lightbar `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", "", "cab and body paint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&stripeColor, "stripe-color", "", "reflective stripe or brass accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&chromeColor, "chrome-color", "", "chrome grille, bumper, and ladder `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", "", "matte rubber tire `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive emergency lightbar `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	engine.define(fs)
 
@@ -81,11 +81,11 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ladder", "pumper", "airport", "brush", "vintage":
 		default:
-			return clikit.Usagef("-preset must be ladder, pumper, airport, brush, vintage, turntable, deck-gun, or crash, got %q", preset)
+			return clikit.Usagef("-style must be ladder, pumper, airport, brush, vintage, turntable, deck-gun, or crash, got %q", preset)
 		}
 		for _, name := range mfengOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset turntable, deck-gun, or crash only", name)
+				return clikit.Usagef("-%s applies to -style turntable, deck-gun, or crash only", name)
 			}
 		}
 

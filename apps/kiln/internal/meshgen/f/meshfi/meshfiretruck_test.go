@@ -19,7 +19,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "firetruck",
-		"-preset", "ladder",
+		"-style", "ladder",
 		"-ladder-angle", "40",
 		"-ladder-extend", "0.75",
 		"-ladder-yaw", "25",
@@ -67,7 +67,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "firetruck",
-		"-preset", "airport",
+		"-style", "airport",
 		"-o", outAirport,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh firetruck airport exit %d, stderr=%s", code, stderr.String())
@@ -84,7 +84,7 @@ func TestMeshFiretruckCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "firetruck"},
 		{"gen", "mesh", "firetruck", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "firetruck", "-preset", "ambulance", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-style", "ambulance", "-o", outPath},
 		{"gen", "mesh", "firetruck", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "firetruck", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "firetruck", "-height", "-1", "-o", outPath},

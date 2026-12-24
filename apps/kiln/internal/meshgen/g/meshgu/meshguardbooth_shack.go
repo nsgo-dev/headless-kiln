@@ -130,7 +130,7 @@ func mgrdsDefaultMaterialForStyle(style string) string {
 	}
 }
 
-// mgrdsPresets maps the -preset values of gen mesh guardbooth that build the modern, concrete checkpoint and vintage gatehouse guard shacks kiln gen mesh guardshack made, before it was merged into guardbooth, to that builder's own style names.
+// mgrdsPresets maps the -style values of gen mesh guardbooth that build the modern, concrete checkpoint and vintage gatehouse guard shacks kiln gen mesh guardshack made, before it was merged into guardbooth, to that builder's own style names.
 var mgrdsPresets = map[string]string{"modern": mgrdsStyleModern, "concrete-checkpoint": mgrdsStyleMilitary, "vintage": mgrdsStyleVintage}
 
 // mgrdsOnly are the flags that only those presets read.
@@ -145,10 +145,10 @@ type mgrdsFlags struct {
 }
 
 func (f *mgrdsFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.width, "width", mgrdsDefaultWidth, "with -preset modern, concrete-checkpoint or vintage, booth `width` along X in meters (1.4..8.0)")
-	fs.Float64Var(&f.depth, "depth", mgrdsDefaultDepth, "with -preset modern, concrete-checkpoint or vintage, booth `depth` along Z in meters (1.2..6.0)")
-	fs.Float64Var(&f.height, "height", mgrdsDefaultHeight, "with -preset modern, concrete-checkpoint or vintage, booth `height` along Y in meters (2.1..5.0)")
-	fs.Float64Var(&f.open, "open", mgrdsDefaultOpen, "with -preset modern, concrete-checkpoint or vintage, sliding pass window and hinged entrance door opening `fraction` in [0.0, 1.0]")
+	fs.Float64Var(&f.width, "width", mgrdsDefaultWidth, "with -style modern, concrete-checkpoint or vintage, booth `width` along X in meters (1.4..8.0)")
+	fs.Float64Var(&f.depth, "depth", mgrdsDefaultDepth, "with -style modern, concrete-checkpoint or vintage, booth `depth` along Z in meters (1.2..6.0)")
+	fs.Float64Var(&f.height, "height", mgrdsDefaultHeight, "with -style modern, concrete-checkpoint or vintage, booth `height` along Y in meters (2.1..5.0)")
+	fs.Float64Var(&f.open, "open", mgrdsDefaultOpen, "with -style modern, concrete-checkpoint or vintage, sliding pass window and hinged entrance door opening `fraction` in [0.0, 1.0]")
 }
 
 // mgrdsArgs are the guard booth flags those presets read besides their own.
@@ -162,11 +162,11 @@ type mgrdsArgs struct {
 	flags  mgrdsFlags
 }
 
-// mgrdsRun builds -preset modern, concrete-checkpoint or vintage with that builder's own defaults for the flags left unset: the style's own cladding, -lit and -seed 1; -finish takes aluminum, concrete, timber, steel or weathered with them.
+// mgrdsRun builds -style modern, concrete-checkpoint or vintage with that builder's own defaults for the flags left unset: the style's own cladding, -lit and -seed 1; -finish takes aluminum, concrete, timber, steel or weathered with them.
 func mgrdsRun(a *clikit.IO, set map[string]bool, v mgrdsArgs) error {
 	for _, name := range []string{"scale", "gate", "gate-open"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	material := ""

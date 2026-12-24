@@ -91,12 +91,12 @@ func mgrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "grill `preset`: kettle, gas, smoker, park, hibachi, or brick")
+	fs.StringVar(&preset, "style", defaults.Preset, "grill `style`: kettle, gas, smoker, park, hibachi, or brick")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` factor (> 0)")
 	clikit.OpenSwitchVar(fs, &openLid, "open", defaults.Open, "open `fraction`, 0 or 1: open the grill lid or swing the grate to reveal coals")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "include emissive glowing charcoal embers")
 	fs.BoolVar(&tools, "tools", defaults.Tools, "include hanging spatula/tongs and propane tank where applicable")
-	fs.StringVar(&color, "color", defaults.Color, "body finish `color`: black, red, steel, green, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", defaults.Color, "body finish `color`: black, red, steel, green, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for coal, food, and brick variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -113,7 +113,7 @@ func mgrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mgrlPresetKettle, mgrlPresetGas, mgrlPresetSmoker, mgrlPresetPark, mgrlPresetHibachi, mgrlPresetBrick:
 		default:
-			return clikit.Usagef("-preset must be kettle, gas, smoker, park, hibachi, or brick, got %q", preset)
+			return clikit.Usagef("-style must be kettle, gas, smoker, park, hibachi, or brick, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -280,7 +280,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 	case mgrlPresetBrick:
 		mgrlBuildBrick(rig, rng, opts)
 	default:
-		return nil, mgrlReport{}, fmt.Errorf("gen mesh grill: unknown preset %q", opts.Preset)
+		return nil, mgrlReport{}, fmt.Errorf("gen mesh grill: unknown style %q", opts.Preset)
 	}
 
 	slots := []struct {

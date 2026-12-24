@@ -46,7 +46,7 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "vehicle `preset`: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set")
+	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -55,12 +55,12 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "truck wheel outer `radius` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, cylinders, and beacons (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware detail variation")
-	fs.StringVar(&cabColor, "cab-color", defaults.CabColor, "painted cab PBR base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "painted compactor body or skip-bin PBR base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "dark steel chassis, hydraulics, and rails PBR base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "heavy rubber tire PBR base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cab glass PBR base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive roof beacon and work-light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&cabColor, "cab-color", defaults.CabColor, "painted cab PBR base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "painted compactor body or skip-bin PBR base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "dark steel chassis, hydraulics, and rails PBR base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "heavy rubber tire PBR base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cab glass PBR base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive roof beacon and work-light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	truck.define(fs)
 
@@ -84,11 +84,11 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "rearloader", "frontloader", "recycling", "sweeper", "rolloff":
 		default:
-			return clikit.Usagef("-preset must be rearloader, frontloader, recycling, sweeper, rolloff, rear-compactor, front-dumpster, or sideloader, got %q", preset)
+			return clikit.Usagef("-style must be rearloader, frontloader, recycling, sweeper, rolloff, rear-compactor, front-dumpster, or sideloader, got %q", preset)
 		}
 		for _, name := range mgrbtOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset rear-compactor, front-dumpster, or sideloader only", name)
+				return clikit.Usagef("-%s applies to -style rear-compactor, front-dumpster, or sideloader only", name)
 			}
 		}
 

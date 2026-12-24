@@ -29,7 +29,7 @@ func TestMeshGrillAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "grill",
-				"-preset", preset,
+				"-style", preset,
 				"-open", "1",
 				"-lit",
 				"-tools",
@@ -177,7 +177,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "grill",
-		"-preset", "gas",
+		"-style", "gas",
 		"-color", "red",
 		"-scale", "1.1",
 		"-open", "1",
@@ -193,7 +193,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "grill",
-		"-preset", "gas",
+		"-style", "gas",
 		"-color", "red",
 		"-scale", "1.1",
 		"-open", "1",
@@ -223,7 +223,7 @@ func TestMeshGrillCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "grill"},
 		{"gen", "mesh", "grill", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "grill", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grill", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "grill", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "grill", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "grill", "-color", "purple", "-o", outPath},

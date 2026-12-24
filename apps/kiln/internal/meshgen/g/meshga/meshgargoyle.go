@@ -89,17 +89,17 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgrgDefaultPreset, "gargoyle `preset`: perched, waterspout, winged, guardian, awakened, bust, or one of "+strings.Join(mgrgpPresetNames, ", ")+", the horned perch, dragon-chimera parapet waterspout and mossy abbey statue sized by -width, -depth and -height")
+	fs.StringVar(&preset, "style", mgrgDefaultPreset, "gargoyle `style`: perched, waterspout, winged, guardian, awakened, bust, or one of "+strings.Join(mgrgpPresetNames, ", ")+", the horned perch, dragon-chimera parapet waterspout and mossy abbey statue sized by -width, -depth and -height")
 	fs.Float64Var(&scale, "scale", mgrgDefaultScale, "uniform scale multiplier (0.1..20)")
 	fs.Float64Var(&wingspan, "wingspan", mgrgDefaultWingspan, "wing spread multiplier (0.6..1.8)")
 	fs.BoolVar(&glow, "lit", false, "include glowing sentinel eyes and rune accents, or glowing eye sockets and corbel lantern with "+strings.Join(mgrgpPresetNames, ", "))
 	fs.BoolVar(&moss, "moss", false, "include weathered moss caps on plinth and shoulders")
 	fs.StringVar(&finish, "finish", mgrgDefaultFinish, "stone/metal `finish`: limestone, granite, mossy, obsidian, or bronze")
 	fs.Int64Var(&seed, "seed", mgrgDefaultSeed, "deterministic PRNG `seed` for weathering and organic variation")
-	fs.Float64Var(&width, "width", mgrgpDefaultWidth, "target overall width along X in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", mgrgpDefaultDepth, "target overall depth along Z in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
-	fs.Float64Var(&height, "height", mgrgpDefaultHeight, "target overall height along Y in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
-	fs.Float64Var(&wings, "wings", mgrgpDefaultWings, "wing opening `factor` from 0 (folded) to 1 (wide open) with "+strings.Join(mgrgpPresetNames, ", ")+"; the other presets take -wingspan")
+	fs.Float64Var(&width, "width", mgrgpDefaultWidth, "target overall width along X in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses style default)")
+	fs.Float64Var(&depth, "depth", mgrgpDefaultDepth, "target overall depth along Z in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses style default)")
+	fs.Float64Var(&height, "height", mgrgpDefaultHeight, "target overall height along Y in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses style default)")
+	fs.Float64Var(&wings, "wings", mgrgpDefaultWings, "wing opening `factor` from 0 (folded) to 1 (wide open) with "+strings.Join(mgrgpPresetNames, ", ")+"; the other styles take -wingspan")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -119,7 +119,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range []string{"width", "depth", "height", "wings"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(mgrgpPresetNames, ", "))
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(mgrgpPresetNames, ", "))
 			}
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
@@ -130,7 +130,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "perched", "waterspout", "winged", "guardian", "awakened", "bust":
 		default:
-			return clikit.Usagef("-preset must be perched, waterspout, winged, guardian, awakened, bust, or %s, got %q", strings.Join(mgrgpPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be perched, waterspout, winged, guardian, awakened, bust, or %s, got %q", strings.Join(mgrgpPresetNames, ", "), preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -381,7 +381,7 @@ func mgrgBuild(opts mgrgOptions) (*scenemodel.Built, mgrgReport, error) {
 	case "bust":
 		mgrgBuildBust(mats, opts, rng)
 	default:
-		return nil, mgrgReport{}, fmt.Errorf("gen mesh gargoyle: unknown preset %q", opts.Preset)
+		return nil, mgrgReport{}, fmt.Errorf("gen mesh gargoyle: unknown style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

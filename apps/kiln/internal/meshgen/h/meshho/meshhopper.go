@@ -79,12 +79,12 @@ func mhprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhprDefaultPreset, "hopper `preset`: ore, forklift, grain, concrete, rail, or scifi")
+	fs.StringVar(&preset, "style", mhprDefaultPreset, "hopper `style`: ore, forklift, grain, concrete, rail, or scifi")
 	fs.Float64Var(&scale, "scale", mhprDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&grate, "grate", mhprDefaultGrate, "include top steel grizzly screening grate")
 	fs.BoolVar(&fill, "fill", mhprDefaultFill, "include bulk ore, gravel, or grain fill mound inside hopper")
 	fs.BoolVar(&ladder, "ladder", mhprDefaultLadder, "include maintenance access ladder and handrails")
-	fs.StringVar(&color, "color", "", "primary hopper finish `color`: yellow, blue, rusted, galvanized, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "primary hopper finish `color`: yellow, blue, rusted, galvanized, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhprDefaultSeed, "deterministic PRNG `seed` for ore chunks, fill mound, and surface variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mhprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ore", "forklift", "grain", "concrete", "rail", "scifi":
 		default:
-			return clikit.Usagef("-preset must be ore, forklift, grain, concrete, rail, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be ore, forklift, grain, concrete, rail, or scifi, got %q", preset)
 		}
 
 		if !mhprIsFinite(scale) || scale <= 0 {
@@ -167,7 +167,7 @@ func mhprNormalizeOptions(opts mhprOptions) (mhprOptions, error) {
 	switch opts.Preset {
 	case "ore", "forklift", "grain", "concrete", "rail", "scifi":
 	default:
-		return mhprOptions{}, fmt.Errorf("gen mesh hopper: unsupported preset %q", opts.Preset)
+		return mhprOptions{}, fmt.Errorf("gen mesh hopper: unsupported style %q", opts.Preset)
 	}
 	if !mhprIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return mhprOptions{}, fmt.Errorf("gen mesh hopper: scale must be finite and > 0, got %v", opts.Scale)
@@ -414,7 +414,7 @@ func mhprBuild(opts mhprOptions) (*scenemodel.Built, mhprReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mhprReport{}, fmt.Errorf("gen mesh hopper: preset %q produced no geometry", cfg.Preset)
+		return nil, mhprReport{}, fmt.Errorf("gen mesh hopper: style %q produced no geometry", cfg.Preset)
 	}
 
 	nodeName := "hopper_" + cfg.Preset

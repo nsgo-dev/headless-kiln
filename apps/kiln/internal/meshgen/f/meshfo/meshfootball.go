@@ -91,13 +91,13 @@ func mfblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfblDefaultPreset, "football prop `preset`: goalpost, college, downmarker, sled, endzone, or rugby")
-	fs.Float64Var(&width, "width", 0, "crossbar, chain span, or sled `width` in meters (0 uses preset default)")
-	fs.Float64Var(&crossbar, "crossbar", 0, "crossbar `height` above ground in meters (0 uses preset default)")
-	fs.Float64Var(&upright, "upright", 0, "upright `height` above crossbar in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", mfblDefaultPreset, "football prop `style`: goalpost, college, downmarker, sled, endzone, or rugby")
+	fs.Float64Var(&width, "width", 0, "crossbar, chain span, or sled `width` in meters (0 uses style default)")
+	fs.Float64Var(&crossbar, "crossbar", 0, "crossbar `height` above ground in meters (0 uses style default)")
+	fs.Float64Var(&upright, "upright", 0, "upright `height` above crossbar in meters (0 uses style default)")
 	fs.BoolVar(&pylons, "pylons", false, "include weighted orange endzone corner pylons (enabled by default for college and endzone)")
-	fs.IntVar(&balls, "balls", 0, "number of footballs to include (0..24; endzone preset defaults to 3)")
-	fs.IntVar(&pads, "pads", mfblDefaultPads, "number of blocking sled `pads` for sled preset (1..8)")
+	fs.IntVar(&balls, "balls", 0, "number of footballs to include (0..24; endzone style defaults to 3)")
+	fs.IntVar(&pads, "pads", mfblDefaultPads, "number of blocking sled `pads` for sled style (1..8)")
 	fs.Int64Var(&seed, "seed", mfblDefaultSeed, "deterministic PRNG `seed` for wind ribbons, down number, and ball placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -114,7 +114,7 @@ func mfblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "goalpost", "college", "downmarker", "sled", "endzone", "rugby":
 		default:
-			return clikit.Usagef("-preset must be goalpost, college, downmarker, sled, endzone, or rugby, got %q", preset)
+			return clikit.Usagef("-style must be goalpost, college, downmarker, sled, endzone, or rugby, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
@@ -389,7 +389,7 @@ func mfblBuildScene(opts mfblOptions) (*scenemodel.Built, mfblReport, error) {
 			mfblBuildFootballCluster(ms, opts.balls, 0, 2.2, false, rng)
 		}
 	default:
-		return nil, mfblReport{}, fmt.Errorf("gen mesh football: unsupported preset %q", opts.preset)
+		return nil, mfblReport{}, fmt.Errorf("gen mesh football: unsupported style %q", opts.preset)
 	}
 
 	// Ground all submeshes cleanly on y = 0.

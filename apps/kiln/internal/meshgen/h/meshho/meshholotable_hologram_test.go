@@ -42,7 +42,7 @@ func TestMeshHologramTableAllStyles(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "holotable",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -174,7 +174,7 @@ func TestMeshHologramTableFlagsDimensionsAndMaterials(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "holotable",
 		"-o", outPath,
-		"-preset", "citygrid",
+		"-style", "citygrid",
 		"-finish", "brass",
 		"-lit=false",
 	}, nil, &stdout, &stderr)
@@ -263,11 +263,11 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "holotable"},
 		{"gen", "mesh", "holotable", "-o", out, "extra-arg"},
-		{"gen", "mesh", "holotable", "-o", out, "-preset", "unknown"},
-		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-finish", "wood"},
-		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-width", "0.5"},
-		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-depth", "9.0"},
-		{"gen", "mesh", "holotable", "-o", out, "-preset", "starmap", "-height", "0.2"},
+		{"gen", "mesh", "holotable", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "holotable", "-o", out, "-style", "starmap", "-finish", "wood"},
+		{"gen", "mesh", "holotable", "-o", out, "-style", "starmap", "-width", "0.5"},
+		{"gen", "mesh", "holotable", "-o", out, "-style", "starmap", "-depth", "9.0"},
+		{"gen", "mesh", "holotable", "-o", out, "-style", "starmap", "-height", "0.2"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -288,10 +288,10 @@ func TestMeshHologramTableUsageErrorsAndHelp(t *testing.T) {
 func TestMeshHologramTableFlagsRejectedElsewhere(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "x.glb")
 	for _, args := range [][]string{
-		{"gen", "mesh", "holotable", "-preset", "terrain", "-scale", "2", "-o", out},
-		{"gen", "mesh", "holotable", "-preset", "citygrid", "-rings=false", "-o", out},
-		{"gen", "mesh", "holotable", "-preset", "starmap", "-finish", "gold", "-o", out},
-		{"gen", "mesh", "holotable", "-preset", "planet", "-width", "2", "-o", out},
+		{"gen", "mesh", "holotable", "-style", "terrain", "-scale", "2", "-o", out},
+		{"gen", "mesh", "holotable", "-style", "citygrid", "-rings=false", "-o", out},
+		{"gen", "mesh", "holotable", "-style", "starmap", "-finish", "gold", "-o", out},
+		{"gen", "mesh", "holotable", "-style", "planet", "-width", "2", "-o", out},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {

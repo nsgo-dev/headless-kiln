@@ -165,7 +165,7 @@ func TestMeshDisplayCaseCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "displaycase",
-		"-preset", "museum",
+		"-style", "museum",
 		"-finish", "marble",
 		"-artifact", "crown",
 		"-scale", "1.1",
@@ -208,7 +208,7 @@ func TestMeshDisplayCaseCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "displaycase",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-lit=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -226,7 +226,7 @@ func TestMeshDisplayCaseCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "displaycase"},
 		{"gen", "mesh", "displaycase", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "displaycase", "-preset", "aquarium", "-o", outPath},
+		{"gen", "mesh", "displaycase", "-style", "aquarium", "-o", outPath},
 		{"gen", "mesh", "displaycase", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "displaycase", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "displaycase", "-scale", "100", "-o", outPath},

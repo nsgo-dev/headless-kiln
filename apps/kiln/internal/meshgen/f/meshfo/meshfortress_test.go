@@ -19,7 +19,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "fortress",
-		"-preset", "starfort",
+		"-style", "starfort",
 		"-radius", "20",
 		"-wall-height", "6.5",
 		"-bastions", "5",
@@ -66,7 +66,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "fortress",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-bastions", "6",
 		"-towers=false",
 		"-o", outSciFi,
@@ -87,7 +87,7 @@ func TestMeshFortressCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "fortress"},
 		{"gen", "mesh", "fortress", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fortress", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fortress", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "fortress", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "fortress", "-radius", "-5", "-o", outPath},
 		{"gen", "mesh", "fortress", "-wall-height", "0", "-o", outPath},

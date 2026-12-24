@@ -85,12 +85,12 @@ func mfplPlazaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfplDefaultPreset, "plaza `preset`: european, courtyard, modern, fantasy, garden, or ruined")
+	fs.StringVar(&preset, "style", mfplDefaultPreset, "plaza `style`: european, courtyard, modern, fantasy, garden, or ruined")
 	fs.Float64Var(&scale, "scale", mfplDefaultScale, "uniform plaza `scale` multiplier (> 0)")
 	fs.IntVar(&benches, "benches", mfplDefaultBenches, "number of curved perimeter `benches` (0..6)")
 	fs.IntVar(&lamps, "lamps", mfplDefaultLamps, "number of perimeter `lamps` (0..6)")
 	fs.BoolVar(&water, "water", mfplDefaultWater, "include reflective water pool and arcing splash jets")
-	fs.StringVar(&finish, "finish", mfplDefaultFinish, "stone `finish` override: limestone, marble, terracotta, granite, or mossy (empty uses preset default)")
+	fs.StringVar(&finish, "finish", mfplDefaultFinish, "stone `finish` override: limestone, marble, terracotta, granite, or mossy (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mfplDefaultSeed, "deterministic PRNG `seed` for paving, foliage, and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -108,7 +108,7 @@ func mfplPlazaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mfplValidPreset(preset) {
-			return clikit.Usagef("-preset must be european, courtyard, modern, fantasy, garden, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be european, courtyard, modern, fantasy, garden, or ruined, got %q", preset)
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)

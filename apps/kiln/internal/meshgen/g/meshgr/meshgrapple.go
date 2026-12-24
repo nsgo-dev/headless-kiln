@@ -83,12 +83,12 @@ func mgrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgrpDefaultPreset, "grapple `preset`: medieval, launcher, ninja, steampunk, scifi, or boarding")
+	fs.StringVar(&preset, "style", mgrpDefaultPreset, "grapple `style`: medieval, launcher, ninja, steampunk, scifi, or boarding")
 	fs.Float64Var(&scale, "scale", mgrpDefaultScale, "uniform prop `scale` multiplier (> 0)")
-	fs.IntVar(&prongs, "prongs", mgrpDefaultProngs, "number of grapple flukes/prongs (3..5; 0 uses preset default)")
+	fs.IntVar(&prongs, "prongs", mgrpDefaultProngs, "number of grapple flukes/prongs (3..5; 0 uses style default)")
 	fs.BoolVar(&rope, "rope", mgrpDefaultRope, "include coiled climbing rope or tether cable")
 	fs.BoolVar(&deployed, "deployed", mgrpDefaultDeployed, "open/spread grapple prongs (false folds prongs compactly)")
-	fs.StringVar(&finish, "finish", mgrpDefaultFinish, "material `finish`: iron, tactical, brass, scifi, or weathered (empty uses preset default)")
+	fs.StringVar(&finish, "finish", mgrpDefaultFinish, "material `finish`: iron, tactical, brass, scifi, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgrpDefaultSeed, "deterministic PRNG `seed` for subtle coil and craft variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func mgrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mgrpValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be medieval, launcher, ninja, steampunk, scifi, or boarding, got %q", preset)
+			return clikit.Usagef("-style must be medieval, launcher, ninja, steampunk, scifi, or boarding, got %q", preset)
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
@@ -418,7 +418,7 @@ func mgrpBuildScene(opts mgrpOptions) (*scenemodel.Built, mgrpReport, error) {
 	case "boarding":
 		b.buildBoarding(cfg)
 	default:
-		return nil, mgrpReport{}, fmt.Errorf("gen mesh grapple: unsupported preset %q", cfg.preset)
+		return nil, mgrpReport{}, fmt.Errorf("gen mesh grapple: unsupported style %q", cfg.preset)
 	}
 
 	pal := mgrpMaterialsForFinish(cfg.finish, cfg.preset)

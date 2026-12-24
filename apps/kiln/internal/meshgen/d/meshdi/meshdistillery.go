@@ -76,11 +76,11 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdstDefaultPreset, "distillery `preset`: copper, moonshine, brewery, alchemist, column, or cellar")
+	fs.StringVar(&preset, "style", mdstDefaultPreset, "distillery `style`: copper, moonshine, brewery, alchemist, column, or cellar")
 	fs.Float64Var(&scale, "scale", mdstDefaultScale, "uniform scale multiplier (> 0)")
 	fs.IntVar(&barrels, "barrels", mdstDefaultBarrels, "number of oak aging or condenser `barrels` (0..4)")
 	fs.BoolVar(&glow, "lit", mdstDefaultGlow, "include glowing firebox embers or glowing alchemy distillate")
-	fs.StringVar(&finish, "finish", mdstDefaultFinish, "metal and patina `finish`: copper, aged, steel, brass, or alchemy (empty uses preset default)")
+	fs.StringVar(&finish, "finish", mdstDefaultFinish, "metal and patina `finish`: copper, aged, steel, brass, or alchemy (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mdstDefaultSeed, "deterministic PRNG `seed` for prop and stone variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "copper", "moonshine", "brewery", "alchemist", "column", "cellar":
 		default:
-			return clikit.Usagef("-preset must be copper, moonshine, brewery, alchemist, column, or cellar, got %q", preset)
+			return clikit.Usagef("-style must be copper, moonshine, brewery, alchemist, column, or cellar, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1595,7 +1595,7 @@ func mdstBuild(opts mdstOptions) (*scenemodel.Built, mdstReport, error) {
 	case "cellar":
 		mdstBuildCellar(slots, opts, rng)
 	default:
-		return nil, mdstReport{}, fmt.Errorf("gen mesh distillery: unknown preset %q", opts.Preset)
+		return nil, mdstReport{}, fmt.Errorf("gen mesh distillery: unknown style %q", opts.Preset)
 	}
 
 	// Ground all geometry cleanly on y = 0 and apply uniform scale.

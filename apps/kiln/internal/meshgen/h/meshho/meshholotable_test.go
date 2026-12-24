@@ -228,7 +228,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "holotable",
-		"-preset", "planet",
+		"-style", "planet",
 		"-scale", "1.2",
 		"-holo-color", "cyan",
 		"-lit=true",
@@ -272,7 +272,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "holotable",
-		"-preset", "relic",
+		"-style", "relic",
 		"-o", outRelic,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh holotable relic exit %d, stderr=%s", code, stderr.String())
@@ -290,7 +290,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "holotable",
-		"-preset", "off",
+		"-style", "off",
 		"-json",
 		"-o", outOff,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -312,7 +312,7 @@ func TestMeshHoloTableCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "holotable"},
 		{"gen", "mesh", "holotable", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "holotable", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "holotable", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "holotable", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "holotable", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "holotable", "-scale", "25", "-o", outPath},

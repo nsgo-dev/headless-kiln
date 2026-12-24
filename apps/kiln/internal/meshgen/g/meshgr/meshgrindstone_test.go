@@ -188,7 +188,7 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "grindstone",
-		"-preset", "medieval",
+		"-style", "medieval",
 		"-scale", "1.1",
 		"-trough=true",
 		"-weapon=true",
@@ -232,7 +232,7 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "grindstone",
-		"-preset", "electric",
+		"-style", "electric",
 		"-trough=false",
 		"-o", outElectric,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -250,7 +250,7 @@ func TestMeshGrindstoneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "grindstone"},
 		{"gen", "mesh", "grindstone", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "grindstone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grindstone", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "grindstone", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "grindstone", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "grindstone", "-scale", "-1.5", "-o", outPath},

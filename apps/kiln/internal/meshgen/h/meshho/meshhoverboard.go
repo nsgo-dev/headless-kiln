@@ -80,12 +80,12 @@ func mhvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhvbDefaultPreset, "hoverboard `preset`: retro, cyber, racer, industrial, minimal, or dock")
+	fs.StringVar(&preset, "style", mhvbDefaultPreset, "hoverboard `style`: retro, cyber, racer, industrial, minimal, or dock")
 	fs.Float64Var(&scale, "scale", mhvbDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&glow, "lit", mhvbDefaultGlow, "include emissive repulsor rings and neon trim")
 	fs.BoolVar(&fins, "fins", mhvbDefaultFins, "include rear aerodynamic stabilizer fins")
 	fs.BoolVar(&dock, "dock", mhvbDefaultDock, "include inductive charging pad base")
-	fs.StringVar(&theme, "theme", mhvbDefaultTheme, "color `theme`: retro, cyber, racer, stealth, or arctic (empty uses preset default)")
+	fs.StringVar(&theme, "theme", mhvbDefaultTheme, "color `theme`: retro, cyber, racer, stealth, or arctic (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhvbDefaultSeed, "deterministic PRNG `seed` for micro-detail placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mhvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "retro", "cyber", "racer", "industrial", "minimal", "dock":
 		default:
-			return clikit.Usagef("-preset must be retro, cyber, racer, industrial, minimal, or dock, got %q", preset)
+			return clikit.Usagef("-style must be retro, cyber, racer, industrial, minimal, or dock, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -284,7 +284,7 @@ func mhvbBuildModel(opts mhvbOptions) (*scenemodel.Built, mhvbReport, error) {
 	switch preset {
 	case "retro", "cyber", "racer", "industrial", "minimal", "dock":
 	default:
-		return nil, mhvbReport{}, fmt.Errorf("gen mesh hoverboard: unknown preset %q", preset)
+		return nil, mhvbReport{}, fmt.Errorf("gen mesh hoverboard: unknown style %q", preset)
 	}
 
 	theme := strings.ToLower(strings.TrimSpace(opts.Theme))

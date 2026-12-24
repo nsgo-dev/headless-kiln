@@ -74,7 +74,7 @@ func TestMeshDinerBoothAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "dinerbooth",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -123,7 +123,7 @@ func TestMeshDinerBoothFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "dinerbooth",
-			"-preset", "retro",
+			"-style", "retro",
 			"-color", "teal",
 			"-seed", tc.seed,
 			"-o", tc.path,
@@ -211,7 +211,7 @@ func TestMeshDinerBoothCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "dinerbooth"},
 		{"gen", "mesh", "dinerbooth", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dinerbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dinerbooth", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "dinerbooth", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "dinerbooth", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "dinerbooth", "-scale", "100", "-o", outPath},

@@ -160,7 +160,7 @@ func TestMeshFoundryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "foundry",
-		"-preset", "ladle",
+		"-style", "ladle",
 		"-scale", "1.5",
 		"-molten=true",
 		"-ingots", "6",
@@ -200,7 +200,7 @@ func TestMeshFoundryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "foundry",
-		"-preset", "crucible",
+		"-style", "crucible",
 		"-finish", "brick",
 		"-ingots", "3",
 		"-o", outCrucible,
@@ -219,7 +219,7 @@ func TestMeshFoundryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "foundry"},
 		{"gen", "mesh", "foundry", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "foundry", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "foundry", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "foundry", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "foundry", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "foundry", "-scale", "101", "-o", outPath},

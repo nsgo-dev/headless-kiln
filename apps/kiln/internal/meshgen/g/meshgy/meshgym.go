@@ -43,7 +43,7 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "gym equipment `preset`: powerrack, cable, dumbbells, calisthenics, or cardio")
+	fs.StringVar(&preset, "style", defaults.Preset, "gym equipment `style`: powerrack, cable, dumbbells, calisthenics, or cardio")
 	fs.Float64Var(&width, "width", defaults.Width, "reference equipment `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "reference equipment `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "reference equipment `height` in meters (> 0)")
@@ -71,7 +71,7 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "powerrack", "cable", "dumbbells", "calisthenics", "cardio":
 		default:
-			return clikit.Usagef("-preset must be powerrack, cable, dumbbells, calisthenics, or cardio, got %q", preset)
+			return clikit.Usagef("-style must be powerrack, cable, dumbbells, calisthenics, or cardio, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

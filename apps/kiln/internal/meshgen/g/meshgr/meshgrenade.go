@@ -78,12 +78,12 @@ func mgrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgrnDefaultPreset, "grenade `preset`: pineapple, frag, smoke, flashbang, stick, or scifi")
+	fs.StringVar(&preset, "style", mgrnDefaultPreset, "grenade `style`: pineapple, frag, smoke, flashbang, stick, or scifi")
 	fs.Float64Var(&scale, "scale", mgrnDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&count, "count", mgrnDefaultCount, "number of grenades arranged in a cluster or tray (1..6)")
 	fs.BoolVar(&crate, "crate", false, "include an open wooden/metal ordnance box holding the grenades")
 	fs.BoolVar(&pin, "pin", true, "include safety pull ring and cotter pin assembly")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, tan, black, smoke, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, tan, black, smoke, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgrnDefaultSeed, "deterministic PRNG `seed` for cluster yaw and placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mgrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mgrnValidPreset(preset) {
-			return clikit.Usagef("-preset must be pineapple, frag, smoke, flashbang, stick, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be pineapple, frag, smoke, flashbang, stick, or scifi, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -296,7 +296,7 @@ func mgrnPresetFootprint(preset string) (radius, height float64) {
 
 func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 	if !mgrnValidPreset(opts.Preset) {
-		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid preset %q", opts.Preset)
+		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid style %q", opts.Preset)
 	}
 	if !mgrnIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return nil, mgrnReport{}, fmt.Errorf("gen mesh grenade: invalid scale %v", opts.Scale)

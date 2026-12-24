@@ -20,7 +20,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "harvester",
-		"-preset", "combine",
+		"-style", "combine",
 		"-length", "9.0",
 		"-width", "3.5",
 		"-height", "4.0",
@@ -72,7 +72,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "harvester",
-		"-preset", "spice",
+		"-style", "spice",
 		"-header-width", "8.4",
 		"-o", outSpice,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshHarvesterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "harvester"},
 		{"gen", "mesh", "harvester", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "harvester", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "harvester", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "harvester", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "harvester", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "harvester", "-height", "0", "-o", outPath},

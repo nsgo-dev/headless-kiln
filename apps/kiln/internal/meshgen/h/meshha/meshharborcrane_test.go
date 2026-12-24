@@ -169,7 +169,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "harborcrane",
-		"-preset", "gantry",
+		"-style", "gantry",
 		"-scale", "1.1",
 		"-container=true",
 		"-trolley", "0.7",
@@ -212,7 +212,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "harborcrane",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-container=false",
 		"-o", outScifi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -232,15 +232,15 @@ func TestMeshHarborCraneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "harborcrane"},
 		{"gen", "mesh", "harborcrane", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-trolley", "-0.1", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-trolley", "1.2", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-boom-angle", "40", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-preset", "jib", "-boom-angle", "0.7", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-preset", "jib", "-boom-angle", "70", "-o", outPath},
-		{"gen", "mesh", "harborcrane", "-preset", "derrick", "-trolley", "0.5", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-style", "jib", "-boom-angle", "0.7", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-style", "jib", "-boom-angle", "70", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-style", "derrick", "-trolley", "0.5", "-o", outPath},
 		{"gen", "mesh", "harborcrane", "-color", "magenta", "-o", outPath},
 	}
 

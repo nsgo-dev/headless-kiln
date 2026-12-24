@@ -35,7 +35,7 @@ func TestMeshGuillotineAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "guillotine",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -159,7 +159,7 @@ func TestMeshGuillotineFlagsAndMeshValidity(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "guillotine",
-		"-preset", "classic",
+		"-style", "classic",
 		"-scaffold=false",
 		"-basket=false",
 		"-finish", "darkwood",
@@ -188,7 +188,7 @@ func TestMeshGuillotineDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "guillotine",
-			"-preset", "weathered",
+			"-style", "weathered",
 			"-blade-pos", "0.65",
 			"-seed", "99",
 			"-o", out,
@@ -220,7 +220,7 @@ func TestMeshGuillotineCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "guillotine"}},
 		{"extra positional arg", []string{"gen", "mesh", "guillotine", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "guillotine", "-preset", "laser", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "guillotine", "-style", "laser", "-o", out}},
 		{"bad finish", []string{"gen", "mesh", "guillotine", "-finish", "plastic", "-o", out}},
 		{"scale too small", []string{"gen", "mesh", "guillotine", "-scale", "0.05", "-o", out}},
 		{"scale too large", []string{"gen", "mesh", "guillotine", "-scale", "20", "-o", out}},

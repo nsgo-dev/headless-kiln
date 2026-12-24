@@ -81,7 +81,7 @@ func mfndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfndDefaultPreset, "foundry `preset`: ladle, smelter, ingot, arc, dwarven, or crucible")
+	fs.StringVar(&preset, "style", mfndDefaultPreset, "foundry `style`: ladle, smelter, ingot, arc, dwarven, or crucible")
 	fs.Float64Var(&scale, "scale", mfndDefaultScale, "uniform world `scale` multiplier (0.05..100)")
 	fs.BoolVar(&molten, "molten", mfndDefaultMolten, "include glowing molten metal pool and pour stream")
 	fs.IntVar(&ingots, "ingots", mfndDefaultIngots, "number of stacked cast metal `ingots` (0..12)")
@@ -102,7 +102,7 @@ func mfndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ladle", "smelter", "ingot", "arc", "dwarven", "crucible":
 		default:
-			return clikit.Usagef("-preset must be ladle, smelter, ingot, arc, dwarven, or crucible, got %q", preset)
+			return clikit.Usagef("-style must be ladle, smelter, ingot, arc, dwarven, or crucible, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mfndMinScale || scale > mfndMaxScale {
@@ -1098,13 +1098,13 @@ func mfndBuild(opts mfndOptions) (*scenemodel.Built, mfndReport, error) {
 	case "crucible":
 		mfndBuildCrucible(opts, rng, b)
 	default:
-		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: unsupported preset %q", opts.Preset)
+		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: unsupported style %q", opts.Preset)
 	}
 
 	all := b.all()
 	bMin, bMax, ok := mfndCombinedBounds(all...)
 	if !ok || (bMax[1]-bMin[1]) <= 1e-9 {
-		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: preset %q produced degenerate geometry", opts.Preset)
+		return nil, mfndReport{}, fmt.Errorf("gen mesh foundry: style %q produced degenerate geometry", opts.Preset)
 	}
 
 	// Ground strictly on y=0 and apply uniform scale.

@@ -33,7 +33,7 @@ func TestMeshDivingBellAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "divingbell",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -88,7 +88,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "divingbell",
-			"-preset", "bathysphere",
+			"-style", "bathysphere",
 			"-finish", fin,
 			"-scale", "2.0",
 			"-lit=false",
@@ -134,7 +134,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "divingbell",
-		"-preset", "gantry",
+		"-style", "gantry",
 		"-tanks=true",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -157,7 +157,7 @@ func TestMeshDivingBellDeterminismAndMeshValidity(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "divingbell",
-			"-preset", "wrecked",
+			"-style", "wrecked",
 			"-seed", seed,
 			"-tanks=true",
 			"-o", out,
@@ -243,7 +243,7 @@ func TestMeshDivingBellUsageErrors(t *testing.T) {
 		{"gen", "mesh", "divingbell"},
 		{"gen", "mesh", "divingbell", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "divingbell", "-o", filepath.Join(dir, "bell.obj")},
-		{"gen", "mesh", "divingbell", "-preset", "submarine", "-o", outPath},
+		{"gen", "mesh", "divingbell", "-style", "submarine", "-o", outPath},
 		{"gen", "mesh", "divingbell", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "divingbell", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "divingbell", "-scale", "-1.5", "-o", outPath},

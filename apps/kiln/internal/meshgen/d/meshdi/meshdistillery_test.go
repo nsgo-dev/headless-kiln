@@ -33,7 +33,7 @@ func TestMeshDistilleryAllPresetsAndMeshValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "distillery",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-barrels", "2",
 				"-lit=true",
 				"-seed", "42",
@@ -132,7 +132,7 @@ func TestMeshDistilleryFlagsDeterminismAndScale(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "distillery",
 			"-o", out,
-			"-preset", "alchemist",
+			"-style", "alchemist",
 			"-finish", "brass",
 			"-scale", "1.25",
 			"-barrels", "3",
@@ -201,7 +201,7 @@ func TestMeshDistilleryCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "distillery"}},
 		{"extra_arg", []string{"gen", "mesh", "distillery", "-o", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "distillery", "-o", outPath, "-preset", "unknown"}},
+		{"bad_preset", []string{"gen", "mesh", "distillery", "-o", outPath, "-style", "unknown"}},
 		{"bad_scale_zero", []string{"gen", "mesh", "distillery", "-o", outPath, "-scale", "0"}},
 		{"bad_scale_neg", []string{"gen", "mesh", "distillery", "-o", outPath, "-scale", "-1.5"}},
 		{"bad_barrels_low", []string{"gen", "mesh", "distillery", "-o", outPath, "-barrels", "-1"}},

@@ -42,7 +42,7 @@ func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "hangar `preset`: arched, military, commercial, starship, or vintage")
+	fs.StringVar(&preset, "style", defaults.Preset, "hangar `style`: arched, military, commercial, starship, or vintage")
 	fs.Float64Var(&length, "length", defaults.Length, "hangar bay `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "hangar span `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "hangar ridge `height` along Y in meters (> 0)")
@@ -50,11 +50,11 @@ func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&ribs, "ribs", defaults.Ribs, "number of structural arch or truss `ribs` (3..16)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch curve tessellation `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed`")
-	fs.StringVar(&shellColor, "shell-color", defaults.ShellColor, "hangar shell `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&doorColor, "door-color", defaults.DoorColor, "hangar door `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&floorColor, "floor-color", defaults.FloorColor, "tarmac or landing deck `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "structural rib, guide line, and trim `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive apron light and window `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&shellColor, "shell-color", defaults.ShellColor, "hangar shell `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&doorColor, "door-color", defaults.DoorColor, "hangar door `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&floorColor, "floor-color", defaults.FloorColor, "tarmac or landing deck `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "structural rib, guide line, and trim `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive apron light and window `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arched", "military", "commercial", "starship", "vintage":
 		default:
-			return clikit.Usagef("-preset must be arched, military, commercial, starship, or vintage, got %q", preset)
+			return clikit.Usagef("-style must be arched, military, commercial, starship, or vintage, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
