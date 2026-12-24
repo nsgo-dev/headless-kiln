@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -144,4 +145,40 @@ func compareSDFVoxels(t *testing.T, p *gn.PointCloud, w map[string]attrTruth) {
 		}
 	}
 	t.Logf("%d voxels, Blender %d; %d only kiln's", len(kiln), len(blender), extra)
+}
+
+// TestVolumeSDFFilters holds SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet to the grids Blender 5.2 makes for testdata/gen/volume/make_volume_sdffilter_fixtures.py, voxel by voxel, and checks the errors kiln reports for the two cases that end in one: a grid that is not a level set, which Blender's SDF Grid nodes stop on too, and a grid wired into a field input.
+func TestVolumeSDFFilters(t *testing.T) {
+	const name = "grid/volsdffilter_b52"
+	errs := map[string]string{
+		"ErrorNotLevelSet": "not an SDF grid",
+		"ErrorGridAsField": "is a float grid, not a float field",
+	}
+	skip := map[string]string{}
+	for on := range errs {
+		skip[on] = "ends in an error, checked below"
+	}
+	checkGeometryFixture(t, name, skip)
+	data, err := os.ReadFile("testdata/" + name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside(name), FileName: "volsdffilter_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range sc.Objects {
+		want, ok := errs[o.Name]
+		if !ok {
+			continue
+		}
+		delete(errs, o.Name)
+		_, err := gn.EvalModifierGeometry(env, o, o.Mesh, o.Modifiers[0])
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want one saying %q", o.Name, err, want)
+		}
+	}
+	for on := range errs {
+		t.Errorf("the file has no object %s", on)
+	}
 }

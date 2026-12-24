@@ -422,6 +422,10 @@ func (x *Exec) Field(key string, t Type) (*Field, error) {
 		v = FieldValue(x.listField(v.List))
 	}
 	if v.Field == nil {
+		if v.Grid != nil || v.Type.Data() {
+			// A grid socket carries no field; Blender reads a grid wired to a field input voxel by voxel, which kiln does not evaluate.
+			return nil, fmt.Errorf("the input %s is a %s grid, not a %s field, and kiln does not evaluate grids as fields", key, v.Type, t)
+		}
 		return nil, fmt.Errorf("the input %s is a %s, not a %s", key, v.Type, t)
 	}
 	f, ok := Convert(v.Field, t)

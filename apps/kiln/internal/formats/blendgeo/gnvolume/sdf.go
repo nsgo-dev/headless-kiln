@@ -45,13 +45,16 @@ func meshToSDFGrid(x *gn.Exec) error {
 	}
 	vs := float64(size.F[0])
 	if vs == 0 {
-		setGrid(x, "SDF Grid", gn.TFloat, gn.NewGrid(gn.TFloat, gn.GridValue{}))
+		empty := gn.NewGrid(gn.TFloat, gn.GridValue{})
+		empty.LevelSet = true
+		setGrid(x, "SDF Grid", gn.TFloat, empty)
 		return nil
 	}
 	band := float64(max(1, width.I[0]))
 	bg := float64(float32(band * math.Abs(vs)))
 	out := gn.NewGrid(gn.TFloat, gn.GridValue{bg})
 	out.Transform = sdfTransform(vs)
+	out.LevelSet = true
 	var m *gn.Mesh
 	if geo != nil {
 		m = geo.Mesh
@@ -192,6 +195,7 @@ func pointsToSDFGrid(x *gn.Exec) error {
 	}
 	out := gn.NewGrid(gn.TFloat, gn.GridValue{1})
 	out.Transform = sdfTransform(vs)
+	out.LevelSet = true
 	for c, v := range d {
 		if v > -1 {
 			out.Set(c, gn.GridValue{float64(float32(v))}, true)
@@ -341,6 +345,7 @@ func sdfGridBoolean(x *gn.Exec) error {
 	bg := first.Background[0]
 	out := gn.NewGrid(gn.TFloat, first.Background)
 	out.Transform = first.Transform
+	out.LevelSet = true
 	for o := range leaves {
 		for n := range 512 {
 			c := [3]int32{o[0] + int32(n>>6), o[1] + int32(n>>3&7), o[2] + int32(n&7)}
