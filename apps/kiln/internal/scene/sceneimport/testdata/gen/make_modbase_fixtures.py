@@ -1,4 +1,4 @@
-# Builds testdata/modbase_b52.blend, meshes whose modifier properties the object's action keys to values other than the saved ones at frame 0, at frame 7 or both, and modbase_b52.json, each mesh's vertices in its object's space as Blender evaluates them at frame 0, where Blender's glTF exporter takes the scene, and at frame 7, where the file is saved. Beveled is a cube whose Bevel width is keyed 0.05 at frame 0, 0.01 at frame 2 and 0.3 at frame 12, keeping its vertex count; Stepped is a cube whose Bevel segments are keyed 1 at frames 0 and 12 and 2 at frames 5 and 9, changing it, two being the most kiln bevels a box corner with.
+# Builds testdata/modbase_b52.blend, meshes whose modifier properties the object's action keys to values other than the saved ones at frame 0, at frame 7 or both, and modbase_b52.json, each mesh's vertices in its object's space as Blender evaluates them at frame 0, where Blender's glTF exporter takes the scene, and at frame 7, where the file is saved. Beveled is a cube whose Bevel width is keyed 0.05 at frame 0, 0.01 at frame 2 and 0.3 at frame 12, keeping its vertex count; Stepped is a cube whose Bevel segments are keyed 1 at frames 0 and 12 and 3 at frames 5 and 9, changing it. Apex is a square pyramid whose Bevel segments are keyed 2 at frames 0 and 12 and 3 at frames 5 and 9, a patch of its four-edged apex kiln does not evaluate, so the frames that have it must be reported.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_modbase_fixtures.py -- <testdata dir>
 import bpy
@@ -45,9 +45,21 @@ def keyed(o, prop, keys):
     return md
 
 
-objects = [cube("Beveled", 0), cube("Stepped", 3)]
+def pyramid(name, x):
+    """A square pyramid object named name at x, whose apex joins four faces."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(0, 0, 1), (1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)], [], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (4, 3, 2, 1)])
+    o = bpy.data.objects.new(name, me)
+    o.location.x = x
+    scene.collection.objects.link(o)
+    return o
+
+
+objects = [cube("Beveled", 0), cube("Stepped", 3), pyramid("Apex", 6)]
 keyed(objects[0], "width", [(0, 0.05), (2, 0.01), (12, 0.3)])
-md = keyed(objects[1], "segments", [(0, 1), (5, 2), (9, 2), (12, 1)])
+md = keyed(objects[1], "segments", [(0, 1), (5, 3), (9, 3), (12, 1)])
+md.width = 0.1
+md = keyed(objects[2], "segments", [(0, 2), (5, 3), (9, 3), (12, 2)])
 md.width = 0.1
 
 out = {}
