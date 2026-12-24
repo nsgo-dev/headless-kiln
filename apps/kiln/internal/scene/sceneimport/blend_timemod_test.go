@@ -171,7 +171,7 @@ func TestBlendAnimatedModifiersBake(t *testing.T) {
 	}
 }
 
-// TestBlendAnimatedModifierBase reads meshes whose Bevel width or segments the object's action keys to values other than the saved ones at frame 0, at frame 7 or both (testdata/gen/make_modbase_fixtures.py): the mesh each draws at rest is Blender's at frame 0, where its glTF exporter takes the scene, and with -pose current Blender's at frame 7, where the file was saved, within 1e-4. The width keeps the vertex count, so its mesh draws on its node with morph targets; the segments change it, so the mesh hangs as the child "Stepped posed".
+// TestBlendAnimatedModifierBase reads meshes whose Bevel width or segments the object's action keys to values other than the saved ones at frame 0, at frame 7 or both (testdata/gen/make_modbase_fixtures.py): the mesh each draws at rest is Blender's at frame 0, where its glTF exporter takes the scene, and with -pose current Blender's at frame 7, where the file was saved, within 1e-4. The width keeps the vertex count, so its mesh draws on its node with morph targets; the segments change it, so the mesh hangs as the child "Stepped posed", its box corners patched in three segments at frame 7. Apex's bevel cannot be evaluated at the frames whose three segments patch its four-edged apex, which only its frame children draw at rest, and that alone is reported.
 func TestBlendAnimatedModifierBase(t *testing.T) {
 	data, err := os.ReadFile("testdata/modbase_b52.blend")
 	if err != nil {
@@ -190,8 +190,16 @@ func TestBlendAnimatedModifierBase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		apex := false
 		for _, d := range rep.Dropped {
+			if d.Target == "Apex" && d.Kind == "modifier" && strings.Contains(d.Detail, "is left out") && !apex {
+				apex = true
+				continue
+			}
 			t.Errorf("%s: dropped %+v", tc.pose, d)
+		}
+		if !apex {
+			t.Errorf("%s: Apex's bevel at the frames kiln cannot evaluate is not reported", tc.pose)
 		}
 		check := func(name string, m *ixMesh) {
 			t.Helper()

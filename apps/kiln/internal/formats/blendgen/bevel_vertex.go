@@ -8,12 +8,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// bevelVertices is Blender 5.2's Bevel modifier affecting vertices, in one segment, as observed through its Python API: each chosen vertex is cut off by a face through a new vertex on each of its edges, all vertices or those of a bevel weight or of a vertex group weighing at least half, each as wide as its weight times the width. Offset and Absolute put each new vertex at the width along its edge and Percent at that share of the edge's length; Width and Depth measure from the direction u of the sum of the vertex's unit edges, Depth putting the new vertex at the width over the cosine of its edge's angle to u and Width at the width over twice its sine.
+// bevelVertices is Blender 5.2's Bevel modifier affecting vertices, as observed through its Python API: each chosen vertex is cut off through a new vertex on each of its edges, by one face in one segment and otherwise by a profile in each of its faces, from one new vertex to the next with its corner at the vertex, and the patch bevel_vmesh.go's fallback rule fills between them (for a power of two segments), all vertices or those of a bevel weight or of a vertex group weighing at least half, each as wide as its weight times the width. Offset and Absolute put each new vertex at the width along its edge and Percent at that share of the edge's length; Width and Depth measure from the direction u of the sum of the vertex's unit edges, Depth putting the new vertex at the width over the cosine of its edge's angle to u and Width at the width over twice its sine.
 func bevelVertices(o *blend.Object, m *blend.Mesh, md blend.Modifier, opts BevelOptions) (*Bevelled, error) {
 	v := md.Value
 	switch {
-	case opts.Segments != 1:
-		return nil, fmt.Errorf("bevel: a vertex bevel of %d segments is not evaluated", opts.Segments)
 	case opts.MarkSeam || opts.MarkSharp || opts.HardenNormals:
 		return nil, errors.New("bevel: Mark Seam, Mark Sharp and Harden Normals on a vertex bevel are not evaluated")
 	}
@@ -104,6 +102,10 @@ func (b *beveller) vertexSlides(v int32, cs []int32) error {
 
 // vertexPatch closes the corner of a bevelled vertex v, whose corners are cs, with one face through its new vertices, wound against the faces about it. Its attributes come from the last face along the vertex's first edge, as do the corner values of its corners on that face's edges; each other corner takes those of the face that leaves the vertex by its edge, at its point, as Blender's do where the faces either side of the edge agree.
 func (b *beveller) vertexPatch(v int32, cs []int32, emit func([]int32, int32, int, []vec3, []int32)) error {
+	if b.vmesh[v] != nil {
+		b.emitPatch(v, emit)
+		return nil
+	}
 	order, err := b.around(v, cs)
 	if err != nil {
 		return err

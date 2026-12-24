@@ -236,8 +236,35 @@ for v, w in ((0, 1.0), (2, 0.5), (5, 0.4), (7, 0.9)):
     limit.add([v], w, "REPLACE")
 ob.modifiers["Bevel"].vertex_group = "Limit"
 obj("CubeVerticesClamped", cube("CubeVerticesClamped"), limit_method="NONE", affect="VERTICES", width=1.5)
-# Settings kiln reports: a vertex bevel of more than one segment, whose middle Blender places by a rule not reproduced.
-obj("CubeVertices2", cube("CubeVertices2"), True, limit_method="NONE", affect="VERTICES", segments=2)
+# Corner patches of more segments: box corners of every shape, the square profile from 0.95 up, a box with a moved corner and a prism, whose corners take the box corner's patch mapped onto them, a pyramid's apex of four edges, and Harden Normals and Mark Seam across them.
+for seg in (6, 7, 8):
+    obj("CubeSeg%d" % seg, cube("CubeSeg%d" % seg), limit_method="NONE", segments=seg)
+for seg, shape in ((3, 0.3), (4, 0.8), (5, 0.25), (3, 0.97), (4, 1.0)):
+    name = "CubeSeg%dShape%d" % (seg, round(shape * 100))
+    obj(name, cube(name), limit_method="NONE", segments=seg, profile=shape)
+
+
+def moved(name):
+    """The 2 m cube with its vertex 7 moved off the box, so its corners there are skewed."""
+    me = cube(name)
+    me.vertices[7].co = (1.3, 1.2, 1.1)
+    return me
+
+
+for seg in (2, 3, 4, 5):
+    obj("MovedSeg%d" % seg, moved("MovedSeg%d" % seg), limit_method="NONE", segments=seg, width=0.15)
+obj("PrismSeg3", prism("PrismSeg3"), limit_method="NONE", segments=3, width=0.15)
+for seg in (2, 4):
+    obj("PyramidSeg%d" % seg, pyramid("PyramidSeg%d" % seg), limit_method="NONE", segments=seg, width=0.15)
+obj("CubeHarden3", cube("CubeHarden3"), limit_method="NONE", segments=3, harden_normals=True)
+marks(obj("CubeMarkSeam4", cube("CubeMarkSeam4"), limit_method="NONE", segments=4, mark_seam=True), "use_seam", [(0, 2), (0, 1), (6, 7), (3, 7), (5, 7)])
+# Vertex bevels of more segments, which close each vertex with a patch of the pyramid apex's kind.
+for seg in (2, 4):
+    obj("CubeVertices%d" % seg, cube("CubeVertices%d" % seg), limit_method="NONE", affect="VERTICES", segments=seg)
+obj("PyramidVertices4", pyramid("PyramidVertices4"), limit_method="NONE", affect="VERTICES", segments=4, profile=0.3)
+# Patches kiln reports: a pyramid's apex and a vertex bevel of a number of segments other than a power of two, whose points Blender places by a rule not reproduced.
+obj("PyramidSeg3", pyramid("PyramidSeg3"), limit_method="NONE", segments=3, width=0.15)
+obj("CubeVertices3", cube("CubeVertices3"), limit_method="NONE", affect="VERTICES", segments=3)
 
 
 dg = bpy.context.evaluated_depsgraph_get()

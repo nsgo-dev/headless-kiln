@@ -33,8 +33,11 @@ type bevelGolden struct {
 	CN        [][][3]float64
 }
 
-// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments or of two with different offsets, and edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, and Harden Normals where two bevels meet among smooth faces.
-var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights", "SkewAbsolute", "LongPercent2", "CubeHardenSmooth"}
+// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, Harden Normals where two bevels meet among smooth faces, and patches of a number of segments other than a power of two other than at a corner of three edges of equal widths, or whose offsets differ.
+var bevelReported = []string{"CubeWeights", "SkewAbsolute", "CubeHardenSmooth", "PyramidSeg3", "CubeVertices3", "LongPercent2"}
+
+// bevelPatchValues are the objects with corner patches of the kinds bevel_vmesh.go builds, two or more segments other than the sphere patch of a box corner, inside which Blender interpolates corner values and point values by a rule not reproduced: kiln takes each corner's values from the face of its patch sector at its point, within 1e-2 of Blender's, so their positions, faces, face attributes, edges and normals are held to Blender's, and the UV maps and colours of the patches' corners, the UV maps of the other faces' corners on a patch's boundary and the point values of the vertices only patches use are not.
+var bevelPatchValues = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeSeg6", "CubeSeg7", "CubeSeg8", "CubeSeg3Shape30", "CubeSeg4Shape80", "CubeSeg5Shape25", "CubeSeg3Shape97", "CubeSeg4Shape100", "MovedSeg2", "MovedSeg3", "MovedSeg4", "MovedSeg5", "PrismSeg3", "PyramidSeg2", "PyramidSeg4", "CubeHarden3", "CubeMarkSeam4", "CubeVertices2", "CubeVertices4", "PyramidVertices4"}
 
 // TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading, attributes and Harden Normals' normals, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
 func TestBevelMatchesBlender(t *testing.T) {
@@ -98,6 +101,17 @@ func TestBevelMatchesBlender(t *testing.T) {
 				}
 			}
 			used := make([]bool, m.Faces())
+			patchValues := slices.Contains(bevelPatchValues, o.Name)
+			// outside counts, for each of Blender's vertices, its faces other than the patches whose values kiln leaves to its own rule.
+			outside := make([]int, len(w.Positions))
+			onPatch := make([]bool, len(m.Positions))
+			for g := range m.Faces() {
+				if lo, hi := m.Face(g); patchValues && res.Faces[g] == BevelVertexFace {
+					for _, v := range m.CornerVerts[lo:hi] {
+						onPatch[v] = true
+					}
+				}
+			}
 			uv, col, ff := m.UVs[0].Data, m.Colors[0].Data, bevelAttr(t, m, "ff")
 			normals := m.CornerNormals(502)
 			for i, p := range w.Polygons {
@@ -136,10 +150,16 @@ func TestBevelMatchesBlender(t *testing.T) {
 						t.Errorf("face %v has float %v, want %v", p, ff.Values[found], w.FF[i])
 					}
 				}
+				if patchValues && res.Faces[found] == BevelVertexFace {
+					continue
+				}
+				for _, v := range p {
+					outside[v]++
+				}
 				lo, hi := m.Face(found)
 				for k := range p {
 					c := lo + (shift+k)%(hi-lo)
-					if d := math.Hypot(float64(uv[c][0])-w.UV[i][k][0], float64(uv[c][1])-w.UV[i][k][1]); d > 1e-4 {
+					if d := math.Hypot(float64(uv[c][0])-w.UV[i][k][0], float64(uv[c][1])-w.UV[i][k][1]); d > 1e-4 && !onPatch[m.CornerVerts[c]] {
 						t.Errorf("face %v corner %d has UV %v, want %v", p, k, uv[c], w.UV[i][k])
 					}
 					// Byte colours within one step of their sRGB bytes.
@@ -155,7 +175,7 @@ func TestBevelMatchesBlender(t *testing.T) {
 					}
 				}
 			}
-			bevelVertexAttrs(t, m, w)
+			bevelVertexAttrs(t, m, w, func(j int) bool { return !patchValues || outside[j] > 0 })
 			bevelEdgeAttrs(t, m, w)
 		})
 	}
@@ -195,7 +215,7 @@ func bevelAttr(t *testing.T, m *blend.Mesh, name string) blend.Attribute {
 }
 
 // bevelVertexAttrs holds each of Blender's vertices to one of kiln's at its position with the same float, boolean and group weight and an integer within one, since Blender rounds a value its float32 arithmetic puts near a half either way; vertices a clamped bevel puts on top of each other are told apart by their values.
-func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden) {
+func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden, held func(int) bool) {
 	t.Helper()
 	pf, pi, pb := bevelAttr(t, m, "pf"), bevelAttr(t, m, "pi"), bevelAttr(t, m, "pb")
 	group := func(v int) float64 {
@@ -207,6 +227,9 @@ func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden) {
 		return -1
 	}
 	for j, p := range w.Positions {
+		if !held(j) {
+			continue
+		}
 		ok := false
 		var got [][4]float64
 		for v, q := range m.Positions {

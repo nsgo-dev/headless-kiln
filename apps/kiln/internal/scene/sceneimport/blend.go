@@ -1196,10 +1196,10 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 }
 
 // modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
-func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, true) }
+func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, reportAll) }
 
 // posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers and of its mesh data that its actions animate or its drivers set at their values there (animateModifiers, meshValues) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
-func (bi *blendImport) posedMesh(o *blend.Object, report bool) *blend.Mesh {
+func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mesh {
 	mods, data := animatedModifiers(o) != nil, meshAnimated(o)
 	if !mods && !data {
 		return bi.modifiedAt(o, bi.at, report)
@@ -1232,13 +1232,24 @@ func withRestPosition(m *blend.Mesh) *blend.Mesh {
 	return &out
 }
 
-// modifiedAt is modified with the scene at, such as at another frame, reporting what it leaves out only when report is set.
-func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool) *blend.Mesh {
+// stackReport is what modifiedFrom reports of the modifier stack it evaluates.
+type stackReport int
+
+const (
+	reportNothing stackReport = iota
+	// reportFailures reports the modifiers it cannot evaluate and nothing else, for the meshes of frames other than the posed one, which may be all that is drawn of an object whose stack changes its vertex count over time (frameNodes).
+	reportFailures
+	// reportAll also reports the edge marks a modifier loses and records the deform modifiers after the armature that skins the mesh (afterArmature), for the mesh drawn at the posed frame.
+	reportAll
+)
+
+// modifiedAt is modified with the scene at, such as at another frame, reporting what report says.
+func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report stackReport) *blend.Mesh {
 	return bi.modifiedFrom(o, at, report, nil, nil)
 }
 
 // modifiedFrom is modifiedAt that, when start is set, runs the modifiers from on mesh start rather than the object's own stack on its own mesh.
-func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report bool, start *blend.Mesh, from []blend.Modifier) *blend.Mesh {
+func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report stackReport, start *blend.Mesh, from []blend.Modifier) *blend.Mesh {
 	m, what := o.Mesh, "mesh"
 	if start != nil {
 		m = start
@@ -1248,7 +1259,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report boo
 		m = withRestPosition(m)
 	}
 	drop := func(kind, detail string) {
-		if report {
+		if report != reportNothing {
 			bi.bd.drop(kind, o.Name, detail)
 		}
 	}
@@ -1270,7 +1281,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report boo
 			}
 			bi.evaluating[c] = true
 			defer delete(bi.evaluating, c)
-			return bi.modifiedAt(c, at, false)
+			return bi.modifiedAt(c, at, reportNothing)
 		}
 		out, err := eval(ob, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
@@ -1281,7 +1292,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report boo
 			drop("modifier", fmt.Sprintf("the %s modifier %q is left out: %v; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err, what))
 			return m
 		}
-		if report && ob == o {
+		if report == reportAll && ob == o {
 			bi.lostMarks(o, md, m, out)
 		}
 		if md.Kind == "nodes" {
@@ -1311,7 +1322,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report boo
 		}
 	}
 	arm := -1
-	if start == nil && report && o.Type == "mesh" {
+	if start == nil && report == reportAll && o.Type == "mesh" {
 		arm = bi.skinningArmature(mods)
 	}
 	for i, md := range mods {

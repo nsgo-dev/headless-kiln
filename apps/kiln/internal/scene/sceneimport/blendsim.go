@@ -376,7 +376,7 @@ func (bi *blendImport) fluidNodes(o *blend.Object, n *ixNode) bool {
 		if !reuse {
 			at := *bi.at
 			at.Frame = frame
-			m := bi.modifiedAt(o, &at, false)
+			m := bi.modifiedAt(o, &at, reportNothing)
 			if len(m.Positions) == 0 {
 				return ixDraw{}, false
 			}
