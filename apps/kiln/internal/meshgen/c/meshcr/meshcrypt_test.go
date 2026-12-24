@@ -19,7 +19,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "crypt",
-		"-preset", "catacomb",
+		"-style", "catacomb",
 		"-length", "10.0",
 		"-width", "6.5",
 		"-height", "4.8",
@@ -70,7 +70,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "crypt",
-		"-preset", "barrow",
+		"-style", "barrow",
 		"-candles=false",
 		"-o", outBarrow,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshCryptCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "crypt"},
 		{"gen", "mesh", "crypt", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "crypt", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crypt", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "crypt", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "crypt", "-width", "50", "-o", outPath},
 		{"gen", "mesh", "crypt", "-height", "0", "-o", outPath},

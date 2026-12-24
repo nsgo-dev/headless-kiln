@@ -98,13 +98,13 @@ func mblxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mblxDefaultPreset, "bollard `preset`: urban, chain, harbor, light, hydraulic, or victorian")
+	fs.StringVar(&preset, "style", mblxDefaultPreset, "bollard `style`: urban, chain, harbor, light, hydraulic, or victorian")
 	fs.Float64Var(&scale, "scale", mblxDefaultScale, "uniform scale `factor` (> 0)")
-	fs.IntVar(&count, "count", mblxDefaultCount, "number of bollards in a row (1..5; chain preset defaults to 3)")
+	fs.IntVar(&count, "count", mblxDefaultCount, "number of bollards in a row (1..5; chain style defaults to 3)")
 	fs.Float64Var(&spacing, "spacing", mblxDefaultSpacing, "center-to-center `spacing` in meters between bollards (> 0)")
-	fs.BoolVar(&chain, "chain", false, "connect adjacent bollards with sagging catenary iron chain (default true for chain preset)")
-	fs.BoolVar(&lit, "lit", false, "include emissive LED collar or diffuser head (default true for light and hydraulic presets)")
-	fs.StringVar(&color, "color", "", "post finish `color`: yellow, black, steel, rusted, or bronze (empty uses preset default)")
+	fs.BoolVar(&chain, "chain", false, "connect adjacent bollards with sagging catenary iron chain (default true for chain style)")
+	fs.BoolVar(&lit, "lit", false, "include emissive LED collar or diffuser head (default true for light and hydraulic styles)")
+	fs.StringVar(&color, "color", "", "post finish `color`: yellow, black, steel, rusted, or bronze (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mblxDefaultSeed, "deterministic PRNG `seed` for subtle hardware and rope variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -166,7 +166,7 @@ func mblxResolveOptions(opts mblxOptions) (mblxResolved, error) {
 	switch preset {
 	case "urban", "chain", "harbor", "light", "hydraulic", "victorian":
 	default:
-		return mblxResolved{}, fmt.Errorf("-preset must be urban, chain, harbor, light, hydraulic, or victorian, got %q", opts.Preset)
+		return mblxResolved{}, fmt.Errorf("-style must be urban, chain, harbor, light, hydraulic, or victorian, got %q", opts.Preset)
 	}
 
 	if !mblxIsFinite(opts.Scale) || opts.Scale <= 0 {

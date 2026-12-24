@@ -82,12 +82,12 @@ func mblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "boiler `preset`: industrial, basement, steampunk, marine, tank, or dual")
+	fs.StringVar(&preset, "style", defaults.Preset, "boiler `style`: industrial, basement, steampunk, marine, tank, or dual")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&pipes, "pipes", defaults.Pipes, "include outlet steam pipe manifold and red handwheel valves")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "include glowing firebox embers behind grate")
 	fs.BoolVar(&gauges, "gauges", defaults.Gauges, "include brass pressure dial gauges")
-	fs.StringVar(&finish, "finish", defaults.Finish, "surface `finish`: iron, rusted, copper, industrial, or green (empty uses preset default)")
+	fs.StringVar(&finish, "finish", defaults.Finish, "surface `finish`: iron, rusted, copper, industrial, or green (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for rivet, pipe, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "industrial", "basement", "steampunk", "marine", "tank", "dual":
 		default:
-			return clikit.Usagef("-preset must be industrial, basement, steampunk, marine, tank, or dual, got %q", preset)
+			return clikit.Usagef("-style must be industrial, basement, steampunk, marine, tank, or dual, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1389,7 +1389,7 @@ func mblrBuild(opts mblrOptions) (*scenemodel.Built, mblrReport, error) {
 	case "dual":
 		mblrBuildDual(buckets, rng, opts)
 	default:
-		return nil, mblrReport{}, fmt.Errorf("gen mesh boiler: unsupported preset %q", opts.Preset)
+		return nil, mblrReport{}, fmt.Errorf("gen mesh boiler: unsupported style %q", opts.Preset)
 	}
 
 	bMin, bMax := mblrApplyScaleAndGround(buckets, opts.Scale)

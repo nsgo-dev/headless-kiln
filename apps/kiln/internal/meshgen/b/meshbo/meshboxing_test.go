@@ -20,7 +20,7 @@ func TestMeshBoxingCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "boxing",
-		"-preset", "ring",
+		"-style", "ring",
 		"-size", "6.2",
 		"-deck-height", "1.05",
 		"-post-height", "1.50",
@@ -72,7 +72,7 @@ func TestMeshBoxingCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "boxing",
-		"-preset", "octagon",
+		"-style", "octagon",
 		"-stairs=false",
 		"-stools=false",
 		"-o", outOctagon,
@@ -91,7 +91,7 @@ func TestMeshBoxingCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "boxing"},
 		{"gen", "mesh", "boxing", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "boxing", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "boxing", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "boxing", "-size", "0", "-o", outPath},
 		{"gen", "mesh", "boxing", "-deck-height", "-1", "-o", outPath},
 		{"gen", "mesh", "boxing", "-post-height", "0", "-o", outPath},

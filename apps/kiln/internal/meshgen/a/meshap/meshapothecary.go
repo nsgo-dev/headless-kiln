@@ -45,7 +45,7 @@ func mapoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "apothecary `preset`: medieval, victorian, witch, herbalist, or alchemist")
+	fs.StringVar(&preset, "style", defaults.Preset, "apothecary `style`: medieval, victorian, witch, herbalist, or alchemist")
 	fs.Float64Var(&width, "width", defaults.Width, "building `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "building `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "wall/eave `height` in meters (> 0)")
@@ -75,7 +75,7 @@ func mapoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "medieval", "victorian", "witch", "herbalist", "alchemist":
 		default:
-			return clikit.Usagef("-preset must be medieval, victorian, witch, herbalist, or alchemist, got %q", preset)
+			return clikit.Usagef("-style must be medieval, victorian, witch, herbalist, or alchemist, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

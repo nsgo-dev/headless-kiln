@@ -44,22 +44,22 @@ func mbldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&presetStr, "preset", authormeshcatapult.DefaultMeshBulldozerPreset,
-		fmt.Sprintf("bulldozer `preset`: %s", strings.Join(authormeshcatapult.MeshBulldozerPresets(), ", ")))
-	fs.Float64Var(&length, "length", 0, "chassis `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", 0, "chassis `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses preset default)")
-	fs.Float64Var(&bladeWidth, "blade-width", 0, "front dozer blade `width` in meters (0 uses preset default)")
-	fs.Float64Var(&bladeHeight, "blade-height", 0, "front dozer blade `height` in meters (0 uses preset default)")
+	fs.StringVar(&presetStr, "style", authormeshcatapult.DefaultMeshBulldozerPreset,
+		fmt.Sprintf("bulldozer `style`: %s", strings.Join(authormeshcatapult.MeshBulldozerPresets(), ", ")))
+	fs.Float64Var(&length, "length", 0, "chassis `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", 0, "chassis `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses style default)")
+	fs.Float64Var(&bladeWidth, "blade-width", 0, "front dozer blade `width` in meters (0 uses style default)")
+	fs.Float64Var(&bladeHeight, "blade-height", 0, "front dozer blade `height` in meters (0 uses style default)")
 	fs.Float64Var(&bladeLift, "blade-lift", 0, "front dozer blade vertical lift `offset` in meters (0..3)")
 	fs.BoolVar(&ripper, "ripper", authormeshcatapult.DefaultMeshBulldozerRipper, "attach rear hydraulic ripper assembly")
 	fs.IntVar(&segments, "segments", authormeshcatapult.DefaultMeshBulldozerSegments, "radial `segments` for rollers, cylinders, and tires (8..48)")
 	fs.Int64Var(&seed, "seed", authormeshcatapult.DefaultMeshBulldozerSeed, "deterministic RNG `seed`")
-	fs.StringVar(&paintColor, "paint-color", "", "painted hull and cab `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&trackColor, "track-color", "", "tracks/tires `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&steelColor, "steel-color", "", "forged steel blade, push arms, and ripper `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive work floodlights and amber beacon `#RRGGBB` color (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", "", "painted hull and cab `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&trackColor, "track-color", "", "tracks/tires `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&steelColor, "steel-color", "", "forged steel blade, push arms, and ripper `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive work floodlights and amber beacon `#RRGGBB` color (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mbldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := authormeshcatapult.ParseMeshBulldozerPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 
 		checkDim := func(name string, v float64) error {

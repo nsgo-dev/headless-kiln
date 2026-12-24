@@ -80,12 +80,12 @@ func mbthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbthDefaultPreset, "submersible `preset`: research, trieste, rov, solo, steampunk, or scifi")
+	fs.StringVar(&preset, "style", mbthDefaultPreset, "submersible `style`: research, trieste, rov, solo, steampunk, or scifi")
 	fs.Float64Var(&scale, "scale", mbthDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&arms, "arms", true, "include articulated robotic manipulator claws")
 	fs.BoolVar(&lights, "lit", true, "include emissive front LED/halogen floodlight array")
 	fs.BoolVar(&skids, "skids", true, "include protective bottom landing skids")
-	fs.StringVar(&color, "color", "", "hull color `palette`: yellow, orange, white, navy, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "hull color `palette`: yellow, orange, white, navy, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbthDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mbthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "research", "trieste", "rov", "solo", "steampunk", "scifi":
 		default:
-			return clikit.Usagef("-preset must be research, trieste, rov, solo, steampunk, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be research, trieste, rov, solo, steampunk, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > 100 {
@@ -1273,7 +1273,7 @@ func mbthBuildScene(opts mbthOptions) (*scenemodel.Built, mbthReport, error) {
 	case "scifi":
 		mbthBuildSciFi(opts, rng, hull, acrylic, arms, steel, lights, prop)
 	default:
-		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: unknown preset %q", opts.Preset)
+		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: unknown style %q", opts.Preset)
 	}
 
 	builders := []*mbthBuilder{hull, acrylic, arms, steel, lights, prop}
@@ -1303,7 +1303,7 @@ func mbthBuildScene(opts mbthOptions) (*scenemodel.Built, mbthReport, error) {
 		}
 	}
 	if math.IsInf(minX, 0) {
-		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: preset %q produced no geometry", opts.Preset)
+		return nil, mbthReport{}, fmt.Errorf("gen mesh bathyscaphe: style %q produced no geometry", opts.Preset)
 	}
 
 	// Center X/Z, ground cleanly on Y=0, and apply uniform scale.

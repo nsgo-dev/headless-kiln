@@ -80,11 +80,11 @@ func mancDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mancDefaultPreset, "anchor `preset`: admiralty, stockless, grapnel, shipwreck, monument, danforth, or one of "+strings.Join(mshpaPresetNames, ", ")+", the stocked iron-and-oak admiralty, the stockless naval cruiser anchor and the heavy four-fluke grapnel, sized by -height, -width and -depth")
+	fs.StringVar(&preset, "style", mancDefaultPreset, "anchor `style`: admiralty, stockless, grapnel, shipwreck, monument, danforth, or one of "+strings.Join(mshpaPresetNames, ", ")+", the stocked iron-and-oak admiralty, the stockless naval cruiser anchor and the heavy four-fluke grapnel, sized by -height, -width and -depth")
 	fs.Float64Var(&scale, "scale", mancDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&chain, "chain", mancDefaultChain, "include heavy forged iron anchor chain draped at base")
 	fs.BoolVar(&stock, "stock", mancDefaultStock, "include wooden/iron cross-stock bar")
-	fs.StringVar(&finish, "finish", "", "metal `finish`: iron, rusted, brass, galvanized, or barnacle; with "+strings.Join(mshpaPresetNames, ", ")+", iron, naval_steel, bronze, rusted, or galvanized (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "metal `finish`: iron, rusted, brass, galvanized, or barnacle; with "+strings.Join(mshpaPresetNames, ", ")+", iron, naval_steel, bronze, rusted, or galvanized (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mancDefaultSeed, "deterministic PRNG `seed` for chain drape and weathering detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	own.define(fs)
@@ -106,11 +106,11 @@ func mancDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range mshpaOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(mshpaPresetNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(mshpaPresetNames, ", "))
 			}
 		}
 		if !mancValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be admiralty, stockless, grapnel, shipwreck, monument, danforth, or %s, got %q", strings.Join(mshpaPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be admiralty, stockless, grapnel, shipwreck, monument, danforth, or %s, got %q", strings.Join(mshpaPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1322,7 +1322,7 @@ func mancSRGBToLinear(c float64) float64 {
 
 func mancBuild(opts mancOptions) (*scenemodel.Built, mancReport, error) {
 	if !mancValidPreset(opts.Preset) {
-		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: unknown preset %q", opts.Preset)
+		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: unknown style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mancReport{}, fmt.Errorf("gen mesh anchor: scale must be finite and > 0, got %v", opts.Scale)

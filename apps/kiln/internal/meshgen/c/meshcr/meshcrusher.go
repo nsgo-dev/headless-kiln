@@ -73,11 +73,11 @@ func mcrsCrusherDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcrsDefaultPreset, "crusher `preset`: jaw, shredder, trommel, stamp, mobile, or scifi")
+	fs.StringVar(&preset, "style", mcrsDefaultPreset, "crusher `style`: jaw, shredder, trommel, stamp, mobile, or scifi")
 	fs.Float64Var(&scale, "scale", mcrsDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&ore, "ore", true, "include crushed rock and ore chunks in hopper and chute")
 	fs.BoolVar(&catwalk, "catwalk", true, "include steel operator service platform and guardrail")
-	fs.StringVar(&color, "color", "", "finish `palette`: yellow, blue, rusted, industrial, or scifi (default: preset palette)")
+	fs.StringVar(&color, "color", "", "finish `palette`: yellow, blue, rusted, industrial, or scifi (default: style palette)")
 	fs.Int64Var(&seed, "seed", mcrsDefaultSeed, "deterministic PRNG `seed` for rock and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func mcrsCrusherDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		switch preset {
 		case "jaw", "shredder", "trommel", "stamp", "mobile", "scifi":
 		default:
-			return clikit.Usagef("-preset must be jaw, shredder, trommel, stamp, mobile, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be jaw, shredder, trommel, stamp, mobile, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1459,7 +1459,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 	switch preset {
 	case "jaw", "shredder", "trommel", "stamp", "mobile", "scifi":
 	default:
-		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: unsupported preset %q", opts.Preset)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: scale must be finite and > 0, got %v", opts.Scale)
@@ -1497,7 +1497,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 		}
 	}
 	if !anyVerts {
-		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: preset %q produced no geometry", preset)
+		return nil, mcrsReport{}, fmt.Errorf("gen mesh crusher: style %q produced no geometry", preset)
 	}
 
 	// Ground strictly on y=0 and apply uniform scale.

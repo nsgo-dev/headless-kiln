@@ -23,7 +23,7 @@ func TestMeshCrusherAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "crusher",
 				"-o", outPath,
-				"-preset", preset,
+				"-style", preset,
 				"-scale", "1.0",
 				"-ore=true",
 				"-catwalk=true",
@@ -123,7 +123,7 @@ func TestMeshCrusherFlagsAndColors(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "crusher",
 			"-o", outPath,
-			"-preset", "jaw",
+			"-style", "jaw",
 			"-color", c,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s failed: exit=%d stderr=%s", c, code, stderr.String())
@@ -181,7 +181,7 @@ func TestMeshCrusherDeterminism(t *testing.T) {
 		code := Run([]string{
 			"gen", "mesh", "crusher",
 			"-o", out,
-			"-preset", "shredder",
+			"-style", "shredder",
 			"-color", "industrial",
 			"-seed", seed,
 		}, nil, &stdout, &stderr)
@@ -214,7 +214,7 @@ func TestMeshCrusherCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "crusher"},
 		{"gen", "mesh", "crusher", "-o", outPath, "extra"},
-		{"gen", "mesh", "crusher", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "crusher", "-o", outPath, "-style", "unknown"},
 		{"gen", "mesh", "crusher", "-o", outPath, "-scale", "0"},
 		{"gen", "mesh", "crusher", "-o", outPath, "-scale", "-1.5"},
 		{"gen", "mesh", "crusher", "-o", outPath, "-color", "magenta"},

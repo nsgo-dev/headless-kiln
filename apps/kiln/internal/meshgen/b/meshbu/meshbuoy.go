@@ -71,11 +71,11 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbuyDefaultPreset, "buoy `preset`: channel, weather, mooring, spar, racing, scifi, one of "+strings.Join(mbuymPresetNames, ", ")+" (red/green channel bell and lantern buoy, yellow oceanographic sensor buoy and naval mine-warning float), or one of "+strings.Join(mbblPresetNames, ", ")+" (coast-guard channel bell buoy, harbor fog-gong buoy and yellow discus weather buoy)")
+	fs.StringVar(&preset, "style", mbuyDefaultPreset, "buoy `style`: channel, weather, mooring, spar, racing, scifi, one of "+strings.Join(mbuymPresetNames, ", ")+" (red/green channel bell and lantern buoy, yellow oceanographic sensor buoy and naval mine-warning float), or one of "+strings.Join(mbblPresetNames, ", ")+" (coast-guard channel bell buoy, harbor fog-gong buoy and yellow discus weather buoy)")
 	fs.Float64Var(&scale, "scale", mbuyDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", mbuyDefaultLit, "include emissive flashing navigation lantern")
 	fs.BoolVar(&bell, "bell", mbuyDefaultBell, "include suspended bronze fog bell")
-	fs.StringVar(&color, "color", "", "primary hull `color`: red, green, yellow, orange, or rusted; with "+strings.Join(mbuymPresetNames, ", ")+", port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel; with "+strings.Join(mbblPresetNames, ", ")+", red, green, or yellow (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "primary hull `color`: red, green, yellow, orange, or rusted; with "+strings.Join(mbuymPresetNames, ", ")+", port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel; with "+strings.Join(mbblPresetNames, ", ")+", red, green, or yellow (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbuyDefaultSeed, "deterministic PRNG `seed` for weathering and hardware variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	own.define(fs)
@@ -101,13 +101,13 @@ func mbuyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range mbuyVariantOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(append(append([]string{}, mbuymPresetNames...), mbblPresetNames...), ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(append(append([]string{}, mbuymPresetNames...), mbblPresetNames...), ", "))
 			}
 		}
 		switch preset {
 		case "channel", "weather", "mooring", "spar", "racing", "scifi":
 		default:
-			return clikit.Usagef("-preset must be channel, weather, mooring, spar, racing, scifi, %s, or %s, got %q", strings.Join(mbuymPresetNames, ", "), strings.Join(mbblPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be channel, weather, mooring, spar, racing, scifi, %s, or %s, got %q", strings.Join(mbuymPresetNames, ", "), strings.Join(mbblPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1232,7 +1232,7 @@ func mbuyBuildScene(opts mbuyOptions) (*scenemodel.Built, mbuyReport, error) {
 	case "scifi":
 		mbuyBuildSciFi(partsData, opts, rng)
 	default:
-		return nil, mbuyReport{}, fmt.Errorf("gen mesh buoy: unsupported preset %q", opts.Preset)
+		return nil, mbuyReport{}, fmt.Errorf("gen mesh buoy: unsupported style %q", opts.Preset)
 	}
 
 	allSubs := []*mbuySubmesh{

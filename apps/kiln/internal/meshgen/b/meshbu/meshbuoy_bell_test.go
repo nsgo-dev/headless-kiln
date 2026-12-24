@@ -33,7 +33,7 @@ func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "buoy",
 				"-o", outPath,
-				"-preset", tc.preset,
+				"-style", tc.preset,
 				"-width", "2.8",
 				"-depth", "2.8",
 				"-height", "5.5",
@@ -156,7 +156,7 @@ func TestMeshBuoyBellDeterminismAndLitToggle(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "buoy", "-o", p, "-preset", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
+			"gen", "mesh", "buoy", "-o", p, "-style", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -212,16 +212,16 @@ func TestMeshBuoyBellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "buoy", "-preset", "bell"},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "extra"},
-		{"gen", "mesh", "buoy", "-o", outPath, "-preset", "unknown"},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-color", "purple"},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-width", "0.1"},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-depth", "99"},
-		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-height", "0"},
-		{"gen", "mesh", "buoy", "-preset", "gong", "-o", outPath, "-bell=false"},
-		{"gen", "mesh", "buoy", "-preset", "discus-weather", "-o", outPath, "-diameter", "2"},
+		{"gen", "mesh", "buoy", "-style", "bell"},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", outPath, "extra"},
+		{"gen", "mesh", "buoy", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", outPath, "-color", "purple"},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", outPath, "-width", "0.1"},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "buoy", "-style", "bell", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "buoy", "-style", "gong", "-o", outPath, "-bell=false"},
+		{"gen", "mesh", "buoy", "-style", "discus-weather", "-o", outPath, "-diameter", "2"},
 	}
 
 	for _, args := range cases {

@@ -20,7 +20,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "console",
-		"-preset", "bridge",
+		"-style", "bridge",
 		"-width", "2.10",
 		"-depth", "0.95",
 		"-height", "1.25",
@@ -71,7 +71,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "console",
-		"-preset", "retro",
+		"-style", "retro",
 		"-screens", "1",
 		"-buttons", "40",
 		"-o", outRetro,
@@ -90,7 +90,7 @@ func TestMeshConsoleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "console"},
 		{"gen", "mesh", "console", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "console", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "console", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "console", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "console", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "console", "-height", "0", "-o", outPath},

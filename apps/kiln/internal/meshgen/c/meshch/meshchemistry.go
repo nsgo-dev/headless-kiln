@@ -42,7 +42,7 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "apparatus `preset`: distillation, alchemist, madlab, rack, or bioreactor")
+	fs.StringVar(&preset, "style", defaults.Preset, "apparatus `style`: distillation, alchemist, madlab, rack, or bioreactor")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform overall `scale` multiplier (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "bench footprint `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall apparatus `height` in meters (> 0)")
@@ -50,11 +50,11 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&flasks, "flasks", defaults.Flasks, "auxiliary flasks or reagent vessels `count` (1..6)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for fluid levels and spark variation")
-	fs.StringVar(&standColor, "stand-color", "", "stand, tray, rack, or chassis `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&glassColor, "glass-color", "", "borosilicate laboratory glass `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&fluidAColor, "fluid-a-color", "", "primary chemical reagent A `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&fluidBColor, "fluid-b-color", "", "secondary chemical reagent B `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&flameColor, "flame-color", "", "burner flame, coals, plasma arc, or readout `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&standColor, "stand-color", "", "stand, tray, rack, or chassis `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&glassColor, "glass-color", "", "borosilicate laboratory glass `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&fluidAColor, "fluid-a-color", "", "primary chemical reagent A `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&fluidBColor, "fluid-b-color", "", "secondary chemical reagent B `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&flameColor, "flame-color", "", "burner flame, coals, plasma arc, or readout `color` in #RRGGBB hex (style default if empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "distillation", "alchemist", "madlab", "rack", "bioreactor":
 		default:
-			return clikit.Usagef("-preset must be distillation, alchemist, madlab, rack, or bioreactor, got %q", preset)
+			return clikit.Usagef("-style must be distillation, alchemist, madlab, rack, or bioreactor, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

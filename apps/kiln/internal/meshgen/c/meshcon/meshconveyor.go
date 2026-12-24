@@ -88,7 +88,7 @@ func mcnvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcnvDefaultPreset, "conveyor `preset`: straight, curve, incline, mining, scanner, or scifi")
+	fs.StringVar(&preset, "style", mcnvDefaultPreset, "conveyor `style`: straight, curve, incline, mining, scanner, or scifi")
 	fs.Float64Var(&scale, "scale", mcnvDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", mcnvDefaultLength, "conveyor `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", mcnvDefaultWidth, "belt `width` in meters (> 0)")
@@ -109,7 +109,7 @@ func mcnvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mcnvValidPreset(preset) {
-			return clikit.Usagef("-preset must be straight, curve, incline, mining, scanner, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be straight, curve, incline, mining, scanner, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1371,7 +1371,7 @@ func mcnvBuildScifi(b *mcnvBuckets, opts mcnvOptions, rng *mcnvRNG) {
 
 func mcnvBuild(opts mcnvOptions) (*scenemodel.Built, mcnvReport, error) {
 	if !mcnvValidPreset(opts.Preset) {
-		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: unknown preset %q", opts.Preset)
+		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: unknown style %q", opts.Preset)
 	}
 	if !mcnvValidColor(opts.Color) {
 		return nil, mcnvReport{}, fmt.Errorf("gen mesh conveyor: unknown color %q", opts.Color)

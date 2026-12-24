@@ -201,7 +201,7 @@ func TestMeshBarbellCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "barbell",
-		"-preset", "platform",
+		"-style", "platform",
 		"-scale", "1.0",
 		"-plates", "4",
 		"-bumper", "competition",
@@ -241,7 +241,7 @@ func TestMeshBarbellCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "barbell",
-		"-preset", "curlbar",
+		"-style", "curlbar",
 		"-bumper", "iron",
 		"-plates", "2",
 		"-o", outCurl,
@@ -260,7 +260,7 @@ func TestMeshBarbellCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "barbell"},
 		{"gen", "mesh", "barbell", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "barbell", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "barbell", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "barbell", "-bumper", "gold", "-o", outPath},
 		{"gen", "mesh", "barbell", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "barbell", "-scale", "-1.5", "-o", outPath},

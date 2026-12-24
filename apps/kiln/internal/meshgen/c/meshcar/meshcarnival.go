@@ -43,7 +43,7 @@ func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "carnival `preset`: booth, ticket, striker, funhouse, or midway")
+	fs.StringVar(&preset, "style", defaults.Preset, "carnival `style`: booth, ticket, striker, funhouse, or midway")
 	fs.Float64Var(&width, "width", defaults.Width, "overall prop `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall prop `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
@@ -72,7 +72,7 @@ func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "booth", "ticket", "striker", "funhouse", "midway":
 		default:
-			return clikit.Usagef("-preset must be booth, ticket, striker, funhouse, or midway, got %q", preset)
+			return clikit.Usagef("-style must be booth, ticket, striker, funhouse, or midway, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

@@ -45,7 +45,7 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "basketball prop `preset`: arena, streetball, driveway, court, or arcade")
+	fs.StringVar(&preset, "style", defaults.Preset, "basketball prop `style`: arena, streetball, driveway, court, or arcade")
 	fs.Float64Var(&height, "height", defaults.Height, "rim `height` above floor in meters (> 0; scales arcade unit proportionally)")
 	fs.Float64Var(&backboardWidth, "backboard-width", defaults.BackboardWidth, "backboard `width` in meters (> 0)")
 	fs.Float64Var(&backboardHeight, "backboard-height", defaults.BackboardHeight, "backboard `height` in meters (> 0)")
@@ -54,12 +54,12 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ball, "ball", defaults.Ball, "include ribbed leather basketball(s) with black seams")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial mesh `segments` for poles, rims, and basketballs (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for ball placement and clock variation")
-	fs.StringVar(&postColor, "post-color", "", "steel stanchion, gooseneck, or frame `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&padColor, "pad-color", "", "protective foam padding, ballast base, or ramp `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&glassColor, "glass-color", "", "tempered glass, acrylic, or backboard panel `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&rimColor, "rim-color", "", "breakaway steel rim `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&netColor, "net-color", "", "braided nylon or metallic chain net `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&ballColor, "ball-color", "", "pebbled leather basketball `color` in #RRGGBB hex (default: preset palette)")
+	fs.StringVar(&postColor, "post-color", "", "steel stanchion, gooseneck, or frame `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&padColor, "pad-color", "", "protective foam padding, ballast base, or ramp `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&glassColor, "glass-color", "", "tempered glass, acrylic, or backboard panel `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&rimColor, "rim-color", "", "breakaway steel rim `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&netColor, "net-color", "", "braided nylon or metallic chain net `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&ballColor, "ball-color", "", "pebbled leather basketball `color` in #RRGGBB hex (default: style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,7 +75,7 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arena", "streetball", "driveway", "court", "arcade":
 		default:
-			return clikit.Usagef("-preset must be arena, streetball, driveway, court, or arcade, got %q", preset)
+			return clikit.Usagef("-style must be arena, streetball, driveway, court, or arcade, got %q", preset)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {

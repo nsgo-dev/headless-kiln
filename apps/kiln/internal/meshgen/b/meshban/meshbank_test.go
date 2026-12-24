@@ -20,7 +20,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bank",
-		"-preset", "classical",
+		"-style", "classical",
 		"-width", "16",
 		"-depth", "12",
 		"-height", "10.5",
@@ -70,7 +70,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bank",
-		"-preset", "vault",
+		"-style", "vault",
 		"-vault-open", "0.75",
 		"-o", outVault,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshBankCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bank"},
 		{"gen", "mesh", "bank", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bank", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bank", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bank", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "bank", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "bank", "-height", "0", "-o", outPath},

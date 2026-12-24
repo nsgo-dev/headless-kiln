@@ -43,7 +43,7 @@ func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "bowling `preset`: lane, cosmic, pinset, ballrack, or skittles")
+	fs.StringVar(&preset, "style", defaults.Preset, "bowling `style`: lane, cosmic, pinset, ballrack, or skittles")
 	fs.Float64Var(&length, "length", defaults.Length, "lane or prop `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "lane or prop `width` in meters (> 0)")
 	fs.IntVar(&pins, "pins", defaults.Pins, "number of bowling `pins` in the rack (0..10)")
@@ -72,7 +72,7 @@ func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "lane", "cosmic", "pinset", "ballrack", "skittles":
 		default:
-			return clikit.Usagef("-preset must be lane, cosmic, pinset, ballrack, or skittles, got %q", preset)
+			return clikit.Usagef("-style must be lane, cosmic, pinset, ballrack, or skittles, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

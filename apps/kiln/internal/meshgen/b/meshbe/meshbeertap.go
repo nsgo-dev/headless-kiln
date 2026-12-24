@@ -85,12 +85,12 @@ func mbtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbtpDefaultPreset, "beer tap `preset`: tbar, bridge, kegerator, cask, tavern, or cyber")
+	fs.StringVar(&preset, "style", mbtpDefaultPreset, "beer tap `style`: tbar, bridge, kegerator, cask, tavern, or cyber")
 	fs.Float64Var(&scale, "scale", mbtpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&taps, "taps", mbtpDefaultTaps, "number of draft `faucets` (2..6)")
 	fs.IntVar(&pints, "pints", mbtpDefaultPints, "number of foaming pint glasses or wooden tankards on drip tray (0..4)")
 	fs.BoolVar(&lit, "lit", mbtpDefaultLit, "include backlit glowing tap medallions and neon accents")
-	fs.StringVar(&finish, "finish", "", "metallic `finish`: brass, chrome, copper, black, or cyber (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "metallic `finish`: brass, chrome, copper, black, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbtpDefaultSeed, "deterministic PRNG `seed` for handle profiles, foam variation, and pint placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -105,7 +105,7 @@ func mbtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mbtpValidPreset(preset) {
-			return clikit.Usagef("-preset must be tbar, bridge, kegerator, cask, tavern, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be tbar, bridge, kegerator, cask, tavern, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -199,7 +199,7 @@ func mbtpNormalizeOptions(opts mbtpOptions) (mbtpNormalizedOpts, error) {
 		preset = mbtpDefaultPreset
 	}
 	if !mbtpValidPreset(preset) {
-		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: invalid preset %q", opts.Preset)
+		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: invalid style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return mbtpNormalizedOpts{}, fmt.Errorf("gen mesh beertap: scale must be finite and > 0, got %v", opts.Scale)

@@ -224,7 +224,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "bleachers",
 		"-o", outJSON,
-		"-preset", "grandstand",
+		"-style", "grandstand",
 		"-rows", "8",
 		"-length", "12.0",
 		"-aisle=true",
@@ -257,7 +257,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "bleachers",
 		"-o", outPlain,
-		"-preset", "gym",
+		"-style", "gym",
 		"-rows", "5",
 		"-length", "7.5",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -275,7 +275,7 @@ func TestMeshBleachersCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bleachers"},
 		{"gen", "mesh", "bleachers", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bleachers", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bleachers", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bleachers", "-rows", "2", "-o", outPath},
 		{"gen", "mesh", "bleachers", "-rows", "13", "-o", outPath},
 		{"gen", "mesh", "bleachers", "-length", "0", "-o", outPath},

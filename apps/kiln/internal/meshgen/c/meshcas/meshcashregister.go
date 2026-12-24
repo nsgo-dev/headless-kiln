@@ -78,7 +78,7 @@ func mcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcrgrDefaultPreset, "cash register `preset`: antique, retro, pos, cafe, open, or scifi")
+	fs.StringVar(&preset, "style", mcrgrDefaultPreset, "cash register `style`: antique, retro, pos, cafe, open, or scifi")
 	fs.Float64Var(&scale, "scale", mcrgrDefaultScale, "uniform scale `factor` (> 0)")
 	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: slide the cash drawer open to reveal compartments, banknotes, and coins")
 	fs.BoolVar(&lit, "lit", true, "illuminate the display screen, price flags, or holographic emitter")
@@ -100,7 +100,7 @@ func mcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "antique", "retro", "pos", "cafe", "open", "scifi":
 		default:
-			return clikit.Usagef("-preset must be antique, retro, pos, cafe, open, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be antique, retro, pos, cafe, open, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1152,7 +1152,7 @@ func mcrgrBuildScene(opts mcrgrOptions) (*scenemodel.Built, mcrgrReport, error) 
 	case "scifi":
 		mcrgrBuildSciFi(rig, rng, drawerOpen)
 	default:
-		return nil, mcrgrReport{}, fmt.Errorf("gen mesh cashregister: unknown preset %q", opts.preset)
+		return nil, mcrgrReport{}, fmt.Errorf("gen mesh cashregister: unknown style %q", opts.preset)
 	}
 
 	if hasScanner {

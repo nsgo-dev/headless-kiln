@@ -85,7 +85,7 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcnbDefaultPreset, "ordnance `preset`: pyramid, triangular, chainshot, rack, mortar, or hotshot")
+	fs.StringVar(&preset, "style", mcnbDefaultPreset, "ordnance `style`: pyramid, triangular, chainshot, rack, mortar, or hotshot")
 	fs.Float64Var(&scale, "scale", mcnbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&layers, "layers", mcnbDefaultLayers, "number of stack `layers` or ordnance count (2..4)")
 	fs.BoolVar(&frame, "frame", mcnbDefaultFrame, "include oak shot-garland retaining frame, chocks, or hearth pad")
@@ -107,7 +107,7 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pyramid", "triangular", "chainshot", "rack", "mortar", "hotshot":
 		default:
-			return clikit.Usagef("-preset must be pyramid, triangular, chainshot, rack, mortar, or hotshot, got %q", preset)
+			return clikit.Usagef("-style must be pyramid, triangular, chainshot, rack, mortar, or hotshot, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -218,7 +218,7 @@ func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 	case "hotshot":
 		shotCount = mcnbBuildHotshot(buf, rng, r, opts)
 	default:
-		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: unsupported preset %q", opts.preset)
+		return nil, mcnbReport{}, fmt.Errorf("gen mesh cannonball: unsupported style %q", opts.preset)
 	}
 
 	allSubs := []*mcnbSubmesh{buf.shot, buf.oak, buf.iron, buf.stone, buf.fuse, buf.ember}

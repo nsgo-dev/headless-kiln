@@ -40,7 +40,7 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "fixture `style`: wheel, gothic, crystal, industrial, or one of "+strings.Join(mchndStyleNames, ", ")+", the medieval wrought-iron wheel, Baroque crystal palace and rustic antler lodge chandeliers (kiln gen mesh candelabra -preset baluster builds the standing candelabra)")
+	fs.StringVar(&style, "style", defaults.Style, "fixture `style`: wheel, gothic, crystal, industrial, or one of "+strings.Join(mchndStyleNames, ", ")+", the medieval wrought-iron wheel, Baroque crystal palace and rustic antler lodge chandeliers (kiln gen mesh candelabra -style baluster builds the standing candelabra)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "outer ring `radius` in metres (> 0)")
 	fs.Float64Var(&drop, "drop", defaults.Drop, "suspension `drop` height in metres (> 0)")
 	fs.IntVar(&lights, "lights", defaults.Lights, "number of candles or pendant `lights` around the fixture (4..16; default 8 with "+strings.Join(mchndStyleNames, ", ")+")")
@@ -71,7 +71,7 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return mchndRun(a, set, mchndArgs{style: styleNorm, width: width, depth: depth, height: height, lights: lights, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
 		}
 		if styleNorm == "candelabra" {
-			return clikit.Usagef("-style candelabra moved to kiln gen mesh candelabra -preset baluster, which takes the same flags with -arms for -lights")
+			return clikit.Usagef("-style candelabra moved to kiln gen mesh candelabra -style baluster, which takes the same flags with -arms for -lights")
 		}
 		for _, name := range []string{"width", "depth", "height"} {
 			if set[name] {

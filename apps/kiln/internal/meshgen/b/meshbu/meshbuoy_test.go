@@ -33,7 +33,7 @@ func TestMeshBuoyPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "buoy",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-lit=true",
 				"-bell=true",
 				"-scale", "1.0",
@@ -129,7 +129,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "buoy",
-			"-preset", "channel",
+			"-style", "channel",
 			"-color", col,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -186,7 +186,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 		{outC, "456"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "buoy", "-preset", "channel", "-seed", pair.seed, "-o", pair.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "buoy", "-style", "channel", "-seed", pair.seed, "-o", pair.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run %s failed: %d %s", pair.path, code, stderr.String())
 		}
 	}
@@ -217,7 +217,7 @@ func TestMeshBuoyCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "buoy"},
 		{"gen", "mesh", "buoy", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "buoy", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "buoy", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "buoy", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "buoy", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "buoy", "-color", "purple", "-o", outPath},

@@ -42,7 +42,7 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "architectural `preset`: colonnade, ruined, cloister, hypostyle, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "architectural `style`: colonnade, ruined, cloister, hypostyle, or scifi")
 	fs.IntVar(&count, "count", defaults.Count, "number of columns in the row `N` (2..16)")
 	fs.Float64Var(&spacing, "spacing", defaults.Spacing, "center-to-center column `spacing` in meters (> 0)")
 	fs.Float64Var(&columnHeight, "column-height", defaults.ColumnHeight, "column order `height` in meters (> 0)")
@@ -51,10 +51,10 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&damage, "damage", defaults.Damage, "weathering and fracture `damage` intensity (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "main shaft stone, marble, or alloy `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "plinth, capital, entablature, and arch trim `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent band, rubble, or emissive light strip `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&floorColor, "floor-color", defaults.FloorColor, "stylobate, paving, or deck plating `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "main shaft stone, marble, or alloy `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "plinth, capital, entablature, and arch trim `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent band, rubble, or emissive light strip `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&floorColor, "floor-color", defaults.FloorColor, "stylobate, paving, or deck plating `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "colonnade", "ruined", "cloister", "hypostyle", "scifi":
 		default:
-			return clikit.Usagef("-preset must be colonnade, ruined, cloister, hypostyle, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be colonnade, ruined, cloister, hypostyle, or scifi, got %q", preset)
 		}
 
 		if count < 2 || count > 16 {

@@ -90,10 +90,10 @@ func mbmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbmfDefaultPreset, "bamboo fence `preset`: kenninji, yotsume, gate, palisade, corner, or roof")
+	fs.StringVar(&preset, "style", mbmfDefaultPreset, "bamboo fence `style`: kenninji, yotsume, gate, palisade, corner, or roof")
 	fs.Float64Var(&scale, "scale", mbmfDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&length, "length", 0, "fence panel `length` in meters (0 uses preset default, otherwise 0.6..12.0)")
-	fs.Float64Var(&fenceHeight, "fence-height", 0, "fence `height` in meters (0 uses preset default, otherwise 0.5..5.0)")
+	fs.Float64Var(&length, "length", 0, "fence panel `length` in meters (0 uses style default, otherwise 0.6..12.0)")
+	fs.Float64Var(&fenceHeight, "fence-height", 0, "fence `height` in meters (0 uses style default, otherwise 0.5..5.0)")
 	fs.BoolVar(&knots, "knots", true, "include decorative black palm-twine lashing knots")
 	fs.StringVar(&finish, "finish", mbmfDefaultFinish, "bamboo `finish` palette: fresh, aged, charred, golden, or mossy")
 	fs.Int64Var(&seed, "seed", mbmfDefaultSeed, "deterministic PRNG `seed` for culm node and height variation")
@@ -113,7 +113,7 @@ func mbmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		case mbmfPresetKenninji, mbmfPresetYotsume, mbmfPresetGate,
 			mbmfPresetPalisade, mbmfPresetCorner, mbmfPresetRoof:
 		default:
-			return clikit.Usagef("-preset must be kenninji, yotsume, gate, palisade, corner, or roof, got %q", preset)
+			return clikit.Usagef("-style must be kenninji, yotsume, gate, palisade, corner, or roof, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1026,7 +1026,7 @@ func mbmfBuildScene(opts mbmfOptions) (*scenemodel.Built, mbmfResult, error) {
 	case mbmfPresetRoof:
 		b.buildRoof(length, fenceH)
 	default:
-		return nil, mbmfResult{}, fmt.Errorf("gen mesh bamboofence: unknown preset %q", opts.preset)
+		return nil, mbmfResult{}, fmt.Errorf("gen mesh bamboofence: unknown style %q", opts.preset)
 	}
 
 	pal := mbmfPaletteForFinish(opts.finish)

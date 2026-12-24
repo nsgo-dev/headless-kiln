@@ -101,7 +101,7 @@ func mctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&preset, "preset", mctcDefaultPreset, "catacombs `preset`: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed")
+	fs.StringVar(&preset, "style", mctcDefaultPreset, "catacombs `style`: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed")
 	fs.Float64Var(&scale, "scale", mctcDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&bays, "bays", mctcDefaultBays, "number of repeating tunnel or wall `bays` (1..5)")
 	fs.BoolVar(&alcoves, "alcoves", mctcDefaultAlcoves, "populate side wall burial niches with skulls, bones, urns, and candles")
@@ -127,7 +127,7 @@ func mctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mctcPresetCorridor, mctcPresetOssuary, mctcPresetCrossroad, mctcPresetSarcophagus, mctcPresetStairs, mctcPresetCollapsed:
 		default:
-			return clikit.Usagef("-preset must be corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed, got %q", preset)
+			return clikit.Usagef("-style must be corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1478,7 +1478,7 @@ func mctcBuild(opts mctcOptions) (*scenemodel.Built, mctcReport, error) {
 	case mctcPresetCollapsed:
 		mctcBuildCollapsed(opts, rng, bufs)
 	default:
-		return nil, mctcReport{}, fmt.Errorf("gen mesh catacombs: unknown preset %q", opts.Preset)
+		return nil, mctcReport{}, fmt.Errorf("gen mesh catacombs: unknown style %q", opts.Preset)
 	}
 
 	pal := mctcFinishPalette(opts.Finish)

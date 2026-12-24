@@ -75,7 +75,7 @@ func mchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mchkDefaultPreset, "checkout `preset`: supermarket, selfcheckout, convenience, express, fastfood, or cyber")
+	fs.StringVar(&preset, "style", mchkDefaultPreset, "checkout `style`: supermarket, selfcheckout, convenience, express, fastfood, or cyber")
 	fs.Float64Var(&scale, "scale", mchkDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&items, "items", true, "populate conveyor belt and shelves with groceries, candy, snacks, or trays")
 	fs.BoolVar(&lit, "lit", true, "include backlit lane-number lantern, status beacon, and glowing POS screens")
@@ -94,7 +94,7 @@ func mchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mchkValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be supermarket, selfcheckout, convenience, express, fastfood, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be supermarket, selfcheckout, convenience, express, fastfood, or cyber, got %q", preset)
 		}
 
 		colorNorm := strings.ToLower(strings.TrimSpace(color))
@@ -1212,13 +1212,13 @@ func mchkBuild(opts mchkOptions) (*scenemodel.Built, mchkReport, error) {
 	case "cyber":
 		mchkBuildCyber(opts, rng, b)
 	default:
-		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: unsupported preset %q", opts.Preset)
+		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: unsupported style %q", opts.Preset)
 	}
 
 	all := b.all()
 	bMin, bMax := mchkCombinedBounds(all)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: preset %q produced degenerate geometry", opts.Preset)
+		return nil, mchkReport{}, fmt.Errorf("gen mesh checkout: style %q produced degenerate geometry", opts.Preset)
 	}
 
 	shiftY := -bMin[1]

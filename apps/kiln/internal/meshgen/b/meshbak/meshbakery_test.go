@@ -19,7 +19,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bakery",
-		"-preset", "parisian",
+		"-style", "parisian",
 		"-width", "6.8",
 		"-depth", "5.0",
 		"-height", "4.4",
@@ -71,7 +71,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bakery",
-		"-preset", "modern",
+		"-style", "modern",
 		"-chimney=false",
 		"-tables", "1",
 		"-o", outModern,
@@ -90,7 +90,7 @@ func TestMeshBakeryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bakery"},
 		{"gen", "mesh", "bakery", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bakery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bakery", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bakery", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "bakery", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "bakery", "-height", "0", "-o", outPath},

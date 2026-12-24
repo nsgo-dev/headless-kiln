@@ -44,7 +44,7 @@ func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "courthouse `preset`: classical, colonial, artdeco, victorian, or courtroom")
+	fs.StringVar(&preset, "style", defaults.Preset, "courthouse `style`: classical, colonial, artdeco, victorian, or courtroom")
 	fs.Float64Var(&length, "length", defaults.Length, "footprint `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "footprint `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main building wall `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&steps, "steps", defaults.Steps, "grand entrance staircase `steps` (1..16)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for columns, domes, arches, and turrets (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for clock hands and detail variation")
-	fs.StringVar(&stoneColor, "stone-color", "", "primary stone, brick, or mahogany `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&roofColor, "roof-color", "", "copper dome, slate roof, or floor/ceiling `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "quoins, columns, cornice, or wood trim `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&clockColor, "clock-color", "", "gilded clock face, bronze door, or brass railing `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted arched window or interior lamp `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&stoneColor, "stone-color", "", "primary stone, brick, or mahogany `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", "", "copper dome, slate roof, or floor/ceiling `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "quoins, columns, cornice, or wood trim `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&clockColor, "clock-color", "", "gilded clock face, bronze door, or brass railing `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted arched window or interior lamp `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classical", "colonial", "artdeco", "victorian", "courtroom":
 		default:
-			return clikit.Usagef("-preset must be classical, colonial, artdeco, victorian, or courtroom, got %q", preset)
+			return clikit.Usagef("-style must be classical, colonial, artdeco, victorian, or courtroom, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

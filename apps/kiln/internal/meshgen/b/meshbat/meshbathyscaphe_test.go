@@ -188,7 +188,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bathyscaphe",
-		"-preset", "research",
+		"-style", "research",
 		"-scale", "1.25",
 		"-arms=true",
 		"-lit=true",
@@ -232,7 +232,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bathyscaphe",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh bathyscaphe scifi exit %d, stderr=%s", code, stderr.String())
@@ -249,7 +249,7 @@ func TestMeshBathyscapheCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bathyscaphe"},
 		{"gen", "mesh", "bathyscaphe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bathyscaphe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bathyscaphe", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bathyscaphe", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "bathyscaphe", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "bathyscaphe", "-scale", "101", "-o", outPath},

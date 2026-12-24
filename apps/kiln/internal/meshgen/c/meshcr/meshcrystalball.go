@@ -80,12 +80,12 @@ func mcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcrbDefaultPreset, "crystal ball `preset`: oracle, pedestal, fortune, gothic, conduit, or tripod")
+	fs.StringVar(&preset, "style", mcrbDefaultPreset, "crystal ball `style`: oracle, pedestal, fortune, gothic, conduit, or tripod")
 	fs.Float64Var(&scale, "scale", mcrbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&glow, "lit", mcrbDefaultGlow, "include emissive inner swirling arcane core and rune accents")
 	fs.StringVar(&color, "color", mcrbDefaultColor, "arcane glow and crystal tint `color`: violet, cyan, emerald, amber, or crimson")
 	fs.BoolVar(&rings, "rings", mcrbDefaultRings, "include floating concentric brass astrolabe rings (enabled by default for pedestal)")
-	fs.StringVar(&finish, "finish", "", "stand material `finish`: brass, silver, iron, gold, or stone (default: preset finish)")
+	fs.StringVar(&finish, "finish", "", "stand material `finish`: brass, silver, iron, gold, or stone (default: style finish)")
 	fs.Int64Var(&seed, "seed", mcrbDefaultSeed, "deterministic PRNG `seed` for nebula swirls, card scatter, and wax drips")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -144,7 +144,7 @@ func mcrbNormalizeOptions(opts mcrbOptions) (mcrbOptions, error) {
 	switch preset {
 	case "oracle", "pedestal", "fortune", "gothic", "conduit", "tripod":
 	default:
-		return mcrbOptions{}, fmt.Errorf("-preset must be oracle, pedestal, fortune, gothic, conduit, or tripod, got %q", opts.preset)
+		return mcrbOptions{}, fmt.Errorf("-style must be oracle, pedestal, fortune, gothic, conduit, or tripod, got %q", opts.preset)
 	}
 
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale <= 0 {

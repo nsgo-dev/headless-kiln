@@ -44,7 +44,7 @@ func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "aqueduct `preset`: roman, ruined, flume, industrial, or arcane")
+	fs.StringVar(&preset, "style", defaults.Preset, "aqueduct `style`: roman, ruined, flume, industrial, or arcane")
 	fs.IntVar(&bays, "bays", defaults.Bays, "number of arch or trestle `bays` (1..16)")
 	fs.IntVar(&tiers, "tiers", defaults.Tiers, "number of arcade or bracing `tiers` (1..3)")
 	fs.Float64Var(&baySpan, "bay-span", defaults.BaySpan, "center-to-center bay `span` in meters (> 0)")
@@ -54,10 +54,10 @@ func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&damage, "damage", defaults.Damage, "weathering and collapse `intensity` (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch and pipe curve `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for rubble, moss, and wave variation")
-	fs.StringVar(&stoneColor, "stone-color", "", "main masonry, timber, or steel `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&trimColor, "trim-color", "", "voussoir, cornice, catwalk, or bronze trim `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&waterColor, "water-color", "", "flowing water or mana stream `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&mossColor, "moss-color", "", "moss, rubble, concrete, or crystal accent `color` in #RRGGBB hex (defaults to preset palette)")
+	fs.StringVar(&stoneColor, "stone-color", "", "main masonry, timber, or steel `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&trimColor, "trim-color", "", "voussoir, cornice, catwalk, or bronze trim `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&waterColor, "water-color", "", "flowing water or mana stream `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&mossColor, "moss-color", "", "moss, rubble, concrete, or crystal accent `color` in #RRGGBB hex (defaults to style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "roman", "ruined", "flume", "industrial", "arcane":
 		default:
-			return clikit.Usagef("-preset must be roman, ruined, flume, industrial, or arcane, got %q", preset)
+			return clikit.Usagef("-style must be roman, ruined, flume, industrial, or arcane, got %q", preset)
 		}
 
 		if bays < 1 || bays > 16 {

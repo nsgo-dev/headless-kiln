@@ -44,7 +44,7 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "bazaar `preset`: souk, medieval, nightmarket, moroccan, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "bazaar `style`: souk, medieval, nightmarket, moroccan, or cyberpunk")
 	fs.Float64Var(&length, "length", defaults.Length, "bazaar street `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall bazaar `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall arcade/canopy `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&awnings, "awnings", defaults.Awnings, "include overhead draped canopies, pitched awnings, or rain canopies")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch, curve, and cylindrical `segments` (6..32)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for stall prop and canopy variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall/paving base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&awningAColor, "awning-a-color", defaults.AwningAColor, "primary awning/canopy `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&awningBColor, "awning-b-color", defaults.AwningBColor, "secondary awning/accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber/crate base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lantern/neon glow `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall/paving base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&awningAColor, "awning-a-color", defaults.AwningAColor, "primary awning/canopy `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&awningBColor, "awning-b-color", defaults.AwningBColor, "secondary awning/accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber/crate base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lantern/neon glow `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "souk", "medieval", "nightmarket", "moroccan", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be souk, medieval, nightmarket, moroccan, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be souk, medieval, nightmarket, moroccan, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

@@ -92,7 +92,7 @@ func TestMeshShipAnchorDeterminismAndOptions(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 	baseArgs := []string{
 		"gen", "mesh", "anchor",
-		"-preset", "oak-stock-admiralty",
+		"-style", "oak-stock-admiralty",
 		"-finish", "bronze",
 		"-chain=true",
 		"-wear", "0.6",
@@ -171,7 +171,7 @@ func TestMeshShipAnchorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "anchor",
-		"-preset", "naval-stockless",
+		"-style", "naval-stockless",
 		"-finish", "rusted",
 		"-chain=true",
 		"-wear", "0.75",
@@ -217,7 +217,7 @@ func TestMeshShipAnchorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "anchor",
-		"-preset", "four-fluke-grapnel",
+		"-style", "four-fluke-grapnel",
 		"-chain=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -238,17 +238,17 @@ func TestMeshShipAnchorCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty"}},
-		{"extra positional arg", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-o", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "anchor", "-preset", "mushroom", "-o", out}},
-		{"anchor-only flag", []string{"gen", "mesh", "anchor", "-preset", "naval-stockless", "-stock=false", "-o", out}},
-		{"shipanchor-only flag", []string{"gen", "mesh", "anchor", "-preset", "danforth", "-wear", "0.5", "-o", out}},
-		{"bad material", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-finish", "titanium", "-o", out}},
-		{"wear negative", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-wear", "-0.1", "-o", out}},
-		{"wear too high", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-wear", "1.5", "-o", out}},
-		{"negative height", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-height", "-1", "-o", out}},
-		{"too small width", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-width", "0.05", "-o", out}},
-		{"too large depth", []string{"gen", "mesh", "anchor", "-preset", "oak-stock-admiralty", "-depth", "40", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty"}},
+		{"extra positional arg", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "anchor", "-style", "mushroom", "-o", out}},
+		{"anchor-only flag", []string{"gen", "mesh", "anchor", "-style", "naval-stockless", "-stock=false", "-o", out}},
+		{"shipanchor-only flag", []string{"gen", "mesh", "anchor", "-style", "danforth", "-wear", "0.5", "-o", out}},
+		{"bad material", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-finish", "titanium", "-o", out}},
+		{"wear negative", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-wear", "-0.1", "-o", out}},
+		{"wear too high", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-wear", "1.5", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-height", "-1", "-o", out}},
+		{"too small width", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-width", "0.05", "-o", out}},
+		{"too large depth", []string{"gen", "mesh", "anchor", "-style", "oak-stock-admiralty", "-depth", "40", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

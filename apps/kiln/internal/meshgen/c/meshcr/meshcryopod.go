@@ -41,7 +41,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "cryopod `preset`: stasis, hypersleep, medtank, specimen, or capsule")
+	fs.StringVar(&preset, "style", defaults.Preset, "cryopod `style`: stasis, hypersleep, medtank, specimen, or capsule")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "chamber `radius` / half-width in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
 	fs.Float64Var(&length, "length", defaults.Length, "horizontal chamber `length` in meters (> 0, used by hypersleep)")
@@ -68,7 +68,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "stasis", "hypersleep", "medtank", "specimen", "capsule":
 		default:
-			return clikit.Usagef("-preset must be stasis, hypersleep, medtank, specimen, or capsule, got %q", preset)
+			return clikit.Usagef("-style must be stasis, hypersleep, medtank, specimen, or capsule, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

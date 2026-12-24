@@ -43,7 +43,7 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "crypt `preset`: catacomb, royal, ossuary, pharaoh, or barrow")
+	fs.StringVar(&preset, "style", defaults.Preset, "crypt `style`: catacomb, royal, ossuary, pharaoh, or barrow")
 	fs.Float64Var(&length, "length", defaults.Length, "chamber `length` along Z in meters (1.5..40)")
 	fs.Float64Var(&width, "width", defaults.Width, "chamber `width` along X in meters (1.5..40)")
 	fs.Float64Var(&height, "height", defaults.Height, "chamber `height` along Y in meters (1.5..40)")
@@ -52,11 +52,11 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&candles, "candles", defaults.Candles, "include emissive candle clusters, soul-flame braziers, or mist orbs")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch and column radial `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for masonry and prop variation")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "primary stone vault and wall `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "carved marble, sandstone, and sarcophagus `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&ironColor, "iron-color", defaults.IronColor, "wrought-iron gate, brazier, and chain `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded ornament, urn, and trim `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive flame, soul-fire, or mist `color` in #RRGGBB hex (default: preset palette)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "primary stone vault and wall `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "carved marble, sandstone, and sarcophagus `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&ironColor, "iron-color", defaults.IronColor, "wrought-iron gate, brazier, and chain `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded ornament, urn, and trim `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive flame, soul-fire, or mist `color` in #RRGGBB hex (default: style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "catacomb", "royal", "ossuary", "pharaoh", "barrow":
 		default:
-			return clikit.Usagef("-preset must be catacomb, royal, ossuary, pharaoh, or barrow, got %q", preset)
+			return clikit.Usagef("-style must be catacomb, royal, ossuary, pharaoh, or barrow, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 1.5 || length > 40 {

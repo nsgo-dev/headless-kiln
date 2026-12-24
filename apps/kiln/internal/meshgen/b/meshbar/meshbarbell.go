@@ -101,11 +101,11 @@ func mbrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "gym prop `preset`: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar")
+	fs.StringVar(&preset, "style", defaults.Preset, "gym prop `style`: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&plates, "plates", defaults.Plates, "number of bumper/iron `plates` per side (1..6)")
 	fs.IntVar(&dumbbells, "dumbbells", defaults.Dumbbells, "number of graduated hex dumbbell `pairs` for dumbbellrack (1..12)")
-	fs.IntVar(&kettlebells, "kettlebells", defaults.Kettlebells, "number of graduated cast-iron `kettlebells` for kettlebell preset (1..16)")
+	fs.IntVar(&kettlebells, "kettlebells", defaults.Kettlebells, "number of graduated cast-iron `kettlebells` for kettlebell style (1..16)")
 	fs.BoolVar(&chalk, "chalk", defaults.Chalk, "include a freestanding chalk bowl stand")
 	fs.StringVar(&bumper, "bumper", defaults.Bumper, "plate `style`: competition, black, iron, or chrome")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle placement variation")
@@ -124,7 +124,7 @@ func mbrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "olympic", "platform", "dumbbellrack", "kettlebell", "platetree", "curlbar":
 		default:
-			return clikit.Usagef("-preset must be olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar, got %q", preset)
+			return clikit.Usagef("-style must be olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar, got %q", preset)
 		}
 
 		bumper = strings.ToLower(strings.TrimSpace(bumper))
@@ -285,7 +285,7 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 			mbrbAddChalkStand(mats, mbrbVec3{0.85, 0, -0.22}, rng)
 		}
 	default:
-		return nil, mbrbReport{}, fmt.Errorf("gen mesh barbell: unknown preset %q", opts.Preset)
+		return nil, mbrbReport{}, fmt.Errorf("gen mesh barbell: unknown style %q", opts.Preset)
 	}
 
 	type matEntry struct {

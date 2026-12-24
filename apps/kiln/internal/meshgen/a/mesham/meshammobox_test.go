@@ -147,7 +147,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ammobox",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-finish", "scifi",
 		"-scale", "1.2",
 		"-open", "1",
@@ -192,7 +192,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "ammobox",
-			"-preset", "can",
+			"-style", "can",
 			"-finish", fin,
 			"-rounds", "6",
 			"-seed", "3",
@@ -213,7 +213,7 @@ func TestMeshAmmoBoxCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "ammobox"},
 		{"gen", "mesh", "ammobox", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "ammobox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ammobox", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "ammobox", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "ammobox", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "ammobox", "-rounds", "-1", "-o", outPath},

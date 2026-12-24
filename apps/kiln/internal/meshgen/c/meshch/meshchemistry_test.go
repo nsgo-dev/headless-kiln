@@ -19,7 +19,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "chemistry",
-		"-preset", "distillation",
+		"-style", "distillation",
 		"-scale", "1.2",
 		"-width", "0.80",
 		"-height", "0.60",
@@ -70,7 +70,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "chemistry",
-		"-preset", "alchemist",
+		"-style", "alchemist",
 		"-tubes", "5",
 		"-flasks", "3",
 		"-o", outAlch,
@@ -89,7 +89,7 @@ func TestMeshChemistryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "chemistry"},
 		{"gen", "mesh", "chemistry", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "chemistry", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "chemistry", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "chemistry", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "chemistry", "-height", "0", "-o", outPath},

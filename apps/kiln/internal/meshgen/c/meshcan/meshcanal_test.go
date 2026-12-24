@@ -20,7 +20,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "canal",
-		"-preset", "venetian",
+		"-style", "venetian",
 		"-length", "14",
 		"-channel-width", "5.0",
 		"-wall-height", "2.4",
@@ -71,7 +71,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "canal",
-		"-preset", "lock",
+		"-style", "lock",
 		"-bridge=false",
 		"-o", outLock,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshCanalCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "canal"},
 		{"gen", "mesh", "canal", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "canal", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "canal", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "canal", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "canal", "-channel-width", "-1", "-o", outPath},
 		{"gen", "mesh", "canal", "-wall-height", "0", "-o", outPath},

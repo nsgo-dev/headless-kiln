@@ -174,7 +174,7 @@ func TestMeshClockTowerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "clocktower",
-		"-preset", "steampunk",
+		"-style", "steampunk",
 		"-finish", "steampunk",
 		"-scale", "1.5",
 		"-hour", "11",
@@ -220,7 +220,7 @@ func TestMeshClockTowerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "clocktower",
-		"-preset", "campanile",
+		"-style", "campanile",
 		"-bell=false",
 		"-o", outCampanile,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -241,7 +241,7 @@ func TestMeshClockTowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "clocktower"},
 		{"gen", "mesh", "clocktower", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "clocktower", "-preset", "pagoda", "-o", outPath},
+		{"gen", "mesh", "clocktower", "-style", "pagoda", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "clocktower", "-hour", "-1", "-o", outPath},

@@ -44,7 +44,7 @@ func mbxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "arena `preset`: ring, octagon, gymbag, vintage, or cyber")
+	fs.StringVar(&preset, "style", defaults.Preset, "arena `style`: ring, octagon, gymbag, vintage, or cyber")
 	fs.Float64Var(&size, "size", defaults.Size, "ring or arena `width` in meters (> 0)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "platform deck `elevation` in meters (> 0)")
 	fs.Float64Var(&postHeight, "post-height", defaults.PostHeight, "corner post or cage `height` above deck in meters (> 0)")
@@ -74,7 +74,7 @@ func mbxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ring", "octagon", "gymbag", "vintage", "cyber":
 		default:
-			return clikit.Usagef("-preset must be ring, octagon, gymbag, vintage, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be ring, octagon, gymbag, vintage, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(size) || math.IsInf(size, 0) || size <= 0 {

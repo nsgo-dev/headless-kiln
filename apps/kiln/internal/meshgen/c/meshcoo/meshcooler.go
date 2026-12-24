@@ -93,11 +93,11 @@ func mclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "cooler `preset`: classic, rotomolded, vintage, jug, wheeled, or cryo")
+	fs.StringVar(&preset, "style", defaults.Preset, "cooler `style`: classic, rotomolded, vintage, jug, wheeled, or cryo")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	clikit.OpenSwitchVar(fs, &openLid, "open", defaults.Open, "open `fraction`, 0 or 1: open lid to reveal interior ice bed and drinks")
 	fs.IntVar(&drinks, "drinks", defaults.Drinks, "number of beverage cans or bottles nestled in ice (0..10)")
-	fs.StringVar(&color, "color", defaults.Color, "shell `color` override: red, blue, tan, orange, mint, or white (empty uses preset default)")
+	fs.StringVar(&color, "color", defaults.Color, "shell `color` override: red, blue, tan, orange, mint, or white (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for ice and drink placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -114,7 +114,7 @@ func mclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classic", "rotomolded", "vintage", "jug", "wheeled", "cryo":
 		default:
-			return clikit.Usagef("-preset must be classic, rotomolded, vintage, jug, wheeled, or cryo, got %q", preset)
+			return clikit.Usagef("-style must be classic, rotomolded, vintage, jug, wheeled, or cryo, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -341,7 +341,7 @@ func mclrBuild(opts mclrOptions) (*scenemodel.Built, mclrReport, error) {
 	switch preset {
 	case "classic", "rotomolded", "vintage", "jug", "wheeled", "cryo":
 	default:
-		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: unsupported preset %q", opts.Preset)
+		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mclrReport{}, fmt.Errorf("gen mesh cooler: scale must be finite and > 0, got %v", opts.Scale)

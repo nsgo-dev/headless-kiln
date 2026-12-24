@@ -85,13 +85,13 @@ func mblcBleachersDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mblcDefaultPreset, "bleacher `preset`: aluminum, grandstand, gym, bucket, wood, or pressbox")
+	fs.StringVar(&preset, "style", mblcDefaultPreset, "bleacher `style`: aluminum, grandstand, gym, bucket, wood, or pressbox")
 	fs.IntVar(&rows, "rows", mblcDefaultRows, "number of seating `rows` (3..12)")
 	fs.Float64Var(&length, "length", mblcDefaultLength, "overall bleacher `length` along X in meters (2..60)")
 	fs.BoolVar(&aisle, "aisle", true, "include center stair aisle with non-slip treads and handrail")
 	fs.BoolVar(&roof, "roof", false, "include overhead shade roof canopy")
 	fs.BoolVar(&rails, "rails", true, "include rear and side safety guardrails")
-	fs.StringVar(&color, "color", "", "primary seating/accent `color`: aluminum, wood, blue, red, or green (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "primary seating/accent `color`: aluminum, wood, blue, red, or green (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mblcDefaultSeed, "deterministic PRNG `seed` for subtle structural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -108,7 +108,7 @@ func mblcBleachersDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 		switch preset {
 		case "aluminum", "grandstand", "gym", "bucket", "wood", "pressbox":
 		default:
-			return clikit.Usagef("-preset must be aluminum, grandstand, gym, bucket, wood, or pressbox, got %q", preset)
+			return clikit.Usagef("-style must be aluminum, grandstand, gym, bucket, wood, or pressbox, got %q", preset)
 		}
 
 		if rows < mblcMinRows || rows > mblcMaxRows {
@@ -402,7 +402,7 @@ func mblcBuild(opts mblcOptions) (*scenemodel.Built, mblcReport, error) {
 	case "pressbox":
 		mblcBuildPressbox(opts, rng, mats, effectiveRoof)
 	default:
-		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: unknown preset %q", opts.Preset)
+		return nil, mblcReport{}, fmt.Errorf("gen mesh bleachers: unknown style %q", opts.Preset)
 	}
 
 	matDefs := []struct {

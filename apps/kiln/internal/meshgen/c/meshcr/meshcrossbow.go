@@ -84,12 +84,12 @@ func mxcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "crossbow `preset`: arbalest, repeating, tactical, pistol, gothic, or mounted")
+	fs.StringVar(&preset, "style", defaults.Preset, "crossbow `style`: arbalest, repeating, tactical, pistol, gothic, or mounted")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform world `scale` multiplier (> 0)")
 	fs.BoolVar(&bolt, "bolt", defaults.Bolt, "include a loaded bolt on the flight rail")
 	fs.BoolVar(&scope, "scope", defaults.Scope, "mount an optical scope or aperture sight on the upper rail")
 	fs.BoolVar(&drawn, "drawn", defaults.Drawn, "draw the bowstring back to the latch (false = braced rest pose)")
-	fs.StringVar(&finish, "finish", defaults.Finish, "material `finish`: medieval, tactical, gothic, or hunter (default: preset-matched)")
+	fs.StringVar(&finish, "finish", defaults.Finish, "material `finish`: medieval, tactical, gothic, or hunter (default: style-matched)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func mxcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arbalest", "repeating", "tactical", "pistol", "gothic", "mounted":
 		default:
-			return clikit.Usagef("-preset must be arbalest, repeating, tactical, pistol, gothic, or mounted, got %q", preset)
+			return clikit.Usagef("-style must be arbalest, repeating, tactical, pistol, gothic, or mounted, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1447,7 +1447,7 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 	case "mounted":
 		mxcbBuildMounted(&mb, opts, rng)
 	default:
-		return nil, mxcbReport{}, fmt.Errorf("gen mesh crossbow: unknown preset %q", opts.Preset)
+		return nil, mxcbReport{}, fmt.Errorf("gen mesh crossbow: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y = 0.

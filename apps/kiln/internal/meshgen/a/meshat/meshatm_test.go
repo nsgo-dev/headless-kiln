@@ -188,7 +188,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "atm",
-		"-preset", "bank",
+		"-style", "bank",
 		"-scale", "1.1",
 		"-lit=true",
 		"-canopy=true",
@@ -229,7 +229,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	outDriveup := filepath.Join(dir, "driveup.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "atm", "-preset", "driveup", "-o", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "atm", "-style", "driveup", "-o", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh atm driveup exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDriveup) || !strings.Contains(stdout.String(), "preset=driveup") || !strings.Contains(stdout.String(), "canopy=true") {
@@ -241,7 +241,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"gen", "mesh", "atm", "-preset", preset, "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "atm", "-style", preset, "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh atm %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
 		if _, err := os.Stat(out); err != nil {
@@ -257,7 +257,7 @@ func TestMeshATMCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "atm"},
 		{"gen", "mesh", "atm", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "atm", "-preset", "vault", "-o", outPath},
+		{"gen", "mesh", "atm", "-style", "vault", "-o", outPath},
 		{"gen", "mesh", "atm", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "atm", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "atm", "-color", "purple", "-o", outPath},

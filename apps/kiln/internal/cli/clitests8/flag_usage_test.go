@@ -155,6 +155,12 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "checkpoint", "-preset", "olive"); !strings.Contains(stderr, "-preset is now -finish\n") {
 		t.Errorf("kiln gen mesh checkpoint -preset: stderr %q lacks the hint", stderr)
 	}
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "abacus", "-preset", "soroban"); !strings.Contains(stderr, "-preset is now -style\n") {
+		t.Errorf("kiln gen mesh abacus -preset: stderr %q lacks the hint", stderr)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "extrude", "-preset", "x"); strings.Contains(stderr, "is now") {
+		t.Errorf("extrude keeps its -preset, yet -preset points at -style: %q", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
 		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)
 	}
@@ -281,7 +287,12 @@ func TestTextureGeneratorWxH(t *testing.T) {
 	}
 }
 
-// TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names.
+// keepsOldName lists, per RenamedFlags entry, the commands that define both names because their old flag means something else there: a tool's -preset is a parameter bundle applied to its input next to a -style.
+var keepsOldName = map[string]map[string]bool{
+	"preset": {"extrude": true, "touchkit": true, "gen tex ceramic": true, "gen tex circuitry": true, "gen tex leather": true},
+}
+
+// TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names unless keepsOldName lists it.
 func TestRenamedFlagsAreUsed(t *testing.T) {
 	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]
 	for _, g := range cligen.Catalog {
@@ -295,7 +306,7 @@ func TestRenamedFlagsAreUsed(t *testing.T) {
 		for old, name := range clikit.RenamedFlags {
 			if fs.Lookup(name) != nil {
 				used[name] = true
-				if fs.Lookup(old) != nil {
+				if fs.Lookup(old) != nil && !keepsOldName[old][c.Name] {
 					t.Errorf("kiln %s defines both -%s and -%s, which replaced it", c.Name, old, name)
 				}
 			}

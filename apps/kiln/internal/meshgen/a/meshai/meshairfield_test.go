@@ -19,7 +19,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "airfield",
-		"-preset", "modern",
+		"-style", "modern",
 		"-runway-length", "40",
 		"-runway-width", "12",
 		"-tower-height", "11",
@@ -68,7 +68,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "airfield",
-		"-preset", "bush",
+		"-style", "bush",
 		"-windsock=false",
 		"-light-pairs", "4",
 		"-o", outBush,
@@ -87,7 +87,7 @@ func TestMeshAirfieldCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "airfield"},
 		{"gen", "mesh", "airfield", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "airfield", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "airfield", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "airfield", "-runway-length", "0", "-o", outPath},
 		{"gen", "mesh", "airfield", "-runway-width", "-2", "-o", outPath},
 		{"gen", "mesh", "airfield", "-tower-height", "0", "-o", outPath},

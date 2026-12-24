@@ -20,7 +20,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "aqueduct",
-		"-preset", "roman",
+		"-style", "roman",
 		"-bays", "4",
 		"-tiers", "2",
 		"-bay-span", "4.5",
@@ -71,7 +71,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "aqueduct",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-bays", "3",
 		"-tiers", "2",
 		"-o", outArcane,
@@ -90,7 +90,7 @@ func TestMeshAqueductCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "aqueduct"},
 		{"gen", "mesh", "aqueduct", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "aqueduct", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "aqueduct", "-bays", "0", "-o", outPath},
 		{"gen", "mesh", "aqueduct", "-bays", "17", "-o", outPath},
 		{"gen", "mesh", "aqueduct", "-tiers", "0", "-o", outPath},

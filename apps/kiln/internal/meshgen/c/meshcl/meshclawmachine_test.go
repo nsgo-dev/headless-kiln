@@ -22,7 +22,7 @@ func TestMeshClawMachineAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "clawmachine",
-				"-preset", preset,
+				"-style", preset,
 				"-prizes", "10",
 				"-lit=true",
 				"-claw-drop", "0.4",
@@ -116,7 +116,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 	// Determinism: two identical runs must produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "clawmachine", "-preset", "arcade", "-prizes", "14", "-color", "blue", "-claw-drop", "0.65", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "clawmachine", "-style", "arcade", "-prizes", "14", "-color", "blue", "-claw-drop", "0.65", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -194,7 +194,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "clawmachine",
-		"-preset", "ufo",
+		"-style", "ufo",
 		"-color", "yellow",
 		"-prizes", "12",
 		"-o", outPlain,
@@ -214,7 +214,7 @@ func TestMeshClawMachineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "clawmachine"},
 		{"gen", "mesh", "clawmachine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "clawmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "clawmachine", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "clawmachine", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "clawmachine", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "clawmachine", "-prizes", "3", "-o", outPath},

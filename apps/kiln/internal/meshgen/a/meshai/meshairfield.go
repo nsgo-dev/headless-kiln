@@ -43,7 +43,7 @@ func mafdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "airfield `preset`: modern, ww2, desert, carrier, or bush")
+	fs.StringVar(&preset, "style", defaults.Preset, "airfield `style`: modern, ww2, desert, carrier, or bush")
 	fs.Float64Var(&runwayLength, "runway-length", defaults.RunwayLength, "runway strip `length` in meters (> 0)")
 	fs.Float64Var(&runwayWidth, "runway-width", defaults.RunwayWidth, "runway strip `width` in meters (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", defaults.TowerHeight, "control tower or main mast `height` in meters (> 0)")
@@ -71,7 +71,7 @@ func mafdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "modern", "ww2", "desert", "carrier", "bush":
 		default:
-			return clikit.Usagef("-preset must be modern, ww2, desert, carrier, or bush, got %q", preset)
+			return clikit.Usagef("-style must be modern, ww2, desert, carrier, or bush, got %q", preset)
 		}
 
 		if math.IsNaN(runwayLength) || math.IsInf(runwayLength, 0) || runwayLength <= 0 {

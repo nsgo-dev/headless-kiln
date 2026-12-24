@@ -19,7 +19,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "colosseum",
-		"-preset", "roman",
+		"-style", "roman",
 		"-radius-x", "30",
 		"-radius-z", "24",
 		"-height", "18",
@@ -68,7 +68,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "colosseum",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-radius-x", "26",
 		"-radius-z", "26",
 		"-height", "15",
@@ -88,7 +88,7 @@ func TestMeshColosseumCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "colosseum"},
 		{"gen", "mesh", "colosseum", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "colosseum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "colosseum", "-radius-x", "0", "-o", outPath},
 		{"gen", "mesh", "colosseum", "-radius-z", "-2", "-o", outPath},
 		{"gen", "mesh", "colosseum", "-height", "0", "-o", outPath},

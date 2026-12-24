@@ -110,7 +110,7 @@ func mbuymDefaultDims(style string) (diameter, height float64) {
 	}
 }
 
-// mbuymPresets are the -preset values of gen mesh buoy that build the buoys kiln gen mesh buoymarker built before it was merged into buoy, each naming the buoymarker style it builds.
+// mbuymPresets are the -style values of gen mesh buoy that build the buoys kiln gen mesh buoymarker built before it was merged into buoy, each naming the buoymarker style it builds.
 var mbuymPresets = map[string]string{
 	"channel-lantern": mbuymStyleChannel,
 	"weather-sensor":  mbuymStyleWeather,
@@ -152,7 +152,7 @@ type mbuyVariantArgs struct {
 func mbuymRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
 	for _, name := range []string{"scale", "bell", "width", "depth"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	diameter, height := v.own.diameter, v.own.height
@@ -168,12 +168,12 @@ func mbuymRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
 		return clikit.Usagef("-diameter must be 0 or finite in [%.1f, %.1f], got %v", mbuymMinDiameter, mbuymMaxDiameter, diameter)
 	}
 	if !mbuymIsFinite(height) || height < 0 || (height > 0 && (height < mbuymMinHeight || height > mbuymMaxHeight)) {
-		return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f] with -preset %s, got %v", mbuymMinHeight, mbuymMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f] with -style %s, got %v", mbuymMinHeight, mbuymMaxHeight, v.preset, height)
 	}
 
 	matNorm := strings.ToLower(strings.TrimSpace(v.color))
 	if matNorm != "" && !mbuymValidMaterial(matNorm) {
-		return clikit.Usagef("-color must be port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel with -preset %s, got %q", v.preset, v.color)
+		return clikit.Usagef("-color must be port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel with -style %s, got %q", v.preset, v.color)
 	}
 
 	opts := mbuymOptions{

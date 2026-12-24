@@ -210,7 +210,7 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "compass",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-scale", "1.5",
 		"-heading", "270",
 		"-open=1",
@@ -251,7 +251,7 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "compass",
-		"-preset", "binnacle",
+		"-style", "binnacle",
 		"-open=0",
 		"-finish", "aged",
 		"-o", outBinnacle,
@@ -273,7 +273,7 @@ func TestMeshCompassCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "compass"},
 		{"gen", "mesh", "compass", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "compass", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "compass", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "compass", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "compass", "-scale", "101", "-o", outPath},
 		{"gen", "mesh", "compass", "-heading", "-1", "-o", outPath},

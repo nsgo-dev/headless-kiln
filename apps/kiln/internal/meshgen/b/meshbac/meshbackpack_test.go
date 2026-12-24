@@ -34,7 +34,7 @@ func TestMeshBackpackAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "backpack",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -139,7 +139,7 @@ func TestMeshBackpackFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "backpack",
-			"-preset", "tactical",
+			"-style", "tactical",
 			"-color", "tan",
 			"-bedroll=true",
 			"-pouches", "3",
@@ -173,7 +173,7 @@ func TestMeshBackpackFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "backpack",
-		"-preset", "tactical",
+		"-style", "tactical",
 		"-color", "tan",
 		"-bedroll=true",
 		"-pouches", "3",
@@ -243,7 +243,7 @@ func TestMeshBackpackCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "backpack"}},
 		{"extra positional arg", []string{"gen", "mesh", "backpack", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "backpack", "-preset", "medieval", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "backpack", "-style", "medieval", "-o", out}},
 		{"bad color", []string{"gen", "mesh", "backpack", "-color", "neonpink", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "backpack", "-scale", "0", "-o", out}},
 		{"scale negative", []string{"gen", "mesh", "backpack", "-scale", "-1", "-o", out}},

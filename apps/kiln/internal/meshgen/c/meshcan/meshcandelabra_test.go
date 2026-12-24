@@ -259,7 +259,7 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "candelabra",
-		"-preset", "table",
+		"-style", "table",
 		"-scale", "1.2",
 		"-arms", "5",
 		"-lit=true",
@@ -288,7 +288,7 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "candelabra",
-		"-preset", "melted",
+		"-style", "melted",
 		"-finish", "iron",
 		"-arms", "7",
 		"-o", outPlain,
@@ -307,7 +307,7 @@ func TestMeshCandelabraCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "candelabra"},
 		{"gen", "mesh", "candelabra", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "candelabra", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "candelabra", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "candelabra", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "candelabra", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "candelabra", "-arms", "4", "-o", outPath},

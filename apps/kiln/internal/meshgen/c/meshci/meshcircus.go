@@ -43,7 +43,7 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "tent `preset`: bigtop, twinpole, royal, haunted, or bazaar")
+	fs.StringVar(&preset, "style", defaults.Preset, "tent `style`: bigtop, twinpole, royal, haunted, or bazaar")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "tent base `radius` in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "side wall eave `height` in meters (> 0)")
 	fs.Float64Var(&peakHeight, "peak-height", defaults.PeakHeight, "roof peak `height` in meters (> wall-height)")
@@ -52,11 +52,11 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&guyRopes, "guy-ropes", defaults.GuyRopes, "add perimeter guy-ropes and ground stakes")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and roof curve `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for flag, lantern, and lean variation")
-	fs.StringVar(&stripeAColor, "stripe-a-color", "", "primary canvas stripe `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&stripeBColor, "stripe-b-color", "", "secondary canvas stripe `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&poleColor, "pole-color", "", "timber or metal pole and stake `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&ropeColor, "rope-color", "", "guy-rope, braid, and hardware `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive carnival bulb or lantern `color` in #RRGGBB hex (default per preset)")
+	fs.StringVar(&stripeAColor, "stripe-a-color", "", "primary canvas stripe `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&stripeBColor, "stripe-b-color", "", "secondary canvas stripe `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&poleColor, "pole-color", "", "timber or metal pole and stake `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&ropeColor, "rope-color", "", "guy-rope, braid, and hardware `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive carnival bulb or lantern `color` in #RRGGBB hex (default per style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bigtop", "twinpole", "royal", "haunted", "bazaar":
 		default:
-			return clikit.Usagef("-preset must be bigtop, twinpole, royal, haunted, or bazaar, got %q", preset)
+			return clikit.Usagef("-style must be bigtop, twinpole, royal, haunted, or bazaar, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

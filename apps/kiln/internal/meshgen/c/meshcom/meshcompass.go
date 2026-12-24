@@ -78,11 +78,11 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcmpDefaultPreset, "compass `preset`: pocket, binnacle, lensatic, arcane, sundial, or chart")
+	fs.StringVar(&preset, "style", mcmpDefaultPreset, "compass `style`: pocket, binnacle, lensatic, arcane, sundial, or chart")
 	fs.Float64Var(&scale, "scale", mcmpDefaultScale, "uniform `scale` multiplier (0.01..100)")
 	fs.Float64Var(&heading, "heading", mcmpDefaultHeading, "magnetic needle bearing `degrees` (0..360)")
 	clikit.OpenSwitchVar(fs, &open, "open", mcmpDefaultOpen, "open `fraction`, 0 or 1: open hinged lid, hood shutter, gnomon, or astrolabe rings")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: brass, aged, olive, silver, or arcane (default: preset finish)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: brass, aged, olive, silver, or arcane (default: style finish)")
 	fs.Int64Var(&seed, "seed", mcmpDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		switch preset {
 		case "pocket", "binnacle", "lensatic", "arcane", "sundial", "chart":
 		default:
-			return clikit.Usagef("-preset must be pocket, binnacle, lensatic, arcane, sundial, or chart, got %q", preset)
+			return clikit.Usagef("-style must be pocket, binnacle, lensatic, arcane, sundial, or chart, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mcmpMinScale || scale > mcmpMaxScale {
@@ -1288,7 +1288,7 @@ func mcmpBuild(opts mcmpOptions) (*scenemodel.Built, mcmpReport, error) {
 	case "chart":
 		mcmpBuildChart(rig, opts, rng)
 	default:
-		return nil, mcmpReport{}, fmt.Errorf("gen mesh compass: unknown preset %q", opts.Preset)
+		return nil, mcmpReport{}, fmt.Errorf("gen mesh compass: unknown style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

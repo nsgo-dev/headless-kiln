@@ -82,7 +82,7 @@ func mbblDefaultColorForStyle(style string) string {
 	}
 }
 
-// mbblPresets are the -preset values of gen mesh buoy that build the buoys kiln gen mesh buoybell built before it was merged into buoy, each naming the buoybell style it builds.
+// mbblPresets are the -style values of gen mesh buoy that build the buoys kiln gen mesh buoybell built before it was merged into buoy, each naming the buoybell style it builds.
 var mbblPresets = map[string]string{
 	"bell":           "bell",
 	"gong":           "gong",
@@ -96,11 +96,11 @@ var mbblPresetNames = []string{"bell", "gong", "discus-weather"}
 func mbblRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
 	for _, name := range []string{"scale", "bell", "diameter"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	if !strings.EqualFold(filepath.Ext(v.out), ".glb") {
-		return clikit.Usagef("-o must end in .glb with -preset %s, got %q", v.preset, v.out)
+		return clikit.Usagef("-o must end in .glb with -style %s, got %q", v.preset, v.out)
 	}
 	styleNorm := mbblPresets[v.preset]
 	colorNorm := strings.ToLower(strings.TrimSpace(v.color))
@@ -110,7 +110,7 @@ func mbblRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
 		switch colorNorm {
 		case "red", "green", "yellow":
 		default:
-			return clikit.Usagef("-color must be red, green, or yellow with -preset %s, got %q", v.preset, v.color)
+			return clikit.Usagef("-color must be red, green, or yellow with -style %s, got %q", v.preset, v.color)
 		}
 	}
 	width, depth := v.own.width, v.own.depth
@@ -134,7 +134,7 @@ func mbblRun(a *clikit.IO, set map[string]bool, v mbuyVariantArgs) error {
 		return clikit.Usagef("-depth must be finite and in [%.1f, %.1f], got %v", mbblMinWidth, mbblMaxWidth, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mbblMinHeight || height > mbblMaxHeight {
-		return clikit.Usagef("-height must be finite and in [%.1f, %.1f] with -preset %s, got %v", mbblMinHeight, mbblMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be finite and in [%.1f, %.1f] with -style %s, got %v", mbblMinHeight, mbblMaxHeight, v.preset, height)
 	}
 
 	opts := mbblOptions{

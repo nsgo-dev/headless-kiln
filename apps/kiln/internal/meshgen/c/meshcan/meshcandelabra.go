@@ -92,18 +92,18 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	bal := authormeshbook.DefaultMeshChandelierOptions()
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcndDefaultPreset, "candelabra `preset`: table, floor, gothic, wall, menorah, melted, or baluster, the standing candelabra with a pedestal base, baluster stem and S-curved branches")
+	fs.StringVar(&preset, "style", mcndDefaultPreset, "candelabra `style`: table, floor, gothic, wall, menorah, melted, or baluster, the standing candelabra with a pedestal base, baluster stem and S-curved branches")
 	fs.Float64Var(&scale, "scale", mcndDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.IntVar(&arms, "arms", mcndDefaultArms, "number of candle `arms` (3, 5, or 7; 4..16 and default 8 with -preset baluster)")
+	fs.IntVar(&arms, "arms", mcndDefaultArms, "number of candle `arms` (3, 5, or 7; 4..16 and default 8 with -style baluster)")
 	fs.BoolVar(&lit, "lit", mcndDefaultLit, "include emissive teardrop candle flames")
 	fs.BoolVar(&drips, "drips", mcndDefaultDrips, "include melted wax drip ridges")
 	fs.StringVar(&finish, "finish", mcndDefaultFinish, "metal `finish`: brass, silver, iron, gilded, or weathered")
 	fs.Int64Var(&seed, "seed", mcndDefaultSeed, "deterministic PRNG `seed` for candle height and wax drip variation")
-	fs.Float64Var(&radius, "radius", bal.Radius, "branch `radius` in metres with -preset baluster (> 0)")
-	fs.Float64Var(&drop, "drop", bal.Drop, "standing `height` in metres with -preset baluster (> 0)")
-	fs.StringVar(&frameColor, "frame-color", bal.FrameColor, "frame sRGB `#RRGGBB` base color with -preset baluster (empty uses #c49e52)")
-	fs.StringVar(&candleColor, "candle-color", bal.CandleColor, "wax candle sRGB `#RRGGBB` base color with -preset baluster")
-	fs.StringVar(&glowColor, "glow-color", bal.GlowColor, "emissive flame sRGB `#RRGGBB` glow color with -preset baluster")
+	fs.Float64Var(&radius, "radius", bal.Radius, "branch `radius` in metres with -style baluster (> 0)")
+	fs.Float64Var(&drop, "drop", bal.Drop, "standing `height` in metres with -style baluster (> 0)")
+	fs.StringVar(&frameColor, "frame-color", bal.FrameColor, "frame sRGB `#RRGGBB` base color with -style baluster (empty uses #c49e52)")
+	fs.StringVar(&candleColor, "candle-color", bal.CandleColor, "wax candle sRGB `#RRGGBB` base color with -style baluster")
+	fs.StringVar(&glowColor, "glow-color", bal.GlowColor, "emissive flame sRGB `#RRGGBB` glow color with -style baluster")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -123,13 +123,13 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range []string{"radius", "drop", "frame-color", "candle-color", "glow-color"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies only to -preset %s", name, mcndBalusterPreset)
+				return clikit.Usagef("-%s applies only to -style %s", name, mcndBalusterPreset)
 			}
 		}
 		switch presetNorm {
 		case "table", "floor", "gothic", "wall", "menorah", "melted":
 		default:
-			return clikit.Usagef("-preset must be table, floor, gothic, wall, menorah, melted, or baluster, got %q", preset)
+			return clikit.Usagef("-style must be table, floor, gothic, wall, menorah, melted, or baluster, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1177,7 +1177,7 @@ func mcndBuildScene(opts mcndOptions) (*scenemodel.Built, mcndReport, error) {
 	case "melted":
 		mcndBuildMelted(metal, stone, wax, wick, flame, opts, rng)
 	default:
-		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: unsupported preset %q", opts.Preset)
+		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: unsupported style %q", opts.Preset)
 	}
 
 	slots := []*mcndSlot{metal, stone, wax, wick, flame}
@@ -1192,7 +1192,7 @@ func mcndBuildScene(opts mcndOptions) (*scenemodel.Built, mcndReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: preset %q produced no geometry", opts.Preset)
+		return nil, mcndReport{}, fmt.Errorf("gen mesh candelabra: style %q produced no geometry", opts.Preset)
 	}
 
 	scaleF := float32(opts.Scale)

@@ -158,7 +158,7 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "archery",
-		"-preset", "range",
+		"-style", "range",
 		"-theme", "medieval",
 		"-scale", "1.1",
 		"-arrows", "6",
@@ -200,7 +200,7 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "archery",
-		"-preset", "kyudo",
+		"-style", "kyudo",
 		"-theme", "kyudo",
 		"-arrows", "3",
 		"-bows", "1",
@@ -221,7 +221,7 @@ func TestMeshArcheryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "archery"},
 		{"gen", "mesh", "archery", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "archery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "archery", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "archery", "-theme", "neon", "-o", outPath},
 		{"gen", "mesh", "archery", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "archery", "-scale", "-1", "-o", outPath},

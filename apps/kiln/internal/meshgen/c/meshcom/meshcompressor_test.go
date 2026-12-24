@@ -192,7 +192,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "compressor",
 		"-o", outPath,
-		"-preset", "towable",
+		"-style", "towable",
 		"-scale", "1.1",
 		"-hose=true",
 		"-gauges=true",
@@ -253,7 +253,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	code = Run([]string{
 		"gen", "mesh", "compressor",
 		"-o", plainOut,
-		"-preset", "screw",
+		"-style", "screw",
 		"-hose=false",
 		"-gauges=false",
 	}, nil, &stdout, &stderr)
@@ -271,7 +271,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "mesh", "compressor"}},
 		{"positional-arg", []string{"gen", "mesh", "compressor", "-o", outPath, "extra"}},
-		{"bad-preset", []string{"gen", "mesh", "compressor", "-o", outPath, "-preset", "steam"}},
+		{"bad-style", []string{"gen", "mesh", "compressor", "-o", outPath, "-style", "steam"}},
 		{"bad-color", []string{"gen", "mesh", "compressor", "-o", outPath, "-color", "purple"}},
 		{"scale-too-low", []string{"gen", "mesh", "compressor", "-o", outPath, "-scale", "0.1"}},
 		{"scale-too-high", []string{"gen", "mesh", "compressor", "-o", outPath, "-scale", "5.0"}},

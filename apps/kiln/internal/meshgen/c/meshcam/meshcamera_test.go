@@ -19,7 +19,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "camera",
-		"-preset", "slr",
+		"-style", "slr",
 		"-scale", "1.2",
 		"-lens-length", "1.4",
 		"-lens-radius", "1.1",
@@ -65,7 +65,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "camera",
-		"-preset", "bellows",
+		"-style", "bellows",
 		"-o", outBellows,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh camera bellows exit %d, stderr=%s", code, stderr.String())
@@ -82,7 +82,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "camera",
-		"-preset", "cinema",
+		"-style", "cinema",
 		"-tripod=false",
 		"-o", outCinema,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -100,7 +100,7 @@ func TestMeshCameraCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "camera"},
 		{"gen", "mesh", "camera", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "camera", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "camera", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "camera", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "camera", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "camera", "-lens-length", "0.1", "-o", outPath},

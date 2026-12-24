@@ -104,10 +104,10 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mastDefaultPreset, "astrolabe `preset`: planispheric, mariner, spherical, arcane, pedestal, or monument")
+	fs.StringVar(&preset, "style", mastDefaultPreset, "astrolabe `style`: planispheric, mariner, spherical, arcane, pedestal, or monument")
 	fs.Float64Var(&scale, "scale", mastDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&rotation, "rotation", mastDefaultRotation, "alidade and rete rotation `angle` in degrees (0..360)")
-	fs.IntVar(&rings, "rings", mastDefaultRings, "concentric gimbal `rings` for spherical and arcane presets (2..5)")
+	fs.IntVar(&rings, "rings", mastDefaultRings, "concentric gimbal `rings` for spherical and arcane styles (2..5)")
 	fs.BoolVar(&glow, "lit", false, "include emissive star and rune crystal accents (defaults true for arcane)")
 	fs.StringVar(&finish, "finish", mastDefaultFinish, "metal `finish`: brass, bronze, gold, silver, or arcane")
 	fs.Int64Var(&seed, "seed", mastDefaultSeed, "deterministic PRNG `seed` for star pointers and ring orientations")
@@ -126,7 +126,7 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "planispheric", "mariner", "spherical", "arcane", "pedestal", "monument":
 		default:
-			return clikit.Usagef("-preset must be planispheric, mariner, spherical, arcane, pedestal, or monument, got %q", preset)
+			return clikit.Usagef("-style must be planispheric, mariner, spherical, arcane, pedestal, or monument, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -292,7 +292,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 	case "monument":
 		mastBuildMonument(body, inlay, gilt, stand, crystal, rotRad, glow, rng)
 	default:
-		return nil, mastReport{}, fmt.Errorf("gen mesh astrolabe: unknown preset %q", opts.Preset)
+		return nil, mastReport{}, fmt.Errorf("gen mesh astrolabe: unknown style %q", opts.Preset)
 	}
 
 	builders := []*mastBuilder{body, inlay, gilt, stand, crystal}

@@ -77,11 +77,11 @@ func mbrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbrzDefaultPreset, "brazier `preset`: tripod, temple, hanging, gothic, roman, or wall")
+	fs.StringVar(&preset, "style", mbrzDefaultPreset, "brazier `style`: tripod, temple, hanging, gothic, roman, or wall")
 	fs.Float64Var(&scale, "scale", mbrzDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include glowing ember bed and stylized flame mesh")
 	fs.StringVar(&flameColor, "flame-color", mbrzDefaultFlameColor, "flame and ember `color`: fire, arcane, fel, or frost")
-	fs.StringVar(&finish, "finish", "", "material `finish`: iron, bronze, stone, gilded, or rusted (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: iron, bronze, stone, gilded, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbrzDefaultSeed, "deterministic PRNG `seed` for coal and flame variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mbrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tripod", "temple", "hanging", "gothic", "roman", "wall":
 		default:
-			return clikit.Usagef("-preset must be tripod, temple, hanging, gothic, roman, or wall, got %q", preset)
+			return clikit.Usagef("-style must be tripod, temple, hanging, gothic, roman, or wall, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mbrzMinScale || scale > mbrzMaxScale {
@@ -1360,7 +1360,7 @@ func mbrzBuild(opts mbrzOptions) (*scenemodel.Built, mbrzReport, error) {
 	case "wall":
 		mbrzBuildWall(body, trim, coal, ember, flame, opts.Lit, rng)
 	default:
-		return nil, mbrzReport{}, fmt.Errorf("gen mesh brazier: unsupported preset %q", opts.Preset)
+		return nil, mbrzReport{}, fmt.Errorf("gen mesh brazier: unsupported style %q", opts.Preset)
 	}
 
 	type mbrzSlot struct {

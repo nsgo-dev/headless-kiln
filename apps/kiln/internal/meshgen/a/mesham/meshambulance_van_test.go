@@ -29,7 +29,7 @@ func TestMeshAmbulanceVanAllStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "ambulance",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-width", "2.35",
 				"-length", "6.40",
 				"-height", "2.85",
@@ -263,32 +263,32 @@ func TestMeshAmbulanceVanValidationErrors(t *testing.T) {
 		},
 		{
 			name: "bad_style",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "hovercraft", "-o", out},
-			want: "-preset",
+			args: []string{"gen", "mesh", "ambulance", "-style", "hovercraft", "-o", out},
+			want: "-style",
 		},
 		{
 			name: "bad_width",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "modular", "-width", "0.5", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-style", "modular", "-width", "0.5", "-o", out},
 			want: "-width",
 		},
 		{
 			name: "bad_length",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "euro", "-length", "15.0", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-style", "euro", "-length", "15.0", "-o", out},
 			want: "-length",
 		},
 		{
 			name: "bad_height",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "field", "-height", "1.0", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-style", "field", "-height", "1.0", "-o", out},
 			want: "-height",
 		},
 		{
 			name: "box_flag_on_modular",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "modular", "-door-open", "0.5", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-style", "modular", "-door-open", "0.5", "-o", out},
 			want: "-door-open",
 		},
 		{
 			name: "open_on_box",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "box", "-open", "1", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-style", "box", "-open", "1", "-o", out},
 			want: "-open",
 		},
 		{

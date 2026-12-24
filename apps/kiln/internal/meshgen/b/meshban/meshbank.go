@@ -44,20 +44,20 @@ func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "bank `preset`: classical, frontier, artdeco, vault, or cyberpunk")
-	fs.Float64Var(&width, "width", defaults.Width, "overall building `width` in meters (> 0; uses preset default when unset)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "overall building `depth` in meters (> 0; uses preset default when unset)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall building `height` in meters (> 0; uses preset default when unset)")
-	fs.IntVar(&columns, "columns", defaults.Columns, "column, fin, or vault locking-bolt `count` (2..16; uses preset default when unset)")
-	fs.IntVar(&steps, "steps", defaults.Steps, "entry stair `steps` (1..12; uses preset default when unset)")
+	fs.StringVar(&preset, "style", defaults.Preset, "bank `style`: classical, frontier, artdeco, vault, or cyberpunk")
+	fs.Float64Var(&width, "width", defaults.Width, "overall building `width` in meters (> 0; uses style default when unset)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall building `depth` in meters (> 0; uses style default when unset)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall building `height` in meters (> 0; uses style default when unset)")
+	fs.IntVar(&columns, "columns", defaults.Columns, "column, fin, or vault locking-bolt `count` (2..16; uses style default when unset)")
+	fs.IntVar(&steps, "steps", defaults.Steps, "entry stair `steps` (1..12; uses style default when unset)")
 	fs.Float64Var(&vaultOpen, "vault-open", defaults.VaultOpen, "vault door swing `fraction` in [0, 1] (0=closed, 1=open)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curve `segments` for columns, arches, and vault door (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for architectural detail variation")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "stone/brick/concrete structure `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "brushed steel/bronze/tin hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded brass trim and medallion `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted window and atrium glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive ticker/status or boardwalk accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "stone/brick/concrete structure `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "brushed steel/bronze/tin hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded brass trim and medallion `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted window and atrium glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive ticker/status or boardwalk accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classical", "frontier", "artdeco", "vault", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be classical, frontier, artdeco, vault, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be classical, frontier, artdeco, vault, or cyberpunk, got %q", preset)
 		}
 
 		setFlags := map[string]bool{}

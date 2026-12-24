@@ -34,7 +34,7 @@ func TestMeshCannonballAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "cannonball",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-layers", "3",
 				"-seed", "42",
 				"-json",
@@ -132,7 +132,7 @@ func TestMeshCannonballFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "cannonball",
-			"-preset", "pyramid",
+			"-style", "pyramid",
 			"-layers", "4",
 			"-finish", "rusted",
 			"-scale", "1.25",
@@ -206,7 +206,7 @@ func TestMeshCannonballCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cannonball"},
 		{"gen", "mesh", "cannonball", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cannonball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cannonball", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "cannonball", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "cannonball", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "cannonball", "-scale", "-1.5", "-o", outPath},

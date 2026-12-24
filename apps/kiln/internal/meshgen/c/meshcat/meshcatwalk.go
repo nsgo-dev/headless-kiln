@@ -43,7 +43,7 @@ func mctwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "catwalk `preset`: straight, junction, suspended, refinery, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "catwalk `style`: straight, junction, suspended, refinery, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "catwalk span `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "walkway deck `width` in meters (> 0)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "walkway deck `elevation` above ground in meters (> 0)")
@@ -72,7 +72,7 @@ func mctwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "straight", "junction", "suspended", "refinery", "scifi":
 		default:
-			return clikit.Usagef("-preset must be straight, junction, suspended, refinery, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be straight, junction, suspended, refinery, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

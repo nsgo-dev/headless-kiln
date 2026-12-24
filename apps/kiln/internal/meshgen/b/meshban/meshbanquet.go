@@ -85,13 +85,13 @@ func mbnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbnqDefaultPreset, "banquet `preset`: royal, viking, tavern, gothic, outdoor, or round")
+	fs.StringVar(&preset, "style", mbnqDefaultPreset, "banquet `style`: royal, viking, tavern, gothic, outdoor, or round")
 	fs.Float64Var(&scale, "scale", mbnqDefaultScale, "uniform `scale` factor (> 0, <= 10)")
 	fs.IntVar(&seats, "seats", mbnqDefaultSeats, "number of place settings (4..12)")
 	fs.BoolVar(&feast, "feast", true, "populate table with platters, goblets, tankards, and bread")
 	fs.BoolVar(&candles, "candles", true, "include lit table candelabras")
 	fs.BoolVar(&cloth, "cloth", true, "include draped table runner or tablecloth")
-	fs.StringVar(&finish, "finish", "", "material `finish`: royal, oak, viking, gothic, or rustic (empty selects preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: royal, oak, viking, gothic, or rustic (empty selects style default)")
 	fs.Int64Var(&seed, "seed", mbnqDefaultSeed, "deterministic PRNG `seed` for prop placement and cloth variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func mbnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mbnqValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be royal, viking, tavern, gothic, outdoor, or round, got %q", preset)
+			return clikit.Usagef("-style must be royal, viking, tavern, gothic, outdoor, or round, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > mbnqMaxScale {
@@ -331,7 +331,7 @@ type mbnqBuckets struct {
 
 func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 	if !mbnqValidPreset(opts.Preset) {
-		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: unknown preset %q", opts.Preset)
+		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: unknown style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 || opts.Scale > mbnqMaxScale {
 		return nil, mbnqReport{}, fmt.Errorf("gen mesh banquet: invalid scale %v", opts.Scale)

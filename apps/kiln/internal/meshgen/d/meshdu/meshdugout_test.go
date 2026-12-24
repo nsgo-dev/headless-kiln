@@ -235,13 +235,13 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// The park style moved to gen mesh baseball -preset park-dugout.
+	// The park style moved to gen mesh baseball -style park-dugout.
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{"gen", "mesh", "dugout", "-style", "park", "-o", filepath.Join(dir, "park.glb")}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("gen mesh dugout -style park exit %d, want %d", code, ExitUsage)
 	}
-	if !strings.Contains(stderr.String(), "gen mesh baseball -preset park-dugout") || !strings.Contains(stderr.String(), "-fence-height for -height") {
+	if !strings.Contains(stderr.String(), "gen mesh baseball -style park-dugout") || !strings.Contains(stderr.String(), "-fence-height for -height") {
 		t.Fatalf("stderr %q does not name the replacement", stderr.String())
 	}
 

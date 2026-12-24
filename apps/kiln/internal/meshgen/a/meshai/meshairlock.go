@@ -87,13 +87,13 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", malcDefaultPreset, "airlock `preset`: bulkhead, iris, chamber, vault, submarine, breached, or one of "+strings.Join(malkdPresetNames, ", ")+", the pressurized starship airlock, submarine wheel-dogged bulkhead and bunker blast vault door sized by -width, -depth and -height")
+	fs.StringVar(&preset, "style", malcDefaultPreset, "airlock `style`: bulkhead, iris, chamber, vault, submarine, breached, or one of "+strings.Join(malkdPresetNames, ", ")+", the pressurized starship airlock, submarine wheel-dogged bulkhead and bunker blast vault door sized by -width, -depth and -height")
 	fs.Float64Var(&scale, "scale", malcDefaultScale, "uniform `scale` multiplier (> 0); "+strings.Join(malkdPresetNames, ", ")+" take -width, -depth and -height")
 	fs.Float64Var(&open, "open", malcDefaultOpen, "door leaf opening `fraction` (0.0..1.0)")
 	fs.BoolVar(&locked, "locked", malcDefaultLocked, "set red locked status LEDs instead of green open status LEDs")
 	fs.BoolVar(&hazard, "hazard", malcDefaultHazard, "include yellow/black caution threshold stripes")
 	fs.StringVar(&finish, "finish", malcDefaultFinish, "armor surface `finish`: titanium, white, industrial, olive, or rusted")
-	fs.StringVar(&material, "material", malkdDefaultMaterial, "surface `material` preset with "+strings.Join(malkdPresetNames, ", ")+": steel, titanium, naval, weathered, or ceramic; the other presets take -finish")
+	fs.StringVar(&material, "material", malkdDefaultMaterial, "surface `material` preset with "+strings.Join(malkdPresetNames, ", ")+": steel, titanium, naval, weathered, or ceramic; the other styles take -finish")
 	fs.Float64Var(&width, "width", malkdDefaultWidth, "overall assembly `width` along X in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
 	fs.Float64Var(&depth, "depth", malkdDefaultDepth, "overall bulkhead frame `depth` along Z in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
 	fs.Float64Var(&height, "height", malkdDefaultHeight, "overall assembly `height` along Y in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
@@ -121,11 +121,11 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bulkhead", "iris", "chamber", "vault", "submarine", "breached":
 		default:
-			return clikit.Usagef("-preset must be bulkhead, iris, chamber, vault, submarine, breached, or %s, got %q", strings.Join(malkdPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be bulkhead, iris, chamber, vault, submarine, breached, or %s, got %q", strings.Join(malkdPresetNames, ", "), preset)
 		}
 		for _, name := range []string{"material", "width", "depth", "height", "lit"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(malkdPresetNames, ", "))
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(malkdPresetNames, ", "))
 			}
 		}
 
@@ -1391,7 +1391,7 @@ func malcBuildScene(opts malcOptions) (*scenemodel.Built, malcReport, error) {
 	case "breached":
 		malcBuildBreached(mats, opts, rng)
 	default:
-		return nil, malcReport{}, fmt.Errorf("gen mesh airlock: unsupported preset %q", opts.preset)
+		return nil, malcReport{}, fmt.Errorf("gen mesh airlock: unsupported style %q", opts.preset)
 	}
 
 	hullCol, doorCol, hullRough, hullMetal, doorRough, doorMetal := malcFinishColors(opts.finish)
