@@ -1,4 +1,4 @@
-// Package spritelit previews a sprite and its normal map lit as NSGo Game's 2D lighting shades them at run time: every frame is lights2d's CPU ShadeNormalMap output for a point light orbiting the sprite, ambient alone, or a directional light, with lights2d's own occluders casting the shadows. Light textures, shadow tints and specular maps are left out because lights2d's normal-map shading ignores them: https://github.com/nsgo-dev/nsgo-game/issues/4158.
+// Package spritelit previews a sprite and its normal and specular maps lit as NSGo Game's 2D lighting shades them at run time: every frame is lights2d's CPU ShadeNormalMapSpecular output for a point light orbiting the sprite, ambient alone, or a directional light, with lights2d's own occluders casting the shadows.
 package spritelit
 
 import (
@@ -32,6 +32,8 @@ type Options struct {
 	LightRadius float64
 	// Occluders are rectangles in the sprite's pixels (top left 0,0, y down), which may reach past it; every light casts shadows from them.
 	Occluders []image.Rectangle
+	// Specular, when set, is the specular map aligned with the sprite whose RGB scaled by alpha weights lights2d's Blinn-Phong highlight, at lights2d.DefaultShininess.
+	Specular *image.NRGBA
 }
 
 // DefaultOptions returns the defaults of kiln texspritelight -preview.
@@ -120,6 +122,13 @@ func render(diffuse, normalMap *image.NRGBA, opts Options, extras bool) (Report,
 		}
 	}
 	diffuse, normalMap = origin(diffuse), origin(normalMap)
+	spec := opts.Specular
+	if spec != nil {
+		if sw, sh := spec.Bounds().Dx(), spec.Bounds().Dy(); sw != w || sh != h {
+			return Report{}, fmt.Errorf("spritelit: specular map is %dx%d, the sprite %dx%d", sw, sh, w, h)
+		}
+		spec = origin(spec)
+	}
 
 	long := max(w, h)
 	margin := max(4, (long+2)/4)
@@ -151,7 +160,7 @@ func render(diffuse, normalMap *image.NRGBA, opts Options, extras bool) (Report,
 		l := lights2d.NewLight(float32(lx)+m, float32(ly)+m, float32(radius), opts.LightColor)
 		l.Height = float32(opts.LightZ)
 		l.CastShadows = len(occ) > 0
-		shaded := lights2d.ShadeNormalMapWithOccluders(diffuse, normalMap, m, m, opts.Ambient, []*lights2d.Light{l}, float32(opts.LightZ), occ)
+		shaded := lights2d.ShadeNormalMapSpecular(diffuse, normalMap, spec, 0, m, m, opts.Ambient, []*lights2d.Light{l}, float32(opts.LightZ), occ)
 		f := Frame{Label: fmt.Sprintf("%g", math.Round(deg*10)/10), Kind: "point", LightX: round3(lx), LightY: round3(ly)}
 		f.Image, f.MeanLuma = compose(shaded, cw, ch, margin, opts.Occluders, opts.LightColor, image.Pt(int(math.Floor(lx))+margin, int(math.Floor(ly))+margin), true)
 		report.Frames = append(report.Frames, f)
@@ -169,7 +178,7 @@ func render(diffuse, normalMap *image.NRGBA, opts Options, extras bool) (Report,
 	dl := lights2d.NewDirectionalLight(DirectionalAngle, opts.LightColor, 1)
 	dl.CastShadows = len(occ) > 0
 	scene.DirectionalLights = []*lights2d.DirectionalLight{dl}
-	shaded = scene.ShadeNormalMap(diffuse, normalMap, m, m, float32(opts.LightZ))
+	shaded = scene.ShadeNormalMapSpecular(diffuse, normalMap, spec, 0, m, m, float32(opts.LightZ), ^uint32(0))
 	f = Frame{Label: "dir", Kind: "directional"}
 	f.Image, f.MeanLuma = compose(shaded, cw, ch, margin, opts.Occluders, 0, image.Point{}, false)
 	report.Frames = append(report.Frames, f)

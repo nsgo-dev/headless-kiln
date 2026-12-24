@@ -84,8 +84,16 @@ func (t template) expand(fields map[string]string) string {
 	return b.String()
 }
 
-// cardFields returns every field of def a template may name, with the display name and the layout's overrides for the card applied.
-func cardFields(def *deck.Definition, name string, over map[string]string) map[string]string {
+// cardFields returns every field of def a template may name, with the display name and the layout's overrides for the card applied. The card set's text, after tr translates it when it is a string table key, gives the rules in place of RulesText, its flavour the flavor field, and its attributes the attrs.<name> fields.
+func cardFields(def *deck.Definition, name string, tr func(string) string, over map[string]string) (map[string]string, error) {
+	rules := RulesText(def)
+	if def.Text != "" {
+		s, err := def.FormatText(tr(def.Text))
+		if err != nil {
+			return nil, fmt.Errorf("cardface: card %s: text: %w", def.ID, err)
+		}
+		rules = s
+	}
 	f := map[string]string{
 		FieldID:       def.ID,
 		FieldName:     name,
@@ -95,7 +103,13 @@ func cardFields(def *deck.Definition, name string, over map[string]string) map[s
 		FieldTarget:   def.Target,
 		FieldKeywords: strings.Join(def.Keywords, ", "),
 		FieldUpgrade:  def.Upgrade,
-		FieldRules:    RulesText(def),
+		FieldRules:    rules,
+	}
+	if def.Flavor != "" {
+		f[FieldFlavor] = tr(def.Flavor)
+	}
+	for k, v := range def.Attrs {
+		f[AttrsPrefix+"."+k] = v
 	}
 	for _, e := range def.Effects {
 		for _, k := range sortedKeys(e.Args) {
@@ -108,7 +122,7 @@ func cardFields(def *deck.Definition, name string, over map[string]string) map[s
 	for k, v := range over {
 		f[k] = v
 	}
-	return f
+	return f, nil
 }
 
 // RulesText writes a card's rules from its effects in order, one sentence each, then its keywords: "Deal 6 damage." "Draw 2 cards.\nExhaust."

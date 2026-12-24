@@ -193,8 +193,6 @@ func defineUiscreens(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return err
 		}
 		doc.Issues = set.Check(th)
-		// gameui's theme cannot picture sliders and toggles (nsgo-game#4105), so they draw in the theme's colours.
-		doc.Notes = append(doc.Notes, "sliders and toggles draw in the theme's colours: an NSGo Game theme cannot picture them (https://github.com/nsgo-dev/nsgo-game/issues/4105)")
 		if !asJSON {
 			for _, s := range doc.Screens {
 				fmt.Fprintln(a.Stdout, s.File)

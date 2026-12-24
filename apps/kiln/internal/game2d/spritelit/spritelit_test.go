@@ -184,6 +184,7 @@ func TestPreviewErrors(t *testing.T) {
 		{"light z", func(o *Options) { o.LightZ = 0 }},
 		{"radius", func(o *Options) { o.LightRadius = -1 }},
 		{"occluder", func(o *Options) { o.Occluders = []image.Rectangle{{}} }},
+		{"specular size", func(o *Options) { o.Specular = image.NewNRGBA(image.Rect(0, 0, 4, 4)) }},
 	} {
 		opts := DefaultOptions()
 		tc.edit(&opts)
@@ -216,4 +217,36 @@ func TestPreviewGolden(t *testing.T) {
 		t.Fatalf("golden is %dx%d, over 64x36", w, h)
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "disc-right-left.png"), strip, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.01})
+}
+
+// TestPreviewSpecular holds that a specular map adds lights2d's highlight, which it shades normal-mapped sprites with since NSGo Game 4158: a fully specular disc is brighter where the light shines than the same disc without the map, and an all-zero map changes nothing.
+func TestPreviewSpecular(t *testing.T) {
+	const size = 24
+	diffuse, normal := disc(t, size, true)
+	opts := DefaultOptions()
+	opts.Frames = 4
+	plain, err := Preview(diffuse, normal, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Specular = image.NewNRGBA(diffuse.Rect)
+	dark, err := Preview(diffuse, normal, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range opts.Specular.Pix {
+		opts.Specular.Pix[i] = 255
+	}
+	shiny, err := Preview(diffuse, normal, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range plain.Frames {
+		if !bytes.Equal(plain.Frames[i].Image.Pix, dark.Frames[i].Image.Pix) {
+			t.Errorf("frame %s: an all-zero specular map changed the shading", plain.Frames[i].Label)
+		}
+	}
+	if s, p := shiny.Frames[0].MeanLuma, plain.Frames[0].MeanLuma; !(s > p) {
+		t.Errorf("light from the right: mean luma %v with the specular map, %v without", s, p)
+	}
 }

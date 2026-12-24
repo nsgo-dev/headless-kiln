@@ -77,6 +77,13 @@ func TestCropsetEndToEnd(t *testing.T) {
 			t.Errorf("crop %d: %+v, %v", i, k, err)
 		}
 	}
+	if doc.CropsYAML != filepath.Join(dir, FileCrops) {
+		t.Errorf("crops document %q", doc.CropsYAML)
+	}
+	book, err := farming.LoadCropsFS(os.DirFS(dir), FileCrops)
+	if err != nil || len(book.Crops) != 2 || book.Crops[0].ID != "tomato" || len(book.Crops[0].Frames) != 6 || book.Crops[0].WitheredFrame != "tomato_withered" {
+		t.Fatalf("NSGo Game reads the crops document as %+v: %v", book, err)
+	}
 	src, err := os.ReadFile(doc.Go)
 	if err != nil || !bytes.Contains(src, []byte("package farmart")) || !bytes.Contains(src, []byte(`Tomato     = farming.CropKind{ID: "tomato", Stages: 6, DaysPerStage: 2}`)) {
 		t.Errorf("Go file %v:\n%s", err, src)

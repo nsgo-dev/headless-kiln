@@ -365,15 +365,12 @@ func keyFrames(frames []*image.NRGBA, opts Options) ([]*image.NRGBA, KeyReport, 
 	}
 	rep.Color = fmt.Sprintf("#%02x%02x%02x", key.R, key.G, key.B)
 	rep.Tolerance, rep.Softness, rep.Despill = opts.Tolerance, opts.Softness, opts.Despill
-	ko := ngsf.KeyOptions{Color: key, Tolerance: unit8(opts.Tolerance), Softness: unit8(opts.Softness), Despill: opts.Despill}
+	ko := ngsf.KeyOptions{Color: key, Tolerance: unit8(opts.Tolerance), Softness: unit8(opts.Softness), Despill: opts.Despill, EdgeWidth: SpillBand}
 	keyed, err := ngsf.ChromaKey(frames, ko)
 	if err != nil {
 		return nil, rep, err
 	}
 	for i, f := range keyed {
-		decontaminate(frames[i], f, key, opts.Despill)
-		despillBand(f, key, opts.Despill)
-		clearTransparent(f)
 		r := residue(f, key, float64(ko.Tolerance)+float64(ko.Softness))
 		rep.Residue = max(rep.Residue, round6(r))
 		if r > ResidueLimit {
@@ -421,18 +418,15 @@ func borderColor(frames []*image.NRGBA) (color.NRGBA, bool) {
 	return color.NRGBA{med(rs), med(gs), med(bs), 255}, true
 }
 
-// MixOffLine is how far, in RGB units, an edge pixel may lie from the line between its subject colour and the key for decontaminate to read it as a mix of the two.
-const MixOffLine = 24
-
-// SpillBand is how many pixels in from the matte's edge despill reaches. ngsf.ChromaKey despills only pixels it left partly transparent and opaque pixels beside a fully transparent one, but an anti-aliased edge mixes the backdrop into a pixel or two further in, behind the partly transparent ones, and those keep the key's tint.
+// SpillBand is how many pixels in from the matte's edge despill reaches, ngsf.KeyOptions.EdgeWidth: an anti-aliased edge mixes the backdrop into a pixel or two behind the partly transparent ones.
 const SpillBand = 2
 
-// spillBand marks f's visible pixels within SpillBand pixels (in both axes) of a pixel that is not opaque, and, in inner, those of them ngsf.ChromaKey did not despill: opaque, with no fully transparent 4-neighbour.
-func spillBand(f *image.NRGBA) (band, inner []bool) {
+// spillBand marks f's visible pixels within SpillBand pixels (in both axes) of a pixel that is not opaque.
+func spillBand(f *image.NRGBA) []bool {
 	b := f.Rect
 	w, h := b.Dx(), b.Dy()
 	alpha := func(x, y int) uint8 { return f.Pix[f.PixOffset(b.Min.X+x, b.Min.Y+y)+3] }
-	band, inner = make([]bool, w*h), make([]bool, w*h)
+	band := make([]bool, w*h)
 	for y := range h {
 		for x := range w {
 			if alpha(x, y) == 255 {
@@ -447,143 +441,7 @@ func spillBand(f *image.NRGBA) (band, inner []bool) {
 			}
 		}
 	}
-	for y := range h {
-		for x := range w {
-			i := y*w + x
-			if !band[i] || alpha(x, y) != 255 {
-				continue
-			}
-			inner[i] = true
-			for _, q := range [4][2]int{{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}} {
-				if q[0] >= 0 && q[1] >= 0 && q[0] < w && q[1] < h && alpha(q[0], q[1]) == 0 {
-					inner[i] = false
-					break
-				}
-			}
-		}
-	}
-	return band, inner
-}
-
-// decontaminate takes the backdrop back out of f's spill band, as Photoshop's Decontaminate Colors and Keylight's edge colour correction do. An anti-aliased edge pixel C of src mixes the subject's colour with the key K; S, the colour of an opaque pixel of f outside the band within SpillBand+2 (the one C lies nearest the line to K from), stands in for the subject's, and the share of K in C is its projection f onto the line from S to K. The pixel's colour becomes C less f times K-S, which leaves S plus whatever C had that is neither, and its alpha at most 1-f of opaque, so the mix reads as partial coverage instead of an olive or teal fringe that despill alone leaves (pulling the key channel down only to the larger of the other two turns red-on-green yellow and purple-on-green teal). strength blends from f's colour and alpha to the result. Pixels with no such S, or whose S is near the key, are left to despill. NSGo Game's ChromaKey leaves this fringe itself: https://github.com/nsgo-dev/nsgo-game/issues/4153
-func decontaminate(src, f *image.NRGBA, key color.NRGBA, strength float64) {
-	if strength == 0 {
-		return
-	}
-	band, _ := spillBand(f)
-	b := f.Rect
-	w, h := b.Dx(), b.Dy()
-	off := func(img *image.NRGBA, x, y int) int { return img.PixOffset(img.Rect.Min.X+x, img.Rect.Min.Y+y) }
-	interior := func(x, y int) bool { return !band[y*w+x] && f.Pix[off(f, x, y)+3] == 255 }
-	k := [3]float64{float64(key.R), float64(key.G), float64(key.B)}
-	type fix struct {
-		i int
-		c [3]uint8
-		a uint8
-	}
-	ki := dominant(key)
-	var fixes []fix
-	const reach = SpillBand + 2
-	for i, in := range band {
-		if !in {
-			continue
-		}
-		x, y := i%w, i/w
-		cp := src.Pix[off(src, x, y):]
-		c := [3]float64{float64(cp[0]), float64(cp[1]), float64(cp[2])}
-		// S is the interior pixel within reach that C lies nearest the line from it to K, the nearer on a tie, so a thin region beside another picks its own colour.
-		var sc [3]float64
-		share, bestOff, bestDist := 0.0, math.Inf(1), math.Inf(1)
-		for dy := -reach; dy <= reach; dy++ {
-			for dx := -reach; dx <= reach; dx++ {
-				qx, qy := x+dx, y+dy
-				if qx < 0 || qy < 0 || qx >= w || qy >= h || !interior(qx, qy) {
-					continue
-				}
-				sp := f.Pix[off(f, qx, qy):]
-				cand := [3]float64{float64(sp[0]), float64(sp[1]), float64(sp[2])}
-				var dot, dd float64
-				for ch := range 3 {
-					dot += (c[ch] - cand[ch]) * (k[ch] - cand[ch])
-					dd += (k[ch] - cand[ch]) * (k[ch] - cand[ch])
-				}
-				if dd < 40*40 {
-					continue
-				}
-				sh := min(1, max(0, dot/dd))
-				var off2 float64
-				for ch := range 3 {
-					e := c[ch] - cand[ch] - sh*(k[ch]-cand[ch])
-					off2 += e * e
-				}
-				dist := float64(dx*dx + dy*dy)
-				if off2 < bestOff || (off2 == bestOff && dist < bestDist) {
-					sc, share, bestOff, bestDist = cand, sh, off2, dist
-				}
-			}
-		}
-		fp := f.Pix[off(f, x, y):]
-		// C must lie near the line from S to K. When it lies near none, as in a region too thin to have an interior (a tuft of hair) or a hard pixel-art edge beside another region, it keeps its colour unless its key channel leads the other two; then that channel is pulled down to their mean, which keeps the region's hue where pulling it to their larger would leave it olive or teal.
-		if bestOff > MixOffLine*MixOffLine {
-			lead := c[ki] - max(c[(ki+1)%3], c[(ki+2)%3])
-			if lead <= 0 {
-				continue
-			}
-			mean := (c[(ki+1)%3] + c[(ki+2)%3]) / 2
-			out := fix{i: i, a: fp[3]}
-			for ch := range 3 {
-				clean := c[ch]
-				if ch == ki {
-					clean = mean
-				}
-				out.c[ch] = uint8(math.Round(float64(fp[ch]) + strength*(clean-float64(fp[ch]))))
-			}
-			fixes = append(fixes, out)
-			continue
-		}
-		var out fix
-		out.i = i
-		for ch := range 3 {
-			clean := min(255, max(0, c[ch]-share*(k[ch]-sc[ch])))
-			out.c[ch] = uint8(math.Round(float64(fp[ch]) + strength*(clean-float64(fp[ch]))))
-		}
-		a := float64(fp[3])
-		out.a = uint8(math.Round(a + strength*(min(a, 255*(1-share))-a)))
-		fixes = append(fixes, out)
-	}
-	// Every pixel is judged from f as keyed, so the order of the fixes does not matter.
-	for _, fx := range fixes {
-		p := f.Pix[off(f, fx.i%w, fx.i/w):]
-		p[0], p[1], p[2], p[3] = fx.c[0], fx.c[1], fx.c[2], fx.a
-	}
-}
-
-// despillBand pulls the key's strongest channel down towards the larger of the other two, by strength, on the band pixels ngsf.ChromaKey's despill skipped, as it does on its own edge pixels.
-func despillBand(f *image.NRGBA, key color.NRGBA, strength float64) {
-	if strength == 0 {
-		return
-	}
-	k := dominant(key)
-	_, inner := spillBand(f)
-	for i, in := range inner {
-		if !in {
-			continue
-		}
-		p := f.Pix[f.PixOffset(f.Rect.Min.X+i%f.Rect.Dx(), f.Rect.Min.Y+i/f.Rect.Dx()):]
-		limit := max(p[(k+1)%3], p[(k+2)%3])
-		if p[k] > limit {
-			p[k] -= uint8(math.Round(float64(p[k]-limit) * strength))
-		}
-	}
-}
-
-// clearTransparent zeroes the colour of f's fully transparent pixels, which still hold the backdrop's, so an engine filtering the atlas does not bleed it into the edges.
-func clearTransparent(f *image.NRGBA) {
-	for p := 0; p < len(f.Pix); p += 4 {
-		if f.Pix[p+3] == 0 {
-			f.Pix[p], f.Pix[p+1], f.Pix[p+2] = 0, 0, 0
-		}
-	}
+	return band
 }
 
 // dominant is the index of c's strongest channel, the first on a tie, as ngsf.ChromaKey's despill picks it.
@@ -606,7 +464,7 @@ func residue(f *image.NRGBA, key color.NRGBA, reach float64) float64 {
 	k := [3]float64{float64(key.R), float64(key.G), float64(key.B)}
 	ki := dominant(key)
 	lead := k[ki] - max(k[(ki+1)%3], k[(ki+2)%3])
-	band, _ := spillBand(f)
+	band := spillBand(f)
 	w, h := f.Rect.Dx(), f.Rect.Dy()
 	at := func(x, y int) []uint8 { return f.Pix[f.PixOffset(f.Rect.Min.X+x, f.Rect.Min.Y+y):] }
 	edges, tinted := 0, 0

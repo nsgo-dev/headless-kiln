@@ -350,7 +350,28 @@ func TestNSGoTheme(t *testing.T) {
 	if _, ok := theme.Variations["tab"]; !ok {
 		t.Error("no tab variation")
 	}
+	// Sliders, toggles, progress fills and scrollbars draw their sprites as theme parts, which resource.Theme reads since NSGo Game 4105.
+	wantParts := map[string]map[string]string{
+		"slider":       {"track": "slider_track_normal", "fill": "slider_fill_normal", "thumb": "slider_thumb_normal"},
+		"progress_bar": {"fill": "progress_fill_normal"},
+		"scrollbar":    {"track": "scrollbar_track_normal", "thumb": "scrollbar_thumb_normal"},
+		"toggle":       {"track": "checkbox_off_normal", "check": "checkbox_on_normal"},
+	}
+	for typ, want := range wantParts {
+		for part, box := range want {
+			if got := theme.Types[typ].Parts[part].Normal; got != box {
+				t.Errorf("%s %s part %q, want %q", typ, part, got, box)
+			}
+		}
+	}
+	sw := theme.Variations["switch"]
+	if sw.Base != "toggle" || sw.Parts["track"].Pressed != "toggle_off_pressed" || sw.Parts["check"].Normal != "toggle_on_normal" || theme.StyleBoxes[sw.Parts["knob"].Normal].Kind != "flat" {
+		t.Errorf("switch variation %+v", sw)
+	}
 	for name, box := range theme.StyleBoxes {
+		if name == noKnob {
+			continue
+		}
 		file, ok := strings.CutPrefix(box.Image, "ui/kit/")
 		if !ok || byName[file] == nil {
 			t.Errorf("box %s names %s, which is not written", name, box.Image)
@@ -361,6 +382,12 @@ func TestNSGoTheme(t *testing.T) {
 			t.Fatalf("%s sidecar: %v", file, err)
 		}
 		s, _ := k.Sprite(name)
+		if s.Icon {
+			if side.Image.NineSlice != nil {
+				t.Errorf("icon %s has insets %+v", name, side.Image.NineSlice)
+			}
+			continue
+		}
 		if ns := side.Image.NineSlice; ns == nil || ns.Left != s.Border[0] || ns.Top != s.Border[1] || ns.Right != s.Border[2] || ns.Bottom != s.Border[3] {
 			t.Errorf("%s sidecar insets %+v, borders %v", name, side.Image.NineSlice, s.Border)
 		}

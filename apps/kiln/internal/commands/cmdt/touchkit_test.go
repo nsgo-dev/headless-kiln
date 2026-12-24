@@ -41,7 +41,7 @@ func TestTouchkitCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, err := input.ParseTouchLayout(data)
-	if err != nil || !l.Mirrored || doc.Layout != filepath.Join(out, "platformer.touch.yaml") {
+	if err != nil || !l.Mirrored || l.Atlas != "platformer@2x.json" || doc.Layout != filepath.Join(out, "platformer.touch.yaml") {
 		t.Fatalf("layout %s: %+v %v", doc.Layout, l, err)
 	}
 	for _, f := range []string{doc.Preview, doc.Atlases[0].Image, doc.Atlases[0].JSON, filepath.Join(out, "platformer@2x.png"), filepath.Join(out, "platformer@2x.json")} {

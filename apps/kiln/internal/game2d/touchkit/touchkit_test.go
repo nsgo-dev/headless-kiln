@@ -443,3 +443,54 @@ func TestGolden(t *testing.T) {
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "jump-button.png"), img, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
 }
+
+// TestSkinLayoutDrawsTheAtlas skins every preset's layout with its kit, round trips it through NSGo Game's touch layout format, and hands TouchControls.SetSkinRegions the regions of the atlas sprite.LoadAtlas reads, which a layout's skins name since NSGo Game 4161: every control gets a skin, and every region it names resolves.
+func TestSkinLayoutDrawsTheAtlas(t *testing.T) {
+	for _, preset := range Presets {
+		k, err := Generate(presetLayout(t, preset, false), drawOptions(2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := k.SkinLayout(preset + "@2x.json")
+		data, err := input.EncodeTouchLayout(l)
+		if err != nil {
+			t.Fatalf("%s: EncodeTouchLayout: %v", preset, err)
+		}
+		back, err := input.ParseTouchLayout(data)
+		if err != nil {
+			t.Fatalf("%s: ParseTouchLayout: %v\n%s", preset, err, data)
+		}
+		if back.Atlas != preset+"@2x.json" {
+			t.Errorf("%s: atlas %q", preset, back.Atlas)
+		}
+		for _, c := range back.Controls {
+			if c.Skin == nil || c.Skin.Idle == "" || (c.Kind == input.TouchKindStick && c.Skin.KnobIdle == "") || (c.Kind == input.TouchKindDPad && c.Ways != 8 && c.Skin.Up == "") {
+				t.Errorf("%s: %s skin %+v", preset, c.ID, c.Skin)
+			}
+		}
+		a := &k.Atlases[0]
+		meta, err := k.AtlasJSON(a, "atlas.png", preset+".touch.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		png, err := EncodePNG(a.Image)
+		if err != nil {
+			t.Fatal(err)
+		}
+		atlas, err := sprite.LoadAtlas(core.ImageSource{Data: png}, meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tc, err := input.NewTouchControls(nil, back)
+		if err != nil {
+			t.Fatalf("%s: NewTouchControls: %v", preset, err)
+		}
+		err = tc.SetSkinRegions(func(name string) (input.TouchSkinRegion, bool) {
+			f, ok := atlas.Frames[name]
+			return input.TouchSkinRegion{Image: atlas.Image, X: f.X, Y: f.Y, W: f.W, H: f.H}, ok
+		})
+		if err != nil {
+			t.Errorf("%s: SetSkinRegions: %v", preset, err)
+		}
+	}
+}

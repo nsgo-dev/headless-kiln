@@ -94,7 +94,7 @@ func TestSpriteshapeCLI(t *testing.T) {
 	scene, _ := os.ReadFile(filepath.Join(out, "level.scene.yaml"))
 	tscn, _ := os.ReadFile(filepath.Join(out, "level.tscn"))
 	script, _ := os.ReadFile(filepath.Join(out, "KilnSpriteShape.cs"))
-	for _, want := range []string{"polygon2d:", "texture: dirt.png", "textureScale: 2", "shape: segment"} {
+	for _, want := range []string{"polygon2d:", "texture: dirt.png", "textureScale: 2", "shape: chain", "loop: true"} {
 		if !strings.Contains(string(scene), want) {
 			t.Errorf("scene lacks %q", want)
 		}

@@ -448,8 +448,8 @@ func TestParallaxNSGoScene(t *testing.T) {
 	for j, bl := range built.Layers {
 		ml := m.Layers[2-j]
 		f := float32(ml.ScrollFactor)
-		if bl.Name != "layer-"+strconv.Itoa(2-j) || sd.Layers[j].Order != j || bl.ParallaxX != f || bl.ParallaxY != f || !bl.RepeatX || bl.RepeatWidth != 64 || bl.RepeatY {
-			t.Errorf("layer %d: %+v, want layer-%d at order %d with factor %v repeating every 64", j, sd.Layers[j], 2-j, j, f)
+		if bl.Name != "layer-"+strconv.Itoa(2-j) || sd.Layers[j].Order != j || bl.ParallaxX != f || bl.ParallaxY != f || !bl.RepeatX || bl.RepeatWidth != 64 || bl.RepeatY || len(sd.Layers[j].Objects) != 1 {
+			t.Errorf("layer %d: %+v, want layer-%d at order %d with factor %v repeating every 64 as one sprite", j, sd.Layers[j], 2-j, j, f)
 		}
 	}
 	if !(m.Layers[0].ScrollFactor > m.Layers[1].ScrollFactor && m.Layers[1].ScrollFactor > m.Layers[2].ScrollFactor) {

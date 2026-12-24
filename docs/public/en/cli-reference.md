@@ -11358,7 +11358,7 @@ kiln spriteshape [flags] <file.spriteshape.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-background colour` |  | preview background colour, #rrggbb (default transparent) |
-| `-engine files` | `nsgo,godot` | comma-separated engine files: nsgo (\<name>.scene.yaml, polygon2d objects and segment colliders), godot (\<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (\<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab) |
+| `-engine files` | `nsgo,godot` | comma-separated engine files: nsgo (\<name>.scene.yaml, polygon2d objects and chain colliders), godot (\<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (\<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | name of the files and of the scenes' roots (default: the file's name without .spriteshape.yaml) |
 | `-o directory` |  | output directory (default out/\<name>-spriteshape); the sprites are copied into it so every engine file names them beside itself |
@@ -11564,7 +11564,7 @@ kiln cues [flags] [manifest.cuekit.yaml]
 
 ## kiln cropset
 
-Draw a farming game's crop art as Stardew Valley-style crop sheets do: each crop's growth stages from seed and sprout through growing to ripe with its produce showing, a browned, drooping withered frame, and tilled, watered and untilled soil tiles, as pixel art or flat shapes in a 3/4 view, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames \<crop>\_\<stage> and soil\_\<state>; with the crops as NSGo Game farming.CropKind values in a JSON data file and a Go file, one stage a frame up to ripe.
+Draw a farming game's crop art as Stardew Valley-style crop sheets do: each crop's growth stages from seed and sprout through growing to ripe with its produce showing, a browned, drooping withered frame, and tilled, watered and untilled soil tiles, as pixel art or flat shapes in a 3/4 view, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames \<crop>\_\<stage> and soil\_\<state>; with the crops as an NSGo Game crops document, as farming.CropKind values in a JSON data file and a Go file, one stage a frame up to ripe.
 
 ```sh
 kiln cropset [flags]
@@ -11577,7 +11577,7 @@ kiln cropset [flags]
 | `-days days` |  | watered days a stage takes, farming.CropKind.DaysPerStage, for every crop (default each crop's own) |
 | `-growing stages` | `2` | growing stages between sprout and ripe, 1 to 6; each crop has this plus three farming stages (seed, sprout, ripe) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o dir` | `cropset` | dir to write the sheet cropset.png, its TexturePacker atlas cropset.json, the crop data crops.json and the Go file crops.go to |
+| `-o dir` | `cropset` | dir to write the sheet cropset.png, its TexturePacker atlas cropset.json, the NSGo Game crops document cropset.crops.yaml, the crop data crops.json and the Go file crops.go to |
 | `-package package` | `crops` | Go package name of crops.go |
 | `-scale times` | `1` | times each art pixel is enlarged, 1 to 8 |
 | `-seed seed` | `1` | random seed of the leaves' jitter and the soil's speckles; the same flags and seed write the same bytes |

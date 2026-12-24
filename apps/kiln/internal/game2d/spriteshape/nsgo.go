@@ -23,7 +23,7 @@ func round4(v float64) float64 {
 	return v
 }
 
-// NSGo writes the shape as an NSGo Game 2D scene: a "shape" layer of polygon2d objects (each fill tiled by its derived UVs, each edge tile and corner with explicit UVs, as polygon2d takes one outline per object) and a "collision" layer of static segment colliders along each collider outline, as collider2d has no polygon or chain shape (https://github.com/nsgo-dev/nsgo-game/issues/4116). Both layers sit at the offset that brings the shape's bounds to the scene's top left. texture names each texture's path from the project root.
+// NSGo writes the shape as an NSGo Game 2D scene: a "shape" layer of polygon2d objects (each fill tiled by its derived UVs, each edge tile and corner with explicit UVs, as polygon2d takes one outline per object) and a "collision" layer of one static chain collider along each collider outline, looped on a closed shape, which bodies slide along without catching on its vertices. Both layers sit at the offset that brings the shape's bounds to the scene's top left. texture names each texture's path from the project root.
 func (r *Result) NSGo(name string, texture func(int) string) ([]byte, error) {
 	ox, oy := float32(round4(-r.Min[0]*r.PixelsPerUnit)), float32(round4(r.Max[1]*r.PixelsPerUnit))
 	shape := sceneformat.LayerDoc{Name: "shape", Space: sceneformat.SpaceWorld}
@@ -55,21 +55,17 @@ func (r *Result) NSGo(name string, texture func(int) string) ([]byte, error) {
 			w, h := float64(t.W), float64(t.H)
 			poly(fmt.Sprintf("%s-corner-%d", b.Name, i), q.P[:], [][2]float64{{0, 0}, {w, 0}, {w, h}, {0, h}}, q.Texture, 0)
 		}
-		px := r.pixels(b.Collider)
-		segs := len(px)
-		if !b.Closed {
-			segs--
+		chain := map[string]any{"version": 1, "shape": "chain", "points": r.pixels(b.Collider)}
+		if b.Closed {
+			chain["loop"] = true
 		}
-		for i := range segs {
-			a, c := px[i], px[(i+1)%len(px)]
-			col.Objects = append(col.Objects, sceneformat.ObjectDoc{
-				ID: fmt.Sprintf("%s-collider-%d", b.Name, i), X: ox, Y: oy,
-				Components: map[string]any{
-					sceneformat.Body2DComponentName:     map[string]any{"version": 1, "kind": "static"},
-					sceneformat.Collider2DComponentName: map[string]any{"version": 1, "shape": "segment", "x1": a[0], "y1": a[1], "x2": c[0], "y2": c[1]},
-				},
-			})
-		}
+		col.Objects = append(col.Objects, sceneformat.ObjectDoc{
+			ID: b.Name + "-collider", X: ox, Y: oy,
+			Components: map[string]any{
+				sceneformat.Body2DComponentName:     map[string]any{"version": 1, "kind": "static"},
+				sceneformat.Collider2DComponentName: chain,
+			},
+		})
 	}
 	doc := &sceneformat.SceneDoc{
 		Version: nsgoSceneVersion, Name: name,

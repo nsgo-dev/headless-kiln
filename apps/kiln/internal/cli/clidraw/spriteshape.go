@@ -75,7 +75,7 @@ func defineSpriteshape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	)
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-spriteshape); the sprites are copied into it so every engine file names them beside itself")
 	fs.StringVar(&name, "name", "", "`name` of the files and of the scenes' roots (default: the file's name without .spriteshape.yaml)")
-	fs.StringVar(&engines, "engine", "nsgo,godot", "comma-separated engine `files`: nsgo (<name>.scene.yaml, polygon2d objects and segment colliders), godot (<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab)")
+	fs.StringVar(&engines, "engine", "nsgo,godot", "comma-separated engine `files`: nsgo (<name>.scene.yaml, polygon2d objects and chain colliders), godot (<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab)")
 	fs.StringVar(&preview, "preview", "", "preview PNG `file` (default <o>/<name>.preview.png)")
 	fs.Float64Var(&scale, "scale", 1, "preview pixels per sprite `pixel`")
 	fs.StringVar(&background, "background", "", "preview background `colour`, #rrggbb (default transparent)")

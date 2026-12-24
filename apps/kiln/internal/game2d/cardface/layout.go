@@ -61,7 +61,7 @@ const (
 	FilterTitle = "title"
 )
 
-// Fields every card has; effects.<op>.<arg> and the keys of a layout's cards overrides add more.
+// Fields every card has; effects.<op>.<arg>, attrs.<name> for the card set's attributes and the keys of a layout's cards overrides add more.
 const (
 	FieldID       = "id"
 	FieldName     = "name"
@@ -72,12 +72,15 @@ const (
 	FieldKeywords = "keywords"
 	FieldUpgrade  = "upgrade"
 	FieldRules    = "rules"
+	FieldFlavor   = "flavor"
 	// FieldArt, set in a layout's cards, replaces the art path for that card.
 	FieldArt = "art"
+	// AttrsPrefix names a card set attribute in a template: {attrs.faction}.
+	AttrsPrefix = "attrs"
 )
 
 var (
-	builtinFields = []string{FieldID, FieldName, FieldCost, FieldType, FieldRarity, FieldTarget, FieldKeywords, FieldUpgrade, FieldRules}
+	builtinFields = []string{FieldID, FieldName, FieldCost, FieldType, FieldRarity, FieldTarget, FieldKeywords, FieldUpgrade, FieldRules, FieldFlavor}
 	shapes        = []string{ShapeRect, ShapeRound, ShapeCircle}
 	fits          = []string{FitCover, FitContain}
 	filters       = []string{FilterUpper, FilterLower, FilterTitle}
@@ -104,7 +107,7 @@ type Layout struct {
 	Art        *Art       `yaml:"art"`
 	Boxes      []Box      `yaml:"boxes"`
 	Back       *Back      `yaml:"back"`
-	// Cards adds or replaces fields of single cards, by card id: a rules text, an art path, a flavour line. NSGo Game card sets cannot hold these yet: https://github.com/nsgo-dev/nsgo-game/issues/4145
+	// Cards adds or replaces fields of single cards, by card id, over what the card set gives them: a rules text, an art path, a flavour line.
 	Cards map[string]map[string]string `yaml:"cards"`
 
 	// art and boxes are the parsed templates, set by ParseLayout.
@@ -449,6 +452,9 @@ func (l *Layout) knownField(f string) bool {
 		return true
 	}
 	parts := strings.Split(f, ".")
+	if len(parts) == 2 && parts[0] == AttrsPrefix && fieldName.MatchString(parts[1]) {
+		return true
+	}
 	return len(parts) == 3 && parts[0] == "effects" && slices.Contains(deck.Operations(), parts[1]) && fieldName.MatchString(parts[2])
 }
 
@@ -478,10 +484,10 @@ func Format() (*formspec.Format, error) {
 			"Layout.background": {Default: DefaultBackground},
 			"Layout.font":       {Default: DefaultFont, Doc: "font file, or regular, bold, italic, bolditalic, mono, monobold"},
 			"Layout.fallback":   {Doc: "font files for runes the font lacks"},
-			"Layout.strings":    {Doc: "string tables (.csv, .po, .xlf) translating card names"},
+			"Layout.strings":    {Doc: "string tables (.csv, .po, .xlf) translating card names, texts and flavours"},
 			"Layout.locale":     {Doc: "default the tables' first"},
 			"Layout.overflow":   {Default: localize.OverflowFail, Enum: overflows, Doc: "text that does not fit at its minimum size"},
-			"Layout.cards":      {Doc: "{id: {field: text}}: set rules, art or a new field for one card"},
+			"Layout.cards":      {Doc: "{id: {field: text}}: set rules, flavor, art or a new field for one card, over the card set's"},
 			"Frame.by":          {Doc: "the field colors are keyed by, such as rarity or type"},
 			"Frame.colors":      {Doc: "{value: colour}"},
 			"Frame.default":     {Default: DefaultFrameColor},

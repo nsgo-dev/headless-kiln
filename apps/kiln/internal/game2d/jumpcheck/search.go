@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// The search is a breadth-first search over places: a tile to stand on, or a wall to cling to beside a tile when the controller wall jumps. Each place starts the player from rest in a set position on it with the controller's timers clear and every air jump and dash left, as landing or touching a wall gives them back in platformer.Controller, so a place needs no more state than its tile. From a place it simulates the moves a player makes with the controller stepped as the game steps it: walking a tile, standing and running jumps at each tile along a run-up, jumps off the edge and within coyote time after it, walking off, dropping through a one-way platform and dashing, each jump held for a short hop, a third, two thirds or all of its rise, with the stick held forward, let go or pulled back after the top; while airborne a move held to the top with the stick forward branches into air jumps and dashes at the top of its arc and once on the way down, unless a nearly identical airborne state branched before. A move ends where the player lands, which is a new place, or dies. Every tile the player's box touches alive is reachable.
+// The search is a breadth-first search over places: a tile to stand on, or a wall to cling to beside a tile when the controller wall jumps. Each place starts the player from rest in a set position on it with the controller's timers clear and every air jump and dash left, as landing or touching a wall gives them back in platformer.Controller, so a place needs no more state than its tile. From a place it simulates the moves a player makes with the controller stepped as the game steps it: walking a tile, standing and running jumps at each tile along a run-up, jumps off the edge and within coyote time after it, walking off, dropping through a one-way platform with the controller's drop input and dashing in each direction it dashes, each jump held for a short hop, a third, two thirds or all of its rise, with the stick held forward, let go or pulled back after the top; while airborne a move held to the top with the stick forward branches into air jumps and dashes at the top of its arc and once on the way down, unless a nearly identical airborne state branched before. A move ends where the player lands, which is a new place, or dies. Every tile the player's box touches alive is reachable.
 
 type nodeKind uint8
 
@@ -43,8 +43,8 @@ type plan struct {
 	air air
 	// hold is how many more steps the jump button stays down, or -1 for as long as the player rises.
 	hold int
-	// drop is how many more steps the player drops through one-way platforms.
-	drop int
+	// drop holds down on the move's first step, with a jump press when the controller drops on down and jump, to drop through the one-way platform the player stands on.
+	drop bool
 	// branch lets the move branch into air jumps and dashes, and depth counts the air moves it already took.
 	branch bool
 	depth  int
@@ -394,12 +394,12 @@ func (s *search) fly(st state, p plan, path [][2]float32) {
 		if p.hold > 0 {
 			p.hold--
 		}
-		// The controller has no drop-through input, so the body is told directly: https://github.com/nsgo-dev/nsgo-game/issues/4149
-		b.OneWayDrop = p.drop > 0
-		if p.drop > 0 {
-			p.drop--
+		in := platformer.Input{Move: move, JumpHeld: held}
+		if p.drop {
+			in.MoveY, in.JumpPressed = 1, s.cfg.DropThrough == platformer.DropDownJump
+			p.drop = false
 		}
-		res, ok := s.step(platformer.Input{Move: move, JumpHeld: held})
+		res, ok := s.step(in)
 		if !ok || !s.alive() {
 			return
 		}
@@ -459,18 +459,33 @@ func (s *search) airMoves(st state, p plan, path [][2]float32) {
 		}
 	}
 	if s.cfg.DashSpeed > 0 && s.cfg.DashTime > 0 && !st.snap.AirDashed && !st.snap.Dash.On && !st.snap.DashCooldown.On {
-		for _, d := range []int{-1, 1} {
+		for _, d := range s.dashes(false) {
 			s.r.load(&st)
-			res, ok := s.step(platformer.Input{Move: float32(d), DashPressed: true})
+			res, ok := s.step(platformer.Input{Move: float32(d[0]), MoveY: float32(d[1]), DashPressed: true})
 			if !ok {
 				return
 			}
 			if !res.DashStarted || !s.alive() {
 				continue
 			}
-			s.fly(s.r.save(), plan{dir: d, branch: true, depth: p.depth + 1}, append(path, s.center()))
+			s.fly(s.r.save(), plan{dir: d[0], branch: true, depth: p.depth + 1}, append(path, s.center()))
 		}
 	}
+}
+
+// dashes lists the directions the controller dashes in, as stick positions: left and right, with Config.DashDirections up and down too, and the diagonals. A dash from the ground leaves out those pointing down.
+func (s *search) dashes(ground bool) [][2]int {
+	out := [][2]int{{-1, 0}, {1, 0}}
+	switch s.cfg.DashDirections {
+	case platformer.DashFour:
+		out = append(out, [2]int{0, -1}, [2]int{0, 1})
+	case platformer.DashEight:
+		out = append(out, [2]int{0, -1}, [2]int{0, 1}, [2]int{-1, -1}, [2]int{1, -1}, [2]int{-1, 1}, [2]int{1, 1})
+	}
+	if ground {
+		out = slices.DeleteFunc(out, func(d [2]int) bool { return d[1] > 0 })
+	}
+	return out
 }
 
 // jumps tries ground or wall jumps from st toward dir: every hold and steering when full, else only the longest, stick forward.
@@ -517,20 +532,20 @@ func (s *search) expandGround(n node) {
 			return
 		}
 	}
-	if s.lv.At(n.col, n.row+1) == OneWay {
+	if s.lv.At(n.col, n.row+1) == OneWay && s.cfg.DropThrough != platformer.DropNone {
 		for _, d := range []int{0, -1, 1} {
-			s.fly(st, plan{dir: d, drop: max(2, int(math.Ceil(float64(s.th/4)))), branch: true}, nil)
+			s.fly(st, plan{dir: d, drop: true, branch: true}, nil)
 		}
 	}
 	if s.cfg.DashSpeed > 0 && s.cfg.DashTime > 0 {
-		for _, d := range []int{-1, 1} {
+		for _, d := range s.dashes(true) {
 			s.r.load(&st)
-			res, ok := s.step(platformer.Input{Move: float32(d), DashPressed: true})
+			res, ok := s.step(platformer.Input{Move: float32(d[0]), MoveY: float32(d[1]), DashPressed: true})
 			if !ok {
 				return
 			}
 			if res.DashStarted && s.alive() {
-				s.fly(s.r.save(), plan{dir: d, branch: true}, [][2]float32{s.center()})
+				s.fly(s.r.save(), plan{dir: d[0], branch: true}, [][2]float32{s.center()})
 			}
 		}
 	}

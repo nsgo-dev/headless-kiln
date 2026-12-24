@@ -135,6 +135,34 @@ func TestDeterministicAndSeeded(t *testing.T) {
 	}
 }
 
+// TestCropsFileLoads checks NSGo Game parses the crops document as the set's kinds with their frames, and that each stage's frame is the one farming.Crop.Frame draws.
+func TestCropsFileLoads(t *testing.T) {
+	s := mustBuild(t, Options{Crops: []string{"corn", "carrot"}, Growing: 3, Size: 16, Scale: 1, Style: StylePixel, Days: 4})
+	data, err := s.CropsFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := farming.ParseCrops(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if len(b.Crops) != len(s.Kinds) {
+		t.Fatalf("%d crops, want %d", len(b.Crops), len(s.Kinds))
+	}
+	for i, k := range b.Crops {
+		want := s.Kinds[i]
+		if k.ID != want.ID || k.Stages != want.Stages || k.DaysPerStage != 4 || k.WitheredFrame != want.Withered || strings.Join(k.Frames, ",") != strings.Join(want.Frames, ",") {
+			t.Errorf("crop %d: %+v, want %+v", i, k, want)
+		}
+		for stage, f := range want.Frames {
+			c := &farming.Crop{Kind: k.ID, Stage: stage}
+			if got, ok := c.Frame(k); !ok || got != f {
+				t.Errorf("%s stage %d draws %q, want %q", k.ID, stage, got, f)
+			}
+		}
+	}
+}
+
 func TestDataFileDecodesAsCropKinds(t *testing.T) {
 	s := mustBuild(t, Options{Crops: []string{"corn", "carrot"}, Growing: 3, Size: 16, Scale: 1, Style: StylePixel, Days: 4})
 	data, err := s.DataFile("cropset.json", "cropset.png")

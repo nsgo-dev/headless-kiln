@@ -237,6 +237,8 @@ func tslPreview(in mediasprite.TexSpriteLightInputs, sheetPath, gifPath, lightCo
 	draw.Draw(diffuse, diffuse.Rect, in.Source, b.Min.Add(r.Min), draw.Src)
 	normal := image.NewNRGBA(diffuse.Rect)
 	draw.Draw(normal, normal.Rect, maps.Normal, r.Min, draw.Src)
+	po.Specular = image.NewNRGBA(diffuse.Rect)
+	draw.Draw(po.Specular, po.Specular.Rect, maps.Specular, r.Min, draw.Src)
 
 	if out.Report, err = spritelit.Preview(diffuse, normal, po); err != nil {
 		return nil, err

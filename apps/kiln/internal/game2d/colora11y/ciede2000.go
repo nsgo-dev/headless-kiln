@@ -78,7 +78,7 @@ func FromLab(l Lab) (core.Color, bool) {
 	return pack(rgb[0], rgb[1], rgb[2], 0xff), in
 }
 
-// DeltaE2000 is the CIEDE2000 colour difference of a and b with the parametric factors kL = kC = kH = 1, as G. Sharma, W. Wu and E. N. Dalal give it in "The CIEDE2000 color-difference formula: implementation notes, supplementary test data, and mathematical observations", Color Research & Application 30(1), 2005. A difference of about 1 is the smallest people notice side by side. a11y offers only sRGB distance: https://github.com/nsgo-dev/nsgo-game/issues/4154
+// DeltaE2000 is the CIEDE2000 colour difference of a and b with the parametric factors kL = kC = kH = 1, as G. Sharma, W. Wu and E. N. Dalal give it in "The CIEDE2000 color-difference formula: implementation notes, supplementary test data, and mathematical observations", Color Research & Application 30(1), 2005. A difference of about 1 is the smallest people notice side by side. NSGo Game's a11y.DeltaE2000 takes two sRGB colours and keeps its L*a*b* conversion unexported, while palettecheck searches for fixes in L*a*b* through FromLab, so Kiln keeps one L*a*b* of its own for both.
 func DeltaE2000(a, b Lab) float64 {
 	const pow25_7 = 6103515625 // 25^7
 	c1, c2 := math.Hypot(a.A, a.B), math.Hypot(b.A, b.B)
