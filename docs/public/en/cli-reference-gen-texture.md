@@ -11,7 +11,7 @@ Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln
 
 ## kiln gen tex acoustic
 
-Synthesize seamless procedural recording studio acoustic foam and timber diffuser PBR textures (wedge, pyramid, diffuser).
+Synthesize seamless procedural recording studio acoustic foam, timber diffuser, mineral ceiling tile and slatted panel PBR textures (wedge, pyramid, diffuser, foam-wedge, foam-pyramid, eggcrate, foam-tile, ceiling, slat).
 
 ```sh
 kiln gen tex acoustic [flags]
@@ -21,50 +21,12 @@ kiln gen tex acoustic [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
-| `-repeat repeats` | `2` | panel tile repeats per axis (1..32) |
+| `-repeat repeats` | `2` | panel tile repeats per axis (1..32; default 4 with the foam profiles and 4, up to 64, with the tiles) |
 | `-seed seed` | `42` | deterministic integer seed for micro-grain and block variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `wedge` | acoustic panel style (wedge, pyramid, diffuser) |
-| `-tint tint` | `charcoal` | surface color tint (charcoal, slate, crimson, cobalt, ochre, walnut, natural; defaults to natural for diffuser) |
-| `-wear wear` | `0.15` | dust, ridge scuffing, and aging wear factor (0..1) |
-
-## kiln gen tex acousticfoam
-
-Synthesize seamless procedural studio acoustic foam PBR textures (wedge, pyramid, and eggcrate profiles).
-
-```sh
-kiln gen tex acousticfoam [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
-| `-repeat repeats` | `4` | acoustic module repeats per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for open-cell foam pores, speckle, and wear variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `wedge` | acoustic foam profile style (wedge, pyramid, eggcrate) |
-| `-tint tint` | `charcoal` | polyurethane foam color tint (charcoal, slate, cobalt, crimson, ochre) |
-| `-wear wear` | `0.2` | foam oxidation, valley dust, and ridge scuffing wear (0..1) |
-
-## kiln gen tex acoustictile
-
-Synthesize seamless procedural studio acoustic foam, fissured mineral ceiling tile, and slatted oak acoustic panel PBR textures.
-
-```sh
-kiln gen tex acoustictile [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNG output (required) |
-| `-repeat repeats` | `4` | periodic tile repeats per axis (1..64) |
-| `-seed seed` | `42` | deterministic integer seed for pores, fissures, wood grain, and wear |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `foam` | acoustic tile pattern style (foam, ceiling, slat) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the primary tile surface |
-| `-wear intensity` | `0.25` | surface dust, yellowing, scuffing, and edge wear intensity (0..1) |
+| `-style style` | `wedge` | acoustic panel style (wedge, pyramid, diffuser), the oxidizing polyurethane foam profiles foam-wedge, foam-pyramid, eggcrate, or the tiles foam-tile, ceiling, slat |
+| `-tint tint` | `charcoal` | surface color tint (charcoal, slate, crimson, cobalt, ochre, walnut, natural; defaults to natural for diffuser; charcoal, slate, cobalt, crimson, ochre for the foam profiles; an optional #RRGGBB color for the tiles) |
+| `-wear wear` | `0.15` | dust, ridge scuffing, and aging wear factor (0..1; default 0.2 with the foam profiles and 0.25 with the tiles) |
 
 ## kiln gen tex agedconcrete
 
@@ -1617,28 +1579,9 @@ kiln gen tex denim [flags]
 | `-weft-color #RRGGBB` |  | weft yarn #RRGGBB hex color (defaults per style) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
-## kiln gen tex denimfabric
-
-Synthesize seamless procedural raw selvedge indigo twill denim, stonewashed faded denim, and heavy workwear duck-canvas PBR textures.
-
-```sh
-kiln gen tex denimfabric [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
-| `-repeat repeat` | `4` | periodic weave repeat count per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for yarn slubs, fading, and surface variation |
-| `-size size` | `512` | square texture size in pixels (32..2048) |
-| `-style style` | `raw` | denim fabric style (raw, stonewash, workwear) |
-| `-tint tint` | `natural` | fabric dye tint (natural, warm, cool, aged) |
-| `-wear wear` | `0.22` | fading, whiskering, abrasion, and lint wear intensity (0..1; uses style default when omitted) |
-
 ## kiln gen tex denimtwill
 
-Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, and heavy charcoal workwear).
+Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, heavy charcoal workwear, raw selvedge, faded stonewash, and duck canvas).
 
 ```sh
 kiln gen tex denimtwill [flags]
@@ -1651,9 +1594,9 @@ kiln gen tex denimtwill [flags]
 | `-repeat repeat` | `4` | twill weave pattern repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for slub, fiber, and distress variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing |
-| `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1) |
+| `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal), or the dyed fabrics selvedge, faded, duck-canvas, which write -o as a PNG path, prefix or directory |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing; with selvedge, faded, duck-canvas, a fabric dye (natural, warm, cool, aged, default natural) |
+| `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1; 0..1 with the dyed fabrics, each defaulting to its own) |
 
 ## kiln gen tex diamond
 
@@ -2654,7 +2597,7 @@ kiln gen tex kevlarweave [flags]
 
 ## kiln gen tex knit
 
-Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic) and wicker basketweave PBR textures.
+Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic, and five-map aran-cable, fisherman-rib, fair-isle) and wicker basketweave PBR textures.
 
 ```sh
 kiln gen tex knit [flags]
@@ -2662,41 +2605,24 @@ kiln gen tex knit [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color1 color` | `#9e382e` | primary yarn or reed hex RGB color (e.g. #9e382e) |
+| `-color1 color` | `#9e382e` | primary yarn or reed hex RGB color (e.g. #9e382e); with the wool styles, an optional #RRGGBB or #RGB override of the primary yarn |
 | `-color2 color` | `#efe6d5` | secondary/accent yarn or weft hex RGB color (e.g. #efe6d5) |
 | `-cols cols` | `16` | horizontal stitch repeat cols across the tile (2..128) |
 | `-fuzz amount` | `0.35` | yarn micro-fiber fuzz and ply twist amount (0..1) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
-| `-o file` |  | primary output PNG file (required) |
+| `-o file` |  | primary output PNG file, or with the wool styles the output directory (required) |
 | `-out-height file` |  | optional companion seamless heightmap PNG file |
 | `-out-mask file` |  | optional companion yarn-loop-vs-gap mask PNG file |
 | `-out-roughness file` |  | optional companion roughness map PNG file |
+| `-repeat repeat` | `4` | with the wool styles, pattern repeat count per tile (1..32) |
 | `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
-| `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation |
+| `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation (default 42 with the wool styles) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker) |
+| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps into the directory -o |
+| `-wear wear` | `0.15` | with the wool styles, pilling, fuzz, and fade wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex knitwool
-
-Synthesize seamless procedural chunky Aran cable-knit, 2x2 ribbed fisherman, and Nordic Fair-Isle wool PBR textures.
-
-```sh
-kiln gen tex knitwool [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
-| `-repeat repeat` | `4` | pattern repeat count per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for yarn fiber, ply, and wear variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
-| `-style style` | `cable` | knitted wool style (cable, ribbed, nordic) |
-| `-tint color` |  | optional hex RGB color override for primary yarn (e.g. #c89d6c) |
-| `-wear wear` | `0.15` | wool pilling, fuzz, and fade wear intensity (0..1) |
 
 ## kiln gen tex knurl
 
@@ -2850,25 +2776,6 @@ kiln gen tex leather [flags]
 | `-style style` | `pebbled` | leather surface style (pebbled, crocodile, stitched, suede) |
 | `-wear wear` | `0.25` | distress creases, scuff lightening, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex leatherquilt
-
-Synthesize seamless procedural quilted leather PBR textures (chesterfield, gambeson, cockpit).
-
-```sh
-kiln gen tex leatherquilt [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
-| `-repeat repeat` | `3` | diamond quilt repeat count per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for grain, mottling, and wear variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
-| `-style style` | `chesterfield` | quilted leather style (chesterfield, gambeson, cockpit) |
-| `-tint tint` |  | optional hex color tint override for base leather (e.g. #8B2635) |
-| `-wear wear` | `0.25` | surface wear, rub marks, and creasing intensity (0..1) |
 
 ## kiln gen tex leatherstitch
 
@@ -3597,7 +3504,7 @@ kiln gen tex paperwall [flags]
 
 ## kiln gen tex parquet
 
-Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay) PBR textures.
+Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay, and five-map oak herringbone, walnut chevron, aged Versailles) PBR textures.
 
 ```sh
 kiln gen tex parquet [flags]
@@ -3605,7 +3512,7 @@ kiln gen tex parquet [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color1 color` | `#B8844E` | primary hardwood hex RGB color (#RRGGBB) |
+| `-color1 color` | `#B8844E` | primary hardwood hex RGB color (#RRGGBB); with the wood floors, an optional stain override |
 | `-color2 color` | `#6E4427` | secondary contrasting hardwood hex RGB color (#RRGGBB) |
 | `-gap width` | `0.015` | joint seam width in tile units (0.005..0.08) |
 | `-gap-color color` | `#24160D` | joint seam hex RGB color (#RRGGBB) |
@@ -3613,34 +3520,16 @@ kiln gen tex parquet [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
-| `-o file` |  | output parquet texture PNG file (required) |
+| `-o file` |  | output parquet texture PNG file, or with the wood floor patterns the output directory (required) |
 | `-out-height file` |  | optional extra output PNG file for grayscale heightmap |
 | `-out-mask file` |  | optional extra output PNG file for wood-vs-seam mask |
 | `-out-roughness file` |  | optional extra output PNG file for grayscale roughness map |
-| `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star) |
-| `-scale count` | `4` | tile repeat count across texture (1..32) |
-| `-seed seed` | `1` | deterministic integer seed |
+| `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star), or the wood floors oak-herringbone, walnut-chevron, aged-versailles, which write albedo, normal, roughness, ao and height maps into the directory -o |
+| `-scale count` | `4` | tile repeat count across texture (1..32; 1..16, default 2, with the wood floors) |
+| `-seed seed` | `1` | deterministic integer seed (default 42 with the wood floors) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
+| `-wear intensity` | `0.25` | with the wood floors, varnish scuff, patina, and joint wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex parquetwood
-
-Synthesize seamless procedural parquet wood flooring PBR maps (herringbone oak, chevron walnut, aged Versailles panels).
-
-```sh
-kiln gen tex parquetwood [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for parquet PBR PNG maps (albedo, normal, roughness, ao, height; required) |
-| `-repeat repeats` | `2` | parquet pattern repeats per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for wood grain and board variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
-| `-style style` | `herringbone` | parquet wood flooring style (herringbone, chevron, versailles) |
-| `-tint #RRGGBB` |  | optional wood stain #RRGGBB hex color override |
-| `-wear intensity` | `0.25` | varnish scuff, patina, and joint wear intensity (0..1) |
 
 ## kiln gen tex patina
 
@@ -3880,7 +3769,7 @@ kiln gen tex porcelain [flags]
 
 ## kiln gen tex quilt
 
-Synthesize seamless procedural diamond-quilted tufted Chesterfield leather, padded satin, and channel-quilted upholstery PBR textures.
+Synthesize seamless procedural diamond-quilted tufted Chesterfield leather, padded satin, channel-quilted upholstery, sports-car, cockpit and gambeson leather PBR textures.
 
 ```sh
 kiln gen tex quilt [flags]
@@ -3890,31 +3779,12 @@ kiln gen tex quilt [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o prefix` |  | output file prefix or directory for 5 PBR PNG maps (required) |
-| `-repeat repeats` | `4` | quilt pattern repeats per tile (1..32) |
+| `-repeat repeats` | `4` | quilt pattern repeats per tile (1..32; default 4 with the dyed leathers and 3 with the leathers) |
 | `-seed seed` | `42` | deterministic integer seed for grain, mottling, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `chesterfield` | quilted upholstery style (chesterfield, diamond, channel) |
-| `-tint color` |  | optional base upholstery color (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy) |
-| `-wear wear` | `0.2` | surface patina, crest scuffing, and crease wear intensity (0..1) |
-
-## kiln gen tex quiltedleather
-
-Synthesize seamless procedural diamond-tufted Chesterfield, sports-car stitched, and padded gambeson leather PBR textures.
-
-```sh
-kiln gen tex quiltedleather [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-repeat repeats` | `4` | diamond tuft repeats per edge (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for hide grain and variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `chesterfield` | quilted leather style (chesterfield, sportscar, gambeson) |
-| `-tint tint` | `oxblood` | leather dye tint (oxblood, cognac, espresso, obsidian, olive) |
-| `-wear wear` | `0.3` | patina, scuffing, and crease wear intensity (0..1) |
+| `-style style` | `chesterfield` | quilted upholstery style (chesterfield, diamond, channel), the dyed leathers antique-chesterfield, sportscar, riveted-gambeson, or the leathers burnished-chesterfield, brass-gambeson, cockpit, which write -o as a directory |
+| `-tint color` |  | optional base upholstery color (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of oxblood, cognac, espresso, obsidian, olive, default oxblood; with the leathers, an optional hex color) |
+| `-wear wear` | `0.2` | surface patina, crest scuffing, and crease wear intensity (0..1; default 0.3 with the dyed leathers and 0.25 with the leathers) |
 
 ## kiln gen tex ramp
 
@@ -5007,7 +4877,7 @@ kiln gen tex tartan [flags]
 
 ## kiln gen tex tatami
 
-Synthesize seamless procedural Japanese woven igusa rush tatami floor mat PBR textures (classic, ryukyu, dojo).
+Synthesize seamless procedural Japanese woven igusa rush tatami floor mat PBR textures (classic, ryukyu, dojo, and close woven rush weave-fresh, weave-aged, weave-ryukyu).
 
 ```sh
 kiln gen tex tatami [flags]
@@ -5020,28 +4890,9 @@ kiln gen tex tatami [flags]
 | `-repeat repeats` | `2` | tatami layout repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for rush and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `classic` | tatami mat style (classic, ryukyu, dojo) |
-| `-tint tint` | `fresh` | igusa rush and border color tint (fresh, aged, amber, charcoal) |
-| `-wear intensity` | `0.25` | barefoot traffic wear and reed smoothing intensity (0..1) |
-
-## kiln gen tex tatamiweave
-
-Synthesize seamless procedural Japanese woven igusa rush tatami flooring PBR textures (fresh, aged, ryukyu).
-
-```sh
-kiln gen tex tatamiweave [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
-| `-repeat repeats` | `2` | tatami pattern repeats per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for stalk, weave, and wear variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `fresh` | tatami flooring style (fresh, aged, ryukyu) |
-| `-tint override` |  | optional hex color override (#RRGGBB) blended into the rush albedo |
-| `-wear wear` | `0.2` | fiber fray, edge wear, and foot-traffic sheen wear intensity (0..1) |
+| `-style style` | `classic` | tatami mat style (classic, ryukyu, dojo), or the close woven rush weave-fresh, weave-aged, weave-ryukyu, which writes -o as a directory |
+| `-tint tint` | `fresh` | igusa rush and border color tint (fresh, aged, amber, charcoal; with the woven rush, an optional #RRGGBB color blended into the rush) |
+| `-wear intensity` | `0.25` | barefoot traffic wear and reed smoothing intensity (0..1; default 0.2 with the woven rush) |
 
 ## kiln gen tex terracotta
 
