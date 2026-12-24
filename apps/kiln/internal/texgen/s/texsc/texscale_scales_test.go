@@ -9,17 +9,17 @@ import (
 	"testing"
 )
 
-func TestTexScalesCLIOperations(t *testing.T) {
+func TestTexScaleSingleMapStylesCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "dragon_scales.png")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "scales",
+		"gen", "tex", "scale",
 		"-width", "128",
 		"-height", "96",
-		"-pattern", "dragon",
-		"-preset", "crimson-wyrm",
+		"-style", "teardrop",
+		"-tint", "crimson-wyrm",
 		"-cols", "6",
 		"-rows", "8",
 		"-variation", "0.25",
@@ -27,7 +27,7 @@ func TestTexScalesCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex scales exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex scale -style teardrop exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsclResult
@@ -55,17 +55,17 @@ func TestTexScalesCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "scales",
+		"gen", "tex", "scale",
 		"-width", "64",
 		"-height", "64",
-		"-pattern", "armor",
-		"-preset", "steel-lamellar",
+		"-style", "lamellar",
+		"-tint", "steel-lamellar",
 		"-color1", "#c0ccd8",
 		"-color2", "#202830",
-		"-heightmap",
+		"-mode", "height",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex scales heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scale -style lamellar heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "pattern=armor") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -82,25 +82,29 @@ func TestTexScalesCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexScalesCLIUsageErrors(t *testing.T) {
+func TestTexScaleSingleMapStylesCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "scales"},
-		{"gen", "tex", "scales", "extra-arg", "-o", outPath},
-		{"gen", "tex", "scales", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "scales", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "scales", "-width", "8", "-o", outPath},
-		{"gen", "tex", "scales", "-width", "8192", "-o", outPath},
-		{"gen", "tex", "scales", "-height", "8", "-o", outPath},
-		{"gen", "tex", "scales", "-height", "8192", "-o", outPath},
-		{"gen", "tex", "scales", "-cols", "1", "-o", outPath},
-		{"gen", "tex", "scales", "-cols", "128", "-o", outPath},
-		{"gen", "tex", "scales", "-rows", "1", "-o", outPath},
-		{"gen", "tex", "scales", "-rows", "128", "-o", outPath},
-		{"gen", "tex", "scales", "-variation", "-0.1", "-o", outPath},
-		{"gen", "tex", "scales", "-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop"},
+		{"gen", "tex", "scale", "-style", "teardrop", "extra-arg", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-tint", "unknown", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-mode", "normal", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-overlap", "0.5", "-o", outPath},
+		{"gen", "tex", "scale", "-tint", "koi-gold", "-o", outPath},
+		{"gen", "tex", "scale", "-variation", "0.5", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-width", "8", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-height", "8", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-cols", "128", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-rows", "128", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "teardrop", "-variation", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +116,7 @@ func TestTexScalesCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails cleanly (runtime error).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "scales", "-color1", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
+	if code := Run([]string{"gen", "tex", "scale", "-style", "teardrop", "-color1", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
 		t.Fatalf("expected non-zero exit for invalid -color1")
 	}
 }

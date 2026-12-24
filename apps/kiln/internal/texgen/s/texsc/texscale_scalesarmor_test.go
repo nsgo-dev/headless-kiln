@@ -12,13 +12,13 @@ import (
 	"testing"
 )
 
-func TestTexScalesArmorCLIOperations(t *testing.T) {
+func TestTexScaleArmorStylesCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "steel_set")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "scalesarmor",
+		"gen", "tex", "scale",
 		"-o", outDir,
 		"-style", "steel",
 		"-size", "64",
@@ -27,7 +27,7 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 		"-seed", "17",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex scalesarmor exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex scale armor style exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tsclaResult
@@ -84,14 +84,14 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "scalesarmor",
+		"gen", "tex", "scale",
 		"-o", dragonDir,
-		"-style", "dragon",
+		"-style", "gilded-dragon",
 		"-size", "64",
 		"-repeat", "4",
 		"-tint", "#7A1220",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex scalesarmor text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex scale armor style text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), dragonDir) ||
 		!strings.Contains(stdout.String(), "style=dragon") ||
@@ -105,7 +105,7 @@ func TestTexScalesArmorCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexScalesArmorAllStyles(t *testing.T) {
+func TestTexScaleArmorStylesAllStyles(t *testing.T) {
 	styles := []string{"steel", "dragon", "bronze"}
 	mapsByStyle := make(map[string]*tsclaMaps, len(styles))
 
@@ -151,7 +151,7 @@ func TestTexScalesArmorAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexScalesArmorDeterministicAndSeamless(t *testing.T) {
+func TestTexScaleArmorStylesDeterministicAndSeamless(t *testing.T) {
 	dir := t.TempDir()
 	dirA := filepath.Join(dir, "a")
 	dirB := filepath.Join(dir, "b")
@@ -167,7 +167,7 @@ func TestTexScalesArmorDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "scalesarmor",
+			"gen", "tex", "scale",
 			"-o", tc.outDir,
 			"-style", "bronze",
 			"-size", "64",
@@ -225,7 +225,7 @@ func TestTexScalesArmorDeterministicAndSeamless(t *testing.T) {
 	}
 }
 
-func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
+func TestTexScaleArmorStylesWearAndTintVariations(t *testing.T) {
 	// Wear variation on bronze should measurably change roughness and albedo (patina + edge polish).
 	lowWear, err := tsclaSynthesize(tsclaOptions{
 		Style:  "bronze",
@@ -289,28 +289,43 @@ func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
 	}
 }
 
-func TestTexScalesArmorCLIValidation(t *testing.T) {
+func TestTexScaleArmorStylesCLIValidation(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"gen", "tex", "scalesarmor"},
-		{"gen", "tex", "scalesarmor", "extra-arg", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-style", "unknown", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-size", "8", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-size", "8192", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-repeat", "0", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-repeat", "64", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-wear", "-0.1", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-wear", "1.5", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-tint", "not-a-color", "-o", outDir},
-		{"gen", "tex", "scalesarmor", "-tint", "#12345", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel"},
+		{"gen", "tex", "scale", "-style", "steel", "extra-arg", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-cols", "4", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-mode", "normal", "-o", outDir},
+		{"gen", "tex", "scale", "-repeat", "4", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-size", "8", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-tint", "not-a-color", "-o", outDir},
+		{"gen", "tex", "scale", "-style", "steel", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, ExitUsage, code, stderr.String())
+		}
+	}
+}
+
+func TestTexScaleArmorStylesWxH(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "scale", "-style", "bronze", "-size", "32x16", "-o", outDir}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		if b := tsclaReadPNG(t, filepath.Join(outDir, name)).Bounds(); b.Dx() != 32 || b.Dy() != 16 {
+			t.Errorf("%s is %dx%d, want 32x16", name, b.Dx(), b.Dy())
 		}
 	}
 }

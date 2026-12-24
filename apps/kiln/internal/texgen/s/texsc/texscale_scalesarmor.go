@@ -1,7 +1,6 @@
 package texsc
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,11 +26,18 @@ const (
 	tsclaDefaultSeed   = int64(42)
 )
 
-var TexscalesarmorCommand = &clikit.Command{
-	Name:    "texscalesarmor",
-	Summary: "Synthesize seamless procedural medieval steel scale mail, gilded dragon-scale cuirass, and oxidized bronze lamellar armor PBR maps",
-	Define:  tsclaDefine,
+// tsclaStyleValues maps the -style values of gen tex scale that draw the five-map scale armor kiln gen tex scalesarmor drew, before it was merged into scale, to the scalesarmor style each draws.
+var tsclaStyleValues = map[string]string{
+	"steel":         "steel",
+	"gilded-dragon": "dragon",
+	"bronze":        "bronze",
 }
+
+// tsclaStyleNames lists tsclaStyleValues in help order.
+var tsclaStyleNames = []string{"steel", "gilded-dragon", "bronze"}
+
+// tsclaFlags are the scale flags the five-map scale armor styles read, besides -style, -o, -seed and -json.
+var tsclaFlags = []string{"size", "repeat", "tint", "wear"}
 
 type tsclaOptions struct {
 	OutDir string
@@ -99,91 +105,67 @@ type tsclaScaleHit struct {
 	layerDepth int     // relative row depth (0 = topmost hit)
 }
 
-func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
-	fs.StringVar(&styleStr, "style", tsclaDefaultStyle, "scale armor `style` (steel, dragon, bronze)")
-	size := clikit.SizeVar(fs, tsclaDefaultSize, tsclaMinSize, tsclaMaxSize)
-	fs.IntVar(&repeat, "repeat", tsclaDefaultRepeat, fmt.Sprintf("seamless scale grid `repeat` factor (%d..%d)", tsclaMinRepeat, tsclaMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base metal or lacquer tint override")
-	fs.Float64Var(&wear, "wear", tsclaDefaultWear, fmt.Sprintf("surface wear, scratches, polish, and patina `intensity` (%g..%g)", tsclaMinWear, tsclaMaxWear))
-	fs.Int64Var(&seed, "seed", tsclaDefaultSeed, "deterministic integer `seed` for forging, scratches, and patina")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex scalesarmor takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex scalesarmor requires -o <directory>")
-		}
-
-		style, err := tsclaParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := size.Check(); err != nil {
-			return err
-		}
-		if err := tsclaCheckIntRange("repeat", repeat, tsclaMinRepeat, tsclaMaxRepeat); err != nil {
-			return err
-		}
-		if err := tsclaCheckFloatRange("wear", wear, tsclaMinWear, tsclaMaxWear); err != nil {
-			return err
-		}
-		tintHex = strings.TrimSpace(tintHex)
-		if tintHex != "" {
-			if _, err := tsclaParseHexColor(tintHex); err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-		}
-
-		opts := tsclaOptions{
-			OutDir: outDir,
-			Style:  style,
-			Width:  size.W,
-			Height: size.H,
-			Repeat: repeat,
-			Tint:   tintHex,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		report, err := tsclaGenerateFiles(opts)
-		if err != nil {
-			return err
-		}
-
-		doc := tsclaResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texscalesarmor"},
-			tsclaReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
-				report.Wear, report.Seed, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tsclaRun draws a scalesarmor style with scalesarmor's generator into the directory -o, writing the five maps scalesarmor wrote; -size is N or WxH, -tint an optional #RRGGBB color, and -size, -repeat, -wear and -seed take its defaults and ranges when unset, so every output scalesarmor wrote is written byte for byte.
+func tsclaRun(a *clikit.IO, set map[string]bool, style string, v txscArgs) error {
+	if err := txscReject(set, v.style, tsclaFlags); err != nil {
+		return err
 	}
-}
-
-func tsclaParseStyle(s string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "steel", "dragon", "bronze":
-		return strings.ToLower(strings.TrimSpace(s)), nil
-	default:
-		return "", fmt.Errorf("expected steel, dragon, or bronze, got %q", s)
+	outDir := strings.TrimSpace(v.out)
+	if outDir == "" {
+		return clikit.Usagef("gen tex scale -style %s requires -o <directory>", v.style)
 	}
+	w, h, err := txscSize(set, v, tsclaDefaultSize, tsclaDefaultSize, tsclaMinSize, tsclaMaxSize)
+	if err != nil {
+		return err
+	}
+	repeat := txscPickInt(set, "repeat", v.repeat, tsclaDefaultRepeat)
+	wear := txscPickFloat(set, "wear", v.wear, tsclaDefaultWear)
+	seed := v.seed
+	if !set["seed"] {
+		seed = tsclaDefaultSeed
+	}
+	if err := tsclaCheckIntRange("repeat", repeat, tsclaMinRepeat, tsclaMaxRepeat); err != nil {
+		return err
+	}
+	if err := tsclaCheckFloatRange("wear", wear, tsclaMinWear, tsclaMaxWear); err != nil {
+		return err
+	}
+	tintHex := ""
+	if set["tint"] {
+		tintHex = strings.TrimSpace(v.tint)
+	}
+	if tintHex != "" {
+		if _, err := tsclaParseHexColor(tintHex); err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+	}
+
+	opts := tsclaOptions{
+		OutDir: outDir,
+		Style:  style,
+		Width:  w,
+		Height: h,
+		Repeat: repeat,
+		Tint:   tintHex,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	report, err := tsclaGenerateFiles(opts)
+	if err != nil {
+		return err
+	}
+
+	doc := tsclaResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texscale"},
+		tsclaReport: report,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
+			report.Wear, report.Seed, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func tsclaCheckIntRange(name string, v, lo, hi int) error {

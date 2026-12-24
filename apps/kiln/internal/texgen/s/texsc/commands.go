@@ -6,8 +6,6 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 // Generators are the package's texture generators, which make a texture from their flags alone; kiln gen runs them.
 var Generators = []*clikit.Command{
 	TexscaleCommand,
-	TexscalesCommand,
-	TexscalesarmorCommand,
 	TexscifiCommand,
 	TexscratchesCommand,
 }
