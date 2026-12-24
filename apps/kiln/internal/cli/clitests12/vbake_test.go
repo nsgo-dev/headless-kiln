@@ -14,6 +14,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // vbakeScene writes a scene with no sky and no ambient light, so only the objects' own lights reach them, and returns its path.
@@ -206,8 +208,8 @@ func TestVbakeMultiplyAndAttr(t *testing.T) {
 
 	attr := filepath.Join(dir, "attr.glb")
 	rep := runVbake(t, lit, "-type", "ao", "-distance", "1", "-attr", "_LIGHT", "-o", attr)
-	if rep.Primitives == 0 || rep.Unmatched != 0 || rep.Attr != "_LIGHT" {
-		t.Fatalf("attr: %d primitives, %d unmatched, attr %q", rep.Primitives, rep.Unmatched, rep.Attr)
+	if rep.Primitives == 0 || rep.Attr != "_LIGHT" {
+		t.Fatalf("attr: %d primitives, attr %q", rep.Primitives, rep.Attr)
 	}
 	raw, err := os.ReadFile(attr)
 	if err != nil {
@@ -223,6 +225,55 @@ func TestVbakeMultiplyAndAttr(t *testing.T) {
 	for i := range kept {
 		if kept[i].c != a[i].c {
 			t.Fatalf("-attr changed COLOR_0 at %v: %v, want %v", a[i].pos, kept[i].c, a[i].c)
+		}
+	}
+	// NSGo Game loads the attribute back on every baked vertex, holding the AO the same bake writes into COLOR_0.
+	sc, ds, err := climesh.LoadMeshInput(attr)
+	if err != nil || sc == nil || sc.Built == nil {
+		t.Fatalf("load %s: %v %v", attr, err, ds)
+	}
+	var light [][4]float64
+	for _, d := range sc.Built.Drawables {
+		for _, p := range d.Parts {
+			at, ok := p.Mesh.Custom["_LIGHT"]
+			if !ok || at.Components != 4 || len(at.Data) != 4*len(p.Mesh.Positions) {
+				t.Fatalf("part of %s: _LIGHT %+v, want a VEC4 per vertex", d.Object, at)
+			}
+			for v := range p.Mesh.Positions {
+				light = append(light, [4]float64{float64(at.Data[4*v]), float64(at.Data[4*v+1]), float64(at.Data[4*v+2]), float64(at.Data[4*v+3])})
+			}
+		}
+	}
+	if len(light) != len(b) {
+		t.Fatalf("_LIGHT on %d vertices, the AO bake colors %d", len(light), len(b))
+	}
+	for i := range b {
+		if math.Abs(light[i][0]-b[i].c[0]) > 1e-3 || math.Abs(light[i][1]-b[i].c[1]) > 1e-3 || math.Abs(light[i][2]-b[i].c[2]) > 1e-3 || light[i][3] != 1 {
+			t.Fatalf("vertex %v: _LIGHT %v, COLOR_0 bake %v", b[i].pos, light[i], b[i].c)
+		}
+	}
+
+	// A further color set fills the sets below it with white, as glTF numbers them without gaps.
+	set2 := filepath.Join(dir, "set2.glb")
+	runVbake(t, lit, "-type", "ao", "-distance", "1", "-attr", "COLOR_2", "-o", set2)
+	data, err := os.ReadFile(set2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for mi, m := range doc.Meshes {
+		for pi, p := range m.Primitives {
+			if len(p.Colors) != 3 {
+				t.Fatalf("mesh %d primitive %d has %d color sets, want COLOR_0 to COLOR_2", mi, pi, len(p.Colors))
+			}
+			for _, c := range p.Colors[1] {
+				if c != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) {
+					t.Fatalf("mesh %d primitive %d COLOR_1 %v, want white", mi, pi, c)
+				}
+			}
 		}
 	}
 }

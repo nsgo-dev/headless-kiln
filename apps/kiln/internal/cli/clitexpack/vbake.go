@@ -49,7 +49,7 @@ func vbakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&exclude, "exclude", "", "comma-separated object id `patterns` (*, ?) to leave unbaked")
 	fs.StringVar(&modeStr, "mode", string(d.Mode), "combine `mode` with existing COLOR_0: replace, multiply (lightmap over painted albedo) or add")
 	fs.BoolVar(&opts.Albedo, "albedo", false, "diffuse, direct, indirect: multiply by the surface's diffuse albedo (Cycles' Color toggle); off bakes pure light for -mode multiply")
-	fs.StringVar(&opts.Attr, "attr", "", "write the bake as this VEC4 vertex attribute `name` (COLOR_1 and up, or a leading underscore) and keep COLOR_0")
+	fs.StringVar(&opts.Attr, "attr", "", "write the bake as this VEC4 vertex attribute `name` (COLOR_1 and up, with white in the lower sets a part lacks, or a leading underscore) and keep COLOR_0")
 	fs.Float64Var(&opts.SubdivideMaxEdge, "subdivide-max-edge", 0, "first split baked edges longer than this `length` in scene units so lighting resolves (0 = off)")
 	fs.Int64Var(&opts.Seed, "seed", d.Seed, "deterministic sampling `seed`")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")

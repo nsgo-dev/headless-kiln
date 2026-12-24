@@ -258,6 +258,15 @@ func TestGLBOptAndMeshKeepVariants(t *testing.T) {
 			if seen == 0 {
 				t.Fatal("no Armor primitive")
 			}
+			blue := 0
+			for _, m := range doc.Materials {
+				if m.Name == "Armor_blue" {
+					blue++
+				}
+			}
+			if blue != 1 {
+				t.Errorf("%d Armor_blue materials, want 1", blue)
+			}
 			vs, err := authorbuild.ListGLBVariants(data)
 			if err != nil || len(vs) != 2 || vs[0].Primitives == 0 {
 				t.Fatalf("variants = %+v (%v)", vs, err)

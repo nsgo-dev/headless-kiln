@@ -10,8 +10,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -357,11 +357,8 @@ func TestManifestRoundTrips(t *testing.T) {
 	if err := json.Unmarshal(js, &back); err != nil || !reflect.DeepEqual(back, res.Manifest) {
 		t.Fatalf("round trip %+v, %v", back, err)
 	}
-	data, err := sceneexportglb.EncodeGLBFull(b, nil)
+	data, err := Annotate(b, nil, res)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if data, err = Annotate(data, res); err != nil {
 		t.Fatal(err)
 	}
 	doc, _, err := scenelod.GlbParts(data)
@@ -403,6 +400,16 @@ func TestManifestRoundTrips(t *testing.T) {
 	if !reflect.DeepEqual(roles, want) {
 		t.Errorf("roles %v, want %v", roles, want)
 	}
+	// NSGo Game loads the stumps and caps hidden and the pieces shown.
+	loaded, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range loaded.Nodes {
+		if r, ok := want[n.Name]; ok && n.Hidden != (r != "piece") {
+			t.Errorf("gltf.Load reads %s (%s) as hidden %v", n.Name, r, n.Hidden)
+		}
+	}
 	if c := res.Manifest.Cuts[0]; !slices.Equal(c.Hide, []string{"upperarm_piece", "upperarm_cap", "hand_piece", "hand_cap", "hand_stump"}) || !slices.Equal(c.Show, []string{"upperarm_stump"}) {
 		t.Errorf("upperarm hides %v and shows %v", c.Hide, c.Show)
 	}
@@ -414,11 +421,8 @@ func TestApplyIsDeterministic(t *testing.T) {
 	var pieces [2][]byte
 	for i := range outs {
 		b, res := applyArm(t, "upperarm", "hand")
-		data, err := sceneexportglb.EncodeGLBFull(b, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if outs[i], err = Annotate(data, res); err != nil {
+		var err error
+		if outs[i], err = Annotate(b, nil, res); err != nil {
 			t.Fatal(err)
 		}
 		if pieces[i], err = res.PieceGLB("hand"); err != nil {

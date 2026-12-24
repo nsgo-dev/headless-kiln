@@ -409,7 +409,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			// A sharp primitive's creases come out as split normals, which smoothing keeps; a sculpt with shells has smoothed each surface already, keeping its creases the same way.
 			KeepCreases: field.HasSharp(),
 		},
-		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
+		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. It runs after the triangles budget has decimated the mesh, so the charts are cut on the triangles that ship.
 		UnwrapUV:               o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
 		UnwrapAtlasSize:        bakeSize,
 		UnwrapAtlasMax:         bakeMax,

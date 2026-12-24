@@ -1229,7 +1229,7 @@ kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.sc
 
 ### Coplanar overlays and depth layers
 
-An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
+An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`, `scenemodel.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
 
 ```sh
 kiln decal crate.glb -o crate-decal.glb -texture logo.png -depth-layer 1
@@ -1237,7 +1237,7 @@ kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
 ```
 
 - A layer is from -16 to 16; higher draws over lower, and an untagged material is 0. Without the flag nothing is written, and the lift (`kiln decal -offset`, default 2 mm) applies either way.
-- NSGo Game v0.7.0 applies the layer in render3d's glTF materials and static batches only. Its scene loader drops it (`scenemodel.Material` has no depth layer, [nsgo-game#4244](https://github.com/nsgo-dev/nsgo-game/issues/4244)), so `kiln render` and NSGo Game scenes that load the model still rely on the lift.
+- NSGo Game reads the layer into `scenemodel.Material.DepthLayer` too, so `kiln render` and NSGo Game scenes that load the model draw the overlay over the surface by depth bias; renderers that ignore the extra still rely on the lift.
 
 ### Sign text as an NSGo Game label
 
@@ -1632,13 +1632,11 @@ kiln dismember knight.glb -cuts upperarm_l -preview out/stump.png -focus upperar
 
 - `-cuts` names the joints to cut at, or `auto` for the neck, upper arms, forearms, thighs and shins of the rig's humanoid mapping, as `kiln retarget` reads it. A cut under another one, such as a forearm under an upper arm, splits that piece again.
 - Each triangle goes whole to the region whose joints weigh most on its corners, with the boundary's sawtooth filed down, so the body and the pieces hold every original triangle exactly once. Each boundary loop is closed on both sides by a cap in the `stump_flesh` material (`-cap-material`, `-cap-color`), domed by `-dome` of its radius, with UVs mapping the disc onto the unit square, the bone at its centre. A loop that is not star-shaped is closed flat instead.
-- The output keeps the body on its nodes and puts each cut's piece, stump and cap on nodes of their own named `<joint>_piece`, `<joint>_stump` and `<joint>_cap`, all skinned to the same skeleton, so clips still play. Caps keep the weights of the seam they close. The stumps and caps start hidden through `KHR_node_visibility`, and each node's role is in its `extras`.
+- The output keeps the body on its nodes and puts each cut's piece, stump and cap on nodes of their own named `<joint>_piece`, `<joint>_stump` and `<joint>_cap`, all skinned to the same skeleton, so clips still play. Caps keep the weights of the seam they close. The stumps and caps start hidden through `KHR_node_visibility`, which NSGo Game reads, and each node's role is in its `extras`.
 - The manifest, written beside the output as `<name>.dismember.json` (`-manifest`) and into the root's `extras` under `kiln:dismember`, lists per cut the nodes to `hide` (the piece and cap, and those of the cuts under it) and `show` (the stump), the `bones` of the severed limb for its ragdoll, the joint's `rest` transform, and the suggested `physics`: its mass and share of `-mass`, and the bodies of a ragdoll fitted as `kiln collision -ragdoll` fits one.
 - `-pieces` writes each limb as a standalone `.glb` to spawn as a physics prop: the piece with the pieces under it and its cap, re-rooted at the cut joint, which sits at the origin. Its vertices keep only their weights on the limb's joints, renormalised, so a vertex weighted to none goes wholly to the root; morph targets are left out.
 - `-preview` renders the character with the cuts severed (`-sever` picks some), each piece pulled away from its stump by `-spread` of the character's height; `-focus` frames one stump up close with its piece out of the way.
 - A cut whose piece weighs little on its own joints, or that no triangle weighs most on, is `dismember-weak-boundary`; a boundary across edges more than two faces share is `dismember-non-manifold`; one that does not close into a loop is left uncapped as `dismember-cap-open`.
-
-NSGo Game does not read `KHR_node_visibility` yet ([nsgo-game#4146](https://github.com/nsgo-dev/nsgo-game/issues/4146)), so a scene loading the output shows every cap inside the closed body until it hides the stump and cap nodes itself.
 
 ### Exporting a VRM avatar
 

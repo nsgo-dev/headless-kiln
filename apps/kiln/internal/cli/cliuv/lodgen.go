@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -37,6 +36,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshvisible"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -111,7 +111,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25,0.1")
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
 	fs.IntVar(&minTris, "min-tris", 0, "fewest `triangles` a decimated level keeps, shared among the parts by their triangles (0 sets no floor)")
-	fs.BoolVar(&borders, "pin-boundaries", false, "lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error")
+	fs.BoolVar(&borders, "pin-boundaries", false, "lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels")
 	fs.StringVar(&prefix, "prefix", "", "file name `prefix` of the -out-dir level files, <prefix>_LOD<n>.glb (default the input's stem)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
@@ -146,9 +146,6 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if minTris < 0 {
 			return clicore.Usagef("-min-tris must be at least 0, got %d", minTris)
-		}
-		if borders && maxError > 0 {
-			return clicore.Usagef("-pin-boundaries takes no -max-error: it decimates to the ratio with every open border locked")
 		}
 		prefix = strings.TrimSpace(prefix)
 		if strings.ContainsAny(prefix, `/\`) {
@@ -329,7 +326,10 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			MinTriangles:        minTris,
 		}
 		if borders {
-			lodOpts.Simplify = authormeshdecimate.SimplifyLockedBorders
+			lodOpts.Simplify = func(m render3d.Mesh, o render3d.SimplifyOptions) (render3d.Mesh, error) {
+				o.LockBorder = true
+				return render3d.SimplifyMesh(m, o)
+			}
 			if lodgenSkinned(sc.Built) {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Message: "-pin-boundaries locks the borders of unskinned parts only; the skinned parts decimate with their borders free"})
 			}
@@ -415,11 +415,6 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if err != nil {
 					return fmt.Errorf("export LOD%d: %w", i, err)
 				}
-				if ao != nil && aoAttr != "COLOR_0" {
-					if glbBytes, err = ao.WriteAttr(glbBytes, i); err != nil {
-						return fmt.Errorf("export LOD%d: %w", i, err)
-					}
-				}
 				baseName := fmt.Sprintf("%s_LOD%d.glb", fileStem, i)
 				levelPath := filepath.Join(outDir, baseName)
 				if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
@@ -471,11 +466,6 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return fmt.Errorf("export combined LODs: %w", err)
 			}
 			doc.Diagnostics = append(doc.Diagnostics, climesh.LodSiblingDiagnostics(outFile, sib)...)
-			if ao != nil && aoAttr != "COLOR_0" {
-				if combinedBytes, err = ao.WriteCombinedAttr(combinedBytes); err != nil {
-					return fmt.Errorf("export combined LODs: %w", err)
-				}
-			}
 			if err := os.MkdirAll(filepath.Dir(outFile), 0o755); err != nil {
 				return err
 			}

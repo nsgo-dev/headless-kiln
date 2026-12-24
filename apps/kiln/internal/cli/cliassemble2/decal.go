@@ -161,14 +161,14 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 
+		if layer != 0 {
+			if err := sceneexportglb.SetMaterialDepthLayer(outScene.Built, rep.Name, float32(layer)); err != nil {
+				return err
+			}
+		}
 		glbBytes, expReport, err := sceneexportglb.ExportGLB(outScene.Built, nil)
 		if err != nil {
 			return err
-		}
-		if layer != 0 {
-			if glbBytes, err = sceneexportglb.SetMaterialDepthLayer(glbBytes, rep.Name, float32(layer)); err != nil {
-				return err
-			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

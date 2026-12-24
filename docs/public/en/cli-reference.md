@@ -1475,7 +1475,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-min-tris triangles` |  | fewest triangles a decimated level keeps, shared among the parts by their triangles (0 sets no floor) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |
 | `-out-dir directory` |  | output directory for per-level \<stem>\_LOD\<n>.glb files and lods.json manifest (default out/\<stem>-lods when -o is unset) |
-| `-pin-boundaries` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error |
+| `-pin-boundaries` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels |
 | `-pixel-error pixels` | `1.5` | screen-space geometric error pixels at 1080p used to calibrate screenSize thresholds |
 | `-pixel-pop N` |  | set each level's screenSize from rendered pops instead of surface deviation: render it against the level before it, clay-shaded on the CPU, from -pixel-views turntable views at -pixel-steps screen sizes, and switch at the largest size where fewer than N pixels change at 1080p (0 disables) |
 | `-pixel-steps N` | `7` | -pixel-pop screen sizes N measured, spaced evenly in log scale from 1/64 of the screen height to all of it (2-16) |
@@ -10471,7 +10471,7 @@ kiln vbake [flags] <scene.yaml|model>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-albedo` |  | diffuse, direct, indirect: multiply by the surface's diffuse albedo (Cycles' Color toggle); off bakes pure light for -mode multiply |
-| `-attr name` |  | write the bake as this VEC4 vertex attribute name (COLOR\_1 and up, or a leading underscore) and keep COLOR\_0 |
+| `-attr name` |  | write the bake as this VEC4 vertex attribute name (COLOR\_1 and up, with white in the lower sets a part lacks, or a leading underscore) and keep COLOR\_0 |
 | `-bounces bounces` | `2` | diffuse bounces of indirect light (0-16) |
 | `-distance length` |  | ao: ray length in scene units (0 = a quarter of the scene's bounding diagonal) |
 | `-exclude patterns` |  | comma-separated object id patterns (\*, ?) to leave unbaked |

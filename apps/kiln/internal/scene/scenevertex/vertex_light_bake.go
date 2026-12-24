@@ -3,8 +3,10 @@ package scenevertex
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -166,7 +168,6 @@ type VertexBakeReport struct {
 	MaxValue          float64 `json:"maxValue"`
 	ClippedVertices   int     `json:"clippedVertices,omitempty"`
 	Primitives        int     `json:"primitives,omitempty"`
-	Unmatched         int     `json:"unmatched,omitempty"`
 }
 
 type vbkTarget struct {
@@ -313,25 +314,15 @@ func BakeVertexLightingGLB(b *scenemodel.Built, opts VertexBakeOptions) ([]byte,
 	rep.MeanValue = scenescatter.Round6(sum / float64(len(refs)))
 	rep.MinValue, rep.MaxValue = scenescatter.Round6(rep.MinValue), scenescatter.Round6(rep.MaxValue)
 
-	var lookup *vbkLookup
 	if opts.Attr == "" {
 		for i := range targets {
 			rep.ClippedVertices += vbkWriteColors(&targets[i], opts.Mode)
 		}
 	} else {
-		diagLen := math.Sqrt(scenecore3.Dot3(scenecore3.Sub3(hi, lo), scenecore3.Sub3(hi, lo)))
-		lookup = newVbkLookup(1e-5*diagLen + 1e-6)
 		for i := range targets {
-			t := &targets[i]
-			for v := range t.wPos {
-				c := t.out[v]
-				cl := [3]float64{scenesculpt.ClampF64(c[0], 0, 1), scenesculpt.ClampF64(c[1], 0, 1), scenesculpt.ClampF64(c[2], 0, 1)}
-				if cl != c {
-					rep.ClippedVertices++
-				}
-				lookup.Add(t.wPos[v], t.wNorm[v], cl)
-			}
+			rep.ClippedVertices += vbkWriteAttr(&targets[i], opts.Attr)
 		}
+		rep.Primitives = len(targets)
 	}
 
 	var anims []scenemodel.GLBAnimation
@@ -342,19 +333,6 @@ func BakeVertexLightingGLB(b *scenemodel.Built, opts VertexBakeOptions) ([]byte,
 	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		return nil, rep, fmt.Errorf("vbake: export: %w", err)
-	}
-	if lookup != nil {
-		data, rep.Primitives, err = scenecore8.SetVertexVec4AttributeGLB(data, opts.Attr, func(pos, nrm [3]float64, hasNrm bool) [4]float32 {
-			c, ok := lookup.Find(pos, nrm, hasNrm)
-			if !ok {
-				rep.Unmatched++
-				return [4]float32{0, 0, 0, 1}
-			}
-			return [4]float32{float32(c[0]), float32(c[1]), float32(c[2]), 1}
-		})
-		if err != nil {
-			return nil, rep, fmt.Errorf("vbake: attribute %s: %w", opts.Attr, err)
-		}
 	}
 	return data, rep, nil
 }
@@ -674,58 +652,56 @@ func vbkWriteColors(t *vbkTarget, mode VertexBakeMode) int {
 	return clipped
 }
 
-type vbkLookupEntry struct {
-	pos, nrm [3]float64
-	c        [3]float64
-}
-
-// vbkLookup finds the baked value of an exported vertex by its world position, and among coincident vertices by the closest normal, so hard edges keep their per-side lighting.
-type vbkLookup struct {
-	tol   float64
-	cells map[[3]int64][]vbkLookupEntry
-}
-
-func newVbkLookup(tol float64) *vbkLookup {
-	return &vbkLookup{tol: tol, cells: make(map[[3]int64][]vbkLookupEntry)}
-}
-
-func (l *vbkLookup) Cell(p [3]float64) [3]int64 {
-	return [3]int64{int64(math.Floor(p[0] / l.tol)), int64(math.Floor(p[1] / l.tol)), int64(math.Floor(p[2] / l.tol))}
-}
-
-func (l *vbkLookup) Add(p, n, c [3]float64) {
-	k := l.Cell(p)
-	l.cells[k] = append(l.cells[k], vbkLookupEntry{p, n, c})
-}
-
-func (l *vbkLookup) Find(p, n [3]float64, hasNrm bool) ([3]float64, bool) {
-	k := l.Cell(p)
-	var best *vbkLookupEntry
-	bestScore := math.Inf(-1)
-	for dx := int64(-1); dx <= 1; dx++ {
-		for dy := int64(-1); dy <= 1; dy++ {
-			for dz := int64(-1); dz <= 1; dz++ {
-				es := l.cells[[3]int64{k[0] + dx, k[1] + dy, k[2] + dz}]
-				for i := range es {
-					d := scenecore3.Sub3(es[i].pos, p)
-					if scenecore3.Dot3(d, d) > l.tol*l.tol {
-						continue
-					}
-					score := -scenecore3.Dot3(d, d)
-					if hasNrm {
-						score = scenecore3.Dot3(es[i].nrm, n)
-					}
-					if score > bestScore {
-						best, bestScore = &es[i], score
-					}
-				}
-			}
+// vbkWriteAttr writes t's bake, clamped to [0, 1] and opaque, as the FLOAT VEC4 vertex attribute name of its part: an underscore-prefixed name into Mesh.Custom, COLOR_<n> into Mesh.ExtraColors, with any lower set the part lacks, COLOR_0 included, filled with opaque white, as glTF numbers color sets from 0 without gaps. COLOR_0 is otherwise left as it is. It returns how many vertices the clamp changed.
+func vbkWriteAttr(t *vbkTarget, name string) int {
+	p := &t.d.Parts[t.pi]
+	m := &p.Mesh
+	n := len(m.Positions)
+	clipped := 0
+	vals := make([]math3d.Vec4, n)
+	for v := range n {
+		c := t.out[v]
+		cl := [3]float64{scenesculpt.ClampF64(c[0], 0, 1), scenesculpt.ClampF64(c[1], 0, 1), scenesculpt.ClampF64(c[2], 0, 1)}
+		if cl != c {
+			clipped++
+		}
+		vals[v] = math3d.Vec4{X: float32(cl[0]), Y: float32(cl[1]), Z: float32(cl[2]), W: 1}
+	}
+	white := func() []math3d.Vec4 {
+		w := make([]math3d.Vec4, n)
+		for v := range w {
+			w[v] = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+		}
+		return w
+	}
+	set, isColor := strings.CutPrefix(name, "COLOR_")
+	if !isColor {
+		data := make([]float32, 0, 4*n)
+		for _, c := range vals {
+			data = append(data, c.X, c.Y, c.Z, c.W)
+		}
+		m.Custom = maps.Clone(m.Custom)
+		if m.Custom == nil {
+			m.Custom = map[string]render3d.VertexAttribute{}
+		}
+		m.Custom[name] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 4, Data: data}
+		return clipped
+	}
+	k, _ := strconv.Atoi(set)
+	if _, had := scenemesh.ReadPartLinearColors(p, m); !had {
+		w := white()
+		p.VertexColors, m.LinearColors = w, w
+	}
+	extra := make([][]math3d.Vec4, max(len(m.ExtraColors), k))
+	copy(extra, m.ExtraColors)
+	for j := range k - 1 {
+		if len(extra[j]) != n {
+			extra[j] = white()
 		}
 	}
-	if best == nil {
-		return [3]float64{}, false
-	}
-	return best.c, true
+	extra[k-1] = vals
+	m.ExtraColors = extra
+	return clipped
 }
 
 // vbkSubdivide splits every edge of m longer than maxEdge in world space (through world) at its midpoint until none is, retriangulating each triangle by how many of its edges split, so neighbours sharing an edge split it alike and no crack opens. Every per-vertex attribute, and colors (Part.VertexColors), interpolates. It returns the new mesh and colors and the number of vertices added, or an error past budget vertices.

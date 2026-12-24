@@ -1,16 +1,12 @@
 package sceneclothproxy
 
 import (
-	"encoding/binary"
-	"encoding/json"
-	"fmt"
 	"image"
 	"image/color"
 	"math"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 )
 
 // vatGrid holds raw RGBA texel values, row-major and top-down, before they are encoded as PNG or EXR.
@@ -105,45 +101,4 @@ func vatDecodeDoc(mode, format string, delta bool) VATDecode {
 		d.Normal = "normal = normalize(rgb)"
 	}
 	return d
-}
-
-// addVATPivotUV3 writes TEXCOORD_2 = (pivot.y, pivot.z) into every primitive of a rigid VAT mesh, looking each vertex's piece up from TEXCOORD_1.x. NSGo Game's scenemodel export writes only TEXCOORD_0 and TEXCOORD_1, so the third set is added to the exported file (https://github.com/nsgo-dev/nsgo-game/issues/4075).
-func addVATPivotUV3(glb []byte, pivots [][3]float64) ([]byte, error) {
-	ed, err := scenecore8.NewGLBEditor(glb)
-	if err != nil {
-		return nil, err
-	}
-	for mi, mesh := range ed.Meshes {
-		var prims []map[string]json.RawMessage
-		if err := json.Unmarshal(mesh["primitives"], &prims); err != nil {
-			return nil, fmt.Errorf("mesh %d: primitives: %w", mi, err)
-		}
-		for pi, prim := range prims {
-			var attrs map[string]int
-			if err := json.Unmarshal(prim["attributes"], &attrs); err != nil {
-				return nil, fmt.Errorf("mesh %d primitive %d: attributes: %w", mi, pi, err)
-			}
-			acc, ok := attrs["TEXCOORD_1"]
-			if !ok {
-				return nil, fmt.Errorf("mesh %d primitive %d: no TEXCOORD_1", mi, pi)
-			}
-			uv2, err := ed.ReadVec2FloatAccessor(acc)
-			if err != nil {
-				return nil, fmt.Errorf("mesh %d primitive %d: TEXCOORD_1: %w", mi, pi, err)
-			}
-			buf := make([]byte, 0, 8*len(uv2))
-			for _, uv := range uv2 {
-				idx := int(math.Round(float64(uv[0])))
-				if idx < 0 || idx >= len(pivots) {
-					return nil, fmt.Errorf("mesh %d primitive %d: piece index %d out of range", mi, pi, idx)
-				}
-				buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(float32(pivots[idx][1])))
-				buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(float32(pivots[idx][2])))
-			}
-			attrs["TEXCOORD_2"] = ed.InternalAppendAccessorBytes(buf, 5126, "VEC2", len(uv2))
-			prim["attributes"], _ = json.Marshal(attrs)
-		}
-		mesh["primitives"], _ = json.Marshal(prims)
-	}
-	return ed.Pack()
 }
