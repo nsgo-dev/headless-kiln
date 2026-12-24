@@ -248,6 +248,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex metalplate` | `texmetal` |
 | `gen tex scifi` | `texpanel` |
 | `gen tex perforatedmetal` | `texperforatedsteel` |
+| `gen tex rustysteel` | `texrustplate` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
