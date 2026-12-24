@@ -3420,12 +3420,12 @@ kiln gen mesh checkpoint [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `5.5` | checkpoint overall depth in meters (> 0) |
+| `-finish finish` | `auto` | material finish: auto, olive, desert, hazmat, titanium, or weathered |
 | `-height height` | `4.6` | checkpoint overhead gantry height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate overhead floodlight pods, warning beacons, and scanner emitters |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | counterweighted barrier arm lift fraction in \[0, 1\] |
-| `-preset preset` | `auto` | material preset: auto, olive, desert, hazmat, titanium, or weathered |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-spikes` | `true` | deploy retractable road tire-spike strip upward |
 | `-style style` | `military` | checkpoint style: military, quarantine, or scifi |
