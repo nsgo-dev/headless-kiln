@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	mswfrDefaultStyle  = "park"
 	mswfrDefaultWidth  = 3.2
 	mswfrDefaultDepth  = 2.0
 	mswfrDefaultHeight = 2.5
@@ -36,12 +35,6 @@ const (
 	mswfrMinSwing = -30.0
 	mswfrMaxSwing = 30.0
 )
-
-var MeshswingframeCommand = &clikit.Command{
-	Name:    "meshswingframe",
-	Summary: "Generate procedural playground steel A-frame swing set, garden timber porch swing arbor, and rustic tire-swing stand GLBs (park, porch, tire)",
-	Define:  mswfrDefine,
-}
 
 type mswfrOptions struct {
 	style  string
@@ -75,87 +68,99 @@ type mswfrResult struct {
 	mswfrReport
 }
 
-func mswfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		seats   int
-		swing   float64
-		seed    int64
-		asJSON  bool
-	)
+// mswfrStyles maps the -style values of gen mesh swing that build the playground steel A-frame swing set, garden timber porch swing arbor and rustic tire-swing stand kiln gen mesh swingframe made, before it was merged into swing, to that builder's own style names.
+var mswfrStyles = map[string]string{"steel-aframe": "park", "porch-arbor": "porch", "tire-stand": "tire"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mswfrDefaultStyle, "swing frame `style`: park, porch, or tire")
-	fs.Float64Var(&width, "width", mswfrDefaultWidth, "overall frame span `width` in meters (> 0)")
-	fs.Float64Var(&depth, "depth", mswfrDefaultDepth, "overall A-frame base `depth` in meters (> 0)")
-	fs.Float64Var(&height, "height", mswfrDefaultHeight, "overall frame `height` in meters (> 0)")
-	fs.IntVar(&seats, "seats", mswfrDefaultSeats, "number of swing `seats` for park style (1..4)")
-	fs.Float64Var(&swing, "swing", mswfrDefaultSwing, "swing deflection `angle` in degrees (-30..30)")
-	fs.Int64Var(&seed, "seed", mswfrDefaultSeed, "deterministic PRNG `seed` for subtle structural variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mswfrOnly are the flags that only those styles read.
+var mswfrOnly = []string{"depth", "seed"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh swingframe takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh swingframe needs -o <output.glb>")
-		}
+// mswfrFlags are those styles' own flags.
+type mswfrFlags struct {
+	depth float64
+	seed  int64
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "park", "porch", "tire":
-		default:
-			return clikit.Usagef("-style must be park, porch, or tire, got %q", style)
-		}
+func (f *mswfrFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.depth, "depth", mswfrDefaultDepth, "with -style steel-aframe, porch-arbor or tire-stand, overall A-frame base `depth` in meters (> 0)")
+	fs.Int64Var(&f.seed, "seed", mswfrDefaultSeed, "with -style steel-aframe, porch-arbor or tire-stand, deterministic PRNG `seed` for subtle structural variation")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if seats < mswfrMinSeats || seats > mswfrMaxSeats {
-			return clikit.Usagef("-seats must be in [%d, %d], got %d", mswfrMinSeats, mswfrMaxSeats, seats)
-		}
-		if math.IsNaN(swing) || math.IsInf(swing, 0) || swing < mswfrMinSwing || swing > mswfrMaxSwing {
-			return clikit.Usagef("-swing must be in [%.0f, %.0f], got %v", mswfrMinSwing, mswfrMaxSwing, swing)
-		}
+// mswfrArgs are the swing flags those styles read besides their own.
+type mswfrArgs struct {
+	style  string
+	width  float64
+	height float64
+	seats  int
+	swing  float64
+	out    string
+	asJSON bool
+	flags  mswfrFlags
+}
 
-		opts := mswfrOptions{
-			style:  style,
-			width:  width,
-			depth:  depth,
-			height: height,
-			seats:  seats,
-			swing:  swing,
-			seed:   seed,
+// mswfrRun builds -style steel-aframe, porch-arbor or tire-stand with that builder's own defaults for the flags left unset: -width 3.2, -depth 2, -height 2.5, -seats 2, -swing-angle 0 and -seed 1; -swing-angle takes -30 to 30 degrees with them.
+func mswfrRun(a *clikit.IO, set map[string]bool, v mswfrArgs) error {
+	for _, name := range []string{"frame-color", "seat-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		rep, err := mswfrWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mswfrResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshswingframe"},
-			mswfrReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, w=%.2f, d=%.2f, h=%.2f, seats=%d, swing=%.1f, seed=%d, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Seats, rep.Swing, rep.Seed,
-				rep.Vertices, rep.Triangles, rep.Materials)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	style := mswfrStyles[v.style]
+	width, height, seats, swing := mswfrDefaultWidth, mswfrDefaultHeight, mswfrDefaultSeats, mswfrDefaultSwing
+	if set["width"] {
+		width = v.width
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if set["seats"] {
+		seats = v.seats
+	}
+	if set["swing-angle"] {
+		swing = v.swing
+	}
+	depth, seed := v.flags.depth, v.flags.seed
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+	if seats < mswfrMinSeats || seats > mswfrMaxSeats {
+		return clikit.Usagef("-seats must be in [%d, %d], got %d", mswfrMinSeats, mswfrMaxSeats, seats)
+	}
+	if math.IsNaN(swing) || math.IsInf(swing, 0) || swing < mswfrMinSwing || swing > mswfrMaxSwing {
+		return clikit.Usagef("-swing-angle must be in [%.0f, %.0f] with -style %s, got %v", mswfrMinSwing, mswfrMaxSwing, v.style, swing)
+	}
+
+	opts := mswfrOptions{
+		style:  style,
+		width:  width,
+		depth:  depth,
+		height: height,
+		seats:  seats,
+		swing:  swing,
+		seed:   seed,
+	}
+
+	rep, err := mswfrWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mswfrResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshswing"},
+		mswfrReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, w=%.2f, d=%.2f, h=%.2f, seats=%d, swing=%.1f, seed=%d, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Seats, rep.Swing, rep.Seed,
+			rep.Vertices, rep.Triangles, rep.Materials)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // ---------------------------------------------------------------------------

@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mswfrTestStyles maps the builder's style names to the swing -style values that run them.
+var mswfrTestStyles = map[string]string{"park": "steel-aframe", "porch": "porch-arbor", "tire": "tire-stand"}
+
 func TestMeshSwingFrameAllStylesAndMeshValidity(t *testing.T) {
 	styles := []string{"park", "porch", "tire"}
 	for _, style := range styles {
@@ -186,15 +189,15 @@ func TestMeshSwingFrameCLIOperations(t *testing.T) {
 		style string
 		extra []string
 	}{
-		{"park", "park", []string{"-seats", "3", "-swing", "10"}},
-		{"porch", "porch", []string{"-swing", "-15"}},
-		{"tire", "tire", []string{"-swing", "20"}},
+		{"park", "park", []string{"-seats", "3", "-swing-angle", "10"}},
+		{"porch", "porch", []string{"-swing-angle", "-15"}},
+		{"tire", "tire", []string{"-swing-angle", "20"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			args := append([]string{
-				"gen", "mesh", "swingframe",
-				"-style", tc.style,
+				"gen", "mesh", "swing",
+				"-style", mswfrTestStyles[tc.style],
 				"-width", "3.4",
 				"-depth", "2.1",
 				"-height", "2.6",
@@ -205,7 +208,7 @@ func TestMeshSwingFrameCLIOperations(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh swingframe %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh swing %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mswfrResult
@@ -244,16 +247,19 @@ func TestMeshSwingFrameCLIValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"gen", "mesh", "swingframe"}, "needs -o"},
-		{"positional_arg", []string{"gen", "mesh", "swingframe", "-o", out, "extra"}, "no positional"},
-		{"bad_style", []string{"gen", "mesh", "swingframe", "-o", out, "-style", "hammock"}, "-style must be"},
-		{"bad_width", []string{"gen", "mesh", "swingframe", "-o", out, "-width", "0"}, "-width must be"},
-		{"bad_depth", []string{"gen", "mesh", "swingframe", "-o", out, "-depth", "-1"}, "-depth must be"},
-		{"bad_height", []string{"gen", "mesh", "swingframe", "-o", out, "-height", "0"}, "-height must be"},
-		{"seats_low", []string{"gen", "mesh", "swingframe", "-o", out, "-seats", "0"}, "-seats must be"},
-		{"seats_high", []string{"gen", "mesh", "swingframe", "-o", out, "-seats", "5"}, "-seats must be"},
-		{"swing_low", []string{"gen", "mesh", "swingframe", "-o", out, "-swing", "-35"}, "-swing must be"},
-		{"swing_high", []string{"gen", "mesh", "swingframe", "-o", out, "-swing", "45"}, "-swing must be"},
+		{"missing_out", []string{"gen", "mesh", "swing", "-style", "steel-aframe"}, "needs -o"},
+		{"positional_arg", []string{"gen", "mesh", "swing", "-style", "steel-aframe", "-o", out, "extra"}, "no positional"},
+		{"bad_style", []string{"gen", "mesh", "swing", "-o", out, "-style", "hammock"}, "-style must be"},
+		{"frame_color", []string{"gen", "mesh", "swing", "-style", "porch-arbor", "-o", out, "-frame-color", "#223344"}, "does not apply"},
+		{"seed_on_swing_style", []string{"gen", "mesh", "swing", "-style", "park", "-o", out, "-seed", "3"}, "does not apply"},
+		{"depth_on_swing_style", []string{"gen", "mesh", "swing", "-style", "slide", "-o", out, "-depth", "2"}, "does not apply"},
+		{"bad_width", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-width", "0"}, "-width must be"},
+		{"bad_depth", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-depth", "-1"}, "-depth must be"},
+		{"bad_height", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-height", "0"}, "-height must be"},
+		{"seats_low", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-seats", "0"}, "-seats must be"},
+		{"seats_high", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-seats", "5"}, "-seats must be"},
+		{"swing_low", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-swing-angle", "-35"}, "-swing-angle must be"},
+		{"swing_high", []string{"gen", "mesh", "swing", "-style", "tire-stand", "-o", out, "-swing-angle", "45"}, "-swing-angle must be"},
 	}
 
 	for _, tc := range cases {
