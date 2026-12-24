@@ -1,4 +1,4 @@
-package meshpo
+package meshk
 
 import (
 	"bytes"
@@ -11,6 +11,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
+
+// mpklnTestPresets maps the builder's style names to the kiln -preset values that run them.
+var mpklnTestPresets = map[string]string{mpklnStyleBeehive: "brick-beehive", mpklnStyleAnagama: "tunnel-anagama", mpklnStyleElectric: "electric"}
 
 func TestMeshPotteryKilnAllStyles(t *testing.T) {
 	styles := []struct {
@@ -29,8 +32,8 @@ func TestMeshPotteryKilnAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "potterykiln",
-				"-style", tc.name,
+				"gen", "mesh", "kiln",
+				"-preset", mpklnTestPresets[tc.name],
 				"-open", "1",
 				"-lit",
 				"-seed", "42",
@@ -227,8 +230,8 @@ func TestMeshPotteryKilnVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "potterykiln",
-			"-style", "beehive",
+			"gen", "mesh", "kiln",
+			"-preset", "brick-beehive",
 			"-open", "1",
 			"-lit",
 			"-seed", "123",
@@ -258,13 +261,17 @@ func TestMeshPotteryKilnCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "potterykiln"},
-		{"gen", "mesh", "potterykiln", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "potterykiln", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "potterykiln", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "potterykiln", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "potterykiln", "-depth", "0.05", "-o", outPath},
-		{"gen", "mesh", "potterykiln", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "brick-beehive"},
+		{"gen", "mesh", "kiln", "-preset", "electric", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "electric", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "electric", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "electric", "-depth", "0.05", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "electric", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "tunnel-anagama", "-pots", "3", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "brick-beehive", "-finish", "stone", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "studio", "-open", "1", "-o", outPath},
+		{"gen", "mesh", "kiln", "-preset", "rotary", "-width", "2", "-o", outPath},
 	}
 
 	for _, args := range cases {

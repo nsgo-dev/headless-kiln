@@ -200,6 +200,7 @@ var MergedCommands = []Merged{
 	{"meshpostboxprop", "gen mesh mailbox", "run it with -style american, its default, british, or twin-slot for -style japanese; -open, the chute fraction, is -open-angle in degrees, 58, 54 or 55 times the fraction for american, british and twin-slot, and -width, -depth, -height, -material and -seed keep their names, ranges and defaults with these styles"},
 	{"meshpipeorgan", "gen mesh organ", "run it with -preset gothic-revival for its default -style cathedral, or gilded-baroque or manor for -style baroque and manor; -style is -preset, -pipes is -pipe-count, and -width, -depth, -height, -manuals, -lit and -seed keep their names, ranges and defaults with these presets"},
 	{"meshorganpipe", "gen mesh organ", "run it with -preset grand-cathedral for its default -style cathedral, or gothic or calliope, whose names it kept; -style is -preset, and -width, -depth, -height, -bench, -lit and -seed keep their names, ranges and defaults with these presets"},
+	{"meshpotterykiln", "gen mesh kiln", "run it with -preset brick-beehive for its default -style beehive, or tunnel-anagama or electric for -style anagama and electric; -style is -preset, -open takes 1 to open the door or lid, and -width, -depth, -height, -lit and -seed keep their names, ranges and defaults with these presets"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

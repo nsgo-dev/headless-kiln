@@ -1,4 +1,4 @@
-package meshpo
+package meshk
 
 import (
 	"errors"
@@ -26,12 +26,6 @@ const (
 	mpklnMinDim = 0.2
 	mpklnMaxDim = 30.0
 )
-
-var MeshpotterykilnCommand = &clikit.Command{
-	Name:    "meshpotterykiln",
-	Summary: "Generate procedural pottery kiln GLBs (beehive brick bottle kiln, anagama wood-fired tunnel kiln, electric studio kiln)",
-	Define:  mpklnDefine,
-}
 
 type mpklnOptions struct {
 	style  string
@@ -85,92 +79,98 @@ func mpklnValidStyle(s string) bool {
 	}
 }
 
-func mpklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		open    bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mpklnPresets maps the -preset values of gen mesh kiln that build the beehive brick bottle kiln, anagama wood-fired tunnel kiln and electric studio kiln kiln gen mesh potterykiln made, before it was merged into kiln, to that builder's own style names.
+var mpklnPresets = map[string]string{"brick-beehive": mpklnStyleBeehive, "tunnel-anagama": mpklnStyleAnagama, "electric": mpklnStyleElectric}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mpklnStyleBeehive, "kiln `style`: beehive, anagama, or electric")
-	fs.Float64Var(&width, "width", 0, "overall kiln `width` in meters (0 uses style default; 0.2..30.0)")
-	fs.Float64Var(&depth, "depth", 0, "overall kiln `depth` in meters (0 uses style default; 0.2..30.0)")
-	fs.Float64Var(&height, "height", 0, "overall kiln `height` in meters (0 uses style default; 0.2..30.0)")
-	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels")
-	fs.BoolVar(&lit, "lit", false, "enable glowing firebox embers, heat coils, and pyrometer readout")
-	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for pottery and firewood variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mpklnOnly are the flags that only those presets read.
+var mpklnOnly = []string{"width", "depth", "height", "open"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh potterykiln takes no positional arguments, got %d", len(args))
+// mpklnFlags are those presets' own flags.
+type mpklnFlags struct {
+	width  float64
+	depth  float64
+	height float64
+	open   bool
+}
+
+func (f *mpklnFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `width` in meters (0 uses style default; 0.2..30.0)")
+	fs.Float64Var(&f.depth, "depth", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `depth` in meters (0 uses style default; 0.2..30.0)")
+	fs.Float64Var(&f.height, "height", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `height` in meters (0 uses style default; 0.2..30.0)")
+	clikit.OpenSwitchVar(fs, &f.open, "open", false, "with -preset brick-beehive, tunnel-anagama or electric, open `fraction`, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels")
+}
+
+// mpklnArgs are the kiln flags those presets read besides their own.
+type mpklnArgs struct {
+	preset string
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mpklnFlags
+}
+
+// mpklnRun builds -preset brick-beehive, tunnel-anagama or electric with that builder's own defaults for the flags left unset: the style's own size, a closed door, -lit false and -seed 1.
+func mpklnRun(a *clikit.IO, set map[string]bool, v mpklnArgs) error {
+	for _, name := range []string{"scale", "pots", "chimney", "finish"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh potterykiln needs -o <output.glb>")
-		}
+	}
+	style := mpklnPresets[v.preset]
+	width, depth, height := v.flags.width, v.flags.depth, v.flags.height
+	lit := false
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := int64(1)
+	if set["seed"] {
+		seed = v.seed
+	}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mpklnValidStyle(style) {
-			return clikit.Usagef("-style must be beehive, anagama, or electric, got %q", style)
-		}
-
-		visited := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			visited[f.Name] = true
-		})
-
-		checkDim := func(name string, v float64) error {
-			if !visited[name] && v == 0 {
-				return nil
-			}
-			if math.IsNaN(v) || math.IsInf(v, 0) || v < mpklnMinDim || v > mpklnMaxDim {
-				return clikit.Usagef("-%s must be finite in [%.1f, %.1f], got %v", name, mpklnMinDim, mpklnMaxDim, v)
-			}
+	checkDim := func(name string, v float64) error {
+		if !set[name] && v == 0 {
 			return nil
 		}
-		if err := checkDim("width", width); err != nil {
-			return err
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < mpklnMinDim || v > mpklnMaxDim {
+			return clikit.Usagef("-%s must be finite in [%.1f, %.1f], got %v", name, mpklnMinDim, mpklnMaxDim, v)
 		}
-		if err := checkDim("depth", depth); err != nil {
-			return err
-		}
-		if err := checkDim("height", height); err != nil {
-			return err
-		}
-
-		opts := mpklnOptions{
-			style:  style,
-			width:  width,
-			depth:  depth,
-			height: height,
-			open:   open,
-			lit:    lit,
-			seed:   seed,
-		}
-
-		rep, err := mpklnWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mpklnResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshpotterykiln"},
-			mpklnReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, open=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+		return nil
 	}
+	if err := checkDim("width", width); err != nil {
+		return err
+	}
+	if err := checkDim("depth", depth); err != nil {
+		return err
+	}
+	if err := checkDim("height", height); err != nil {
+		return err
+	}
+
+	opts := mpklnOptions{
+		style:  style,
+		width:  width,
+		depth:  depth,
+		height: height,
+		open:   v.flags.open,
+		lit:    lit,
+		seed:   seed,
+	}
+
+	rep, err := mpklnWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mpklnResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshkiln"},
+		mpklnReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, open=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type mpklnBuckets struct {

@@ -21,7 +21,6 @@ var Generators = []*clikit.Command{
 	MeshpotionCommand,
 	MeshpotionrackCommand,
 	MeshpotteryCommand,
-	MeshpotterykilnCommand,
 	MeshpotterywheelCommand,
 	MeshpowercoreCommand,
 	MeshpowerlineCommand,
