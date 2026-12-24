@@ -1,4 +1,4 @@
-package clitests11
+package text
 
 import (
 	"bytes"
@@ -10,33 +10,29 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 )
 
 func TestTexTerrazzoTileAllStylesAndFiles(t *testing.T) {
 	styles := []string{"venetian", "modern", "basalt"}
-	reports := make(map[string]clitintmask.TtrztReport, len(styles))
+	reports := make(map[string]ttrztReport, len(styles))
 
 	for _, style := range styles {
 		outDir := filepath.Join(t.TempDir(), style)
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{
-			"gen", "tex", "terrazzotile",
+		if code := Run([]string{
+			"gen", "tex", "terrazzo",
 			"-o", outDir,
-			"-style", style,
+			"-style", ttrzTileStyleOf[style],
 			"-size", "64",
 			"-repeat", "2",
 			"-wear", "0.15",
 			"-seed", "42",
 			"-json",
-		}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("style=%s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 		}
 
-		var doc clitintmask.TtrztResult
+		var doc ttrztResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("style=%s unmarshal json: %v\n%s", style, err, stdout.String())
 		}
@@ -51,7 +47,7 @@ func TestTexTerrazzoTileAllStylesAndFiles(t *testing.T) {
 			t.Fatalf("style=%s expected positive PBR metrics: %+v", style, doc)
 		}
 
-		reports[style] = doc.TtrztReport
+		reports[style] = doc.ttrztReport
 
 		expectedFiles := []string{
 			filepath.Join(outDir, "albedo.png"),
@@ -112,14 +108,14 @@ func TestTexTerrazzoTileTextOutputAndDeterminism(t *testing.T) {
 		{dirC, "102"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{
-			"gen", "tex", "terrazzotile",
+		if code := Run([]string{
+			"gen", "tex", "terrazzo",
 			"-o", tc.dir,
-			"-style", "modern",
+			"-style", "modern-tile",
 			"-size", "64",
 			"-repeat", "2",
 			"-seed", tc.seed,
-		}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("seed=%s exit %d stderr=%s", tc.seed, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tc.dir) || !strings.Contains(stdout.String(), "style=modern") {
@@ -146,21 +142,21 @@ func TestTexTerrazzoTileWearAndTintVariations(t *testing.T) {
 	dirWorn := filepath.Join(base, "worn")
 	dirTinted := filepath.Join(base, "tinted")
 
-	runJSON := func(args ...string) clitintmask.TtrztResult {
+	runJSON := func(args ...string) ttrztResult {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run(append([]string{"gen", "tex", "terrazzotile", "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+		if code := Run(append([]string{"gen", "tex", "terrazzo", "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("args %v failed with exit %d: stderr=%s", args, code, stderr.String())
 		}
-		var doc clitintmask.TtrztResult
+		var doc ttrztResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 		}
 		return doc
 	}
 
-	clean := runJSON("-o", dirClean, "-style", "venetian", "-size", "64", "-wear", "0.0", "-seed", "7")
-	worn := runJSON("-o", dirWorn, "-style", "venetian", "-size", "64", "-wear", "0.9", "-seed", "7")
-	tinted := runJSON("-o", dirTinted, "-style", "venetian", "-size", "64", "-wear", "0.0", "-tint", "#204080", "-seed", "7")
+	clean := runJSON("-o", dirClean, "-style", "venetian-tile", "-size", "64", "-wear", "0.0", "-seed", "7")
+	worn := runJSON("-o", dirWorn, "-style", "venetian-tile", "-size", "64", "-wear", "0.9", "-seed", "7")
+	tinted := runJSON("-o", dirTinted, "-style", "venetian-tile", "-size", "64", "-wear", "0.0", "-base-color", "#204080", "-seed", "7")
 
 	if worn.MeanRoughness <= clean.MeanRoughness+0.05 {
 		t.Fatalf("expected worn roughness (%.4f) > clean roughness (%.4f) + 0.05", worn.MeanRoughness, clean.MeanRoughness)
@@ -181,7 +177,7 @@ func TestTexTerrazzoTileWearAndTintVariations(t *testing.T) {
 }
 
 func TestTexTerrazzoTileSeamlessPeriodicity(t *testing.T) {
-	maps := clitintmask.TtrztSynthesize(clitintmask.TtrztOptions{
+	maps := ttrztSynthesize(ttrztOptions{
 		Style:  "venetian",
 		Size:   64,
 		Repeat: 2,
@@ -206,23 +202,28 @@ func TestTexTerrazzoTileCLIUsageErrors(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"gen", "tex", "terrazzotile"},
-		{"gen", "tex", "terrazzotile", "extra", "-o", dir},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-style", "unknown"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-size", "8"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-size", "8192"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-repeat", "0"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-repeat", "32"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-wear", "-0.1"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-wear", "1.5"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-tint", "not-hex"},
-		{"gen", "tex", "terrazzotile", "-o", dir, "-tint", "#12345"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "extra", "-o", dir},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-style", "unknown"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-size", "8"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-size", "8192"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-repeat", "0"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-repeat", "32"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-wear", "-0.1"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-wear", "1.5"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-base-color", "not-hex"},
+		{"gen", "tex", "terrazzo", "-style", "venetian-tile", "-o", dir, "-base-color", "#12345"},
+		{"gen", "tex", "terrazzo", "-style", "basalt", "-o", dir, "-size", "64x32"},
+		{"gen", "tex", "terrazzo", "-style", "basalt", "-o", dir, "-mode", "height"},
+		{"gen", "tex", "terrazzo", "-style", "modern-tile", "-o", dir, "-density", "1.5"},
+		{"gen", "tex", "terrazzo", "-o", filepath.Join(dir, "a.png"), "-repeat", "2"},
+		{"gen", "tex", "terrazzo", "-style", "dark", "-o", filepath.Join(dir, "a.png"), "-wear", "0.5"},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
-			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
 }
@@ -278,3 +279,6 @@ func ttrztMeanRowDiff(img *image.NRGBA, y0, y1 int) float64 {
 	}
 	return sum / float64(w)
 }
+
+// ttrzTileStyleOf maps kiln gen tex terrazzotile's former -style values to the gen tex terrazzo values that draw them.
+var ttrzTileStyleOf = map[string]string{"venetian": "venetian-tile", "modern": "modern-tile", "basalt": "basalt"}

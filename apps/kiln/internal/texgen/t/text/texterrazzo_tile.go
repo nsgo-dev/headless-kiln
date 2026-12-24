@@ -1,7 +1,6 @@
-package clitintmask
+package text
 
 import (
-	"flag"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,8 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 const (
@@ -30,16 +28,16 @@ const (
 	ttrztMaxChipPlanes = 6
 )
 
-// texterrazzotileCommand returns the kiln texterrazzotile subcommand definition.
-func TexterrazzotileCommand() *cliassemble2.Command {
-	return &cliassemble2.Command{
-		Name:    "texterrazzotile",
-		Summary: "Synthesize seamless procedural polished Venetian, modern, and dark basalt-brass terrazzo tile PBR texture maps",
-		Define:  ttrztDefine,
-	}
-}
+// ttrzTileStyles maps the -style values of gen tex terrazzo that draw what kiln gen tex terrazzotile drew, before it was merged into terrazzo, to that command's -style values.
+var ttrzTileStyles = map[string]string{"venetian-tile": "venetian", "modern-tile": "modern", "basalt": "basalt"}
 
-type TtrztOptions struct {
+// ttrzTileNames are the keys of ttrzTileStyles in kiln gen tex terrazzotile's order of its styles.
+var ttrzTileNames = []string{"venetian-tile", "modern-tile", "basalt"}
+
+// ttrzOwnOnly are the terrazzo flags that the styles in ttrzTileStyles reject: they write five square maps in the -o directory.
+var ttrzOwnOnly = []string{"mode", "width", "height", "density", "chip-scale", "grid", "out-height", "out-roughness", "out-mask"}
+
+type ttrztOptions struct {
 	OutDir  string
 	Style   string
 	Size    int
@@ -51,7 +49,7 @@ type TtrztOptions struct {
 	Seed    int64
 }
 
-type TtrztReport struct {
+type ttrztReport struct {
 	OutDir           string  `json:"outDir"`
 	Albedo           string  `json:"albedo"`
 	Normal           string  `json:"normal"`
@@ -72,9 +70,9 @@ type TtrztReport struct {
 	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
 }
 
-type TtrztResult struct {
-	clicore.JSONResult
-	TtrztReport
+type ttrztResult struct {
+	clikit.Result
+	ttrztReport
 }
 
 type ttrztRGB struct {
@@ -146,91 +144,62 @@ type ttrztMaps struct {
 	seamlessEdgeDiff float64
 }
 
-func ttrztDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
-	fs.StringVar(&styleStr, "style", ttrztDefaultStyle, "terrazzo material `style` (venetian, modern, basalt)")
-	fs.IntVar(&size, "size", ttrztDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", ttrztMinSize, ttrztMaxSize))
-	fs.IntVar(&repeat, "repeat", ttrztDefaultRepeat, fmt.Sprintf("tile bay `repeat` count per axis (%d..%d)", ttrztMinRepeat, ttrztMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for binder tint")
-	fs.Float64Var(&wear, "wear", ttrztDefaultWear, fmt.Sprintf("surface scuffing, micro-pitting, and matte `wear` intensity (%g..%g)", ttrztMinWear, ttrztMaxWear))
-	fs.Int64Var(&seed, "seed", ttrztDefaultSeed, "deterministic integer `seed` for aggregate chip scatter and noise")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("gen tex terrazzotile takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clicore.Usagef("gen tex terrazzotile requires -o <directory>")
-		}
-
-		style, err := ttrztParseStyle(styleStr)
-		if err != nil {
-			return clicore.Usagef("-style: %v", err)
-		}
-		if err := ttrztCheckIntRange("size", size, ttrztMinSize, ttrztMaxSize); err != nil {
-			return err
-		}
-		if err := ttrztCheckIntRange("repeat", repeat, ttrztMinRepeat, ttrztMaxRepeat); err != nil {
-			return err
-		}
-		if err := ttrztCheckFloatRange("wear", wear, ttrztMinWear, ttrztMaxWear); err != nil {
-			return err
-		}
-
-		tintHex = strings.TrimSpace(tintHex)
-		var hasTint bool
-		var tintRGB ttrztRGB
-		if tintHex != "" {
-			parsed, err := ttrztParseHexColor(tintHex)
-			if err != nil {
-				return clicore.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-		}
-
-		opts := TtrztOptions{
-			OutDir:  outDir,
-			Style:   style,
-			Size:    size,
-			Repeat:  repeat,
-			TintHex: tintHex,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		report, err := ttrztGenerateFiles(opts)
-		if err != nil {
-			return err
-		}
-
-		doc := TtrztResult{
-			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "texterrazzotile"},
-			TtrztReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, chips=%.3f, rough=%.3f, ao=%.3f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
-				report.Wear, report.Seed, report.ChipCoverage, report.MeanRoughness,
-				report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+// ttrztRun draws the -style values in ttrzTileStyles with the generator kiln gen tex terrazzotile ran before it was merged into terrazzo: -o is the directory of its maps and its -tint is -base-color.
+func ttrztRun(a *clikit.IO, outDir, mergedStyle string, size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
+	style, err := ttrztParseStyle(ttrzTileStyles[mergedStyle])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
 	}
+	if err := ttrztCheckIntRange("size", size, ttrztMinSize, ttrztMaxSize); err != nil {
+		return err
+	}
+	if err := ttrztCheckIntRange("repeat", repeat, ttrztMinRepeat, ttrztMaxRepeat); err != nil {
+		return err
+	}
+	if err := ttrztCheckFloatRange("wear", wear, ttrztMinWear, ttrztMaxWear); err != nil {
+		return err
+	}
+
+	tintHex = strings.TrimSpace(tintHex)
+	var hasTint bool
+	var tintRGB ttrztRGB
+	if tintHex != "" {
+		parsed, err := ttrztParseHexColor(tintHex)
+		if err != nil {
+			return clikit.Usagef("-base-color: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsed
+	}
+
+	opts := ttrztOptions{
+		OutDir:  outDir,
+		Style:   style,
+		Size:    size,
+		Repeat:  repeat,
+		TintHex: tintHex,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	report, err := ttrztGenerateFiles(opts)
+	if err != nil {
+		return err
+	}
+
+	doc := ttrztResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texterrazzo"},
+		ttrztReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, chips=%.3f, rough=%.3f, ao=%.3f, seam=%.4f)\n",
+			report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+			report.Wear, report.Seed, report.ChipCoverage, report.MeanRoughness,
+			report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func ttrztParseStyle(s string) (string, error) {
@@ -244,14 +213,14 @@ func ttrztParseStyle(s string) (string, error) {
 
 func ttrztCheckIntRange(name string, v, lo, hi int) error {
 	if v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+		return clikit.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
 	}
 	return nil
 }
 
 func ttrztCheckFloatRange(name string, v, lo, hi float64) error {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+		return clikit.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
 	}
 	return nil
 }
@@ -341,11 +310,11 @@ func ttrztStylePreset(style string) ttrztStyleConfig {
 	}
 }
 
-func ttrztGenerateFiles(opts TtrztOptions) (TtrztReport, error) {
-	maps := TtrztSynthesize(opts)
+func ttrztGenerateFiles(opts ttrztOptions) (ttrztReport, error) {
+	maps := ttrztSynthesize(opts)
 
 	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return TtrztReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+		return ttrztReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
 	}
 
 	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
@@ -366,11 +335,11 @@ func ttrztGenerateFiles(opts TtrztOptions) (TtrztReport, error) {
 	}
 	for _, f := range files {
 		if err := ttrztWritePNG(f.path, f.img); err != nil {
-			return TtrztReport{}, err
+			return ttrztReport{}, err
 		}
 	}
 
-	return TtrztReport{
+	return ttrztReport{
 		OutDir:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -407,7 +376,7 @@ func ttrztWritePNG(path string, img *image.NRGBA) error {
 	return nil
 }
 
-func TtrztSynthesize(opts TtrztOptions) ttrztMaps {
+func ttrztSynthesize(opts ttrztOptions) ttrztMaps {
 	cfg := ttrztStylePreset(opts.Style)
 	if opts.HasTint {
 		cfg.matrixLight = ttrztMixRGB(cfg.matrixLight, opts.TintRGB, 0.55)
