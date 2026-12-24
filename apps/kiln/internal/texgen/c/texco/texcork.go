@@ -38,21 +38,25 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outRoughness   string
 		outHeight      string
 		outAO          string
+		repeat         int
+		tint           string
 		asJSON         bool
 	)
 
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCorkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCorkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+"), or one that writes five square maps beside -o: bulletin (pinned bulletin corkboard), floor-tiles (cork flooring tiles) or bark (raw cork bark)")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCorkMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCorkModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCorkScale, fmt.Sprintf("pattern tiling frequency `scale` (%g..%g)", mediatexdelight.MinTexCorkScale, mediatexdelight.MaxTexCorkScale))
 	fs.Float64Var(&grainSize, "grain-size", mediatexdelight.DefaultTexCorkGrainSize, fmt.Sprintf("cork granule or bark plate `size` multiplier (%g..%g)", mediatexdelight.MinTexCorkGrainSize, mediatexdelight.MaxTexCorkGrainSize))
 	fs.Float64Var(&poreDepth, "pore-depth", mediatexdelight.DefaultTexCorkPoreDepth, fmt.Sprintf("lenticel pore, binder crevice, and fissure `depth` (%g..%g)", mediatexdelight.MinTexCorkPoreDepth, mediatexdelight.MaxTexCorkPoreDepth))
 	fs.Float64Var(&colorVariation, "color-variation", mediatexdelight.DefaultTexCorkColorVariation, fmt.Sprintf("per-granule and per-tile tonal `variation` (%g..%g)", mediatexdelight.MinTexCorkColorVariation, mediatexdelight.MaxTexCorkColorVariation))
-	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexCorkWear, fmt.Sprintf("pin-hole, scuff, lichen, and chamfer `wear` (%g..%g)", mediatexdelight.MinTexCorkWear, mediatexdelight.MaxTexCorkWear))
-	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexCorkSeed, "deterministic integer `seed` for cork granule and pore layout")
-	fs.StringVar(&out, "o", "", "output cork texture PNG `file` (required)")
+	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexCorkWear, fmt.Sprintf("pin-hole, scuff, lichen, and chamfer `wear` (%g..%g; %g by default with bulletin, floor-tiles and bark)", mediatexdelight.MinTexCorkWear, mediatexdelight.MaxTexCorkWear, tcrkbDefaultWear))
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexCorkSeed, fmt.Sprintf("deterministic integer `seed` for cork granule and pore layout (%d by default with bulletin, floor-tiles and bark)", tcrkbDefaultSeed))
+	fs.IntVar(&repeat, "repeat", tcrkbDefaultRepeat, fmt.Sprintf("with bulletin, floor-tiles and bark, tile or granule pattern `repeats` per tile (%d..%d)", tcrkbMinRepeat, tcrkbMaxRepeat))
+	fs.StringVar(&tint, "tint", "natural", "with bulletin, floor-tiles and bark, cork color `tint` ("+strings.Join(tcrkbTints, ", ")+")")
+	fs.StringVar(&out, "o", "", "output cork texture PNG `file`, or the file prefix or directory of the albedo, normal, roughness, AO and height maps with bulletin, floor-tiles and bark (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
@@ -69,10 +73,32 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex cork requires -o <output.png>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(presetStr)); tcrkBoardPresets[key] != "" {
+			for _, name := range tcrkOwnOnly {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -preset %s", name, key)
+				}
+			}
+			size := tcrkbDefaultSize
+			if set["size"] {
+				if width != height {
+					return clikit.Usagef("-size takes one number, N, with -preset %s, whose maps are square", key)
+				}
+				size = width
+			}
+			return tcrkbRun(a, set, strings.TrimSpace(out), key, size, repeat, tint, wear, seed, asJSON)
+		}
+		for _, name := range []string{"repeat", "tint"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(tcrkBoardNames, ", "))
+			}
+		}
 
 		preset, err := mediatexdelight.ParseTexCorkPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-preset: %v, or %s", err, strings.Join(tcrkBoardNames, ", "))
 		}
 		mode, err := mediatexdelight.ParseTexCorkMode(modeStr)
 		if err != nil {

@@ -36,7 +36,7 @@ func tcrkbImageChannelStddev(img image.Image) float64 {
 	return math.Sqrt(variance)
 }
 
-func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
+func TestTexCorkBoardCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanRoughByStyle := make(map[string]float64, len(tcrkbStyles))
 	meanAOByStyle := make(map[string]float64, len(tcrkbStyles))
@@ -46,9 +46,9 @@ func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "cork_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "corkboard",
+				"gen", "tex", "cork",
 				"-o", prefix,
-				"-style", style,
+				"-preset", tcrkBoardPresetOf[style],
 				"-size", "64",
 				"-repeat", "2",
 				"-tint", "natural",
@@ -147,7 +147,7 @@ func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexCorkboardDeterminismAndSeedVariation(t *testing.T) {
+func TestTexCorkBoardDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrkbOptions{
@@ -208,7 +208,7 @@ func tcrkbInteriorAdjDiff(img *image.NRGBA) float64 {
 	return sum / float64(count)
 }
 
-func TestTexCorkboardSeamlessTileability(t *testing.T) {
+func TestTexCorkBoardSeamlessTileability(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcrkbSynthesize(tcrkbOptions{
@@ -247,7 +247,7 @@ func TestTexCorkboardSeamlessTileability(t *testing.T) {
 	}
 }
 
-func TestTexCorkboardTintsAndWear(t *testing.T) {
+func TestTexCorkBoardTintsAndWear(t *testing.T) {
 	lumaByTint := make(map[string]float64, len(tcrkbTints))
 	for _, tint := range tcrkbTints {
 		m := tcrkbSynthesize(tcrkbOptions{
@@ -277,7 +277,7 @@ func TestTexCorkboardTintsAndWear(t *testing.T) {
 	}
 }
 
-func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
+func TestTexCorkBoardOutputPathModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -287,9 +287,9 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "corkboard",
+		"gen", "tex", "cork",
 		"-o", outDir,
-		"-style", "tiles",
+		"-preset", "floor-tiles",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "honey",
@@ -312,7 +312,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "corkboard",
+		"gen", "tex", "cork", "-preset", "bulletin",
 		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -325,7 +325,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexCorkboardCLIValidationErrors(t *testing.T) {
+func TestTexCorkBoardCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "cork")
 
@@ -334,16 +334,19 @@ func TestTexCorkboardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "corkboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "corkboard", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "corkboard", "-o", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "corkboard", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "corkboard", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "corkboard", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "corkboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "corkboard", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "corkboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "corkboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "cork", "-preset", "bulletin", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-preset", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"non-square-size", []string{"gen", "tex", "cork", "-preset", "bark", "-o", out, "-size", "64x32", "-json"}, ExitUsage},
+		{"cork-only-flag", []string{"gen", "tex", "cork", "-preset", "floor-tiles", "-o", out, "-grain-size", "1.2", "-json"}, ExitUsage},
+		{"board-only-flag", []string{"gen", "tex", "cork", "-preset", "smoked", "-o", out + ".png", "-tint", "honey", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -367,3 +370,6 @@ func TestTexCorkboardCLIValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// tcrkBoardPresetOf maps kiln gen tex corkboard's former -style values to the gen tex cork -preset values that draw them.
+var tcrkBoardPresetOf = map[string]string{"bulletin": "bulletin", "tiles": "floor-tiles", "bark": "bark"}
