@@ -29,6 +29,9 @@ func (bi *blendImport) readConstraints() {
 		if len(o.Anim.Actions()) > 0 {
 			continue
 		}
+		if bi.cons.PathParented(o) && len(o.Parent.Anim.Actions()) == 0 && len(o.Parent.DataAnim.Actions()) > 0 {
+			bi.bd.drop("animation", o.Name, fmt.Sprintf("its curve parent %s moves it along its path over time, which clips bake only for an object an action animates, or whose parent's does; it keeps the posed frame's place", o.Parent.Name))
+		}
 		stacks := [][]*blendconstraint.Constraint{bi.cons.Objects[o]}
 		for _, cs := range bi.cons.Bones[o] {
 			stacks = append(stacks, cs)
@@ -178,6 +181,9 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 	var bent []*blend.Object
 	for _, o := range bi.sc.Objects {
 		if cs := bi.cons.Objects[o]; len(cs) > 0 && bi.nodes[o] != nil && follows(o, cs) {
+			items = append(items, item{o: o, n: bi.nodes[o]})
+		} else if bi.cons.PathParented(o) && bi.nodes[o] != nil && (moved[o] || moved[o.Parent]) {
+			// Its curve parent's path time can change over the clip.
 			items = append(items, item{o: o, n: bi.nodes[o]})
 		}
 		if o.Armature == nil {

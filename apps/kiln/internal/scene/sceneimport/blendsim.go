@@ -272,7 +272,7 @@ func bakedKind(md blend.Modifier) bool {
 	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
 }
 
-// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
+// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents', a lattice parent's only when the lattice moves. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -299,7 +299,8 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
 		for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
 			c := md.Objects[field]
-			if c == nil || (!animated(c) && !animated(o)) {
+			// Blender evaluates a lattice parent's deformation again only when it evaluates the object's mesh for another reason, such as the lattice moving, not when the object alone moves, which carries the deformation it has along.
+			if c == nil || (!animated(c) && (md.FromLatticeParent() || !animated(o))) {
 				continue
 			}
 			varies = true
@@ -309,6 +310,14 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		}
 		if varies {
 			names = append(names, md.Name)
+		}
+	}
+	// The mesh evaluated again at each frame is deformed by its lattice parent where the object and the lattice are then.
+	if len(names) > 0 {
+		for _, md := range o.Modifiers {
+			if c := md.Objects["object"]; md.FromLatticeParent() && c != nil && !slices.Contains(placed, c) {
+				placed = append(placed, c)
+			}
 		}
 	}
 	if len(placed) > 0 {

@@ -14,6 +14,66 @@ const (
 	followRadius = 4
 )
 
+// Curve flags (Curve.flag): Path Animation, Follow and Radius.
+const (
+	curveFlagPath   = 1 << 3
+	curveFlagFollow = 1 << 4
+	curveFlagRadius = 1 << 12
+)
+
+// pathParented reports whether object o hangs from a curve object, as an object parent, whose Path Animation is on, so the curve moves it along its path.
+func pathParented(o *blend.Object) bool {
+	return o.Parent != nil && o.Parent.Type == "curve" && o.ParentBone == "" && o.Value.Int("partype")&15 == 0 && o.Parent.Value.Get("data").Int("flag")&curveFlagPath != 0
+}
+
+// parentPath is the transform curve object o.Parent puts its path-parented child o through, between the curve's matrix and o's parent inverse, at the state: to the point of its first spline's path at its path time, turned with Follow by o's own track and up axes along the path, and scaled with Radius by the path's radius there, as a Follow Path constraint with Follow Curve and Curve Radius on places its owner (followPath), as Blender 5.2 does.
+func (sv *solver) parentPath(o *blend.Object) (blend.Mat4, bool) {
+	p := sv.s.pathOf(o.Parent)
+	if p == nil {
+		return blend.Identity(), false
+	}
+	flag := o.Parent.Value.Get("data").Int("flag")
+	ps := p.at(sv.pathTime(o.Parent, 0))
+	m := translate(ps.pos)
+	if flag&curveFlagFollow != 0 {
+		m = m.Mul(fromMat3(pathFrame(ps, o.Value.Int("trackflag"), o.Value.Int("upflag")), vec3{}))
+	}
+	if flag&curveFlagRadius != 0 {
+		m = m.Mul(compose(vec3{}, ident3(), vec3{ps.radius, ps.radius, ps.radius}))
+	}
+	return m, true
+}
+
+// FollowPaths places every object a curve parent moves along its path (PathParented) where the path puts it at state st, as the importer poses the scene: the path's transform joins the object's parent inverse, so its Local and World, and the World of every object below it, carry it. Solve puts the path's transform at its own state in place of that one.
+func (s *Stacks) FollowPaths(st *blend.State) {
+	sv := &solver{s: s, st: st}
+	for _, o := range s.sc.Objects {
+		if _, ok := s.pathed[o]; !ok {
+			continue
+		}
+		pm, ok := sv.parentPath(o)
+		inv, invertible := o.World.Inverse()
+		if !ok || !invertible {
+			continue
+		}
+		world := o.Parent.World.Mul(pm).Mul(o.Local)
+		// Every object below o keeps its place relative to it.
+		d := world.Mul(inv)
+		for _, c := range s.sc.Objects {
+			for a := c.Parent; a != nil; a = a.Parent {
+				if a == o {
+					c.World = d.Mul(c.World)
+					break
+				}
+			}
+		}
+		o.World = world
+		o.ParentInverse = pm.Mul(o.ParentInverse)
+		o.Local = pm.Mul(o.Local)
+		s.pathed[o] = pm
+	}
+}
+
 // curvePath is the path of a curve object's first spline, which Follow Path, Clamp To and Spline IK follow: its evaluated points, in the curve object's space, and the distance along it to each.
 type curvePath struct {
 	pts    []blendcurve.PathPoint

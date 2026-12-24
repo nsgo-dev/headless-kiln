@@ -17,7 +17,7 @@ const (
 	latCatmullRom = 3
 )
 
-// Lattice is the Lattice modifier: in the lattice object's space each vertex moves by the lattice points' offsets from their places on the undeformed grid, blended per axis over the four grid points around it by the lattice's interpolation (linear, cardinal, B-spline or Catmull-Rom) with indices past the grid's ends held at its last point, by strength times its vertex group weight. The lattice points are where the lattice object's own modifiers move them (latticePoints). A modifier without a lattice object moves nothing.
+// Lattice is the Lattice modifier: in the lattice object's space each vertex moves by the lattice points' offsets from their places on the undeformed grid, blended per axis over the four grid points around it by the lattice's interpolation (linear, cardinal, B-spline or Catmull-Rom) with indices past the grid's ends held at its last point, by strength times its vertex group weight. The lattice points are where the lattice object's own modifiers move them (latticePoints). A modifier without a lattice object moves nothing. An object parented to a lattice with the Lattice parent type is deformed as by a Lattice modifier at full strength ahead of its stack (blend.LatticeParentModifier).
 //
 // The lattice's Outside setting changes nothing here: Blender recomputes the inner points from the outer ones only when the setting is turned on or the lattice is edited, and deforms by the points the file keeps, as observed by editing inner points with the setting on.
 func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
@@ -71,8 +71,12 @@ func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		}
 	}
 	to, from := localTo(o, lat)
-	strength := v.Float("strength")
-	weights := groupWeights(o, m, v.String("name"), v.Int("flag")&1 != 0)
+	// The modifier a lattice parent adds (blend.LatticeParentModifier) has no settings of its own: full strength on every vertex.
+	strength, weights := 1.0, []float64(nil)
+	if v.Valid() {
+		strength = v.Float("strength")
+		weights = groupWeights(o, m, v.String("name"), v.Int("flag")&1 != 0)
+	}
 	return moved(m, func(vi int, p [3]float64) [3]float64 {
 		w := strength * weightAt(weights, vi)
 		if w == 0 {
