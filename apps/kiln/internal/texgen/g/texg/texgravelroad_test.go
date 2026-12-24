@@ -112,7 +112,8 @@ func TestTexGravelRoadSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps, err := tgrvrSynthesize(tgrvrOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 6,
 				Wear:   0.4,
 				Seed:   17,
@@ -150,7 +151,8 @@ func TestTexGravelRoadSeamlessTileability(t *testing.T) {
 func TestTexGravelRoadDeterminismTintAndOutputModes(t *testing.T) {
 	opts := tgrvrOptions{
 		Style:  "driveway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 6,
 		Wear:   0.4,
 		Seed:   555,

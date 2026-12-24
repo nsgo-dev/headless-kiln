@@ -39,7 +39,8 @@ var TexhexmeshCommand = &clikit.Command{
 type thxmsOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type thxmsReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -101,7 +103,6 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -111,7 +112,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", thxmsDefaultStyle, "hexagonal mesh `style` ("+strings.Join(thxmsStyles, ", ")+")")
-	fs.IntVar(&size, "size", thxmsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", thxmsMinSize, thxmsMaxSize))
+	size := clikit.SizeVar(fs, thxmsDefaultSize, thxmsMinSize, thxmsMaxSize)
 	fs.IntVar(&repeat, "repeat", thxmsDefaultRepeat, fmt.Sprintf("hexagonal cell `repeats` across tile (%d..%d)", thxmsMinRepeat, thxmsMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", thxmsDefaultWear, fmt.Sprintf("surface wear, scratches, and edge abrasion `intensity` (%g..%g)", thxmsMinWear, thxmsMaxWear))
@@ -131,8 +132,8 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < thxmsMinSize || size > thxmsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", thxmsMinSize, thxmsMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < thxmsMinRepeat || repeat > thxmsMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", thxmsMinRepeat, thxmsMaxRepeat, repeat)
@@ -150,7 +151,8 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := thxmsOptions{
 			OutDir: outDir,
 			Style:  parsedStyle,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -168,7 +170,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -233,14 +235,14 @@ func thxmsGenerateFiles(opts thxmsOptions) (thxmsReport, error) {
 		}
 	}
 
-	return thxmsReport{
+	report := thxmsReport{
 		OutDir:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,
 		AO:               aoPath,
 		Height:           heightPath,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -251,13 +253,17 @@ func thxmsGenerateFiles(opts thxmsOptions) (thxmsReport, error) {
 		MeanAO:           thxmsRound4(maps.meanAO),
 		MeanHeight:       thxmsRound4(maps.meanHeight),
 		SeamlessEdgeDiff: thxmsRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func thxmsSynthesize(opts thxmsOptions) (*thxmsMaps, error) {
-	n := opts.Size
-	if n < thxmsMinSize || n > thxmsMaxSize {
-		return nil, fmt.Errorf("invalid size %d", n)
+	w, h := opts.Width, opts.Height
+	if w < thxmsMinSize || w > thxmsMaxSize || h < thxmsMinSize || h > thxmsMaxSize {
+		return nil, fmt.Errorf("invalid size %dx%d", w, h)
 	}
 
 	var hasTint bool
@@ -279,22 +285,23 @@ func thxmsSynthesize(opts thxmsOptions) (*thxmsMaps, error) {
 		rows = 2
 	}
 
-	albedo := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughness := image.NewNRGBA(image.Rect(0, 0, n, n))
-	ao := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightBuf := make([]float64, n*n)
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewNRGBA(image.Rect(0, 0, w, h))
+	ao := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightBuf := make([]float64, w*h)
 
 	seedU := uint64(opts.Seed)*0x9E3779B97F4A7C15 + 0xBF58476D1CE4E5B9
 	wear := thxmsClamp(opts.Wear, 0, 1)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			cell := thxmsSampleHexLattice(u, v, cols, rows, seedU)
 
@@ -321,7 +328,7 @@ func thxmsSynthesize(opts thxmsOptions) (*thxmsMaps, error) {
 				b: thxmsClamp(col.b, 0, 1),
 			}
 
-			heightBuf[y*n+x] = hVal
+			heightBuf[y*w+x] = hVal
 
 			albedo.SetNRGBA(x, y, color.NRGBA{
 				R: thxmsToByte(col.r),
@@ -350,9 +357,9 @@ func thxmsSynthesize(opts thxmsOptions) (*thxmsMaps, error) {
 	case "scifi":
 		normalStrength = 2.8
 	}
-	normal := thxmsHeightToNormal(heightBuf, n, normalStrength)
+	normal := thxmsHeightToNormal(heightBuf, w, h, normalStrength)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return &thxmsMaps{
 		albedo:           albedo,
 		normal:           normal,
@@ -644,23 +651,23 @@ func thxmsEvalSciFi(u, v float64, cell thxmsCellSample, cols int, wear float64, 
 	return col, hVal, rVal, aoVal
 }
 
-func thxmsHeightToNormal(heights []float64, n int, strength float64) *image.NRGBA {
-	out := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func thxmsHeightToNormal(heights []float64, w, h int, strength float64) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heights[ym*n+xm]
-			t := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			l := heights[y*n+xm]
-			r := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			b := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			t := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			l := heights[y*w+xm]
+			r := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			b := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
 			dx := (tr + 2*r + br) - (tl + 2*l + bl)
 			dy := (bl + 2*b + br) - (tl + 2*t + tr)

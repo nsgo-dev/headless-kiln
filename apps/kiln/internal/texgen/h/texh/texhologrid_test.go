@@ -168,7 +168,8 @@ func TestTexHoloGridDeterminismAndSeamless(t *testing.T) {
 	for _, style := range thlgrStyles {
 		maps, err := thlgrSynthesize(thlgrOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.3,
 			Seed:   42,
@@ -194,7 +195,8 @@ func TestTexHoloGridWearAndTintVariations(t *testing.T) {
 	for _, style := range thlgrStyles {
 		clean, err := thlgrSynthesize(thlgrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.0,
 			Seed:   42,
@@ -204,7 +206,8 @@ func TestTexHoloGridWearAndTintVariations(t *testing.T) {
 		}
 		worn, err := thlgrSynthesize(thlgrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.95,
 			Seed:   42,
@@ -225,7 +228,8 @@ func TestTexHoloGridWearAndTintVariations(t *testing.T) {
 
 		redTint, err := thlgrSynthesize(thlgrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Tint:   "#FF2020",
 			Wear:   0.2,
@@ -236,7 +240,8 @@ func TestTexHoloGridWearAndTintVariations(t *testing.T) {
 		}
 		greenTint, err := thlgrSynthesize(thlgrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Tint:   "#20FF20",
 			Wear:   0.2,

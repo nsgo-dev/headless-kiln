@@ -108,7 +108,8 @@ func TestTexKnurlingSeamlessTileability(t *testing.T) {
 	for _, style := range tknrlStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tknrlSynthesize(tknrlOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 8,
 				Tint:   "steel",
@@ -142,7 +143,8 @@ func TestTexKnurlingSeamlessTileability(t *testing.T) {
 
 func TestTexKnurlingDeterminismAndSeedVariation(t *testing.T) {
 	opts := tknrlOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "diamond",
 		Repeat: 8,
 		Tint:   "gunmetal",
@@ -182,7 +184,8 @@ func TestTexKnurlingDeterminismAndSeedVariation(t *testing.T) {
 func TestTexKnurlingTintsAndWear(t *testing.T) {
 	for _, tint := range append(append([]string{}, tknrlTints...), "#3366cc") {
 		m := tknrlSynthesize(tknrlOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "diamond",
 			Repeat: 4,
 			Tint:   tint,
@@ -211,8 +214,8 @@ func TestTexKnurlingTintsAndWear(t *testing.T) {
 		}
 	}
 
-	fresh := tknrlSynthesize(tknrlOptions{Size: 64, Style: "annular", Repeat: 8, Tint: "anodized", Wear: 0.0, Seed: 42})
-	worn := tknrlSynthesize(tknrlOptions{Size: 64, Style: "annular", Repeat: 8, Tint: "anodized", Wear: 0.9, Seed: 42})
+	fresh := tknrlSynthesize(tknrlOptions{Width: 64, Height: 64, Style: "annular", Repeat: 8, Tint: "anodized", Wear: 0.0, Seed: 42})
+	worn := tknrlSynthesize(tknrlOptions{Width: 64, Height: 64, Style: "annular", Repeat: 8, Tint: "anodized", Wear: 0.9, Seed: 42})
 	if worn.MeanLuminance <= fresh.MeanLuminance+0.03 {
 		t.Fatalf("expected worn anodized knurling luminance (%.4f) > fresh (%.4f) from exposed edge wear",
 			worn.MeanLuminance, fresh.MeanLuminance)

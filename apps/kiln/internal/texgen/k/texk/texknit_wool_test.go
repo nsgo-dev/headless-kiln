@@ -165,7 +165,8 @@ func TestTexKnitWoolExactToroidalPeriodicity(t *testing.T) {
 	for _, style := range []tknwlStyle{tknwlStyleCable, tknwlStyleRibbed, tknwlStyleNordic} {
 		for _, rep := range []int{1, 2, 4} {
 			opts := tknwlOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: rep,
 				Wear:   0.25,
@@ -181,7 +182,8 @@ func TestTexKnitWoolExactToroidalPeriodicity(t *testing.T) {
 		}
 
 		_, rep := tknwlSynthesize(tknwlOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.2,
@@ -255,14 +257,16 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 
 	// Compare wear=0.0 vs wear=0.95 on ribbed style.
 	mFresh, rFresh := tknwlSynthesize(tknwlOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  tknwlStyleRibbed,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   42,
 	})
 	mWorn, rWorn := tknwlSynthesize(tknwlOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  tknwlStyleRibbed,
 		Repeat: 2,
 		Wear:   0.95,

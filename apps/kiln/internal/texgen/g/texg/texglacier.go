@@ -42,7 +42,8 @@ type tglcrRGB struct {
 
 type tglcrOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tglcrRGB
@@ -66,7 +67,8 @@ type tglcrReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -105,7 +107,6 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -115,7 +116,7 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tglcrDefaultStyle, "glacial ice `style` ("+strings.Join(tglcrValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tglcrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tglcrMinSize, tglcrMaxSize))
+	size := clikit.SizeVar(fs, tglcrDefaultSize, tglcrMinSize, tglcrMaxSize)
 	fs.IntVar(&repeat, "repeat", tglcrDefaultRepeat, fmt.Sprintf("structural fracture and ridge `repeats` per tile (%d..%d)", tglcrMinRepeat, tglcrMaxRepeat))
 	fs.StringVar(&tint, "tint", tglcrDefaultTint, "ice color `tint` ("+strings.Join(tglcrValidTints, ", ")+", or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", tglcrDefaultWear, "frost dust, snowpack drift, and scuff `wear` intensity (0..1)")
@@ -135,8 +136,8 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tglcrIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tglcrValidStyles, ", "), style)
 		}
-		if size < tglcrMinSize || size > tglcrMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tglcrMinSize, tglcrMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tglcrMinRepeat || repeat > tglcrMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tglcrMinRepeat, tglcrMaxRepeat, repeat)
@@ -152,7 +153,8 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tglcrOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintNorm,
 			TintRGB: tintRGB,
@@ -187,7 +189,7 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -201,9 +203,12 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texglacier"},
 			tglcrReport: report,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -286,26 +291,27 @@ func tglcrResolvePaths(outPrefix string) tglcrOutputPaths {
 }
 
 func tglcrSynthesize(opts tglcrOptions) tglcrMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tglcrEvaluatePixel(u, v, opts)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = s.height
 			cavityBuf[idx] = s.cavity
 
@@ -334,8 +340,8 @@ func tglcrSynthesize(opts tglcrOptions) tglcrMaps {
 		aoStrength = 0.48
 	}
 
-	normalImg := tglcrComputeNormals(heightBuf, n, normalStrength)
-	aoImg, meanAO := tglcrComputeAO(heightBuf, cavityBuf, n, aoStrength)
+	normalImg := tglcrComputeNormals(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tglcrComputeAO(heightBuf, cavityBuf, w, h, aoStrength)
 	seamDiff := tglcrSeamlessEdgeDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -718,19 +724,24 @@ func tglcrPeriodicScuffs(u, v float64, px, py int, seed uint64) float64 {
 	return best
 }
 
-func tglcrComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tglcrComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tglcrMod(y, n)*n+tglcrMod(x, n)]
+		return heightBuf[tglcrMod(y, h)*w+tglcrMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 512.0)
+	if scaleX < strength*0.5 {
+		scaleX = strength * 0.5
+	}
+	scaleY := strength * (float64(h) / 512.0)
+	if scaleY < strength*0.5 {
+		scaleY = strength * 0.5
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -743,8 +754,8 @@ func tglcrComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -762,12 +773,13 @@ func tglcrComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tglcrComputeAO(heightBuf, cavityBuf []float64, n int, strength float64) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tglcrComputeAO(heightBuf, cavityBuf []float64, w, h int, strength float64) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tglcrMod(y, n)*n+tglcrMod(x, n)]
+		return heightBuf[tglcrMod(y, h)*w+tglcrMod(x, w)]
 	}
 
+	n := min(w, h)
 	r1 := tglcrMaxInt(1, n/128)
 	r2 := tglcrMaxInt(2, n/48)
 	offsets := [8][2]int{
@@ -776,18 +788,18 @@ func tglcrComputeAO(heightBuf, cavityBuf []float64, n int, strength float64) (*i
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - hc
 				if dh1 > 0 {
 					occ += math.Min(dh1*2.4, 0.55)
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - hc
 				if dh2 > 0 {
 					occ += math.Min(dh2*1.5, 0.45)
 				}
@@ -798,7 +810,7 @@ func tglcrComputeAO(heightBuf, cavityBuf []float64, n int, strength float64) (*i
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tglcrSeamlessEdgeDiff(img *image.NRGBA) float64 {

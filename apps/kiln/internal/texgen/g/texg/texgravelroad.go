@@ -43,7 +43,8 @@ var TexgravelroadCommand = &clikit.Command{
 type tgrvrOptions struct {
 	Out    string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -65,7 +66,8 @@ type tgrvrReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -122,7 +124,6 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tintHex   string
 		wear      float64
@@ -132,7 +133,7 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", tgrvrDefaultStyle, "gravel aggregate `style` ("+strings.Join(tgrvrStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tgrvrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrvrMinSize, tgrvrMaxSize))
+	size := clikit.SizeVar(fs, tgrvrDefaultSize, tgrvrMinSize, tgrvrMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrvrDefaultRepeat, fmt.Sprintf("periodic primary stone cell `repeats` per tile (%d..%d)", tgrvrMinRepeat, tgrvrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional stone aggregate `#RRGGBB` hex tint override")
 	fs.Float64Var(&wear, "wear", tgrvrDefaultWear, fmt.Sprintf("tire-track dust, pebble polish, or rail-rust `wear` intensity (%g..%g)", tgrvrMinWear, tgrvrMaxWear))
@@ -152,8 +153,8 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tgrvrMinSize || size > tgrvrMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tgrvrMinSize, tgrvrMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tgrvrMinRepeat || repeat > tgrvrMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tgrvrMinRepeat, tgrvrMaxRepeat, repeat)
@@ -172,7 +173,8 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tgrvrOptions{
 			Out:    outPrefix,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -210,7 +212,7 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				Roughness:        paths.roughness,
 				AO:               paths.ao,
 				Height:           paths.height,
-				Size:             opts.Size,
+				Resolution:       [2]int{opts.Width, opts.Height},
 				Style:            opts.Style,
 				Repeat:           opts.Repeat,
 				Tint:             opts.Tint,
@@ -224,9 +226,12 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 			},
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -322,15 +327,15 @@ func tgrvrSynthesize(opts tgrvrOptions) (tgrvrMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, hgt := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, hgt)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	total := n * n
+	total := w * hgt
 	heightBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
 	lumaBuf := make([]float64, total)
@@ -338,13 +343,14 @@ func tgrvrSynthesize(opts tgrvrOptions) (tgrvrMaps, error) {
 	seedU := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0x517CC1B727220A95
 
 	var sumLuma, sumRough, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < hgt; y++ {
+		v := float64(y) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 
 			var smp tgrvrSample
 			switch opts.Style {
@@ -389,32 +395,34 @@ func tgrvrSynthesize(opts tgrvrOptions) (tgrvrMaps, error) {
 	}
 
 	// Derive periodic tangent-space normal map and periodic multi-radius cavity AO from heightBuf.
-	normalStrength := tgrvrNormalStrength(opts.Style, opts.Repeat, n)
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalStrengthX := tgrvrNormalStrength(opts.Style, opts.Repeat, w)
+	normalStrengthY := tgrvrNormalStrength(opts.Style, opts.Repeat, hgt)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
+	for y := 0; y < hgt; y++ {
+		ym1 := (y - 1 + hgt) % hgt
+		yp1 := (y + 1) % hgt
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 
 			// Periodic 3x3 Sobel gradient.
-			hTL := heightBuf[ym1*n+xm1]
-			hT := heightBuf[ym1*n+x]
-			hTR := heightBuf[ym1*n+xp1]
-			hL := heightBuf[y*n+xm1]
-			hC := heightBuf[y*n+x]
-			hR := heightBuf[y*n+xp1]
-			hBL := heightBuf[yp1*n+xm1]
-			hB := heightBuf[yp1*n+x]
-			hBR := heightBuf[yp1*n+xp1]
+			hTL := heightBuf[ym1*w+xm1]
+			hT := heightBuf[ym1*w+x]
+			hTR := heightBuf[ym1*w+xp1]
+			hL := heightBuf[y*w+xm1]
+			hC := heightBuf[y*w+x]
+			hR := heightBuf[y*w+xp1]
+			hBL := heightBuf[yp1*w+xm1]
+			hB := heightBuf[yp1*w+x]
+			hBR := heightBuf[yp1*w+xp1]
 
 			gx := (hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)
 			gy := (hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)
 
-			nx := -gx * normalStrength
-			ny := -gy * normalStrength
+			nx := -gx * normalStrengthX
+			ny := -gy * normalStrengthY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -432,21 +440,21 @@ func tgrvrSynthesize(opts tgrvrOptions) (tgrvrMaps, error) {
 			occ := 0.0
 			r1 := 1
 			r2 := 2
-			if n >= 128 {
+			if min(w, hgt) >= 128 {
 				r2 = 3
 			}
 			for _, rad := range []int{r1, r2} {
-				xr1 := (x + rad) % n
-				xl1 := (x - rad + n) % n
-				yd1 := (y + rad) % n
-				yu1 := (y - rad + n) % n
-				avgRing := 0.25 * (heightBuf[y*n+xr1] + heightBuf[y*n+xl1] + heightBuf[yd1*n+x] + heightBuf[yu1*n+x])
+				xr1 := (x + rad) % w
+				xl1 := (x - rad + w) % w
+				yd1 := (y + rad) % hgt
+				yu1 := (y - rad + hgt) % hgt
+				avgRing := 0.25 * (heightBuf[y*w+xr1] + heightBuf[y*w+xl1] + heightBuf[yd1*w+x] + heightBuf[yu1*w+x])
 				if diff := avgRing - hC; diff > 0 {
 					occ += diff
 				}
 			}
 			cavityAO := tgrvrClamp01(1.0 - occ*1.65)
-			ao := tgrvrClamp01(creviceBuf[y*n+x] * (0.45 + 0.55*cavityAO))
+			ao := tgrvrClamp01(creviceBuf[y*w+x] * (0.45 + 0.55*cavityAO))
 			sumAO += ao
 			ab := tgrvrByte(ao)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ab, G: ab, B: ab, A: 255})

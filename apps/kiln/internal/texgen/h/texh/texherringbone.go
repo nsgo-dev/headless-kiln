@@ -43,7 +43,8 @@ var TexherringboneCommand = &clikit.Command{
 
 type thrrgConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -64,7 +65,8 @@ type thrrgOutputs struct {
 type thrrgReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -120,7 +122,6 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -130,7 +131,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", thrrgDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", thrrgMinSize, thrrgMaxSize))
+	size := clikit.SizeVar(fs, thrrgDefaultSize, thrrgMinSize, thrrgMaxSize)
 	fs.IntVar(&repeat, "repeat", thrrgDefaultRepeat, fmt.Sprintf("herringbone pattern `repeats` across the tile (%d..%d)", thrrgMinRepeat, thrrgMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint applied to the base material palette")
 	fs.Float64Var(&wear, "wear", thrrgDefaultWear, fmt.Sprintf("surface wear, grime, chipping, or abrasion `intensity` (%g..%g; uses style default when omitted)", thrrgMinWear, thrrgMaxWear))
@@ -149,7 +150,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := thrrgCheckIntRange("size", size, thrrgMinSize, thrrgMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := thrrgCheckIntRange("repeat", repeat, thrrgMinRepeat, thrrgMaxRepeat); err != nil {
@@ -184,7 +185,8 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := thrrgConfig{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -205,7 +207,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat,
+				report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -354,8 +356,8 @@ func thrrgSynthesize(cfg thrrgConfig) (*thrrgMaps, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Size < thrrgMinSize || cfg.Size > thrrgMaxSize {
-		return nil, fmt.Errorf("size %d out of range [%d..%d]", cfg.Size, thrrgMinSize, thrrgMaxSize)
+	if cfg.Width < thrrgMinSize || cfg.Width > thrrgMaxSize || cfg.Height < thrrgMinSize || cfg.Height > thrrgMaxSize {
+		return nil, fmt.Errorf("size %dx%d out of range [%d..%d]", cfg.Width, cfg.Height, thrrgMinSize, thrrgMaxSize)
 	}
 	if cfg.Repeat < thrrgMinRepeat || cfg.Repeat > thrrgMaxRepeat {
 		return nil, fmt.Errorf("repeat %d out of range [%d..%d]", cfg.Repeat, thrrgMinRepeat, thrrgMaxRepeat)
@@ -365,23 +367,24 @@ func thrrgSynthesize(cfg thrrgConfig) (*thrrgMaps, error) {
 		wear = thrrgClamp(cfg.Wear, 0, 1)
 	}
 
-	n := cfg.Size
-	albedo := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughness := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	w, h := cfg.Width, cfg.Height
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightBuf := make([]float64, w*h)
+	creviceBuf := make([]float64, w*h)
 
 	seedU := uint64(cfg.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			var (
 				col     thrrgRGB
@@ -422,14 +425,14 @@ func thrrgSynthesize(cfg thrrgConfig) (*thrrgMaps, error) {
 		}
 	}
 
-	normal := thrrgBuildNormal(heightBuf, n, spec.normalStrength)
-	ao, meanAO := thrrgBuildAO(heightBuf, creviceBuf, n, spec.aoStrength)
+	normal := thrrgBuildNormal(heightBuf, w, h, spec.normalStrength)
+	ao, meanAO := thrrgBuildAO(heightBuf, creviceBuf, w, h, spec.aoStrength)
 	seamDiff := thrrgEdgeDiff(albedo)
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	report := thrrgReport{
 		Style:            spec.name,
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Repeat:           cfg.Repeat,
 		Tint:             cfg.Tint,
 		Wear:             wear,
@@ -438,6 +441,9 @@ func thrrgSynthesize(cfg thrrgConfig) (*thrrgMaps, error) {
 		MeanRoughness:    sumRough / totalPixels,
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return &thrrgMaps{
@@ -784,18 +790,19 @@ func thrrgEvalTweed(u, v float64, cfg thrrgConfig, wear float64, seed uint64) (t
 	return col, rough, hVal, crevice
 }
 
-func thrrgBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
-	out := image.NewNRGBA(image.Rect(0, 0, n, n))
+func thrrgBuildNormal(height []float64, w, h int, strength float64) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := thrrgModInt(x, n)
-		wy := thrrgModInt(y, n)
-		return height[wy*n+wx]
+		wx := thrrgModInt(x, w)
+		wy := thrrgModInt(y, h)
+		return height[wy*w+wx]
 	}
 
-	// Scale strength proportionally to resolution so perceived slope is resolution-consistent.
-	scale := strength * (float64(n) / 256.0)
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	// Scale strength proportionally to resolution so perceived slope is resolution-consistent; each axis spans one tile, so it scales with that side.
+	scaleX := strength * (float64(w) / 256.0)
+	scaleY := strength * (float64(h) / 256.0)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -808,8 +815,8 @@ func thrrgBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -827,8 +834,8 @@ func thrrgBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 	return out
 }
 
-func thrrgBuildAO(height, crevice []float64, n int, strength float64) (*image.Gray, float64) {
-	out := image.NewGray(image.Rect(0, 0, n, n))
+func thrrgBuildAO(height, crevice []float64, w, h int, strength float64) (*image.Gray, float64) {
+	out := image.NewGray(image.Rect(0, 0, w, h))
 	radii := []int{1, 2, 4}
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -836,17 +843,17 @@ func thrrgBuildAO(height, crevice []float64, n int, strength float64) (*image.Gr
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := height[idx]
 			occ := 0.0
 			for _, r := range radii {
 				localHigher := 0.0
 				for _, off := range offsets {
-					wx := thrrgModInt(x+off[0]*r, n)
-					wy := thrrgModInt(y+off[1]*r, n)
-					dh := height[wy*n+wx] - h0
+					wx := thrrgModInt(x+off[0]*r, w)
+					wy := thrrgModInt(y+off[1]*r, h)
+					dh := height[wy*w+wx] - h0
 					if dh > 0 {
 						localHigher += dh
 					}
@@ -860,7 +867,7 @@ func thrrgBuildAO(height, crevice []float64, n int, strength float64) (*image.Gr
 			sumAO += aoVal
 		}
 	}
-	return out, sumAO / float64(n*n)
+	return out, sumAO / float64(w*h)
 }
 
 func thrrgEdgeDiff(img *image.NRGBA) float64 {

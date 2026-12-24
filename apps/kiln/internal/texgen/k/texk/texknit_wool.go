@@ -64,7 +64,8 @@ type tknwlArgs struct {
 }
 
 type tknwlOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   tknwlStyle
 	Repeat  int
 	HasTint bool
@@ -81,7 +82,8 @@ type tknwlReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -148,16 +150,12 @@ func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) e
 		}
 	}
 	outDir := v.outDir
-	size := tknwlDefaultSize
+	w, h := tknwlDefaultSize, tknwlDefaultSize
 	if set["size"] {
-		w, h, err := clikit.ParseSize(v.size)
-		if err != nil {
+		var err error
+		if w, h, err = clikit.ParseSize(v.size); err != nil {
 			return clikit.Usagef("-size: %v", err)
 		}
-		if w != h {
-			return clikit.Usagef("-size must be one side N with -style %s, which writes square maps, got %s", v.style, v.size)
-		}
-		size = w
 	}
 	repeat := tknwlDefaultRepeat
 	if set["repeat"] {
@@ -181,7 +179,10 @@ func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) e
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if err := tknwlCheckIntRange("size", size, tknwlMinSize, tknwlMaxSize); err != nil {
+	if err := tknwlCheckIntRange("size", w, tknwlMinSize, tknwlMaxSize); err != nil {
+		return err
+	}
+	if err := tknwlCheckIntRange("size", h, tknwlMinSize, tknwlMaxSize); err != nil {
 		return err
 	}
 	if err := tknwlCheckIntRange("repeat", repeat, tknwlMinRepeat, tknwlMaxRepeat); err != nil {
@@ -205,7 +206,8 @@ func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) e
 	}
 
 	opts := tknwlOptions{
-		Size:    size,
+		Width:   w,
+		Height:  h,
 		Style:   style,
 		Repeat:  repeat,
 		HasTint: hasTint,
@@ -226,7 +228,7 @@ func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) e
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, height=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			report.OutDir, report.Size, report.Size, v.style, report.Repeat, report.Wear, report.Seed,
+			report.OutDir, report.Resolution[0], report.Resolution[1], v.style, report.Repeat, report.Wear, report.Seed,
 			report.MeanHeight, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -327,20 +329,21 @@ func tknwlWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedos := make([]tknwlRGB, total)
 	heights := make([]float64, total)
 	roughs := make([]float64, total)
 	creviceAOs := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tknwlEvalStyle(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -350,19 +353,20 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 		}
 	}
 
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	// Scale normal gradient relative to resolution for consistent bump depth across sizes.
-	gradScale := 2.8 * float64(n) * 0.016
+	// Scale normal gradient relative to resolution for consistent bump depth across sizes; each axis spans one tile, so it scales with that side.
+	gradScaleX := 2.8 * float64(w) * 0.016
+	gradScaleY := 2.8 * float64(h) * 0.016
 
 	// Multi-ring toroidal horizon AO offsets scaled with texture size.
-	r1 := max(1, n/128)
-	r2 := max(2, n/48)
+	r1 := max(1, min(w, h)/128)
+	r2 := max(2, min(w, h)/48)
 	aoOffsets := [12][2]int{
 		{r1, 0}, {-r1, 0}, {0, r1}, {0, -r1},
 		{r1, r1}, {-r1, r1}, {r1, -r1}, {-r1, -r1},
@@ -371,13 +375,13 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 
 	var sumH, sumR, sumAO, sumLum, sumLum2 float64
 
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 			idx := row + x
 
 			c := albedos[idx]
@@ -401,20 +405,20 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
 
 			// Toroidal Sobel gradient for seamless tangent-space normal map (OpenGL +Y up).
-			hTL := heights[ym1*n+xm1]
-			hT := heights[ym1*n+x]
-			hTR := heights[ym1*n+xp1]
+			hTL := heights[ym1*w+xm1]
+			hT := heights[ym1*w+x]
+			hTR := heights[ym1*w+xp1]
 			hL := heights[row+xm1]
 			hR := heights[row+xp1]
-			hBL := heights[yp1*n+xm1]
-			hB := heights[yp1*n+x]
-			hBR := heights[yp1*n+xp1]
+			hBL := heights[yp1*w+xm1]
+			hB := heights[yp1*w+x]
+			hBR := heights[yp1*w+xp1]
 
 			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.125
 			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.125
 
-			nx := -dx * gradScale
-			ny := dy * gradScale
+			nx := -dx * gradScaleX
+			ny := dy * gradScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -430,9 +434,9 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 
 			occ := 0.0
 			for _, off := range aoOffsets {
-				ox := (x + off[0] + n) % n
-				oy := (y + off[1] + n) % n
-				diff := heights[oy*n+ox] - hv
+				ox := (x + off[0] + w) % w
+				oy := (y + off[1] + h) % h
+				diff := heights[oy*w+ox] - hv
 				if diff > 0 {
 					occ += diff
 				}
@@ -452,10 +456,10 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 		variance = 0
 	}
 
-	seamDiff := tknwlComputeSeamDiff(albedos, n)
+	seamDiff := tknwlComputeSeamDiff(albedos, w, h)
 
 	report := tknwlReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            string(opts.Style),
 		Repeat:           opts.Repeat,
 		Tint:             opts.TintHex,
@@ -467,6 +471,9 @@ func tknwlSynthesize(opts tknwlOptions) (tknwlMaps, tknwlReport) {
 		MeanLuminance:    meanLum,
 		ContrastStdDev:   math.Sqrt(variance),
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return tknwlMaps{
@@ -943,22 +950,22 @@ func tknwlPaletteFromTint(tint tknwlRGB) (shadow, mid, light tknwlRGB) {
 }
 
 // tknwlComputeSeamDiff measures mean absolute RGB difference across left/right and top/bottom tile edges.
-func tknwlComputeSeamDiff(albedos []tknwlRGB, n int) float64 {
-	if n <= 1 {
+func tknwlComputeSeamDiff(albedos []tknwlRGB, w, h int) float64 {
+	if w <= 1 || h <= 1 {
 		return 0
 	}
 	var sum float64
-	for y := 0; y < n; y++ {
-		a := albedos[y*n]
-		b := albedos[y*n+(n-1)]
+	for y := 0; y < h; y++ {
+		a := albedos[y*w]
+		b := albedos[y*w+(w-1)]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	for x := 0; x < n; x++ {
+	for x := 0; x < w; x++ {
 		a := albedos[x]
-		b := albedos[(n-1)*n+x]
+		b := albedos[(h-1)*w+x]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	return sum / float64(6*n)
+	return sum / float64(3*h+3*w)
 }
 
 func tknwlPeriodicFBM(u, v float64, px, py, octaves int, seed uint64) float64 {

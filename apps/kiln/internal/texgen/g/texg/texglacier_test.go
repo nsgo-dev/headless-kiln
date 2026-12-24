@@ -129,7 +129,8 @@ func TestTexGlacierSeamlessTilingAndExactPeriodicity(t *testing.T) {
 	for _, style := range tglcrValidStyles {
 		opts := tglcrOptions{
 			Style:   style,
-			Size:    128,
+			Width:   128,
+			Height:  128,
 			Repeat:  4,
 			Tint:    "glacial",
 			TintRGB: tintRGB,
@@ -227,7 +228,8 @@ func TestTexGlacierTintsWearAndOutputModes(t *testing.T) {
 	_, glacialRGB, _ := tglcrParseTint("glacial")
 	lowWear := tglcrSynthesize(tglcrOptions{
 		Style:   "frozenlake",
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  3,
 		Tint:    "glacial",
 		TintRGB: glacialRGB,
@@ -236,7 +238,8 @@ func TestTexGlacierTintsWearAndOutputModes(t *testing.T) {
 	})
 	highWear := tglcrSynthesize(tglcrOptions{
 		Style:   "frozenlake",
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  3,
 		Tint:    "glacial",
 		TintRGB: glacialRGB,

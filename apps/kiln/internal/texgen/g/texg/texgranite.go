@@ -68,7 +68,8 @@ type tgrntStyleSpec struct {
 type tgrntOptions struct {
 	Style  string
 	Tint   string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Wear   float64
 	Seed   int64
@@ -91,7 +92,8 @@ type tgrntReport struct {
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
 	Tint             string  `json:"tint"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Wear             float64 `json:"wear"`
 	Seed             int64   `json:"seed"`
@@ -142,7 +144,6 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		styleStr string
 		tintStr  string
-		size     int
 		repeat   int
 		wear     float64
 		seed     int64
@@ -152,7 +153,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tgrntDefaultStyle, "granite surface `style` ("+strings.Join(tgrntValidStyles, ", ")+")")
 	fs.StringVar(&tintStr, "tint", tgrntDefaultTint, "mineral palette `tint` ("+strings.Join(tgrntValidTints, ", ")+")")
-	fs.IntVar(&size, "size", tgrntDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrntMinSize, tgrntMaxSize))
+	size := clikit.SizeVar(fs, tgrntDefaultSize, tgrntMinSize, tgrntMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrntDefaultRepeat, fmt.Sprintf("tileable pattern `repeats` per tile (%d..%d)", tgrntMinRepeat, tgrntMaxRepeat))
 	fs.Float64Var(&wear, "wear", tgrntDefaultWear, "surface micro-pitting, grime, and edge chipping `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tgrntDefaultSeed, "deterministic integer `seed`")
@@ -175,7 +176,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-tint: %v", err)
 		}
-		if err := tgrntCheckIntRange("size", size, tgrntMinSize, tgrntMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tgrntCheckIntRange("repeat", repeat, tgrntMinRepeat, tgrntMaxRepeat); err != nil {
@@ -188,7 +189,8 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tgrntOptions{
 			Style:  styleSpec.name,
 			Tint:   tintSpec.name,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Wear:   wear,
 			Seed:   seed,
@@ -225,7 +227,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Height:           paths.Height,
 			Style:            opts.Style,
 			Tint:             opts.Tint,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Wear:             opts.Wear,
 			Seed:             opts.Seed,
@@ -234,6 +236,9 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tgrntRound4(maps.meanAO),
 			SeamlessEdgeDiff: tgrntRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tgrntResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texgranite"},
@@ -241,7 +246,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, tint=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Tint,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Tint,
 				report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -388,24 +393,25 @@ func tgrntResolvePaths(out string) (tgrntOutputPaths, error) {
 }
 
 func tgrntSynthesize(opts tgrntOptions, style tgrntStyleSpec, tint tgrntTintSpec) tgrntMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, hgt := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
+	roughImg := image.NewGray(image.Rect(0, 0, w, hgt))
+	heightImg := image.NewGray(image.Rect(0, 0, w, hgt))
 
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*hgt)
+	creviceBuf := make([]float64, w*hgt)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < hgt; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			col, h, rough, crevice := tgrntEvaluatePixel(u, v, opts, style, tint)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = h
 			creviceBuf[idx] = crevice
 
@@ -423,11 +429,11 @@ func tgrntSynthesize(opts tgrntOptions, style tgrntStyleSpec, tint tgrntTintSpec
 		}
 	}
 
-	normalImg := tgrntComputeNormals(heightBuf, n, style.normalStrength)
-	aoImg, meanAO := tgrntComputeAO(heightBuf, creviceBuf, n, style)
+	normalImg := tgrntComputeNormals(heightBuf, w, hgt, style.normalStrength)
+	aoImg, meanAO := tgrntComputeAO(heightBuf, creviceBuf, w, hgt, style)
 	seamDiff := tgrntComputeSeamDiff(albedoImg)
 
-	total := float64(n * n)
+	total := float64(w * hgt)
 	return tgrntMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
@@ -755,19 +761,24 @@ func tgrntSampleAshlarBlocks(u, v float64, rows int, mortar, bevelWidth float64,
 	}
 }
 
-func tgrntComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tgrntComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tgrntMod(y, n)*n+tgrntMod(x, n)]
+		return heightBuf[tgrntMod(y, h)*w+tgrntMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 512.0)
+	if scaleX < strength*0.5 {
+		scaleX = strength * 0.5
+	}
+	scaleY := strength * (float64(h) / 512.0)
+	if scaleY < strength*0.5 {
+		scaleY = strength * 0.5
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -780,8 +791,8 @@ func tgrntComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -799,12 +810,13 @@ func tgrntComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tgrntComputeAO(heightBuf, creviceBuf []float64, n int, style tgrntStyleSpec) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tgrntComputeAO(heightBuf, creviceBuf []float64, w, h int, style tgrntStyleSpec) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tgrntMod(y, n)*n+tgrntMod(x, n)]
+		return heightBuf[tgrntMod(y, h)*w+tgrntMod(x, w)]
 	}
 
+	n := min(w, h)
 	r1 := tgrntMaxInt(1, n/128)
 	r2 := tgrntMaxInt(2, n/48)
 	offsets := [8][2]int{
@@ -813,18 +825,18 @@ func tgrntComputeAO(heightBuf, creviceBuf []float64, n int, style tgrntStyleSpec
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - hc
 				if dh1 > 0 {
 					occ += dh1
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.7
 				}
@@ -836,7 +848,7 @@ func tgrntComputeAO(heightBuf, creviceBuf []float64, n int, style tgrntStyleSpec
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tgrntComputeSeamDiff(img *image.NRGBA) float64 {

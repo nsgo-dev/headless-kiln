@@ -38,7 +38,8 @@ var TexgraffitiwallCommand = &clikit.Command{
 type tgrfwOptions struct {
 	Out    string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tgrfwReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -77,7 +79,8 @@ type tgrfwRGB struct {
 }
 
 type tgrfwMaps struct {
-	size      int
+	width     int
+	height    int
 	albedo    *image.NRGBA
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -176,7 +179,6 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -186,7 +188,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", tgrfwDefaultStyle, "graffiti wall `style` ("+strings.Join(tgrfwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tgrfwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgrfwMinSize, tgrfwMaxSize))
+	size := clikit.SizeVar(fs, tgrfwDefaultSize, tgrfwMinSize, tgrfwMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrfwDefaultRepeat, fmt.Sprintf("integer tile `repeat` count for panels, bricks, or tiles (%d..%d)", tgrfwMinRepeat, tgrfwMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for graffiti accent palette")
 	fs.Float64Var(&wear, "wear", tgrfwDefaultWear, fmt.Sprintf("weathering, flaking paint, grime streaks, and crack `intensity` (%g..%g)", tgrfwMinWear, tgrfwMaxWear))
@@ -206,7 +208,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tgrfwCheckIntRange("size", size, tgrfwMinSize, tgrfwMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tgrfwCheckIntRange("repeat", repeat, tgrfwMinRepeat, tgrfwMaxRepeat); err != nil {
@@ -226,7 +228,8 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tgrfwOptions{
 			Out:    outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -244,7 +247,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, paint=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PaintCoverage, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -360,24 +363,25 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
+	w, hgt := opts.Width, opts.Height
 	scene := tgrfwBuildGraffitiScene(opts.Style, opts.Repeat, opts.Wear, opts.Seed, tintColor, hasTint)
 
-	heightField := make([]float64, n*n)
-	roughField := make([]float64, n*n)
-	creviceField := make([]float64, n*n)
-	albedoField := make([]tgrfwRGB, n*n)
+	heightField := make([]float64, w*hgt)
+	roughField := make([]float64, w*hgt)
+	creviceField := make([]float64, w*hgt)
+	albedoField := make([]tgrfwRGB, w*hgt)
 
 	var sumLuma, sumLumaSq, sumHeight, sumRough, sumPaint float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 	wear := opts.Wear
 	seed := opts.Seed
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < hgt; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			var base tgrfwSurfaceSample
 			switch opts.Style {
@@ -420,11 +424,11 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, hgt))
 
 	normalStrength := 3.8
 	switch opts.Style {
@@ -435,16 +439,16 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 	}
 
 	var sumAO float64
-	aoRadius1 := max(1, n/64)
-	aoRadius2 := max(2, n/24)
+	aoRadius1 := max(1, min(w, hgt)/64)
+	aoRadius2 := max(2, min(w, hgt)/24)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < hgt; y++ {
+		ym := (y - 1 + hgt) % hgt
+		yp := (y + 1) % hgt
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := rowOff + x
 
 			c := albedoField[idx]
@@ -457,14 +461,14 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 			tgrfwSetPixel(roughImg, x, y, rb, rb, rb)
 
 			// 3x3 periodic Sobel normal map.
-			hTL := heightField[ym*n+xm]
-			hT := heightField[ym*n+x]
-			hTR := heightField[ym*n+xp]
-			hL := heightField[y*n+xm]
-			hR := heightField[y*n+xp]
-			hBL := heightField[yp*n+xm]
-			hB := heightField[yp*n+x]
-			hBR := heightField[yp*n+xp]
+			hTL := heightField[ym*w+xm]
+			hT := heightField[ym*w+x]
+			hTR := heightField[ym*w+xp]
+			hL := heightField[y*w+xm]
+			hR := heightField[y*w+xp]
+			hBL := heightField[yp*w+xm]
+			hB := heightField[yp*w+x]
+			hBR := heightField[yp*w+xp]
 
 			dx := (hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)
 			dy := (hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)
@@ -486,14 +490,14 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 
 			// Multi-scale toroidal cavity + crevice AO.
 			hc := heightField[idx]
-			avg1 := 0.25 * (heightField[y*n+((x+aoRadius1)%n)] +
-				heightField[y*n+((x-aoRadius1+n)%n)] +
-				heightField[((y+aoRadius1)%n)*n+x] +
-				heightField[((y-aoRadius1+n)%n)*n+x])
-			avg2 := 0.25 * (heightField[y*n+((x+aoRadius2)%n)] +
-				heightField[y*n+((x-aoRadius2+n)%n)] +
-				heightField[((y+aoRadius2)%n)*n+x] +
-				heightField[((y-aoRadius2+n)%n)*n+x])
+			avg1 := 0.25 * (heightField[y*w+((x+aoRadius1)%w)] +
+				heightField[y*w+((x-aoRadius1+w)%w)] +
+				heightField[((y+aoRadius1)%hgt)*w+x] +
+				heightField[((y-aoRadius1+hgt)%hgt)*w+x])
+			avg2 := 0.25 * (heightField[y*w+((x+aoRadius2)%w)] +
+				heightField[y*w+((x-aoRadius2+w)%w)] +
+				heightField[((y+aoRadius2)%hgt)*w+x] +
+				heightField[((y-aoRadius2+hgt)%hgt)*w+x])
 
 			cavity := math.Max(0, avg1-hc)*1.4 + math.Max(0, avg2-hc)*0.85
 			ao := tgrfwClamp(1.0-cavity-creviceField[idx]*0.42, 0.18, 1.0)
@@ -503,13 +507,13 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 		}
 	}
 
-	totalPx := float64(n * n)
+	totalPx := float64(w * hgt)
 	meanLuma := sumLuma / totalPx
 	variance := math.Max(0, sumLumaSq/totalPx-meanLuma*meanLuma)
 	seamDiff := tgrfwMeasureSeamDiff(albedoImg)
 
 	report := tgrfwReport{
-		Size:             opts.Size,
+		Resolution:       [2]int{w, hgt},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -523,9 +527,13 @@ func tgrfwSynthesize(opts tgrfwOptions) (*tgrfwMaps, error) {
 		PaintCoverage:    tgrfwRound4(sumPaint / totalPx),
 		SeamlessEdgeDiff: tgrfwRound4(seamDiff),
 	}
+	if w == hgt {
+		report.Size = w
+	}
 
 	return &tgrfwMaps{
-		size:      n,
+		width:     w,
+		height:    hgt,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,

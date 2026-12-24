@@ -162,7 +162,8 @@ func TestTexHexMeshDeterminismAndSeedVariation(t *testing.T) {
 func TestTexHexMeshWearAndTintVariations(t *testing.T) {
 	clean, err := thxmsSynthesize(thxmsOptions{
 		Style:  "scifi",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   42,
@@ -172,7 +173,8 @@ func TestTexHexMeshWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := thxmsSynthesize(thxmsOptions{
 		Style:  "scifi",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -190,7 +192,8 @@ func TestTexHexMeshWearAndTintVariations(t *testing.T) {
 
 	tinted, err := thxmsSynthesize(thxmsOptions{
 		Style:  "honeycomb",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#C84020",
 		Wear:   0.2,

@@ -259,7 +259,8 @@ func TestTexGranitePolishSeamlessAndDeterministic(t *testing.T) {
 	for _, style := range tgrnpValidStyles {
 		maps, err := tgrnpSynthesize(tgrnpOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.2,
 			Seed:   7,
@@ -300,7 +301,8 @@ func TestTexGranitePolishSeamlessAndDeterministic(t *testing.T) {
 func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	fresh, err := tgrnpSynthesize(tgrnpOptions{
 		Style:  "grey",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   99,
@@ -310,7 +312,8 @@ func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	}
 	worn, err := tgrnpSynthesize(tgrnpOptions{
 		Style:  "grey",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.9,
 		Seed:   99,
@@ -329,7 +332,8 @@ func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	// Hex tint override should visibly shift channel balance.
 	blueTint, err := tgrnpSynthesize(tgrnpOptions{
 		Style:  "grey",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#2277DD",
 		Wear:   0.1,
@@ -340,7 +344,8 @@ func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	}
 	redTint, err := tgrnpSynthesize(tgrnpOptions{
 		Style:  "grey",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#DD4422",
 		Wear:   0.1,
@@ -359,11 +364,11 @@ func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	}
 
 	// Different repeat values produce distinct patterns.
-	rep2, err := tgrnpSynthesize(tgrnpOptions{Style: "rose", Size: 64, Repeat: 2, Wear: 0.1, Seed: 42})
+	rep2, err := tgrnpSynthesize(tgrnpOptions{Style: "rose", Width: 64, Height: 64, Repeat: 2, Wear: 0.1, Seed: 42})
 	if err != nil {
 		t.Fatalf("rep2 synthesize: %v", err)
 	}
-	rep6, err := tgrnpSynthesize(tgrnpOptions{Style: "rose", Size: 64, Repeat: 6, Wear: 0.1, Seed: 42})
+	rep6, err := tgrnpSynthesize(tgrnpOptions{Style: "rose", Width: 64, Height: 64, Repeat: 6, Wear: 0.1, Seed: 42})
 	if err != nil {
 		t.Fatalf("rep6 synthesize: %v", err)
 	}

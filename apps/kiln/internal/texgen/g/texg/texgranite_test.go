@@ -251,7 +251,8 @@ func TestTexGraniteExactPeriodicity(t *testing.T) {
 		opts := tgrntOptions{
 			Style:  style,
 			Tint:   "rose",
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 5,
 			Wear:   0.55,
 			Seed:   123,
