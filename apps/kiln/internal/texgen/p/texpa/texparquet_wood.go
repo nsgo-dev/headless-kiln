@@ -1,7 +1,6 @@
 package texpa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -29,10 +28,23 @@ const (
 
 var tprqwStyles = []string{"herringbone", "chevron", "versailles"}
 
-var TexparquetwoodCommand = &clikit.Command{
-	Name:    "texparquetwood",
-	Summary: "Synthesize seamless procedural parquet wood flooring PBR maps (herringbone oak, chevron walnut, aged Versailles panels)",
-	Define:  tprqwDefine,
+// tprqwPatternValues maps the -pattern values of gen tex parquet that draw the floors kiln gen tex parquetwood drew, before it was merged into parquet, to the parquetwood style each draws.
+var tprqwPatternValues = map[string]string{
+	"oak-herringbone": "herringbone",
+	"walnut-chevron":  "chevron",
+	"aged-versailles": "versailles",
+}
+
+// tprqwPatternNames lists tprqwPatternValues in help order.
+var tprqwPatternNames = []string{"oak-herringbone", "walnut-chevron", "aged-versailles"}
+
+// tprqwArgs are the parquet flags the wood floor patterns read.
+type tprqwArgs struct {
+	pattern, outDir, size, tint string
+	scale                       int
+	wear                        float64
+	seed                        int64
+	asJSON                      bool
 }
 
 type tprqwOptions struct {
@@ -96,125 +108,131 @@ type tprqwCellSample struct {
 	isFrame   bool    // Versailles outer frame vs interior slat
 }
 
-func tprqwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for parquet PBR PNG maps (albedo, normal, roughness, ao, height; required)")
-	fs.StringVar(&styleStr, "style", tprqwDefaultStyle, "parquet wood flooring `style` ("+strings.Join(tprqwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tprqwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tprqwMinSize, tprqwMaxSize))
-	fs.IntVar(&repeat, "repeat", tprqwDefaultRepeat, fmt.Sprintf("parquet pattern `repeats` per tile (%d..%d)", tprqwMinRepeat, tprqwMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional wood stain `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tprqwDefaultWear, fmt.Sprintf("varnish scuff, patina, and joint wear `intensity` (%g..%g)", tprqwMinWear, tprqwMaxWear))
-	fs.Int64Var(&seed, "seed", tprqwDefaultSeed, "deterministic integer `seed` for wood grain and board variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex parquetwood takes no positional arguments, got %d", len(args))
+// tprqwRun draws a parquetwood style with parquetwood's generator into the directory -o, writing the five maps parquetwood wrote; -size N is its square size, -scale its -repeat, -color1 its -tint, and -size, -scale, -color1, -wear and -seed take its defaults and ranges when unset, so every output parquetwood wrote is written byte for byte. Parquet's single-map flags do not apply.
+func tprqwRun(a *clikit.IO, set map[string]bool, styleStr string, v tprqwArgs) error {
+	for _, name := range []string{"width", "height", "mode", "gap", "gloss", "color2", "gap-color", "out-height", "out-roughness", "out-mask"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -pattern %s, which writes its five maps into the directory -o", name, v.pattern)
 		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex parquetwood requires -o <directory>")
-		}
-
-		style, err := tprqwParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tprqwCheckIntRange("size", size, tprqwMinSize, tprqwMaxSize); err != nil {
-			return err
-		}
-		if err := tprqwCheckIntRange("repeat", repeat, tprqwMinRepeat, tprqwMaxRepeat); err != nil {
-			return err
-		}
-		if err := tprqwCheckFloatRange("wear", wear, tprqwMinWear, tprqwMaxWear); err != nil {
-			return err
-		}
-		tintHex = strings.TrimSpace(tintHex)
-		if tintHex != "" {
-			if _, err := tprqwParseHexColor(tintHex); err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-		}
-
-		opts := tprqwOptions{
-			OutDir: outDir,
-			Style:  style,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tintHex,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps, err := tprqwSynthesize(opts)
-		if err != nil {
-			return err
-		}
-
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
-		}
-
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
-
-		outputs := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{albedoPath, maps.albedo},
-			{normalPath, maps.normal},
-			{roughPath, maps.roughness},
-			{aoPath, maps.ao},
-			{heightPath, maps.height},
-		}
-		for _, item := range outputs {
-			if err := tprqwWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tprqwResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texparquetwood"},
-			OutDir:           outDir,
-			Albedo:           albedoPath,
-			Normal:           normalPath,
-			Roughness:        roughPath,
-			AO:               aoPath,
-			Height:           heightPath,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.meanLuminance,
-			ContrastStdDev:   maps.contrastStdDev,
-			MeanRoughness:    maps.meanRoughness,
-			MeanAO:           maps.meanAO,
-			MeanHeight:       maps.meanHeight,
-			SeamlessEdgeDiff: maps.seamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	outDir := v.outDir
+	size := tprqwDefaultSize
+	if set["size"] {
+		w, h, err := clikit.ParseSize(v.size)
+		if err != nil {
+			return clikit.Usagef("-size: %v", err)
+		}
+		if w != h {
+			return clikit.Usagef("-size must be one side N with -pattern %s, which writes square maps, got %s", v.pattern, v.size)
+		}
+		size = w
+	}
+	repeat := tprqwDefaultRepeat
+	if set["scale"] {
+		repeat = v.scale
+	}
+	tintHex := ""
+	if set["color1"] {
+		tintHex = v.tint
+	}
+	wear := tprqwDefaultWear
+	if set["wear"] {
+		wear = v.wear
+	}
+	seed := tprqwDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	asJSON := v.asJSON
+
+	style, err := tprqwParseStyle(styleStr)
+	if err != nil {
+		return clikit.Usagef("-pattern: %v", err)
+	}
+	if err := tprqwCheckIntRange("size", size, tprqwMinSize, tprqwMaxSize); err != nil {
+		return err
+	}
+	if err := tprqwCheckIntRange("scale", repeat, tprqwMinRepeat, tprqwMaxRepeat); err != nil {
+		return err
+	}
+	if err := tprqwCheckFloatRange("wear", wear, tprqwMinWear, tprqwMaxWear); err != nil {
+		return err
+	}
+	tintHex = strings.TrimSpace(tintHex)
+	if tintHex != "" {
+		if _, err := tprqwParseHexColor(tintHex); err != nil {
+			return clikit.Usagef("-color1: %v", err)
+		}
+	}
+
+	opts := tprqwOptions{
+		OutDir: outDir,
+		Style:  style,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tintHex,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps, err := tprqwSynthesize(opts)
+	if err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fmt.Errorf("create output directory %s: %w", outDir, err)
+	}
+
+	albedoPath := filepath.Join(outDir, "albedo.png")
+	normalPath := filepath.Join(outDir, "normal.png")
+	roughPath := filepath.Join(outDir, "roughness.png")
+	aoPath := filepath.Join(outDir, "ao.png")
+	heightPath := filepath.Join(outDir, "height.png")
+
+	outputs := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{albedoPath, maps.albedo},
+		{normalPath, maps.normal},
+		{roughPath, maps.roughness},
+		{aoPath, maps.ao},
+		{heightPath, maps.height},
+	}
+	for _, item := range outputs {
+		if err := tprqwWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tprqwResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texparquet"},
+		OutDir:           outDir,
+		Albedo:           albedoPath,
+		Normal:           normalPath,
+		Roughness:        roughPath,
+		AO:               aoPath,
+		Height:           heightPath,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.meanLuminance,
+		ContrastStdDev:   maps.contrastStdDev,
+		MeanRoughness:    maps.meanRoughness,
+		MeanAO:           maps.meanAO,
+		MeanHeight:       maps.meanHeight,
+		SeamlessEdgeDiff: maps.seamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			outDir, opts.Size, opts.Size, v.pattern, opts.Repeat, opts.Wear, opts.Seed,
+			maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tprqwParseStyle(s string) (string, error) {

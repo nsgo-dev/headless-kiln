@@ -17,16 +17,16 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 	meanRough := make(map[string]float64, len(tprqwStyles))
 	meanLuma := make(map[string]float64, len(tprqwStyles))
 
-	for _, style := range tprqwStyles {
+	for _, style := range tprqwPatternNames {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(dir, "parquet_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "parquetwood",
+				"gen", "tex", "parquet", "-pattern", "oak-herringbone",
 				"-o", outDir,
-				"-style", style,
+				"-pattern", style,
 				"-size", "64",
-				"-repeat", "2",
+				"-scale", "2",
 				"-wear", "0.25",
 				"-seed", "42",
 				"-json",
@@ -42,7 +42,7 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
-			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 42 {
+			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != tprqwPatternValues[style] || doc.Repeat != 2 || doc.Seed != 42 {
 				t.Fatalf("unexpected report fields: %+v", doc)
 			}
 			if doc.MeanLuminance <= 0.02 || doc.MeanLuminance >= 0.95 {
@@ -114,7 +114,7 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 			}
 
 			meanRough[style] = doc.MeanRoughness
-			meanLuma[style] = doc.MeanLuminance
+			meanLuma[tprqwPatternValues[style]] = doc.MeanLuminance
 		})
 	}
 
@@ -139,15 +139,15 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 	textOut := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "parquetwood",
+		"gen", "tex", "parquet", "-pattern", "oak-herringbone",
 		"-o", textOut,
-		"-style", "chevron",
+		"-pattern", "walnut-chevron",
 		"-size", "32",
-		"-repeat", "1",
+		"-scale", "1",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("text mode exit=%d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), textOut) || !strings.Contains(stdout.String(), "style=chevron") {
+	if !strings.Contains(stdout.String(), textOut) || !strings.Contains(stdout.String(), "style=walnut-chevron") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
 	}
 }
@@ -168,11 +168,11 @@ func TestTexParquetWoodDeterminismAndSeamlessness(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "parquetwood",
+			"gen", "tex", "parquet", "-pattern", "oak-herringbone",
 			"-o", tc.outDir,
-			"-style", "herringbone",
+			"-pattern", "oak-herringbone",
 			"-size", "64",
-			"-repeat", "2",
+			"-scale", "2",
 			"-wear", "0.35",
 			"-seed", tc.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -281,17 +281,22 @@ func TestTexParquetWoodCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"gen", "tex", "parquetwood"},
-		{"gen", "tex", "parquetwood", "extra-arg", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-style", "unknown", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-size", "8", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-size", "8192", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-repeat", "0", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-repeat", "32", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-wear", "-0.1", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-wear", "1.5", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-tint", "not-hex", "-o", outDir},
-		{"gen", "tex", "parquetwood", "-tint", "#12345", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone"},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "extra-arg", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-pattern", "unknown", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-size", "8", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-scale", "0", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-scale", "32", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-color1", "not-hex", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-color1", "#12345", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-size", "64x32", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-height", "64", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-gloss", "0.5", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-out-height", outDir + ".png", "-o", outDir},
+		{"gen", "tex", "parquet", "-pattern", "chevron", "-wear", "0.5", "-o", outDir + ".png"},
 	}
 
 	for _, args := range cases {
