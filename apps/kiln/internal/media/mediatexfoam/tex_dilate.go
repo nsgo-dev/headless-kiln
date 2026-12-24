@@ -60,10 +60,11 @@ const tdilDiagWeight = 0.7071
 // DilateOptions configures DilateTexture. Zero values select defaults unless the
 // corresponding *Set flag is true.
 type DilateOptions struct {
-	Mode           DilateMode
-	Method         DilateMethod
-	Margin         int
-	MarginSet      bool
+	Mode      DilateMode
+	Method    DilateMethod
+	Margin    int
+	MarginSet bool
+	// AlphaThreshold is the lowest alpha a pixel needs to count as foreground in alpha mode (1..255); 0 means 1.
 	AlphaThreshold int
 	BGColor        color.NRGBA
 	BGTolerance    float64
@@ -126,8 +127,12 @@ func DilateTexture(img image.Image, opts DilateOptions) (*image.NRGBA, DilateRep
 		return nil, DilateReport{}, fmt.Errorf("media: margin must be >= 0, got %d", margin)
 	}
 
-	if opts.AlphaThreshold < 0 || opts.AlphaThreshold > 254 {
-		return nil, DilateReport{}, fmt.Errorf("media: alpha threshold must be between 0 and 254, got %d", opts.AlphaThreshold)
+	alphaThreshold := opts.AlphaThreshold
+	if alphaThreshold == 0 {
+		alphaThreshold = 1
+	}
+	if alphaThreshold < 1 || alphaThreshold > 255 {
+		return nil, DilateReport{}, fmt.Errorf("media: alpha threshold must be between 1 and 255, got %d", opts.AlphaThreshold)
 	}
 
 	bgTol := opts.BGTolerance
@@ -143,7 +148,7 @@ func DilateTexture(img image.Image, opts DilateOptions) (*image.NRGBA, DilateRep
 		keepAlpha = opts.KeepAlpha
 	}
 
-	valid, fgCount, err := tdilBuildMask(src, mode, uint8(opts.AlphaThreshold), opts.BGColor, bgTol, opts.Mask)
+	valid, fgCount, err := tdilBuildMask(src, mode, uint8(alphaThreshold), opts.BGColor, bgTol, opts.Mask)
 	if err != nil {
 		return nil, DilateReport{}, err
 	}
@@ -191,7 +196,7 @@ func tdilBuildMask(src *image.NRGBA, mode DilateMode, alphaThreshold uint8, bg c
 			rowOff := y * src.Stride
 			dstRow := y * w
 			for x := range w {
-				if src.Pix[rowOff+x*4+3] > alphaThreshold {
+				if src.Pix[rowOff+x*4+3] >= alphaThreshold {
 					valid[dstRow+x] = true
 					fgCount++
 				}

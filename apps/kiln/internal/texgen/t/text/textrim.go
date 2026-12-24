@@ -38,7 +38,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexwear.TexTrimModeAlpha, "trim `mode`: alpha or color")
-	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha cutoff `value` in [0, 254] for alpha mode; pixels with alpha <= threshold are trimmed")
+	fs.IntVar(&alphaThreshold, "alpha-threshold", 1, "lowest alpha `value` (1..255) a pixel needs to be kept in alpha mode; pixels below it are trimmed")
 	fs.StringVar(&bgColor, "bg-color", "", "background hex `color` (#RRGGBB or #RGB) for color mode; defaults to top-left pixel when empty")
 	fs.IntVar(&tolerance, "tolerance", 0, "per-channel RGB `tolerance` in [0, 255] for color mode")
 	fs.IntVar(&padding, "padding", 0, "uniform transparent border in `pixels` (>= 0) around the trimmed sprite")
@@ -62,8 +62,8 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if normMode != mediatexwear.TexTrimModeAlpha && normMode != mediatexwear.TexTrimModeColor {
 			return clikit.Usagef("-mode must be %q or %q, got %q", mediatexwear.TexTrimModeAlpha, mediatexwear.TexTrimModeColor, mode)
 		}
-		if alphaThreshold < 0 || alphaThreshold > 254 {
-			return clikit.Usagef("-alpha-threshold must be between 0 and 254, got %d", alphaThreshold)
+		if alphaThreshold < 1 || alphaThreshold > 255 {
+			return clikit.Usagef("-alpha-threshold must be between 1 and 255, got %d", alphaThreshold)
 		}
 		if tolerance < 0 || tolerance > 255 {
 			return clikit.Usagef("-tolerance must be between 0 and 255, got %d", tolerance)

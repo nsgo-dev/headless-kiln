@@ -141,13 +141,20 @@ func TestTexBoundsAlphaModesAndThreshold(t *testing.T) {
 		t.Fatalf("blend bbox = %+v, want {2 2 10 10}", repB.BBox)
 	}
 
-	// AlphaThreshold 128 excludes the A=128 pixel from bbox, shrinking to {4 4 8 8}.
-	_, repT, err := AnalyzeTextureBounds(blend, TexBoundsOptions{AlphaThreshold: 128})
+	// A pixel whose alpha equals AlphaThreshold counts: 128 keeps the A=128 pixel in the bbox, and 129 drops it, shrinking the bbox to {4 4 8 8}.
+	_, repEq, err := AnalyzeTextureBounds(blend, TexBoundsOptions{AlphaThreshold: 128})
 	if err != nil {
-		t.Fatalf("threshold: %v", err)
+		t.Fatalf("threshold 128: %v", err)
+	}
+	if repEq.BBox != (TexBoundsRect{X: 2, Y: 2, W: 10, H: 10}) {
+		t.Fatalf("threshold 128 bbox = %+v, want {2 2 10 10}", repEq.BBox)
+	}
+	_, repT, err := AnalyzeTextureBounds(blend, TexBoundsOptions{AlphaThreshold: 129})
+	if err != nil {
+		t.Fatalf("threshold 129: %v", err)
 	}
 	if repT.BBox != (TexBoundsRect{X: 4, Y: 4, W: 8, H: 8}) {
-		t.Fatalf("threshold bbox = %+v, want {4 4 8 8}", repT.BBox)
+		t.Fatalf("threshold 129 bbox = %+v, want {4 4 8 8}", repT.BBox)
 	}
 }
 
@@ -208,9 +215,6 @@ func TestTexBoundsValidationErrors(t *testing.T) {
 
 	if _, _, err := AnalyzeTextureBounds(nil, TexBoundsOptions{}); err == nil {
 		t.Fatalf("expected error for nil image")
-	}
-	if _, _, err := AnalyzeTextureBounds(src, TexBoundsOptions{AlphaThreshold: 255}); err == nil {
-		t.Fatalf("expected error for alpha threshold 255")
 	}
 	if _, _, err := AnalyzeTextureBounds(src, TexBoundsOptions{Margin: -1}); err == nil {
 		t.Fatalf("expected error for negative margin")

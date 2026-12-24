@@ -212,8 +212,17 @@ func TestTexTrimAlphaThresholdAndEmpty(t *testing.T) {
 		}
 	}
 
+	// A pixel whose alpha equals the threshold is kept: 10 keeps the halo, and 11 trims it to the solid sprite.
 	opts := DefaultTexTrimOptions()
 	opts.AlphaThreshold = 10
+	_, repEq, err := TexTrim(src, opts)
+	if err != nil {
+		t.Fatalf("TexTrim threshold 10: %v", err)
+	}
+	if repEq.TrimX != 2 || repEq.TrimY != 2 || repEq.TrimWidth != 12 || repEq.TrimHeight != 12 {
+		t.Fatalf("threshold 10 trim = (%d,%d %dx%d), want (2,2 12x12)", repEq.TrimX, repEq.TrimY, repEq.TrimWidth, repEq.TrimHeight)
+	}
+	opts.AlphaThreshold = 11
 	_, rep, err := TexTrim(src, opts)
 	if err != nil {
 		t.Fatalf("TexTrim threshold: %v", err)
@@ -301,7 +310,7 @@ func TestTexTrimInvalidOptions(t *testing.T) {
 	badOpts := []TexTrimOptions{
 		{Mode: "bogus"},
 		{Mode: TexTrimModeAlpha, AlphaThreshold: -1},
-		{Mode: TexTrimModeAlpha, AlphaThreshold: 255},
+		{Mode: TexTrimModeAlpha, AlphaThreshold: 256},
 		{Mode: TexTrimModeColor, Tolerance: -1},
 		{Mode: TexTrimModeColor, Tolerance: 256},
 		{Mode: TexTrimModeAlpha, Padding: -1},
