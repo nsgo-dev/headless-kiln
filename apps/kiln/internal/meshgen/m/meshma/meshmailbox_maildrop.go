@@ -18,14 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshmaildropCommand = &clikit.Command{
-	Name:    "meshmaildrop",
-	Summary: "Generate procedural urban street postbox and mail-drop prop GLBs (pillar, street, japanese)",
-	Define:  mmdrDefine,
-}
-
 const (
-	mmdrDefaultStyle = "pillar"
 	mmdrDefaultSeed  = int64(1)
 	mmdrMinDim       = 0.15
 	mmdrMaxDim       = 6.0
@@ -65,79 +58,91 @@ type mmdrResult struct {
 	mmdrReport
 }
 
-func mmdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath   string
-		style     string
-		width     float64
-		depth     float64
-		height    float64
-		openAngle float64
-		seed      int64
-		asJSON    bool
-	)
+// mmdrStyles maps the -style values of gen mesh mailbox that build the Victorian pillar postbox, navy-blue street collection box and retro twin-slot Japanese postbox kiln gen mesh maildrop made, before it was merged into mailbox, to that builder's own style names.
+var mmdrStyles = map[string]string{"victorian-pillar": "pillar", "navy-collection": "street", "retro-twin-slot": "japanese"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mmdrDefaultStyle, "postbox `style`: pillar, street, or japanese")
-	fs.Float64Var(&width, "width", 0, "overall prop `width` in meters (0 uses style default; 0.15..6.0)")
-	fs.Float64Var(&depth, "depth", 0, "overall prop `depth` in meters (0 uses style default; 0.15..6.0)")
-	fs.Float64Var(&height, "height", 0, "overall prop `height` in meters (0 uses style default; 0.15..6.0)")
-	fs.Float64Var(&openAngle, "open-angle", 0, "mail chute or slot flap opening `angle` in degrees (0..65)")
-	fs.Int64Var(&seed, "seed", mmdrDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mmdrOnly are the flags that only the styles of the former gen mesh maildrop and gen mesh postboxprop read.
+var mmdrOnly = []string{"width", "depth"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh maildrop takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh maildrop needs -o <output.glb>")
-		}
+// mmdrFlags are those styles' own flags.
+type mmdrFlags struct {
+	width float64
+	depth float64
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mmdrValidStyle(style) {
-			return clikit.Usagef("-style must be pillar, street, or japanese, got %q", style)
-		}
+func (f *mmdrFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop `width` in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall width along X (0 = style default; 0.25..2.0)")
+	fs.Float64Var(&f.depth, "depth", 0, "with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop `depth` in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall depth along Z (0 = style default; 0.25..2.0)")
+}
 
-		if err := mmdrValidateDim("-width", width); err != nil {
-			return err
-		}
-		if err := mmdrValidateDim("-depth", depth); err != nil {
-			return err
-		}
-		if err := mmdrValidateDim("-height", height); err != nil {
-			return err
-		}
-		if math.IsNaN(openAngle) || math.IsInf(openAngle, 0) || openAngle < 0 || openAngle > mmdrMaxOpenAngle {
-			return clikit.Usagef("-open-angle must be in [0, %v], got %v", mmdrMaxOpenAngle, openAngle)
-		}
+// mmdrArgs are the mailbox flags those styles read besides their own.
+type mmdrArgs struct {
+	style     string
+	height    float64
+	openAngle float64
+	seed      int64
+	out       string
+	asJSON    bool
+	flags     mmdrFlags
+}
 
-		opts := mmdrOptions{
-			Style:     style,
-			Width:     width,
-			Depth:     depth,
-			Height:    height,
-			OpenAngle: openAngle,
-			Seed:      seed,
-		}
-
-		rep, err := mmdrWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mmdrResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshmaildrop"},
-			mmdrReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, open=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.OpenAngle,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mmdrPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mmdrRun builds -style victorian-pillar, navy-collection or retro-twin-slot with that builder's own defaults for the flags left unset: the style's own size, -open-angle 0 and -seed 1; -open-angle takes 0 to 65 degrees with them.
+func mmdrRun(a *clikit.IO, set map[string]bool, v mmdrArgs) error {
+	for _, name := range []string{"flag-up", "body-color", "post-color", "flag-color", "material"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
+		}
+	}
+	style := mmdrStyles[v.style]
+	width, depth := v.flags.width, v.flags.depth
+	height := mmdrPick(set, "height", v.height, 0)
+	openAngle := mmdrPick(set, "open-angle", v.openAngle, 0)
+	seed := mmdrPick(set, "seed", v.seed, mmdrDefaultSeed)
+
+	if err := mmdrValidateDim("-width", width); err != nil {
+		return err
+	}
+	if err := mmdrValidateDim("-depth", depth); err != nil {
+		return err
+	}
+	if err := mmdrValidateDim("-height", height); err != nil {
+		return err
+	}
+	if math.IsNaN(openAngle) || math.IsInf(openAngle, 0) || openAngle < 0 || openAngle > mmdrMaxOpenAngle {
+		return clikit.Usagef("-open-angle must be in [0, %v] with -style %s, got %v", mmdrMaxOpenAngle, v.style, openAngle)
+	}
+
+	opts := mmdrOptions{
+		Style:     style,
+		Width:     width,
+		Depth:     depth,
+		Height:    height,
+		OpenAngle: openAngle,
+		Seed:      seed,
+	}
+
+	rep, err := mmdrWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mmdrResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshmailbox"},
+		mmdrReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, open=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.OpenAngle,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mmdrValidStyle(style string) bool {

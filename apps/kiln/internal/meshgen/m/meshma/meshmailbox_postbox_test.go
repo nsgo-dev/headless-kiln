@@ -1,4 +1,4 @@
-package meshpo
+package meshma
 
 import (
 	"bytes"
@@ -11,6 +11,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
+
+// mpstbTestStyles maps the builder's style names to the mailbox -style values that run them.
+var mpstbTestStyles = map[string]string{mpstbStyleAmerican: "american", mpstbStyleBritish: "british", mpstbStyleJapanese: "twin-slot"}
 
 func TestMeshPostboxPropStylesAndValidity(t *testing.T) {
 	styles := []struct {
@@ -29,9 +32,9 @@ func TestMeshPostboxPropStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "postboxprop",
-				"-style", tc.name,
-				"-open", "0.35",
+				"gen", "mesh", "mailbox",
+				"-style", mpstbTestStyles[tc.name],
+				"-open-angle", "20",
 				"-seed", "7",
 				"-json",
 				"-o", out,
@@ -133,12 +136,12 @@ func TestMeshPostboxPropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "postboxprop",
+			"gen", "mesh", "mailbox",
 			"-style", "british",
 			"-width", "0.55",
 			"-depth", "0.55",
 			"-height", "1.70",
-			"-open", "0.4",
+			"-open-angle", "21.6",
 			"-material", "vintage-green",
 			"-seed", "42",
 			"-o", out,
@@ -234,15 +237,18 @@ func TestMeshPostboxPropValidationErrorsAndHelp(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"gen", "mesh", "postboxprop", "-style", "american"}},
-		{"bad style", []string{"gen", "mesh", "postboxprop", "-style", "futuristic", "-o", out}},
-		{"bad material", []string{"gen", "mesh", "postboxprop", "-material", "neon-pink", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "postboxprop", "-width", "0.1", "-o", out}},
-		{"depth too large", []string{"gen", "mesh", "postboxprop", "-depth", "5.0", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "postboxprop", "-height", "0.2", "-o", out}},
-		{"open negative", []string{"gen", "mesh", "postboxprop", "-open", "-0.1", "-o", out}},
-		{"open above one", []string{"gen", "mesh", "postboxprop", "-open", "1.2", "-o", out}},
-		{"positional arg", []string{"gen", "mesh", "postboxprop", "-o", out, "extra"}},
+		{"missing out", []string{"gen", "mesh", "mailbox", "-style", "american"}},
+		{"bad style", []string{"gen", "mesh", "mailbox", "-style", "futuristic", "-o", out}},
+		{"bad material", []string{"gen", "mesh", "mailbox", "-style", "american", "-material", "neon-pink", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "mailbox", "-style", "american", "-width", "0.1", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "mailbox", "-style", "american", "-depth", "5.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "mailbox", "-style", "american", "-height", "0.2", "-o", out}},
+		{"open negative", []string{"gen", "mesh", "mailbox", "-style", "american", "-open-angle", "-1", "-o", out}},
+		{"open past the chute", []string{"gen", "mesh", "mailbox", "-style", "british", "-open-angle", "55", "-o", out}},
+		{"positional arg", []string{"gen", "mesh", "mailbox", "-style", "american", "-o", out, "extra"}},
+		{"mailbox flag", []string{"gen", "mesh", "mailbox", "-style", "twin-slot", "-flag-up", "-o", out}},
+		{"material on mailbox style", []string{"gen", "mesh", "mailbox", "-style", "wall", "-material", "weathered", "-o", out}},
+		{"width on mailbox style", []string{"gen", "mesh", "mailbox", "-style", "suburban", "-width", "0.5", "-o", out}},
 	}
 
 	for _, tc := range cases {
@@ -257,7 +263,7 @@ func TestMeshPostboxPropValidationErrorsAndHelp(t *testing.T) {
 
 	// Verify -h is reserved for help and exits 0.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "postboxprop", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "mailbox", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("-h failed: exit=%d stderr=%s", code, stderr.String())
 	}
 }

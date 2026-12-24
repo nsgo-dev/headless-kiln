@@ -9,7 +9,6 @@ var Generators = []*clikit.Command{
 	MeshmagicmirrorCommand,
 	MeshmahjongCommand,
 	MeshmailboxCommand,
-	MeshmaildropCommand,
 	MeshmailtruckCommand,
 	MeshmainframeCommand,
 	MeshmanaforgeCommand,
