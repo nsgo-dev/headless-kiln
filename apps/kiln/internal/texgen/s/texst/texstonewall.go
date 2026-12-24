@@ -65,7 +65,8 @@ type txswPresetSpec struct {
 
 type txswOptions struct {
 	Preset     string
-	Size       int
+	Width      int
+	Height     int
 	Rows       int
 	Mortar     float64
 	Moss       float64
@@ -89,7 +90,8 @@ type txswReport struct {
 	Height           string  `json:"height"`
 	AO               string  `json:"ao"`
 	Preset           string  `json:"preset"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Rows             int     `json:"rows"`
 	Mortar           float64 `json:"mortar"`
 	Moss             float64 `json:"moss"`
@@ -132,7 +134,6 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out        string
 		presetStr  string
-		size       int
 		rows       int
 		mortar     float64
 		moss       float64
@@ -143,7 +144,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txswDefaultPreset, "stone wall material `preset` ("+strings.Join(txswValidPresets, ", ")+")")
-	fs.IntVar(&size, "size", txswDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txswMinSize, txswMaxSize))
+	size := clikit.SizeVar(fs, txswDefaultSize, txswMinSize, txswMaxSize)
 	fs.IntVar(&rows, "rows", txswDefaultRows, fmt.Sprintf("masonry `courses` per tile (%d..%d)", txswMinRows, txswMaxRows))
 	fs.Float64Var(&mortar, "mortar", txswDefaultMortar, fmt.Sprintf("mortar joint `width` fraction (%g..%g)", txswMinMortar, txswMaxMortar))
 	fs.Float64Var(&moss, "moss", txswDefaultMoss, "crevice `moss` growth factor (0..1; uses preset default when omitted)")
@@ -164,7 +165,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := txswCheckIntRange("size", size, txswMinSize, txswMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := txswCheckIntRange("rows", rows, txswMinRows, txswMaxRows); err != nil {
@@ -202,7 +203,8 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := txswOptions{
 			Preset:     spec.name,
-			Size:       size,
+			Width:      size.W,
+			Height:     size.H,
 			Rows:       rows,
 			Mortar:     mortar,
 			Moss:       effectiveMoss,
@@ -240,7 +242,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Height:           paths.Height,
 			AO:               paths.AO,
 			Preset:           opts.Preset,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Rows:             opts.Rows,
 			Mortar:           opts.Mortar,
 			Moss:             opts.Moss,
@@ -251,6 +253,9 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           txswRound4(maps.meanAO),
 			SeamlessEdgeDiff: txswRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := txswResult{
 			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "texstonewall"},
@@ -258,7 +263,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, rows=%d, mortar=%.3f, moss=%.2f, weathering=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Preset, report.Rows,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Preset, report.Rows,
 				report.Mortar, report.Moss, report.Weathering, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -412,24 +417,25 @@ func txswResolvePaths(out string) (txswOutputPaths, error) {
 }
 
 func txswSynthesize(opts txswOptions, spec txswPresetSpec) txswMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	width, height := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewGray(image.Rect(0, 0, width, height))
+	heightImg := image.NewGray(image.Rect(0, 0, width, height))
 
-	heightBuf := make([]float64, n*n)
-	stoneMaskBuf := make([]float64, n*n)
+	heightBuf := make([]float64, width*height)
+	stoneMaskBuf := make([]float64, width*height)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(width)
+	invH := 1.0 / float64(height)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) * invW
 			col, h, rough, stoneMask := txswEvaluatePixel(u, v, opts, spec)
 
-			idx := y*n + x
+			idx := y*width + x
 			heightBuf[idx] = h
 			stoneMaskBuf[idx] = stoneMask
 
@@ -447,11 +453,11 @@ func txswSynthesize(opts txswOptions, spec txswPresetSpec) txswMaps {
 		}
 	}
 
-	normalImg := txswComputeNormals(heightBuf, n, spec.normalStrength)
-	aoImg, meanAO := txswComputeAO(heightBuf, stoneMaskBuf, n, spec.dryStone)
+	normalImg := txswComputeNormals(heightBuf, width, height, spec.normalStrength)
+	aoImg, meanAO := txswComputeAO(heightBuf, stoneMaskBuf, width, height, spec.dryStone)
 	seamDiff := txswComputeSeamDiff(albedoImg)
 
-	total := float64(n * n)
+	total := float64(width * height)
 	return txswMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
@@ -729,22 +735,20 @@ func txswSampleDryStone(u, v float64, rows int, mortar, bevelWidth float64, seed
 	}
 }
 
-func txswComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func txswComputeNormals(heightBuf []float64, width, height int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		wx := txswMod(x, n)
-		wy := txswMod(y, n)
-		return heightBuf[wy*n+wx]
+		wx := txswMod(x, width)
+		wy := txswMod(y, height)
+		return heightBuf[wy*width+wx]
 	}
 
-	// Scale Sobel gradient proportionally to resolution so perceived slope stays consistent across sizes.
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Scale Sobel gradient proportionally to resolution so perceived slope stays consistent across sizes; each axis spans one tile, so each scales with its own side.
+	scaleX := max(strength*(float64(width)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(height)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -757,8 +761,8 @@ func txswComputeNormals(heightBuf []float64, n int, strength float64) *image.NRG
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -776,32 +780,33 @@ func txswComputeNormals(heightBuf []float64, n int, strength float64) *image.NRG
 	return img
 }
 
-func txswComputeAO(heightBuf, stoneMaskBuf []float64, n int, dryStone bool) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func txswComputeAO(heightBuf, stoneMaskBuf []float64, width, height int, dryStone bool) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		return heightBuf[txswMod(y, n)*n+txswMod(x, n)]
+		return heightBuf[txswMod(y, height)*width+txswMod(x, width)]
 	}
 
-	r1 := txswMaxInt(1, n/128)
-	r2 := txswMaxInt(2, n/48)
+	// The AO reach on each axis scales with that axis's side, as the height field does.
+	r1x, r1y := txswMaxInt(1, width/128), txswMaxInt(1, height/128)
+	r2x, r2y := txswMaxInt(2, width/48), txswMaxInt(2, height/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			idx := y*width + x
 			h := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - h
 				if dh1 > 0 {
 					occ += dh1
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - h
 				if dh2 > 0 {
 					occ += dh2 * 0.7
 				}
@@ -818,7 +823,7 @@ func txswComputeAO(heightBuf, stoneMaskBuf []float64, n int, dryStone bool) (*im
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(width*height)
 }
 
 func txswComputeSeamDiff(img *image.NRGBA) float64 {

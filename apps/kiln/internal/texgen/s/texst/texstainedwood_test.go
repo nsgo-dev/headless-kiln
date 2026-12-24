@@ -113,7 +113,8 @@ func TestTexStainedWoodSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tstnwSynthesize(tstnwOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 2,
 				Tint:   "espresso",
 				Wear:   0.4,
@@ -149,7 +150,8 @@ func TestTexStainedWoodDeterminismAndSeedVariation(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			opts := tstnwOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 4,
 				Tint:   "amber",
 				Wear:   0.5,
@@ -185,9 +187,9 @@ func TestTexStainedWoodDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexStainedWoodStyleContrastTintsAndWear(t *testing.T) {
-	walnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Size: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
-	charred := tstnwSynthesize(tstnwOptions{Style: "charred", Size: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
-	barn := tstnwSynthesize(tstnwOptions{Style: "barnwood", Size: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
+	walnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Width: 64, Height: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
+	charred := tstnwSynthesize(tstnwOptions{Style: "charred", Width: 64, Height: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
+	barn := tstnwSynthesize(tstnwOptions{Style: "barnwood", Width: 64, Height: 64, Repeat: 4, Tint: "espresso", Wear: 0.25, Seed: 42})
 
 	// Varnished walnut should be noticeably smoother (lower roughness) than rough-sawn barnwood.
 	if walnut.meanRough >= barn.meanRough-0.25 {
@@ -199,14 +201,14 @@ func TestTexStainedWoodStyleContrastTintsAndWear(t *testing.T) {
 	}
 
 	// Tints: amber walnut should be brighter than espresso walnut.
-	amberWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Size: 64, Repeat: 4, Tint: "amber", Wear: 0.25, Seed: 42})
+	amberWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Width: 64, Height: 64, Repeat: 4, Tint: "amber", Wear: 0.25, Seed: 42})
 	if amberWalnut.meanLuma <= walnut.meanLuma+0.03 {
 		t.Fatalf("expected amber walnut luminance (%.4f) > espresso walnut luminance (%.4f)", amberWalnut.meanLuma, walnut.meanLuma)
 	}
 
 	// Wear: scuffing/scratching varnished walnut should raise mean roughness.
-	freshWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Size: 64, Repeat: 4, Tint: "espresso", Wear: 0.0, Seed: 42})
-	wornWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Size: 64, Repeat: 4, Tint: "espresso", Wear: 1.0, Seed: 42})
+	freshWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Width: 64, Height: 64, Repeat: 4, Tint: "espresso", Wear: 0.0, Seed: 42})
+	wornWalnut := tstnwSynthesize(tstnwOptions{Style: "walnut", Width: 64, Height: 64, Repeat: 4, Tint: "espresso", Wear: 1.0, Seed: 42})
 	if wornWalnut.meanRough <= freshWalnut.meanRough+0.05 {
 		t.Fatalf("expected worn walnut roughness (%.4f) > fresh walnut roughness (%.4f)", wornWalnut.meanRough, freshWalnut.meanRough)
 	}

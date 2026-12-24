@@ -51,7 +51,8 @@ type tsltfPalette struct {
 }
 
 type tsltfOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -75,7 +76,8 @@ type tsltfResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -120,7 +122,6 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -130,7 +131,7 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tsltfDefaultStyle, "slate floor `style` ("+strings.Join(tsltfStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsltfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsltfMinSize, tsltfMaxSize))
+	size := clikit.SizeVar(fs, tsltfDefaultSize, tsltfMinSize, tsltfMaxSize)
 	fs.IntVar(&repeat, "repeat", tsltfDefaultRepeat, fmt.Sprintf("tile course `repeats` per edge (%d..%d)", tsltfMinRepeat, tsltfMaxRepeat))
 	fs.StringVar(&tint, "tint", tsltfDefaultTint, "slate stone `tint` ("+strings.Join(tsltfTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tsltfDefaultWear, "surface scuffing, edge chipping, and crevice dust `wear` intensity (0..1)")
@@ -156,8 +157,8 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tsltfTints, ", "), tint)
 		}
 
-		if size < tsltfMinSize || size > tsltfMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tsltfMinSize, tsltfMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tsltfMinRepeat || repeat > tsltfMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tsltfMinRepeat, tsltfMaxRepeat, repeat)
@@ -167,7 +168,8 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tsltfOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -202,7 +204,7 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -213,9 +215,12 @@ func tsltfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -351,9 +356,9 @@ func tsltfWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tsltfSynthesize(opts tsltfOptions) tsltfMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -366,17 +371,18 @@ func tsltfSynthesize(opts tsltfOptions) tsltfMaps {
 
 	pal := tsltfLookupPalette(opts.Tint)
 	seed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tsltfEvalSurface(u, v, opts, pal, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -414,35 +420,34 @@ func tsltfSynthesize(opts tsltfOptions) tsltfMaps {
 		aoStrength = 1.05
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 1.0 {
-		gradScale = 1.0
-	}
+	// Each axis spans one tile, so the slope and the AO ring reach scale with that axis's side.
+	gradScaleX := max(normalStrength*(float64(w)/256.0), 1.0)
+	gradScaleY := max(normalStrength*(float64(h)/256.0), 1.0)
 
-	aoR1 := tsltfMaxInt(1, n/64)
-	aoR2 := tsltfMaxInt(2, n/24)
+	aoR1X, aoR1Y := tsltfMaxInt(1, w/64), tsltfMaxInt(1, h/64)
+	aoR2X, aoR2Y := tsltfMaxInt(2, w/24), tsltfMaxInt(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -462,15 +467,15 @@ func tsltfSynthesize(opts tsltfOptions) tsltfMaps {
 
 			// Multi-ring wrap-around horizon occlusion combined with tile joint cavity.
 			var occ float64
-			for _, rad := range []int{aoR1, aoR2} {
-				ymr := (y - rad + n) % n
-				ypr := (y + rad) % n
-				xmr := (x - rad + n) % n
-				xpr := (x + rad) % n
-				ringAvg := 0.125 * (heights[ymr*n+x] + heights[ypr*n+x] +
-					heights[y*n+xmr] + heights[y*n+xpr] +
-					heights[ymr*n+xmr] + heights[ymr*n+xpr] +
-					heights[ypr*n+xmr] + heights[ypr*n+xpr])
+			for _, rad := range [][2]int{{aoR1X, aoR1Y}, {aoR2X, aoR2Y}} {
+				ymr := (y - rad[1] + h) % h
+				ypr := (y + rad[1]) % h
+				xmr := (x - rad[0] + w) % w
+				xpr := (x + rad[0]) % w
+				ringAvg := 0.125 * (heights[ymr*w+x] + heights[ypr*w+x] +
+					heights[y*w+xmr] + heights[y*w+xpr] +
+					heights[ymr*w+xmr] + heights[ymr*w+xpr] +
+					heights[ypr*w+xmr] + heights[ypr*w+xpr])
 				if ringAvg > hC {
 					occ += (ringAvg - hC)
 				}

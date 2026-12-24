@@ -59,7 +59,8 @@ type tstnwPalette struct {
 
 type tstnwOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -82,7 +83,8 @@ type tstnwReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -128,7 +130,6 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -138,7 +139,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
 	fs.StringVar(&style, "style", tstnwDefaultStyle, "stained wood `style` ("+strings.Join(tstnwValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tstnwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tstnwMinSize, tstnwMaxSize))
+	size := clikit.SizeVar(fs, tstnwDefaultSize, tstnwMinSize, tstnwMaxSize)
 	fs.IntVar(&repeat, "repeat", tstnwDefaultRepeat, fmt.Sprintf("periodic plank courses or siding boards `repeats` per tile (%d..%d)", tstnwMinRepeat, tstnwMaxRepeat))
 	fs.StringVar(&tint, "tint", tstnwDefaultTint, "wood stain and patina `tint` ("+strings.Join(tstnwValidTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tstnwDefaultWear, fmt.Sprintf("varnish scuff, char flaking, and weathering `wear` intensity (%g..%g)", tstnwMinWear, tstnwMaxWear))
@@ -164,7 +165,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tstnwValidTints, ", "), tint)
 		}
 
-		if err := tstnwCheckIntRange("size", size, tstnwMinSize, tstnwMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tstnwCheckIntRange("repeat", repeat, tstnwMinRepeat, tstnwMaxRepeat); err != nil {
@@ -176,7 +177,8 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tstnwOptions{
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -213,7 +215,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -223,13 +225,16 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tstnwRound4(maps.meanAO),
 			SeamlessEdgeDiff: tstnwRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 		doc := tstnwResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texstainedwood"},
 			tstnwReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -377,23 +382,24 @@ func tstnwPaletteForTint(tint string) tstnwPalette {
 }
 
 func tstnwSynthesize(opts tstnwOptions) tstnwMaps {
-	n := opts.Size
-	total := n * n
+	width, height := opts.Width, opts.Height
+	total := width * height
 	pal := tstnwPaletteForTint(opts.Tint)
 
 	heightBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewGray(image.Rect(0, 0, width, height))
+	heightImg := image.NewGray(image.Rect(0, 0, width, height))
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(width)
+	invH := 1.0 / float64(height)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) * invW
 			var col tstnwRGB
 			var h, rough, cavity float64
 
@@ -406,7 +412,7 @@ func tstnwSynthesize(opts tstnwOptions) tstnwMaps {
 				col, h, rough, cavity = tstnwEvalWalnut(u, v, opts, pal)
 			}
 
-			idx := y*n + x
+			idx := y*width + x
 			heightBuf[idx] = h
 			cavityBuf[idx] = cavity
 
@@ -432,8 +438,8 @@ func tstnwSynthesize(opts tstnwOptions) tstnwMaps {
 		normalStrength = 3.8
 	}
 
-	normalImg := tstnwComputeNormals(heightBuf, n, normalStrength)
-	aoImg, meanAO := tstnwComputeAO(heightBuf, cavityBuf, n)
+	normalImg := tstnwComputeNormals(heightBuf, width, height, normalStrength)
+	aoImg, meanAO := tstnwComputeAO(heightBuf, cavityBuf, width, height)
 	seamDiff := tstnwComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -749,19 +755,18 @@ func tstnwEvalBarnwood(u, v float64, opts tstnwOptions, pal tstnwPalette) (tstnw
 	return tstnwClampRGB(woodCol), h, rough, cavity
 }
 
-func tstnwComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tstnwComputeNormals(heightBuf []float64, width, height int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		return heightBuf[tstnwMod(y, n)*n+tstnwMod(x, n)]
+		return heightBuf[tstnwMod(y, height)*width+tstnwMod(x, width)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that axis's side.
+	scaleX := max(strength*(float64(width)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(height)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -774,8 +779,8 @@ func tstnwComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale
+			nx := -gx * scaleX
+			ny := gy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -793,32 +798,33 @@ func tstnwComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tstnwComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tstnwComputeAO(heightBuf, cavityBuf []float64, width, height int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		return heightBuf[tstnwMod(y, n)*n+tstnwMod(x, n)]
+		return heightBuf[tstnwMod(y, height)*width+tstnwMod(x, width)]
 	}
 
-	r1 := tstnwMaxInt(1, n/128)
-	r2 := tstnwMaxInt(2, n/40)
+	// The AO reach on each axis scales with that axis's side, as the height field does.
+	r1x, r1y := tstnwMaxInt(1, width/128), tstnwMaxInt(1, height/128)
+	r2x, r2y := tstnwMaxInt(2, width/40), tstnwMaxInt(2, height/40)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			idx := y*width + x
 			h := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - h
 				if dh1 > 0 {
 					occ += dh1 * 1.45
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - h
 				if dh2 > 0 {
 					occ += dh2 * 0.95
 				}
@@ -830,7 +836,7 @@ func tstnwComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(width*height)
 }
 
 func tstnwComputeSeamDiff(img *image.NRGBA) float64 {
