@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/lightcookie"
 )
 
@@ -28,7 +29,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	var (
 		out, outDir, preset, kind, layout, prefix string
 		scene, light, assetRoot                   string
-		size, border, count, rows                 int
+		border, count, rows                       int
 		seed                                      int64
 		softness                                  float64
 		linear, asJSON                            bool
@@ -37,7 +38,9 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -layout faces (<prefix>_px.png, ...)")
 	fs.StringVar(&preset, "preset", "window", "cookie `preset`: "+strings.Join(lightcookie.PresetSummaries(), ", "))
 	fs.StringVar(&kind, "kind", lightcookie.KindSpot, "light `kind`: spot (one square texture across the cone) or point (a cubemap around the light)")
-	fs.IntVar(&size, "size", 0, fmt.Sprintf("spot cookie or cubemap face side in `pixels`, %d..%d (default %d for spot, %d for point)", lightcookie.MinSize, lightcookie.MaxSize, lightcookie.DefaultSize, lightcookie.DefaultFaceSize))
+	// A spot cookie spans the round cone with one square image and a point cookie's cubemap faces are square, so -size takes N only.
+	sizeFlag := clikit.SquareSizeVar(fs, lightcookie.DefaultSize, lightcookie.MinSize, lightcookie.MaxSize)
+	fs.Lookup("size").Usage = fmt.Sprintf("spot cookie or cubemap face side `N` in pixels, %d..%d (%d for point unless given); square only", lightcookie.MinSize, lightcookie.MaxSize, lightcookie.DefaultFaceSize)
 	fs.Int64Var(&seed, "seed", 1, "random `seed` of the foliage, caustics and stained-glass patterns")
 	fs.Float64Var(&softness, "softness", 0, "edge softness, 0 (crisp) to 1 (very soft), as from a large or distant light")
 	fs.IntVar(&border, "border", lightcookie.DefaultBorder, "black `pixels` along each edge of a spot cookie, so clamped sampling stays dark outside it")
@@ -58,7 +61,10 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if kind != lightcookie.KindSpot && kind != lightcookie.KindPoint {
 			return clicore.Usagef("-kind must be spot or point, got %q", kind)
 		}
-		if size == 0 {
+		sizeSet := false
+		fs.Visit(func(f *flag.Flag) { sizeSet = sizeSet || f.Name == "size" })
+		size := sizeFlag.W
+		if !sizeSet || size == 0 {
 			size = lightcookie.DefaultSize
 			if kind == lightcookie.KindPoint {
 				size = lightcookie.DefaultFaceSize

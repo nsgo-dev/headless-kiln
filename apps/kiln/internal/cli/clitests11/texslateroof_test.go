@@ -124,7 +124,8 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	for _, style := range styles {
 		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.5,
 			Seed:   42,
@@ -157,7 +158,8 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	// Verify -wear variation affects mossy moss coverage and roughness.
 	lowWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 		Style:  "mossy",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.05,
 		Seed:   42,
@@ -167,7 +169,8 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	}
 	highWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 		Style:  "mossy",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -183,7 +186,8 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	// Verify -tint variation shifts mean RGB chromaticity toward the requested hex color.
 	baseSlate, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 		Style:  "rectangular",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.25,
 		Seed:   42,
@@ -193,7 +197,8 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	}
 	warmTint, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 		Style:  "rectangular",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#9E4234",
 		Wear:   0.25,
@@ -263,7 +268,8 @@ func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
 	for _, style := range []string{"rectangular", "scalloped", "mossy"} {
 		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.35,
 			Seed:   11,
