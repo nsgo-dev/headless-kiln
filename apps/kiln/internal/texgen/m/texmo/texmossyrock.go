@@ -143,12 +143,12 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
-	fs.StringVar(&styleStr, "style", tmsrkDefaultStyle, "mossy rock surface `style` ("+strings.Join(tmsrkValidStyles, ", ")+")")
+	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps, the directory with mossy-granite, lichen and stream (required)")
+	fs.StringVar(&styleStr, "style", tmsrkDefaultStyle, "mossy rock surface `style` ("+strings.Join(tmsrkValidStyles, ", ")+"), or mossy-granite (moss-capped granite boulders), lichen (lichen-crusted cliff stone) or stream (wet stream-bed rock)")
 	fs.IntVar(&size, "size", tmsrkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmsrkMinSize, tmsrkMaxSize))
-	fs.IntVar(&repeat, "repeat", tmsrkDefaultRepeat, fmt.Sprintf("macro boulder or masonry `repeats` per tile (%d..%d)", tmsrkMinRepeat, tmsrkMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex color tint blended onto albedo")
-	fs.Float64Var(&wear, "wear", tmsrkDefaultWear, "weathering, moss spread, and erosion `wear` factor (0..1; uses style default when omitted)")
+	fs.IntVar(&repeat, "repeat", tmsrkDefaultRepeat, fmt.Sprintf("macro boulder or masonry `repeats` per tile (%d..%d; rock formation cells, %d..%d and %d by default, with mossy-granite, lichen and stream)", tmsrkMinRepeat, tmsrkMaxRepeat, tmsrkxMinRepeat, tmsrkxMaxRepeat, tmsrkxDefaultRepeat))
+	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex color tint blended onto albedo (only #RRGGBB with mossy-granite, lichen and stream)")
+	fs.Float64Var(&wear, "wear", tmsrkDefaultWear, fmt.Sprintf("weathering, moss spread, and erosion `wear` factor (0..1; uses style default when omitted, %g with mossy-granite, lichen and stream)", tmsrkxDefaultWear))
 	fs.Int64Var(&seed, "seed", tmsrkDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -159,6 +159,11 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out = strings.TrimSpace(out)
 		if out == "" {
 			return clikit.Usagef("gen tex mossyrock requires -o <dir-or-file.png>")
+		}
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); tmsrkRockStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tmsrkxRun(a, set, out, key, size, repeat, tint, wear, seed, asJSON)
 		}
 
 		spec, err := tmsrkResolveStyle(styleStr)
@@ -324,7 +329,7 @@ func tmsrkResolveStyle(raw string) (tmsrkStyleSpec, error) {
 			warpAmp:        0.008,
 		}, nil
 	default:
-		return tmsrkStyleSpec{}, fmt.Errorf("unknown style %q (want one of: %s)", raw, strings.Join(tmsrkValidStyles, ", "))
+		return tmsrkStyleSpec{}, fmt.Errorf("unknown style %q (want one of: %s, %s)", raw, strings.Join(tmsrkValidStyles, ", "), strings.Join(tmsrkRockNames, ", "))
 	}
 }
 
