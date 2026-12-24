@@ -24,7 +24,6 @@ type tmcpResult struct {
 func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out          string
-		size         int
 		presetStr    string
 		baseColor    string
 		rimColor     string
@@ -38,7 +37,8 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output MatCap texture PNG `file` (required)")
-	fs.IntVar(&size, "size", mediatexnormal2height.DefaultTexMatcapSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize))
+	// A MatCap is a sphere seen head-on: its disc fills the frame, so the image must be square.
+	size := clikit.SquareSizeVar(fs, mediatexnormal2height.DefaultTexMatcapSize, mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize)
 	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexMatcapPreset, "MatCap shading `preset` ("+strings.Join(mediatexnormal2height.ListTexMatcapPresets(), ", ")+")")
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` base color override")
 	fs.StringVar(&rimColor, "rim-color", "", "optional `#RRGGBB` Fresnel rim color override")
@@ -57,8 +57,8 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex matcap requires -o <output.png>")
 		}
-		if size < mediatexnormal2height.MinTexMatcapSize || size > mediatexnormal2height.MaxTexMatcapSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		preset, err := mediatexnormal2height.ParseTexMatcapPreset(presetStr)
 		if err != nil {
@@ -90,7 +90,7 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexnormal2height.TexMatcapOptions{
-			Size:         size,
+			Size:         size.W,
 			Preset:       preset,
 			BaseColor:    strings.TrimSpace(baseColor),
 			RimColor:     strings.TrimSpace(rimColor),

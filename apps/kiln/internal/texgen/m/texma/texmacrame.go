@@ -54,7 +54,8 @@ type tmcrmResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -68,7 +69,8 @@ type tmcrmResult struct {
 }
 
 type tmcrmOptions struct {
-	Size       int
+	Width      int
+	Height     int
 	Style      string
 	Repeat     int
 	Tint       string
@@ -118,7 +120,6 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -128,7 +129,7 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output `directory` or file prefix for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmcrmDefaultStyle, "knotted-cord pattern `style` ("+strings.Join(tmcrmStyles, ", ")+")")
-	fs.IntVar(&size, "size", tmcrmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmcrmMinSize, tmcrmMaxSize))
+	size := clikit.SizeVar(fs, tmcrmDefaultSize, tmcrmMinSize, tmcrmMaxSize)
 	fs.IntVar(&repeat, "repeat", tmcrmDefaultRepeat, fmt.Sprintf("lattice or column pattern `repeats` per tile (%d..%d)", tmcrmMinRepeat, tmcrmMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional cord `#RRGGBB` hex color or named tint (natural, ecru, hemp, terracotta, indigo, olive, charcoal)")
 	fs.Float64Var(&wear, "wear", tmcrmDefaultWear, fmt.Sprintf("fiber fraying, fuzz, and weathering `intensity` (%g..%g)", tmcrmMinWear, tmcrmMaxWear))
@@ -148,8 +149,8 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tmcrmIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tmcrmStyles, ", "), style)
 		}
-		if size < tmcrmMinSize || size > tmcrmMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tmcrmMinSize, tmcrmMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tmcrmMinRepeat || repeat > tmcrmMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tmcrmMinRepeat, tmcrmMaxRepeat, repeat)
@@ -164,7 +165,8 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tmcrmOptions{
-			Size:       size,
+			Width:      size.W,
+			Height:     size.H,
 			Style:      style,
 			Repeat:     repeat,
 			Tint:       tintNorm,
@@ -206,7 +208,7 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             resolvedTint,
@@ -218,9 +220,12 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       maps.MeanHeight,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, resolvedTint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, resolvedTint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -321,21 +326,22 @@ func tmcrmWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	seed := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0x517cc1b727220a95
 
-	heightGrid := make([]float64, n*n)
-	roughGrid := make([]float64, n*n)
-	aoGrid := make([]float64, n*n)
-	albedoGrid := make([]tmcrmRGB, n*n)
+	heightGrid := make([]float64, w*h)
+	roughGrid := make([]float64, w*h)
+	aoGrid := make([]float64, w*h)
+	albedoGrid := make([]tmcrmRGB, w*h)
 
 	baseCord, darkCord, knotAccent, voidColor := tmcrmStylePalette(opts)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			var s tmcrmSample
 			switch opts.Style {
 			case "cargo":
@@ -384,7 +390,7 @@ func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
 				rough = tmcrmLerp(0.95, rough, visMask*2.0)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heightGrid[idx] = tmcrmClamp01(s.height)
 			roughGrid[idx] = tmcrmClamp01(rough)
 			aoGrid[idx] = tmcrmClamp01(s.ao)
@@ -393,12 +399,14 @@ func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
 	}
 
 	// Refine AO with periodic multi-radius horizon/cavity occlusion from the heightfield.
-	r1 := tmcrmMaxInt(1, n/64)
-	r2 := tmcrmMaxInt(2, n/24)
-	aoRefined := make([]float64, n*n)
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	// The occlusion radii are isotropic in pixels, so they follow the shorter side.
+	m := min(w, h)
+	r1 := tmcrmMaxInt(1, m/64)
+	r2 := tmcrmMaxInt(2, m/24)
+	aoRefined := make([]float64, w*h)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightGrid[idx]
 			occ := 0.0
 			for _, rad := range []int{r1, r2} {
@@ -411,9 +419,9 @@ func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
 					{-rad, 0}, {rad, 0}, {0, -rad}, {0, rad},
 					{-rad, -rad}, {rad, -rad}, {-rad, rad}, {rad, rad},
 				} {
-					nx := (x + off[0]%n + n) % n
-					ny := (y + off[1]%n + n) % n
-					diff := heightGrid[ny*n+nx] - hc
+					nx := (x + off[0]%w + w) % w
+					ny := (y + off[1]%h + h) % h
+					diff := heightGrid[ny*w+nx] - hc
 					if diff > 0 {
 						sumPos += diff
 					}
@@ -425,37 +433,43 @@ func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	// Resolution-normalized Sobel strength for crisp tangent-space normals.
-	normalScale := 2.6 * (float64(n) / 128.0)
-	switch opts.Style {
-	case "cargo":
-		normalScale *= 1.25
-	case "braid":
-		normalScale *= 1.15
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalScaleFor := func(side int) float64 {
+		normalScale := 2.6 * (float64(side) / 128.0)
+		switch opts.Style {
+		case "cargo":
+			normalScale *= 1.25
+		case "braid":
+			normalScale *= 1.15
+		}
+		if normalScale < 1.8 {
+			normalScale = 1.8
+		}
+		if normalScale > 14.0 {
+			normalScale = 14.0
+		}
+		return normalScale
 	}
-	if normalScale < 1.8 {
-		normalScale = 1.8
-	}
-	if normalScale > 14.0 {
-		normalScale = 14.0
-	}
+	normalScaleX := normalScaleFor(w)
+	normalScaleY := normalScaleFor(h)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
-	total := float64(n * n)
+	total := float64(w * h)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			col := albedoGrid[idx]
 			// Apply subtle baked contact shadow into albedo inside deep voids.
@@ -472,20 +486,20 @@ func tmcrmSynthesize(opts tmcrmOptions) tmcrmMaps {
 			sumLuma += 0.2126*ar + 0.7152*ag + 0.0722*ab
 
 			// Periodic 3x3 Sobel normal derivation (OpenGL +Y up convention).
-			tl := heightGrid[ym*n+xm]
-			tc := heightGrid[ym*n+x]
-			tr := heightGrid[ym*n+xp]
-			ml := heightGrid[y*n+xm]
-			mr := heightGrid[y*n+xp]
-			bl := heightGrid[yp*n+xm]
-			bc := heightGrid[yp*n+x]
-			br := heightGrid[yp*n+xp]
+			tl := heightGrid[ym*w+xm]
+			tc := heightGrid[ym*w+x]
+			tr := heightGrid[ym*w+xp]
+			ml := heightGrid[y*w+xm]
+			mr := heightGrid[y*w+xp]
+			bl := heightGrid[yp*w+xm]
+			bc := heightGrid[yp*w+x]
+			br := heightGrid[yp*w+xp]
 
 			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25
 			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25
 
-			nx := -dx * normalScale
-			ny := dy * normalScale
+			nx := -dx * normalScaleX
+			ny := dy * normalScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen

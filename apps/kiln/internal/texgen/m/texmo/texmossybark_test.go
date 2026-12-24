@@ -210,7 +210,8 @@ func TestTexMossyBarkSeamlessTiling(t *testing.T) {
 	for _, style := range tmsbkStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tmsbkOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "forest",
@@ -254,7 +255,8 @@ func TestTexMossyBarkDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tmsbkStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tmsbkOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "emerald",
@@ -293,7 +295,8 @@ func TestTexMossyBarkDeterminismAndSeedVariation(t *testing.T) {
 func TestTexMossyBarkTintsAndWear(t *testing.T) {
 	for _, tint := range tmsbkTints {
 		m := tmsbkSynthesize(tmsbkOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "oak",
 			Repeat: 4,
 			Tint:   tint,
@@ -306,8 +309,8 @@ func TestTexMossyBarkTintsAndWear(t *testing.T) {
 	}
 
 	for _, style := range tmsbkStyles {
-		lowWear := tmsbkSynthesize(tmsbkOptions{Size: 48, Style: style, Repeat: 4, Tint: "forest", Wear: 0.0, Seed: 42})
-		highWear := tmsbkSynthesize(tmsbkOptions{Size: 48, Style: style, Repeat: 4, Tint: "forest", Wear: 0.9, Seed: 42})
+		lowWear := tmsbkSynthesize(tmsbkOptions{Width: 48, Height: 48, Style: style, Repeat: 4, Tint: "forest", Wear: 0.0, Seed: 42})
+		highWear := tmsbkSynthesize(tmsbkOptions{Width: 48, Height: 48, Style: style, Repeat: 4, Tint: "forest", Wear: 0.9, Seed: 42})
 		if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 			t.Fatalf("style %s: expected high wear to visibly change albedo", style)
 		}

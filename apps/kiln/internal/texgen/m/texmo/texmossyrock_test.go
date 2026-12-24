@@ -216,7 +216,8 @@ func TestTexMossyRockExactPeriodicity(t *testing.T) {
 		}
 		opts := tmsrkOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.50,
 			Seed:   123,

@@ -45,7 +45,8 @@ type tmdgdResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -58,7 +59,8 @@ type tmdgdResult struct {
 }
 
 type tmdgdOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -136,7 +138,6 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -146,7 +147,7 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tmdgdDefaultStyle, "muddy ground `style` ("+strings.Join(tmdgdStyles, ", ")+")")
-	fs.IntVar(&size, "size", tmdgdDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmdgdMinSize, tmdgdMaxSize))
+	size := clikit.SizeVar(fs, tmdgdDefaultSize, tmdgdMinSize, tmdgdMaxSize)
 	fs.IntVar(&repeat, "repeat", tmdgdDefaultRepeat, fmt.Sprintf("integer tile `repeat` count for ruts, churn, and drainage features (%d..%d)", tmdgdMinRepeat, tmdgdMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional soil color `tint` ("+strings.Join(tmdgdNamedTints, ", ")+", or #RRGGBB hex)")
 	fs.Float64Var(&wear, "wear", tmdgdDefaultWear, fmt.Sprintf("rain saturation, puddle depth, and churn `wear` (%g..%g)", tmdgdMinWear, tmdgdMaxWear))
@@ -166,8 +167,8 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tmdgdIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tmdgdStyles, ", "), style)
 		}
-		if size < tmdgdMinSize || size > tmdgdMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tmdgdMinSize, tmdgdMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tmdgdMinRepeat || repeat > tmdgdMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tmdgdMinRepeat, tmdgdMaxRepeat, repeat)
@@ -182,7 +183,8 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tmdgdOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			Tint:    tintNorm,
@@ -219,7 +221,7 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -230,13 +232,16 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			tintLabel := opts.Tint
 			if tintLabel == "" {
 				tintLabel = "default"
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, puddles=%.3f, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
 				maps.PuddleCoverage, maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -380,8 +385,8 @@ func tmdgdStyleDefaults(style string) tmdgdStyleSpec {
 }
 
 func tmdgdSynthesize(opts tmdgdOptions) tmdgdMaps {
-	n := opts.Size
-	total := n * n
+	width, height := opts.Width, opts.Height
+	total := width * height
 	spec := tmdgdStyleDefaults(opts.Style)
 
 	rawHeight := make([]float64, total)
@@ -422,18 +427,19 @@ func tmdgdSynthesize(opts tmdgdOptions) tmdgdMaps {
 	slickMaskBuf := make([]float64, total)
 	soilToneBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(width)
+	invH := 1.0 / float64(height)
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) * invH
 		gy := int(v*gridRes) % gridRes
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) * invW
 			gx := int(u*gridRes) % gridRes
-			idx := y*n + x
+			idx := y*width + x
 
 			var h, cavity, pebbleM, pebbleT, debrisM, debrisT, slickM, soilT float64
 			switch opts.Style {
@@ -483,11 +489,11 @@ func tmdgdSynthesize(opts tmdgdOptions) tmdgdMaps {
 	}
 
 	var puddleCount int
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*width + x
 
 			hNorm := (rawHeight[idx] - minH) * invSpan
 			pebbleM := pebbleMaskBuf[idx]
@@ -587,44 +593,43 @@ func tmdgdSynthesize(opts tmdgdOptions) tmdgdMaps {
 	}
 
 	// Pass 2: assemble 5 seamless PBR maps (albedo, normal, roughness, ao, height).
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	gradScale := spec.normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(spec.normalStrength*(float64(width)/512.0), 0.85)
+	gradScaleY := max(spec.normalStrength*(float64(height)/512.0), 0.85)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		ym := (y - 1 + height) % height
+		yp := (y + 1) % height
+		ym2 := (y - 2 + height) % height
+		yp2 := (y + 2) % height
+		for x := 0; x < width; x++ {
+			xm := (x - 1 + width) % width
+			xp := (x + 1) % width
+			xm2 := (x - 2 + width) % width
+			xp2 := (x + 2) % width
+			idx := y*width + x
 
 			// Periodic Sobel finite differences on final height (puddles are flat).
-			hTL := finalHeight[ym*n+xm]
-			hT := finalHeight[ym*n+x]
-			hTR := finalHeight[ym*n+xp]
-			hL := finalHeight[y*n+xm]
+			hTL := finalHeight[ym*width+xm]
+			hT := finalHeight[ym*width+x]
+			hTR := finalHeight[ym*width+xp]
+			hL := finalHeight[y*width+xm]
 			hC := finalHeight[idx]
-			hR := finalHeight[y*n+xp]
-			hBL := finalHeight[yp*n+xm]
-			hB := finalHeight[yp*n+x]
-			hBR := finalHeight[yp*n+xp]
+			hR := finalHeight[y*width+xp]
+			hBL := finalHeight[yp*width+xm]
+			hB := finalHeight[yp*width+x]
+			hBR := finalHeight[yp*width+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -643,7 +648,7 @@ func tmdgdSynthesize(opts tmdgdOptions) tmdgdMaps {
 
 			// Ambient occlusion from local 3x3 + 5x5 periodic neighborhood + feature cavities.
 			localMean3 := (hTL + hT + hTR + hL + hC + hR + hBL + hB + hBR) / 9.0
-			ring5 := (finalHeight[ym2*n+x] + finalHeight[yp2*n+x] + finalHeight[y*n+xm2] + finalHeight[y*n+xp2]) * 0.25
+			ring5 := (finalHeight[ym2*width+x] + finalHeight[yp2*width+x] + finalHeight[y*width+xm2] + finalHeight[y*width+xp2]) * 0.25
 			crevice := tmdgdClamp01((localMean3-hC)*3.8 + (ring5-hC)*1.8)
 			macroOcc := tmdgdClamp01((0.55 - hC) * 0.55)
 			ao := tmdgdClamp(1.0-cavityBuf[idx]*0.42-crevice*0.36-macroOcc*0.22, 0.14, 1.0)
