@@ -132,7 +132,8 @@ func TestTexMacrameCLIAllStylesAndMaps(t *testing.T) {
 func TestTexMacrameSeamlessTileability(t *testing.T) {
 	for _, style := range tmcrmStyles {
 		m := tmcrmSynthesize(tmcrmOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 4,
 			Wear:   0.35,
@@ -158,7 +159,8 @@ func TestTexMacrameSeamlessTileability(t *testing.T) {
 
 func TestTexMacrameDeterminismAndSeedVariation(t *testing.T) {
 	opts := tmcrmOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "cargo",
 		Repeat: 3,
 		Wear:   0.45,
@@ -198,7 +200,8 @@ func TestTexMacrameTintsAndOutputModes(t *testing.T) {
 		t.Fatalf("parse indigo tint: %v", err)
 	}
 	mIndigo := tmcrmSynthesize(tmcrmOptions{
-		Size:       48,
+		Width:      48,
+		Height:     48,
 		Style:      "braid",
 		Repeat:     2,
 		Tint:       "indigo",

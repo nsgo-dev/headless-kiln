@@ -42,7 +42,8 @@ var TexmosaicglassCommand = &clikit.Command{
 
 type tmsglConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -63,7 +64,8 @@ type tmsglOutputs struct {
 type tmsglReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -114,7 +116,6 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -124,7 +125,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tmsglDefaultStyle, "glass mosaic `style` ("+strings.Join(tmsglStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tmsglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tmsglMinSize, tmsglMaxSize))
+	size := clikit.SizeVar(fs, tmsglDefaultSize, tmsglMinSize, tmsglMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsglDefaultRepeat, fmt.Sprintf("pattern `repeats` across the tile (%d..%d)", tmsglMinRepeat, tmsglMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint applied to the glass palette")
 	fs.Float64Var(&wear, "wear", tmsglDefaultWear, fmt.Sprintf("patina, oxidation, dust, and grime `intensity` (%g..%g; uses style default when omitted)", tmsglMinWear, tmsglMaxWear))
@@ -143,7 +144,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tmsglCheckIntRange("size", size, tmsglMinSize, tmsglMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tmsglCheckIntRange("repeat", repeat, tmsglMinRepeat, tmsglMaxRepeat); err != nil {
@@ -178,7 +179,8 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := tmsglConfig{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -199,7 +201,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat,
+				report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -337,8 +339,8 @@ func tmsglSynthesize(cfg tmsglConfig) (*tmsglMaps, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Size < tmsglMinSize || cfg.Size > tmsglMaxSize {
-		return nil, fmt.Errorf("size %d out of range [%d..%d]", cfg.Size, tmsglMinSize, tmsglMaxSize)
+	if cfg.Width < tmsglMinSize || cfg.Width > tmsglMaxSize || cfg.Height < tmsglMinSize || cfg.Height > tmsglMaxSize {
+		return nil, fmt.Errorf("size %dx%d out of range [%d..%d]", cfg.Width, cfg.Height, tmsglMinSize, tmsglMaxSize)
 	}
 	if cfg.Repeat < tmsglMinRepeat || cfg.Repeat > tmsglMaxRepeat {
 		return nil, fmt.Errorf("repeat %d out of range [%d..%d]", cfg.Repeat, tmsglMinRepeat, tmsglMaxRepeat)
@@ -348,23 +350,24 @@ func tmsglSynthesize(cfg tmsglConfig) (*tmsglMaps, error) {
 		wear = tmsglClamp(cfg.Wear, 0, 1)
 	}
 
-	n := cfg.Size
-	albedo := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughness := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	w, h := cfg.Width, cfg.Height
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightBuf := make([]float64, w*h)
+	creviceBuf := make([]float64, w*h)
 
 	seedU := uint64(cfg.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			var (
 				col     tmsglRGB
@@ -399,14 +402,14 @@ func tmsglSynthesize(cfg tmsglConfig) (*tmsglMaps, error) {
 		}
 	}
 
-	normal := tmsglBuildNormal(heightBuf, n, spec.normalStrength)
-	ao, meanAO := tmsglBuildAO(heightBuf, creviceBuf, n, spec.aoStrength)
+	normal := tmsglBuildNormal(heightBuf, w, h, spec.normalStrength)
+	ao, meanAO := tmsglBuildAO(heightBuf, creviceBuf, w, h, spec.aoStrength)
 	seamDiff := tmsglEdgeDiff(albedo)
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	report := tmsglReport{
 		Style:            spec.name,
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Repeat:           cfg.Repeat,
 		Tint:             cfg.Tint,
 		Wear:             wear,
@@ -415,6 +418,10 @@ func tmsglSynthesize(cfg tmsglConfig) (*tmsglMaps, error) {
 		MeanRoughness:    sumRough / totalPixels,
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
+	}
+
+	if w == h {
+		report.Size = w
 	}
 
 	return &tmsglMaps{
@@ -603,8 +610,9 @@ func tmsglEvalTiffany(u, v float64, cfg tmsglConfig, wear float64, seed uint64) 
 	veinJitter := (tmsglPeriodicFBM(u, v, grid*4, 2, seed^0x63b) - 0.5) * 0.010
 	effEdge := cell.distEdge + veinJitter
 	aa := 0.0
-	if cfg.Size > 0 {
-		aa = 0.45 * float64(grid) / float64(cfg.Size)
+	// The anti-aliasing footprint widens an isotropic edge distance, so it follows the shorter side.
+	if side := min(cfg.Width, cfg.Height); side > 0 {
+		aa = 0.45 * float64(grid) / float64(side)
 	}
 
 	glassMask := tmsglSmoothstep(veinW*0.72-aa, veinW*1.28+aa, effEdge)
@@ -880,17 +888,19 @@ func tmsglSamplePeriodicVoronoi(u, v float64, grid int, seed uint64) tmsglVorono
 	}
 }
 
-func tmsglBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
-	out := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tmsglBuildNormal(height []float64, w, h int, strength float64) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := tmsglModInt(x, n)
-		wy := tmsglModInt(y, n)
-		return height[wy*n+wx]
+		wx := tmsglModInt(x, w)
+		wy := tmsglModInt(y, h)
+		return height[wy*w+wx]
 	}
 
-	scale := strength * (float64(n) / 256.0)
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 256.0)
+	scaleY := strength * (float64(h) / 256.0)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -903,8 +913,8 @@ func tmsglBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -922,8 +932,8 @@ func tmsglBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 	return out
 }
 
-func tmsglBuildAO(height, crevice []float64, n int, strength float64) (*image.Gray, float64) {
-	out := image.NewGray(image.Rect(0, 0, n, n))
+func tmsglBuildAO(height, crevice []float64, w, h int, strength float64) (*image.Gray, float64) {
+	out := image.NewGray(image.Rect(0, 0, w, h))
 	radii := []int{1, 2, 4}
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -931,17 +941,17 @@ func tmsglBuildAO(height, crevice []float64, n int, strength float64) (*image.Gr
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := height[idx]
 			occ := 0.0
 			for _, r := range radii {
 				localHigher := 0.0
 				for _, off := range offsets {
-					wx := tmsglModInt(x+off[0]*r, n)
-					wy := tmsglModInt(y+off[1]*r, n)
-					dh := height[wy*n+wx] - h0
+					wx := tmsglModInt(x+off[0]*r, w)
+					wy := tmsglModInt(y+off[1]*r, h)
+					dh := height[wy*w+wx] - h0
 					if dh > 0 {
 						localHigher += dh
 					}
@@ -955,7 +965,7 @@ func tmsglBuildAO(height, crevice []float64, n int, strength float64) (*image.Gr
 			sumAO += aoVal
 		}
 	}
-	return out, sumAO / float64(n*n)
+	return out, sumAO / float64(w*h)
 }
 
 func tmsglEdgeDiff(img *image.NRGBA) float64 {

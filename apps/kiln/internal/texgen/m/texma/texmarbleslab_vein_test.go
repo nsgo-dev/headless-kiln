@@ -144,7 +144,8 @@ func TestTexMarbleSlabVeinSeamlessAndDeterministic(t *testing.T) {
 		}
 		opts := tmrbvOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 2,
 			Wear:   0.25,
 			Seed:   77,

@@ -115,7 +115,8 @@ func TestTexMudCrackAllStylesAndPhysicalContrast(t *testing.T) {
 	for _, style := range tmdckStyles {
 		maps, err := tmdckSynthesize(tmdckOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.4,
 			Seed:   42,
@@ -206,7 +207,8 @@ func TestTexMudCrackDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tmdckStyles {
 		maps, err := tmdckSynthesize(tmdckOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.35,
 			Seed:   13,
@@ -230,7 +232,8 @@ func TestTexMudCrackDeterministicAndSeamless(t *testing.T) {
 func TestTexMudCrackWearAndTintVariations(t *testing.T) {
 	lowWear, err := tmdckSynthesize(tmdckOptions{
 		Style:  "baked",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   21,
@@ -240,7 +243,8 @@ func TestTexMudCrackWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tmdckSynthesize(tmdckOptions{
 		Style:  "baked",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   21,
@@ -255,7 +259,8 @@ func TestTexMudCrackWearAndTintVariations(t *testing.T) {
 
 	tinted, err := tmdckSynthesize(tmdckOptions{
 		Style:  "baked",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#2E6F9E",
 		Wear:   0.35,

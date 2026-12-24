@@ -20,7 +20,8 @@ func TestTexMosaicGlassStylesAndMetrics(t *testing.T) {
 			const sz = 128
 			maps, err := tmsglSynthesize(tmsglConfig{
 				Style:  style,
-				Size:   sz,
+				Width:  sz,
+				Height: sz,
 				Repeat: 3,
 				Seed:   42,
 			})
@@ -96,7 +97,8 @@ func TestTexMosaicGlassStrictPeriodicity(t *testing.T) {
 		for _, repeat := range []int{1, 2, 3, 5} {
 			cfg := tmsglConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: repeat,
 				Seed:   17,
 			}
@@ -147,7 +149,8 @@ func TestTexMosaicGlassDeterminismSeedWearAndTint(t *testing.T) {
 
 	cfg := tmsglConfig{
 		Style:   "tiffany",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  3,
 		Wear:    0.15,
 		WearSet: true,
