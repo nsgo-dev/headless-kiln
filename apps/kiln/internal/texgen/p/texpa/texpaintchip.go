@@ -36,7 +36,8 @@ var TexpaintchipCommand = &clikit.Command{
 type tpntcOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -51,7 +52,8 @@ type tpntcReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -96,7 +98,6 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -106,7 +107,7 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
 	fs.StringVar(&styleStr, "style", tpntcDefaultStyle, "chipped paint surface `style` (industrial, wood, military)")
-	fs.IntVar(&size, "size", tpntcDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", tpntcMinSize, tpntcMaxSize))
+	size := clikit.SizeVar(fs, tpntcDefaultSize, tpntcMinSize, tpntcMaxSize)
 	fs.IntVar(&repeat, "repeat", tpntcDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tpntcMinRepeat, tpntcMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for the top paint coat")
 	fs.Float64Var(&wear, "wear", tpntcDefaultWear, fmt.Sprintf("peeling, chipping, and weathering `intensity` (%g..%g)", tpntcMinWear, tpntcMaxWear))
@@ -126,7 +127,7 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tpntcCheckIntRange("size", size, tpntcMinSize, tpntcMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tpntcCheckIntRange("repeat", repeat, tpntcMinRepeat, tpntcMaxRepeat); err != nil {
@@ -146,7 +147,8 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tpntcOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -164,7 +166,7 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, exposed=%.3f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.ExposedFraction, report.MeanLuminance,
 				report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -270,8 +272,8 @@ func tpntcWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
-	if opts.Size < tpntcMinSize || opts.Size > tpntcMaxSize {
-		return nil, fmt.Errorf("invalid size %d", opts.Size)
+	if opts.Width < tpntcMinSize || opts.Width > tpntcMaxSize || opts.Height < tpntcMinSize || opts.Height > tpntcMaxSize {
+		return nil, fmt.Errorf("invalid size %dx%d", opts.Width, opts.Height)
 	}
 	if opts.Repeat < tpntcMinRepeat || opts.Repeat > tpntcMaxRepeat {
 		return nil, fmt.Errorf("invalid repeat %d", opts.Repeat)
@@ -288,13 +290,13 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	total := w * h
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	lipAOBuf := make([]float64, total)
@@ -305,12 +307,13 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 	var sumLuma, sumRough, sumHeight float64
 	var exposedCount int
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			var s tpntcSample
 			switch opts.Style {
@@ -328,17 +331,17 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 			g := tpntcClamp01(s.albedo.g)
 			b := tpntcClamp01(s.albedo.b)
 			rough := tpntcClamp01(s.roughness)
-			h := tpntcClamp01(s.height)
+			hv := tpntcClamp01(s.height)
 
 			idx := rowOff + x
-			heightBuf[idx] = h
+			heightBuf[idx] = hv
 			lipAOBuf[idx] = tpntcClamp01(s.lipAO)
 
 			luma := 0.2126*r + 0.7152*g + 0.0722*b
 			lumaBuf[idx] = luma
 			sumLuma += luma
 			sumRough += rough
-			sumHeight += h
+			sumHeight += hv
 			if s.exposed {
 				exposedCount++
 			}
@@ -355,7 +358,7 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 			roughImg.Pix[off+2] = rb
 			roughImg.Pix[off+3] = 255
 
-			hb := tpntcToByte(h)
+			hb := tpntcToByte(hv)
 			heightImg.Pix[off+0] = hb
 			heightImg.Pix[off+1] = hb
 			heightImg.Pix[off+2] = hb
@@ -373,17 +376,12 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 	case "military":
 		normalStrength = 6.2
 	}
-	// Scale normal strength slightly with resolution so small test sizes stay crisp.
-	normalScale := normalStrength * (float64(n) / 256.0)
-	if normalScale < 2.2 {
-		normalScale = 2.2
-	}
-	if normalScale > 12.0 {
-		normalScale = 12.0
-	}
+	// Scale normal strength slightly with resolution so small test sizes stay crisp; each axis spans one tile, so the slope along it scales with that side.
+	normalScaleX := min(max(normalStrength*(float64(w)/256.0), 2.2), 12.0)
+	normalScaleY := min(max(normalStrength*(float64(h)/256.0), 2.2), 12.0)
 
-	tpntcComputeNormals(heightBuf, n, normalScale, normalImg)
-	meanAO := tpntcComputeAO(heightBuf, lipAOBuf, n, aoImg)
+	tpntcComputeNormals(heightBuf, w, h, normalScaleX, normalScaleY, normalImg)
+	meanAO := tpntcComputeAO(heightBuf, lipAOBuf, w, h, aoImg)
 
 	invTotal := 1.0 / float64(total)
 	meanLuma := sumLuma * invTotal
@@ -398,7 +396,7 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 
 	rep := tpntcReport{
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -411,9 +409,12 @@ func tpntcSynthesize(opts tpntcOptions) (*tpntcMaps, error) {
 		ExposedFraction:  tpntcRound4(float64(exposedCount) * invTotal),
 		SeamlessEdgeDiff: tpntcRound4(seamDiff),
 	}
+	if w == h {
+		rep.Size = w
+	}
 
 	return &tpntcMaps{
-		size:      n,
+		size:      w,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -738,15 +739,15 @@ func tpntcPeriodicScratch(u, v float64, freqU, freqV int, width float64, seed ui
 	return line * tpntcSmoothstep(0.58, 0.78, gate)
 }
 
-func tpntcComputeNormals(heightBuf []float64, n int, strength float64, dst *image.NRGBA) {
+func tpntcComputeNormals(heightBuf []float64, w, h int, strengthX, strengthY float64, dst *image.NRGBA) {
 	sample := func(x, y int) float64 {
-		wx := (x%n + n) % n
-		wy := (y%n + n) % n
-		return heightBuf[wy*n+wx]
+		wx := (x%w + w) % w
+		wy := (y%h + h) % h
+		return heightBuf[wy*w+wx]
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			t := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -760,8 +761,8 @@ func tpntcComputeNormals(heightBuf []float64, n int, strength float64, dst *imag
 			dx := (tr + 2.0*r + br) - (tl + 2.0*l + bl)
 			dy := (bl + 2.0*b + br) - (tl + 2.0*t + tr)
 
-			nx := -dx * strength * 0.25
-			ny := -dy * strength * 0.25
+			nx := -dx * strengthX * 0.25
+			ny := -dy * strengthY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -777,11 +778,11 @@ func tpntcComputeNormals(heightBuf []float64, n int, strength float64, dst *imag
 	}
 }
 
-func tpntcComputeAO(heightBuf, lipAOBuf []float64, n int, dst *image.NRGBA) float64 {
+func tpntcComputeAO(heightBuf, lipAOBuf []float64, w, h int, dst *image.NRGBA) float64 {
 	sample := func(x, y int) float64 {
-		wx := (x%n + n) % n
-		wy := (y%n + n) % n
-		return heightBuf[wy*n+wx]
+		wx := (x%w + w) % w
+		wy := (y%h + h) % h
+		return heightBuf[wy*w+wx]
 	}
 
 	dirs := [8][2]int{
@@ -792,9 +793,9 @@ func tpntcComputeAO(heightBuf, lipAOBuf []float64, n int, dst *image.NRGBA) floa
 	weights := [3]float64{0.50, 0.32, 0.18}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		rowOff := y * n
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		rowOff := y * w
+		for x := 0; x < w; x++ {
 			hc := heightBuf[rowOff+x]
 			var occ float64
 			for ri, rad := range radii {
@@ -820,30 +821,30 @@ func tpntcComputeAO(heightBuf, lipAOBuf []float64, n int, dst *image.NRGBA) floa
 			dst.Pix[off+3] = 255
 		}
 	}
-	return sumAO / float64(n*n)
+	return sumAO / float64(w*h)
 }
 
 func tpntcSeamlessMetric(img *image.NRGBA) float64 {
-	n := img.Bounds().Dx()
-	if n < 2 {
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if w < 2 || h < 2 {
 		return 0
 	}
 	var lrSum, tbSum float64
-	for y := 0; y < n; y++ {
+	for y := 0; y < h; y++ {
 		o0 := img.PixOffset(0, y)
-		o1 := img.PixOffset(n-1, y)
+		o1 := img.PixOffset(w-1, y)
 		lrSum += (math.Abs(float64(img.Pix[o0])-float64(img.Pix[o1])) +
 			math.Abs(float64(img.Pix[o0+1])-float64(img.Pix[o1+1])) +
 			math.Abs(float64(img.Pix[o0+2])-float64(img.Pix[o1+2]))) / (3.0 * 255.0)
 	}
-	for x := 0; x < n; x++ {
+	for x := 0; x < w; x++ {
 		o0 := img.PixOffset(x, 0)
-		o1 := img.PixOffset(x, n-1)
+		o1 := img.PixOffset(x, h-1)
 		tbSum += (math.Abs(float64(img.Pix[o0])-float64(img.Pix[o1])) +
 			math.Abs(float64(img.Pix[o0+1])-float64(img.Pix[o1+1])) +
 			math.Abs(float64(img.Pix[o0+2])-float64(img.Pix[o1+2]))) / (3.0 * 255.0)
 	}
-	return 0.5 * (lrSum/float64(n) + tbSum/float64(n))
+	return 0.5 * (lrSum/float64(h) + tbSum/float64(w))
 }
 
 // Periodic noise and math utilities.

@@ -153,7 +153,8 @@ func TestTexPorcelainTextOutput(t *testing.T) {
 func TestTexPorcelainDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tprclStyles {
 		opts := tprclOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 3,
 			Wear:   0.2,
@@ -189,8 +190,8 @@ func TestTexPorcelainDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexPorcelainWearAndTintVariations(t *testing.T) {
 	for _, style := range tprclStyles {
-		fresh := tprclSynthesize(tprclOptions{Size: 64, Style: style, Repeat: 3, Wear: 0.0, Seed: 42})
-		worn := tprclSynthesize(tprclOptions{Size: 64, Style: style, Repeat: 3, Wear: 0.9, Seed: 42})
+		fresh := tprclSynthesize(tprclOptions{Width: 64, Height: 64, Style: style, Repeat: 3, Wear: 0.0, Seed: 42})
+		worn := tprclSynthesize(tprclOptions{Width: 64, Height: 64, Style: style, Repeat: 3, Wear: 0.9, Seed: 42})
 		if worn.MeanRoughness <= fresh.MeanRoughness+0.05 {
 			t.Fatalf("%s: expected worn roughness (%.4f) > fresh roughness (%.4f) + 0.05", style, worn.MeanRoughness, fresh.MeanRoughness)
 		}
@@ -222,7 +223,7 @@ func TestTexPorcelainWearAndTintVariations(t *testing.T) {
 		t.Fatalf("expected canonical tint #B8D8F8, got %q", doc.Tint)
 	}
 	tintedImg := tprclReadPNG(t, doc.Albedo)
-	untinted := tprclSynthesize(tprclOptions{Size: 48, Style: "bone", Repeat: 3, Wear: 0.05, Seed: 42})
+	untinted := tprclSynthesize(tprclOptions{Width: 48, Height: 48, Style: "bone", Repeat: 3, Wear: 0.05, Seed: 42})
 	tR, _, tB := tprclMeanRGB(tintedImg)
 	uR, _, uB := tprclMeanRGB(untinted.Albedo)
 	if (tB - tR) <= (uB-uR)+0.05 {
@@ -234,7 +235,8 @@ func TestTexPorcelainSeamlessTileability(t *testing.T) {
 	for _, style := range tprclStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tprclSynthesize(tprclOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.2,

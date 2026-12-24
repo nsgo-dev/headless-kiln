@@ -38,7 +38,8 @@ var TexplastercrackCommand = &clikit.Command{
 type tplscOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tplscReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -90,7 +92,6 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -100,7 +101,7 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tplscDefaultStyle, "plaster degradation `style` ("+strings.Join(tplscStyles, ", ")+")")
-	fs.IntVar(&size, "size", tplscDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tplscMinSize, tplscMaxSize))
+	size := clikit.SizeVar(fs, tplscDefaultSize, tplscMinSize, tplscMaxSize)
 	fs.IntVar(&repeat, "repeat", tplscDefaultRepeat, fmt.Sprintf("base seamless tile pattern `repeat` frequency (%d..%d)", tplscMinRepeat, tplscMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base plaster `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tplscDefaultWear, fmt.Sprintf("cracking, spalling, lath exposure, and mold/damp `intensity` (%g..%g)", tplscMinWear, tplscMaxWear))
@@ -120,7 +121,7 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tplscCheckIntRange("size", size, tplscMinSize, tplscMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tplscCheckIntRange("repeat", repeat, tplscMinRepeat, tplscMaxRepeat); err != nil {
@@ -139,7 +140,8 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tplscOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -157,7 +159,7 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -262,8 +264,8 @@ func tplscWritePNG(path string, img image.Image) error {
 }
 
 func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tplscRGB
@@ -283,7 +285,7 @@ func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma      float64
@@ -293,11 +295,11 @@ func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
 		damagePixels int
 	)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			var (
 				col     tplscRGB
@@ -352,14 +354,14 @@ func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
 	} else if opts.Style == "damp" {
 		normalStrength = 4.5
 	}
-	normalImg := tplscBuildNormalMap(heightBuf, n, normalStrength)
+	normalImg := tplscBuildNormalMap(heightBuf, w, h, normalStrength)
 
-	aoImg, meanAO := tplscBuildAOMap(heightBuf, aoBiasBuf, n)
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	aoImg, meanAO := tplscBuildAOMap(heightBuf, aoBiasBuf, w, h)
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			tplscSetGray(roughImg, x, y, roughBuf[idx])
 			tplscSetGray(heightImg, x, y, heightBuf[idx])
 		}
@@ -374,15 +376,15 @@ func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
 
 	seamDiff := tplscSeamlessEdgeDiff(albedoImg, heightImg)
 
-	return &tplscMaps{
-		size:      n,
+	maps := &tplscMaps{
+		size:      w,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
 		ao:        aoImg,
 		heightImg: heightImg,
 		report: tplscReport{
-			Size:             n,
+			Resolution:       [2]int{w, h},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -396,7 +398,11 @@ func tplscSynthesize(opts tplscOptions) (*tplscMaps, error) {
 			DamageFraction:   tplscRound4(float64(damagePixels) * invTotal),
 			SeamlessEdgeDiff: tplscRound4(seamDiff),
 		},
-	}, nil
+	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps, nil
 }
 
 // tplscEvalAged evaluates warm antique ivory-beige lime plaster with branching spiderweb stress
@@ -744,34 +750,33 @@ func tplscEvalDamp(u, v float64, rep int, wear float64, hasTint bool, tint tplsc
 }
 
 // tplscBuildNormalMap computes a seamless tangent-space normal map from a periodic heightfield.
-func tplscBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	scale := strength * (float64(n) / 512.0)
-	if scale < 1.5 {
-		scale = 1.5
-	}
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func tplscBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*(float64(w)/512.0), 1.5)
+	scaleY := max(strength*(float64(h)/512.0), 1.5)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
-			hL := heightBuf[y*n+xm]
-			hR := heightBuf[y*n+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hL := heightBuf[y*w+xm]
+			hR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			// Sobel horizontal and vertical derivatives with toroidal wrap.
 			dx := (hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)
 			dy := (hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -790,14 +795,14 @@ func tplscBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NR
 
 // tplscBuildAOMap computes a seamless ambient occlusion map combining multi-radius height cavity
 // occlusion with analytic crevice/cavity bias.
-func tplscBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tplscBuildAOMap(heightBuf, aoBiasBuf []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	r1 := 1
-	r2 := n / 64
+	r2 := min(w, h) / 64
 	if r2 < 2 {
 		r2 = 2
 	}
-	r3 := n / 24
+	r3 := min(w, h) / 24
 	if r3 < 4 {
 		r3 = 4
 	}
@@ -809,17 +814,17 @@ func tplscBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.NRGBA, float
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 			occ := 0.0
 			for ri, rad := range radii {
 				localOcc := 0.0
 				for _, d := range offsets {
-					sx := ((x+d[0]*rad)%n + n) % n
-					sy := ((y+d[1]*rad)%n + n) % n
-					diff := heightBuf[sy*n+sx] - hc
+					sx := ((x+d[0]*rad)%w + w) % w
+					sy := ((y+d[1]*rad)%h + h) % h
+					diff := heightBuf[sy*w+sx] - hc
 					if diff > 0 {
 						localOcc += tplscClamp(diff*2.4, 0, 1)
 					}
@@ -831,39 +836,39 @@ func tplscBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.NRGBA, float
 			tplscSetGray(img, x, y, ao)
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 // tplscSeamlessEdgeDiff computes mean normalized edge-to-edge difference across left/right and
 // top/bottom tile boundaries for albedo and height maps.
 func tplscSeamlessEdgeDiff(albedo, height *image.NRGBA) float64 {
-	n := albedo.Bounds().Dx()
-	if n < 2 {
+	w, h := albedo.Bounds().Dx(), albedo.Bounds().Dy()
+	if w < 2 || h < 2 {
 		return 0
 	}
 	var sum float64
 	count := 0.0
-	for y := 0; y < n; y++ {
+	for y := 0; y < h; y++ {
 		oL := albedo.PixOffset(0, y)
-		oR := albedo.PixOffset(n-1, y)
+		oR := albedo.PixOffset(w-1, y)
 		for c := 0; c < 3; c++ {
 			sum += math.Abs(float64(albedo.Pix[oL+c])-float64(albedo.Pix[oR+c])) / 255.0
 			count++
 		}
 		hL := height.Pix[height.PixOffset(0, y)]
-		hR := height.Pix[height.PixOffset(n-1, y)]
+		hR := height.Pix[height.PixOffset(w-1, y)]
 		sum += math.Abs(float64(hL)-float64(hR)) / 255.0
 		count++
 	}
-	for x := 0; x < n; x++ {
+	for x := 0; x < w; x++ {
 		oT := albedo.PixOffset(x, 0)
-		oB := albedo.PixOffset(x, n-1)
+		oB := albedo.PixOffset(x, h-1)
 		for c := 0; c < 3; c++ {
 			sum += math.Abs(float64(albedo.Pix[oT+c])-float64(albedo.Pix[oB+c])) / 255.0
 			count++
 		}
 		hT := height.Pix[height.PixOffset(x, 0)]
-		hB := height.Pix[height.PixOffset(x, n-1)]
+		hB := height.Pix[height.PixOffset(x, h-1)]
 		sum += math.Abs(float64(hT)-float64(hB)) / 255.0
 		count++
 	}

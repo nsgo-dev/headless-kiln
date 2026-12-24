@@ -180,7 +180,8 @@ func TestTexPlasterCrackDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tplscStyles {
 		maps, err := tplscSynthesize(tplscOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.5,
 			Seed:   11,
@@ -205,7 +206,8 @@ func TestTexPlasterCrackWearAndTintVariations(t *testing.T) {
 	for _, style := range tplscStyles {
 		lowWear, err := tplscSynthesize(tplscOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.1,
 			Seed:   9,
@@ -215,7 +217,8 @@ func TestTexPlasterCrackWearAndTintVariations(t *testing.T) {
 		}
 		highWear, err := tplscSynthesize(tplscOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.9,
 			Seed:   9,
@@ -232,7 +235,8 @@ func TestTexPlasterCrackWearAndTintVariations(t *testing.T) {
 	// Verify -tint shifts plaster albedo strongly toward the requested hex color.
 	tinted, err := tplscSynthesize(tplscOptions{
 		Style:  "aged",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#4477BB",
 		Wear:   0.25,

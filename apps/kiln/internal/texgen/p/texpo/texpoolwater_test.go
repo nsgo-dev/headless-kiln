@@ -107,7 +107,8 @@ func TestTexPoolWaterAllStylesAndPhysicalContrast(t *testing.T) {
 	for _, style := range tplwtStyles {
 		maps, err := tplwtSynthesize(tplwtOptions{
 			Style:  style,
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Repeat: 3,
 			Wear:   0.45,
 			Seed:   42,
@@ -205,7 +206,8 @@ func TestTexPoolWaterDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tplwtStyles {
 		maps, err := tplwtSynthesize(tplwtOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.4,
 			Seed:   13,
@@ -229,7 +231,8 @@ func TestTexPoolWaterDeterministicAndSeamless(t *testing.T) {
 func TestTexPoolWaterWearAndTintVariations(t *testing.T) {
 	calm, err := tplwtSynthesize(tplwtOptions{
 		Style:  "lagoon",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   21,
@@ -239,7 +242,8 @@ func TestTexPoolWaterWearAndTintVariations(t *testing.T) {
 	}
 	choppy, err := tplwtSynthesize(tplwtOptions{
 		Style:  "lagoon",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.90,
 		Seed:   21,
@@ -254,7 +258,8 @@ func TestTexPoolWaterWearAndTintVariations(t *testing.T) {
 
 	untinted, err := tplwtSynthesize(tplwtOptions{
 		Style:  "pool",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.35,
 		Seed:   21,
@@ -264,7 +269,8 @@ func TestTexPoolWaterWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := tplwtSynthesize(tplwtOptions{
 		Style:  "pool",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#E04070",
 		Wear:   0.35,

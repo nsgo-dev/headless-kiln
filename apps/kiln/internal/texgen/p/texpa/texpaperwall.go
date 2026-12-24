@@ -39,7 +39,8 @@ var TexpaperwallCommand = &clikit.Command{
 type tpprwOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -54,7 +55,8 @@ type tpprwReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -96,7 +98,6 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -106,7 +107,7 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tpprwDefaultStyle, "wallpaper or paper `style` ("+strings.Join(tpprwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tpprwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tpprwMinSize, tpprwMaxSize))
+	size := clikit.SizeVar(fs, tpprwDefaultSize, tpprwMinSize, tpprwMaxSize)
 	fs.IntVar(&repeat, "repeat", tpprwDefaultRepeat, fmt.Sprintf("pattern `repeat` count across tile (%d..%d)", tpprwMinRepeat, tpprwMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base color override")
 	fs.Float64Var(&wear, "wear", tpprwDefaultWear, fmt.Sprintf("aging, damp staining, peeling, or fiber-wear `intensity` (%g..%g)", tpprwMinWear, tpprwMaxWear))
@@ -126,7 +127,7 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tpprwCheckIntRange("size", size, tpprwMinSize, tpprwMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tpprwCheckIntRange("repeat", repeat, tpprwMinRepeat, tpprwMaxRepeat); err != nil {
@@ -145,7 +146,8 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tpprwOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -163,7 +165,7 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -268,8 +270,8 @@ func tpprwWritePNG(path string, img image.Image) error {
 }
 
 func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
-	sz := opts.Size
-	total := sz * sz
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tpprwRGB
@@ -286,13 +288,13 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 
 	var washiBuf *tpprwWashiBuffers
 	if opts.Style == "washi" {
-		washiBuf = tpprwBuildWashiFibers(sz, opts.Repeat, opts.Wear, seedBase)
+		washiBuf = tpprwBuildWashiFibers(w, h, opts.Repeat, opts.Wear, seedBase)
 	}
 
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, sz, sz))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -304,11 +306,11 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 	repeat := opts.Repeat
 	wear := opts.Wear
 
-	for y := 0; y < sz; y++ {
-		v := (float64(y) + 0.5) / float64(sz)
-		for x := 0; x < sz; x++ {
-			u := (float64(x) + 0.5) / float64(sz)
-			idx := y*sz + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			var col tpprwRGB
 			var hVal, roughVal, aoBias float64
@@ -357,10 +359,10 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 		normalStrength = 2.4
 	}
 
-	normalImg := tpprwHeightToNormal(heightBuf, sz, normalStrength)
-	aoImg, meanAO := tpprwBuildAO(heightBuf, aoBiasBuf, sz, opts.Style)
-	roughImg := tpprwGrayImage(roughBuf, sz)
-	heightImg := tpprwGrayImage(heightBuf, sz)
+	normalImg := tpprwHeightToNormal(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tpprwBuildAO(heightBuf, aoBiasBuf, w, h, opts.Style)
+	roughImg := tpprwGrayImage(roughBuf, w, h)
+	heightImg := tpprwGrayImage(heightBuf, w, h)
 
 	n := float64(total)
 	meanLuma := sumLuma / n
@@ -369,7 +371,7 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 
 	rep := tpprwReport{
 		Style:            opts.Style,
-		Size:             sz,
+		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -380,6 +382,9 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 		MeanAO:           meanAO,
 		MeanHeight:       sumHeight / n,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tpprwMaps{
@@ -728,8 +733,8 @@ func tpprwEvalPeeling(u, v float64, repeat int, wear float64, hasTint bool, tint
 
 // tpprwBuildWashiFibers pre-splats deterministically curved organic mulberry (kozo) plant fibers
 // and tiny natural bark flecks onto seamless periodic buffers.
-func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWashiBuffers {
-	total := sz * sz
+func tpprwBuildWashiFibers(w, h, repeat int, wear float64, seed uint64) *tpprwWashiBuffers {
+	total := w * h
 	buf := &tpprwWashiBuffers{
 		fiberHeight: make([]float64, total),
 		fiberMask:   make([]float64, total),
@@ -749,7 +754,9 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 		numFibers = 420
 	}
 
-	szF := float64(sz)
+	// Fibers live in UV space, so positions scale per axis; thickness and flecks stay round in pixels, sized from the shorter side, and the stroke is sampled densely enough for the longer side.
+	wF, hF := float64(w), float64(h)
+	minF, maxF := float64(min(w, h)), float64(max(w, h))
 	for i := 0; i < numFibers; i++ {
 		// Quadratic Bezier control points in normalized [0, 1) UV space (wrapped toroidally when splatted).
 		x0 := nextRand()
@@ -769,11 +776,11 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 		y1 := y0 + dy*0.5 + ny
 
 		// Fiber thickness in pixels, depth (proud vs buried in pulp), and tone (pale silk vs warm straw/bark).
-		radiusPx := math.Max(0.75, (0.0016+nextRand()*0.0026)*szF)
+		radiusPx := math.Max(0.75, (0.0016+nextRand()*0.0026)*minF)
 		proud := 0.35 + nextRand()*0.65
 		tone := nextRand() // 0 = darker straw/bark, 1 = bright silky mulberry
 
-		steps := int(math.Ceil(length * szF * 2.2))
+		steps := int(math.Ceil(length * maxF * 2.2))
 		if steps < 12 {
 			steps = 12
 		}
@@ -792,30 +799,30 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 
 			// Taper softly at fiber tips.
 			taper := tpprwSmoothstep(0.0, 0.14, t) * (1.0 - tpprwSmoothstep(0.86, 1.0, t))
-			cx := px * szF
-			cy := py * szF
+			cx := px * wF
+			cy := py * hF
 			ix0 := int(math.Floor(cx))
 			iy0 := int(math.Floor(cy))
 
 			for oy := -rCeil; oy <= rCeil; oy++ {
-				wy := ((iy0+oy)%sz + sz) % sz
+				wy := ((iy0+oy)%h + h) % h
 				fy := float64(iy0+oy) + 0.5 - cy
 				for ox := -rCeil; ox <= rCeil; ox++ {
-					wx := ((ix0+ox)%sz + sz) % sz
+					wx := ((ix0+ox)%w + w) % w
 					fx := float64(ix0+ox) + 0.5 - cx
 					d2 := (fx*fx + fy*fy) * invR2
 					if d2 >= 2.25 {
 						continue
 					}
-					w := math.Exp(-d2*1.85) * taper
-					idx := wy*sz + wx
-					hContrib := w * proud
+					wt := math.Exp(-d2*1.85) * taper
+					idx := wy*w + wx
+					hContrib := wt * proud
 					if hContrib > buf.fiberHeight[idx] {
 						buf.fiberHeight[idx] = hContrib
 						buf.fiberTone[idx] = tone
 					}
-					if w > buf.fiberMask[idx] {
-						buf.fiberMask[idx] = w
+					if wt > buf.fiberMask[idx] {
+						buf.fiberMask[idx] = wt
 					}
 				}
 			}
@@ -825,9 +832,9 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 	// Tiny organic kozo inner-bark flecks (authentic to handmade washi).
 	numFlecks := 18 + repeat*10 + int(wear*25)
 	for i := 0; i < numFlecks; i++ {
-		fx := nextRand() * szF
-		fy := nextRand() * szF
-		rx := math.Max(0.8, (0.002+nextRand()*0.004)*szF)
+		fx := nextRand() * wF
+		fy := nextRand() * hF
+		rx := math.Max(0.8, (0.002+nextRand()*0.004)*minF)
 		ry := math.Max(0.6, rx*(0.35+nextRand()*0.65))
 		ang := nextRand() * math.Pi
 		ca, sa := math.Cos(ang), math.Sin(ang)
@@ -835,10 +842,10 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 		ix0 := int(math.Floor(fx))
 		iy0 := int(math.Floor(fy))
 		for oy := -rMax; oy <= rMax; oy++ {
-			wy := ((iy0+oy)%sz + sz) % sz
+			wy := ((iy0+oy)%h + h) % h
 			dy := float64(iy0+oy) + 0.5 - fy
 			for ox := -rMax; ox <= rMax; ox++ {
-				wx := ((ix0+ox)%sz + sz) % sz
+				wx := ((ix0+ox)%w + w) % w
 				dx := float64(ix0+ox) + 0.5 - fx
 				lx := (dx*ca + dy*sa) / rx
 				ly := (-dx*sa + dy*ca) / ry
@@ -846,10 +853,10 @@ func tpprwBuildWashiFibers(sz, repeat int, wear float64, seed uint64) *tpprwWash
 				if d2 >= 1.5 {
 					continue
 				}
-				w := math.Exp(-d2 * 2.2)
-				idx := wy*sz + wx
-				if w > buf.barkMask[idx] {
-					buf.barkMask[idx] = w
+				wt := math.Exp(-d2 * 2.2)
+				idx := wy*w + wx
+				if wt > buf.barkMask[idx] {
+					buf.barkMask[idx] = wt
 				}
 			}
 		}
@@ -932,24 +939,24 @@ func tpprwEvalWashi(u, v float64, idx, repeat int, wear float64, hasTint bool, t
 }
 
 // tpprwHeightToNormal derives a seamlessly tileable OpenGL tangent-space normal map from a height buffer.
-func tpprwHeightToNormal(heightBuf []float64, sz int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, sz, sz))
-	for y := 0; y < sz; y++ {
-		ym := (y - 1 + sz) % sz
-		yp := (y + 1) % sz
-		for x := 0; x < sz; x++ {
-			xm := (x - 1 + sz) % sz
-			xp := (x + 1) % sz
+func tpprwHeightToNormal(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Sobel-weighted periodic gradient for smooth, artifact-free normals.
-			tl := heightBuf[ym*sz+xm]
-			tc := heightBuf[ym*sz+x]
-			tr := heightBuf[ym*sz+xp]
-			ml := heightBuf[y*sz+xm]
-			mr := heightBuf[y*sz+xp]
-			bl := heightBuf[yp*sz+xm]
-			bc := heightBuf[yp*sz+x]
-			br := heightBuf[yp*sz+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * strength
 			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * strength
@@ -975,8 +982,8 @@ func tpprwHeightToNormal(heightBuf []float64, sz int, strength float64) *image.N
 
 // tpprwBuildAO computes a seamless grayscale ambient occlusion map combining multi-radius height cavity
 // with style-specific crevice bias.
-func tpprwBuildAO(heightBuf, aoBiasBuf []float64, sz int, style string) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, sz, sz))
+func tpprwBuildAO(heightBuf, aoBiasBuf []float64, w, h int, style string) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	cavityGain := 1.45
 	if style == "peeling" {
 		cavityGain = 2.15
@@ -985,7 +992,7 @@ func tpprwBuildAO(heightBuf, aoBiasBuf []float64, sz int, style string) (*image.
 	}
 
 	r1 := 1
-	r2 := sz / 64
+	r2 := min(w, h) / 64
 	if r2 < 2 {
 		r2 = 2
 	}
@@ -994,22 +1001,22 @@ func tpprwBuildAO(heightBuf, aoBiasBuf []float64, sz int, style string) (*image.
 	}
 
 	var sumAO float64
-	for y := 0; y < sz; y++ {
-		for x := 0; x < sz; x++ {
-			idx := y*sz + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := heightBuf[idx]
 
 			var occ float64
 			for _, rad := range [2]int{r1, r2} {
-				xm := (x - rad + sz) % sz
-				xp := (x + rad) % sz
-				ym := (y - rad + sz) % sz
-				yp := (y + rad) % sz
+				xm := (x - rad + w) % w
+				xp := (x + rad) % w
+				ym := (y - rad + h) % h
+				yp := (y + rad) % h
 
-				avg := (heightBuf[y*sz+xm] + heightBuf[y*sz+xp] +
-					heightBuf[ym*sz+x] + heightBuf[yp*sz+x] +
-					heightBuf[ym*sz+xm] + heightBuf[ym*sz+xp] +
-					heightBuf[yp*sz+xm] + heightBuf[yp*sz+xp]) * 0.125
+				avg := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := avg - h0; diff > 0 {
 					occ += diff
 				}
@@ -1023,14 +1030,14 @@ func tpprwBuildAO(heightBuf, aoBiasBuf []float64, sz int, style string) (*image.
 			img.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}
-	return img, sumAO / float64(sz*sz)
+	return img, sumAO / float64(w*h)
 }
 
-func tpprwGrayImage(buf []float64, sz int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, sz, sz))
-	for y := 0; y < sz; y++ {
-		for x := 0; x < sz; x++ {
-			b := tpprwByte(buf[y*sz+x])
+func tpprwGrayImage(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			b := tpprwByte(buf[y*w+x])
 			img.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}

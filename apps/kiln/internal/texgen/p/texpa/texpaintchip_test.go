@@ -162,7 +162,8 @@ func TestTexPaintChipDeterminismAndSeamlessness(t *testing.T) {
 	for _, style := range []string{"industrial", "wood", "military"} {
 		maps, err := tpntcSynthesize(tpntcOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.5,
 			Seed:   42,
@@ -190,7 +191,8 @@ func TestTexPaintChipWearAndTintVariations(t *testing.T) {
 	for _, style := range []string{"industrial", "wood", "military"} {
 		lowWear, err := tpntcSynthesize(tpntcOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.1,
 			Seed:   42,
@@ -200,7 +202,8 @@ func TestTexPaintChipWearAndTintVariations(t *testing.T) {
 		}
 		highWear, err := tpntcSynthesize(tpntcOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.85,
 			Seed:   42,
@@ -215,11 +218,11 @@ func TestTexPaintChipWearAndTintVariations(t *testing.T) {
 	}
 
 	// Industrial enamel is glossier than corroded steel/rust, so heavy wear raises mean roughness.
-	indLow, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Size: 64, Repeat: 3, Wear: 0.05, Seed: 7})
+	indLow, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Width: 64, Height: 64, Repeat: 3, Wear: 0.05, Seed: 7})
 	if err != nil {
 		t.Fatalf("indLow: %v", err)
 	}
-	indHigh, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Size: 64, Repeat: 3, Wear: 0.90, Seed: 7})
+	indHigh, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Width: 64, Height: 64, Repeat: 3, Wear: 0.90, Seed: 7})
 	if err != nil {
 		t.Fatalf("indHigh: %v", err)
 	}
@@ -229,11 +232,11 @@ func TestTexPaintChipWearAndTintVariations(t *testing.T) {
 	}
 
 	// Verify -tint meaningfully changes the topcoat albedo color.
-	baseMaps, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Size: 64, Repeat: 3, Wear: 0.2, Seed: 42})
+	baseMaps, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Width: 64, Height: 64, Repeat: 3, Wear: 0.2, Seed: 42})
 	if err != nil {
 		t.Fatalf("baseMaps: %v", err)
 	}
-	redMaps, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Size: 64, Repeat: 3, Tint: "#C82828", Wear: 0.2, Seed: 42})
+	redMaps, err := tpntcSynthesize(tpntcOptions{Style: "industrial", Width: 64, Height: 64, Repeat: 3, Tint: "#C82828", Wear: 0.2, Seed: 42})
 	if err != nil {
 		t.Fatalf("redMaps: %v", err)
 	}
