@@ -113,7 +113,7 @@ func TestTexParquetWoodCLIAllStylesAndMaps(t *testing.T) {
 				}
 			}
 
-			meanRough[style] = doc.MeanRoughness
+			meanRough[tprqwPatternValues[style]] = doc.MeanRoughness
 			meanLuma[tprqwPatternValues[style]] = doc.MeanLuminance
 		})
 	}

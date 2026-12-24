@@ -75,10 +75,10 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 				t.Fatalf("style=%s: seamlessEdgeDiff=%.4f too high", style, doc.SeamlessEdgeDiff)
 			}
 
-			fadeByStyle[style] = doc.FadeCoverage
-			weftByStyle[style] = doc.WeftExposure
-			lumaByStyle[style] = doc.MeanLuminance
-			roughByStyle[style] = doc.MeanRoughness
+			fadeByStyle[tdnmfStyleValues[style]] = doc.FadeCoverage
+			weftByStyle[tdnmfStyleValues[style]] = doc.WeftExposure
+			lumaByStyle[tdnmfStyleValues[style]] = doc.MeanLuminance
+			roughByStyle[tdnmfStyleValues[style]] = doc.MeanRoughness
 
 			paths := []string{doc.OutAlbedo, doc.OutNormal, doc.OutRoughness, doc.OutAO, doc.OutHeight}
 			for _, p := range paths {
