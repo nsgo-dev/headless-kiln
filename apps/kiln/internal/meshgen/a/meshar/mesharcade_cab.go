@@ -2,7 +2,6 @@ package meshar
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -23,12 +22,6 @@ const (
 	marbDefaultPlayers = 2
 	marbDefaultSeed    = int64(1)
 )
-
-var MesharcadecabCommand = &clikit.Command{
-	Name:    "mesharcadecab",
-	Summary: "Generate procedural arcade cabinet GLBs (upright, candy, racer)",
-	Define:  marbDefine,
-}
 
 type marbOptions struct {
 	Style   string
@@ -62,81 +55,78 @@ type marbResult struct {
 	marbReport
 }
 
-func marbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		players int
-		stool   bool
-		seed    int64
-		asJSON  bool
-	)
+// marbStyles are the -style values of gen mesh arcade that build the cabinets kiln gen mesh arcadecab built before it was merged into arcade, each naming the arcadecab style it builds.
+var marbStyles = map[string]string{
+	"classic-upright": "upright",
+	"astro-candy":     "candy",
+	"racer-pod":       "racer",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", marbDefaultStyle, "arcade cabinet `style`: upright, candy, or racer")
-	fs.Float64Var(&width, "width", 0, "cabinet `width` along X in meters (0 uses style default, else 0.40..2.60)")
-	fs.Float64Var(&depth, "depth", 0, "cabinet `depth` along Z in meters (0 uses style default, else 0.40..2.80)")
-	fs.Float64Var(&height, "height", 0, "overall cabinet `height` along Y in meters (0 uses style default, else 0.80..2.60)")
-	fs.IntVar(&players, "players", marbDefaultPlayers, "player station `count` (1 or 2; single- or twin-seat for racer)")
-	fs.BoolVar(&stool, "stool", true, "include matching cushioned arcade stool(s) for candy cabinets")
-	fs.Int64Var(&seed, "seed", marbDefaultSeed, "deterministic PRNG `seed` for accent hues and screen/button variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// marbStyleNames lists marbStyles in help order.
+var marbStyleNames = []string{"classic-upright", "astro-candy", "racer-pod"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh arcadecab takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh arcadecab needs -o <output.glb>")
-		}
+// marbArgs are the arcade flags the arcadecab styles read.
+type marbArgs struct {
+	style                string
+	width, depth, height float64
+	players              int
+	stool                bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !marbValidStyle(style) {
-			return clikit.Usagef("-style must be upright, candy, or racer, got %q", style)
+// marbRun builds an arcadecab style with its own builder: -width, -depth, -height, -players, -stool and -seed keep their names, each taking arcadecab's default when unset and its range when set.
+func marbRun(a *clikit.IO, set map[string]bool, v marbArgs) error {
+	for _, name := range []string{"lit", "body-color", "trim-color", "screen-color", "material"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if !marbIsFinite(width) || width < 0 || (width > 0 && (width < 0.40 || width > 2.60)) {
-			return clikit.Usagef("-width must be 0 or in [0.40, 2.60], got %v", width)
-		}
-		if !marbIsFinite(depth) || depth < 0 || (depth > 0 && (depth < 0.40 || depth > 2.80)) {
-			return clikit.Usagef("-depth must be 0 or in [0.40, 2.80], got %v", depth)
-		}
-		if !marbIsFinite(height) || height < 0 || (height > 0 && (height < 0.80 || height > 2.60)) {
-			return clikit.Usagef("-height must be 0 or in [0.80, 2.60], got %v", height)
-		}
-		if players < 1 || players > 2 {
-			return clikit.Usagef("-players must be 1 or 2, got %d", players)
-		}
-
-		opts := marbOptions{
-			Style:   style,
-			Width:   width,
-			Depth:   depth,
-			Height:  height,
-			Players: players,
-			Stool:   stool,
-			Seed:    seed,
-		}
-
-		rep, err := marbWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := marbResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "mesharcadecab"},
-			marbReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, players=%d, stool=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Players, rep.Stool, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	width, depth, height := v.width, v.depth, v.height
+	if !marbIsFinite(width) || width < 0 || (width > 0 && (width < 0.40 || width > 2.60)) {
+		return clikit.Usagef("-width must be 0 or in [0.40, 2.60], got %v", width)
+	}
+	if !marbIsFinite(depth) || depth < 0 || (depth > 0 && (depth < 0.40 || depth > 2.80)) {
+		return clikit.Usagef("-depth must be 0 or in [0.40, 2.80], got %v", depth)
+	}
+	if !marbIsFinite(height) || height < 0 || (height > 0 && (height < 0.80 || height > 2.60)) {
+		return clikit.Usagef("-height must be 0 or in [0.80, 2.60], got %v", height)
+	}
+	players := marbDefaultPlayers
+	if set["players"] {
+		players = v.players
+	}
+	if players < 1 || players > 2 {
+		return clikit.Usagef("-players must be 1 or 2, got %d", players)
+	}
+	seed := marbDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := marbOptions{
+		Style:   marbStyles[v.style],
+		Width:   width,
+		Depth:   depth,
+		Height:  height,
+		Players: players,
+		Stool:   v.stool,
+		Seed:    seed,
+	}
+	rep, err := marbWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	doc := marbResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "mesharcade"},
+		marbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, players=%d, stool=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Players, rep.Stool, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func marbValidStyle(style string) bool {
