@@ -95,7 +95,7 @@ func tprfsDecodeNRGBA(t *testing.T, path string) *image.NRGBA {
 	return out
 }
 
-func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
+func TestTexPerforatedMetalSteelCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanAOByStyle := make(map[string]float64, len(tprfsStyles))
 
@@ -104,9 +104,9 @@ func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ps_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "perforatedsteel",
+				"gen", "tex", "perforatedmetal", "-style", "staggered-round",
 				"-o", prefix,
-				"-style", style,
+				"-style", tprfsStyleFor(style),
 				"-size", "64",
 				"-repeat", "2",
 				"-tint", "galvanized",
@@ -202,7 +202,7 @@ func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexPerforatedSteelSeamlessTiling(t *testing.T) {
+func TestTexPerforatedMetalSteelSeamlessTiling(t *testing.T) {
 	for _, style := range tprfsStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tprfsOptions{
@@ -246,7 +246,7 @@ func TestTexPerforatedSteelSeamlessTiling(t *testing.T) {
 	}
 }
 
-func TestTexPerforatedSteelDeterminismAndSeedVariation(t *testing.T) {
+func TestTexPerforatedMetalSteelDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tprfsStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tprfsOptions{
@@ -286,7 +286,7 @@ func TestTexPerforatedSteelDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexPerforatedSteelTintsAndWear(t *testing.T) {
+func TestTexPerforatedMetalSteelTintsAndWear(t *testing.T) {
 	for _, tint := range tprfsTints {
 		m := tprfsSynthesize(tprfsOptions{
 			Size:   32,
@@ -311,7 +311,7 @@ func TestTexPerforatedSteelTintsAndWear(t *testing.T) {
 	}
 }
 
-func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
+func TestTexPerforatedMetalSteelOutputModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -321,9 +321,9 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "perforatedsteel",
+		"gen", "tex", "perforatedmetal", "-style", "staggered-round",
 		"-o", outDir,
-		"-style", "hex",
+		"-style", tprfsStyleFor("hex"),
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "stainless",
@@ -346,9 +346,9 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "perforatedsteel",
+		"gen", "tex", "perforatedmetal", "-style", "staggered-round",
 		"-o", pngPath,
-		"-style", "slotted",
+		"-style", tprfsStyleFor("slotted"),
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -359,7 +359,7 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
+func TestTexPerforatedMetalSteelCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "ps")
 
@@ -368,16 +368,16 @@ func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "perforatedsteel", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "perforatedsteel", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "perforatedsteel", "-o", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "perforatedsteel", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "perforatedsteel", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "perforatedsteel", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "perforatedsteel", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "perforatedsteel", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "perforatedsteel", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "perforatedsteel", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-style", tprfsStyleFor("wood"), "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "perforatedmetal", "-style", "staggered-round", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -400,4 +400,14 @@ func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// tprfsStyleFor returns the gen tex perforatedmetal -style that draws kiln gen tex perforatedsteel's -style style, or style itself when there is none.
+func tprfsStyleFor(style string) string {
+	for merged, s := range tprfmSteelStyles {
+		if s == style {
+			return merged
+		}
+	}
+	return style
 }

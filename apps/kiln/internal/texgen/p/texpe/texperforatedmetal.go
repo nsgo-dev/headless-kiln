@@ -94,12 +94,12 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
-	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+")")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png, or a file prefix with staggered-round, louver or hex (required)")
+	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+"), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille)")
 	fs.IntVar(&size, "size", tprfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfmMinSize, tprfmMaxSize))
-	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tprfmMinRepeat, tprfmMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tprfmDefaultWear, "surface `wear`, edge scratching, and oxidation factor (0..1)")
+	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d; %d..%d with staggered-round, louver or hex)", tprfmMinRepeat, tprfmMaxRepeat, tprfsMinRepeat, tprfsMaxRepeat))
+	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override; with staggered-round, louver or hex the sheet finish ("+strings.Join(tprfsTints, ", ")+", default "+tprfsDefaultTint+")")
+	fs.Float64Var(&wear, "wear", tprfmDefaultWear, fmt.Sprintf("surface `wear`, edge scratching, and oxidation factor (0..1; %g by default with staggered-round, louver or hex)", tprfsDefaultWear))
 	fs.Int64Var(&seed, "seed", tprfmDefaultSeed, "deterministic integer `seed` for grain, foam, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -111,13 +111,18 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outDir == "" {
 			return clikit.Usagef("gen tex perforatedmetal requires -o <directory>")
 		}
+		if key := strings.ToLower(strings.TrimSpace(style)); tprfmSteelStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tprfsRun(a, set, outDir, key, size, repeat, tint, wear, seed, asJSON)
+		}
 		if info, err := os.Stat(outDir); err == nil && !info.IsDir() {
 			return clikit.Usagef("-o %q exists and is not a directory", outDir)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tprfmContains(tprfmStyles, style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tprfmStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, staggered-round, louver, hex, got %q", strings.Join(tprfmStyles, ", "), style)
 		}
 		if size < tprfmMinSize || size > tprfmMaxSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", tprfmMinSize, tprfmMaxSize, size)
