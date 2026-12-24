@@ -18,18 +18,16 @@ var slotTags = map[string]string{
 	KindLadderTop:    "interact.ladder.top",
 }
 
-// groundFrame maps a glTF point (right-handed, Y up) into NSGo Game's AI ground frame: x and y on the ground and z the height above it.
-//
-// kiln writes smart_object slots and cover_point objects for NSGo Game's 2D readers, in the plane of the objects' x and y with a 3D height apart (offsetZ, posZ), as cover3d stores a 3D level's X and Z as the ground and its Y as elevation; so glTF X stays X, glTF Z becomes y and glTF Y the height. NSGo Game reads Y-up 3D scenes now (sceneformat.ExtractSmartObjects3D, pkg/sceneformat/smart_object.go:267, and ExtractCoverPoints3D, pkg/sceneformat/cover.go:211); moving to them is pending because it changes the axes of every file kiln writes and the game code that loads them (https://github.com/nsgo-dev/nsgo-game/issues/4216).
-func groundFrame(v vec) [3]float64 { return [3]float64{round4(v[0]), round4(v[2]), round4(v[1])} }
+// yUp is a glTF point (right-handed, Y up) in the axes of an NSGo Game 3D scene, which keeps glTF's, rounded as kiln writes it.
+func yUp(v vec) [3]float64 { return [3]float64{round4(v[0]), round4(v[1]), round4(v[2])} }
 
-// groundFacing is the ground-frame angle in radians (0 = +x, pi/2 = +y) of the horizontal direction fwd in glTF axes.
+// groundFacing is the angle in radians, from +X toward +Z about the up axis, of the horizontal direction fwd in glTF axes, as sceneformat.ExtractSmartObjects3D reads a slot's facing.
 func groundFacing(fwd vec) float64 { return round4(math.Atan2(fwd[2], fwd[0]) + 0) }
 
-// SmartSlot is the smart_object slot of a: at its root in the ground frame, facing the way the character faces, its behavior the anchor kind and its params the clip, the contact point the character touches in the ground frame and the measures a game positions the character with.
+// SmartSlot is the smart_object slot of a for sceneformat.ExtractSmartObjects3D, in Y-up axes: at its root (offset holds X and the height Y, offsetZ holds Z), facing the way the character faces, its behavior the anchor kind and its params the clip, the contact point the character touches and the measures a game positions the character with.
 func SmartSlot(a Anchor) sceneformat.SmartSlotDoc {
-	p := groundFrame(a.Position)
-	c := groundFrame(a.Contact)
+	p := yUp(a.Position)
+	c := yUp(a.Contact)
 	params := map[string]any{"contact": []float64{c[0], c[1], c[2]}, "height": round4(a.Height)}
 	if a.Clip != "" {
 		params["clip"] = a.Clip
@@ -37,9 +35,9 @@ func SmartSlot(a Anchor) sceneformat.SmartSlotDoc {
 	switch a.Kind {
 	case KindSit:
 		// The seat's height above the character's root, which a sit clip lowers the hips to.
-		params["seatHeight"] = round4(c[2] - p[2])
+		params["seatHeight"] = round4(c[1] - p[1])
 	case KindLean:
-		params["contactHeight"] = round4(c[2] - p[2])
+		params["contactHeight"] = round4(c[1] - p[1])
 	case KindGrab, KindLadderBottom, KindLadderTop:
 		// The point a hand IK target reaches for: the handle or the rung.
 		params["handIK"] = []float64{c[0], c[1], c[2]}

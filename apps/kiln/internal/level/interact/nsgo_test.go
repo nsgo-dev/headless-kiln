@@ -6,15 +6,14 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/ai"
-	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
+	"github.com/nsgo-dev/nsgo-game/pkg/ai/smart3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-// readSmartScene parses and validates the prefab scene at p as NSGo Game does and returns it with its smart objects.
-func readSmartScene(t *testing.T, p string) (*sceneformat.SceneDoc, []ai.SmartObject) {
+// readSmartScene parses and validates the prefab scene at p as NSGo Game does, components included.
+func readSmartScene(t *testing.T, p string) *sceneformat.SceneDoc {
 	t.Helper()
 	data, err := os.ReadFile(p)
 	if err != nil {
@@ -27,11 +26,69 @@ func readSmartScene(t *testing.T, p string) (*sceneformat.SceneDoc, []ai.SmartOb
 	if err := sceneformat.Validate(doc); err != nil {
 		t.Fatal(err)
 	}
-	objs, err := sceneformat.ExtractSmartObjects(doc)
+	if err := sceneformat.ValidateComponents(doc, sceneformat.SmartObjectComponentRegistry()); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// placement is where a test puts the prefab's object in the world: a translation and a turn of yaw radians about +Y.
+type placement struct {
+	pos vec
+	yaw float64
+}
+
+// world is the world point of a prop-local glTF point p placed at pl, rotating right-handed about +Y.
+func (pl placement) world(p vec) vec {
+	c, s := math.Cos(pl.yaw), math.Sin(pl.yaw)
+	return vec{pl.pos[0] + c*p[0] + s*p[2], pl.pos[1] + p[1], pl.pos[2] - s*p[0] + c*p[2]}
+}
+
+// placeAndPopulate places the prefab's object at pl and registers its smart objects through NSGo Game's 3D scene loader.
+func placeAndPopulate(t *testing.T, doc *sceneformat.SceneDoc, pl placement) *smart3d.SmartObjects {
+	t.Helper()
+	o := &doc.Layers[0].Objects[0]
+	o.X, o.Y, o.PosZ, o.RotY = float32(pl.pos[0]), float32(pl.pos[1]), float32(pl.pos[2]), float32(pl.yaw)
+	reg := smart3d.New()
+	if err := sceneformat.PopulateSmartObjects3D(&sceneformat.BuiltScene{Doc: doc}, reg); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+// checkSlotPose checks that slot a of the placed prop sits at the anchor's world position, facing its world forward.
+func checkSlotPose(t *testing.T, reg *smart3d.SmartObjects, pl placement, a Anchor) {
+	t.Helper()
+	pos, facing, ok := reg.SlotWorldPose(SmartObjectID, a.Name)
+	if !ok {
+		t.Fatalf("no slot %q", a.Name)
+	}
+	got := vec{float64(pos.X), float64(pos.Y), float64(pos.Z)}
+	if want := pl.world(a.Position); !near(got, want, 1e-4) {
+		t.Errorf("slot %s at %v, want the anchor's world position %v", a.Name, got, want)
+	}
+	f := pl.world(a.Forward)
+	wantF := norm(vec{f[0] - pl.pos[0], 0, f[2] - pl.pos[2]})
+	if gotF := (vec{float64(facing.X), float64(facing.Y), float64(facing.Z)}); !near(gotF, wantF, 1e-4) {
+		t.Errorf("slot %s faces %v, want %v", a.Name, gotF, wantF)
+	}
+}
+
+func TestNSGoSmartSlotIsAtPlacedAnchor3D(t *testing.T) {
+	// A chair's sit anchor 0.45 m up and 0.3 m in front, facing +Z.
+	a := Anchor{Name: "sit_0", Kind: KindSit, Clip: "sit", Position: vec{0, 0.45, 0.3}, Forward: vec{0, 0, 1}, Contact: vec{0, 0.46, 0}, Height: DefaultHeight}
+	data, err := encodeSmartObjectScene(SmartObjectScene("chair", "chair.glb", []Anchor{a}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return doc, objs
+	p := filepath.Join(t.TempDir(), "chair.interact.scene.yaml")
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, pl := range []placement{{}, {pos: vec{4, 1.5, -2}, yaw: 0.7}, {pos: vec{-3, 0, 6}, yaw: -2.2}} {
+		reg := placeAndPopulate(t, readSmartScene(t, p), pl)
+		checkSlotPose(t, reg, pl, a)
+	}
 }
 
 func TestWriteNSGoSmartObjectSlots(t *testing.T) {
@@ -47,57 +104,38 @@ func TestWriteNSGoSmartObjectSlots(t *testing.T) {
 	if !slices.Contains(rep.Written, scene) || len(rep.Anchors) != 4 {
 		t.Fatalf("report = %+v", rep)
 	}
-	doc, objs := readSmartScene(t, scene)
-	if len(objs) != 1 || objs[0].ID != SmartObjectID || !objs[0].Enabled || len(objs[0].Slots) != len(rep.Anchors) || doc.Layers[0].Objects[0].Model != "bench.glb" {
-		t.Fatalf("smart objects = %+v", objs)
+	doc := readSmartScene(t, scene)
+	if doc.Layers[0].Objects[0].Model != "bench.glb" {
+		t.Fatalf("model = %q", doc.Layers[0].Objects[0].Model)
+	}
+	pl := placement{pos: vec{10, 0.2, -5}, yaw: 1.1}
+	reg := placeAndPopulate(t, doc, pl)
+	obj, ok := reg.Object(SmartObjectID)
+	if !ok || !obj.Enabled || len(obj.Slots) != len(rep.Anchors) {
+		t.Fatalf("smart object = %+v", obj)
 	}
 	for i, a := range rep.Anchors {
-		s := objs[0].Slots[i]
+		s := obj.Slots[i]
 		if s.ID != a.Name || s.Behavior != KindSit || !slices.Equal(s.Tags, []string{"interact.sit"}) || s.Params["clip"] != "sit" {
 			t.Errorf("slot %d = %+v for %+v", i, s, a)
 		}
-		// The ground frame is glTF X and Z, the facing its angle from +X toward +Z.
-		if math.Abs(s.X-a.Position[0]) > 1e-4 || math.Abs(s.Y-a.Position[2]) > 1e-4 {
-			t.Errorf("slot %s at (%v, %v), anchor at %v", s.ID, s.X, s.Y, a.Position)
-		}
-		if want := math.Atan2(a.Forward[2], a.Forward[0]); math.Abs(math.Remainder(s.Facing-want, 2*math.Pi)) > 1e-4 {
-			t.Errorf("slot %s facing %v, want %v for forward %v", s.ID, s.Facing, want, a.Forward)
-		}
+		checkSlotPose(t, reg, pl, a)
 		if h := num(s.Params["seatHeight"]); math.Abs(h-0.45) > 1e-4 {
 			t.Errorf("slot %s seat height %v, want the 0.45 m bench top", s.ID, s.Params["seatHeight"])
 		}
 	}
 
-	// An agent finds and claims the nearest free seat through NSGo Game's smart object behavior tree actions, and a second agent standing in the same place the next nearest.
-	reg := ai.NewSmartObjects()
-	for _, o := range objs {
-		reg.Register(o)
+	// An agent beside the placed bench finds every seat and claims one, and a second agent cannot claim the same seat.
+	at := pl.world(vec{0, 0, 1})
+	free := reg.FindInRadius(math3d.Vec3{X: float32(at[0]), Y: float32(at[1]), Z: float32(at[2])}, 3, smart3d.Query{Tags: []string{"interact.sit"}})
+	if len(free) != len(rep.Anchors) {
+		t.Fatalf("free seats = %+v", free)
 	}
-	at := [2]float64{1, 1.2}
-	byDist := slices.Clone(rep.Anchors)
-	slices.SortFunc(byDist, func(a, b Anchor) int {
-		return cmpDist(math.Hypot(a.Position[0]-at[0], a.Position[2]-at[1]), math.Hypot(b.Position[0]-at[0], b.Position[2]-at[1]))
-	})
-	for i, agent := range []string{"npc1", "npc2"} {
-		bb := ai.NewBlackboard()
-		bb.Set(ai.SmartBBAgentPosKey, ai.BBVec2(math2d.V2(float32(at[0]), float32(at[1]))))
-		tree := ai.Sequence(
-			ai.FindSmartObjectAction(reg, bb, ai.FindSmartObjectConfig{Radius: 5, Query: ai.SmartQuery{Tags: []string{"interact.sit"}}, Nearest: true}),
-			ai.ClaimSlotAction(reg, bb, agent, ai.ClaimSlotConfig{}),
-		)
-		if st := tree.Tick(16 * time.Millisecond); st != ai.StatusSuccess {
-			t.Fatalf("%s: tree = %v", agent, st)
-		}
-		slot, _ := bb.Get(ai.SmartBBSlotKey)
-		if slot.String != byDist[i].Name {
-			t.Errorf("%s claimed %q, want the nearest free seat %q", agent, slot.String, byDist[i].Name)
-		}
-		if behavior, _ := bb.Get(ai.SmartBBBehaviorKey); behavior.String != KindSit {
-			t.Errorf("%s behavior %q", agent, behavior.String)
-		}
+	if _, ok := reg.Claim("npc1", free[0].ObjectID, free[0].SlotID); !ok {
+		t.Fatalf("npc1 cannot claim %+v", free[0])
 	}
-	if got := reg.ClaimedBy("npc1"); len(got) != 1 || got[0].SlotID != byDist[0].Name {
-		t.Errorf("npc1 holds %+v", got)
+	if _, ok := reg.Claim("npc2", free[0].ObjectID, free[0].SlotID); ok {
+		t.Errorf("npc2 claimed the seat npc1 holds")
 	}
 }
 
@@ -112,16 +150,6 @@ func num(v any) float64 {
 	return math.NaN()
 }
 
-func cmpDist(a, b float64) int {
-	switch {
-	case a < b-1e-12:
-		return -1
-	case a > b+1e-12:
-		return 1
-	}
-	return 0
-}
-
 func TestNSGoLadderSlotsKeepHeightAndHandTargets(t *testing.T) {
 	l := ladder()
 	anchors := Find(l.v, l.t, DefaultHeight)
@@ -133,7 +161,7 @@ func TestNSGoLadderSlotsKeepHeightAndHandTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ExtractSmartObjects drops offsetZ (ai.SmartSlot is 2D), so read the slot heights from the component itself.
+	// Read the slots from the component itself for their raw axes and params.
 	slots, err := sceneformat.ParseSmartSlots(doc.Layers[0].Objects[0].Components[sceneformat.SmartObjectComponentName].(map[string]any)["slots"])
 	if err != nil {
 		t.Fatal(err)
@@ -141,17 +169,18 @@ func TestNSGoLadderSlotsKeepHeightAndHandTargets(t *testing.T) {
 	var top bool
 	for i, s := range slots {
 		a := anchors[i]
-		if s.OffsetZ != round4(a.Position[1]) || s.Behavior != a.Kind {
+		// Y-up: offset holds X and the height, offsetZ holds Z.
+		if s.Offset != [2]float64{round4(a.Position[0]), round4(a.Position[1])} || s.OffsetZ != round4(a.Position[2]) || s.Behavior != a.Kind {
 			t.Errorf("slot %+v for anchor %+v", s, a)
 		}
 		if a.Kind == KindLadderTop {
 			top = true
 			hand, ok := s.Params["handIK"].([]any)
-			if !ok || len(hand) != 3 || num(hand[0]) != round4(a.Contact[0]) || num(hand[1]) != round4(a.Contact[2]) || num(hand[2]) != round4(a.Contact[1]) || !slices.Equal(s.Tags, []string{"interact.ladder.top"}) {
+			if !ok || len(hand) != 3 || num(hand[0]) != round4(a.Contact[0]) || num(hand[1]) != round4(a.Contact[1]) || num(hand[2]) != round4(a.Contact[2]) || !slices.Equal(s.Tags, []string{"interact.ladder.top"}) {
 				t.Errorf("ladder top slot %+v for contact %v", s, a.Contact)
 			}
-			if s.OffsetZ < 1.8 {
-				t.Errorf("ladder top slot height %v, want the 1.9 m platform", s.OffsetZ)
+			if s.Offset[1] < 1.8 {
+				t.Errorf("ladder top slot height %v, want the 1.9 m platform", s.Offset[1])
 			}
 		}
 	}
