@@ -159,7 +159,8 @@ func TestTexLinenWeaveExactPeriodicity(t *testing.T) {
 		for _, repeat := range []int{1, 3, 4} {
 			opts := tlnnwOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: repeat,
 				Wear:   0.35,
 				Seed:   77,

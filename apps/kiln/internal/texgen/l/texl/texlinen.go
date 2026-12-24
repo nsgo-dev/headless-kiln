@@ -47,7 +47,8 @@ type tlnenReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -60,7 +61,8 @@ type tlnenReport struct {
 
 type tlnenOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	TintHex string
 	HasTint bool
@@ -106,7 +108,6 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -116,7 +117,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output directory, prefix, or primary albedo PNG `path` for seamless PBR maps (required)")
 	fs.StringVar(&style, "style", tlnenDefaultStyle, "linen fabric `style` ("+strings.Join(tlnenStyles, ", ")+")")
-	fs.IntVar(&size, "size", tlnenDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tlnenMinSize, tlnenMaxSize))
+	size := clikit.SizeVar(fs, tlnenDefaultSize, tlnenMinSize, tlnenMaxSize)
 	fs.IntVar(&repeat, "repeat", tlnenDefaultRepeat, fmt.Sprintf("weave `repeat` count per tile (%d..%d)", tlnenMinRepeat, tlnenMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex dye tint applied to the fabric palette")
 	fs.Float64Var(&wear, "wear", tlnenDefaultWear, "surface `wear`, fading, and patina intensity (0..1; uses style default when omitted)")
@@ -136,7 +137,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tlnenIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tlnenStyles, ", "), style)
 		}
-		if err := tlnenCheckIntRange("size", size, tlnenMinSize, tlnenMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tlnenCheckIntRange("repeat", repeat, tlnenMinRepeat, tlnenMaxRepeat); err != nil {
@@ -174,7 +175,8 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tlnenOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			TintHex: tintOut,
 			HasTint: hasTint,
@@ -210,7 +212,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
 			Wear:             tlnenRound4(opts.Wear),
@@ -220,6 +222,9 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tlnenRound4(maps.meanAO),
 			SeamlessEdgeDiff: tlnenRound4(maps.seamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tlnenResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texlinen"},
@@ -227,7 +232,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -340,8 +345,8 @@ func tlnenWritePNG(path string, img image.Image) error {
 }
 
 func tlnenSynthesize(opts tlnenOptions) tlnenMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -350,12 +355,13 @@ func tlnenSynthesize(opts tlnenOptions) tlnenMaps {
 	roughBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
-			idx := y*n + x
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
+			idx := y*w + x
 
 			var s tlnenSample
 			switch opts.Style {
@@ -380,11 +386,11 @@ func tlnenSynthesize(opts tlnenOptions) tlnenMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -393,34 +399,33 @@ func tlnenSynthesize(opts tlnenOptions) tlnenMaps {
 	case "damask":
 		normalStrength = 2.1
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.85)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.85)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// Blend subtle anisotropic thread-axis tilt into normal.
 			nx := -dx + anisoX[idx]*0.10

@@ -112,7 +112,8 @@ func TestTexLavaFlowAllStylesAndPBRContrast(t *testing.T) {
 	for _, style := range styles {
 		maps, err := tlvfvSynthesize(tlvfvOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.3,
 			Seed:   42,
@@ -223,7 +224,8 @@ func TestTexLavaFlowDeterministicAndSeamless(t *testing.T) {
 
 		maps, err := tlvfvSynthesize(tlvfvOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   11,
@@ -247,7 +249,8 @@ func TestTexLavaFlowDeterministicAndSeamless(t *testing.T) {
 func TestTexLavaFlowWearAndTintVariations(t *testing.T) {
 	lowWear, err := tlvfvSynthesize(tlvfvOptions{
 		Style:  "obsidian",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   42,
@@ -257,7 +260,8 @@ func TestTexLavaFlowWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tlvfvSynthesize(tlvfvOptions{
 		Style:  "obsidian",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   1.0,
 		Seed:   42,
@@ -272,7 +276,8 @@ func TestTexLavaFlowWearAndTintVariations(t *testing.T) {
 
 	baseMagma, err := tlvfvSynthesize(tlvfvOptions{
 		Style:  "magma",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.25,
 		Seed:   42,
@@ -282,7 +287,8 @@ func TestTexLavaFlowWearAndTintVariations(t *testing.T) {
 	}
 	tintedMagma, err := tlvfvSynthesize(tlvfvOptions{
 		Style:  "magma",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#2080FF",
 		Wear:   0.25,

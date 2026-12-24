@@ -130,7 +130,8 @@ func TestTexObsidianExactPeriodicityAndSeamlessness(t *testing.T) {
 	for _, style := range tobsnValidStyles {
 		opts := tobsnOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Tint:   "indigo",
 			Wear:   0.35,
@@ -223,7 +224,8 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 	for _, tint := range tobsnValidTints {
 		m := tobsnSynthesize(tobsnOptions{
 			Style:  "monolith",
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Repeat: 3,
 			Tint:   tint,
 			Wear:   0.2,
@@ -251,8 +253,8 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 		}
 	}
 
-	lowWear := tobsnSynthesize(tobsnOptions{Style: "conchoidal", Size: 48, Repeat: 4, Tint: "jet", Wear: 0.0, Seed: 42})
-	highWear := tobsnSynthesize(tobsnOptions{Style: "conchoidal", Size: 48, Repeat: 4, Tint: "jet", Wear: 0.9, Seed: 42})
+	lowWear := tobsnSynthesize(tobsnOptions{Style: "conchoidal", Width: 48, Height: 48, Repeat: 4, Tint: "jet", Wear: 0.0, Seed: 42})
+	highWear := tobsnSynthesize(tobsnOptions{Style: "conchoidal", Width: 48, Height: 48, Repeat: 4, Tint: "jet", Wear: 0.9, Seed: 42})
 	if highWear.meanRough <= lowWear.meanRough+0.05 {
 		t.Fatalf("expected high wear roughness (%.4f) > low wear roughness (%.4f)", highWear.meanRough, lowWear.meanRough)
 	}

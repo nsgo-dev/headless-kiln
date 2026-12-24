@@ -38,7 +38,8 @@ var TexlavaflowCommand = &clikit.Command{
 type tlvfvOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tlvfvReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -89,7 +91,6 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -99,7 +100,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tlvfvDefaultStyle, "volcanic lava flow `style` ("+strings.Join(tlvfvValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tlvfvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tlvfvMinSize, tlvfvMaxSize))
+	size := clikit.SizeVar(fs, tlvfvDefaultSize, tlvfvMinSize, tlvfvMaxSize)
 	fs.IntVar(&repeat, "repeat", tlvfvDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per axis (%d..%d)", tlvfvMinRepeat, tlvfvMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tlvfvDefaultWear, fmt.Sprintf("volcanic ash, cooling crust, and pumice dust `wear` (%g..%g)", tlvfvMinWear, tlvfvMaxWear))
@@ -119,7 +120,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tlvfvCheckIntRange("size", size, tlvfvMinSize, tlvfvMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tlvfvCheckIntRange("repeat", repeat, tlvfvMinRepeat, tlvfvMaxRepeat); err != nil {
@@ -139,7 +140,8 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tlvfvOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -157,7 +159,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f, molten=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.MoltenFraction, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -262,8 +264,8 @@ func tlvfvWritePNG(path string, img image.Image) error {
 }
 
 func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol tlvfvRGB
@@ -281,7 +283,7 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma      float64
@@ -294,11 +296,11 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 	rep := opts.Repeat
 	wear := opts.Wear
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			var col tlvfvRGB
 			var hVal, rough, aoBias, molten float64
@@ -340,36 +342,38 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 	}
 
 	// Derive seamless toroidal tangent-space normals via 3x3 Sobel filter.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 	baseNormStr := 3.2
 	if opts.Style == "obsidian" {
 		baseNormStr = 4.2
 	} else if opts.Style == "pahoehoe" {
 		baseNormStr = 3.6
 	}
-	normStr := tlvfvClamp(baseNormStr*(float64(size)/256.0), 1.4, 14.0)
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normStrX := tlvfvClamp(baseNormStr*(float64(w)/256.0), 1.4, 14.0)
+	normStrY := tlvfvClamp(baseNormStr*(float64(h)/256.0), 1.4, 14.0)
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heightBuf[ym*size+xm]
-			tc := heightBuf[ym*size+x]
-			tr := heightBuf[ym*size+xp]
-			ml := heightBuf[y*size+xm]
-			mr := heightBuf[y*size+xp]
-			bl := heightBuf[yp*size+xm]
-			bc := heightBuf[yp*size+x]
-			br := heightBuf[yp*size+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -382,30 +386,30 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 	}
 
 	// Derive seamless toroidal ambient occlusion from two-ring horizon sampling + cavity bias.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	aoStep1 := max(1, size/64)
-	aoStep2 := max(2, size/20)
+	// The horizon rings scale per axis, like the features they sample.
+	aoSteps := [2][2]int{{max(1, w/64), max(1, h/64)}, {max(2, w/20), max(2, h/20)}}
 	var sumAO float64
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
-			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + size) % size
-				xp := (x + step) % size
-				ym := (y - step + size) % size
-				yp := (y + step) % size
+			for _, step := range aoSteps {
+				xm := (x - step[0] + w) % w
+				xp := (x + step[0]) % w
+				ym := (y - step[1] + h) % h
+				yp := (y + step[1]) % h
 
-				ring := (heightBuf[y*size+xm] + heightBuf[y*size+xp] +
-					heightBuf[ym*size+x] + heightBuf[yp*size+x] +
-					heightBuf[ym*size+xm] + heightBuf[ym*size+xp] +
-					heightBuf[yp*size+xm] + heightBuf[yp*size+xp]) * 0.125
+				ring := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -420,7 +424,7 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 		}
 	}
 
-	seamDiff := tlvfvComputeSeamDiff(heightBuf, size)
+	seamDiff := tlvfvComputeSeamDiff(heightBuf, w, h)
 
 	invN := 1.0 / float64(total)
 	meanLuma := sumLuma * invN
@@ -428,7 +432,7 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 
 	report := tlvfvReport{
 		Style:            opts.Style,
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -440,6 +444,9 @@ func tlvfvSynthesize(opts tlvfvOptions) (*tlvfvMaps, error) {
 		MeanAO:           tlvfvRound4(sumAO * invN),
 		MoltenFraction:   tlvfvRound4(float64(moltenPixels) * invN),
 		SeamlessEdgeDiff: tlvfvRound4(seamDiff),
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return &tlvfvMaps{
@@ -675,15 +682,15 @@ func tlvfvSampleObsidian(u, v float64, rep int, wear float64, hasTint bool, tint
 }
 
 // tlvfvComputeSeamDiff returns the average absolute wrap-boundary height jump in [0, 1].
-func tlvfvComputeSeamDiff(buf []float64, size int) float64 {
+func tlvfvComputeSeamDiff(buf []float64, w, h int) float64 {
 	var sum float64
-	for y := 0; y < size; y++ {
-		sum += math.Abs(buf[y*size] - buf[y*size+size-1])
+	for y := 0; y < h; y++ {
+		sum += math.Abs(buf[y*w] - buf[y*w+w-1])
 	}
-	for x := 0; x < size; x++ {
-		sum += math.Abs(buf[x] - buf[(size-1)*size+x])
+	for x := 0; x < w; x++ {
+		sum += math.Abs(buf[x] - buf[(h-1)*w+x])
 	}
-	return sum / float64(2*size)
+	return sum / float64(w+h)
 }
 
 // tlvfvTileVoronoi evaluates a strictly periodic 2D Voronoi cellular field.
