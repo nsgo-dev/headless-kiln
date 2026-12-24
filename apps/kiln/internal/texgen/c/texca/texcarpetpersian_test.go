@@ -140,7 +140,8 @@ func TestTexCarpetPersianSeamlessPeriodicity(t *testing.T) {
 		for _, rep := range []int{1, 2, 3} {
 			opts := tcrppOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: rep,
 				Wear:   0.25,
 				Seed:   77,

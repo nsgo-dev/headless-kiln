@@ -41,7 +41,8 @@ type tcrmgResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -53,7 +54,8 @@ type tcrmgResult struct {
 }
 
 type tcrmgOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	HasTint bool
@@ -82,7 +84,6 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -92,7 +93,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcrmgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrmgMinSize, tcrmgMaxSize))
+	size := clikit.SizeVar(fs, tcrmgDefaultSize, tcrmgMinSize, tcrmgMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcrmgMinRepeat, tcrmgMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional glaze `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrmgDefaultWear, "surface `wear`, crazing patina, and glaze abrasion factor (0..1)")
@@ -113,8 +114,8 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcrmgStyles, ", "), style)
 		}
 
-		if size < tcrmgMinSize || size > tcrmgMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcrmgMinSize, tcrmgMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tcrmgMinRepeat || repeat > tcrmgMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrmgMinRepeat, tcrmgMaxRepeat, repeat)
@@ -124,7 +125,8 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tcrmgOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Wear:   wear,
@@ -174,7 +176,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        roughPath,
 			AO:               aoPath,
 			Height:           heightPath,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
@@ -184,13 +186,16 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			tintInfo := ""
 			if opts.HasTint {
 				tintInfo = ", tint=" + opts.TintHex
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				albedoPath, opts.Size, opts.Size, opts.Style, opts.Repeat, tintInfo, opts.Wear, opts.Seed,
+				albedoPath, opts.Width, opts.Height, opts.Style, opts.Repeat, tintInfo, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -246,8 +251,8 @@ func tcrmgWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcrmgSynthesize(opts tcrmgOptions) tcrmgMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	microNX := make([]float64, total)
@@ -265,11 +270,11 @@ func tcrmgSynthesize(opts tcrmgOptions) tcrmgMaps {
 		tcrmgSynthesizeRaku(opts, heights, microNX, microNY, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.4
 	switch opts.Style {
@@ -278,33 +283,32 @@ func tcrmgSynthesize(opts tcrmgOptions) tcrmgMaps {
 	case "stoneware":
 		normalStrength = 2.0
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.85)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.85)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + microNX[idx]*0.12
 			ny := -dy + microNY[idx]*0.12
@@ -373,7 +377,7 @@ func tcrmgSynthesizeRaku(
 	albedoBuf []tcrmgRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -398,11 +402,11 @@ func tcrmgSynthesizeRaku(
 	dripFreqX := rep * 2
 	dripFreqY := rep
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Domain warp for organic thermal-shock crazing and glaze pooling flow.
 			warpX := (tcrmgPeriodicFBM(u, v, rep*2, rep*2, 3, seed+11) - 0.5) * 0.065
@@ -488,7 +492,7 @@ func tcrmgSynthesizeSubway(
 	albedoBuf []tcrmgRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -516,11 +520,11 @@ func tcrmgSynthesizeSubway(
 	groutHalfY := 0.064
 	bevelW := 0.075
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Subtle hand-pressed edge wobble so grout joints feel artisan rather than machine-cut.
 			wobbleX := (tcrmgPeriodicFBM(u, v, cols*3, rows*3, 2, seed+19) - 0.5) * 0.012
@@ -649,7 +653,7 @@ func tcrmgSynthesizeStoneware(
 	albedoBuf []tcrmgRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -674,11 +678,11 @@ func tcrmgSynthesizeStoneware(
 	fleckGridCoarse := rep * 4
 	fleckGridFine := rep * 7
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Subtle hand-thrown wobble so horizontal throwing rings feel wheel-thrown.
 			ringWobble := (tcrmgPeriodicFBM(u, v, rep*2, rep*2, 2, seed+17) - 0.5) * 0.22

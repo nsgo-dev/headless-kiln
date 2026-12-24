@@ -130,7 +130,8 @@ func TestTexCarbonFiberWeaveSeamlessAndDeterminism(t *testing.T) {
 	// Exact toroidal periodicity at u=0 vs u=1 and v=0 vs v=1 for all styles.
 	for _, style := range []tcbwvStyle{tcbwvStyleTwill, tcbwvStyleKevlar, tcbwvStyleForged} {
 		opts := tcbwvOptions{
-			Size:       64,
+			Width:      64,
+			Height:     64,
 			Repeat:     4,
 			Style:      style,
 			TintName:   "blue",
@@ -192,7 +193,7 @@ func TestTexCarbonFiberWeaveTintAndWearEffects(t *testing.T) {
 		t.Fatalf("parse hex tint failed: active=%v err=%v", active, err)
 	}
 	greenMaps := tcbwvSynthesize(tcbwvOptions{
-		Size: 48, Repeat: 4, Style: tcbwvStyleTwill,
+		Width: 48, Height: 48, Repeat: 4, Style: tcbwvStyleTwill,
 		TintName: "#18cc44", TintRGB: hexRGB, TintActive: true,
 		Wear: 0.0, Seed: 42,
 	})
@@ -208,10 +209,10 @@ func TestTexCarbonFiberWeaveTintAndWearEffects(t *testing.T) {
 
 	// Higher wear increases mean roughness.
 	cleanMaps := tcbwvSynthesize(tcbwvOptions{
-		Size: 48, Repeat: 4, Style: tcbwvStyleTwill, TintName: "none", Wear: 0.0, Seed: 42,
+		Width: 48, Height: 48, Repeat: 4, Style: tcbwvStyleTwill, TintName: "none", Wear: 0.0, Seed: 42,
 	})
 	wornMaps := tcbwvSynthesize(tcbwvOptions{
-		Size: 48, Repeat: 4, Style: tcbwvStyleTwill, TintName: "none", Wear: 0.85, Seed: 42,
+		Width: 48, Height: 48, Repeat: 4, Style: tcbwvStyleTwill, TintName: "none", Wear: 0.85, Seed: 42,
 	})
 	if wornMaps.meanRoughness <= cleanMaps.meanRoughness+0.05 {
 		t.Fatalf("expected wear=0.85 roughness (%.4f) > wear=0 roughness (%.4f)",

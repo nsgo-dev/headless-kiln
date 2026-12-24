@@ -42,7 +42,8 @@ type txcfResult struct {
 	Metallic         string  `json:"metallic"`
 	Height           string  `json:"height"`
 	AO               string  `json:"ao"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Preset           string  `json:"preset"`
 	Cells            int     `json:"cells"`
 	Gloss            float64 `json:"gloss"`
@@ -54,7 +55,8 @@ type txcfResult struct {
 }
 
 type txcfOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Preset string
 	Cells  int
 	Gloss  float64
@@ -95,7 +97,6 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		preset    string
-		size      int
 		cells     int
 		gloss     float64
 		tint      string
@@ -106,7 +107,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&preset, "preset", "twill", "carbon-fiber composite `preset` ("+strings.Join(txcfPresets, ", ")+"), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss")
-	fs.IntVar(&size, "size", txcfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txcfMinSize, txcfMaxSize))
+	size := clikit.SizeVar(fs, txcfDefaultSize, txcfMinSize, txcfMaxSize)
 	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d; %d..%d with the scuffed presets)", txcfMinCells, txcfMaxCells, tcbwvMinRepeat, tcbwvMaxRepeat))
 	fs.Float64Var(&gloss, "gloss", txcfDefaultGloss, "clearcoat `glossiness` (0..1; uses preset default when omitted)")
 	fs.StringVar(&tint, "tint", "charcoal", "clearcoat or resin `tint` ("+strings.Join(txcfTints, ", ")+"); with the scuffed presets none by default, also crimson, cobalt, emerald or #RRGGBB")
@@ -141,8 +142,8 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(txcfTints, ", "), tint)
 		}
 
-		if size < txcfMinSize || size > txcfMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", txcfMinSize, txcfMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if cells < txcfMinCells || cells > txcfMaxCells {
 			return clikit.Usagef("-cells must be between %d and %d, got %d", txcfMinCells, txcfMaxCells, cells)
@@ -170,7 +171,8 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := txcfOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Preset: preset,
 			Cells:  cells,
 			Gloss:  gloss,
@@ -207,7 +209,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Metallic:         paths.metallic,
 			Height:           paths.height,
 			AO:               paths.ao,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Preset:           opts.Preset,
 			Cells:            opts.Cells,
 			Gloss:            opts.Gloss,
@@ -217,9 +219,12 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, cells=%d, gloss=%.2f, tint=%s, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Preset, opts.Cells, opts.Gloss, opts.Tint, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Preset, opts.Cells, opts.Gloss, opts.Tint, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -319,8 +324,8 @@ func txcfTintPalette(tint string) (base, sheen, valley txcfRGB) {
 }
 
 func txcfSynthesize(opts txcfOptions) txcfMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -336,12 +341,12 @@ func txcfSynthesize(opts txcfOptions) txcfMaps {
 		txcfSynthesizeWeave(opts, heights, anisoX, anisoY, albedoBuf, roughBuf, metalBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	metalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	metalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.4
 	switch opts.Preset {
@@ -353,34 +358,33 @@ func txcfSynthesize(opts txcfOptions) txcfMaps {
 		normalStrength = 2.0
 	}
 	// Scale normal gradient strength inversely with pixel spacing relative to 512 baseline.
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.75 {
-		gradScale = 0.75
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.75)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.75)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic Sobel finite differences for strictly seamless normal map.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// Blend subtle anisotropic fiber-axis tilt so warp/weft catch light distinctly.
 			nx := -dx + anisoX[idx]*0.12
@@ -453,7 +457,7 @@ func txcfSynthesizeWeave(
 	albedoBuf []txcfRGB,
 	roughBuf, metalBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	isPlain := opts.Preset == "plain"
 	isKevlar := opts.Preset == "kevlar"
 	isDry := opts.Preset == "dry"
@@ -495,14 +499,14 @@ func txcfSynthesizeWeave(
 
 	seedU := uint64(opts.Seed)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v * towsF
 		iy := int(math.Floor(gy)) % tows
 		fy := gy - math.Floor(gy)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			gx := u * towsF
 			ix := int(math.Floor(gx)) % tows
 			fx := gx - math.Floor(gx)
@@ -613,7 +617,7 @@ func txcfSynthesizeWeave(
 				metal = baseMetal * dome * (0.7 + 0.3*strandWave)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = heightVal
 			if isWarp {
 				anisoX[idx] = (fCross - 0.5) * 0.6
@@ -636,7 +640,7 @@ func txcfSynthesizeForged(
 	albedoBuf []txcfRGB,
 	roughBuf, metalBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	grid := opts.Cells
 	gridF := float64(grid)
 	seedU := uint64(opts.Seed)
@@ -679,13 +683,13 @@ func txcfSynthesizeForged(
 	baseCol, sheenCol, valleyCol := txcfTintPalette(opts.Tint)
 	clearcoatRough := txcfLerp(0.62, 0.07, opts.Gloss)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		py := v * gridF
 		cy0 := int(math.Floor(py)) % grid
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			px := u * gridF
 			cx0 := int(math.Floor(px)) % grid
 
@@ -745,7 +749,7 @@ func txcfSynthesizeForged(
 			}
 
 			microNoise := txcfPeriodicNoise(u, v, grid*4, seedU^0xf00d)
-			idx := y*n + x
+			idx := y*w + x
 
 			if bestScore < 0 {
 				// Pure dark resin pocket between flakes.

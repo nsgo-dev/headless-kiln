@@ -39,7 +39,8 @@ type tcbwvRGB struct {
 }
 
 type tcbwvOptions struct {
-	Size       int
+	Width      int
+	Height     int
 	Repeat     int
 	Style      tcbwvStyle
 	TintName   string
@@ -64,7 +65,8 @@ type tcbwvReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -166,7 +168,8 @@ var txcfWeavePresets = map[string]tcbwvStyle{"scuffed-twill": tcbwvStyleTwill, "
 // txcfWeaveArgs are the carbonfiber flags the merged carbonweave presets read.
 type txcfWeaveArgs struct {
 	preset, outPath, tintStr string
-	size, repeat             int
+	size                     *clikit.Size
+	repeat                   int
 	wear                     float64
 	seed                     int64
 	asJSON                   bool
@@ -188,7 +191,7 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 		wear = tcbwvDefaultWear
 	}
 	style := txcfWeavePresets[v.preset]
-	if err := tcbwvCheckIntRange("size", size, tcbwvMinSize, tcbwvMaxSize); err != nil {
+	if err := size.Check(); err != nil {
 		return err
 	}
 	if err := tcbwvCheckIntRange("cells", repeat, tcbwvMinRepeat, tcbwvMaxRepeat); err != nil {
@@ -202,7 +205,8 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 		return err
 	}
 	opts := tcbwvOptions{
-		Size:       size,
+		Width:      size.W,
+		Height:     size.H,
 		Repeat:     repeat,
 		Style:      style,
 		TintName:   tintName,
@@ -238,7 +242,7 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            string(opts.Style),
 		Repeat:           opts.Repeat,
 		Tint:             opts.TintName,
@@ -250,6 +254,9 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 		MeanHeight:       tcbwvRound4(maps.meanHeight),
 		SeamlessEdgeDiff: tcbwvRound4(maps.seamlessEdgeDiff),
 	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
 
 	doc := tcbwvResult{
 		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcarbonfiber"},
@@ -257,7 +264,7 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
 			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -313,28 +320,29 @@ func tcbwvWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcbwvSynthesize(opts tcbwvOptions) tcbwvMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	slopesX := make([]float64, n*n)
-	slopesY := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	slopesX := make([]float64, w*h)
+	slopesY := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tcbwvEvalPixel(u, v, opts)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			slopesX[idx] = s.slopeX
 			slopesY[idx] = s.slopeY
@@ -359,29 +367,31 @@ func tcbwvSynthesize(opts tcbwvOptions) tcbwvMaps {
 		}
 	}
 
-	normalStrength := tcbwvNormalStrength(opts.Style, n, opts.Repeat)
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	normalStrengthX := tcbwvNormalStrength(opts.Style, w, opts.Repeat)
+	normalStrengthY := tcbwvNormalStrength(opts.Style, h, opts.Repeat)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heights[ym*n+xm]
-			hTC := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hML := heights[y*n+xm]
-			hMR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hBC := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hTL := heights[ym*w+xm]
+			hTC := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hML := heights[y*w+xm]
+			hMR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hBC := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dX := (hTR + 2.0*hMR + hBR) - (hTL + 2.0*hML + hBL)
 			dY := (hBL + 2.0*hBC + hBR) - (hTL + 2.0*hTC + hTR)
 
-			idx := y*n + x
-			nx := -(dX*normalStrength + slopesX[idx])
-			ny := -(dY*normalStrength + slopesY[idx])
+			idx := y*w + x
+			nx := -(dX*normalStrengthX + slopesX[idx])
+			ny := -(dY*normalStrengthY + slopesY[idx])
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -397,7 +407,7 @@ func tcbwvSynthesize(opts tcbwvOptions) tcbwvMaps {
 		}
 	}
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tcbwvMaps{
 		albedo:           albedoImg,
 		normal:           normalImg,

@@ -143,7 +143,8 @@ func TestTexCeramicGlazeTextOutput(t *testing.T) {
 func TestTexCeramicGlazeDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrmgStyles {
 		opts := tcrmgOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.25,
@@ -179,8 +180,8 @@ func TestTexCeramicGlazeDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexCeramicGlazeWearAndTintVariations(t *testing.T) {
 	for _, style := range tcrmgStyles {
-		fresh := tcrmgSynthesize(tcrmgOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
-		worn := tcrmgSynthesize(tcrmgOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.9, Seed: 42})
+		fresh := tcrmgSynthesize(tcrmgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
+		worn := tcrmgSynthesize(tcrmgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.9, Seed: 42})
 		if worn.MeanRoughness <= fresh.MeanRoughness+0.08 {
 			t.Fatalf("style %s: expected worn roughness (%.4f) > fresh roughness (%.4f) + 0.08", style, worn.MeanRoughness, fresh.MeanRoughness)
 		}
@@ -194,8 +195,8 @@ func TestTexCeramicGlazeWearAndTintVariations(t *testing.T) {
 			t.Fatalf("parse blue tint failed: err=%v hex=%q", err, blueHex)
 		}
 
-		redMaps := tcrmgSynthesize(tcrmgOptions{Size: 64, Style: style, Repeat: 2, HasTint: true, TintRGB: redRGB, TintHex: redHex, Wear: 0.15, Seed: 42})
-		blueMaps := tcrmgSynthesize(tcrmgOptions{Size: 64, Style: style, Repeat: 2, HasTint: true, TintRGB: blueRGB, TintHex: blueHex, Wear: 0.15, Seed: 42})
+		redMaps := tcrmgSynthesize(tcrmgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, HasTint: true, TintRGB: redRGB, TintHex: redHex, Wear: 0.15, Seed: 42})
+		blueMaps := tcrmgSynthesize(tcrmgOptions{Width: 64, Height: 64, Style: style, Repeat: 2, HasTint: true, TintRGB: blueRGB, TintHex: blueHex, Wear: 0.15, Seed: 42})
 
 		redR, _, redB := tcrmgMeanRGB(redMaps.Albedo)
 		blueR, _, blueB := tcrmgMeanRGB(blueMaps.Albedo)
@@ -236,7 +237,8 @@ func TestTexCeramicGlazeSeamlessTileability(t *testing.T) {
 	for _, style := range tcrmgStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcrmgSynthesize(tcrmgOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.2,
