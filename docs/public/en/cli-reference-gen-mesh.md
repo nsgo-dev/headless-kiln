@@ -1075,7 +1075,7 @@ kiln gen mesh barricadewall [flags]
 
 ## kiln gen mesh baseball
 
-Generate procedural baseball backstop, dugout, batting cage, mound, bat rack, and stadium backstop GLBs.
+Generate procedural baseball backstop, dugout, batting cage, mound, bat rack, stadium backstop, and chain-link park softball dugout GLBs.
 
 ```sh
 kiln gen mesh baseball [flags]
@@ -1086,13 +1086,14 @@ kiln gen mesh baseball [flags]
 | `-balls balls` | `12` | number of stitched leather balls to place (0..64) |
 | `-bats bats` | `6` | number of ash wood bats to place (0..24) |
 | `-bench` | `true` | include a wooden team dugout bench |
-| `-depth depth` | `3.5` | overall prop depth in meters (> 0) |
-| `-fence-height height` | `4` | backstop, cage, dugout, or netting height in meters (> 0) |
+| `-depth depth` | `3.5` | overall prop depth in meters (> 0; 1.2..5, default 2.2, with -preset park-dugout) |
+| `-fence-height height` | `4` | backstop, cage, dugout, or netting height in meters (> 0; overall roof height 1.8..4.5, default 2.5, with -preset park-dugout) |
+| `-gear` | `true` | include team gear (duffel bag, hanging bats, water jug, softballs) with -preset park-dugout |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `backstop` | baseball prop preset: backstop, dugout, battingcage, mound, batrack, or stadium |
+| `-preset preset` | `backstop` | baseball prop preset: backstop, dugout, battingcage, mound, batrack, stadium, or park-dugout, the galvanized chain-link community park softball dugout with a corrugated roof |
 | `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
-| `-width width` | `6` | overall prop width in meters (> 0) |
+| `-width width` | `6` | overall prop width in meters (> 0; 2.4..18, default 6, with -preset park-dugout) |
 
 ## kiln gen mesh basketball
 
@@ -5655,7 +5656,7 @@ kiln gen mesh drydock [flags]
 
 ## kiln gen mesh dugout
 
-Generate procedural stadium baseball dugouts, curved soccer team shelters, and chain-link park softball dugouts.
+Generate procedural stadium baseball dugouts and curved soccer team shelters.
 
 ```sh
 kiln gen mesh dugout [flags]
@@ -5669,7 +5670,7 @@ kiln gen mesh dugout [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for gear placement and detail variation |
-| `-style style` | `baseball` | dugout style: baseball, soccer, or park |
+| `-style style` | `baseball` | dugout style: baseball or soccer (kiln gen mesh baseball -preset park-dugout builds the chain-link park softball dugout) |
 | `-width width` | `6` | shelter span width along X in meters (2.4 to 18) |
 
 ## kiln gen mesh dumpsterbin
