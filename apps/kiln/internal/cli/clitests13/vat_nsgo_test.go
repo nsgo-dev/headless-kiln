@@ -297,7 +297,7 @@ func TestVATNSGoPlayback(t *testing.T) {
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "vat-nsgo.png"), lit, clitest1.PixelTolerance)
 }
 
-// TestVATNSGoUsage checks that -nsgo refuses what its player cannot play: rigid and bones bundles, which it does not play, and EXR textures, which hold values the shader does not decode.
+// TestVATNSGoUsage checks that -nsgo refuses what its players cannot play: EXR textures, which hold values the shaders do not decode, and 8-bit bones textures, which bones mode refuses anyway.
 func TestVATNSGoUsage(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "column.glb")
@@ -306,9 +306,9 @@ func TestVATNSGoUsage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-nsgo", "-mode", "rigid"}, "-mode soft"},
-		{[]string{"-nsgo", "-format", "exr-float"}, "png8 or png16"},
-		{[]string{"-nsgo", "-format", "exr-half"}, "png8 or png16"},
+		{[]string{"-nsgo", "-mode", "bones", "-format", "png8"}, "too coarse"},
+		{[]string{"-nsgo", "-format", "exr-float"}, "PNG textures"},
+		{[]string{"-nsgo", "-format", "exr-half"}, "PNG textures"},
 		{[]string{"-nsgo-time", "1"}, "needs -nsgo"},
 		{[]string{"-nsgo", "-nsgo-time", "-1"}, ">= 0"},
 	} {

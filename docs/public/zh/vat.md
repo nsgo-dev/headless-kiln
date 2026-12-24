@@ -19,13 +19,13 @@ kiln rigidbody vase-kit/fractured.glb -ground -o fall.glb
 kiln vat fall.glb -mode rigid -out-dir vase-vat
 ```
 
-`-mode bones` 把每根骨骼每帧的蒙皮矩阵存进 `bones.exr`，类似 Unreal AnimToTexture 的骨骼模式和 Unity 的 GPU 蒙皮烘焙器：每根骨骼每帧占三个纹素，所以贴图大小随骨骼数 × 帧数增长，与网格有多少顶点无关，蒙皮到同一套骨架的网格都共用它。`mesh.glb` 保留绑定空间的网格以及 `JOINTS_0` 和 `WEIGHTS_0`，影响数限制为四个并重新归一化为总和 1，着色器按引擎的方式对它蒙皮。`vat.json` 的 `bones` 按贴图顺序列出骨骼，也就是 `JOINTS_0` 索引的顺序。没有蒙皮驱动的部件，例如挂在关节上的帽子，自成一根骨骼。带形变目标的网格会被拒绝；请用软体模式烘焙它们。
+`-mode bones` 把每根骨骼每帧的蒙皮矩阵存进 `bones` 贴图，类似 Unreal AnimToTexture 的骨骼模式和 Unity 的 GPU 蒙皮烘焙器：每根骨骼每帧占三个纹素，所以贴图大小随骨骼数 × 帧数增长，与网格有多少顶点无关，蒙皮到同一套骨架的网格都共用它。`mesh.glb` 保留绑定空间的网格以及 `JOINTS_0` 和 `WEIGHTS_0`，影响数限制为四个并重新归一化为总和 1，着色器按引擎的方式对它蒙皮。`vat.json` 的 `bones` 按贴图顺序列出骨骼，也就是 `JOINTS_0` 索引的顺序。没有蒙皮驱动的部件，例如挂在关节上的帽子，自成一根骨骼。带形变目标的网格会被拒绝；请用软体模式烘焙它们。
 
 ```sh
 kiln vat knight.glb -mode bones -clips idle,walk,run -out-dir knight-vat
 ```
 
-纹素存的是矩阵的各行，而不是四元数加平移，所以关节和绑定的缩放（无论是否均匀）都能精确回放，结果与线性混合蒙皮逐顶点一致。矩阵元素有正负且没有上下界，所以骨骼模式写 `exr-float`（默认）或 `exr-half`，拒绝 PNG；半精度浮点约保留三位有效数字，足够用于小型或远处的角色。
+纹素存的是矩阵的各行，而不是四元数加平移，所以关节和绑定的缩放（无论是否均匀）都能精确回放，结果与线性混合蒙皮逐顶点一致。矩阵元素有正负且没有上下界，所以骨骼模式写 `exr-float`（默认）、`exr-half` 或 `png16`，拒绝 `png8`；半精度浮点约保留三位有效数字，足够用于小型或远处的角色。`png16` 贴图把每个纹素的 rgb（这一行的前三个元素）按 `vat.json` 的 `boneRange.scale` 映射，把 alpha（这一行的平移）映射到这一行的 `boneRange.translationMin`..`translationMax`，对几米大小的模型能把位置误差控制在约 1e-4 以内。
 
 ## 片段
 
@@ -40,7 +40,7 @@ kiln vat knight.glb -mode bones -clips idle,walk,run -out-dir knight-vat
 | `exr-half` | 原始半精度浮点 | 无需映射的 HDR 导入 |
 | `exr-float` | 原始 32 位浮点 | 大范围下的精确位置 |
 
-每张贴图都要作为线性数据导入，不要当作 sRGB，使用点采样，不要 mipmap 或压缩；PNG 旋转贴图的 alpha 通道存的是四元数的 `w`，所以不能预乘。骨骼模式只接受两种 EXR 格式。
+每张贴图都要作为线性数据导入，不要当作 sRGB，使用点采样，不要 mipmap 或压缩；PNG 旋转贴图的 alpha 通道存的是四元数的 `w`，所以不能预乘。骨骼模式接受 `png16` 和两种 EXR 格式。
 
 ## 布局
 
@@ -84,6 +84,8 @@ mat4 bone(float b, float row) {
     vec4 r0 = texelFetch(boneTex, ivec2(x, y), 0);
     vec4 r1 = texelFetch(boneTex, ivec2(x + 1.0, y), 0);
     vec4 r2 = texelFetch(boneTex, ivec2(x + 2.0, y), 0);
+    // png16 only, for each row ri = r0, r1, r2 (i = 0, 1, 2):
+    // ri = vec4((ri.xyz * 2.0 - 1.0) * scale, mix(translationMin[i], translationMax[i], ri.w));
     return transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
 }
 mat4 m = weights.x * bone(joints.x, row) + weights.y * bone(joints.y, row)
@@ -96,13 +98,13 @@ vec3 n = normalize(mat3(m) * normal);
 
 ## NSGo Game
 
-`-nsgo` 会额外写出一个 NSGo Game 播放器。它写出自定义 WGSL 着色器 `nsgo/kiln_vat.wgsl`；写出 `nsgo/<name>.material.yaml`，其中绑定 `pos.png` 和 `norm.png`，并把第一个片段在 `vat.json` 中的常量作为参数；还写出 `nsgo/<name>.glb`。它在 `vat.json` 旁边写出 `<name>.scene.yaml`，用这个材质摆放网格，并配一台相机。NSGo Game 按这些文件相对项目根目录的路径引用它们；项目根目录是 `-out-dir` 本身或其上层中最近一个含有 `game.yaml` 的目录。在项目内渲染时，用 `-asset-root` 把项目根目录传给 `kiln render`。
+`-nsgo` 会额外写出一个 NSGo Game 播放器。它按包的模式写出自定义 WGSL 着色器 `nsgo/kiln_vat.wgsl`、`kiln_vat_rigid.wgsl` 或 `kiln_vat_bones.wgsl`；写出 `nsgo/<name>.material.yaml`，其中绑定包的贴图，并把第一个片段在 `vat.json` 中的常量作为参数；还写出 `nsgo/<name>.glb`。它在 `vat.json` 旁边写出 `<name>.scene.yaml`，用这个材质摆放网格，并配一台相机。NSGo Game 按这些文件相对项目根目录的路径引用它们；项目根目录是 `-out-dir` 本身或其上层中最近一个含有 `game.yaml` 的目录。在项目内渲染时，用 `-asset-root` 把项目根目录传给 `kiln render`。
 
 ```sh
 kiln vat knight.glb -clip walk -nsgo -nsgo-time 0.4 -out-dir knight-vat
 kiln render knight-vat/knight.scene.yaml -device cpu -o walk.png
 ```
 
-着色器根据顶点索引找到每个顶点的纹素，因此 `<name>.glb` 把静止姿势网格存成一个按纹素顺序排列的图元。`-nsgo` 接受 `png8` 或 `png16` 纹理，着色器在 `vat.json` 的包围范围内解码它们；`png16` 的材质让 NSGo Game 以浮点上传纹理（`texturePrecision`），因此保留全部 16 位。播放器只播放柔体模式，拒绝刚体模式和骨骼模式的包。
+`<name>.glb` 把网格存成一个图元。软体模式下它是按纹素顺序排列的静止姿势，因为着色器根据顶点索引找到每个顶点的纹素。刚体模式下它是静止姿势，每个顶点所属碎块的枢轴和编号存在 `_VAT_PIECE` 属性里；骨骼模式下它是绑定空间的网格，骨骼编号和权重存在 `_VAT_JOINTS` 和 `_VAT_WEIGHTS` 里；材质通过 `vertexInputs` 读取它们，由着色器自己蒙皮。`-nsgo` 接受 PNG 纹理，着色器在 `vat.json` 的范围内解码它们，骨骼模式默认用 `png16`；`png16` 的材质让 NSGo Game 以浮点上传纹理（`texturePrecision`），因此保留全部 16 位。
 
 片段在场景时间加上以秒为单位的 `vat_time` 参数处播放，所以游戏推进场景时它就会播放。`-nsgo-time` 设置 `vat_time`，也就是 `kiln render` 显示的姿势。要播放叠放的其他片段，就按 `clips` 表中那个片段的行，在材质或物体的 `shaderParams` 中设置 `vat_start_row`、`vat_frame_count`、`vat_fps` 和 `vat_loop`。着色器用场景的灯光、阴影和雾照亮 `vat_color`，并投射动画形状的阴影；写出的场景带一盏主光和一盏半球光。它的剔除包围盒会扩大到能容纳每一帧。

@@ -152,26 +152,34 @@ func runVATBones(t *testing.T, in, outDir string, extra ...string) clitexpack.Va
 	return res
 }
 
-// vatBonesTexture is a decoded bones texture.
+// vatBonesTexture is a decoded bones texture: raw matrix rows for EXR, and for png16 the 0..1 texels, which row remaps through vat.json's boneRange, with the largest rounding error of each row entry in quant.
 type vatBonesTexture struct {
-	w, h int
-	ch   map[string][]float32
+	w, h  int
+	ch    map[string][]float32
+	quant [3][4]float64
 }
 
-// row returns the rgba of the texel holding matrix row r of bone b in the frame starting at frameRow, addressed as vat.json's decode.bone says.
+// row returns the rgba of the texel holding matrix row r of bone b in the frame starting at frameRow, addressed and decoded as vat.json's decode.bone says.
 func (tex vatBonesTexture) row(meta sceneclothproxy.VATMetadata, frameRow, b, r int) [4]float64 {
 	perRow := meta.TexWidth / 3
 	x, y := 3*(b%perRow)+r, frameRow+b/perRow
 	i := y*tex.w + x
-	return [4]float64{float64(tex.ch["R"][i]), float64(tex.ch["G"][i]), float64(tex.ch["B"][i]), float64(tex.ch["A"][i])}
+	v := [4]float64{float64(tex.ch["R"][i]), float64(tex.ch["G"][i]), float64(tex.ch["B"][i]), float64(tex.ch["A"][i])}
+	if br := meta.BoneRange; br != nil {
+		for c := range 3 {
+			v[c] = (v[c]*2 - 1) * br.Scale
+		}
+		v[3] = br.TranslationMin[r] + v[3]*(br.TranslationMax[r]-br.TranslationMin[r])
+	}
+	return v
 }
 
-// skin applies decode.position and decode.normal to one vertex, and returns with them the largest rounding error of a position component when every texel value carries a relative error up to rel: rel times the weighted sum of the magnitudes of the component's terms.
+// skin applies decode.position and decode.normal to one vertex, and returns with them the largest rounding error of a position component when every texel value carries a relative error up to rel and each entry of row r, column c an absolute error up to tex.quant[r][c]: rel times the weighted sum of the magnitudes of the component's terms, plus the weighted sum of each term's absolute error.
 func (tex vatBonesTexture) skin(meta sceneclothproxy.VATMetadata, frameRow int, pos, nrm math3d.Vec3, joints [4]uint16, w math3d.Vec4, rel float64) (p, n [3]float64, bound float64) {
 	ws := [4]float64{float64(w.X), float64(w.Y), float64(w.Z), float64(w.W)}
 	p4 := [4]float64{float64(pos.X), float64(pos.Y), float64(pos.Z), 1}
 	n3 := [3]float64{float64(nrm.X), float64(nrm.Y), float64(nrm.Z)}
-	var mag [3]float64
+	var mag, quant [3]float64
 	for k := range 4 {
 		if ws[k] == 0 {
 			continue
@@ -181,6 +189,7 @@ func (tex vatBonesTexture) skin(meta sceneclothproxy.VATMetadata, frameRow int, 
 			for c := range 4 {
 				p[r] += ws[k] * row[c] * p4[c]
 				mag[r] += ws[k] * math.Abs(row[c]*p4[c])
+				quant[r] += ws[k] * tex.quant[r][c] * math.Abs(p4[c])
 			}
 			for c := range 3 {
 				n[r] += ws[k] * row[c] * n3[c]
@@ -188,10 +197,10 @@ func (tex vatBonesTexture) skin(meta sceneclothproxy.VATMetadata, frameRow int, 
 		}
 	}
 	l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
-	return p, [3]float64{n[0] / l, n[1] / l, n[2] / l}, max(mag[0], mag[1], mag[2]) * rel
+	return p, [3]float64{n[0] / l, n[1] / l, n[2] / l}, max(mag[0], mag[1], mag[2])*rel + max(quant[0], quant[1], quant[2])
 }
 
-// checkVATBonesBundle decodes bones.exr on the CPU, skins mesh.glb with it frame by frame, and compares every vertex with NSGo Game posing the input: anim3d.Player samples the clip, Skin.ApplyPose poses the joints and Drawable.PosedMesh skins the mesh.
+// checkVATBonesBundle decodes bones.exr or bones.png on the CPU, skins mesh.glb with it frame by frame, and compares every vertex with NSGo Game posing the input: anim3d.Player samples the clip, Skin.ApplyPose poses the joints and Drawable.PosedMesh skins the mesh.
 // A texel value carries a relative error up to rel; posTol and nrmTol are added to the rounding bound of each position and the error allowed for each normal.
 func checkVATBonesBundle(t *testing.T, in, outDir string, rel, posTol, nrmTol float64) {
 	t.Helper()
@@ -203,14 +212,30 @@ func checkVATBonesBundle(t *testing.T, in, outDir string, rel, posTol, nrmTol fl
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		t.Fatalf("vat.json: %v", err)
 	}
-	f, err := os.Open(filepath.Join(outDir, meta.BoneTexture))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
 	var tex vatBonesTexture
-	if tex.w, tex.h, tex.ch, err = mediaexr.DecodeMultiLayerEXR(f); err != nil {
-		t.Fatalf("decode %s: %v", meta.BoneTexture, err)
+	if br := meta.BoneRange; br != nil {
+		// A png16 texel rounds by up to half of 1/65535, which the remap scales into each entry's range.
+		var texels [][4]float64
+		tex.w, texels = vatReadPNG16(t, filepath.Join(outDir, meta.BoneTexture))
+		tex.h = len(texels) / tex.w
+		tex.ch = map[string][]float32{}
+		for _, v := range texels {
+			for c, name := range []string{"R", "G", "B", "A"} {
+				tex.ch[name] = append(tex.ch[name], float32(v[c]))
+			}
+		}
+		for r := range 3 {
+			tex.quant[r] = [4]float64{br.Scale / 65535, br.Scale / 65535, br.Scale / 65535, (br.TranslationMax[r] - br.TranslationMin[r]) / 131070}
+		}
+	} else {
+		f, err := os.Open(filepath.Join(outDir, meta.BoneTexture))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if tex.w, tex.h, tex.ch, err = mediaexr.DecodeMultiLayerEXR(f); err != nil {
+			t.Fatalf("decode %s: %v", meta.BoneTexture, err)
+		}
 	}
 	if tex.w != meta.TexWidth || tex.h != meta.TexHeight {
 		t.Fatalf("%s is %dx%d, vat.json says %dx%d", meta.BoneTexture, tex.w, tex.h, meta.TexWidth, meta.TexHeight)
@@ -377,7 +402,8 @@ func TestVATCommandBonesFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	in := writeTestBonesGLBForVAT(t, dir)
 	for _, args := range [][]string{
-		{"-format", "png16"},
+		{"-format", "png8"},
+		{"-nsgo", "-format", "exr-float"},
 		{"-bit-depth", "8"},
 		{"-delta"},
 		{"-max-width", "2"},

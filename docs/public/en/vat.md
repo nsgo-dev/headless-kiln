@@ -19,13 +19,13 @@ kiln rigidbody vase-kit/fractured.glb -ground -o fall.glb
 kiln vat fall.glb -mode rigid -out-dir vase-vat
 ```
 
-`-mode bones` stores each bone's skinning matrix per frame in `bones.exr`, like Unreal's AnimToTexture bone mode and Unity's GPU skinning bakers: three texels per bone per frame, so the texture grows with bones × frames however many vertices the mesh has, and every mesh skinned to the same skeleton shares it. `mesh.glb` keeps the bind-space mesh with `JOINTS_0` and `WEIGHTS_0`, four influences renormalized to sum to 1, and the shader skins it as the engine would. `vat.json`'s `bones` lists the bones in texture order, which is what `JOINTS_0` indexes. A part no skin moves, such as a hat parented to a joint, becomes a bone of its own. Morph targets are refused; bake those with soft mode.
+`-mode bones` stores each bone's skinning matrix per frame in a `bones` texture, like Unreal's AnimToTexture bone mode and Unity's GPU skinning bakers: three texels per bone per frame, so the texture grows with bones × frames however many vertices the mesh has, and every mesh skinned to the same skeleton shares it. `mesh.glb` keeps the bind-space mesh with `JOINTS_0` and `WEIGHTS_0`, four influences renormalized to sum to 1, and the shader skins it as the engine would. `vat.json`'s `bones` lists the bones in texture order, which is what `JOINTS_0` indexes. A part no skin moves, such as a hat parented to a joint, becomes a bone of its own. Morph targets are refused; bake those with soft mode.
 
 ```sh
 kiln vat knight.glb -mode bones -clips idle,walk,run -out-dir knight-vat
 ```
 
-The texels hold the rows of each matrix rather than a quaternion and translation, so joint and bind scales, uniform or not, play back exactly and the result matches linear blend skinning vertex for vertex. Matrix entries are signed and unbounded, so bones mode writes `exr-float` (default) or `exr-half` and refuses PNG; half floats keep about three significant digits, enough for small or distant characters.
+The texels hold the rows of each matrix rather than a quaternion and translation, so joint and bind scales, uniform or not, play back exactly and the result matches linear blend skinning vertex for vertex. Matrix entries are signed and unbounded, so bones mode writes `exr-float` (default), `exr-half` or `png16` and refuses `png8`; half floats keep about three significant digits, enough for small or distant characters. A `png16` texture remaps each texel's rgb, the row's first three entries, by `vat.json`'s `boneRange.scale` and its alpha, the row's translation, into `boneRange.translationMin`..`translationMax` for that row, which keeps positions within about 1e-4 of a model a few metres across.
 
 ## Clips
 
@@ -40,7 +40,7 @@ The texels hold the rows of each matrix rather than a quaternion and translation
 | `exr-half` | raw half floats | HDR import without remapping |
 | `exr-float` | raw 32-bit floats | exact positions over large distances |
 
-Import every texture as linear data, not sRGB, with point filtering and no mipmaps or compression; in a PNG rotation texture the alpha channel holds the quaternion's `w`, so it must not be premultiplied. Bones mode takes only the two EXR formats.
+Import every texture as linear data, not sRGB, with point filtering and no mipmaps or compression; in a PNG rotation texture the alpha channel holds the quaternion's `w`, so it must not be premultiplied. Bones mode takes `png16` and the two EXR formats.
 
 ## Layout
 
@@ -84,6 +84,8 @@ mat4 bone(float b, float row) {
     vec4 r0 = texelFetch(boneTex, ivec2(x, y), 0);
     vec4 r1 = texelFetch(boneTex, ivec2(x + 1.0, y), 0);
     vec4 r2 = texelFetch(boneTex, ivec2(x + 2.0, y), 0);
+    // png16 only, for each row ri = r0, r1, r2 (i = 0, 1, 2):
+    // ri = vec4((ri.xyz * 2.0 - 1.0) * scale, mix(translationMin[i], translationMax[i], ri.w));
     return transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
 }
 mat4 m = weights.x * bone(joints.x, row) + weights.y * bone(joints.y, row)
@@ -96,13 +98,13 @@ To blend between frames, decode both and interpolate: positions linearly, and in
 
 ## NSGo Game
 
-`-nsgo` adds a player for NSGo Game. It writes `nsgo/kiln_vat.wgsl`, a custom WGSL shader; `nsgo/<name>.material.yaml`, which binds `pos.png` and `norm.png` and holds the first clip's `vat.json` constants as params; and `nsgo/<name>.glb`. Beside `vat.json` it writes `<name>.scene.yaml`, which places the mesh with that material under a camera. NSGo Game names these files by their paths from the project root, which is the nearest directory at or above `-out-dir` that holds `game.yaml`. Inside a project, pass `kiln render` the project root with `-asset-root`.
+`-nsgo` adds a player for NSGo Game. It writes a custom WGSL shader for the bundle's mode, `nsgo/kiln_vat.wgsl`, `kiln_vat_rigid.wgsl` or `kiln_vat_bones.wgsl`; `nsgo/<name>.material.yaml`, which binds the bundle's textures and holds the first clip's `vat.json` constants as params; and `nsgo/<name>.glb`. Beside `vat.json` it writes `<name>.scene.yaml`, which places the mesh with that material under a camera. NSGo Game names these files by their paths from the project root, which is the nearest directory at or above `-out-dir` that holds `game.yaml`. Inside a project, pass `kiln render` the project root with `-asset-root`.
 
 ```sh
 kiln vat knight.glb -clip walk -nsgo -nsgo-time 0.4 -out-dir knight-vat
 kiln render knight-vat/knight.scene.yaml -device cpu -o walk.png
 ```
 
-The shader finds each vertex's texel from its vertex index, so `<name>.glb` holds the rest-pose mesh as one primitive in texel order. `-nsgo` takes `png8` or `png16` textures, which the shader decodes within `vat.json`'s bounds; a `png16` material asks NSGo Game to upload them as floats (`texturePrecision`), so they keep all 16 bits. The player plays soft mode only and refuses rigid and bones bundles.
+`<name>.glb` holds the mesh as one primitive. In soft mode it is the rest pose in texel order, since the shader finds each vertex's texel from its vertex index. In rigid mode it is the rest pose with each vertex's piece pivot and index in the `_VAT_PIECE` attribute, and in bones mode the bind-space mesh with its bone indices and weights in `_VAT_JOINTS` and `_VAT_WEIGHTS`; the material reads them through `vertexInputs`, and the shader skins the mesh itself. `-nsgo` takes PNG textures, which the shader decodes within `vat.json`'s ranges, and defaults bones mode to `png16`; a `png16` material asks NSGo Game to upload them as floats (`texturePrecision`), so they keep all 16 bits.
 
 The clip plays at the scene time plus the `vat_time` param, in seconds, so it runs as the game seeks the scene. `-nsgo-time` sets `vat_time`, which is the pose `kiln render` shows. To play another stacked clip, set `vat_start_row`, `vat_frame_count`, `vat_fps` and `vat_loop` from that clip's row in the `clips` table, in the material or in an object's `shaderParams`. The shader lights `vat_color` with the scene's lights, shadows and fog, and casts the shadow of the animated shape; the written scene has a key light and a hemisphere light. Its cull bounds grow until they hold every frame.

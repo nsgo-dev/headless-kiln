@@ -159,18 +159,20 @@ func vatBonesLayout(boneCount, maxWidth int) (texWidth, rowsPerFrame int, err er
 	return vatBoneTexels * perRow, (boneCount + perRow - 1) / perRow, nil
 }
 
-// resolveVATBonesFormat picks the texture format of a bones bundle: matrices hold signed, unbounded values, so only EXR is offered, and exr-float by default.
+// resolveVATBonesFormat picks the texture format of a bones bundle: matrices hold signed, unbounded values, so it offers exr-float (the default), exr-half and png16, which remaps them into the bundle's VATBoneRange; 8 bits are too coarse for skinning matrices.
 func resolveVATBonesFormat(format string, bitDepth int) (string, int, error) {
 	if bitDepth != 0 {
-		return "", 0, errors.New("vat bake: bit-depth applies to PNG formats; bones mode writes exr-half or exr-float")
+		return "", 0, errors.New("vat bake: bit-depth applies to soft and rigid PNG formats; bones mode writes png16, exr-half or exr-float")
 	}
 	switch format {
 	case "", VATFormatEXRFloat:
 		return VATFormatEXRFloat, 32, nil
 	case VATFormatEXRHalf:
 		return VATFormatEXRHalf, 16, nil
+	case VATFormatPNG16:
+		return VATFormatPNG16, 16, nil
 	}
-	return "", 0, fmt.Errorf("vat bake: bones mode writes %s or %s, got %q", VATFormatEXRHalf, VATFormatEXRFloat, format)
+	return "", 0, fmt.Errorf("vat bake: bones mode writes %s, %s or %s, got %q", VATFormatPNG16, VATFormatEXRHalf, VATFormatEXRFloat, format)
 }
 
 func bakeVATBones(
@@ -182,6 +184,7 @@ func bakeVATBones(
 	fps int,
 	explicit bool,
 	texWidth, texHeight, rowsPerFrame int,
+	format string,
 ) (*VATBakeResult, []VATClip) {
 	samplePositions := func() [][3]float64 {
 		fp := make([][3]float64, vertexCount)
@@ -227,6 +230,18 @@ func bakeVATBones(
 		vatClips[ci].Loop = loop
 	}
 
+	res := &VATBakeResult{
+		Metadata:      VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax, BoneCount: len(bt.bones), Bones: bt.names()},
+		PoseBoundsMin: boundsMin,
+		PoseBoundsMax: boundsMax,
+	}
+	// A png16 texture holds each matrix row remapped into the bundle's range; EXR holds it raw.
+	texel := func(_ int, v [4]float64) [4]float64 { return v }
+	if format == VATFormatPNG16 {
+		r := vatBoneRangeOf(frameMats)
+		res.Metadata.BoneRange = &r
+		texel = r.encode
+	}
 	perRow := texWidth / vatBoneTexels
 	grid := newVATGrid(texWidth, texHeight, [4]float64{})
 	for fi, mats := range frameMats {
@@ -234,14 +249,45 @@ func bakeVATBones(
 			x, y := vatBoneTexels*(b%perRow), fi*rowsPerFrame+b/perRow
 			// math3d.Mat4 is column-major: element (row r, col c) is m[c*4+r].
 			for r := range vatBoneTexels {
-				grid.Set(x+r, y, [4]float64{float64(m[r]), float64(m[4+r]), float64(m[8+r]), float64(m[12+r])})
+				grid.Set(x+r, y, texel(r, [4]float64{float64(m[r]), float64(m[4+r]), float64(m[8+r]), float64(m[12+r])}))
 			}
 		}
 	}
-	return &VATBakeResult{
-		Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax, BoneCount: len(bt.bones), Bones: bt.names()},
-		BoneEXR:  grid.Linear(),
-	}, vatClips
+	if format == VATFormatPNG16 {
+		res.BoneImage = grid.png(16, func(v [4]float64) [4]float64 { return v })
+	} else {
+		res.BoneEXR = grid.Linear()
+	}
+	return res, vatClips
+}
+
+// vatBoneRangeOf returns the range a png16 bones texture remaps every bone matrix of every frame into.
+func vatBoneRangeOf(frameMats [][]math3d.Mat4) VATBoneRange {
+	r := VATBoneRange{TranslationMin: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, TranslationMax: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}}
+	for _, mats := range frameMats {
+		for _, m := range mats {
+			for row := range vatBoneTexels {
+				for c := range 3 {
+					r.Scale = max(r.Scale, math.Abs(float64(m[c*4+row])))
+				}
+				t := float64(m[12+row])
+				r.TranslationMin[row], r.TranslationMax[row] = min(r.TranslationMin[row], t), max(r.TranslationMax[row], t)
+			}
+		}
+	}
+	if r.Scale <= 1e-12 {
+		r.Scale = 1
+	}
+	return r
+}
+
+// encode remaps row of a bone matrix, its three rotation and scale entries and its translation, into 0..1 as VATBoneRange describes.
+func (r VATBoneRange) encode(row int, v [4]float64) [4]float64 {
+	t := 0.0
+	if span := r.TranslationMax[row] - r.TranslationMin[row]; span > 1e-12 {
+		t = vatClamp01((v[3] - r.TranslationMin[row]) / span)
+	}
+	return [4]float64{vatClamp01(0.5 + 0.5*v[0]/r.Scale), vatClamp01(0.5 + 0.5*v[1]/r.Scale), vatClamp01(0.5 + 0.5*v[2]/r.Scale), t}
 }
 
 // staticSkin binds every part of a bones-mode mesh.glb to one skin of identity joints, one per bone in texture order, so JOINTS_0 indexes the texture's bones and importers keep the attribute.
