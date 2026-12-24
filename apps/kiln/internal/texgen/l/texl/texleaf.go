@@ -46,7 +46,8 @@ type txlfReport struct {
 	OutRoughness     string  `json:"outRoughness"`
 	OutHeight        string  `json:"outHeight"`
 	OutAO            string  `json:"outAO"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Preset           string  `json:"preset"`
 	Density          int     `json:"density"`
 	Wet              float64 `json:"wet"`
@@ -61,7 +62,8 @@ type txlfReport struct {
 
 type txlfOptions struct {
 	Preset  string
-	Size    int
+	Width   int
+	Height  int
 	Density int
 	Wet     float64
 	Veins   float64
@@ -124,7 +126,6 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out     string
 		preset  string
-		size    int
 		density int
 		wet     float64
 		veins   float64
@@ -134,7 +135,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, height, ao) (required)")
 	fs.StringVar(&preset, "preset", txlfDefaultPreset, "foliage surface `preset` ("+strings.Join(txlfPresetList, ", ")+")")
-	fs.IntVar(&size, "size", txlfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", txlfMinSize, txlfMaxSize))
+	size := clikit.SizeVar(fs, txlfDefaultSize, txlfMinSize, txlfMaxSize)
 	fs.IntVar(&density, "density", txlfDefaultDensity, fmt.Sprintf("leaf scatter `density` per tile (%d..%d)", txlfMinDensity, txlfMaxDensity))
 	fs.Float64Var(&wet, "wet", txlfDefaultWet, "surface `wetness` and roughness reduction (0..1; uses preset default when omitted)")
 	fs.Float64Var(&veins, "veins", txlfDefaultVeins, "leaf midrib and lateral `veins` normal relief strength (0..1)")
@@ -154,7 +155,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := txlfCheckIntRange("size", size, txlfMinSize, txlfMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := txlfCheckIntRange("density", density, txlfMinDensity, txlfMaxDensity); err != nil {
@@ -180,7 +181,8 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := txlfOptions{
 			Preset:  spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Density: density,
 			Wet:     effectiveWet,
 			Veins:   veins,
@@ -218,7 +220,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, density=%d, wet=%.2f, veins=%.2f, seed=%d, leaves=%d, coverage=%.3f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Preset, report.Density,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Preset, report.Density,
 				report.Wet, report.Veins, report.Seed, report.LeafCount, report.LeafCoverage, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -547,8 +549,8 @@ type txlfTwig struct {
 }
 
 func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	rng := txlfNewRNG(opts.Seed)
 
 	albR := make([]float64, total)
@@ -561,14 +563,15 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 	veinBuf := make([]float64, total)
 
 	noiseSeed := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0xa0761d6478bd642f
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	// Step 1: Tileable procedural substrate (loam, mossy humus, or dark hedge interior).
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			f1 := txlfPeriodicFBM(u, v, 6, 4, noiseSeed)
 			f2 := txlfPeriodicFBM(u, v, 18, 3, noiseSeed^0x3c6ef372fe94f82b)
 
@@ -661,21 +664,21 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 
 	// Step 3: Rasterize twigs (lower litter layer) with periodic wrapping.
 	for i := range twigs {
-		txlfStampTwig(&twigs[i], n, opts.Wet, albR, albG, albB, hBuf, rBuf, aoBuf)
+		txlfStampTwig(&twigs[i], w, h, opts.Wet, albR, albG, albB, hBuf, rBuf, aoBuf)
 	}
 
 	// Step 4: Rasterize leaves bottom-to-top with periodic wrapping, contact AO, curvature, and veins.
 	for i := range leaves {
-		txlfStampLeaf(&leaves[i], spec, opts, n, albR, albG, albB, hBuf, rBuf, aoBuf, covBuf, veinBuf)
+		txlfStampLeaf(&leaves[i], spec, opts, w, h, albR, albG, albB, hBuf, rBuf, aoBuf, covBuf, veinBuf)
 	}
 
 	// Step 5: Subtle rain-sheen / dampness micro-puddle pass on top when wet > 0.
 	if opts.Wet > 0 {
-		for y := 0; y < n; y++ {
-			v := (float64(y) + 0.5) * invN
-			row := y * n
-			for x := 0; x < n; x++ {
-				u := (float64(x) + 0.5) * invN
+		for y := 0; y < h; y++ {
+			v := (float64(y) + 0.5) * invH
+			row := y * w
+			for x := 0; x < w; x++ {
+				u := (float64(x) + 0.5) * invW
 				idx := row + x
 				sheenNoise := txlfPeriodicFBM(u, v, 10, 3, noiseSeed^0x94d049bb133111eb)
 				wetFactor := opts.Wet * (0.65 + 0.35*sheenNoise)
@@ -719,47 +722,46 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 	}
 
 	// Build output images.
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	// Normal strength scales with resolution so 256/512/1024 have consistent relief.
-	normScale := spec.normalStrength * (float64(n) / 256.0)
-	if normScale < 1.5 {
-		normScale = 1.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normScaleX := max(spec.normalStrength*(float64(w)/256.0), 1.5)
+	normScaleY := max(spec.normalStrength*(float64(h)/256.0), 1.5)
 
 	var sumLuma, sumRough, sumCov float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 			idx := row + x
 
 			// Periodic 3x3 Sobel gradient for smooth, seamless tangent-space normals.
-			tl := normH[ym1*n+xm1]
-			tc := normH[ym1*n+x]
-			tr := normH[ym1*n+xp1]
+			tl := normH[ym1*w+xm1]
+			tc := normH[ym1*w+x]
+			tr := normH[ym1*w+xp1]
 			ml := normH[row+xm1]
 			mr := normH[row+xp1]
-			bl := normH[yp1*n+xm1]
-			bc := normH[yp1*n+x]
-			br := normH[yp1*n+xp1]
+			bl := normH[yp1*w+xm1]
+			bc := normH[yp1*w+x]
+			br := normH[yp1*w+xp1]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * normScale * 0.25
-			ny := -dy * normScale * 0.25
+			nx := -dx * normScaleX * 0.25
+			ny := -dy * normScaleY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -767,7 +769,7 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 			nz *= invLen
 
 			// Local height-cavity AO combined with painter contact shadow AO.
-			avgNbr := (hBuf[ym1*n+x] + hBuf[yp1*n+x] + hBuf[row+xm1] + hBuf[row+xp1] + hBuf[ym2*n+x] + hBuf[yp2*n+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
+			avgNbr := (hBuf[ym1*w+x] + hBuf[yp1*w+x] + hBuf[row+xm1] + hBuf[row+xp1] + hBuf[ym2*w+x] + hBuf[yp2*w+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
 			cavity := txlfClamp01(1.0 - math.Max(0, avgNbr-hBuf[idx])*3.2)
 			finalAO := txlfClamp01(aoBuf[idx] * (0.65 + 0.35*cavity))
 
@@ -804,7 +806,7 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 
 	invTotal := 1.0 / float64(total)
 	report := txlfReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Preset:           opts.Preset,
 		Density:          opts.Density,
 		Wet:              opts.Wet,
@@ -816,6 +818,9 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 		MeanRoughness:    sumRough * invTotal,
 		SeamlessEdgeDiff: txlfSeamDiff(albedoImg),
 	}
+	if w == h {
+		report.Size = w
+	}
 
 	return txlfMaps{
 		albedo:    albedoImg,
@@ -826,25 +831,25 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 	}, report
 }
 
-func txlfStampTwig(tw *txlfTwig, n int, wet float64, albR, albG, albB, hBuf, rBuf, aoBuf []float64) {
+func txlfStampTwig(tw *txlfTwig, w, h int, wet float64, albR, albG, albB, hBuf, rBuf, aoBuf []float64) {
 	pad := tw.halfLen + tw.radius*3.0 + math.Abs(tw.bend)*tw.halfLen
-	radPx := int(math.Ceil(pad * float64(n)))
-	if radPx < 2 {
-		radPx = 2
-	}
-	cxPx := int(math.Floor(tw.cx * float64(n)))
-	cyPx := int(math.Floor(tw.cy * float64(n)))
-	invN := 1.0 / float64(n)
-	aa := 1.4 * invN
+	radPxX := max(int(math.Ceil(pad*float64(w))), 2)
+	radPxY := max(int(math.Ceil(pad*float64(h))), 2)
+	cxPx := int(math.Floor(tw.cx * float64(w)))
+	cyPx := int(math.Floor(tw.cy * float64(h)))
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	// The twig is rotated, so its antialiasing band uses the shorter side, whose pixels are the widest in tile units.
+	aa := 1.4 * (1.0 / float64(min(w, h)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((cyPx+dy)%n + n) % n
-		row := py * n
-		v := (float64(cyPx+dy) + 0.5) * invN
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((cyPx+dy)%h + h) % h
+		row := py * w
+		v := (float64(cyPx+dy) + 0.5) * invH
 		dv := v - tw.cy
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((cxPx+dx)%n + n) % n
-			u := (float64(cxPx+dx) + 0.5) * invN
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((cxPx+dx)%w + w) % w
+			u := (float64(cxPx+dx) + 0.5) * invW
 			du := u - tw.cx
 
 			lx := du*tw.cosA + dv*tw.sinA
@@ -888,27 +893,26 @@ func txlfStampTwig(tw *txlfTwig, n int, wet float64, albR, albG, albB, hBuf, rBu
 	}
 }
 
-func txlfStampLeaf(lf *txlfLeaf, spec txlfPresetSpec, opts txlfOptions, n int, albR, albG, albB, hBuf, rBuf, aoBuf, covBuf, veinBuf []float64) {
+func txlfStampLeaf(lf *txlfLeaf, spec txlfPresetSpec, opts txlfOptions, w, h int, albR, albG, albB, hBuf, rBuf, aoBuf, covBuf, veinBuf []float64) {
 	maxR := math.Max(lf.rx, lf.ry) * 1.28
-	radPx := int(math.Ceil(maxR * float64(n)))
-	if radPx < 2 {
-		radPx = 2
-	}
-	cxPx := int(math.Floor(lf.cx * float64(n)))
-	cyPx := int(math.Floor(lf.cy * float64(n)))
-	invN := 1.0 / float64(n)
+	radPxX := max(int(math.Ceil(maxR*float64(w))), 2)
+	radPxY := max(int(math.Ceil(maxR*float64(h))), 2)
+	cxPx := int(math.Floor(lf.cx * float64(w)))
+	cyPx := int(math.Floor(lf.cy * float64(h)))
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	invRx := 1.0 / math.Max(lf.rx, 1e-5)
 	invRy := 1.0 / math.Max(lf.ry, 1e-5)
-	aa := 1.6 / math.Max(2.0, math.Min(lf.rx, lf.ry)*float64(n))
+	aa := 1.6 / math.Max(2.0, math.Min(lf.rx, lf.ry)*float64(min(w, h)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((cyPx+dy)%n + n) % n
-		row := py * n
-		v := (float64(cyPx+dy) + 0.5) * invN
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((cyPx+dy)%h + h) % h
+		row := py * w
+		v := (float64(cyPx+dy) + 0.5) * invH
 		dv := v - lf.cy
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((cxPx+dx)%n + n) % n
-			u := (float64(cxPx+dx) + 0.5) * invN
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((cxPx+dx)%w + w) % w
+			u := (float64(cxPx+dx) + 0.5) * invW
 			du := u - lf.cx
 
 			// Local normalized leaf coordinates: lx along midrib [-1, 1], ly across blade [-1, 1].

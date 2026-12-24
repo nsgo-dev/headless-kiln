@@ -41,7 +41,8 @@ type tobsnRGB struct {
 
 type tobsnOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -64,7 +65,8 @@ type tobsnReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -110,7 +112,6 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -120,7 +121,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tobsnDefaultStyle, "obsidian volcanic glass `style` ("+strings.Join(tobsnValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tobsnDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tobsnMinSize, tobsnMaxSize))
+	size := clikit.SizeVar(fs, tobsnDefaultSize, tobsnMinSize, tobsnMaxSize)
 	fs.IntVar(&repeat, "repeat", tobsnDefaultRepeat, fmt.Sprintf("tileable pattern `repeat` density (%d..%d)", tobsnMinRepeat, tobsnMaxRepeat))
 	fs.StringVar(&tint, "tint", tobsnDefaultTint, "volcanic mineral sheen `tint` ("+strings.Join(tobsnValidTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tobsnDefaultWear, "volcanic ash dust, edge chipping, and abrasion `wear` (0..1)")
@@ -146,7 +147,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tobsnValidTints, ", "), tint)
 		}
 
-		if err := tobsnCheckIntRange("size", size, tobsnMinSize, tobsnMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tobsnCheckIntRange("repeat", repeat, tobsnMinRepeat, tobsnMaxRepeat); err != nil {
@@ -158,7 +159,8 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tobsnOptions{
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -192,7 +194,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -202,6 +204,9 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tobsnRound4(maps.meanAO),
 			SeamlessEdgeDiff: tobsnRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tobsnResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texobsidian"},
@@ -209,7 +214,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Tint, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -330,26 +335,27 @@ func tobsnNormalStrength(style string) float64 {
 }
 
 func tobsnSynthesize(opts tobsnOptions) tobsnMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tobsnEvaluatePixel(u, v, opts)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = s.height
 			cavityBuf[idx] = s.cavity
 
@@ -367,8 +373,8 @@ func tobsnSynthesize(opts tobsnOptions) tobsnMaps {
 		}
 	}
 
-	normalImg := tobsnComputeNormals(heightBuf, n, tobsnNormalStrength(opts.Style))
-	aoImg, meanAO := tobsnComputeAO(heightBuf, cavityBuf, n)
+	normalImg := tobsnComputeNormals(heightBuf, w, h, tobsnNormalStrength(opts.Style))
+	aoImg, meanAO := tobsnComputeAO(heightBuf, cavityBuf, w, h)
 	seamDiff := tobsnComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -758,19 +764,18 @@ func tobsnEvalMonolith(u, v float64, opts tobsnOptions, pal tobsnTintSpec) tobsn
 	}
 }
 
-func tobsnComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tobsnComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tobsnMod(y, n)*n+tobsnMod(x, n)]
+		return heightBuf[tobsnMod(y, h)*w+tobsnMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*(float64(w)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(h)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -783,8 +788,8 @@ func tobsnComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -802,32 +807,33 @@ func tobsnComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tobsnComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tobsnComputeAO(heightBuf, cavityBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tobsnMod(y, n)*n+tobsnMod(x, n)]
+		return heightBuf[tobsnMod(y, h)*w+tobsnMod(x, w)]
 	}
 
-	r1 := tobsnMaxInt(1, n/128)
-	r2 := tobsnMaxInt(2, n/48)
+	// The horizon rings reach the same fraction of the tile along each axis.
+	r1x, r1y := tobsnMaxInt(1, w/128), tobsnMaxInt(1, h/128)
+	r2x, r2y := tobsnMaxInt(2, w/48), tobsnMaxInt(2, h/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - hc
 				if dh1 > 0 {
 					occ += math.Min(dh1*2.4, 0.45)
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - hc
 				if dh2 > 0 {
 					occ += math.Min(dh2*1.6, 0.35)
 				}
@@ -838,7 +844,7 @@ func tobsnComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tobsnComputeSeamDiff(img image.Image) float64 {

@@ -173,7 +173,8 @@ func TestTexLinenSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tlnenSynthesize(tlnenOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 8,
 				Wear:   tlnenStyleDefaultWear(style),
 				Seed:   42,
@@ -206,7 +207,8 @@ func TestTexLinenSeamlessTileability(t *testing.T) {
 func TestTexLinenDeterminismAndSeedVariation(t *testing.T) {
 	opts := tlnenOptions{
 		Style:  "natural",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 8,
 		Wear:   0.25,
 		Seed:   777,
@@ -245,7 +247,8 @@ func TestTexLinenTintAndWear(t *testing.T) {
 	}
 	tinted := tlnenSynthesize(tlnenOptions{
 		Style:   "natural",
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  6,
 		HasTint: true,
 		TintHex: normHex,
@@ -263,8 +266,8 @@ func TestTexLinenTintAndWear(t *testing.T) {
 		t.Fatalf("indigo tint did not dominate blue channel: R=%.0f G=%.0f B=%.0f", sumR, sumG, sumB)
 	}
 
-	lowWear := tlnenSynthesize(tlnenOptions{Style: "damask", Size: 48, Repeat: 6, Wear: 0.0, Seed: 42})
-	highWear := tlnenSynthesize(tlnenOptions{Style: "damask", Size: 48, Repeat: 6, Wear: 0.9, Seed: 42})
+	lowWear := tlnenSynthesize(tlnenOptions{Style: "damask", Width: 48, Height: 48, Repeat: 6, Wear: 0.0, Seed: 42})
+	highWear := tlnenSynthesize(tlnenOptions{Style: "damask", Width: 48, Height: 48, Repeat: 6, Wear: 0.9, Seed: 42})
 	if highWear.meanRoughness <= lowWear.meanRoughness+0.05 {
 		t.Fatalf("expected high wear roughness (%.4f) > low wear roughness (%.4f)", highWear.meanRoughness, lowWear.meanRoughness)
 	}

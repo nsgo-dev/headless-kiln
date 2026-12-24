@@ -42,7 +42,8 @@ var TexleatherstitchCommand = &clikit.Command{
 
 type tlthsConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tlthsRGB
@@ -63,7 +64,8 @@ type tlthsOutputs struct {
 type tlthsReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -117,7 +119,6 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -127,7 +128,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&style, "style", tlthsDefaultStyle, "stitched leather `style` ("+strings.Join(tlthsStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tlthsDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tlthsMinSize, tlthsMaxSize))
+	size := clikit.SizeVar(fs, tlthsDefaultSize, tlthsMinSize, tlthsMaxSize)
 	fs.IntVar(&repeat, "repeat", tlthsDefaultRepeat, fmt.Sprintf("leather panel grid tile `repeat` count across U and V (%d..%d)", tlthsMinRepeat, tlthsMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for base leather hide")
 	fs.Float64Var(&wear, "wear", tlthsDefaultWear, fmt.Sprintf("edge scuffing, pull-up patina, and crease wear `intensity` (%g..%g; uses style default when omitted)", tlthsMinWear, tlthsMaxWear))
@@ -147,7 +148,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tlthsIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tlthsStyleNames, ", "), style)
 		}
-		if err := tlthsCheckIntRange("size", size, tlthsMinSize, tlthsMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tlthsCheckIntRange("repeat", repeat, tlthsMinRepeat, tlthsMaxRepeat); err != nil {
@@ -182,7 +183,8 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := tlthsConfig{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tint,
 			TintRGB: tintRGB,
@@ -203,7 +205,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, stitch=%.3f, wearCov=%.3f, seam=%.4f)\n",
-				report.Maps.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+				report.Maps.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.StitchCoverage, report.WearCoverage, report.SeamlessEdgeDiff)
 		}
@@ -349,8 +351,8 @@ func tlthsGenerateFiles(out string, cfg tlthsConfig) (tlthsReport, error) {
 }
 
 func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
-	n := cfg.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := cfg.Width, cfg.Height
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -358,17 +360,18 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	creviceAO := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	creviceAO := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumStitch, sumWear float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	seedU := uint64(cfg.Seed)*0x9e3779b97f4a7c15 ^ 0xbf58476d1ce4e5b9
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			var smp tlthsSample
 			switch cfg.Style {
 			case "saddle":
@@ -381,10 +384,10 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 				smp = tlthsEvalSaddle(u, v, cfg, seedU)
 			}
 
-			idx := y*n + x
-			h := tlthsClamp01(smp.height)
+			idx := y*w + x
+			hv := tlthsClamp01(smp.height)
 			r := tlthsClamp01(smp.roughness)
-			heights[idx] = h
+			heights[idx] = hv
 			creviceAO[idx] = tlthsClamp01(smp.creviceAO)
 
 			c := tlthsClampRGB(smp.albedo)
@@ -396,7 +399,7 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 			})
 			ru8 := tlthsToU8(r)
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: ru8, G: ru8, B: ru8, A: 255})
-			hu8 := tlthsToU8(h)
+			hu8 := tlthsToU8(hv)
 			heightImg.SetNRGBA(x, y, color.NRGBA{R: hu8, G: hu8, B: hu8, A: 255})
 
 			sumLuma += 0.2126*c.r + 0.7152*c.g + 0.0722*c.b
@@ -407,45 +410,37 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 	}
 
 	// Derive tangent-space normal map and cavity ambient occlusion with toroidal wrapping.
-	normalStrength := tlthsStyleNormalStrength(cfg.Style) * (float64(n) / 256.0)
-	if normalStrength < 1.5 {
-		normalStrength = 1.5
-	}
-	if normalStrength > 14.0 {
-		normalStrength = 14.0
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalStrengthX := min(max(tlthsStyleNormalStrength(cfg.Style)*(float64(w)/256.0), 1.5), 14.0)
+	normalStrengthY := min(max(tlthsStyleNormalStrength(cfg.Style)*(float64(h)/256.0), 1.5), 14.0)
 
 	var sumAO float64
-	aoRadius := n / 64
-	if aoRadius < 1 {
-		aoRadius = 1
-	}
-	if aoRadius > 6 {
-		aoRadius = 6
-	}
+	// The cavity probe reaches the same fraction of the tile along each axis.
+	aoRadiusX := min(max(w/64, 1), 6)
+	aoRadiusY := min(max(h/64, 1), 6)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 Sobel gradient on periodic height field.
-			tl := heights[ym*n+xm]
-			tc := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			ml := heights[y*n+xm]
-			mr := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			bc := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normalStrength * 0.25
-			ny := -dy * normalStrength * 0.25
+			nx := -dx * normalStrengthX * 0.25
+			ny := -dy * normalStrengthY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -460,33 +455,33 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 			})
 
 			// Horizon-style local cavity AO on periodic height field combined with geometric crevice AO.
-			hCenter := heights[y*n+x]
+			hCenter := heights[y*w+x]
 			var occ float64
 			samples := 0
 			for _, off := range [][2]int{
-				{-aoRadius, 0}, {aoRadius, 0}, {0, -aoRadius}, {0, aoRadius},
-				{-aoRadius, -aoRadius}, {aoRadius, -aoRadius}, {-aoRadius, aoRadius}, {aoRadius, aoRadius},
+				{-aoRadiusX, 0}, {aoRadiusX, 0}, {0, -aoRadiusY}, {0, aoRadiusY},
+				{-aoRadiusX, -aoRadiusY}, {aoRadiusX, -aoRadiusY}, {-aoRadiusX, aoRadiusY}, {aoRadiusX, aoRadiusY},
 			} {
-				sx := (x + off[0] + n) % n
-				sy := (y + off[1] + n) % n
-				diff := heights[sy*n+sx] - hCenter
+				sx := (x + off[0] + w) % w
+				sy := (y + off[1] + h) % h
+				diff := heights[sy*w+sx] - hCenter
 				if diff > 0 {
 					occ += diff
 				}
 				samples++
 			}
 			cavity := tlthsClamp01(1.0 - (occ/float64(samples))*3.0)
-			aoVal := tlthsClamp01(cavity * creviceAO[y*n+x])
+			aoVal := tlthsClamp01(cavity * creviceAO[y*w+x])
 			aou8 := tlthsToU8(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: aou8, G: aou8, B: aou8, A: 255})
 			sumAO += aoVal
 		}
 	}
 
-	totalPix := float64(n * n)
+	totalPix := float64(w * h)
 	seamDiff := tlthsSeamlessEdgeDiff(albedoImg)
 
-	return tlthsMaps{
+	maps := tlthsMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -494,7 +489,7 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 		height:    heightImg,
 		report: tlthsReport{
 			Style:            cfg.Style,
-			Size:             cfg.Size,
+			Resolution:       [2]int{w, h},
 			Repeat:           cfg.Repeat,
 			Tint:             cfg.Tint,
 			Wear:             cfg.Wear,
@@ -507,6 +502,10 @@ func tlthsSynthesize(cfg tlthsConfig) tlthsMaps {
 			SeamlessEdgeDiff: seamDiff,
 		},
 	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps
 }
 
 func tlthsStyleNormalStrength(style string) float64 {

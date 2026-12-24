@@ -108,7 +108,8 @@ func TestTexLouverSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tlovrSynthesize(tlovrOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 6,
 				Wear:   0.25,
 				Seed:   42,
@@ -137,7 +138,8 @@ func TestTexLouverDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tlovrStyles {
 		opts := tlovrOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.35,
 			Seed:   777,
@@ -177,7 +179,8 @@ func TestTexLouverTintAndWear(t *testing.T) {
 	}
 	redMap := tlovrSynthesize(tlovrOptions{
 		Style:   "shutter",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Tint:    "#b83024",
 		TintRGB: redRGB,
@@ -201,7 +204,8 @@ func TestTexLouverTintAndWear(t *testing.T) {
 	}
 	navyMap := tlovrSynthesize(tlovrOptions{
 		Style:   "vent",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Tint:    "navy",
 		TintRGB: navyRGB,
@@ -219,8 +223,8 @@ func TestTexLouverTintAndWear(t *testing.T) {
 		t.Fatalf("navy tint did not boost B over R: R=%.0f G=%.0f B=%.0f", sumR, sumG, sumB)
 	}
 
-	cleanVent := tlovrSynthesize(tlovrOptions{Style: "vent", Size: 64, Repeat: 4, Wear: 0.0, Seed: 42})
-	wornVent := tlovrSynthesize(tlovrOptions{Style: "vent", Size: 64, Repeat: 4, Wear: 0.9, Seed: 42})
+	cleanVent := tlovrSynthesize(tlovrOptions{Style: "vent", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 42})
+	wornVent := tlovrSynthesize(tlovrOptions{Style: "vent", Width: 64, Height: 64, Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornVent.MeanRoughness <= cleanVent.MeanRoughness+0.04 {
 		t.Fatalf("expected worn vent roughness (%.4f) > clean vent roughness (%.4f)", wornVent.MeanRoughness, cleanVent.MeanRoughness)
 	}
