@@ -145,6 +145,7 @@ kiln gen tex asphalt [flags]
 | `-paint-color #RRGGBB` | `#e6e2d5` | road marking paint #RRGGBB hex color |
 | `-puddles coverage` |  | rain puddle wet coverage (0..1) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk) |
 | `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -250,6 +251,7 @@ kiln gen tex bamboo [flags]
 | `-poles int` | `8` | vertical bamboo poles or weave repeats across X (2..32) |
 | `-preset preset` | `stalks` | bamboo surface preset (stalks, woven, green, smoked, fence) |
 | `-seed seed` | `1` | deterministic integer seed for pole variation and fiber detail |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-weathering intensity` | `0.25` | age mottling, sun-bleach, and patina intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -328,6 +330,7 @@ kiln gen tex bark [flags]
 | `-o file` |  | output tree bark texture PNG file (required) |
 | `-scale frequency` | `6` | integer periodic base frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-species species` | `oak` | tree bark species (oak, birch, pine, redwood, charred) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -451,6 +454,7 @@ kiln gen tex bone [flags]
 | `-preset preset` | `weathered` | bone material preset (weathered, ivory, porous, fossil, ossuary) |
 | `-scale scale` | `1` | feature tiling scale multiplier (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for bone grain, cracks, and layout |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex braid
@@ -474,7 +478,7 @@ kiln gen tex braid [flags]
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
 | `-seed seed` | `42` | deterministic integer seed for fiber, tonal, and wear variation |
-| `-size size` | `256` | square texture size in pixels (16..2048; overridden by -width/-height) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-strands count` | `4` | periodic braid repeat count per tile (1..16) |
 | `-style style` | `rope` | braid material style (rope, wicker, wire) |
 | `-tightness tightness` | `0.72` | braid weave packing tightness (0.2..1) |
@@ -549,6 +553,7 @@ kiln gen tex brickwall [flags]
 | `-out-roughness file` |  | optional companion roughness map PNG file |
 | `-rows rows` | `8` | brick grid rows across Y (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-squash multiplier` | `1` | with -bond node, horizontal brick width multiplier on squash rows (0.1..16) |
 | `-squash-freq N` | `2` | with -bond node, apply the squash every N rows (1..64) |
 | `-wear strength` | `0.25` | surface chipping and weathering strength (0..1) |
@@ -630,6 +635,7 @@ kiln gen tex camo [flags]
 | `-scale frequency` | `4` | integer periodic base frequency for seamless tiling (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-sharpness crispness` | `1` | edge crispness from soft spray (0) to hard paint (1) (0..1) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex canvas
@@ -692,6 +698,7 @@ kiln gen tex carbon [flags]
 | `-out-roughness file` |  | optional auxiliary roughness map PNG file |
 | `-scale scale` | `16` | weave or flake repeat scale (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `twill` | carbon composite style (twill, plain, kevlar, forged, hexmesh) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -771,6 +778,7 @@ kiln gen tex carpet [flags]
 | `-preset preset` | `crimson-gold` | color palette preset (crimson-gold, overlook-orange, royal-navy, tatami-straw, emerald-velvet, charcoal-office) |
 | `-scale count` | `4` | integer motif repeat count across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-wear wear` | `0.1` | traffic-path fading and pile compression wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -834,6 +842,7 @@ kiln gen tex caustic [flags]
 | `-phase phase` |  | periodic animation phase in \[0, 1) where 0 and 1 match identically |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-sharpness exponent` | `3.5` | caustic filament contrast exponent (0.5..16) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex ceramic
@@ -864,6 +873,7 @@ kiln gen tex ceramic [flags]
 | `-preset preset` |  | tile colour preset of the tile layout generator (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern); it takes -pattern and its own defaults for -rows, -cols and -grout, and -color1 and -grout-color override the preset's colours |
 | `-rows rows` | `8` | tile grid rows across Y (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `subway` | ceramic tile style (subway, mosaic, zellige, scallop, azulejo) |
 | `-variation amount` | `0.12` | with -preset, per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
 | `-wear wear` | `0.1` | grout grime and glaze crazing wear (0..1) |
@@ -990,6 +1000,7 @@ kiln gen tex chainmail [flags]
 | `-rust amount` | `0.1` | rust and tarnish weathering amount (0..1) |
 | `-rust-color color` | `#8B421E` | rust and oxidation hex RGB color (e.g. #8B421E) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-transparent` |  | emit transparent alpha (A=0) in open gaps between rings for alpha-cutout armor |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 | `-wire ratio` | `0.24` | wire or ring thickness ratio (0.1..0.45) |
@@ -1009,18 +1020,18 @@ kiln gen tex checker [flags]
 | `-cols columns` | `8` | even checker columns across X (2..256) |
 | `-grout width` |  | recessed tile grout seam width relative to cell (0..0.25) |
 | `-grout-color #RRGGBB` | `#555555` | recessed grout seam #RRGGBB hex color |
-| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-height height` | `512` | output texture height in pixels (16..2048) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `color` | output mode (color, mask, height) |
 | `-o file` |  | output checker texture PNG file (required) |
 | `-rows rows` | `8` | even checker rows across Y (2..256) |
 | `-scale cells` |  | even checker cells for both -cols and -rows (2..256; overridden by -cols/-rows) |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-softness falloff` | `0.01` | anti-aliased edge smoothing falloff (0..0.25) |
 | `-style style` | `classic` | checker pattern style (classic, diamond, octagonal, nested) |
 | `-wear amount` |  | seeded periodic tile tint and grain amount (0..1) |
-| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+| `-width width` | `512` | output texture width in pixels (16..2048) |
 
 ## kiln gen tex checkerplate
 
@@ -1084,6 +1095,7 @@ kiln gen tex chevron [flags]
 | `-preset preset` | `parquet` | chevron material preset (parquet, safety, marble, fabric, scifi) |
 | `-rows count` | `8` | number of chevron strips along V count (1..64) |
 | `-seed seed` | `1` | deterministic integer seed for grain, veining, and wear variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-wear intensity` | `0.25` | scuff, chipping, and aging wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -1150,6 +1162,7 @@ kiln gen tex circuitry [flags]
 | `-pad-color #RRGGBB` |  | optional via pad #RRGGBB hex color override |
 | `-preset preset` |  | draw a 45-degree circuit board with microchips in this palette preset (pcb-green, cyber-cyan, crimson-core, gold-wafer, blueprint) instead of a -style: -width and -height are 16..4096, -grid 8..128, -density 0.1..1, -chips 0..32, -seed defaults to 1, -mode is albedo or height (grayscale height and emissive mask), and -trace-width and -glow apply |
 | `-seed seed` | `42` | deterministic routing and chip layout seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `pcb` | circuitry visual style (pcb, cyberpunk, gold, blueprint, alien) |
 | `-trace-color #RRGGBB` |  | optional conductive trace #RRGGBB hex color override |
 | `-trace-width pixels` | `2.5` | with -preset, trace line width in pixels (0.8..16) |
@@ -1195,6 +1208,7 @@ kiln gen tex clouds [flags]
 | `-scale frequency` | `4` | base periodic cell frequency for seamless tiling (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-shadow #RRGGBB` |  | cloud underside/secondary #RRGGBB hex color (defaults to mode palette) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-sky #RRGGBB` |  | background sky #RRGGBB hex color (defaults to mode palette) |
 | `-softness softness` | `0.35` | cloud edge transition softness (0.05..1) |
 | `-warp strength` | `0.6` | domain-warp turbulence strength (0..4) |
@@ -1229,6 +1243,7 @@ kiln gen tex cobblestone [flags]
 | `-roundness rounding` | `0.5` | stone crown dome and bevel rounding (0..1) |
 | `-scale count` | `8` | tile cell grid count for seamless tiling (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex cobblestreet
@@ -1270,6 +1285,7 @@ kiln gen tex concrete [flags]
 | `-preset preset` | `raw-gray` | material color preset (raw-gray, weathered-bunker, wet-asphalt, warm-limestone, painted-industrial) |
 | `-scale frequency` | `4` | periodic panel/cell frequency (1..32) |
 | `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex concreteform
@@ -1381,6 +1397,7 @@ kiln gen tex coral [flags]
 | `-ridge-freq frequency` | `1` | labyrinth ridge and corallite frequency multiplier (0.25..4) |
 | `-scale scale` | `1` | overall seamless tiling scale (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for coral colony variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wetness wetness` | `0.45` | marine moisture sheen wetness lowering roughness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -1408,6 +1425,7 @@ kiln gen tex cork [flags]
 | `-preset preset` | `board` | cork material preset (board, natural, smoked, raw, tiled) |
 | `-scale scale` | `1` | pattern tiling frequency scale (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for cork granule and pore layout |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wear wear` | `0.25` | pin-hole, scuff, lichen, and chamfer wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -1442,7 +1460,7 @@ kiln gen tex corrugated [flags]
 | --- | --- | --- |
 | `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex color override |
 | `-depth depth` | `1` | corrugation profile relief depth (0.1..2) |
-| `-height height` |  | optional output texture height in pixels (16..4096; 0 uses -size) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
 | `-o file` |  | output primary corrugated metal PNG file (required) |
@@ -1454,10 +1472,10 @@ kiln gen tex corrugated [flags]
 | `-ribs ribs` | `8` | corrugated ribs across tile width (2..64) |
 | `-seams seams` | `2` | horizontal sheet overlap seams per tile (0..8) |
 | `-seed seed` | `1` | deterministic integer seed for spangle, rust, and weathering |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `galvanized` | corrugated metal style (galvanized, container, rusted, painted) |
 | `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1) |
-| `-width width` |  | optional output texture width in pixels (16..4096; 0 uses -size) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex corrugatedrust
 
@@ -1645,7 +1663,7 @@ kiln gen tex damascus [flags]
 | --- | --- | --- |
 | `-etch depth` | `0.6` | acid-etch relief and micro-groove depth (0..1) |
 | `-hammer intensity` | `0.25` | forged hammer dimple intensity (0..1) |
-| `-height height` |  | optional output texture height in pixels (16..4096; overrides -size) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers count` | `10` | folded billet lamination band count (2..32) |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, height, ao) |
@@ -1657,10 +1675,10 @@ kiln gen tex damascus [flags]
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
 | `-seed seed` | `1` | deterministic integer seed for swirl and hammer variation |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `steel` | folded-metal style (steel, mokume, valyrian) |
 | `-warp strength` | `0.75` | domain-warp swirl turbulence strength (0..2) |
-| `-width width` |  | optional output texture width in pixels (16..4096; overrides -size) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex decal
 
@@ -1680,6 +1698,7 @@ kiln gen tex decal [flags]
 | `-o file` |  | output alpha-transparent decal PNG file (required) |
 | `-radius radius` | `0.72` | normalized outer decal radius (0.15..0.92) |
 | `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack) |
 | `-width width` | `512` | output decal width in pixels (32..4096) |
 
@@ -1702,6 +1721,7 @@ kiln gen tex denim [flags]
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-scale frequency` | `32` | thread repeat frequency across the tile (4..256) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap) |
 | `-warp-color #RRGGBB` |  | warp yarn #RRGGBB hex color (defaults per style) |
 | `-wear intensity` | `0.2` | stonewash fading and fuzz distress intensity (0..1) |
@@ -1787,6 +1807,7 @@ kiln gen tex dirt [flags]
 | `-pebbles density` | `0.25` | embedded small pebble density (0..1) |
 | `-scale frequency` | `8` | primary soil, crack, or furrow frequency (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `loam` | dirt terrain style (loam, cracked, plowed, trail, redclay) |
 | `-wet wetness` |  | soil moisture and mud wetness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -1812,6 +1833,7 @@ kiln gen tex dots [flags]
 | `-radius radius` | `0.32` | dot radius as a fraction of cell pitch (0.05..0.48) |
 | `-rows rows` | `12` | dot grid rows across the tile (2..128; odd counts round up to even for hex-stagger) |
 | `-seed seed` | `1` | deterministic RNG seed for scatter positions and subtle dot-size variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-softness softness` | `0.04` | anti-alias edge softness fraction (0..0.5) |
 | `-transparent` |  | render on a transparent alpha background for UI and decal overlays |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -1852,6 +1874,7 @@ kiln gen tex fabric [flags]
 | `-preset preset` | `linen` | color palette preset (linen, denim, burlap, crimson-tartan, gambeson, steel-mail) |
 | `-roughness strength` | `0.15` | fiber micro-variation and fuzz noise strength (0..1) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-threads count` | `32` | seamless thread or cell repeat count across the tile (4..256) |
 | `-warp #RRGGBB` |  | optional warp #RRGGBB hex color override |
 | `-weave weave` | `plain` | fabric weave pattern (plain, twill, tartan, quilted, chainmail) |
@@ -1902,6 +1925,7 @@ kiln gen tex feather [flags]
 | `-preset preset` | `hawk` | plumage species preset (hawk, peacock, swan, raven, parrot) |
 | `-rows rows` | `6` | overlapping feather rows across the tile (2..32) |
 | `-seed seed` | `1` | deterministic integer seed for feather jitter, barring, and barb variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex felt
@@ -1928,6 +1952,7 @@ kiln gen tex felt [flags]
 | `-preset preset` | `baize` | felt material preset (baize, acoustic, yurt, craft, hat) |
 | `-scale scale` | `1` | fiber and mottling tiling scale (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for fiber layout and wear variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wear wear` | `0.3` | chalk, ball-track, brushed sheen, or mottling wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -1949,6 +1974,7 @@ kiln gen tex fire [flags]
 | `-palette palette` | `fire` | temperature color palette (fire, plasma, fel, soul) |
 | `-phase phase` |  | periodic rising turbulence phase in \[0, 1) for seamless looping flipbooks |
 | `-seed seed` | `1` | deterministic RNG seed for turbulence synthesis |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-style style` | `flame` | fire VFX sprite style (flame, fireball, thruster, wisp) |
 | `-turbulence distortion` | `0.6` | turbulent upward fBm curl distortion (0..2) |
 | `-width width` | `256` | output sprite width in pixels (32..4096) |
@@ -2013,7 +2039,7 @@ kiln gen tex flow [flags]
 | `-octaves octaves` | `3` | periodic curl fBM octaves (1..8) |
 | `-scale scale` | `4` | integer periodic curl frequency scale (1..64) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..4096; overridden by -width/-height) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-spiral spiral` |  | inward/outward vortex spiral factor (-1..1) |
 | `-strength multiplier` | `1` | velocity field magnitude multiplier (non-zero, -16..16; negative reverses the flow) |
 | `-turbulence amount` | `0.35` | curl eddy perturbation amount (0..8) |
@@ -2043,6 +2069,7 @@ kiln gen tex foam [flags]
 | `-ridge-count count` | `4` | acoustic wedge or EVA diamond tread count (1..16) |
 | `-scale scale` | `1` | pattern tiling scale multiplier (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for cellular and noise variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wear wear` | `0.15` | surface scuffing, compression, and aging wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -2089,6 +2116,7 @@ kiln gen tex foliagecard [flags]
 | `-out-translucency file` |  | optional companion translucency mask PNG file |
 | `-season palette` |  | draw a single RGBA alpha-cutout card in this seasonal colour palette (summer, spring, autumn, winter, alien) instead, of -kind branch, fern, grass-tuft, palm, ivy (branch when unset), with -density as its number of leaves, blades or leaflet pairs (4..128, 18 when unset) and -mode albedo or mask; it takes -width (64..4096), -height and -seed, and none of the card maps' own flags |
 | `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-stem-color color` | `#5a4228` | woody stem hex RGB color (e.g. #5a4228) |
 | `-width width` | `512` | output foliage card width in pixels (16..4096) |
 
@@ -2130,6 +2158,7 @@ kiln gen tex fur [flags]
 | `-preset preset` | `timber-wolf` | coat color palette preset (timber-wolf, grizzly-brown, arctic-white, bengal-orange, savanna-gold, cream-wool) |
 | `-scale frequency` | `8` | integer periodic clump/pattern frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-wave waviness` | `0.35` | natural strand curl and waviness (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
@@ -2152,6 +2181,7 @@ kiln gen tex gem [flags]
 | `-preset preset` | `amethyst` | gemstone palette preset (amethyst, ruby, emerald, sapphire, citrine, obsidian-prism) |
 | `-scale frequency` | `8` | integer periodic crystal facet frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-sparkle intensity` | `0.4` | specular facet highlight glint intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2194,6 +2224,7 @@ kiln gen tex glass [flags]
 | `-phase phase` |  | periodic downward rain-scroll phase in \[0, 1) where 0 and 1 match identically |
 | `-scale frequency` | `12` | integer periodic droplet, flute, or cell frequency (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-tint #RRGGBB` | `#BAE6FD` | glass #RRGGBB hex tint color |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
@@ -2215,6 +2246,7 @@ kiln gen tex gold [flags]
 | `-preset preset` | `royal-gold` | metal alloy color preset (royal-gold, antique-bronze, rose-gold, sterling-silver, damascus-steel, eldorado-jade) |
 | `-scale scale` | `8` | integer periodic motif scale across the texture (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-tarnish amount` | `0.2` | antique oxidation and recess tarnish amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
@@ -2252,16 +2284,16 @@ kiln gen tex gradient [flags]
 | `-center-x x` | `0.5` | normalized center x coordinate (0..1) |
 | `-center-y y` | `0.5` | normalized center y coordinate (0..1) |
 | `-dither` |  | apply ordered 4x4 Bayer dithering to reduce 8-bit banding |
-| `-height height` |  | output texture height in pixels (1..4096; defaults to -size) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-invert` |  | invert gradient factor (1 - fac) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output gradient PNG file (required) |
 | `-repeat mode` | `clamp` | coordinate wrap mode (clamp, repeat, pingpong) |
 | `-scale scale` | `1` | gradient coordinate scale (0.001..1000) |
-| `-size pixels` | `512` | square texture pixels (1..4096) when -width or -height is unset |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-stops stops` | `#000000,#ffffff` | comma-separated #RRGGBB, #RRGGBBAA, or pos:#RRGGBB color ramp stops |
 | `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, spherical, quadratic-sphere, radial, diamond) |
-| `-width width` |  | output texture width in pixels (1..4096; defaults to -size) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex graffitiwall
 
@@ -2340,6 +2372,7 @@ kiln gen tex grass [flags]
 | `-preset preset` | `spring` | foliage color palette preset (spring, dry-savanna, forest-deep, autumn-gold, alien-teal) |
 | `-scale frequency` | `8` | base integer periodic frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex gravel
@@ -2363,6 +2396,7 @@ kiln gen tex gravel [flags]
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-scale density` | `12` | primary stone grid density across tile (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-soil-color #RRGGBB` |  | substrate soil or sand #RRGGBB hex color (defaults to style palette) |
 | `-style style` | `crushed` | gravel surface style (crushed, river, ballast, scree, shingle) |
 | `-wet wetness` |  | surface wetness darkening albedo and lowering roughness (0..1) |
@@ -2408,6 +2442,7 @@ kiln gen tex grid [flags]
 | `-minor-width pixels` | `1` | minor line thickness in pixels (0..32; 0 hides minor lines) |
 | `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle) |
 | `-o file` |  | output grid texture PNG file (required) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-subdiv multiplier` | `4` | minor subdivisions per major cell or polar spoke multiplier (1..32) |
 | `-transparent` |  | render on a transparent alpha background for HUD and decal overlays |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -2431,6 +2466,7 @@ kiln gen tex grime [flags]
 | `-o file` |  | output grime mask or composited PNG file (required) |
 | `-scale scale` | `6` | procedural pattern frequency scale (>0) |
 | `-seed seed` | `1` | deterministic noise seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-streak-length factor` | `0.7` | vertical drip elongation factor for streaks style (0..1) |
 | `-style style` | `streaks` | grime weathering style (streaks, ground, splatter or soot) |
 | `-width width` | `256` | output mask width in pixels when -in is not given (1..4096) |
@@ -2463,6 +2499,7 @@ kiln gen tex haircard [flags]
 | `-root-color #rrggbb` | `#2b1a10` | strand root sRGB #rrggbb |
 | `-roughness 0..1` | `0.3` | per-strand frizz, 0..1 |
 | `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-strands N` | `96` | strands N per tile (1..2048) |
 | `-taper 0..1` | `0.25` | tip width as a share of the root width, 0..1 |
 | `-thickness pixels` | `1.6` | root strand width in pixels (0.3..16) |
@@ -2509,6 +2546,7 @@ kiln gen tex hexgrid [flags]
 | `-o file` |  | output hex-grid texture PNG file (required) |
 | `-rows rows` | `8` | vertical hex rows (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-style style` | `shield` | hex-grid visual style (shield, armor, honeycomb, height, mask) |
 | `-variation variation` | `0.25` | per-cell deterministic brightness and color variation in \[0, 1\] |
 | `-width width` | `256` | output texture width in pixels (32..4096) |
@@ -2573,6 +2611,7 @@ kiln gen tex hologram [flags]
 | `-out-emissive file` |  | optional auxiliary opaque bloom-ready emissive PNG file |
 | `-phase phase` |  | animation scroll and pulse phase (0..1) |
 | `-seed seed` | `1` | deterministic integer seed for glitch bands, glyphs, and impact ripples |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `scanline` | hologram style (scanline, shield, hud, matrix, wiregrid) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2636,6 +2675,7 @@ kiln gen tex houndstooth [flags]
 | `-preset preset` | `classic` | houndstooth fabric preset (classic, tweed, puppytooth, glencheck, upholstery) |
 | `-scale scale` | `4` | houndstooth motif repeat scale per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for yarn slubs, fiber fuzz, and wear |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-thread-count count` | `8` | warp/weft yarns per motif count (4..32) |
 | `-wear wear` | `0.15` | fabric pilling and dye fading wear (0..1) |
 | `-weave-depth depth` | `0.55` | yarn twill relief and crevice depth (0..1) |
@@ -2660,6 +2700,7 @@ kiln gen tex ice [flags]
 | `-o file` |  | output ice texture PNG file (required) |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `glacier` | ice style (glacier, frost, frozen-lake, snow-crust) |
 | `-surface-color #RRGGBB` |  | bright frost or fracture #RRGGBB hex color override (defaults to mode palette) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -2744,6 +2785,7 @@ kiln gen tex knit [flags]
 | `-out-roughness file` |  | optional companion roughness map PNG file |
 | `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
 | `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2785,6 +2827,7 @@ kiln gen tex knurl [flags]
 | `-preset preset` | `gunmetal` | material color preset (gunmetal, carbon-black, polymer-fde, anodized-red, brass-machined, rubber-matte) |
 | `-scale count` | `16` | integer tile repeat count across the texture (2..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex knurling
@@ -2829,6 +2872,7 @@ kiln gen tex lace [flags]
 | `-preset preset` | `chantilly` | lace fabric preset (chantilly, gothic, crochet, filigree, curtain) |
 | `-scale scale` | `1` | pattern repeat scale (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for thread tension and wear variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-thread-thickness thickness` | `0.5` | thread and cordonnet thickness (0.1..1) |
 | `-wear wear` | `0.15` | fraying, aging, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -2852,6 +2896,7 @@ kiln gen tex lava [flags]
 | `-o file` |  | output lava texture PNG file (required) |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `cracked` | lava style (cracked, flowing, embers, plasma) |
 | `-warp turbulence` | `1.2` | organic domain-warp turbulence distorting crust plates (0..6) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -2911,6 +2956,7 @@ kiln gen tex leather [flags]
 | `-preset preset` | `saddle-brown` | color palette preset (saddle-brown, obsidian-black, oxblood-red, tan-vintage, emerald-hide, ivory-parchment) |
 | `-scale scale` | `12` | periodic cell or panel repeat scale across the tile (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `pebbled` | leather surface style (pebbled, crocodile, stitched, suede) |
 | `-wear wear` | `0.25` | distress creases, scuff lightening, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -2995,6 +3041,7 @@ kiln gen tex lightning [flags]
 | `-mode mode` | `bolt` | lightning VFX mode (bolt, arc, orb, web) |
 | `-o file` |  | output lightning VFX sprite PNG file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for arc displacement |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 64..4096, instead of -width and -height |
 | `-thickness width` | `2.5` | core white filament width in pixels (0.8..16) |
 | `-width width` | `512` | output sprite width in pixels (64..4096) |
 
@@ -3107,14 +3154,14 @@ kiln gen tex magic [flags]
 | `-color2 #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for duotone mode |
 | `-depth depth` | `2` | trigonometric cascade depth (0..10) |
 | `-distortion distortion` | `1` | trigonometric cascade distortion (0..100) |
-| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-height height` | `512` | output texture height in pixels (16..2048) |
 | `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `color` | output mode (color, fac, iridescent, duotone) |
 | `-o file` |  | output Magic texture PNG file (required) |
 | `-scale frequency` | `4` | integer periodic torus frequency (1..128) |
-| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
-| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
+| `-width width` | `512` | output texture width in pixels (16..2048) |
 | `-z-slice offset` |  | phase offset along the Z slice |
 
 ## kiln gen tex marble
@@ -3137,6 +3184,7 @@ kiln gen tex marble [flags]
 | `-scale frequency` | `4` | periodic feature frequency (1..32; rounded to integer period for seamless tiling) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-sharpness exponent` | `2.5` | vein and pore contrast exponent (0.5..12) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-turbulence intensity` | `3.5` | domain-warp distortion intensity (0..16) |
 | `-vein #RRGGBB` |  | optional vein or aggregate #RRGGBB hex color override |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -3185,6 +3233,7 @@ kiln gen tex marbletile [flags]
 | `-pattern pattern` | `checker` | tile layout pattern (checker, grid, octagon, hex, brick) |
 | `-rows rows` | `4` | tile rows across Y (1..64) |
 | `-seed seed` | `1` | deterministic integer seed for per-tile vein rotation and tonal variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-vein-color #RRGGBB` | `#8C8984` | mineral vein #RRGGBB hex color |
 | `-veins intensity` | `1` | marble veining intensity (0..2; 0 disables veins) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -3249,6 +3298,7 @@ kiln gen tex metal [flags]
 | `-preset preset` | `steel` | metal alloy color preset (steel, aluminum, copper, brass, gunmetal, rusted-iron) |
 | `-scale count` | `8` | integer tile repeat count across the texture (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-wear amount` | `0.25` | patina, rust, grime, and micro-scratch amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -3274,6 +3324,7 @@ kiln gen tex metalgrid [flags]
 | `-rust-color #RRGGBB` | `#8C4420` | rust weathering #RRGGBB hex color |
 | `-scale frequency` | `10` | periodic cell repeat frequency (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `chainlink` | metal grid style (chainlink, perforated, expanded, grating, hexgrille) |
 | `-thickness ratio` | `0.22` | wire or bar thickness ratio (0.08..0.45) |
 | `-transparent` | `true` | emit transparent alpha (A=0) in open holes for alpha-cutout fences and catwalks |
@@ -3306,6 +3357,7 @@ kiln gen tex metalplate [flags]
 | `-scratches intensity` | `0.25` | brushed metal and micro-scratch wear intensity (0..1) |
 | `-seam width` | `0.025` | panel seam groove width (0..0.15) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex mosaicglass
@@ -3350,6 +3402,7 @@ kiln gen tex moss [flags]
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-scale frequency` | `8` | noise and colony spatial frequency (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `cushion` | moss surface style (cushion, lichen, clover, swamp, ruin) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -3449,6 +3502,7 @@ kiln gen tex mud [flags]
 | `-roughness-map` |  | output grayscale PBR roughness map (water puddles smooth/dark, dry soil rough/bright) |
 | `-scale frequency` | `6` | integer periodic lump or rut frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-wetness level` | `0.45` | water puddle flood level (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
@@ -3507,6 +3561,7 @@ kiln gen tex nebula [flags]
 | `-o file` |  | output space skybox PNG file (required) |
 | `-preset preset` | `carina` | cosmic palette preset (carina, orion, void, inferno, emerald) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-star-density multiplier` | `1` | starfield density multiplier (0..5; 0 disables stars) |
 | `-width pixels` | `512` | output width in pixels (32..4096) |
 
@@ -3530,6 +3585,7 @@ kiln gen tex neon [flags]
 | `-scanlines strength` |  | holographic scanline modulation strength (0..1) |
 | `-secondary #RRGGBB` |  | optional secondary neon #RRGGBB hex color override |
 | `-seed seed` | `1` | deterministic integer seed for tube flicker and segment accents |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 64..4096, instead of -width and -height |
 | `-transparent` |  | render on a transparent alpha background for overlay decals |
 | `-tube-width pixels` | `4` | neon glass tube core width in pixels (1..24) |
 | `-width width` | `512` | output texture width in pixels (64..4096) |
@@ -3556,6 +3612,7 @@ kiln gen tex noise [flags]
 | `-octaves octaves` | `4` | fractal octaves (1..8) |
 | `-scale frequency` | `4` | integer periodic cell frequency (1..64) |
 | `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-type type` | `fbm` | noise type (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings) |
 | `-width pixels` | `256` | output width in pixels (16..2048) |
 
@@ -3620,6 +3677,7 @@ kiln gen tex paisley [flags]
 | `-preset preset` | `kashmir` | paisley textile preset (kashmir, bandana, brocade, indigo, psychedelic) |
 | `-scale scale` | `1` | pattern tiling scale multiplier (0.25..4) |
 | `-seed seed` | `1` | deterministic integer seed for paisley motif placement and variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wear intensity` | `0.15` | fabric fading and fiber wear intensity (0..1) |
 | `-weave-depth depth` | `0.5` | textile weave and nap relief depth (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -3645,6 +3703,7 @@ kiln gen tex panel [flags]
 | `-o file` |  | output panel texture PNG file (required) |
 | `-preset preset` | `titanium` | sci-fi armor color preset (titanium, orbital-white, military-olive, cyber-dark, rust-freighter) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 64..4096, instead of -width and -height |
 | `-wear amount` | `0.2` | edge scuffing and seam grime amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (64..4096) |
 
@@ -3668,6 +3727,7 @@ kiln gen tex paper [flags]
 | `-preset preset` | `antique` | paper color preset (antique, kraft-brown, ivory-vellum, charred-scroll, blueprint-paper, rice-white) |
 | `-scale frequency` | `6` | integer periodic crease, flute, or fiber frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
 ## kiln gen tex paperwall
@@ -3714,6 +3774,7 @@ kiln gen tex parquet [flags]
 | `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star) |
 | `-scale count` | `4` | tile repeat count across texture (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex parquetwood
@@ -3774,6 +3835,7 @@ kiln gen tex pattern [flags]
 | `-o file` |  | output pattern PNG file (required) |
 | `-scale count` | `4` | integer periodic repeat count (1..32) |
 | `-seed seed` | `1` | deterministic seed for per-tile tonal variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-type type` | `hex` | geometric pattern type (hex, brick, herringbone, chevron, scales, diamond, weave, polka) |
 | `-variation amount` |  | per-tile tonal variation amount (0..0.5) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
@@ -3804,6 +3866,7 @@ kiln gen tex pebble [flags]
 | `-roundness roundness` | `0.75` | pebble silhouette and crown roundness (0..1) |
 | `-scale scale` | `1` | tiling scale multiplier (0.25..4) |
 | `-seed seed` | `42` | deterministic integer seed for pebble placement and mineral variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-wetness wetness` | `0.3` | surface wetness and specular sheen (0..1; uses preset default when omitted) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -3885,6 +3948,7 @@ kiln gen tex perlin [flags]
 | `-persistence gain` | `0.5` | amplitude gain per octave (0..1\] |
 | `-scale period` | `4` | base integer tiling period (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-warp amplitude` | `0.35` | periodic domain warp amplitude (0..4) |
 | `-width width` | `256` | output texture width in pixels (16..4096) |
 
@@ -3927,6 +3991,7 @@ kiln gen tex plaster [flags]
 | `-roughness amplitude` | `0.4` | surface troweling and grit bump amplitude (0..1) |
 | `-scale frequency` | `4` | base integer periodic frequency for seamless tiling (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex plastercrack
@@ -4042,6 +4107,7 @@ kiln gen tex ramp [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-width pixels` | `2` | grid line thickness in pixels for grid type (1..16) |
 | `-o file` |  | output PNG file (required) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-smooth` |  | use smoothstep interpolation between ramp stops instead of linear |
 | `-stops stops` |  | comma-separated hex color stops (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff) |
 | `-type type` | `linear` | ramp type (linear, radial, angular, diamond, checker or grid) |
@@ -4124,6 +4190,7 @@ kiln gen tex roof [flags]
 | `-preset preset` | `tuscan-clay` | material color preset (tuscan-clay, english-slate, cottage-thatch, copper-patina, charcoal-zinc, japanese-kawara) |
 | `-rows rows` | `8` | tile or eaves rows across Y (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-wear wear` | `0.2` | per-tile tonal aging, soot, and edge chipping wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4151,6 +4218,7 @@ kiln gen tex roofing [flags]
 | `-out-roughness file` |  | optional grayscale roughness PNG file |
 | `-rows rows` | `8` | tile or shingle rows across Y (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `terracotta` | roofing tile style (terracotta, slate, scallop, shake, thatch) |
 | `-wear variation` | `0.2` | surface chipping and weathering variation (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -4212,6 +4280,7 @@ kiln gen tex rune [flags]
 | `-o file` |  | output rune decal PNG file (required) |
 | `-points order` | `6` | inscribed star/polygon symmetry order (3..12) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural rune glyphs and arc gaps |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 64..4096, instead of -width and -height |
 | `-style style` | `arcane` | rune decal style (arcane, eldritch, holo, alchemy) |
 | `-transparent` | `true` | transparent alpha background for floor decals (false renders opaque background for additive blending) |
 | `-width width` | `512` | output decal width in pixels (64..4096) |
@@ -4237,6 +4306,7 @@ kiln gen tex rust [flags]
 | `-rust #RRGGBB` |  | primary oxide or patina #RRGGBB hex color override (defaults to mode palette) |
 | `-scale frequency` | `6` | base integer periodic frequency for seamless tiling (1..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex rustplate
@@ -4296,6 +4366,7 @@ kiln gen tex sand [flags]
 | `-preset preset` | `sahara` | mineral color preset (sahara, red-mars, white-coral, black-volcanic, dry-clay, river-pebble) |
 | `-scale frequency` | `8` | integer periodic ripple or plate frequency for seamless tiling (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-warp distortion` | `0.6` | wind-drift domain-warp distortion (0..4) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4358,6 +4429,7 @@ kiln gen tex sandstone [flags]
 | `-out-mask file` |  | optional companion hard-strata vs crevice mask PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness PNG file |
 | `-seed seed` | `1` | deterministic integer seed for geological strata and crack variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-strata count` | `10` | horizontal sedimentary layer frequency count (3..24) |
 | `-style style` | `canyon` | sandstone geological style (canyon, desert, blocks, badlands, cliff) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -4405,6 +4477,7 @@ kiln gen tex satin [flags]
 | `-scale scale` | `1` | drape and motif tiling scale multiplier (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for drape and weave variation |
 | `-sheen sheen` | `0.75` | directional silk luster and specular sheen (0..1) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-thread-density density` | `96` | satin warp/weft thread density per tile (16..512) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -4419,7 +4492,7 @@ kiln gen tex scale [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cols columns` | `8` | overlapping scale columns across X (2..64) |
-| `-height height` |  | output texture height in pixels (16..4096; defaults to -size) |
+| `-height height` | `256` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
 | `-o file` |  | primary output scale texture PNG file (required) |
@@ -4432,10 +4505,10 @@ kiln gen tex scale [flags]
 | `-overlap overlap` | `0.55` | imbricated scale overlap factor (0.1..0.9) |
 | `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail |
-| `-size pixels` | `256` | square texture pixels (16..4096) when -width or -height is unset |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi) |
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
-| `-width width` |  | output texture width in pixels (16..4096; defaults to -size) |
+| `-width width` | `256` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex scales
 
@@ -4458,6 +4531,7 @@ kiln gen tex scales [flags]
 | `-preset preset` | `emerald-dragon` | material color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar) |
 | `-rows rows` | `10` | scale rows across Y (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-variation jitter` | `0.2` | per-scale color and value jitter (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4523,6 +4597,7 @@ kiln gen tex scratches [flags]
 | `-mode mode` | `micro` | scratch synthesis mode (micro, gouges, directional, cracks) |
 | `-o file` |  | output scratches texture PNG file (required) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-spread spread` | `15` | angular spread in degrees for directional mode (0..180) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4571,6 +4646,7 @@ kiln gen tex shingle [flags]
 | `-preset preset` | `cedar` | shingle material and geometry preset (cedar, fishscale, asphalt, mossy, diamond) |
 | `-rows rows` | `8` | shingle course rows across Y (2..64) |
 | `-seed seed` | `1` | deterministic integer seed for shingle variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-weathering amount` | `0.35` | surface aging, fading, and edge wear amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4632,6 +4708,7 @@ kiln gen tex skin [flags]
 | `-preset preset` | `warm-fair` | color palette preset (warm-fair, olive-tan, deep-umber, orc-green, undead-ash, alien-crimson) |
 | `-scale scale` | `16` | periodic pore or scale repeat scale across the tile (4..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
 ## kiln gen tex sky
@@ -4651,6 +4728,7 @@ kiln gen tex sky [flags]
 | `-o file` |  | output equirectangular skybox PNG file (required) |
 | `-preset preset` | `day` | sky dome preset (day, sunset, night, aurora, overcast, alien) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-stars density` | `-1` | starfield density (0..1, or -1 for preset default) |
 | `-sun-azimuth degrees` | `180` | sun compass heading degrees (0..360) |
 | `-sun-elevation degrees` |  | sun elevation degrees (-30..90; defaults per preset) |
@@ -4679,6 +4757,7 @@ kiln gen tex slate [flags]
 | `-scale frequency` | `8` | fracture or column spatial frequency (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-sharpness sharpness` | `0.7` | cleavage step and facet sharpness (0..1) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `cleaved` | dark rock and slate style (cleaved, basalt, shale, obsidian, tiles) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -4760,6 +4839,7 @@ kiln gen tex slime [flags]
 | `-preset preset` | `toxic-green` | color palette preset (toxic-green, alien-purple, swamp-murk, ecto-cyan, amber-ichor) |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex smoke
@@ -4781,6 +4861,7 @@ kiln gen tex smoke [flags]
 | `-phase phase` |  | periodic swirling turbulence phase in \[0, 1) (0.0 and 1.0 match bit-for-bit) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-shadow #RRGGBB` | `#334155` | shadowed underside smoke tint #RRGGBB hex color |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-softness softness` | `0.4` | outer edge feather softness (0.05..1) |
 | `-turbulence turbulence` | `0.6` | curl/fBm billow turbulence distortion (0..2) |
 | `-width width` | `256` | output sprite width in pixels (32..4096) |
@@ -4804,6 +4885,7 @@ kiln gen tex snow [flags]
 | `-preset preset` | `alpine-blue` | snow lighting and color preset (alpine-blue, sunset-pink, overcast-gray, arctic-teal, urban-slush) |
 | `-scale frequency` | `6` | integer periodic drift frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-sparkle density` | `0.3` | crystalline ice-glint sparkle density (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -4888,7 +4970,7 @@ kiln gen tex spark [flags]
 | `-radius radius` | `0.65` | glow-ring and halo: peak radius in normalized \[0, 1\] (0.05..0.95) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark, glow, glow-ring, starburst, vortex, halo); the radial shapes glow, glow-ring, starburst, vortex, halo are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset |
-| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-softness softness` | `0.35` | falloff softness (> 0..10) |
 | `-thickness thickness` | `0.15` | ring, slash, rune, or streak thickness (> 0..1) |
 | `-twist twist` | `3` | vortex: spiral twist factor (-20..20) |
@@ -4918,6 +5000,7 @@ kiln gen tex stainedglass [flags]
 | `-petals petals` | `12` | radial symmetry petals for rose and arcane (4..24) |
 | `-scale scale` | `8` | cell grid density scale for diamond and mosaic (2..64) |
 | `-seed seed` | `1` | deterministic integer seed for pane colors and glass mottle |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex stainedwood
@@ -4959,6 +5042,7 @@ kiln gen tex stone [flags]
 | `-scale frequency` | `6` | integer periodic rock/stratum frequency (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-sharpness sharpness` | `0.65` | rock facet and fracture ridge sharpness (0..1) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex stonewall
@@ -5001,6 +5085,7 @@ kiln gen tex stripes [flags]
 | `-preset preset` | `caution` | color palette preset (caution, danger, cyber, racing-red, road) |
 | `-repeat repeat` | `6` | integer tile repeat count for seamless tiling (1..64) |
 | `-seed seed` | `1` | deterministic seed for -wear distress noise |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-transparent` |  | make the background transparent alpha for trim-sheet and road-decal overlays |
 | `-wear amount` |  | painted-wear chipping and tire-scuff grime amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -5028,6 +5113,7 @@ kiln gen tex stucco [flags]
 | `-preset preset` | `mediterranean` | stucco material preset (mediterranean, tuscan, adobe, weathered, venetian) |
 | `-scale scale` | `4` | spatial pattern repeat scale (0.5..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-trowel strength` | `0.5` | hand-trowel sweep relief strength (0..1) |
 | `-weathering weathering` | `0.3` | patina, staining, and flaking weathering intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
@@ -5075,6 +5161,7 @@ kiln gen tex suede [flags]
 | `-scale scale` | `4` | directional nap cloud and panel repeat scale (0.5..16) |
 | `-scuff-amount amount` | `0.35` | scuff streak and burnished wear amount (0..1) |
 | `-seed seed` | `1` | deterministic integer seed for nap, scuff, and panel variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-stitching intensity` | `0.5` | recessed seam and saddle-stitching intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -5100,6 +5187,7 @@ kiln gen tex tartan [flags]
 | `-preset preset` | `royal` | tartan plaid preset (royal, flannel, blackwatch, tweed, gingham) |
 | `-scale count` | `2` | full sett repeat count across the tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for yarn slub, nap, and wear variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-thread-count repeat` | `64` | warp and weft threads per sett repeat (16..256) |
 | `-wear amount` | `0.15` | surface abrasion and dye fade amount (0..1) |
 | `-weave-depth depth` | `0.55` | twill or plain-weave micro-relief depth (0..1) |
@@ -5222,6 +5310,7 @@ kiln gen tex terrazzo [flags]
 | `-out-mask file` |  | optional companion chip-vs-binder mask PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness PNG file |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `venetian` | terrazzo style (venetian, modern, dark, pastel, brass) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -5266,6 +5355,7 @@ kiln gen tex thatch [flags]
 | `-preset preset` | `straw` | thatch material preset (straw, palm, mossy, kayabuki, woven) |
 | `-scale scale` | `1` | tiling pattern scale multiplier (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for stalk variation and weathering |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-stalk-density density` | `1` | stalk, reed, or leaflet packing density (0.25..4) |
 | `-tiers tiers` | `4` | horizontal bundle courses or twine tiers across Y (1..32) |
 | `-weathering weathering` | `0.35` | sun-bleaching and age weathering factor (0..1) |
@@ -5372,6 +5462,7 @@ kiln gen tex velvet [flags]
 | `-scale scale` | `1` | pattern tiling scale multiplier (0.25..16) |
 | `-seed seed` | `1` | deterministic integer seed for nap and fiber variation |
 | `-sheen sheen` | `0.7` | grazing anisotropic velvet sheen intensity (0..1) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-tuft-count count` | `4` | diamond tuft button grid repeat count (1..16) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -5449,7 +5540,7 @@ kiln gen tex voronoi [flags]
 | `-color2 #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for grayscale modes |
 | `-exponent exponent` | `2` | Minkowski distance exponent (0.25..16) |
 | `-feature feature` | `f1` | Voronoi feature (f1, f2, smooth-f1, distance-to-edge, cell-color, crackle) |
-| `-height height` |  | output texture height in pixels (16..4096; defaults to -size) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, chebyshev, minkowski) |
@@ -5459,9 +5550,9 @@ kiln gen tex voronoi [flags]
 | `-randomness amount` | `1` | cell point jitter amount (0..1) |
 | `-scale frequency` | `8` | integer periodic cell grid frequency (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture pixels (16..4096) when -width or -height is unset |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-smoothness radius` | `0.25` | polynomial smoothing radius for smooth-f1 (0..1) |
-| `-width width` |  | output texture width in pixels (16..4096; defaults to -size) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex wallpaper
 
@@ -5486,6 +5577,7 @@ kiln gen tex wallpaper [flags]
 | `-pattern-color #RRGGBB` | `#c9a45c` | embossed motif #RRGGBB hex color |
 | `-scale count` | `4` | motif tile repeat count (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for fiber grain and aging |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex warning
@@ -5508,6 +5600,7 @@ kiln gen tex warning [flags]
 | `-out-metallic file` |  | optional extra grayscale metallic mask PNG file |
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-seed seed` | `1` | deterministic integer seed for paint chipping and scuff variation |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-stripes count` | `6` | stripe repeat count per tile (2..24) |
 | `-style style` | `stripes` | hazard layout style (stripes, chevron, border, radiation, airlock) |
 | `-wear intensity` | `0.3` | chipped paint and scuffing intensity (0..1) |
@@ -5538,6 +5631,7 @@ kiln gen tex water [flags]
 | `-scale frequency` | `6` | periodic integer wave frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-shallow-color #RRGGBB` |  | optional shallow water #RRGGBB hex override |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-strength intensity` | `1` | with -preset, the normal slope intensity (> 0) |
 | `-waves drops` | `12` | with -preset, the number of harmonic wave components or rain drops (2..48) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
@@ -5568,7 +5662,7 @@ kiln gen tex wave [flags]
 | `-profile profile` | `sin` | periodic wave profile (sin, saw, triangle) |
 | `-scale frequency` | `6` | integer periodic wave frequency (1..64) |
 | `-seed seed` | `1` | deterministic RNG seed for distortion |
-| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-type type` | `bands` | wave type (bands, rings) |
 | `-width pixels` | `512` | output width in pixels (16..2048) |
 
@@ -5592,6 +5686,7 @@ kiln gen tex wear [flags]
 | `-scale scale` | `6` | grunge and chip feature frequency scale (>0) |
 | `-scratches float` | `0.25` | additive micro-scratch overlay weight (0..1) |
 | `-seed seed` | `1` | deterministic noise seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side at least 1, instead of -width and -height |
 | `-style style` | `chips` | wear style (chips, scuffs, scratches, or rust-edge) |
 | `-width width` | `256` | output width in pixels when -in is omitted |
 
@@ -5693,6 +5788,7 @@ kiln gen tex wood [flags]
 | `-rings density` | `12` | annual wood ring density (1..100) |
 | `-seam fraction` | `0.03` | plank bevel seam gap fraction (0..0.25) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex woodgrain
@@ -5743,6 +5839,7 @@ kiln gen tex woodplank [flags]
 | `-pattern pattern` | `staggered` | plank layout pattern (staggered, decking, parquet, chevron, shipdeck) |
 | `-rows rows` | `8` | plank rows across Y (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex woodshingles
