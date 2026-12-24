@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -569,7 +570,8 @@ func branchHull(out *blend.Mesh, ringCorners [][4]int32, symmetry int64, smoothi
 		moved := make([]vec3, len(corners))
 		for i, c := range corners {
 			sum, n := at(c), 1.0
-			for w := range near[c] {
+			// The neighbours add up in vertex order, so the sum rounds the same way on every run.
+			for _, w := range slices.Sorted(maps.Keys(near[c])) {
 				sum = add3(sum, at(w))
 				n++
 			}

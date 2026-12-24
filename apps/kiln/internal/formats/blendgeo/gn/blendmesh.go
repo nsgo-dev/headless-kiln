@@ -1,6 +1,7 @@
 package gn
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -175,7 +176,7 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 		}
 		out.Attributes = append(out.Attributes, blend.Attribute{Name: a.Name, Domain: a.Domain.String(), Type: a.DataType.Name(), Components: a.DataType.Components(), Values: toValues(a.DataType, a.Data)})
 	}
-	for name := range changed {
+	for _, name := range changedOrder(changed, src, m.List) {
 		a := m.Get(name)
 		bools := func() []bool {
 			if a == nil || a.Data.Type != TBool {
@@ -229,6 +230,31 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 		out.Colors = setColor(out.Colors, name, a)
 	}
 	return &out
+}
+
+// changedOrder lists the names of the changed attributes in the order ToBlend sets them again: the source mesh's UV maps and colour attributes in their order, the render ones first, then the rest of list in its order, then any left, which nodes removed, by name. UV maps and colours a topology change rebuilds are appended in this order, so they keep the order Blender keeps for them, which never depends on Go's map iteration.
+func changedOrder(changed map[string]bool, src *blend.Mesh, list []*Attribute) []string {
+	out := make([]string, 0, len(changed))
+	seen := make(map[string]bool, len(changed))
+	add := func(name string) {
+		if changed[name] && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, uv := range src.UVs {
+		add(uv.Name)
+	}
+	for _, c := range src.Colors {
+		add(c.Name)
+	}
+	for _, a := range list {
+		add(a.Name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(changed)) {
+		add(name)
+	}
+	return out
 }
 
 // topologyChanged reports whether m's vertices, edges or faces are not those of its source mesh.

@@ -1,8 +1,10 @@
 package blendgen
 
 import (
+	"cmp"
 	"container/heap"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 
@@ -304,10 +306,25 @@ func (d *dissolver) join(fi, gi int32) ([][2]int32, bool) {
 	return keys, true
 }
 
-// vertEdges are the edges at each vertex.
+// vertEdges are the edges at each vertex, in the order of their source edges, so which edge a dissolved vertex's joined edge takes its source from never depends on Go's map iteration.
 func (d *dissolver) vertEdges() map[int32][][2]int32 {
+	keys := slices.Collect(maps.Keys(d.edgeFaces))
+	slices.SortFunc(keys, func(x, y [2]int32) int {
+		sx, okx := d.edgeSrc[x]
+		sy, oky := d.edgeSrc[y]
+		if okx != oky {
+			if okx {
+				return -1
+			}
+			return 1
+		}
+		if c := cmp.Compare(sx, sy); c != 0 {
+			return c
+		}
+		return cmpKey(x, y)
+	})
 	out := map[int32][][2]int32{}
-	for k := range d.edgeFaces {
+	for _, k := range keys {
 		out[k[0]] = append(out[k[0]], k)
 		out[k[1]] = append(out[k[1]], k)
 	}
