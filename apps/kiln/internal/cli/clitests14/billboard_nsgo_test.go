@@ -1,4 +1,4 @@
-package clitests13
+package clitests14
 
 import (
 	"image"
@@ -18,11 +18,12 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
-// lodCamera returns a perspective camera dist from center along dir, raised as raisedImpostorCamera raises it, whose view the bounding sphere of radius fills to 80% of its height at aspect.
+// lodCamera returns a perspective camera dist from center along dir, raised as clitest4.RaisedImpostorCamera raises it, whose view the bounding sphere of radius fills to 80% of its height at aspect.
 func lodCamera(center math3d.Vec3, radius float32, dir math3d.Vec3, dist float64, aspect float64) *scene3d.Camera {
 	up := climesh.ImpostorOrthoCamera(center, radius, dir).Up()
 	sin, cos := math.Sincos(15 * math.Pi / 180)
@@ -49,7 +50,7 @@ func differing(a, b *image.RGBA) float64 {
 
 // TestBillboardNSGoLODScene loads the material and the far-LOD scene kiln billboard -shader wgsl writes with NSGo Game and draws the scene on the CPU: nearer than the crossover band the tree draws alone, farther the impostor card alone through the material, and inside the band the two fill complementary dithered shares of the tree's silhouette.
 func TestBillboardNSGoLODScene(t *testing.T) {
-	// The crossover, not the impostor's fidelity, is under test here, so a coarser atlas than TestBillboardShaderSceneRaised's, and smaller renders, keep the CPU's software shading of the bake and the card cheap.
+	// The crossover, not the impostor's fidelity, is under test here, so a coarser atlas than TestBillboardShaderSceneRaised's, and small renders, keep the CPU's software shading of the bake and the card cheap.
 	const atlas = 256
 	tr := bakeTreeImpostor(t, atlas)
 
@@ -112,7 +113,7 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 		t.Errorf("crossover at %g m, want %g", lod, want)
 	}
 
-	lodScene := loadBillboardScene(t, scenePath, string(sraw))
+	lodScene := clitest4.LoadBillboardScene(t, scenePath, string(sraw))
 	// alone is the scene with only the object id of the two, always drawn, under the same lights.
 	alone := func(id string) *sceneclothedit1.Scene {
 		doc, err := sceneformat.ParseWith(sraw, sceneformat.ParseOptions{File: scenePath})
@@ -131,18 +132,18 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return loadBillboardScene(t, filepath.Join(tr.out, id+"-only.scene.yaml"), string(data))
+		return clitest4.LoadBillboardScene(t, filepath.Join(tr.out, id+"-only.scene.yaml"), string(data))
 	}
 	modelOnly, cardOnly := alone(impostorshader.LODObjectModel), alone(impostorshader.LODObjectImpostor)
 	const size = 64
 	view := tr.views[0]
 	render := func(dist float64) (lodImg, modelImg, cardImg *image.RGBA) {
 		cam := lodCamera(tr.center, tr.radius, view, dist, 1)
-		return renderCPU(t, lodScene, cam, size, size), renderCPU(t, modelOnly, cam, size, size), renderCPU(t, cardOnly, cam, size, size)
+		return clitest4.RenderCPU(t, lodScene, cam, size, size), clitest4.RenderCPU(t, modelOnly, cam, size, size), clitest4.RenderCPU(t, cardOnly, cam, size, size)
 	}
 
 	lodImg, modelImg, cardImg := render(0.5 * lod)
-	if mask, _ := opaqueMask(modelImg); slices.Index(mask, true) < 0 {
+	if mask, _ := clitest4.OpaqueMask(modelImg); slices.Index(mask, true) < 0 {
 		t.Fatal("the tree draws nothing from the near camera")
 	}
 	if d := differing(lodImg, modelImg); d > 0.001 {
@@ -159,17 +160,17 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 	if d := differing(lodImg, modelImg); d < 0.01 {
 		t.Errorf("at %.1f m the scene draws the tree (%.3f differs from it)", 1.5*lod, d)
 	}
-	gotMask, _ := opaqueMask(lodImg)
-	wantMask, _ := opaqueMask(modelImg)
-	if iou := maskIoU(gotMask, wantMask); iou < 0.7 {
+	gotMask, _ := clitest4.OpaqueMask(lodImg)
+	wantMask, _ := clitest4.OpaqueMask(modelImg)
+	if iou := clitest4.MaskIoU(gotMask, wantMask); iou < 0.7 {
 		t.Errorf("at %.1f m the impostor's silhouette IoU against the tree is %.3f, want at least 0.7", 1.5*lod, iou)
 	}
 
 	// Halfway through the band each object is at half fade: the tree keeps the pixels below NSGo Game's dither threshold and the card the rest.
 	lodImg, modelImg, cardImg = render(lod - band/2)
-	modelMask, _ := opaqueMask(modelImg)
-	cardMask, _ := opaqueMask(cardImg)
-	lodMask, _ := opaqueMask(lodImg)
+	modelMask, _ := clitest4.OpaqueMask(modelImg)
+	cardMask, _ := clitest4.OpaqueMask(cardImg)
+	lodMask, _ := clitest4.OpaqueMask(lodImg)
 	both, fromModel, fromCard := 0, 0, 0
 	for i := range lodMask {
 		if !modelMask[i] || !cardMask[i] {
@@ -187,10 +188,10 @@ func TestBillboardNSGoLODScene(t *testing.T) {
 	if both == 0 || float64(fromModel) < 0.2*float64(both) || float64(fromCard) < 0.2*float64(both) {
 		t.Errorf("mid-band, of %d pixels both cover, %d come from the tree and %d from the card; want each at least a fifth", both, fromModel, fromCard)
 	}
-	if iou := maskIoU(lodMask, modelMask); iou < 0.8 {
+	if iou := clitest4.MaskIoU(lodMask, modelMask); iou < 0.8 {
 		t.Errorf("mid-band the scene's silhouette IoU against the tree is %.3f, want at least 0.8: the two fades leave holes", iou)
 	}
 
-	golden := renderCPU(t, lodScene, lodCamera(tr.center, tr.radius, view, 1.5*lod, 64.0/36), 64, 36)
-	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "billboard-nsgo-lod-far.png"), golden, clitest1.PixelTolerance)
+	golden := clitest4.RenderCPU(t, lodScene, lodCamera(tr.center, tr.radius, view, 1.5*lod, 64.0/36), 64, 36)
+	gametest.AssertGoldenTolerant(t, filepath.Join("clitests14", "testdata", "billboard-nsgo-lod-far.png"), golden, clitest1.PixelTolerance)
 }

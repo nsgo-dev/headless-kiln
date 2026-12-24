@@ -1,4 +1,4 @@
-package clitests13
+package clitests15
 
 import (
 	"path/filepath"
@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -49,7 +50,7 @@ func bakeCharacterImpostor(t *testing.T, frame int) characterImpostor {
 	c.toImpostor = card.WorldMatrix().TransformPoint(math3d.Vec3{}).Sub(vec(m.Pivot.World))
 
 	// The bake keeps the root in place, so the posed character stands its root's travel away from the cell's.
-	c.direct = loadBillboardScene(t, filepath.Join(dir, "rig.scene.yaml"), billboardSceneYAML("rig.glb", "", 0))
+	c.direct = clitest4.LoadBillboardScene(t, filepath.Join(dir, "rig.scene.yaml"), clitest4.BillboardSceneYAML("rig.glb", "", 0))
 	root := rootNode(t, c.direct.Built, m.Root.Node)
 	rest := worldOf(root)
 	poser, err := sceneclothproxy.NewClipPoser(c.direct.Built, "walk")
@@ -86,7 +87,7 @@ func bakeCharacterImpostor(t *testing.T, frame int) characterImpostor {
 
 // cameras returns the orthographic camera framing the bounds sphere along dir raised by elevation degrees, in the impostor's scene and in the character's.
 func (c characterImpostor) cameras(dir math3d.Vec3, elevation, aspect float64) (impostor, direct *scene3d.Camera) {
-	return raisedImpostorCamera(c.center.Add(c.toImpostor), c.radius, dir, elevation, aspect), raisedImpostorCamera(c.center.Add(c.toDirect), c.radius, dir, elevation, aspect)
+	return clitest4.RaisedImpostorCamera(c.center.Add(c.toImpostor), c.radius, dir, elevation, aspect), clitest4.RaisedImpostorCamera(c.center.Add(c.toDirect), c.radius, dir, elevation, aspect)
 }
 
 // TestAnimimpostorShaderSceneRaised draws a walking character's animated hemisphere impostor in NSGo Game through the animated WGSL shader on the CPU and holds its silhouette to a direct render of the character in the same pose, from cameras raised 15 and 30 degrees off four baked views and off the directions halfway to their neighbours, where the shader's ray-march through each blended view's depth must keep the limbs without drawing where the character is not.
@@ -95,16 +96,16 @@ func TestAnimimpostorShaderSceneRaised(t *testing.T) {
 	const size = 128
 	for i, v := range c.views {
 		imp, direct := c.cameras(v, 0, 1)
-		got, _ := opaqueMask(renderCPU(t, c.impostor, imp, size, size))
-		want, _ := opaqueMask(renderCPU(t, c.direct, direct, size, size))
-		if iou := maskIoU(got, want); iou < 0.8 {
+		got, _ := clitest4.OpaqueMask(clitest4.RenderCPU(t, c.impostor, imp, size, size))
+		want, _ := clitest4.OpaqueMask(clitest4.RenderCPU(t, c.direct, direct, size, size))
+		if iou := clitest4.MaskIoU(got, want); iou < 0.8 {
 			t.Errorf("view %d %v: silhouette IoU %.3f against the character, want at least 0.8", i, v, iou)
 		}
 	}
-	checkImpostorFits(t, "character", impostorProbes(c.views, c.next), func(p impostorProbe) impostorFit {
-		imp, direct := c.cameras(p.dir, p.elevation, 1)
-		got, _ := opaqueMask(renderCPU(t, c.impostor, imp, size, size))
-		want, _ := opaqueMask(renderCPU(t, c.direct, direct, size, size))
-		return fitOf(got, want, size)
+	clitest4.CheckImpostorFits(t, "character", clitest4.ImpostorProbes(c.views, c.next), size, 2, func(p clitest4.ImpostorProbe) (got, want []bool) {
+		imp, direct := c.cameras(p.Dir, p.Elevation, 1)
+		got, _ = clitest4.OpaqueMask(clitest4.RenderCPU(t, c.impostor, imp, size, size))
+		want, _ = clitest4.OpaqueMask(clitest4.RenderCPU(t, c.direct, direct, size, size))
+		return got, want
 	}, map[float64]float64{15: 0.9, 30: 0.91}, map[float64]float64{15: 0.01, 30: 0.01})
 }

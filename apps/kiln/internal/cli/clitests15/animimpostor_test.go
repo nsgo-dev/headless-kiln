@@ -1,4 +1,4 @@
-package clitests13
+package clitests15
 
 import (
 	"bytes"
@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -87,22 +88,6 @@ func rootNode(t *testing.T, b *scenemodel.Built, name string) *scene3d.Node {
 }
 
 func worldOf(n *scene3d.Node) math3d.Vec3 { return n.WorldMatrix().TransformPoint(math3d.Vec3{}) }
-
-// opaqueMask returns which pixels of img are opaque (alpha above half) and their bounding box.
-func opaqueMask(img *image.RGBA) ([]bool, image.Rectangle) {
-	b := img.Bounds()
-	mask := make([]bool, b.Dx()*b.Dy())
-	box := image.Rectangle{}
-	for y := range b.Dy() {
-		for x := range b.Dx() {
-			if img.Pix[y*img.Stride+x*4+3] > 127 {
-				mask[y*b.Dx()+x] = true
-				box = box.Union(image.Rect(x, y, x+1, y+1))
-			}
-		}
-	}
-	return mask, box
-}
 
 // TestAnimimpostor bakes Kiln's own skinned template character, with a travelling walk and an idle, into 8 yaw views of 8 frames each, and holds the bake to the clips: the grid and metadata, each cell's silhouette against a direct render through the camera the metadata describes, a pivot that stays at the feet, root motion that matches the walk, byte-identical reruns, and an NSGo Game scene that plays the clips.
 func TestAnimimpostor(t *testing.T) {
@@ -192,8 +177,8 @@ func TestAnimimpostor(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := opaqueMask(impostorCell(t, out, m, v, g))
-			want, _ := opaqueMask(direct)
+			got, _ := clitest4.OpaqueMask(impostorCell(t, out, m, v, g))
+			want, _ := clitest4.OpaqueMask(direct)
 			inter, union := 0, 0
 			for i := range got {
 				if got[i] && want[i] {
@@ -214,7 +199,7 @@ func TestAnimimpostor(t *testing.T) {
 		for g := range 8 {
 			// The lowest foot stands on the pivot's row in every frame of the front and side views.
 			for _, v := range []int{0, 2} {
-				_, box := opaqueMask(impostorCell(t, out, m, v, g))
+				_, box := clitest4.OpaqueMask(impostorCell(t, out, m, v, g))
 				if math.Abs(float64(box.Max.Y)-pivotRow) > 1.5 {
 					t.Errorf("view %d frame %d: feet end at row %d, pivot at %.2f", v, g, box.Max.Y, pivotRow)
 				}
@@ -223,8 +208,8 @@ func TestAnimimpostor(t *testing.T) {
 		// Kept in the cells, the same walk crosses the side view by its travel; in place, its last frame stands where its first does.
 		keep := runAnimimpostor(t, rig, filepath.Join(dir, "keep"), "-clips", "walk", "-views", "4", "-frames", "8", "-size", "32x48", "-root-motion", "keep", "-scene=false", "-mesh", "none")
 		drift := func(dir string, m *animimpostor.Metadata, v int) float64 {
-			_, first := opaqueMask(impostorCell(t, dir, m, v, 0))
-			_, last := opaqueMask(impostorCell(t, dir, m, v, 7))
+			_, first := clitest4.OpaqueMask(impostorCell(t, dir, m, v, 0))
+			_, last := clitest4.OpaqueMask(impostorCell(t, dir, m, v, 7))
 			return math.Abs(float64(last.Min.X+last.Max.X-first.Min.X-first.Max.X) / 2)
 		}
 		if inPlace, kept := drift(out, m, 2), drift(filepath.Join(dir, "keep"), keep.Impostor, 1); kept < 4 || inPlace > 1.5 {

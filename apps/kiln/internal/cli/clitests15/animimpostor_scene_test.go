@@ -1,4 +1,4 @@
-package clitests13
+package clitests15
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -24,23 +25,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
-
-// maskIoU returns the intersection over union of two opaque masks of the same size.
-func maskIoU(a, b []bool) float64 {
-	inter, union := 0, 0
-	for i := range a {
-		if a[i] && b[i] {
-			inter++
-		}
-		if a[i] || b[i] {
-			union++
-		}
-	}
-	if union == 0 {
-		return 0
-	}
-	return float64(inter) / float64(union)
-}
 
 // loadImpostorScene builds the scene an animimpostor bake wrote into dir.
 func loadImpostorScene(t *testing.T, dir string) *sceneclothedit1.Scene {
@@ -129,11 +113,11 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 		if sh == shots[0] && !bytes.Equal(img.Pix, first.Pix) {
 			t.Error("two renders of the same view and time differ")
 		}
-		got[sh], _ = opaqueMask(img)
+		got[sh], _ = clitest4.OpaqueMask(img)
 	}
 	for _, sh := range shots {
-		own, _ := opaqueMask(impostorCell(t, out, m, sh.view, sh.frame))
-		ownIoU := maskIoU(got[sh], own)
+		own, _ := clitest4.OpaqueMask(impostorCell(t, out, m, sh.view, sh.frame))
+		ownIoU := clitest4.MaskIoU(got[sh], own)
 		if ownIoU < 0.9 {
 			t.Errorf("view %d frame %d: silhouette IoU %.3f against its cell, want at least 0.9", sh.view, sh.frame, ownIoU)
 		}
@@ -141,8 +125,8 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 			if other == sh {
 				continue
 			}
-			cell, _ := opaqueMask(impostorCell(t, out, m, other.view, other.frame))
-			if iou := maskIoU(got[sh], cell); iou >= ownIoU {
+			cell, _ := clitest4.OpaqueMask(impostorCell(t, out, m, other.view, other.frame))
+			if iou := clitest4.MaskIoU(got[sh], cell); iou >= ownIoU {
 				t.Errorf("view %d frame %d: IoU %.3f against view %d frame %d's cell, not below %.3f against its own", sh.view, sh.frame, iou, other.view, other.frame, ownIoU)
 			}
 		}
@@ -155,8 +139,8 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tilted, _ := opaqueMask(img)
-		if iou := maskIoU(tilted, got[sh]); iou < 0.78 {
+		tilted, _ := clitest4.OpaqueMask(img)
+		if iou := clitest4.MaskIoU(tilted, got[sh]); iou < 0.78 {
 			t.Errorf("view %d frame %d raised 15 degrees: silhouette IoU %.3f against the level view, want at least 0.78", sh.view, sh.frame, iou)
 		}
 	}
@@ -173,7 +157,7 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 	if bytes.Equal(renderSceneCamera(t, s).Pix, later.Pix) {
 		t.Error("the scene shows the same picture at two playheads")
 	}
-	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "animimpostor-shader-scene.png"), later, clitest1.PixelTolerance)
+	gametest.AssertGoldenTolerant(t, filepath.Join("clitests15", "testdata", "animimpostor-shader-scene.png"), later, clitest1.PixelTolerance)
 }
 
 // checkSpriteScene holds the -scene-sprites scene in dir: NSGo Game plays each clip's front-view strip as a sprite3d flipbook.
@@ -197,7 +181,7 @@ func checkSpriteScene(t *testing.T, dir string, m *animimpostor.Metadata) {
 	if bytes.Equal(first.Pix, later.Pix) {
 		t.Error("the scene shows the same picture at two times: the sprites do not play")
 	}
-	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
+	gametest.AssertGoldenTolerant(t, filepath.Join("clitests15", "testdata", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
 }
 
 // checkAnimShaders runs -shader end to end: every target's files, the same bytes from a second run elsewhere with the targets reordered, the scene sharing -shader wgsl's file, and the flags' usage errors.
