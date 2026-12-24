@@ -25,8 +25,8 @@ type simAnim struct {
 	first  int
 }
 
-// simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, positions and the normals of corners, one corner per vertex. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
-func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, morph *ixMorph) *ixMorph {
+// simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, of positions and the normals of corners, one corner per vertex, and of the UV maps and colour dc picks (drawnCorners) where they change from drawn, those of the scene's frame. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
+func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, dc drawnCorners, drawn drawnMesh, morph *ixMorph) *ixMorph {
 	if bi.framed[o] {
 		return morph
 	}
@@ -99,9 +99,34 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 			}
 			moves = moves || t.pos[i] != [3]float64{}
 		}
+		if at := dc.of(m); len(corners) == len(im.points) && at.matches(drawn) {
+			t.uv, t.col = at.offsets(drawn, corners)
+		}
 		targets = append(targets, t)
 	}
-	if !cached && !moves {
+	// The UV maps and the colour take offsets in the targets of the frames they change at, which count toward maxMorphDeltas.
+	changed := func(t ixTarget) bool {
+		return t.col != nil || slices.ContainsFunc(t.uv, func(u [][2]float64) bool { return u != nil })
+	}
+	varies := slices.ContainsFunc(targets, changed)
+	if varies {
+		for k := range drawn.uvs {
+			if slices.ContainsFunc(targets, func(t ixTarget) bool { return k < len(t.uv) && t.uv[k] != nil }) {
+				per += len(im.points)
+			}
+		}
+		if slices.ContainsFunc(targets, func(t ixTarget) bool { return t.col != nil }) {
+			per += len(im.points)
+		}
+		if deltas := len(frames) * (per + len(frames)); deltas > maxMorphDeltas {
+			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the UV maps and colours the mesh changes over %d frames would take more than the %d offsets and weights kiln turns into morph targets; they keep the scene's frame", len(frames), maxMorphDeltas))
+			for i := range targets {
+				targets[i].uv, targets[i].col = nil, nil
+			}
+			varies = false
+		}
+	}
+	if !cached && !moves && !varies {
 		return morph
 	}
 	if morph == nil {
@@ -115,6 +140,128 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	}
 	bi.sims = append(bi.sims, simAnim{o: o, morph: morph, frames: frames, first: first})
 	return morph
+}
+
+// drawnCorners picks the corner data of a mesh that meshDraw writes besides positions and normals: the colour attribute col names, the render one when col is empty, when colored is set.
+type drawnCorners struct {
+	col     string
+	colored bool
+}
+
+// drawnMesh is a mesh's corner data that meshDraw writes besides positions and normals: its UV maps, the render one (its first) and then the others that have data on every corner, none when the first has no data, and its colour attribute or nil.
+type drawnMesh struct {
+	m   *blend.Mesh
+	uvs [][][2]float32
+	col *blend.ColorAttribute
+}
+
+// of returns m's corner data that dc picks.
+func (dc drawnCorners) of(m *blend.Mesh) drawnMesh {
+	d := drawnMesh{m: m}
+	if len(m.UVs) > 0 && m.UVs[0].Data != nil {
+		d.uvs = append(d.uvs, m.UVs[0].Data)
+		for _, u := range m.UVs[1:] {
+			if len(u.Data) == len(m.CornerVerts) {
+				d.uvs = append(d.uvs, u.Data)
+			}
+		}
+	}
+	if dc.colored {
+		for i := range m.Colors {
+			if c := &m.Colors[i]; dc.col == "" || c.Name == dc.col {
+				d.col = c
+				break
+			}
+		}
+	}
+	return d
+}
+
+// color returns d's colour at corner c, read at its vertex when the colour is a point attribute.
+func (d drawnMesh) color(c int32) [4]float32 {
+	if d.col.Corner {
+		return d.col.Data[c]
+	}
+	return d.col.Data[d.m.CornerVerts[c]]
+}
+
+// matches reports whether d has the corners, UV maps and colour of b, each of the same size, so its values can stand for b's at another frame.
+func (d drawnMesh) matches(b drawnMesh) bool {
+	if len(d.m.CornerVerts) != len(b.m.CornerVerts) || len(d.uvs) != len(b.uvs) || (d.col == nil) != (b.col == nil) {
+		return false
+	}
+	for k := range d.uvs {
+		if len(d.uvs[k]) != len(b.uvs[k]) {
+			return false
+		}
+	}
+	return d.col == nil || d.col.Corner == b.col.Corner && len(d.col.Data) == len(b.col.Data)
+}
+
+// row appends to r d's values at corner c: two for each UV map and four for the colour.
+func (d drawnMesh) row(r []float32, c int32) []float32 {
+	for _, u := range d.uvs {
+		r = append(r, u[c][0], u[c][1])
+	}
+	if d.col != nil {
+		x := d.color(c)
+		r = append(r, x[:]...)
+	}
+	return r
+}
+
+// differs reports whether d's UV maps or colour differ from base's, which d matches.
+func (d drawnMesh) differs(base drawnMesh) bool {
+	for k := range d.uvs {
+		if !slices.Equal(d.uvs[k], base.uvs[k]) {
+			return true
+		}
+	}
+	return d.col != nil && !slices.Equal(d.col.Data, base.col.Data)
+}
+
+// offsets returns, for each vertex i drawn from corner corners[i], the offsets of d's UV maps, v up, and colour from base's, which d matches: per map nil when the map does not change, and nil when the colour does not.
+func (d drawnMesh) offsets(base drawnMesh, corners []int32) (uv [][][2]float64, col [][4]float64) {
+	uv = make([][][2]float64, len(d.uvs))
+	for k := range d.uvs {
+		if slices.Equal(d.uvs[k], base.uvs[k]) {
+			continue
+		}
+		uv[k] = make([][2]float64, len(corners))
+		for i, c := range corners {
+			a, b := d.uvs[k][c], base.uvs[k][c]
+			uv[k][i] = [2]float64{float64(a[0] - b[0]), float64(a[1] - b[1])}
+		}
+	}
+	if d.col != nil && !slices.Equal(d.col.Data, base.col.Data) {
+		col = make([][4]float64, len(corners))
+		for i, c := range corners {
+			a, b := d.color(c), base.color(c)
+			col[i] = [4]float64{float64(a[0] - b[0]), float64(a[1] - b[1]), float64(a[2] - b[2]), float64(a[3] - b[3])}
+		}
+	}
+	return uv, col
+}
+
+// drawnFrames returns the corner data dc picks of the meshes frameNodes evaluated for mesh object o over the scene's frames (bi.timeMeshes), in frame order, when any differs from drawn, the data of mesh m at the scene's frame, so meshDraw splits m's vertices on their values at every frame and simTargets can offset each vertex's; it returns nil when none differs, and leaves out a mesh that does not match drawn.
+func (bi *blendImport) drawnFrames(o *blend.Object, dc drawnCorners, drawn drawnMesh) []drawnMesh {
+	if bi.framed[o] || len(drawn.uvs) == 0 && drawn.col == nil {
+		return nil
+	}
+	var out []drawnMesh
+	differs := false
+	for _, f := range slices.Sorted(maps.Keys(bi.timeMeshes[o])) {
+		d := dc.of(bi.timeMeshes[o][f])
+		if !d.matches(drawn) {
+			continue
+		}
+		out = append(out, d)
+		differs = differs || d.differs(drawn)
+	}
+	if !differs {
+		return nil
+	}
+	return out
 }
 
 // timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).

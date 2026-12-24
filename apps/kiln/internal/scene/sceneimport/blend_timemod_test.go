@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // timemodFixtures holds the fixtures of modifier stacks that change over time (testdata/gen/make_timemod_fixtures.py).
@@ -393,7 +394,7 @@ func TestBlendNodeInputsBake(t *testing.T) {
 	}
 }
 
-// TestBlendMeshDataBake reads meshes whose own data their actions key: a grid whose vertices are keyed as vertices[i].co and attributes["position"].data[i].vector and one of them driven, and a cube whose edge creases and a vertex are keyed under a Subdivision Surface modifier. Each gets a morph target per frame within 1e-4 of Blender, its saved mesh is the one at frame 5, where the file was saved, and only the grid's keyed UV map is reported.
+// TestBlendMeshDataBake reads meshes whose own data their actions key: a grid whose vertices are keyed as vertices[i].co and attributes["position"].data[i].vector and one of them driven, and a cube whose edge creases and a vertex are keyed under a Subdivision Surface modifier. Each gets a morph target per frame within 1e-4 of Blender, its saved mesh is the one at frame 5, where the file was saved, and nothing is reported.
 func TestBlendMeshDataBake(t *testing.T) {
 	data, err := os.ReadFile(timemodFixtures + "/timemod8_b52.blend")
 	if err != nil {
@@ -403,8 +404,8 @@ func TestBlendMeshDataBake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "animation" || rep.Dropped[0].Target != "Moved" || !strings.Contains(rep.Dropped[0].Detail, `attributes["UVMap"].data[0].vector`) {
-		t.Errorf("dropped %+v, want only Moved's UV map", rep.Dropped)
+	if len(rep.Dropped) != 0 {
+		t.Errorf("dropped %+v, want nothing", rep.Dropped)
 	}
 	js, err := os.ReadFile(timemodFixtures + "/timemod8_b52.json")
 	if err != nil {
@@ -427,5 +428,199 @@ func TestBlendMeshDataBake(t *testing.T) {
 			}, d.mesh.points, want[fmt.Sprint(f)][name])
 		}
 		nearVertices(t, name+" posed", func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, want["5"][name])
+	}
+}
+
+// datamorphCorner is a corner of datamorph_b52.json: its vertex, position, UV in each map and colour as Blender evaluates them at a frame.
+type datamorphCorner struct {
+	V  int          `json:"v"`
+	P  [3]float64   `json:"p"`
+	UV [][2]float64 `json:"uv"`
+	C  []float64    `json:"c"`
+}
+
+// nearRows reports, for what, a row of got that no row of want matches within 1e-4 and the other way around, rows of the same vertex alone matching when vertex is set.
+func nearRows(t *testing.T, what string, got, want [][]float64, gotV, wantV []int) {
+	t.Helper()
+	near := func(a, b []float64) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if !(math.Abs(a[i]-b[i]) <= 1e-4) {
+				return false
+			}
+		}
+		return true
+	}
+	find := func(r []float64, v int, in [][]float64, inV []int) bool {
+		for j, s := range in {
+			if (inV == nil || inV[j] == v) && near(r, s) {
+				return true
+			}
+		}
+		return false
+	}
+	for i, r := range got {
+		v := 0
+		if gotV != nil {
+			v = gotV[i]
+		}
+		if !find(r, v, want, wantV) {
+			t.Errorf("%s: vertex %d has %v, which no corner Blender evaluates has", what, v, r)
+		}
+	}
+	for i, r := range want {
+		v := 0
+		if wantV != nil {
+			v = wantV[i]
+		}
+		if !find(r, v, got, gotV) {
+			t.Errorf("%s: Blender's corner %d at vertex %d has %v, which no vertex has", what, i, v, r)
+		}
+	}
+}
+
+// TestBlendDataMorphs reads datamorph_b52.blend (generator testdata/gen/make_datamorph_fixtures.py, Blender 5.2, saved at frame 3): a grid whose mesh action keys corners of its two UV maps and of the float colour its material reads, a quad whose byte point colour is keyed linear and in sRGB, and a grid under a UV Warp modifier whose offset and rotation are keyed. Each gets a morph target per frame whose offsets take every vertex to the position, UVs and colour of its corners as Blender evaluates them at that frame, within 1e-4, the vertices split where corners that share them at frame 3 part later, nothing is reported, and the GLB carries the offsets as TEXCOORD_n and COLOR_0 targets.
+func TestBlendDataMorphs(t *testing.T) {
+	data, err := os.ReadFile("testdata/datamorph_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS("testdata"), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Dropped) != 0 {
+		t.Errorf("dropped %+v, want nothing", rep.Dropped)
+	}
+	js, err := os.ReadFile("testdata/datamorph_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][]datamorphCorner
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	// blenderRows returns the corners of object name at frame f, with their positions when pos is set and V flipped as glTF writes it when flip is.
+	blenderRows := func(name string, f int, pos, flip bool) ([][]float64, []int) {
+		var rows [][]float64
+		var vs []int
+		for _, c := range want[fmt.Sprint(f)][name] {
+			var r []float64
+			if pos {
+				r = append(r, c.P[:]...)
+			}
+			for _, uv := range c.UV {
+				if flip {
+					uv[1] = 1 - uv[1]
+				}
+				r = append(r, uv[0], uv[1])
+			}
+			rows, vs = append(rows, append(r, c.C...)), append(vs, c.V)
+		}
+		return rows, vs
+	}
+	for _, tc := range []struct {
+		name, clip string
+		uvs        int
+		colored    bool
+	}{{"Keyed", "Keyed", 2, true}, {"Bytes", "Bytes", 0, true}, {"Warped", "UVWarp", 1, false}} {
+		_, d := simDraw(t, bi, tc.name)
+		m := d.mesh
+		if d.morph == nil || len(d.morph.names) != 6 || len(m.targets) != 6 || d.morph.names[2] != tc.clip+" 3" || len(m.uvSets)+min(1, len(m.uv)) != tc.uvs || (m.col != nil) != tc.colored {
+			t.Fatalf("%s: morph %+v, %d targets, %d UV sets, colours %v", tc.name, d.morph, len(m.targets), len(m.uvSets), m.col != nil)
+		}
+		for f := 0; f <= 6; f++ {
+			var tg ixTarget
+			if f > 0 {
+				tg = m.targets[f-1]
+			}
+			off := func(set [][2]float64, i int) [2]float64 {
+				if set == nil {
+					return [2]float64{}
+				}
+				return set[i]
+			}
+			var got [][]float64
+			for i := range m.pos {
+				var r []float64
+				for k := range 3 {
+					r = append(r, m.pos[i][k])
+					if tg.pos != nil {
+						r[k] += tg.pos[i][k]
+					}
+				}
+				for k, set := range append([][][2]float64{m.uv}, m.uvSets...)[:tc.uvs] {
+					var o [2]float64
+					if k < len(tg.uv) {
+						o = off(tg.uv[k], i)
+					}
+					r = append(r, set[i][0]+o[0], set[i][1]+o[1])
+				}
+				if m.col != nil {
+					for k := range 4 {
+						c := m.col[i][k]
+						if tg.col != nil {
+							c += tg.col[i][k]
+						}
+						r = append(r, c)
+					}
+				}
+				got = append(got, r)
+			}
+			wf := f
+			if f == 0 {
+				// The mesh as drawn is Blender's at frame 3.
+				wf = 3
+			}
+			rows, vs := blenderRows(tc.name, wf, true, false)
+			nearRows(t, fmt.Sprintf("%s frame %d", tc.name, wf), got, rows, m.points, vs)
+		}
+	}
+
+	glb, _, err := ConvertBlend(data, os.DirFS("testdata"), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		uvs     int
+		colored bool
+	}{{"Keyed", 2, true}, {"Bytes", 0, true}, {"Warped", 1, false}} {
+		ni := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == tc.name })
+		if ni < 0 || doc.Nodes[ni].Mesh < 0 {
+			t.Fatalf("GLB: no mesh node %s", tc.name)
+		}
+		for pi, p := range doc.Meshes[doc.Nodes[ni].Mesh].Primitives {
+			if len(p.Targets) != 6 || len(p.TexCoords) != tc.uvs || (p.Colors0 != nil) != tc.colored {
+				t.Fatalf("GLB %s primitive %d: %d targets, %d UV sets, colours %v", tc.name, pi, len(p.Targets), len(p.TexCoords), p.Colors0 != nil)
+			}
+			for f := 1; f <= 6; f++ {
+				tg := p.Targets[f-1]
+				if len(tg.TexCoords) != tc.uvs || (len(tg.Colors) == 1) != tc.colored {
+					t.Fatalf("GLB %s frame %d: target has %d UV sets and %d colours", tc.name, f, len(tg.TexCoords), len(tg.Colors))
+				}
+				var got [][]float64
+				for i := range p.Positions {
+					var r []float64
+					for k := range tc.uvs {
+						uv, o := p.TexCoords[k][i], tg.TexCoords[k][i]
+						r = append(r, float64(uv.X+o.X), float64(uv.Y+o.Y))
+					}
+					if tc.colored {
+						c, o := p.Colors0[i], tg.Colors[0][i]
+						r = append(r, float64(c.X+o.X), float64(c.Y+o.Y), float64(c.Z+o.Z), float64(c.W+o.W))
+					}
+					got = append(got, r)
+				}
+				rows, _ := blenderRows(tc.name, f, false, true)
+				nearRows(t, fmt.Sprintf("GLB %s frame %d", tc.name, f), got, rows, nil, nil)
+			}
+		}
 	}
 }
