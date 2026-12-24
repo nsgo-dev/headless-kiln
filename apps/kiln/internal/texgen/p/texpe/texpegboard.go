@@ -39,7 +39,8 @@ var TexpegboardCommand = &clikit.Command{
 
 type tpgbdOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -78,7 +79,8 @@ type tpgbdResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -107,7 +109,6 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -117,7 +118,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNGs (required)")
 	fs.StringVar(&style, "style", tpgbdDefaultStyle, "perforated board `style` ("+strings.Join(tpgbdStyles, ", ")+")")
-	fs.IntVar(&size, "size", tpgbdDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tpgbdMinSize, tpgbdMaxSize))
+	size := clikit.SizeVar(fs, tpgbdDefaultSize, tpgbdMinSize, tpgbdMaxSize)
 	fs.IntVar(&repeat, "repeat", tpgbdDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tpgbdMinRepeat, tpgbdMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for the board surface")
 	fs.Float64Var(&wear, "wear", tpgbdDefaultWear, "surface scuff, oil, and edge-chip `wear` intensity (0..1)")
@@ -137,8 +138,8 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tpgbdIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tpgbdStyles, ", "), style)
 		}
-		if size < tpgbdMinSize || size > tpgbdMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tpgbdMinSize, tpgbdMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tpgbdMinRepeat || repeat > tpgbdMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tpgbdMinRepeat, tpgbdMaxRepeat, repeat)
@@ -165,7 +166,8 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tpgbdOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -202,7 +204,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -213,9 +215,12 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, open=%.3f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.OpenAreaRatio, maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -297,20 +302,21 @@ func tpgbdWritePNG(path string, img image.Image) error {
 }
 
 func tpgbdSynthesize(opts tpgbdOptions) tpgbdMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heights := make([]float64, total)
 	aoBias := make([]float64, total)
 
 	var sumLuma, sumRough, sumOpen float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	hexCols := opts.Repeat
 	hexRows := tpgbdPeriodicHexRows(hexCols)
@@ -323,10 +329,10 @@ func tpgbdSynthesize(opts tpgbdOptions) tpgbdMaps {
 		metalGrid++
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			var (
 				col      tpgbdRGB
@@ -346,7 +352,7 @@ func tpgbdSynthesize(opts tpgbdOptions) tpgbdMaps {
 				col, hVal, roughVal, aoVal, openMask = tpgbdShadeMasonite(opts, u, v, opts.Repeat)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = hVal
 			aoBias[idx] = aoVal
 
@@ -369,31 +375,33 @@ func tpgbdSynthesize(opts tpgbdOptions) tpgbdMaps {
 	}
 
 	// Derive seamless tangent-space normal map and combined cavity AO from the periodic heightfield.
-	normalStrength := tpgbdNormalStrength(opts.Style, n, opts.Repeat)
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalStrengthX := tpgbdNormalStrength(opts.Style, w, opts.Repeat)
+	normalStrengthY := tpgbdNormalStrength(opts.Style, h, opts.Repeat)
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25
 			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25
 
-			nx := -dx * normalStrength
-			ny := dy * normalStrength // OpenGL +Y up
+			nx := -dx * normalStrengthX
+			ny := dy * normalStrengthY // OpenGL +Y up
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen

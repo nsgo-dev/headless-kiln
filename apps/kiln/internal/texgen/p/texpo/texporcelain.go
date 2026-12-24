@@ -41,7 +41,8 @@ type tprclResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -53,7 +54,8 @@ type tprclResult struct {
 }
 
 type tprclOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	TintHex string
@@ -97,7 +99,6 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -107,7 +108,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "bone", "porcelain glaze `style` ("+strings.Join(tprclStyles, ", ")+")")
-	fs.IntVar(&size, "size", tprclDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprclMinSize, tprclMaxSize))
+	size := clikit.SizeVar(fs, tprclDefaultSize, tprclMinSize, tprclMaxSize)
 	fs.IntVar(&repeat, "repeat", tprclDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tprclMinRepeat, tprclMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for the glaze body")
 	fs.Float64Var(&wear, "wear", tprclDefaultWear, "surface `wear`, micro-scratches, crazing, and glaze aging factor (0..1)")
@@ -128,8 +129,8 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tprclStyles, ", "), style)
 		}
 
-		if size < tprclMinSize || size > tprclMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tprclMinSize, tprclMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tprclMinRepeat || repeat > tprclMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tprclMinRepeat, tprclMaxRepeat, repeat)
@@ -155,7 +156,8 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tprclOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			TintHex: normHex,
@@ -192,7 +194,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
@@ -202,9 +204,12 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -268,8 +273,8 @@ func tprclWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tprclSynthesize(opts tprclOptions) tprclMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tprclRGB, total)
@@ -285,11 +290,11 @@ func tprclSynthesize(opts tprclOptions) tprclMaps {
 		tprclSynthesizeBone(opts, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 1.4
 	switch opts.Style {
@@ -298,33 +303,32 @@ func tprclSynthesize(opts tprclOptions) tprclMaps {
 	case "celadon":
 		normalStrength = 3.1
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.75 {
-		gradScale = 0.75
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.75)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.75)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -386,7 +390,7 @@ func tprclSynthesize(opts tprclOptions) tprclMaps {
 // with whisper-subtle kiln orange-peel undulation, ultra-glossy vitreous glaze,
 // delicate gold-rim pinstripe bands, and subtle kiln pinholes / utensil wear.
 func tprclSynthesizeBone(opts tprclOptions, heights []float64, albedo []tprclRGB, rough []float64, cavity []float64) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -414,8 +418,8 @@ func tprclSynthesizeBone(opts tprclOptions, heights []float64, albedo []tprclRGB
 		pPinhole = 6
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
 		// Periodic band coordinate for delicate bone-china gold-rim pinstripes.
 		rv := math.Mod(v*float64(rep), 1.0)
 
@@ -429,9 +433,9 @@ func tprclSynthesizeBone(opts tprclOptions, heights []float64, albedo []tprclRGB
 		// Subtle potter's wheel turning harmonic along v.
 		wheelWave := 0.5 + 0.5*math.Sin(2.0*math.Pi*v*float64(rep*4))
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
+			idx := y*width + x
 
 			// Kiln orange-peel micro-undulation and broad glaze thickness pooling.
 			pool := tprclPeriodicFBM(u, v, rep*2, rep*2, 3, seed+11)
@@ -515,7 +519,7 @@ func tprclSynthesizeBone(opts tprclOptions, heights []float64, albedo []tprclRGB
 // cobalt-blue lotus-scroll & geometric cloud-fretwork painted onto glossy ivory
 // porcelain with a crisp specular glass-glaze coat.
 func tprclSynthesizeMing(opts tprclOptions, heights []float64, albedo []tprclRGB, rough []float64, cavity []float64) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -535,11 +539,11 @@ func tprclSynthesizeMing(opts tprclOptions, heights []float64, albedo []tprclRGB
 		pGlaze = 10
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
+			idx := y*width + x
 
 			// Subtle hand-painted brush bleed warp so motifs feel organic, not sterile vector art.
 			warpU := (tprclPeriodicFBM(u, v, rep*4, rep*4, 3, seed+17) - 0.5) * 0.012
@@ -551,7 +555,8 @@ func tprclSynthesizeMing(opts tprclOptions, heights []float64, albedo []tprclRGB
 			// Layout per tile repeat:
 			// [0.00..0.14] & [0.86..1.00]: geometric cloud-fretwork (huiwen key-fret) border + double ruling lines
 			// [0.14..0.86]: scrolling lotus vine & symmetrical lotus blossom medallion
-			aa := float64(rep) / float64(n)
+			// Anti-aliasing width in motif cells, from the shorter side so it spans at least a pixel on both axes.
+			aa := float64(rep) / float64(min(width, height))
 			cobaltIntensity, brushEdge := tprclMingMotif(pu, pv, aa)
 
 			// Underglaze brushwork variation and "heaped and piled" su-ma-li iron-cobalt flecks.
@@ -774,7 +779,7 @@ func tprclMingKeyFret(u, v, feather float64) float64 {
 // dark iron-stained primary crackle lines ("iron wire") and secondary golden-ochre
 // hairline cracks ("gold thread") with smooth glossy pillowed facets between cracks.
 func tprclSynthesizeCeladon(opts tprclOptions, heights []float64, albedo []tprclRGB, rough []float64, cavity []float64) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := opts.Seed
 	wear := opts.Wear
@@ -795,14 +800,15 @@ func tprclSynthesizeCeladon(opts tprclOptions, heights []float64, albedo []tprcl
 		primaryCells = 2
 	}
 	secondaryCells := primaryCells * 2
-	aa1 := float64(primaryCells) / float64(n) * 2.8
-	aa2 := float64(secondaryCells) / float64(n) * 3.0
+	// Anti-aliasing widths in crackle cells, from the shorter side so they span the same pixels on both axes.
+	aa1 := float64(primaryCells) / float64(min(width, height)) * 2.8
+	aa2 := float64(secondaryCells) / float64(min(width, height)) * 3.0
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
+			idx := y*width + x
 
 			// Subtle domain warp so Voronoi crackle lines curve naturally like cooled ceramic tension fractures.
 			warpU := (tprclPeriodicFBM(u, v, primaryCells, primaryCells, 3, seed+19) - 0.5) * (0.14 / float64(primaryCells))

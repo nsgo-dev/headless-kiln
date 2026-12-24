@@ -99,7 +99,8 @@ func TestTexPatinaAllStylesAndSeamless(t *testing.T) {
 			cfg, _ := tptnaLookupStyle(style)
 			opts := tptnaOptions{
 				style:  style,
-				size:   64,
+				width:  64,
+				height: 64,
 				repeat: 3,
 				wear:   cfg.defaultWear,
 				seed:   42,
@@ -125,14 +126,16 @@ func TestTexPatinaAllStylesAndSeamless(t *testing.T) {
 func TestTexPatinaWearAndTintContrast(t *testing.T) {
 	clean := tptnaSynthesize(tptnaOptions{
 		style:  "bronze",
-		size:   48,
+		width:  48,
+		height: 48,
 		repeat: 2,
 		wear:   0.0,
 		seed:   77,
 	})
 	oxidized := tptnaSynthesize(tptnaOptions{
 		style:  "bronze",
-		size:   48,
+		width:  48,
+		height: 48,
 		repeat: 2,
 		wear:   1.0,
 		seed:   77,
@@ -157,7 +160,8 @@ func TestTexPatinaWearAndTintContrast(t *testing.T) {
 	}
 	tinted := tptnaSynthesize(tptnaOptions{
 		style:   "roof",
-		size:    48,
+		width:   48,
+		height:  48,
 		repeat:  2,
 		wear:    0.75,
 		hasTint: true,
@@ -167,7 +171,8 @@ func TestTexPatinaWearAndTintContrast(t *testing.T) {
 	})
 	untinted := tptnaSynthesize(tptnaOptions{
 		style:  "roof",
-		size:   48,
+		width:  48,
+		height: 48,
 		repeat: 2,
 		wear:   0.75,
 		seed:   77,

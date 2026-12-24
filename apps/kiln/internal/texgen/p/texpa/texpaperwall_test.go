@@ -134,7 +134,8 @@ func TestTexPaperWallDeterminismAndSeamlessness(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			opts := tpprwOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 3,
 				Wear:   0.45,
 				Seed:   55,
@@ -187,7 +188,8 @@ func TestTexPaperWallWearAndTintVariations(t *testing.T) {
 	// Wear variation on peeling: higher wear should expose more rough recessed plaster.
 	cleanPeel, err := tpprwSynthesize(tpprwOptions{
 		Style:  "peeling",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   42,
@@ -197,7 +199,8 @@ func TestTexPaperWallWearAndTintVariations(t *testing.T) {
 	}
 	heavyPeel, err := tpprwSynthesize(tpprwOptions{
 		Style:  "peeling",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   1.0,
 		Seed:   42,
@@ -216,7 +219,8 @@ func TestTexPaperWallWearAndTintVariations(t *testing.T) {
 	// Tint variation on victorian: strong crimson tint should push R channel clearly above G and B.
 	crimson, err := tpprwSynthesize(tpprwOptions{
 		Style:  "victorian",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 3,
 		Tint:   "#A82030",
 		Wear:   0.1,

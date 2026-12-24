@@ -150,7 +150,8 @@ func TestTexPerforatedMetalTextOutput(t *testing.T) {
 func TestTexPerforatedMetalDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tprfmStyles {
 		opts := tprfmOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.25,
@@ -225,14 +226,14 @@ func TestTexPerforatedMetalTintAndWearVariations(t *testing.T) {
 	}
 
 	// Verify wear increases roughness on oxidized stainless steel and alters albedo on slotted paint.
-	freshRound := tprfmSynthesize(tprfmOptions{Size: 64, Style: "round", Repeat: 2, Wear: 0.0, Seed: 42})
-	wornRound := tprfmSynthesize(tprfmOptions{Size: 64, Style: "round", Repeat: 2, Wear: 0.9, Seed: 42})
+	freshRound := tprfmSynthesize(tprfmOptions{Width: 64, Height: 64, Style: "round", Repeat: 2, Wear: 0.0, Seed: 42})
+	wornRound := tprfmSynthesize(tprfmOptions{Width: 64, Height: 64, Style: "round", Repeat: 2, Wear: 0.9, Seed: 42})
 	if wornRound.MeanRoughness <= freshRound.MeanRoughness+0.03 {
 		t.Fatalf("expected worn round roughness (%.4f) > fresh (%.4f) + 0.03", wornRound.MeanRoughness, freshRound.MeanRoughness)
 	}
 
-	freshSlot := tprfmSynthesize(tprfmOptions{Size: 64, Style: "slotted", Repeat: 2, Wear: 0.0, Seed: 42})
-	wornSlot := tprfmSynthesize(tprfmOptions{Size: 64, Style: "slotted", Repeat: 2, Wear: 0.9, Seed: 42})
+	freshSlot := tprfmSynthesize(tprfmOptions{Width: 64, Height: 64, Style: "slotted", Repeat: 2, Wear: 0.0, Seed: 42})
+	wornSlot := tprfmSynthesize(tprfmOptions{Width: 64, Height: 64, Style: "slotted", Repeat: 2, Wear: 0.9, Seed: 42})
 	if bytes.Equal(freshSlot.Albedo.Pix, wornSlot.Albedo.Pix) {
 		t.Fatalf("expected wear to alter slotted panel albedo")
 	}
@@ -242,7 +243,8 @@ func TestTexPerforatedMetalSeamlessTileability(t *testing.T) {
 	for _, style := range tprfmStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tprfmSynthesize(tprfmOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.25,

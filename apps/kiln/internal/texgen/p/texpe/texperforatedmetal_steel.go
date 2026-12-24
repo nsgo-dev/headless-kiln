@@ -44,7 +44,8 @@ type tprfsPalette struct {
 }
 
 type tprfsOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -68,7 +69,8 @@ type tprfsResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -100,7 +102,7 @@ type tprfsSample struct {
 }
 
 // tprfsRun draws the -style values in tprfmSteelStyles, the generator kiln gen tex perforatedsteel ran before it was merged into perforatedmetal: -o is a directory or file prefix, and -repeat, -tint and -wear take its defaults when unset.
-func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["repeat"] {
 		repeat = tprfsDefaultRepeat
 	}
@@ -117,8 +119,8 @@ func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tprfsTints, ", "), mergedStyle, tint)
 	}
 
-	if size < tprfsMinSize || size > tprfsMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tprfsMinSize, tprfsMaxSize, size)
+	if size.W < tprfsMinSize || size.W > tprfsMaxSize || size.H < tprfsMinSize || size.H > tprfsMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tprfsMinSize, tprfsMaxSize, size)
 	}
 	if repeat < tprfsMinRepeat || repeat > tprfsMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d with -style %s, got %d", tprfsMinRepeat, tprfsMaxRepeat, mergedStyle, repeat)
@@ -128,7 +130,8 @@ func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 	}
 
 	opts := tprfsOptions{
-		Size:   size,
+		Width:  size.W,
+		Height: size.H,
 		Style:  style,
 		Repeat: repeat,
 		Tint:   tint,
@@ -163,7 +166,7 @@ func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -174,9 +177,12 @@ func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		MeanAO:           maps.MeanAO,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -287,9 +293,9 @@ func tprfsWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -303,17 +309,18 @@ func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
 
 	pal := tprfsLookupPalette(opts.Tint)
 	seed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tprfsEvalSurface(u, v, opts, pal, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -352,35 +359,34 @@ func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
 		aoStrength = 1.65
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 1.1 {
-		gradScale = 1.1
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/256.0), 1.1)
+	gradScaleY := max(normalStrength*(float64(h)/256.0), 1.1)
 
-	aoR1 := tprfsMaxInt(1, n/64)
-	aoR2 := tprfsMaxInt(2, n/24)
+	aoR1 := tprfsMaxInt(1, min(w, h)/64)
+	aoR2 := tprfsMaxInt(2, min(w, h)/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -398,8 +404,8 @@ func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
 				A: 255,
 			})
 
-			occ := tprfsSampleAO(heights, n, x, y, hC, aoR1)*0.6 +
-				tprfsSampleAO(heights, n, x, y, hC, aoR2)*0.4
+			occ := tprfsSampleAO(heights, w, h, x, y, hC, aoR1)*0.6 +
+				tprfsSampleAO(heights, w, h, x, y, hC, aoR2)*0.4
 			aoVal := tprfsClamp01(1.0 - occ*aoStrength - cavities[idx]*0.62)
 			ao8 := tprfsToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -408,13 +414,13 @@ func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
 	}
 
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*w] - albedoLuma[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(h-1)*w+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(w + h)
 
 	invTotal := 1.0 / float64(total)
 	return tprfsMaps{
@@ -430,16 +436,16 @@ func tprfsSynthesize(opts tprfsOptions) tprfsMaps {
 	}
 }
 
-func tprfsSampleAO(heights []float64, n, x, y int, centerH float64, r int) float64 {
+func tprfsSampleAO(heights []float64, w, h, x, y int, centerH float64, r int) float64 {
 	var acc float64
 	offsets := [8][2]int{
 		{-r, 0}, {r, 0}, {0, -r}, {0, r},
 		{-r, -r}, {r, -r}, {-r, r}, {r, r},
 	}
 	for _, off := range offsets {
-		sx := ((x+off[0])%n + n) % n
-		sy := ((y+off[1])%n + n) % n
-		diff := heights[sy*n+sx] - centerH
+		sx := ((x+off[0])%w + w) % w
+		sy := ((y+off[1])%h + h) % h
+		diff := heights[sy*w+sx] - centerH
 		if diff > 0 {
 			acc += diff
 		}

@@ -117,7 +117,8 @@ func TestTexPegboardSeamlessTilingContinuity(t *testing.T) {
 		for _, rep := range []int{4, 5} {
 			m := tpgbdSynthesize(tpgbdOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: rep,
 				Wear:   0.45,
 				Seed:   42,
@@ -173,7 +174,8 @@ func TestTexPegboardSeamlessTilingContinuity(t *testing.T) {
 func TestTexPegboardDeterminismAndSeedVariation(t *testing.T) {
 	opts := tpgbdOptions{
 		Style:  "metal",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.5,
 		Seed:   777,
@@ -204,7 +206,8 @@ func TestTexPegboardTintAndWearEffects(t *testing.T) {
 	}
 	tinted := tpgbdSynthesize(tpgbdOptions{
 		Style:   "metal",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Tint:    normHex,
 		HasTint: true,
@@ -222,8 +225,8 @@ func TestTexPegboardTintAndWearEffects(t *testing.T) {
 		t.Fatalf("red tint did not dominate R channel: R=%.0f G=%.0f B=%.0f", sumR, sumG, sumB)
 	}
 
-	clean := tpgbdSynthesize(tpgbdOptions{Style: "masonite", Size: 64, Repeat: 4, Wear: 0.0, Seed: 42})
-	worn := tpgbdSynthesize(tpgbdOptions{Style: "masonite", Size: 64, Repeat: 4, Wear: 0.9, Seed: 42})
+	clean := tpgbdSynthesize(tpgbdOptions{Style: "masonite", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 42})
+	worn := tpgbdSynthesize(tpgbdOptions{Style: "masonite", Width: 64, Height: 64, Repeat: 4, Wear: 0.9, Seed: 42})
 	if bytes.Equal(clean.Albedo.Pix, worn.Albedo.Pix) {
 		t.Fatal("expected wear=0.9 to differ from wear=0.0")
 	}

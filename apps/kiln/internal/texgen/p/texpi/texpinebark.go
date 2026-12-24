@@ -40,7 +40,8 @@ type tpnbkRGB struct {
 
 type tpnbkOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -78,7 +79,8 @@ type tpnbkResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -93,7 +95,6 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -103,7 +104,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tpnbkDefaultStyle, "conifer bark `style` ("+strings.Join(tpnbkValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tpnbkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tpnbkMinSize, tpnbkMaxSize))
+	size := clikit.SizeVar(fs, tpnbkDefaultSize, tpnbkMinSize, tpnbkMaxSize)
 	fs.IntVar(&repeat, "repeat", tpnbkDefaultRepeat, fmt.Sprintf("periodic bark plate or ridge `repeat` frequency (%d..%d)", tpnbkMinRepeat, tpnbkMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex tint applied to bark albedo")
 	fs.Float64Var(&wear, "wear", tpnbkDefaultWear, "bark weathering, flaking, moss, or ash `wear` factor (0..1)")
@@ -123,8 +124,8 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tpnbkIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tpnbkValidStyles, ", "), style)
 		}
-		if size < tpnbkMinSize || size > tpnbkMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tpnbkMinSize, tpnbkMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tpnbkMinRepeat || repeat > tpnbkMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tpnbkMinRepeat, tpnbkMaxRepeat, repeat)
@@ -148,7 +149,8 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tpnbkOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tint,
 			HasTint: hasTint,
@@ -185,7 +187,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             tpnbkRound4(opts.Wear),
@@ -195,9 +197,12 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tpnbkRound4(maps.meanAO),
 			SeamlessEdgeDiff: tpnbkRound4(maps.seamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				doc.MeanLuminance, doc.MeanRoughness, doc.MeanAO, doc.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -261,8 +266,8 @@ func tpnbkResolvePaths(outPrefix string) tpnbkOutputPaths {
 }
 
 func tpnbkSynthesize(opts tpnbkOptions) tpnbkMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tpnbkRGB, total)
@@ -291,11 +296,11 @@ func tpnbkSynthesize(opts tpnbkOptions) tpnbkMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.6
 	switch opts.Style {
@@ -304,38 +309,37 @@ func tpnbkSynthesize(opts tpnbkOptions) tpnbkMaps {
 	case "charred":
 		normalStrength = 4.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 1.1 {
-		gradScale = 1.1
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 1.1)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 1.1)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			// Wrapped Sobel gradient for strictly seamless tangent-space normals.
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -354,7 +358,7 @@ func tpnbkSynthesize(opts tpnbkOptions) tpnbkMaps {
 
 			// Multi-scale wrapped crevice AO combining local height depression with structural cavity.
 			nearMean := (hTL + hT + hTR + hL + hC + hR + hBL + hB + hBR) / 9.0
-			wideMean := (heights[ym2*n+x] + heights[yp2*n+x] + heights[y*n+xm2] + heights[y*n+xp2]) * 0.25
+			wideMean := (heights[ym2*w+x] + heights[yp2*w+x] + heights[y*w+xm2] + heights[y*w+xp2]) * 0.25
 			crevice := tpnbkClamp01((nearMean-hC)*2.8) + tpnbkClamp01((wideMean-hC)*1.8)*0.5
 			aoVal := tpnbkClamp01(1.0 - cavityBuf[idx]*0.66 - crevice*0.26)
 			aoImg.SetGray(x, y, color.Gray{Y: tpnbkToByte(aoVal)})
@@ -403,7 +407,7 @@ func tpnbkSynthesizePonderosa(
 	albedoBuf []tpnbkRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := uint64(opts.Seed)
 
@@ -419,10 +423,10 @@ func tpnbkSynthesizePonderosa(
 	scalePX := rep * 4
 	scalePY := rep * 2
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			// Domain warp preserves strict 1.0 periodicity while breaking straight grid lines.
 			warpU := (tpnbkPeriodicFBM(u, v, rep*2, rep, 3, seed^0x11a1) - 0.5) * 0.11
@@ -473,7 +477,7 @@ func tpnbkSynthesizePonderosa(
 			rough := 0.74 + 0.14*(1.0-plateMask) + 0.07*(1.0-fineGrain) + 0.04*opts.Wear - 0.05*peelRim
 			cavity := tpnbkClamp01((1.0-plateMask)*0.92 + (1.0-subFlake)*plateMask*0.32)
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			albedoBuf[idx] = col
 			roughBuf[idx] = tpnbkClamp01(rough)
@@ -491,7 +495,7 @@ func tpnbkSynthesizeRedwood(
 	albedoBuf []tpnbkRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := uint64(opts.Seed)
 
@@ -507,10 +511,10 @@ func tpnbkSynthesizeRedwood(
 	strandPX := rep * 14
 	strandPY := rep * 2
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			// Gentle organic vertical meandering of fluted ridges (periodic).
 			meander := (tpnbkPeriodicFBM(u, v, rep*2, rep, 3, seed^0xa11a) - 0.5) * 0.10
@@ -550,7 +554,7 @@ func tpnbkSynthesizeRedwood(
 			rough := 0.80 + 0.13*(1.0-ridgeProfile) + 0.06*(1.0-fiberRidge) + 0.04*mossMask
 			cavity := tpnbkClamp01((1.0-ridgeProfile)*0.88 + (1.0-fiberRidge)*0.22)
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			albedoBuf[idx] = col
 			roughBuf[idx] = tpnbkClamp01(rough)
@@ -568,7 +572,7 @@ func tpnbkSynthesizeCharred(
 	albedoBuf []tpnbkRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	seed := uint64(opts.Seed)
 
@@ -584,10 +588,10 @@ func tpnbkSynthesizeCharred(
 	checkPX := rep * 4
 	checkPY := rep * 4
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			warpU := (tpnbkPeriodicFBM(u, v, rep*2, rep*2, 3, seed^0x1357) - 0.5) * 0.07
 			warpV := (tpnbkPeriodicFBM(u, v, rep*2, rep*2, 3, seed^0x2468) - 0.5) * 0.07
@@ -640,7 +644,7 @@ func tpnbkSynthesizeCharred(
 			rough := 0.66 + 0.28*fissureMask + 0.08*dustMask + 0.05*(1.0-blister) - 0.06*rimMask
 			cavity := tpnbkClamp01(fissureMask*0.92 + (1.0-macroPlate)*0.25)
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			albedoBuf[idx] = col
 			roughBuf[idx] = tpnbkClamp01(rough)

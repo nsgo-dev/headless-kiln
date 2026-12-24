@@ -41,7 +41,8 @@ type tprfmResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -55,7 +56,8 @@ type tprfmResult struct {
 }
 
 type tprfmOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -86,7 +88,6 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -96,7 +97,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png, or a file prefix with staggered-round, louver or hex (required)")
 	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+"), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille)")
-	fs.IntVar(&size, "size", tprfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfmMinSize, tprfmMaxSize))
+	size := clikit.SizeVar(fs, tprfmDefaultSize, tprfmMinSize, tprfmMaxSize)
 	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d; %d..%d with staggered-round, louver or hex)", tprfmMinRepeat, tprfmMaxRepeat, tprfsMinRepeat, tprfsMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override; with staggered-round, louver or hex the sheet finish ("+strings.Join(tprfsTints, ", ")+", default "+tprfsDefaultTint+")")
 	fs.Float64Var(&wear, "wear", tprfmDefaultWear, fmt.Sprintf("surface `wear`, edge scratching, and oxidation factor (0..1; %g by default with staggered-round, louver or hex)", tprfsDefaultWear))
@@ -124,8 +125,8 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tprfmContains(tprfmStyles, style) {
 			return clikit.Usagef("-style must be one of %s, staggered-round, louver, hex, got %q", strings.Join(tprfmStyles, ", "), style)
 		}
-		if size < tprfmMinSize || size > tprfmMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tprfmMinSize, tprfmMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tprfmMinRepeat || repeat > tprfmMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tprfmMinRepeat, tprfmMaxRepeat, repeat)
@@ -150,7 +151,8 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tprfmOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			Tint:    tint,
@@ -196,7 +198,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        roughPath,
 			AO:               aoPath,
 			Height:           heightPath,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -208,13 +210,16 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OpenAreaFraction: maps.OpenAreaFraction,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			tintLabel := opts.Tint
 			if tintLabel == "" {
 				tintLabel = "default"
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, open=%.3f, seam=%.4f)\n",
-				albedoPath, opts.Size, opts.Size, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+				albedoPath, opts.Width, opts.Height, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.OpenAreaFraction, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -261,8 +266,8 @@ func tprfmWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tprfmSynthesize(opts tprfmOptions) tprfmMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tprfmRGB, total)
@@ -281,11 +286,11 @@ func tprfmSynthesize(opts tprfmOptions) tprfmMaps {
 		openCount = tprfmSynthesizeRound(opts, heights, albedoBuf, roughBuf, aoBuf, microDX, microDY)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -294,33 +299,32 @@ func tprfmSynthesize(opts tprfmOptions) tprfmMaps {
 	case "speaker":
 		normalStrength = 2.2
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.9 {
-		gradScale = 0.9
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.9)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.9)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + microDX[idx]
 			ny := -dy + microDY[idx]
@@ -392,8 +396,11 @@ func tprfmSynthesizeRound(
 	albedoBuf []tprfmRGB,
 	roughBuf, aoBuf, microDX, microDY []float64,
 ) int {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	// Pixel-sized edge widths in UV come from the shorter side, so they span at least that many pixels on both axes.
+	invN := 1.0 / float64(min(w, h))
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	wear := opts.Wear
 	seed := opts.Seed
 
@@ -428,11 +435,11 @@ func tprfmSynthesizeRound(
 	scratchFreqY := tprfmMaxInt(18, opts.Repeat*12)
 
 	openCount := 0
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			d := tprfmTriGridDist(u, v, cellW, cellH)
 			sd := d - holeR
@@ -515,8 +522,11 @@ func tprfmSynthesizeSlotted(
 	albedoBuf []tprfmRGB,
 	roughBuf, aoBuf, microDX, microDY []float64,
 ) int {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	// Pixel-sized edge widths in UV come from the shorter side, so they span at least that many pixels on both axes.
+	invN := 1.0 / float64(min(w, h))
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	wear := opts.Wear
 	seed := opts.Seed
 
@@ -549,11 +559,11 @@ func tprfmSynthesizeSlotted(
 	chipFreq := tprfmMaxInt(12, opts.Repeat*8)
 
 	openCount := 0
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Periodic local coordinates centered in each slot cell.
 			lx := (math.Mod(u, cellW) - 0.5*cellW)
@@ -634,8 +644,11 @@ func tprfmSynthesizeSpeaker(
 	albedoBuf []tprfmRGB,
 	roughBuf, aoBuf, microDX, microDY []float64,
 ) int {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	// Pixel-sized edge widths in UV come from the shorter side, so they span at least that many pixels on both axes.
+	invN := 1.0 / float64(min(w, h))
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	wear := opts.Wear
 	seed := opts.Seed
 
@@ -669,11 +682,11 @@ func tprfmSynthesizeSpeaker(
 	wearFreq := tprfmMaxInt(4, opts.Repeat*2)
 
 	openCount := 0
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			d := tprfmTriGridDist(u, v, cellW, cellH)
 			sd := d - holeR

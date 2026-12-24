@@ -206,7 +206,8 @@ func TestTexPerforatedMetalSteelSeamlessTiling(t *testing.T) {
 	for _, style := range tprfsStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tprfsOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "galvanized",
@@ -250,7 +251,8 @@ func TestTexPerforatedMetalSteelDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tprfsStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tprfsOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "gunmetal",
@@ -289,7 +291,8 @@ func TestTexPerforatedMetalSteelDeterminismAndSeedVariation(t *testing.T) {
 func TestTexPerforatedMetalSteelTintsAndWear(t *testing.T) {
 	for _, tint := range tprfsTints {
 		m := tprfsSynthesize(tprfsOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "round",
 			Repeat: 2,
 			Tint:   tint,
@@ -301,8 +304,8 @@ func TestTexPerforatedMetalSteelTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tprfsSynthesize(tprfsOptions{Size: 48, Style: "slotted", Repeat: 2, Tint: "galvanized", Wear: 0.0, Seed: 42})
-	highWear := tprfsSynthesize(tprfsOptions{Size: 48, Style: "slotted", Repeat: 2, Tint: "galvanized", Wear: 0.9, Seed: 42})
+	lowWear := tprfsSynthesize(tprfsOptions{Width: 48, Height: 48, Style: "slotted", Repeat: 2, Tint: "galvanized", Wear: 0.0, Seed: 42})
+	highWear := tprfsSynthesize(tprfsOptions{Width: 48, Height: 48, Style: "slotted", Repeat: 2, Tint: "galvanized", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change slotted albedo")
 	}

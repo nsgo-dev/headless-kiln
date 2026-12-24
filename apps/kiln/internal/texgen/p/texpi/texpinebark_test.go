@@ -102,7 +102,8 @@ func TestTexPineBarkSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tpnbkSynthesize(tpnbkOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Wear:   0.35,
 				Seed:   42,
@@ -133,7 +134,8 @@ func TestTexPineBarkSeamlessTileability(t *testing.T) {
 func TestTexPineBarkDeterminismAndSeedVariation(t *testing.T) {
 	opts := tpnbkOptions{
 		Style:  "ponderosa",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.3,
 		Seed:   777,
@@ -214,19 +216,19 @@ func TestTexPineBarkTintWearAndOutputModes(t *testing.T) {
 	}
 
 	// Verify tint measurably shifts channel balance.
-	base := tpnbkSynthesize(tpnbkOptions{Style: "ponderosa", Size: 32, Repeat: 3, Wear: 0.2, Seed: 42})
+	base := tpnbkSynthesize(tpnbkOptions{Style: "ponderosa", Width: 32, Height: 32, Repeat: 3, Wear: 0.2, Seed: 42})
 	tintRGB, _, err := tpnbkParseHexTint("#2050FF")
 	if err != nil {
 		t.Fatalf("parse tint: %v", err)
 	}
-	tinted := tpnbkSynthesize(tpnbkOptions{Style: "ponderosa", Size: 32, Repeat: 3, Tint: "#2050FF", HasTint: true, TintRGB: tintRGB, Wear: 0.2, Seed: 42})
+	tinted := tpnbkSynthesize(tpnbkOptions{Style: "ponderosa", Width: 32, Height: 32, Repeat: 3, Tint: "#2050FF", HasTint: true, TintRGB: tintRGB, Wear: 0.2, Seed: 42})
 	if bytes.Equal(base.albedo.Pix, tinted.albedo.Pix) {
 		t.Fatal("expected -tint to alter albedo pixels")
 	}
 
 	// Verify wear alters charred ash/weathering.
-	lowWear := tpnbkSynthesize(tpnbkOptions{Style: "charred", Size: 32, Repeat: 3, Wear: 0.0, Seed: 42})
-	highWear := tpnbkSynthesize(tpnbkOptions{Style: "charred", Size: 32, Repeat: 3, Wear: 0.9, Seed: 42})
+	lowWear := tpnbkSynthesize(tpnbkOptions{Style: "charred", Width: 32, Height: 32, Repeat: 3, Wear: 0.0, Seed: 42})
+	highWear := tpnbkSynthesize(tpnbkOptions{Style: "charred", Width: 32, Height: 32, Repeat: 3, Wear: 0.9, Seed: 42})
 	if highWear.meanLuminance <= lowWear.meanLuminance {
 		t.Fatalf("expected high wear charred bark (%.4f) to show brighter ash/ember highlights than zero wear (%.4f)",
 			highWear.meanLuminance, lowWear.meanLuminance)

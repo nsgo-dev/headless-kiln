@@ -57,7 +57,8 @@ type tptnaStyleConfig struct {
 
 type tptnaOptions struct {
 	style   string
-	size    int
+	width   int
+	height  int
 	repeat  int
 	tint    string
 	hasTint bool
@@ -81,7 +82,8 @@ type tptnaReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -124,7 +126,6 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath  string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -134,7 +135,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for 5-map PBR set (required)")
 	fs.StringVar(&styleStr, "style", tptnaDefaultStyle, "patina surface `style` ("+strings.Join(tptnaStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tptnaDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tptnaMinSize, tptnaMaxSize))
+	size := clikit.SizeVar(fs, tptnaDefaultSize, tptnaMinSize, tptnaMaxSize)
 	fs.IntVar(&repeat, "repeat", tptnaDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tptnaMinRepeat, tptnaMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color tint blended into the verdigris patina")
 	fs.Float64Var(&wear, "wear", tptnaDefaultWear, "oxidation and weathering `intensity` in [0..1] (uses style default when omitted)")
@@ -154,7 +155,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tptnaStyleNames, ", "), styleStr)
 		}
-		if err := tptnaCheckIntRange("size", size, tptnaMinSize, tptnaMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tptnaCheckIntRange("repeat", repeat, tptnaMinRepeat, tptnaMaxRepeat); err != nil {
@@ -192,7 +193,8 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tptnaOptions{
 			style:   cfg.name,
-			size:    size,
+			width:   size.W,
+			height:  size.H,
 			repeat:  repeat,
 			tint:    normTint,
 			hasTint: hasTint,
@@ -212,7 +214,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, patina=%.3f, rough=%.3f, ao=%.3f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanPatina, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -345,14 +347,14 @@ func tptnaGenerateFiles(outPath string, opts tptnaOptions) (tptnaReport, error) 
 		}
 	}
 
-	return tptnaReport{
+	rep := tptnaReport{
 		Output:           paths.albedo,
 		Albedo:           paths.albedo,
 		Normal:           paths.normal,
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.size,
+		Resolution:       [2]int{opts.width, opts.height},
 		Style:            opts.style,
 		Repeat:           opts.repeat,
 		Tint:             opts.tint,
@@ -363,7 +365,11 @@ func tptnaGenerateFiles(outPath string, opts tptnaOptions) (tptnaReport, error) 
 		MeanRoughness:    tptnaRound4(maps.meanRoughness),
 		MeanAO:           tptnaRound4(maps.meanAO),
 		SeamlessEdgeDiff: tptnaRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.width == opts.height {
+		rep.Size = opts.width
+	}
+	return rep, nil
 }
 
 func tptnaWritePNG(path string, img image.Image) error {
@@ -398,34 +404,35 @@ func tptnaSynthesize(opts tptnaOptions) tptnaMaps {
 		cfg.patinaChalk = tptnaMixRGB(cfg.patinaChalk, tptnaMixRGB(opts.tintRGB, tptnaRGB{0.88, 0.94, 0.90}, 0.35), 0.55)
 	}
 
-	n := opts.size
-	total := n * n
+	w, h := opts.width, opts.height
+	total := w * h
 	seed := uint64(opts.seed) ^ 0x9e3779b97f4a7c15
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heights := make([]float64, total)
 	crevices := make([]float64, total)
 
 	var sumLuma, sumPatina, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tptnaEvalSurface(u, v, opts, cfg, seed)
 
-			idx := y*n + x
-			h := tptnaClamp01(s.height)
+			idx := y*w + x
+			hv := tptnaClamp01(s.height)
 			r := tptnaClamp01(s.roughness)
 			p := tptnaClamp01(s.patina)
 
-			heights[idx] = h
+			heights[idx] = hv
 			crevices[idx] = tptnaClamp01(s.creviceAO)
 
 			albedoImg.SetNRGBA(x, y, color.NRGBA{
@@ -435,7 +442,7 @@ func tptnaSynthesize(opts tptnaOptions) tptnaMaps {
 				A: 255,
 			})
 			roughImg.SetGray(x, y, color.Gray{Y: tptnaFloatToU8(r)})
-			heightImg.SetGray(x, y, color.Gray{Y: tptnaFloatToU8(h)})
+			heightImg.SetGray(x, y, color.Gray{Y: tptnaFloatToU8(hv)})
 
 			sumLuma += 0.2126*tptnaClamp01(s.albedo.r) + 0.7152*tptnaClamp01(s.albedo.g) + 0.0722*tptnaClamp01(s.albedo.b)
 			sumPatina += p
@@ -444,10 +451,9 @@ func tptnaSynthesize(opts tptnaOptions) tptnaMaps {
 	}
 
 	// Build periodic tangent-space normal map and multi-ring periodic ambient occlusion.
-	normalScale := cfg.normalStrength * (float64(n) / 256.0)
-	if normalScale < 1.0 {
-		normalScale = 1.0
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalScaleX := max(cfg.normalStrength*(float64(w)/256.0), 1.0)
+	normalScaleY := max(cfg.normalStrength*(float64(h)/256.0), 1.0)
 	aoDirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
@@ -455,28 +461,28 @@ func tptnaSynthesize(opts tptnaOptions) tptnaMaps {
 	aoRadii := [3]int{1, 2, 4}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 
 			// Periodic 3x3 Sobel gradient on height.
-			tl := heights[ym1*n+xm1]
-			tc := heights[ym1*n+x]
-			tr := heights[ym1*n+xp1]
-			ml := heights[y*n+xm1]
-			mr := heights[y*n+xp1]
-			bl := heights[yp1*n+xm1]
-			bc := heights[yp1*n+x]
-			br := heights[yp1*n+xp1]
+			tl := heights[ym1*w+xm1]
+			tc := heights[ym1*w+x]
+			tr := heights[ym1*w+xp1]
+			ml := heights[y*w+xm1]
+			mr := heights[y*w+xp1]
+			bl := heights[yp1*w+xm1]
+			bc := heights[yp1*w+x]
+			br := heights[yp1*w+xp1]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normalScale * 0.25
-			ny := dy * normalScale * 0.25
+			nx := -dx * normalScaleX * 0.25
+			ny := dy * normalScaleY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -491,23 +497,23 @@ func tptnaSynthesize(opts tptnaOptions) tptnaMaps {
 			})
 
 			// Multi-ring horizon cavity occlusion combined with structural crevice AO.
-			centerH := heights[y*n+x]
+			centerH := heights[y*w+x]
 			var occ float64
 			for ri, rad := range aoRadii {
-				w := 1.0 / float64(ri+1)
+				wt := 1.0 / float64(ri+1)
 				var ringOcc float64
 				for _, d := range aoDirs {
-					sx := (x + d[0]*rad + n*8) % n
-					sy := (y + d[1]*rad + n*8) % n
-					diff := heights[sy*n+sx] - centerH
+					sx := (x + d[0]*rad + w*8) % w
+					sy := (y + d[1]*rad + h*8) % h
+					diff := heights[sy*w+sx] - centerH
 					if diff > 0 {
 						ringOcc += diff
 					}
 				}
-				occ += (ringOcc / 8.0) * w
+				occ += (ringOcc / 8.0) * wt
 			}
 			heightAO := tptnaClamp01(1.0 - occ*cfg.aoStrength*2.2)
-			aoVal := tptnaClamp01(heightAO * (0.35 + 0.65*crevices[y*n+x]))
+			aoVal := tptnaClamp01(heightAO * (0.35 + 0.65*crevices[y*w+x]))
 			aoImg.SetGray(x, y, color.Gray{Y: tptnaFloatToU8(aoVal)})
 			sumAO += aoVal
 		}

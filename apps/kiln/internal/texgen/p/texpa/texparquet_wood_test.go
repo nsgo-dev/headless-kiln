@@ -204,7 +204,8 @@ func TestTexParquetWoodDeterminismAndSeamlessness(t *testing.T) {
 	for _, style := range tprqwStyles {
 		maps, err := tprqwSynthesize(tprqwOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 2,
 			Wear:   0.3,
 			Seed:   77,
@@ -228,7 +229,8 @@ func TestTexParquetWoodDeterminismAndSeamlessness(t *testing.T) {
 func TestTexParquetWoodWearAndTintVariations(t *testing.T) {
 	clean, err := tprqwSynthesize(tprqwOptions{
 		Style:  "herringbone",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   42,
@@ -238,7 +240,8 @@ func TestTexParquetWoodWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := tprqwSynthesize(tprqwOptions{
 		Style:  "herringbone",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   1.0,
 		Seed:   42,
@@ -256,7 +259,8 @@ func TestTexParquetWoodWearAndTintVariations(t *testing.T) {
 
 	tinted, err := tprqwSynthesize(tprqwOptions{
 		Style:  "versailles",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "#2B59A8",
 		Wear:   0.2,
