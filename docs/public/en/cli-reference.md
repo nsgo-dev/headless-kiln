@@ -10590,6 +10590,7 @@ kiln smokesim [flags]
 | `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |
 | `-cols int` | `8` | sheet columns; frames fill rows from the top left |
 | `-density float` | `1` | smoke density the emitter sets (>= 0) |
+| `-device device` | `cpu` | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
 | `-dissipation float` |  | rate per second at which smoke fades (>= 0) |
 | `-domain x,y,z` | `1,2,1` | domain size x,y,z in metres; y is up and the emitter sits on its floor |
 | `-emitter shape` | `sphere` | emitter shape: sphere, box, plane or mesh:\<file.glb\|.gltf\|.obj\|.stl> |

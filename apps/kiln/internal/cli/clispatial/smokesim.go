@@ -12,6 +12,8 @@ import (
 
 type SmokesimResult struct {
 	clicore.JSONResult
+	// DeviceDoc is where the gas solver ran (-device).
+	clicore.DeviceDoc
 	File          string  `json:"file,omitempty"`
 	Atlas         string  `json:"atlas,omitempty"`
 	AtlasFormat   string  `json:"atlasFormat"`

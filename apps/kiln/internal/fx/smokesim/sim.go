@@ -160,7 +160,7 @@ func gridSize(o Options) (nx, ny, nz int, dx float64) {
 type Sim struct {
 	NX, NY, NZ int
 	DX         float64
-	// D is the fluid3d domain holding density, heat and the face velocities. It swaps its buffers every step, so its slices are fetched afresh after each.
+	// D is the fluid3d domain holding density, heat and the face velocities. It swaps its buffers every step, so its slices are fetched afresh after each. When Bake steps on the GPU, D is never stepped and holds the GPU's density and heat as last read back; its face velocities stay zero.
 	D *fluid3d.Domain
 	// Fuel, React and Flame are the fire's cell fields; Flame is the burn of the last step, the only thing that glows.
 	Fuel, React, Flame []float64
@@ -173,6 +173,8 @@ type Sim struct {
 	scratch []float64
 	back    [3][]float64 // cell back-trace positions
 	pool    *pool
+	// cellVel holds the cell-centred velocities a GPU step last read back; the CPU path leaves it nil and reads D's faces.
+	cellVel [3][]float32
 }
 
 // New sets up an empty domain at rest and voxelizes its emitters.
@@ -250,7 +252,7 @@ func (s *Sim) emit() {
 	smoke := s.o.Flow != FlowFire
 	fire := s.o.Flow != FlowSmoke
 	for ei, e := range s.o.Emitters {
-		if e.Burst > 0 && s.Time >= e.Burst-1e-9 {
+		if !s.active(e) {
 			continue
 		}
 		cov := s.cover[ei]
@@ -316,6 +318,19 @@ func (s *Sim) emit() {
 			})
 		}
 	}
+}
+
+// active reports whether e still emits: a burst stops after its seconds.
+func (s *Sim) active(e Emitter) bool { return e.Burst <= 0 || s.Time < e.Burst-1e-9 }
+
+// emitting reports whether any emitter still emits.
+func (s *Sim) emitting() bool {
+	for _, e := range s.o.Emitters {
+		if s.active(e) {
+			return true
+		}
+	}
+	return false
 }
 
 // burn is Mantaflow's processBurn: fuel burns at the reaction speed, the reaction coordinate falls with it, the flame is its square root, burning fuel gives off smoke and a flame heats its cell between the ignition and maximum temperature. It lives here because fluid3d has no fuel or flame fields; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4035 lands.
