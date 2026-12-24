@@ -194,6 +194,24 @@ func RenderCPU(t *testing.T, s *sceneclothedit1.Scene, cam *scene3d.Camera, w, h
 	return img
 }
 
+// CPUMasks opens one render session of s, size pixels square, on the CPU for the rest of the test and returns a function that renders it through a camera and returns the opaque mask.
+func CPUMasks(t *testing.T, s *sceneclothedit1.Scene, size int) func(*scene3d.Camera) []bool {
+	t.Helper()
+	sess, err := renderanime.NewSession(s.Built, CPURenderOptions(size, size))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sess.Close() })
+	return func(cam *scene3d.Camera) []bool {
+		img, _, err := sess.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mask, _ := OpaqueMask(img)
+		return mask
+	}
+}
+
 // OpaqueMask returns which pixels of img are opaque (alpha above half) and their bounding box.
 func OpaqueMask(img *image.RGBA) ([]bool, image.Rectangle) {
 	b := img.Bounds()
