@@ -1,14 +1,18 @@
 package blendtests
 
 import (
+	"encoding/json"
+	"image"
 	"image/color"
+	"math"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendImageFormatsMatchBlender converts the image format fixture (testdata/gen/make_formats_fixtures.py), whose materials draw TGA (raw and run-length encoded), DDS and PSD images found beside the .blend, and holds each base colour texture to the PNG Blender's glTF exporter writes of the pixels Blender reads, colour and alpha within one step: upright as Blender shows them, and the PSD's merged composite opaque, as Blender reads it.
+// TestConvertBlendImageFormatsMatchBlender converts the image format fixture (testdata/gen/make_formats_fixtures.py), whose materials draw TGA (raw and run-length encoded), DDS, PSD, DPX (8, 10, 12 and 16 bits, luma, RGB and RGBA, packed and filled, in both byte orders), Cineon and IRIS (8 and 16 bits) images found beside the .blend, and holds each base colour texture, colour and alpha within one step, to the colour Blender draws: the TGAs, DDS and PSD to the PNGs Blender's glTF exporter writes of them, upright as Blender shows them and the PSD's merged composite opaque, and the DPX, Cineon and IRIS images to the pixels Blender reads from them, which its exporter does not write as it draws them, encoded as sRGB where Blender reads them as linear or as floats and with the alpha divided out where Blender multiplies it in, the Cineon densities converted as Blender converts them. The AVIF image, which kiln does not decode, is reported.
 func TestConvertBlendImageFormatsMatchBlender(t *testing.T) {
 	const dir = "../testdata/formats/"
 	data, err := os.ReadFile(dir + "formats_b52.blend")
@@ -19,18 +23,41 @@ func TestConvertBlendImageFormatsMatchBlender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	avif := false
 	for _, d := range rep.Dropped {
+		if d.Kind == "texture_format" && d.Target == "ramp_avif" && strings.HasPrefix(d.Detail, "ramp.avif: ") {
+			avif = true
+			continue
+		}
 		t.Errorf("reported %s %s: %s", d.Kind, d.Target, d.Detail)
+	}
+	if !avif {
+		t.Error("the AVIF image is not reported")
 	}
 	wantData, err := os.ReadFile(dir + "formats_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}
+	pixData, err := os.ReadFile(dir + "formats_b52_pixels.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]struct {
+		Float, Linear, Premul bool
+		Pixels                []float64
+	}
+	if err := json.Unmarshal(pixData, &decoded); err != nil {
+		t.Fatal(err)
+	}
 	gotDoc, _ := loadGLBParts(t, glb)
 	wantDoc, _ := loadGLBParts(t, wantData)
 	gotImages, wantImages := glbImages(t, glb), glbImages(t, wantData)
-	for _, name := range []string{"ramp_raw_tga", "ramp_rle_tga", "dds_ramp_dds", "psd_ramp_psd"} {
+	for _, file := range []string{"ramp_raw.tga", "ramp_rle.tga", "dds_ramp.dds", "psd_ramp.psd", "ramp8.dpx", "ramp10.dpx", "ramp12.dpx", "ramp_bw10.dpx", "dpx_be10b.dpx", "dpx_luma16.dpx", "ramp.cin", "cin_q1.cin", "ramp.rgb", "iris16.sgi"} {
+		name := strings.ReplaceAll(file, ".", "_")
 		gi, wi := baseColorImage(t, gotDoc, gotImages, name), baseColorImage(t, wantDoc, wantImages, name)
+		if px, ok := decoded[file]; ok && wi != nil {
+			wi = blenderDraws(wi.Bounds(), px.Pixels, px.Float, px.Linear, px.Premul)
+		}
 		if gi == nil || wi == nil || gi.Bounds() != wi.Bounds() {
 			t.Errorf("%s: base colour %v, Blender's %v", name, gi, wi)
 			continue
@@ -46,4 +73,32 @@ func TestConvertBlendImageFormatsMatchBlender(t *testing.T) {
 			}
 		}
 	}
+}
+
+// blenderDraws returns the straight sRGB colour Cycles draws of the RGBA pixels Blender reads from an image whose Alpha the material uses, rows top down: a float image's, which Blender premultiplies and takes to linear, with the alpha divided out and encoded, an 8-bit one's encoded where it is linear, and an 8-bit premultiplied one's, whose alpha Blender has divided out, with it divided out again, as Cycles does.
+func blenderDraws(b image.Rectangle, pix []float64, float, linear, premul bool) *image.NRGBA {
+	img := image.NewNRGBA(b)
+	for i := range len(pix) / 4 {
+		p := pix[4*i : 4*i+4]
+		for c := range 4 {
+			v := p[c]
+			if c < 3 {
+				if (float || premul) && p[3] > 0 {
+					v /= p[3]
+				}
+				if float || linear {
+					v = linearToSRGB(v)
+				}
+			}
+			img.Pix[4*i+c] = uint8(math.Round(255 * min(max(v, 0), 1)))
+		}
+	}
+	return img
+}
+
+func linearToSRGB(v float64) float64 {
+	if v <= 0.0031308 {
+		return 12.92 * v
+	}
+	return 1.055*math.Pow(v, 1/2.4) - 0.055
 }
