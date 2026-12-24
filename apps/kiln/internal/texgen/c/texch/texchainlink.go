@@ -37,7 +37,8 @@ var TexchainlinkCommand = &clikit.Command{
 }
 
 type tchlkOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -61,7 +62,8 @@ type tchlkResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -111,7 +113,6 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -121,7 +122,7 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+"), or a diamond chain-link fence: galvanized (zinc-spangled wire), rusted (corroded perimeter mesh) or vinyl (polymer-coated wire)")
-	fs.IntVar(&size, "size", tchlkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchlkMinSize, tchlkMaxSize))
+	size := clikit.SizeVar(fs, tchlkDefaultSize, tchlkMinSize, tchlkMaxSize)
 	fs.IntVar(&repeat, "repeat", tchlkDefaultRepeat, fmt.Sprintf("mesh cell `repeats` per tile (%d..%d; with galvanized, rusted or vinyl %d by default and %d..%d)", tchlkMinRepeat, tchlkMaxRepeat, tchlfDefaultRepeat, tchlfMinRepeat, tchlfMaxRepeat))
 	fs.StringVar(&tint, "tint", tchlkDefaultTint, "wire finish `tint` ("+strings.Join(tchlkTints, ", ")+", or #RRGGBB hex; with galvanized, rusted or vinyl "+strings.Join(tchlfTints, ", ")+", default "+tchlfDefaultTint+")")
 	fs.Float64Var(&wear, "wear", tchlkDefaultWear, "rust, oxidation, zinc flaking, and grime `wear` intensity (0..1)")
@@ -153,8 +154,8 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint: %v", err)
 		}
 
-		if size < tchlkMinSize || size > tchlkMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tchlkMinSize, tchlkMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tchlkMinRepeat || repeat > tchlkMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tchlkMinRepeat, tchlkMaxRepeat, repeat)
@@ -164,7 +165,8 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tchlkOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   normTint,
@@ -199,7 +201,7 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -211,9 +213,12 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, wire=%.3f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.WireCoverage, maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -288,14 +293,14 @@ func tchlkResolvePaths(outPrefix string) tchlkPaths {
 }
 
 func tchlkSynthesize(opts tchlkOptions) tchlkMaps {
-	size := opts.Size
-	nPixels := size * size
+	w, h := opts.Width, opts.Height
+	nPixels := w * h
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, nPixels)
 	normBuf := make([]tchlkVec3, nPixels)
@@ -310,16 +315,16 @@ func tchlkSynthesize(opts tchlkOptions) tchlkMaps {
 	heatStraw := tchlkRGB{0.54, 0.42, 0.24}
 
 	// Pixel footprint in cell space for crisp anti-aliased wire edges.
-	pxCell := float64(opts.Repeat) / float64(size)
+	pxCell := float64(opts.Repeat) / float64(min(w, h))
 	aaWidth := math.Max(pxCell*1.15, 0.004)
 
 	var sumLuma, sumRough, sumAO, sumCov float64
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) / float64(size)
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			var hit tchlkWireHit
 			switch opts.Style {
@@ -451,22 +456,22 @@ func tchlkSynthesize(opts tchlkOptions) tchlkMaps {
 	// Build seamless tangent-space normal map combining analytical cylindrical wire normals
 	// with periodic Sobel derivatives of the height field.
 	sobelStrength := 2.4
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heightBuf[ym*size+xm]
-			hTC := heightBuf[ym*size+x]
-			hTR := heightBuf[ym*size+xp]
-			hML := heightBuf[y*size+xm]
-			hMR := heightBuf[y*size+xp]
-			hBL := heightBuf[yp*size+xm]
-			hBC := heightBuf[yp*size+x]
-			hBR := heightBuf[yp*size+xp]
+			hTL := heightBuf[ym*w+xm]
+			hTC := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hML := heightBuf[y*w+xm]
+			hMR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hBC := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			dx := (hTR + 2*hMR + hBR) - (hTL + 2*hML + hBL)
 			dy := (hBL + 2*hBC + hBR) - (hTL + 2*hTC + hTR)

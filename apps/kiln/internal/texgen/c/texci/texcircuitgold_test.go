@@ -177,7 +177,8 @@ func TestTexCircuitGoldSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tcrglSynthesize(tcrglOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 3,
 				Wear:   0.18,
 				Seed:   42,
@@ -201,7 +202,8 @@ func TestTexCircuitGoldSeamlessTileability(t *testing.T) {
 func TestTexCircuitGoldDeterminismAndSeedVariation(t *testing.T) {
 	opts := tcrglOptions{
 		Style:  "pcb",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.20,
 		Seed:   777,
@@ -239,7 +241,8 @@ func TestTexCircuitGoldDeterminismAndSeedVariation(t *testing.T) {
 func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 	baseOpts := tcrglOptions{
 		Style:  "pcb",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   42,
@@ -287,7 +290,7 @@ func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 			t.Fatalf("tinted %s: unexpected doc %+v", style, doc)
 		}
 
-		untinted := tcrglSynthesize(tcrglOptions{Style: style, Size: 64, Repeat: 2, Wear: 0.1, Seed: 42})
+		untinted := tcrglSynthesize(tcrglOptions{Style: style, Width: 64, Height: 64, Repeat: 2, Wear: 0.1, Seed: 42})
 		tintedImg := tcrglDecodePNG(t, filepath.Join(outDir, "albedo.png"))
 		if bytes.Equal(untinted.albedo.Pix, tintedImg.Pix) {
 			t.Fatalf("style %s: -tint #8b1e3f did not alter albedo", style)

@@ -111,7 +111,8 @@ func TestTexCinderBlockAllStylesAndPhysicalContrast(t *testing.T) {
 	for _, style := range tcndbStyles {
 		maps, err := tcndbSynthesize(tcndbOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.5,
 			Seed:   42,
@@ -199,7 +200,8 @@ func TestTexCinderBlockDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tcndbStyles {
 		maps, err := tcndbSynthesize(tcndbOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.45,
 			Seed:   9,
@@ -224,7 +226,8 @@ func TestTexCinderBlockWearAndTintVariations(t *testing.T) {
 	// Wear variation on weathered style should visibly increase contrast / alter surface.
 	cleanW, err := tcndbSynthesize(tcndbOptions{
 		Style:  "weathered",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   11,
@@ -234,7 +237,8 @@ func TestTexCinderBlockWearAndTintVariations(t *testing.T) {
 	}
 	heavyW, err := tcndbSynthesize(tcndbOptions{
 		Style:  "weathered",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   1.0,
 		Seed:   11,
@@ -253,7 +257,8 @@ func TestTexCinderBlockWearAndTintVariations(t *testing.T) {
 	// Wear variation on painted style should add lower-course scuffs and raise roughness.
 	cleanP, err := tcndbSynthesize(tcndbOptions{
 		Style:  "painted",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   11,
@@ -263,7 +268,8 @@ func TestTexCinderBlockWearAndTintVariations(t *testing.T) {
 	}
 	scuffedP, err := tcndbSynthesize(tcndbOptions{
 		Style:  "painted",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   1.0,
 		Seed:   11,
@@ -279,7 +285,8 @@ func TestTexCinderBlockWearAndTintVariations(t *testing.T) {
 	// Tint override should shift albedo RGB channels accordingly.
 	tinted, err := tcndbSynthesize(tcndbOptions{
 		Style:  "painted",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#305890",
 		Wear:   0.1,

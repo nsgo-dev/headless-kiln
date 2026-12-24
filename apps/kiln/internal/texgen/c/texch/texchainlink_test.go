@@ -154,7 +154,8 @@ func TestTexChainlinkDirectoryOutputAndTextMode(t *testing.T) {
 
 func TestTexChainlinkDeterminismAndSeedVariation(t *testing.T) {
 	opts := tchlkOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "diamond",
 		Repeat: 4,
 		Tint:   "galvanized",
@@ -192,7 +193,8 @@ func TestTexChainlinkTintsAndWearProgression(t *testing.T) {
 	// Named tints + custom hex tint.
 	for _, tint := range append(append([]string{}, tchlkTints...), "#2255AA") {
 		m := tchlkSynthesize(tchlkOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "welded",
 			Repeat: 2,
 			Tint:   tint,
@@ -222,8 +224,8 @@ func TestTexChainlinkTintsAndWearProgression(t *testing.T) {
 	}
 
 	// Higher wear should increase roughness due to rust and grime.
-	clean := tchlkSynthesize(tchlkOptions{Size: 48, Style: "diamond", Repeat: 4, Tint: "galvanized", Wear: 0.0, Seed: 42})
-	weathered := tchlkSynthesize(tchlkOptions{Size: 48, Style: "diamond", Repeat: 4, Tint: "galvanized", Wear: 0.95, Seed: 42})
+	clean := tchlkSynthesize(tchlkOptions{Width: 48, Height: 48, Style: "diamond", Repeat: 4, Tint: "galvanized", Wear: 0.0, Seed: 42})
+	weathered := tchlkSynthesize(tchlkOptions{Width: 48, Height: 48, Style: "diamond", Repeat: 4, Tint: "galvanized", Wear: 0.95, Seed: 42})
 	if weathered.MeanRoughness <= clean.MeanRoughness+0.05 {
 		t.Fatalf("expected weathered roughness (%.4f) > clean roughness (%.4f) + 0.05",
 			weathered.MeanRoughness, clean.MeanRoughness)
