@@ -712,14 +712,15 @@ kiln gen tex carbonfiber [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cells repeats` | `8` | weave or flake repeats per tile (2..64) |
+| `-cells repeats` | `8` | weave or flake repeats per tile (2..64; 1..64 with the scuffed presets) |
 | `-gloss glossiness` | `0.85` | clearcoat glossiness (0..1; uses preset default when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-preset preset` | `twill` | carbon-fiber composite preset (twill, plain, forged, kevlar, dry, tinted) |
+| `-preset preset` | `twill` | carbon-fiber composite preset (twill, plain, forged, kevlar, dry, tinted), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss |
 | `-seed seed` | `42` | deterministic integer seed for fiber and flake variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-tint tint` | `charcoal` | clearcoat or resin tint (charcoal, red, blue, gold, green) |
+| `-tint tint` | `charcoal` | clearcoat or resin tint (charcoal, red, blue, gold, green); with the scuffed presets none by default, also crimson, cobalt, emerald or #RRGGBB |
+| `-wear wear` | `0.15` | with the scuffed presets, clearcoat micro-scratch, scuffing, and resin-haze wear (0..1) |
 
 ## kiln gen tex carbonhoneycomb
 
@@ -739,25 +740,6 @@ kiln gen tex carbonhoneycomb [flags]
 | `-style style` | `carbon` | honeycomb surface style (carbon, aluminum, armor) |
 | `-tint tint` | `graphite` | aerospace finish tint (graphite, titanium, gold, cobalt, crimson, emerald) |
 | `-wear wear` | `0.25` | edge chipping, scuffing, clearcoat abrasion, and grime wear intensity (0..1) |
-
-## kiln gen tex carbonweave
-
-Generate seamless procedural glossy 2x2 twill carbon-fiber, Kevlar-carbon hybrid, and forged chopped-tow carbon PBR textures.
-
-```sh
-kiln gen tex carbonweave [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory, file prefix, or albedo PNG path for the 5-map PBR set (required) |
-| `-repeat repeat` | `8` | weave or chopped-tow pattern repeat count per tile (1..64) |
-| `-seed seed` | `42` | deterministic integer seed for filament, flake, and wear variation |
-| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `twill` | carbon-fiber composite style (twill, kevlar, forged) |
-| `-tint tint` | `none` | optional clearcoat or resin tint (none, charcoal, red, blue, gold, green, or #RRGGBB) |
-| `-wear wear` | `0.15` | clearcoat micro-scratch, scuffing, and resin-haze wear (0..1) |
 
 ## kiln gen tex carpet
 
@@ -948,31 +930,12 @@ kiln gen tex chainlink [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
-| `-repeat repeats` | `8` | mesh cell repeats per tile (2..32) |
+| `-repeat repeats` | `8` | mesh cell repeats per tile (2..32; with galvanized, rusted or vinyl 4 by default and 1..16) |
 | `-seed seed` | `42` | deterministic integer seed for zinc spangle, rust, and weathering |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `diamond` | wire-mesh fencing style (diamond, welded, chicken) |
-| `-tint tint` | `galvanized` | wire finish tint (galvanized, black, green, rust, brass, or #RRGGBB hex) |
+| `-style style` | `diamond` | wire-mesh fencing style (diamond, welded, chicken), or a diamond chain-link fence: galvanized (zinc-spangled wire), rusted (corroded perimeter mesh) or vinyl (polymer-coated wire) |
+| `-tint tint` | `galvanized` | wire finish tint (galvanized, black, green, rust, brass, or #RRGGBB hex; with galvanized, rusted or vinyl zinc, steel, green, black, rust, default zinc) |
 | `-wear wear` | `0.3` | rust, oxidation, zinc flaking, and grime wear intensity (0..1) |
-
-## kiln gen tex chainlinkfence
-
-Synthesize seamless procedural galvanized diamond chain-link fence, rust-weathered perimeter mesh, and vinyl-coated security fence PBR textures.
-
-```sh
-kiln gen tex chainlinkfence [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-repeat repeats` | `4` | diamond mesh tile repeats per edge (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `galvanized` | chain-link wire mesh style (galvanized, rusted, vinyl) |
-| `-tint tint` | `zinc` | wire coating or metal finish tint (zinc, steel, green, black, rust) |
-| `-wear wear` | `0.3` | oxidation, rust, and vinyl chipping wear intensity (0..1) |
 
 ## kiln gen tex chainmail
 
@@ -1032,44 +995,6 @@ kiln gen tex checker [flags]
 | `-style style` | `classic` | checker pattern style (classic, diamond, octagonal, nested) |
 | `-wear amount` |  | seeded periodic tile tint and grain amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..2048) |
-
-## kiln gen tex checkerplate
-
-Synthesize seamless procedural industrial diamond-tread steel, 5-bar brushed aluminum, and rusted catwalk checker plate PBR textures.
-
-```sh
-kiln gen tex checkerplate [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory (or .png base path) for PBR PNG maps (required) |
-| `-repeat repeats` | `4` | checker pattern repeats per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for mill-scale, scuffs, and rust |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `steel` | checker plate style (steel, aluminum, rusted) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal tint override |
-| `-wear wear` | `0.3` | surface wear, boot scuffs, grime, and rust factor (0..1) |
-
-## kiln gen tex checkplate
-
-Synthesize seamless procedural industrial diamond tread, five-bar checker-plate, and studded catwalk steel floor PBR textures.
-
-```sh
-kiln gen tex checkplate [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory or file prefix for albedo, normal, roughness, AO, and height PNGs (required) |
-| `-repeat repeats` | `8` | pattern cell repeats per tile along U and V (1..64) |
-| `-seed seed` | `42` | deterministic integer seed for surface wear, scratches, and grime variation |
-| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `diamond` | industrial tread plate style (diamond, fivebar, studded) |
-| `-tint tint` |  | optional metal or coating tint (#RRGGBB or steel, aluminum, gunmetal, galvanized, safety-yellow, oxide) |
-| `-wear intensity` | `0.3` | foot-traffic scuffing, corner grime, and rust intensity (0..1) |
 
 ## kiln gen tex chevron
 
@@ -1458,62 +1383,26 @@ kiln gen tex corrugated [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex color override |
+| `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex color override (not with galvanized-tin, scrap-siding or box-rib, which take -tint) |
 | `-depth depth` | `1` | corrugation profile relief depth (0.1..2) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
-| `-o file` |  | output primary corrugated metal PNG file (required) |
+| `-o file` |  | output primary corrugated metal PNG file, or the directory or file prefix of a merged style's maps (required) |
 | `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
 | `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
 | `-out-metallic file` |  | optional companion grayscale metallic map PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-repeat repeats` | `4` | with the merged styles, corrugation tile repeats per edge (galvanized-tin, scrap-siding and box-rib 1..16, rusted-iron, shanty and barn 1..32) |
 | `-ribs ribs` | `8` | corrugated ribs across tile width (2..64) |
 | `-seams seams` | `2` | horizontal sheet overlap seams per tile (0..8) |
-| `-seed seed` | `1` | deterministic integer seed for spangle, rust, and weathering |
+| `-seed seed` | `1` | deterministic integer seed for spangle, rust, and weathering (42 by default with galvanized-tin, scrap-siding and box-rib) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `galvanized` | corrugated metal style (galvanized, container, rusted, painted) |
-| `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1) |
+| `-style style` | `galvanized` | corrugated metal style (galvanized, container, rusted, painted), or one that writes its albedo, normal, roughness, AO and height maps beside -o: galvanized-tin (zinc-spangled roofing with lap seams and screws), scrap-siding (dented rust-streaked scrap sheets), box-rib (enamelled trapezoidal warehouse cladding), rusted-iron (rusted sinusoidal sheets with bolted seams), shanty (flaking painted ribbed siding) or barn (aged zinc roofing) |
+| `-tint tint` | `zinc` | with -style galvanized-tin, scrap-siding or box-rib, sheet metal or enamel tint (zinc, oxide, slate, olive, ochre) |
+| `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1; 0.55 by default with rusted-iron, shanty and barn) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex corrugatedrust
-
-Synthesize seamless procedural rusted corrugated iron, flaking shanty cladding, and weathered galvanized barn tin PBR textures.
-
-```sh
-kiln gen tex corrugatedrust [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
-| `-repeat repeat` | `4` | corrugation tile repeat density across the sheet (1..32) |
-| `-seed seed` | `1` | deterministic integer seed for corrosion, spangle, and weathering |
-| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
-| `-style style` | `rust` | corrugated weathered metal style (rust, shanty, barn) |
-| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override |
-| `-wear intensity` | `0.55` | corrosion, flaking, oxidation, and denting intensity (0..1) |
-
-## kiln gen tex corrugatedtin
-
-Synthesize seamless procedural corrugated tin, galvanized roofing, rust-streaked siding, and painted warehouse cladding PBR textures.
-
-```sh
-kiln gen tex corrugatedtin [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-repeat repeats` | `4` | corrugation tile repeats per edge (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `galvanized` | corrugated sheet metal style (galvanized, rusted, painted) |
-| `-tint tint` | `zinc` | sheet metal or enamel tint (zinc, oxide, slate, olive, ochre) |
-| `-wear wear` | `0.35` | oxidation, rust streaks, and paint-chipping wear intensity (0..1) |
 
 ## kiln gen tex courtmaple
 
@@ -1776,14 +1665,15 @@ kiln gen tex diamond [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cells count` | `8` | periodic tread cell repeat count per tile (1..64) |
+| `-cells count` | `8` | periodic tread cell repeat count per tile (1..64; with -preset gunmetal-deck, mirror-fivebar or rusted-catwalk 4 by default and 1..32, with teardrop, fivebar-checker or studded 1..64) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o path` |  | output directory, file prefix, or albedo PNG path for synthesized PBR maps (required) |
-| `-preset preset` | `aluminum` | diamond-plate material preset (aluminum, steel, rusted, painted, rubber, fivebar) |
+| `-preset preset` | `aluminum` | diamond-plate material preset (aluminum, steel, rusted, painted, rubber, fivebar), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings) |
 | `-relief relief` | `1` | normal map bump depth and height relief (0..2) |
 | `-seed seed` | `42` | deterministic integer seed for scratches, grain, and weathering |
 | `-size pixels` | `512` | square texture resolution pixels (16..4096) |
-| `-wear contrast` | `0.35` | crest polish, paint-chip, grime, and rust contrast (0..1) |
+| `-tint tint` |  | with the merged plate presets, optional metal tint: #RRGGBB, #RGB with gunmetal-deck, mirror-fivebar or rusted-catwalk, or with teardrop, fivebar-checker or studded one of steel, aluminum, gunmetal, galvanized, safety-yellow, oxide |
+| `-wear contrast` | `0.35` | crest polish, paint-chip, grime, and rust contrast (0..1; 0.3 by default with the merged plate presets) |
 
 ## kiln gen tex dirt
 
@@ -3280,28 +3170,6 @@ kiln gen tex matcap [flags]
 | `-size size` | `256` | square texture size in pixels (32..2048) |
 | `-toon-steps bands` |  | cel-shading quantization bands (0 = preset default/smooth, 2..8 = quantized) |
 
-## kiln gen tex metal
-
-Synthesize seamless procedural brushed, diamond-plate, corrugated, riveted, and hex-mesh industrial metal PBR textures.
-
-```sh
-kiln gen tex metal [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output metal texture PNG file (required) |
-| `-pattern pattern` | `brushed` | metal surface pattern (brushed, diamond-plate, corrugated, riveted, hex-mesh) |
-| `-preset preset` | `steel` | metal alloy color preset (steel, aluminum, copper, brass, gunmetal, rusted-iron) |
-| `-scale count` | `8` | integer tile repeat count across the texture (2..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-wear amount` | `0.25` | patina, rust, grime, and micro-scratch amount (0..1) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
-
 ## kiln gen tex metalgrid
 
 Synthesize seamless procedural chain-link fence, perforated steel, expanded diamond mesh, industrial bar grating, and hex grille PBR maps.
@@ -3344,20 +3212,23 @@ kiln gen tex metalplate [flags]
 | `-cols columns` | `4` | integer panel/pattern columns across X (1..64) |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, metallic) |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, metallic; albedo or height with the alloy patterns) |
 | `-o file` |  | primary output PNG file (required) |
 | `-out-height file` |  | optional grayscale heightmap PNG file |
 | `-out-metallic file` |  | optional grayscale metallic mask PNG file |
 | `-out-roughness file` |  | optional grayscale roughness PNG file |
-| `-pattern pattern` | `riveted` | metal plate pattern (treadplate, riveted, scifi, corrugated, grate) |
+| `-pattern pattern` | `riveted` | metal plate pattern (treadplate, riveted, scifi, corrugated, grate), or an alloy surface tinted by -tint and weathered by -wear: brushed (anisotropic streaks), diamond-plate (raised diamond tread bars), zinc-corrugated (spangled corrugated ribs), riveted-hull (staggered armour panels with corner rivets) or hex-mesh (perforated hexagonal grating) |
 | `-rivets` |  | add raised perimeter dome rivets (defaults to true when -pattern riveted) |
 | `-rows rows` | `4` | integer panel/pattern rows across Y (1..64) |
 | `-rust amount` | `0.15` | oxidation and rust weathering amount (0..1) |
 | `-rust-color #RRGGBB` | `#8c3d1e` | rust oxidation #RRGGBB hex color |
+| `-scale count` | `8` | with the alloy patterns, integer tile repeat count across the texture (2..64) |
 | `-scratches intensity` | `0.25` | brushed metal and micro-scratch wear intensity (0..1) |
 | `-seam width` | `0.025` | panel seam groove width (0..0.15) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
+| `-tint preset` | `steel` | with the alloy patterns, metal alloy colour preset (steel, aluminum, copper, brass, gunmetal, rusted-iron) |
+| `-wear amount` | `0.25` | with the alloy patterns, patina, rust, grime, and micro-scratch amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex mosaicglass
@@ -3682,31 +3553,6 @@ kiln gen tex paisley [flags]
 | `-weave-depth depth` | `0.5` | textile weave and nap relief depth (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
-## kiln gen tex panel
-
-Synthesize seamless procedural sci-fi hull plating, greeble bulkhead, and trim-sheet armor PBR, height, and emissive textures.
-
-```sh
-kiln gen tex panel [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bevel width` | `0.06` | seam groove and panel bevel width (0.01..0.2) |
-| `-emissive` |  | output pure glowing LED emissive mask on black |
-| `-grid count` | `4` | base periodic tile subdivision count (2..16) |
-| `-height height` | `512` | output texture height in pixels (64..4096) |
-| `-heightmap` |  | output grayscale height/bump map (raised beveled plates and bolts bright, seams and vents dark) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights` | `true` | include small emissive status LED strips and indicator dots on selected panels |
-| `-mode mode` | `hull` | panel synthesis mode (hull, bulkhead, greeble, trim) |
-| `-o file` |  | output panel texture PNG file (required) |
-| `-preset preset` | `titanium` | sci-fi armor color preset (titanium, orbital-white, military-olive, cyber-dark, rust-freighter) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 64..4096, instead of -width and -height |
-| `-wear amount` | `0.2` | edge scuffing and seam grime amount (0..1) |
-| `-width width` | `512` | output texture width in pixels (64..4096) |
-
 ## kiln gen tex paper
 
 Synthesize seamless tileable procedural aged parchment, corrugated cardboard, crumpled paper, Japanese washi, and vintage ledger PBR/height textures.
@@ -3900,32 +3746,13 @@ kiln gen tex perforatedmetal [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required) |
-| `-repeat repeats` | `4` | perforation grid repeats per tile (1..32) |
+| `-o directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png, or a file prefix with staggered-round, louver or hex (required) |
+| `-repeat repeats` | `4` | perforation grid repeats per tile (1..32; 1..16 with staggered-round, louver or hex) |
 | `-seed seed` | `42` | deterministic integer seed for grain, foam, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `round` | perforated metal style (round, slotted, speaker) |
-| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override |
-| `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1) |
-
-## kiln gen tex perforatedsteel
-
-Synthesize seamless procedural perforated sheet-metal PBR textures (staggered round-hole grate, slotted louver vent, hex acoustic grille).
-
-```sh
-kiln gen tex perforatedsteel [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `round` | perforated sheet style (round, slotted, hex) |
-| `-tint tint` | `galvanized` | sheet-metal finish tint (galvanized, gunmetal, stainless, anodized, rust) |
-| `-wear wear` | `0.3` | punch-edge burr burnish, oxidation, rust, and grime wear intensity (0..1) |
+| `-style style` | `round` | perforated metal style (round, slotted, speaker), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille) |
+| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override; with staggered-round, louver or hex the sheet finish (galvanized, gunmetal, stainless, anodized, rust, default galvanized) |
+| `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1; 0.3 by default with staggered-round, louver or hex) |
 
 ## kiln gen tex perlin
 
@@ -4309,25 +4136,6 @@ kiln gen tex rust [flags]
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
-## kiln gen tex rustplate
-
-Synthesize seamless procedural weathered ship-hull steel plate, peeling painted bulkhead, and flaked oxide corrosion PBR maps.
-
-```sh
-kiln gen tex rustplate [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required) |
-| `-repeat repeat` | `2` | plate grid tile repeat count across U and V (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for plate variation, rust streaks, and oxide scales |
-| `-size pixels` | `512` | square texture resolution in pixels (32..2048) |
-| `-style style` | `hull` | corroded steel plate style (hull, peeling, flaked) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base steel or paint |
-| `-wear intensity` | `0.55` | corrosion, rust-bleed, paint peeling, and pitting intensity (0..1; uses style default when omitted) |
-
 ## kiln gen tex rustysteel
 
 Generate seamless procedural corroded shipyard hull, flaking red-oxide Corten weathering steel, and blistered painted industrial steel PBR textures.
@@ -4340,12 +4148,12 @@ kiln gen tex rustysteel [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
-| `-repeat repeat` | `4` | integer periodic plate/pattern repeat count per tile (1..32) |
+| `-repeat repeat` | `4` | integer periodic plate/pattern repeat count per tile (1..32; with hull-plate, peeling or flaked 2 by default and 1..16) |
 | `-seed seed` | `42` | deterministic integer seed for corrosion pits, rust flakes, drips, and blisters |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `hull` | corroded steel surface style (hull, corten, blistered) |
-| `-tint tint` | `oxide` | oxide or industrial paint tint (oxide, corten, navy, ochre, slate, crimson or #RRGGBB) |
-| `-wear wear` | `0.55` | corrosion, pitting, rust bleed-through, and paint flaking wear coverage (0..1) |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096; 32..2048 with hull-plate, peeling or flaked) |
+| `-style style` | `hull` | corroded steel surface style (hull, corten, blistered), or a steel plate grid with a hex -tint: hull-plate (weathered ship-hull plates), peeling (peeling painted bulkhead) or flaked (flaked oxide scale) |
+| `-tint tint` | `oxide` | oxide or industrial paint tint (oxide, corten, navy, ochre, slate, crimson or #RRGGBB; with hull-plate, peeling or flaked only #RRGGBB, unset by default) |
+| `-wear wear` | `0.55` | corrosion, pitting, rust bleed-through, and paint flaking wear coverage (0..1; the style's own default with hull-plate, peeling or flaked) |
 
 ## kiln gen tex sand
 
@@ -4564,15 +4372,19 @@ kiln gen tex scifi [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bevel width` | `0.035` | panel seam bevel width (0.002..0.25) |
+| `-bevel width` | `0.035` | panel seam bevel width (0.002..0.25; 0.06 by default and 0.01..0.2 with the single-map presets) |
 | `-emissive` | `true` | generate emissive status strips, conduits, and indicator accents |
+| `-height height` | `512` | with the single-map presets, output height in pixels (64..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode map` | `albedo` | with the single-map presets, the map to write: albedo, height (grayscale height) or emissive (the glowing lights on black) |
 | `-o directory` |  | output directory (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required) |
-| `-panels density` | `4` | base panel grid subdivision density (1..32) |
-| `-preset preset` | `hull` | sci-fi paneling material preset (hull, corridor, bulkhead, deck, cyber, weathered) |
+| `-panels density` | `4` | base panel grid subdivision density (1..32; 2..16 with the single-map presets) |
+| `-preset preset` | `hull` | sci-fi paneling material preset (hull, corridor, bulkhead, deck, cyber, weathered), or one that writes one -mode map to the -o PNG, coloured by -tint: armor-plates (subdivided armour plates), ribbed-bulkhead (ribbed corridor wall bays), greeble (dense mechanical detail) or trim (horizontal trim-sheet bands) |
 | `-seed seed` | `1` | deterministic integer seed for panel layout, greebles, and surface wear |
-| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
-| `-wear intensity` | `0.25` | edge wear, scratches, and grime intensity (0..1; uses preset default when omitted) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
+| `-tint palette` | `titanium` | with the single-map presets, armour colour palette (titanium, orbital-white, military-olive, cyber-dark, rust-freighter) |
+| `-wear intensity` | `0.25` | edge wear, scratches, and grime intensity (0..1; uses preset default when omitted, 0.2 with the single-map presets) |
+| `-width width` | `512` | with the single-map presets, output width in pixels (64..4096) |
 
 ## kiln gen tex scratches
 
