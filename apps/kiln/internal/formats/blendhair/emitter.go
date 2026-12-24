@@ -29,7 +29,7 @@ func (s *System) Birth(i int) float64 {
 // Alive reports whether a particle born on birth that dies on death is alive at frame: from the frame it is born on until the one it dies on.
 func Alive(frame, birth, death float64) bool { return birth <= frame && frame < death }
 
-// Show returns the particles of emitter s alive at frame, at the places its point cache c holds for the frame. A particle is born as Birth says, or as the cache records, and lives Lifetime frames unless the cache records its lifetime; its size is Size unless the cache records it. A frame the cache does not hold is an error unless no particle is alive at it. Blender also shows unborn and dead particles when the system says so (ShowUnborn, ShowDead), at places the cache does not keep, which Show leaves out.
+// Show returns the particles of emitter s alive at frame, at the places its point cache c holds for the frame. A particle is born as Birth says, or as the cache records, and lives Lifetime frames unless the cache records its lifetime; its size is Size unless the cache records it. A frame the cache does not hold is an error unless no particle is alive at it, and one that holds no particles, as the frames after the last has died do, shows none. Blender also shows unborn and dead particles when the system says so (ShowUnborn, ShowDead), at places the cache does not keep, which Show leaves out.
 func (s *System) Show(c *blendsim.Cache, frame int) (*Shown, error) {
 	fr, err := c.Frame(frame)
 	if err != nil {
@@ -38,6 +38,10 @@ func (s *System) Show(c *blendsim.Cache, frame int) (*Shown, error) {
 				return nil, fmt.Errorf("its cache does not hold frame %d", frame)
 			}
 		}
+		return &Shown{}, nil
+	}
+	if fr.Points == 0 {
+		// A frame after the last particle has died holds no points, nor positions for them.
 		return &Shown{}, nil
 	}
 	if fr.Location == nil {

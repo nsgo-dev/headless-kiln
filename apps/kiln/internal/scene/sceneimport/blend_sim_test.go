@@ -2,9 +2,11 @@ package sceneimport
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -215,5 +217,180 @@ func TestBlendPhysicsModifiersNotReported(t *testing.T) {
 	}
 	if len(rep.Dropped) != 0 {
 		t.Fatalf("dropped %+v", rep.Dropped)
+	}
+}
+
+const hairFixtures = "../../formats/blendhair/testdata"
+
+// simVisible returns the nodes among nodes that the clip "simulation" shows at scene frame f, which it keys at f over the scene's frame rate, and whether it keys f at all.
+func simVisible(t *testing.T, bi *blendImport, nodes []*ixNode, f int) (map[*ixNode]polymesh.Mat4, bool) {
+	t.Helper()
+	i := slices.IndexFunc(bi.ix.clips, func(c ixClip) bool { return c.name == simClipName })
+	if i < 0 {
+		t.Fatal("no simulation clip")
+	}
+	c := bi.ix.clips[i]
+	fps := bi.sc.FPS
+	if fps <= 0 {
+		fps = 24
+	}
+	j := slices.IndexFunc(c.times, func(x float64) bool { return math.Abs(x*fps-float64(f)) < 1e-6 })
+	if j < 0 {
+		return nil, false
+	}
+	out := map[*ixNode]polymesh.Mat4{}
+	for _, ch := range c.channels {
+		if slices.Contains(nodes, ch.node) && ch.matrices[j] != hiddenNode {
+			out[ch.node] = ch.matrices[j]
+		}
+	}
+	return out, true
+}
+
+// TestBlendEmitterFrames reads the baked emitters of package blendhair's testdata/particles_b52.blend, saved at frame 7: below each emitter hangs a node <emitter>.<system> with a child for each cached frame drawing the particles alive there at the places Blender shows them at that frame, within 1e-4, the clip "simulation" shows each frame's child and no other at that frame, and the scene as posed shows the child of frame 7 with -pose current and none with particles at frame 0.
+func TestBlendEmitterFrames(t *testing.T) {
+	data, err := os.ReadFile(hairFixtures + "/particles_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(hairFixtures + "/particles_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Per emitter and frame, each living particle's index, state, size and place.
+	var want map[string]map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, pose := range []string{PoseCurrent, PoseRest} {
+		_, _, _, bi, err := readBlend(data, os.DirFS(hairFixtures), ".", BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, frames := range want {
+			var o *blend.Object
+			var pn *ixNode
+			for ob, n := range bi.nodes {
+				if ob.Name != name {
+					continue
+				}
+				o = ob
+				for _, k := range n.kids {
+					if k.name == name+"."+name {
+						pn = k
+					}
+				}
+			}
+			if pn == nil || len(pn.draws) != 0 {
+				t.Fatalf("%s %s: no node %s.%s holding the frames: %+v", pose, name, name, name, pn)
+			}
+			for fs, ps := range frames {
+				f, _ := strconv.Atoi(fs)
+				var k *ixNode
+				for _, kid := range pn.kids {
+					if kid.name == fmt.Sprintf("%s.%s %d", name, name, f) {
+						k = kid
+					}
+				}
+				shown, keyed := simVisible(t, bi, pn.kids, f)
+				if len(ps) == 0 {
+					if k != nil && len(k.draws) > 0 {
+						t.Errorf("%s %s frame %d: no particle is alive, %d drawn", pose, name, f, len(k.draws[0].points.pos))
+					}
+					for n := range shown {
+						if len(n.draws) > 0 {
+							t.Errorf("%s %s frame %d: no particle is alive, the clip shows %s", pose, name, f, n.name)
+						}
+					}
+					continue
+				}
+				if k == nil || len(k.draws) != 1 || k.draws[0].points == nil {
+					t.Fatalf("%s %s frame %d: child %+v", pose, name, f, k)
+				}
+				if _, ok := shown[k]; !keyed || !ok || len(shown) != 1 {
+					t.Errorf("%s %s frame %d: the clip shows %v (keyed %v), want %s alone", pose, name, f, shown, keyed, k.name)
+				}
+				pos := k.draws[0].points.pos
+				if len(pos) != len(ps) {
+					t.Errorf("%s %s frame %d: %d particles, Blender %d", pose, name, f, len(pos), len(ps))
+					continue
+				}
+				for j, p := range pos {
+					w := o.World.Point(p)
+					b := [3]float64{ps[j][3].(float64), ps[j][4].(float64), ps[j][5].(float64)}
+					if math.Abs(w[0]-b[0]) > 1e-4 || math.Abs(w[1]-b[1]) > 1e-4 || math.Abs(w[2]-b[2]) > 1e-4 {
+						t.Errorf("%s %s frame %d: particle %d at %v, Blender's at %v", pose, name, f, j, w, b)
+						break
+					}
+				}
+			}
+			for _, k := range pn.kids {
+				visible := k.m == polymesh.Identity()
+				if pose == PoseCurrent && visible != (k.name == name+"."+name+" 7") || pose == PoseRest && visible && len(k.draws) > 0 {
+					t.Errorf("%s %s: %s visible %v in the posed scene", pose, name, k.name, visible)
+				}
+			}
+		}
+	}
+}
+
+// TestBlendEmitterCopies reads the emitters of package blendhair's testdata/instances_b52.blend, which render their particles as an object or a collection, with -pose current: the clip "simulation" shows, at each frame the generator records, the copies Blender instances there, of the same objects and at the same world matrices within 1e-4, and hides the copies of particles not alive there. The emitters that pick their objects at random or size their particles at random, which kiln reports, are left out.
+func TestBlendEmitterCopies(t *testing.T) {
+	data, err := os.ReadFile(hairFixtures + "/instances_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(hairFixtures + "/instances_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Per emitter and frame, each copy's object, particle and world matrix by rows.
+	var want map[string]map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _, bi, err := readBlend(data, os.DirFS(hairFixtures), ".", BlendOptions{Pose: PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, frames := range want {
+		if name == "Picked" || name == "Varied" {
+			continue
+		}
+		at := slices.IndexFunc(bi.ix.roots, func(n *ixNode) bool { return n.name == name+"."+name })
+		if at < 0 {
+			t.Fatalf("%s: no node %s.%s", name, name, name)
+		}
+		root := bi.ix.roots[at]
+		for fs, copies := range frames {
+			f, _ := strconv.Atoi(fs)
+			shown, keyed := simVisible(t, bi, root.kids, f)
+			if !keyed {
+				t.Fatalf("%s: the clip does not key frame %d", name, f)
+			}
+			var got []*ixNode
+			for _, k := range root.kids {
+				if _, ok := shown[k]; ok {
+					got = append(got, k)
+				}
+			}
+			if len(got) != len(copies) {
+				t.Errorf("%s frame %d: %d copies shown, Blender %d", name, f, len(got), len(copies))
+				continue
+			}
+			for j, w := range copies {
+				m := shown[got[j]]
+				if got[j].name != w[0].(string) {
+					t.Errorf("%s frame %d: copy %d is of %s, Blender's of %s", name, f, j, got[j].name, w[0])
+				}
+				for r := range 4 {
+					for c := range 4 {
+						if math.Abs(m[4*c+r]-w[2+4*r+c].(float64)) > 1e-4 {
+							t.Fatalf("%s frame %d: copy %d matrix %v, Blender's %v", name, f, j, m, w[2:])
+						}
+					}
+				}
+			}
+		}
 	}
 }

@@ -443,10 +443,10 @@ func simWeights(s simAnim, x float64) []float64 {
 	return vs
 }
 
-// simClip adds the clip "simulation", which plays the baked simulations simTargets, fluidNodes and readRigid found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds. A rigid body's node takes the transform the cache gives it at each frame.
+// simClip adds the clip "simulation", which plays the baked simulations simTargets, fluidNodes, emitter and readRigid found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds. An emitter's point clouds show in turn as a liquid's frames do, and the copies on its particles take the transforms they have at each cached frame, held until the next, scaled to nothing outside the frames. A rigid body's node takes the transform the cache gives it at each frame.
 func (bi *blendImport) simClip() {
 	rlo, rhi, rigid := bi.rigidFrames()
-	if len(bi.sims) == 0 && len(bi.fluids) == 0 && !rigid {
+	if len(bi.sims) == 0 && len(bi.fluids) == 0 && len(bi.particleAnims) == 0 && !rigid {
 		return
 	}
 	lo, hi := math.MaxInt, math.MinInt
@@ -458,6 +458,9 @@ func (bi *blendImport) simClip() {
 	}
 	for _, fa := range bi.fluids {
 		lo, hi = min(lo, fa.frames[0]), max(hi, fa.frames[len(fa.frames)-1])
+	}
+	for _, pa := range bi.particleAnims {
+		lo, hi = min(lo, pa.frames[0]), max(hi, pa.frames[len(pa.frames)-1])
 	}
 	fps := bi.sc.FPS
 	if fps <= 0 {
@@ -502,6 +505,19 @@ func (bi *blendImport) simClip() {
 			}
 		}
 		c.channels = append(c.channels, chans...)
+	}
+	for _, pa := range bi.particleAnims {
+		for k, n := range pa.nodes {
+			ch := ixChannel{node: n, step: [3]bool{true, true, true}}
+			for _, x := range xs {
+				m := hiddenNode
+				if i := fluidShown(pa.frames, x); i >= 0 {
+					m = pa.mats[k][i]
+				}
+				ch.matrices = append(ch.matrices, m)
+			}
+			c.channels = append(c.channels, ch)
+		}
 	}
 	for _, ra := range bi.rigidAnims {
 		ch := ixChannel{node: ra.n}
