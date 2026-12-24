@@ -217,11 +217,14 @@ func TestDaylightFormatNSGoWritesGameGradient(t *testing.T) {
 		t.Errorf("gradient has %d stops, report says %d", len(dn.Stops), res.Gradient.Stops)
 	}
 	g := res.Gradient
-	if g.MaxError.SunDirectionDeg > g.Tolerance.SunDirectionDeg || g.MaxError.SunColor > g.Tolerance.SunColor || g.MaxError.Intensity > g.Tolerance.Intensity {
+	if !g.MaxError.Within(g.Tolerance) {
 		t.Errorf("max error %+v over tolerance %+v", g.MaxError, g.Tolerance)
 	}
 	if dn.Sample(0).SunDirection.Y <= 0 || dn.Sample(12).SunDirection.Y >= 0 {
 		t.Errorf("sun rays at midnight %+v and noon %+v, want the sun below the horizon at midnight and above at noon", dn.Sample(0).SunDirection, dn.Sample(12).SunDirection)
+	}
+	if noon, night := dn.Sample(12), dn.Sample(0); !noon.HasExposure || !noon.HasFogColor || !noon.HasFogDensity || !noon.HasSkyZenith || !noon.HasSkyHorizon || !noon.HasMoon || noon.Exposure <= night.Exposure || noon.SkyZenith == night.SkyZenith || night.MoonIntensity <= noon.MoonIntensity {
+		t.Errorf("noon %+v and midnight %+v, want exposure, fog, sky and moon keyed and changing across the day", noon, night)
 	}
 
 	code, stdout, stderr = clitest1.RunCapture(t, "daylight", "-format", "nsgo", "-biome", "desert", "-lat", "25", "-o", out2)

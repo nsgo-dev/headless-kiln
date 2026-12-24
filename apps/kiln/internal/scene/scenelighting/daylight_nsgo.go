@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gametime"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Grid of the day-night gradient fit: stops sit on multiples of DaylightGradientFitStepHours, or of the finer DaylightGradientCheckStepHours within a tenth of an hour of sunrise and sunset, and the reported error is measured on the DaylightGradientCheckStepHours grid.
@@ -14,7 +15,7 @@ const (
 	DaylightGradientCheckStepHours = 0.001
 )
 
-// Tolerances the day-night gradient is fitted to. Colours are per sRGB channel in [0, 1], within which the stops' own 8-bit rounding takes up to 1/255. Intensities are fractions of the cycle's peak.
+// Tolerances the day-night gradient is fitted to. Colours are per sRGB channel in [0, 1], within which the stops' own 8-bit rounding takes up to 1/255. Intensities and exposure are fractions of the cycle's peak.
 const (
 	daylightGradientDirTolDeg       = 1.0
 	daylightGradientSunColorTol     = 0.01
@@ -23,12 +24,14 @@ const (
 	daylightGradientIntensityFrac   = 0.01
 	daylightGradientSeedEveryHours  = 6.0
 	daylightGradientMinIntensityTol = 1e-3
+	// daylightGradientFogDensityTol holds exponential fog density, which the stops round to 1e-4, to 2e-4, about 1% of the biomes' peak densities and a multiple of the report's rounding.
+	daylightGradientFogDensityTol = 2e-4
 )
 
 // daylightGradientFitMargin is the share of each tolerance the fit holds the grid to, leaving the rest for the curve between grid points.
 const daylightGradientFitMargin = 0.9
 
-// DaylightGradientError holds one figure per day-night gradient channel: the sun ray angle in degrees, the largest sRGB channel difference and the absolute intensity differences.
+// DaylightGradientError holds one figure per day-night gradient channel: the sun's and moon's ray angles in degrees, the largest sRGB channel difference of each colour and the absolute differences of the rest.
 type DaylightGradientError struct {
 	SunDirectionDeg  float64 `json:"sunDirectionDeg"`
 	SunColor         float64 `json:"sunColor"`
@@ -36,6 +39,13 @@ type DaylightGradientError struct {
 	AmbientAlpha     float64 `json:"ambientAlpha"`
 	Intensity        float64 `json:"intensity"`
 	AmbientIntensity float64 `json:"ambientIntensity"`
+	FogColor         float64 `json:"fogColor"`
+	FogDensity       float64 `json:"fogDensity"`
+	SkyZenith        float64 `json:"skyZenith"`
+	SkyHorizon       float64 `json:"skyHorizon"`
+	Exposure         float64 `json:"exposure"`
+	MoonDirectionDeg float64 `json:"moonDirectionDeg"`
+	MoonIntensity    float64 `json:"moonIntensity"`
 }
 
 // DaylightGradientReport describes how closely an NSGo Game day-night gradient reproduces Kiln's daylight curves when sampled by gametime.DayNight.Sample.
@@ -46,7 +56,7 @@ type DaylightGradientReport struct {
 	MaxError       DaylightGradientError `json:"maxError"`
 }
 
-// DaylightGradientTarget is Kiln's daylight curve at one hour in the terms of an NSGo Game day-night stop: Ambient and SunColor are sRGB in [0, 1], AmbientAlpha is the 2D darkness, SunDirection is the unit travel direction of the sun's rays, and both intensities carry the exposure multiplier Kiln's scene snapshots set. NSGo Game's stop now also keys exposure, fog, sky and moon (pkg/gametime/daynight.go:36-61), which this fit does not emit yet: https://github.com/nsgo-dev/nsgo-game/issues/4160.
+// DaylightGradientTarget is Kiln's daylight curve at one hour in the terms of an NSGo Game day-night stop, holding what StampDaylightScene writes into a snapshot at that hour: Ambient, SunColor, FogColor, SkyZenith and SkyHorizon are sRGB in [0, 1], AmbientAlpha is the 2D darkness, SunDirection and MoonDirection are the unit travel directions of the sun's and moon's rays, and Exposure is the snapshot's tone-mapping exposure multiplier.
 type DaylightGradientTarget struct {
 	Hour             float64
 	Ambient          [3]float64
@@ -57,6 +67,16 @@ type DaylightGradientTarget struct {
 	SunDirection     [3]float64
 	Intensity        float64
 	AmbientIntensity float64
+	FogColor         [3]float64
+	FogColorHex      string
+	FogDensity       float64
+	SkyZenith        [3]float64
+	SkyZenithHex     string
+	SkyHorizon       [3]float64
+	SkyHorizonHex    string
+	Exposure         float64
+	MoonDirection    [3]float64
+	MoonIntensity    float64
 }
 
 // DaylightGradientTargetAt evaluates Kiln's daylight curve at hour as an NSGo Game day-night target.
@@ -80,71 +100,116 @@ func daylightDay(opts DaylightOptions) int {
 
 func daylightGradientTarget(hour, latDeg, declDeg float64, prof daylightBiomeProfile) DaylightGradientTarget {
 	kf := evaluateDaylightKeyframe(hour, latDeg, declDeg, prof)
-	exposure := daylightExposureMultiplier(kf.ExposureEV)
 
 	// Colours come from the curves before Kiln rounds them to 8-bit hex, so the fit is not measured against that rounding.
 	_, sunLin := daylightSunColor(kf.SunElevationDeg, prof)
 	sa, sb, st, _ := daylightAtmosphereStops(kf.SunElevationDeg, prof)
 	zenith := daylightLerpLinearRGB(HexToLinearRGB(sa.zenith), HexToLinearRGB(sb.zenith), st)
 	horizon := daylightLerpLinearRGB(HexToLinearRGB(sa.horizon), HexToLinearRGB(sb.horizon), st)
+	fog := daylightLerpLinearRGB(HexToLinearRGB(sa.fog), HexToLinearRGB(sb.fog), st)
 	ambientLin := daylightLerpLinearRGB(zenith, horizon, daylightAmbientHorizonWeight)
 	// The 2D overlay darkens by how far the ambient fill sits below the biome's daytime level, so a clear day draws no overlay.
 	alpha := clampFloat64(1-kf.AmbientIntensity/prof.ambientDay, 0, 1)
 	alphaByte := clampByte(math.Round(alpha * 255))
 
-	// Kiln's SunDir points from the observer toward the sun in NSGo Game's world axes (+X east, +Y up, -Z north); NSGo Game's sunDirection is the way the rays travel, the opposite.
+	// Kiln's SunDir and MoonDir point from the observer toward the sun and moon in NSGo Game's world axes (+X east, +Y up, -Z north); NSGo Game's directions are the way the rays travel, the opposite.
 	dir := daylightNormalizeVec3([3]float64{-kf.SunDir[0], -kf.SunDir[1], -kf.SunDir[2]})
+	moon := daylightNormalizeVec3([3]float64{-kf.MoonDir[0], -kf.MoonDir[1], -kf.MoonDir[2]})
 
+	srgb := func(c [3]float64) [3]float64 {
+		return [3]float64{LinearToSRGB(c[0]), LinearToSRGB(c[1]), LinearToSRGB(c[2])}
+	}
 	return DaylightGradientTarget{
 		Hour:             hour,
-		Ambient:          [3]float64{LinearToSRGB(ambientLin[0]), LinearToSRGB(ambientLin[1]), LinearToSRGB(ambientLin[2])},
+		Ambient:          srgb(ambientLin),
 		AmbientAlpha:     alpha,
 		AmbientHex:       fmt.Sprintf("%s%02x", LinearRGBToHex(ambientLin), alphaByte),
-		SunColor:         [3]float64{LinearToSRGB(sunLin[0]), LinearToSRGB(sunLin[1]), LinearToSRGB(sunLin[2])},
+		SunColor:         srgb(sunLin),
 		SunColorHex:      LinearRGBToHex(sunLin),
 		SunDirection:     dir,
-		Intensity:        kf.SunIntensity * exposure,
-		AmbientIntensity: kf.AmbientIntensity * exposure,
+		Intensity:        kf.SunIntensity,
+		AmbientIntensity: kf.AmbientIntensity,
+		FogColor:         srgb(fog),
+		FogColorHex:      LinearRGBToHex(fog),
+		FogDensity:       kf.FogDensity,
+		SkyZenith:        srgb(zenith),
+		SkyZenithHex:     LinearRGBToHex(zenith),
+		SkyHorizon:       srgb(horizon),
+		SkyHorizonHex:    LinearRGBToHex(horizon),
+		Exposure:         daylightExposureMultiplier(kf.ExposureEV),
+		MoonDirection:    moon,
+		MoonIntensity:    kf.MoonIntensity,
 	}
 }
 
 func (t DaylightGradientTarget) stop() gametime.DayNightStop {
+	dir := func(d [3]float64) [3]float32 {
+		return [3]float32{float32(roundRig4(d[0])), float32(roundRig4(d[1])), float32(roundRig4(d[2]))}
+	}
+	fogDensity, exposure, moonIntensity := roundFloat32(t.FogDensity), roundFloat32(t.Exposure), roundFloat32(t.MoonIntensity)
+	moonDir := dir(t.MoonDirection)
 	return gametime.DayNightStop{
 		Hour:             t.Hour,
 		Ambient:          t.AmbientHex,
 		SunColor:         t.SunColorHex,
-		SunDirection:     [3]float32{float32(roundRig4(t.SunDirection[0])), float32(roundRig4(t.SunDirection[1])), float32(roundRig4(t.SunDirection[2]))},
+		SunDirection:     dir(t.SunDirection),
 		Intensity:        roundFloat32(t.Intensity),
 		AmbientIntensity: roundFloat32(t.AmbientIntensity),
+		FogColor:         t.FogColorHex,
+		FogDensity:       &fogDensity,
+		SkyZenith:        t.SkyZenithHex,
+		SkyHorizon:       t.SkyHorizonHex,
+		Exposure:         &exposure,
+		MoonDirection:    &moonDir,
+		MoonIntensity:    &moonIntensity,
 	}
 }
 
 // DaylightGradientErrorOf measures how far an NSGo Game sample is from Kiln's target.
 func DaylightGradientErrorOf(s gametime.DayNightSample, t DaylightGradientTarget) DaylightGradientError {
-	sd := [3]float64{float64(s.SunDirection.X), float64(s.SunDirection.Y), float64(s.SunDirection.Z)}
-	dot := clampFloat64(sd[0]*t.SunDirection[0]+sd[1]*t.SunDirection[1]+sd[2]*t.SunDirection[2], -1, 1)
-	sc := [3]float64{float64(s.SunColor.X), float64(s.SunColor.Y), float64(s.SunColor.Z)}
-	r, g, b, a := s.Ambient.Components()
-	amb := [3]float64{r, g, b}
-	var sunColor, ambient float64
-	for i := range 3 {
-		sunColor = math.Max(sunColor, math.Abs(LinearToSRGB(sc[i])-t.SunColor[i]))
-		ambient = math.Max(ambient, math.Abs(amb[i]-t.Ambient[i]))
+	angle := func(v math3d.Vec3, want [3]float64) float64 {
+		dot := clampFloat64(float64(v.X)*want[0]+float64(v.Y)*want[1]+float64(v.Z)*want[2], -1, 1)
+		return math.Acos(dot) * 180 / math.Pi
 	}
+	// linear is the largest sRGB channel difference of the linear colour c from want.
+	linear := func(c math3d.Vec3, want [3]float64) float64 {
+		return max(math.Abs(LinearToSRGB(float64(c.X))-want[0]), math.Abs(LinearToSRGB(float64(c.Y))-want[1]), math.Abs(LinearToSRGB(float64(c.Z))-want[2]))
+	}
+	r, g, b, a := s.Ambient.Components()
 	return DaylightGradientError{
-		SunDirectionDeg:  math.Acos(dot) * 180 / math.Pi,
-		SunColor:         sunColor,
-		Ambient:          ambient,
+		SunDirectionDeg:  angle(s.SunDirection, t.SunDirection),
+		SunColor:         linear(s.SunColor, t.SunColor),
+		Ambient:          max(math.Abs(r-t.Ambient[0]), math.Abs(g-t.Ambient[1]), math.Abs(b-t.Ambient[2])),
 		AmbientAlpha:     math.Abs(a - t.AmbientAlpha),
 		Intensity:        math.Abs(float64(s.Intensity) - t.Intensity),
 		AmbientIntensity: math.Abs(float64(s.AmbientIntensity) - t.AmbientIntensity),
+		FogColor:         linear(s.FogColor, t.FogColor),
+		FogDensity:       math.Abs(float64(s.FogDensity) - t.FogDensity),
+		SkyZenith:        linear(s.SkyZenith, t.SkyZenith),
+		SkyHorizon:       linear(s.SkyHorizon, t.SkyHorizon),
+		Exposure:         math.Abs(float64(s.Exposure) - t.Exposure),
+		MoonDirectionDeg: angle(s.MoonDirection, t.MoonDirection),
+		MoonIntensity:    math.Abs(float64(s.MoonIntensity) - t.MoonIntensity),
 	}
+}
+
+// fields lists e's figures in declaration order, for the comparisons every figure takes alike.
+func (e *DaylightGradientError) fields() []*float64 {
+	return []*float64{&e.SunDirectionDeg, &e.SunColor, &e.Ambient, &e.AmbientAlpha, &e.Intensity, &e.AmbientIntensity, &e.FogColor, &e.FogDensity, &e.SkyZenith, &e.SkyHorizon, &e.Exposure, &e.MoonDirectionDeg, &e.MoonIntensity}
 }
 
 // ratio is the largest channel error over its tolerance; a value above 1 breaks the tolerance.
 func (e DaylightGradientError) ratio(tol DaylightGradientError) float64 {
-	return max(e.SunDirectionDeg/tol.SunDirectionDeg, e.SunColor/tol.SunColor, e.Ambient/tol.Ambient, e.AmbientAlpha/tol.AmbientAlpha, e.Intensity/tol.Intensity, e.AmbientIntensity/tol.AmbientIntensity)
+	r := 0.0
+	tf := tol.fields()
+	for i, v := range e.fields() {
+		r = max(r, *v / *tf[i])
+	}
+	return r
 }
+
+// Within reports whether every figure of e is within its tolerance in tol.
+func (e DaylightGradientError) Within(tol DaylightGradientError) bool { return e.ratio(tol) <= 1 }
 
 // GenerateDaylightGradient fits an NSGo Game day-night gradient (gametime.DayNight, schema daynight.v1) to Kiln's daylight curves. Stops are added from the fit grid where NSGo Game's own interpolation strays furthest from the curve, so they gather around sunrise and sunset and thin out at noon and night. The report gives the tolerances and the largest error measured on the DaylightGradientCheckStepHours grid. opts.Steps and opts.SingleHour do not apply.
 func GenerateDaylightGradient(opts DaylightOptions) (*gametime.DayNight, DaylightGradientReport, error) {
@@ -181,6 +246,14 @@ func GenerateDaylightGradient(opts DaylightOptions) (*gametime.DayNight, Dayligh
 			}
 		}
 	}
+	// The moon's intensity steps from 0 to a quarter of its strength as it rises past its threshold (evaluateDaylightKeyframe), which no interpolation follows, so a stop either side of each crossing keeps the step within a few milliseconds.
+	for _, c := range daylightMoonThresholdHours(opts.LatitudeDeg, declDeg) {
+		for _, h := range []float64{c - daylightMoonStepHours, c + daylightMoonStepHours} {
+			h = math.Mod(h+24, 24)
+			seeds[h] = true
+			hours = append(hours, h)
+		}
+	}
 	slices.Sort(hours)
 	hours = slices.Compact(hours)
 
@@ -188,21 +261,30 @@ func GenerateDaylightGradient(opts DaylightOptions) (*gametime.DayNight, Dayligh
 	targets := make([]DaylightGradientTarget, n)
 	stops := make([]gametime.DayNightStop, n)
 	keep := make([]bool, n)
-	peakSun, peakAmbient := 0.0, 0.0
+	var peak DaylightGradientTarget
 	for i, h := range hours {
 		targets[i] = daylightGradientTarget(h, opts.LatitudeDeg, declDeg, prof)
 		stops[i] = targets[i].stop()
 		keep[i] = seeds[h]
-		peakSun = math.Max(peakSun, targets[i].Intensity)
-		peakAmbient = math.Max(peakAmbient, targets[i].AmbientIntensity)
+		t := targets[i]
+		peak.Intensity, peak.AmbientIntensity = max(peak.Intensity, t.Intensity), max(peak.AmbientIntensity, t.AmbientIntensity)
+		peak.Exposure, peak.MoonIntensity = max(peak.Exposure, t.Exposure), max(peak.MoonIntensity, t.MoonIntensity)
 	}
+	frac := func(p, floor float64) float64 { return max(p*daylightGradientIntensityFrac, floor) }
 	tol := DaylightGradientError{
 		SunDirectionDeg:  daylightGradientDirTolDeg,
 		SunColor:         daylightGradientSunColorTol,
 		Ambient:          daylightGradientAmbientTol,
 		AmbientAlpha:     daylightGradientAlphaTol,
-		Intensity:        math.Max(peakSun*daylightGradientIntensityFrac, daylightGradientMinIntensityTol),
-		AmbientIntensity: math.Max(peakAmbient*daylightGradientIntensityFrac, daylightGradientMinIntensityTol),
+		Intensity:        frac(peak.Intensity, daylightGradientMinIntensityTol),
+		AmbientIntensity: frac(peak.AmbientIntensity, daylightGradientMinIntensityTol),
+		FogColor:         daylightGradientSunColorTol,
+		FogDensity:       daylightGradientFogDensityTol,
+		SkyZenith:        daylightGradientSunColorTol,
+		SkyHorizon:       daylightGradientSunColorTol,
+		Exposure:         frac(peak.Exposure, daylightGradientMinIntensityTol),
+		MoonDirectionDeg: daylightGradientDirTolDeg,
+		MoonIntensity:    frac(peak.MoonIntensity, daylightGradientMinIntensityTol),
 	}
 
 	// Index n is midnight of the next day, the same stop as index 0.
@@ -242,6 +324,8 @@ func GenerateDaylightGradient(opts DaylightOptions) (*gametime.DayNight, Dayligh
 			dn.Stops = append(dn.Stops, stops[i])
 		}
 	}
+	// The moon's colour is the biome's all day, so one stop keys it for the whole cycle.
+	dn.Stops[0].MoonColor = prof.moonColorHex
 	if err := gametime.ValidateDayNight(dn); err != nil {
 		return nil, DaylightGradientReport{}, fmt.Errorf("daylight gradient: %w", err)
 	}
@@ -251,13 +335,10 @@ func GenerateDaylightGradient(opts DaylightOptions) (*gametime.DayNight, Dayligh
 	for i := range checks {
 		h := float64(i) / float64(checks) * 24
 		e := DaylightGradientErrorOf(dn.Sample(h), daylightGradientTarget(h, opts.LatitudeDeg, declDeg, prof))
-		m := &report.MaxError
-		m.SunDirectionDeg = math.Max(m.SunDirectionDeg, e.SunDirectionDeg)
-		m.SunColor = math.Max(m.SunColor, e.SunColor)
-		m.Ambient = math.Max(m.Ambient, e.Ambient)
-		m.AmbientAlpha = math.Max(m.AmbientAlpha, e.AmbientAlpha)
-		m.Intensity = math.Max(m.Intensity, e.Intensity)
-		m.AmbientIntensity = math.Max(m.AmbientIntensity, e.AmbientIntensity)
+		mf := report.MaxError.fields()
+		for k, v := range e.fields() {
+			*mf[k] = max(*mf[k], *v)
+		}
 	}
 	report.Tolerance = roundGradientError(report.Tolerance)
 	report.MaxError = roundGradientError(report.MaxError)
@@ -275,13 +356,24 @@ func daylightHorizonHours(latDeg, declDeg float64) []float64 {
 	return []float64{roundRig4(12 - half), roundRig4(12 + half)}
 }
 
-func roundGradientError(e DaylightGradientError) DaylightGradientError {
-	return DaylightGradientError{
-		SunDirectionDeg:  roundRig4(e.SunDirectionDeg),
-		SunColor:         roundRig4(e.SunColor),
-		Ambient:          roundRig4(e.Ambient),
-		AmbientAlpha:     roundRig4(e.AmbientAlpha),
-		Intensity:        roundRig4(e.Intensity),
-		AmbientIntensity: roundRig4(e.AmbientIntensity),
+// daylightMoonStepHours is how far either side of the moon's threshold crossing its two stops sit.
+const daylightMoonStepHours = 1e-6
+
+// daylightMoonThresholdHours returns the hours at which the moon, on evaluateDaylightKeyframe's track, rises or sets past the height where its light switches on, or none when it stays on one side all day.
+func daylightMoonThresholdHours(latDeg, declDeg float64) []float64 {
+	latRad, moonDeclRad := latDeg*math.Pi/180, (-declDeg*0.7+5.14)*math.Pi/180
+	// moonUp = sin(lat)sin(decl) - cos(lat)cos(decl)cos(H), the moon's hour angle being the sun's H plus 180 degrees.
+	cosH := (math.Sin(latRad)*math.Sin(moonDeclRad) - daylightMoonThresholdUp) / (math.Cos(latRad) * math.Cos(moonDeclRad))
+	if math.IsNaN(cosH) || cosH <= -1 || cosH >= 1 {
+		return nil
 	}
+	half := math.Acos(cosH) * 180 / math.Pi / 15
+	return []float64{12 - half, 12 + half}
+}
+
+func roundGradientError(e DaylightGradientError) DaylightGradientError {
+	for _, v := range e.fields() {
+		*v = roundRig4(*v)
+	}
+	return e
 }
