@@ -57,6 +57,7 @@ const (
 	// ArrayModifierData.fit_type
 	arrayFitCount  = 0
 	arrayFitLength = 1
+	arrayFitCurve  = 2
 
 	// WeldModifierData.mode and flag
 	weldConnected   = 1
@@ -494,6 +495,13 @@ func (s mergeSets) union(a, b int32) {
 	ra, rb := s.find(a), s.find(b)
 	if ra != rb {
 		s[max(ra, rb)] = min(ra, rb)
+	}
+}
+
+// into merges v's set into target's, whose root stays the root.
+func (s mergeSets) into(v, target int32) {
+	if rv, rt := s.find(v), s.find(target); rv != rt {
+		s[rv] = rt
 	}
 }
 
@@ -1043,12 +1051,11 @@ func (m *Mesh) faceEdges() [][2]int32 {
 	return out
 }
 
-// arrayModifier repeats the mesh, each copy moved from the one before by the same offset: the offset object's transform relative to the object, then moved by the mesh's size times the relative offset and by the constant offset. When merging, each vertex of a copy goes into the nearest vertex of the copy before within the merge distance, and with caps each vertex of the last copy into the first's, the earlier vertex keeping its own values.
+// arrayModifier repeats the mesh, each copy moved from the one before by the same offset: the offset object's transform relative to the object, then moved by the mesh's size times the relative offset and by the constant offset. Fit Length takes as many copies as span the length, one more than whole offsets fit in it; Fit Curve does so for the length of the curve object's path (arrayCurveLength).
+//
+// The start cap's mesh goes one offset before the first copy and the end cap's one after the last, after the copies, start first (arrayCap). When merging, each vertex of a copy goes into the nearest vertex of the copy before within the merge distance, each vertex of the start cap into the first copy's and of the end cap into the last's; with First Last as well each vertex of the first copy goes into the last's. The vertex merged into keeps its own values, as Blender's evaluated meshes show it: its index too, so the first copy's vertices that First Last merges are the ones that go. First Last without Merge merges nothing.
 func arrayModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
-	if v.Ptr("start_cap") != 0 || v.Ptr("end_cap") != 0 {
-		return nil, errors.New("start and end caps are not evaluated")
-	}
 	if m.hasCustomNormals() {
 		return nil, errCustomNormals
 	}
@@ -1086,21 +1093,29 @@ func arrayModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	step[13] += shift[1]
 	step[14] += shift[2]
 	count := int(v.Int("count"))
+	// fit returns the number of copies that span length.
+	fit := func(length float64) int {
+		d := math.Hypot(math.Hypot(step[12], step[13]), step[14])
+		if d > 1e-6 {
+			return int(math.Floor(length/d+1e-6)) + 1
+		}
+		return 1
+	}
 	switch v.Int("fit_type") {
 	case arrayFitCount:
 	case arrayFitLength:
-		d := math.Hypot(math.Hypot(step[12], step[13]), step[14])
-		count = 1
-		if d > 1e-6 {
-			count = int(math.Floor(v.Float("length")/d+1e-6)) + 1
-		}
+		count = fit(v.Float("length"))
+	case arrayFitCurve:
+		count = fit(arrayCurveLength(md.Objects["curve_ob"]))
 	default:
-		return nil, errors.New("fitting to a curve is not evaluated")
+		return nil, fmt.Errorf("fit type %d is not evaluated", v.Int("fit_type"))
 	}
 	if count < 1 {
 		count = 1
 	}
-	if count == 1 {
+	startCap, startGroups := arrayCap(md, "start_cap")
+	endCap, endGroups := arrayCap(md, "end_cap")
+	if count == 1 && startCap == nil && endCap == nil {
 		return m, nil
 	}
 	if count > 100000 || count*len(m.Positions) > 50_000_000 {
@@ -1115,34 +1130,191 @@ func arrayModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		xf = step.Mul(xf)
 	}
 	out := m.join(copies)
-	flags := v.Int("flags")
-	if flags&(arrayMerge|arrayMergeCap) == 0 {
+	n := count * len(m.Positions)
+	starts := [2]int{n, n}
+	groups := groupNames(o, m)
+	if startCap != nil {
+		back, ok := step.Inverse()
+		if !ok {
+			return nil, errors.New("the offset cannot be inverted to place the start cap")
+		}
+		out = out.withCap(startCap, back, groups, startGroups)
+		starts[1] = len(out.Positions)
+	}
+	if endCap != nil {
+		// xf is now the offset taken count times.
+		out = out.withCap(endCap, xf, groups, endGroups)
+	}
+	if v.Int("flags")&arrayMerge == 0 {
 		return out, nil
 	}
 	dist := v.Float("merge_dist")
-	n := len(m.Positions)
+	nv := len(m.Positions)
 	sets := newMergeSets(len(out.Positions))
-	// pair merges each vertex of copy b into the nearest vertex of copy a within the merge distance.
-	pair := func(a, b int) {
+	// merge sends each vertex in [from, to) into the nearest vertex in [first, last) within the merge distance.
+	merge := func(first, last, from, to int) {
 		g := newPointGrid(out.Positions, dist)
-		for i := range n {
-			g.add(int32(a*n + i))
+		for i := first; i < last; i++ {
+			g.add(int32(i))
 		}
-		for i := range n {
-			if j := g.nearest(out.Positions[b*n+i], dist); j >= 0 {
-				sets.union(j, int32(b*n+i))
+		for i := from; i < to; i++ {
+			if j := g.nearest(out.Positions[i], dist); j >= 0 {
+				sets.into(int32(i), j)
 			}
 		}
 	}
-	if flags&arrayMerge != 0 {
-		for k := 1; k < count; k++ {
-			pair(k-1, k)
-		}
+	for k := 1; k < count; k++ {
+		merge((k-1)*nv, k*nv, k*nv, (k+1)*nv)
 	}
-	if flags&arrayMergeCap != 0 {
-		pair(0, count-1)
+	if v.Int("flags")&arrayMergeCap != 0 && count > 1 {
+		merge(n-nv, n, 0, nv)
+	}
+	if startCap != nil {
+		merge(0, nv, starts[0], starts[1])
+	}
+	if endCap != nil {
+		merge(n-nv, n, starts[1], len(out.Positions))
 	}
 	return out.weld(sets.roots(), true), nil
+}
+
+// arrayCap returns the mesh of the Array modifier's cap object named by field, as the object's modifiers make it, as Blender evaluates the cap object before the array, and the names of the vertex groups its weights index; nil for no cap or one that is not a mesh object. Blender places the mesh by the copies' offsets alone, whatever the cap object's own transform.
+func arrayCap(md Modifier, field string) (*Mesh, []string) {
+	c := md.Objects[field]
+	if c == nil || c.Type != "mesh" {
+		return nil, nil
+	}
+	var cm *Mesh
+	if md.Evaluate != nil {
+		cm = md.Evaluate(c)
+	}
+	if cm == nil {
+		cm = c.Mesh
+	}
+	if cm == nil {
+		return nil, nil
+	}
+	return cm, groupNames(c, cm)
+}
+
+// withCap returns m with cap's mesh c after it, moved by xf, as the Array modifier adds a cap, its faces never turned over, as Blender's evaluated meshes show it: the result keeps only m's layers, c's faces taking their own material indices, its corners their UVs from c's UV map of the same name, its vertices their weights in c's vertex groups (named by cGroups) of the same names as m's (named by groups) and its edges and faces their sharp marks, each zero where c lacks it, and its vertices and corners white for a colour attribute c lacks on that domain. c's vertices keep their place in each of m's shape keys.
+func (m *Mesh) withCap(c *Mesh, xf Mat4, groups, cGroups []string) *Mesh {
+	out := m.shell()
+	nv, nf, nc := len(m.Positions), m.Faces(), len(m.CornerVerts)
+	cv, cf, cc := len(c.Positions), c.Faces(), len(c.CornerVerts)
+	out.Positions = slices.Clone(m.Positions)
+	for _, p := range c.Positions {
+		out.Positions = append(out.Positions, xfPoint(xf, p))
+	}
+	out.FaceOffsets = slices.Clone(m.FaceOffsets[:nf])
+	for f := range cf {
+		a, _ := c.Face(f)
+		out.FaceOffsets = append(out.FaceOffsets, int32(nc+a))
+	}
+	if nf+cf > 0 {
+		out.FaceOffsets = append(out.FaceOffsets, int32(nc+cc))
+	}
+	out.CornerVerts = slices.Clone(m.CornerVerts)
+	for _, x := range c.CornerVerts {
+		out.CornerVerts = append(out.CornerVerts, x+int32(nv))
+	}
+	if m.Edges != nil && c.Edges != nil {
+		out.Edges = slices.Clone(m.Edges)
+		for _, e := range c.Edges {
+			out.Edges = append(out.Edges, [2]int32{e[0] + int32(nv), e[1] + int32(nv)})
+		}
+		if m.SharpEdges != nil {
+			out.SharpEdges = joinSlices(m.SharpEdges, len(m.Edges), c.SharpEdges, len(c.Edges))
+		}
+	} else {
+		// Without the cap's edges the result's are derived from its faces.
+		out.Edges, out.SharpEdges = nil, nil
+	}
+	if m.SharpFaces != nil {
+		out.SharpFaces = joinSlices(m.SharpFaces, nf, c.SharpFaces, cf)
+	}
+	out.MaterialIndex = joinSlices(m.MaterialIndex, nf, c.MaterialIndex, cf)
+	out.UVs = make([]UVMap, len(m.UVs))
+	for i, uv := range m.UVs {
+		out.UVs[i] = UVMap{Name: uv.Name, Data: slices.Clone(uv.Data)}
+		if j := slices.IndexFunc(c.UVs, func(x UVMap) bool { return x.Name == uv.Name }); j >= 0 {
+			out.UVs[i].Data = append(out.UVs[i].Data, c.UVs[j].Data...)
+		} else {
+			out.UVs[i].Data = append(out.UVs[i].Data, make([][2]float32, cc)...)
+		}
+	}
+	out.Colors = make([]ColorAttribute, len(m.Colors))
+	for i, col := range m.Colors {
+		out.Colors[i] = ColorAttribute{Name: col.Name, Corner: col.Corner, Data: slices.Clone(col.Data)}
+		if j := slices.IndexFunc(c.Colors, func(x ColorAttribute) bool { return x.Name == col.Name && x.Corner == col.Corner }); j >= 0 {
+			out.Colors[i].Data = append(out.Colors[i].Data, c.Colors[j].Data...)
+			continue
+		}
+		k := cv
+		if col.Corner {
+			k = cc
+		}
+		for range k {
+			out.Colors[i].Data = append(out.Colors[i].Data, [4]float32{1, 1, 1, 1})
+		}
+	}
+	out.ShapeKeys = make([]ShapeKey, len(m.ShapeKeys))
+	for i, sk := range m.ShapeKeys {
+		out.ShapeKeys[i] = sk
+		out.ShapeKeys[i].Positions = slices.Clone(sk.Positions)
+		out.ShapeKeys[i].Positions = append(out.ShapeKeys[i].Positions, out.Positions[nv:]...)
+	}
+	// The cap's weights in the groups m has by name.
+	to := make([]int, len(cGroups))
+	for i, g := range cGroups {
+		to[i] = slices.Index(groups, g)
+	}
+	var capWeights [][]Weight
+	for v := range cv {
+		var ws []Weight
+		if v < len(c.Weights) {
+			for _, w := range c.Weights[v] {
+				if w.Group >= 0 && w.Group < len(to) && to[w.Group] >= 0 {
+					ws = append(ws, Weight{Group: to[w.Group], Weight: w.Weight})
+				}
+			}
+		}
+		if ws != nil && capWeights == nil {
+			capWeights = make([][]Weight, cv)
+		}
+		if capWeights != nil {
+			capWeights[v] = ws
+		}
+	}
+	if m.Weights != nil || capWeights != nil {
+		out.Weights = joinSlices(m.Weights, nv, capWeights, cv)
+	}
+	return out
+}
+
+// arrayCurveLength is the length Fit Curve spans, as Blender's evaluated meshes show it: the length of the path of the curve object's first spline (Paths), its points joined by straight lines and closed round a cyclic spline, a 2D curve's as a 3D one's, times the curve object's scale, the length its world transform gives the vector (1, 1, 1) over √3 (so 2 for a uniform scale of 2, whatever the rotation), whatever the array object's own transform; 0 for no curve. Blender does not make the modifier wait for the curve object's transform, so the first evaluation of a file it has just opened may, with several threads, take the curve as unscaled; kiln follows every later evaluation.
+func arrayCurveLength(c *Object) float64 {
+	if c == nil {
+		return 0
+	}
+	cu := c.Curve()
+	if cu == nil {
+		return 0
+	}
+	cu.ThreeD = true
+	paths := cu.Paths()
+	if len(paths) == 0 {
+		return 0
+	}
+	pts := paths[0].Points
+	length := 0.0
+	for i := 1; i < len(pts); i++ {
+		length += len3(sub3(pts[i].Pos, pts[i-1].Pos))
+	}
+	if paths[0].Cyclic && len(pts) > 1 {
+		length += len3(sub3(pts[0].Pos, pts[len(pts)-1].Pos))
+	}
+	return length * len3(c.World.Vector([3]float64{1, 1, 1})) / math.Sqrt(3)
 }
 
 // weldModifier merges vertices within the merge distance of each other, at their mean: in All mode any such vertices, each vertex in turn taking those near it not yet taken; in Connected mode only the ends of edges that short (of edges without faces when only loose edges are asked for). A vertex group limits it to the vertices in the group, or out of it when inverted.
