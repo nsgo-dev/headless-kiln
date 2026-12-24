@@ -9,7 +9,6 @@ var Generators = []*clikit.Command{
 	TextatamiCommand,
 	TexterracottaCommand,
 	TexterracottaroofCommand,
-	TexterracottatileCommand,
 	TexterrazzoCommand,
 	TexthatchCommand,
 	TextrackrubberCommand,

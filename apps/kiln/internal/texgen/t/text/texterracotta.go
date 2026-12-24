@@ -123,13 +123,13 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
-	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+")")
-	fs.IntVar(&size, "size", ttrctDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrctMinSize, ttrctMaxSize))
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output, the directory or .png file prefix with mexican-saltillo, tomette and quarry (required)")
+	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+"), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles)")
+	fs.IntVar(&size, "size", ttrctDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d with mexican-saltillo, tomette and quarry)", ttrctMinSize, ttrctMaxSize, ttrctxMinSize, ttrctxMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrctDefaultRepeat, fmt.Sprintf("tile pattern `repeats` per axis (%d..%d)", ttrctMinRepeat, ttrctMaxRepeat))
-	fs.StringVar(&tint, "tint", ttrctDefaultTint, "clay base `tint` ("+strings.Join(ttrctNamedTintOrder, ", ")+" or #RRGGBB)")
-	fs.Float64Var(&wear, "wear", ttrctDefaultWear, "surface `wear`, efflorescence, and chipped edge patina (0..1)")
-	fs.Int64Var(&seed, "seed", ttrctDefaultSeed, "deterministic integer `seed` for kiln firing variation and clay pores")
+	fs.StringVar(&tint, "tint", ttrctDefaultTint, "clay base `tint` ("+strings.Join(ttrctNamedTintOrder, ", ")+" or #RRGGBB; with mexican-saltillo, tomette and quarry only #RRGGBB, unset by default)")
+	fs.Float64Var(&wear, "wear", ttrctDefaultWear, "surface `wear`, efflorescence, and chipped edge patina (0..1; the style's own default with mexican-saltillo, tomette and quarry)")
+	fs.Int64Var(&seed, "seed", ttrctDefaultSeed, fmt.Sprintf("deterministic integer `seed` for kiln firing variation and clay pores (%d by default with mexican-saltillo, tomette and quarry)", ttrctxDefaultSeed))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -140,10 +140,15 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPrefix == "" {
 			return clikit.Usagef("gen tex terracotta requires -o <prefix>")
 		}
+		if key := strings.ToLower(strings.TrimSpace(style)); ttrctTileStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return ttrctxRun(a, set, outPrefix, key, size, repeat, tint, wear, seed, asJSON)
+		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !ttrctIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(ttrctStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, %s, got %q", strings.Join(ttrctStyles, ", "), strings.Join(ttrctTileNames, ", "), style)
 		}
 
 		if size < ttrctMinSize || size > ttrctMaxSize {

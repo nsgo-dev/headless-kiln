@@ -1,7 +1,6 @@
 package text
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -34,11 +33,11 @@ var ttrctxStyleNames = []string{
 	"quarry",
 }
 
-var TexterracottatileCommand = &clikit.Command{
-	Name:    "texterracottatile",
-	Summary: "Synthesize seamless procedural Mexican Saltillo, Provençal hexagonal tomette, and weathered courtyard quarry terracotta floor tile PBR texture sets",
-	Define:  ttrctxDefine,
-}
+// ttrctTileStyles maps the -style values of gen tex terracotta that draw what kiln gen tex terracottatile drew, before it was merged into terracotta, to that command's -style values.
+var ttrctTileStyles = map[string]string{"mexican-saltillo": "saltillo", "tomette": "hexagonal", "quarry": "quarry"}
+
+// ttrctTileNames are the keys of ttrctTileStyles in kiln gen tex terracottatile's order of its styles.
+var ttrctTileNames = []string{"mexican-saltillo", "tomette", "quarry"}
 
 type ttrctxConfig struct {
 	Style   string
@@ -126,101 +125,80 @@ type ttrctxMaps struct {
 	report    ttrctxReport
 }
 
-func ttrctxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
-	fs.StringVar(&style, "style", ttrctxDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctxStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", ttrctxDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", ttrctxMinSize, ttrctxMaxSize))
-	fs.IntVar(&repeat, "repeat", ttrctxDefaultRepeat, fmt.Sprintf("terracotta tile `repeats` across the texture (%d..%d)", ttrctxMinRepeat, ttrctxMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint applied to the clay tile palette")
-	fs.Float64Var(&wear, "wear", ttrctxDefaultWear, fmt.Sprintf("surface wear, scuffing, dust, and corner chipping `intensity` (%g..%g; uses style default when omitted)", ttrctxMinWear, ttrctxMaxWear))
-	fs.Int64Var(&seed, "seed", ttrctxDefaultSeed, "deterministic integer `seed` for per-tile kiln variation and surface wear")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex terracottatile takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex terracottatile requires -o <dir-or-prefix.png>")
-		}
-		spec, err := ttrctxLookupStyle(style)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := ttrctxCheckIntRange("size", size, ttrctxMinSize, ttrctxMaxSize); err != nil {
-			return err
-		}
-		if err := ttrctxCheckIntRange("repeat", repeat, ttrctxMinRepeat, ttrctxMaxRepeat); err != nil {
-			return err
-		}
-		if err := ttrctxCheckFloatRange("wear", wear, ttrctxMinWear, ttrctxMaxWear); err != nil {
-			return err
-		}
-
-		var (
-			hasTint bool
-			tintRGB ttrctxRGB
-			normHex string
-		)
-		tintTrim := strings.TrimSpace(tint)
-		if tintTrim != "" {
-			parsed, hexStr, err := ttrctxParseHexColor(tintTrim)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-			normHex = hexStr
-		}
-
-		wearSet := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearSet = true
-			}
-		})
-
-		cfg := ttrctxConfig{
-			Style:   spec.name,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    normHex,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			WearSet: wearSet,
-			Seed:    seed,
-		}
-
-		report, err := ttrctxGenerateFiles(out, cfg)
-		if err != nil {
-			return err
-		}
-
-		doc := ttrctxResult{
-			Result:       clikit.Result{Version: clikit.JSONVersion, Command: "texterracottatile"},
-			ttrctxReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat,
-				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
-				report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// ttrctxRun draws the -style values in ttrctTileStyles with the generator kiln gen tex terracottatile ran before it was merged into terracotta: -o is the directory or .png file prefix of its maps, -tint and -seed take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given, and -wear its style's default.
+func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = ttrctxDefaultRepeat
 	}
+	if !set["tint"] {
+		tint = ""
+	}
+	if !set["wear"] {
+		wear = ttrctxDefaultWear
+	}
+	if !set["seed"] {
+		seed = ttrctxDefaultSeed
+	}
+	spec, err := ttrctxLookupStyle(ttrctTileStyles[mergedStyle])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := ttrctxCheckIntRange("size", size, ttrctxMinSize, ttrctxMaxSize); err != nil {
+		return err
+	}
+	if err := ttrctxCheckIntRange("repeat", repeat, ttrctxMinRepeat, ttrctxMaxRepeat); err != nil {
+		return err
+	}
+	if err := ttrctxCheckFloatRange("wear", wear, ttrctxMinWear, ttrctxMaxWear); err != nil {
+		return err
+	}
+
+	var (
+		hasTint bool
+		tintRGB ttrctxRGB
+		normHex string
+	)
+	tintTrim := strings.TrimSpace(tint)
+	if tintTrim != "" {
+		parsed, hexStr, err := ttrctxParseHexColor(tintTrim)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsed
+		normHex = hexStr
+	}
+
+	wearSet := set["wear"]
+
+	cfg := ttrctxConfig{
+		Style:   spec.name,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    normHex,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		WearSet: wearSet,
+		Seed:    seed,
+	}
+
+	report, err := ttrctxGenerateFiles(out, cfg)
+	if err != nil {
+		return err
+	}
+
+	doc := ttrctxResult{
+		Result:       clikit.Result{Version: clikit.JSONVersion, Command: "texterracotta"},
+		ttrctxReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			report.Out, report.Size, report.Size, report.Style, report.Repeat,
+			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
+			report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func ttrctxCheckIntRange(name string, v, lo, hi int) error {
