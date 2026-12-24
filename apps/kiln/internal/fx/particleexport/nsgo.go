@@ -2,25 +2,23 @@ package particleexport
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
-// NSGo writes e.Config as NSGo Game's versioned particles3d YAML (particles.MarshalConfig3DYAML), which a scene object's particles3d field loads, and the notes on what that format has no field for.
+// NSGo writes e.Config as NSGo Game's versioned particles3d YAML (particles.MarshalConfig3DYAML), which a scene object's particles3d field loads, with e.Burst as a burst at the start, and the notes on what that format has no field for.
 func NSGo(e *Effect) ([]byte, []string, error) {
-	data, err := particles.MarshalConfig3DYAML(e.Config)
+	cfg := e.Config
+	if e.Burst > 0 {
+		cfg.Bursts = append(slices.Clone(cfg.Bursts), particles.Burst{Count: e.Burst})
+	}
+	data, err := particles.MarshalConfig3DYAML(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("particleexport: %s: %w", e.Name, err)
 	}
 	notes := append([]string(nil), e.Notes...)
 	note := func(format string, a ...any) { notes = append(notes, e.Name+": "+fmt.Sprintf(format, a...)) }
-	// A particles3d file holds neither a ring's inner radius nor a burst yet (https://github.com/nsgo-dev/nsgo-game/issues/4115).
-	if sh := e.Shape; sh.Kind == "ring" && sh.InnerRadius < sh.Radius {
-		note("NSGo Game's ring emits on its outer circle only, not across the band from %s m", fnum(sh.InnerRadius))
-	}
-	if e.Burst > 0 {
-		note("NSGo Game's particles3d file has no burst; call Emitter3D.Burst(%d) when the effect starts", e.Burst)
-	}
 	if !e.Looping {
 		note("NSGo Game's emitters run until stopped; stop this one after %ss", fnum(e.duration()))
 	}

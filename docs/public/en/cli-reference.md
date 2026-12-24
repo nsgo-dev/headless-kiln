@@ -2930,7 +2930,7 @@ kiln vectorfield [flags]
 | `-resolution N` | `32` | cells N along the longest side of the box (the others in proportion), or X,Y,Z; at most 256 a side |
 | `-seed seed` | `1` | curl noise seed |
 | `-strength factor` | `1` | factor multiplying the whole field, or with -normalize its largest speed |
-| `-tightness rate` | `4` | rate in 1/s at which the nsgo output's particles take up the field's velocity: its attractor strength and drag |
+| `-tightness rate` | `4` | rate in 1/s at which the nsgo output's particles take up the field's velocity, as its attractor's tightness |
 | `-vortex cx,cy,cz,ax,ay,az,speed,radius` |  | vortex cx,cy,cz,ax,ay,az,speed,radius: counterclockwise about the axis seen from its tip, speed m/s at radius metres from it; repeatable |
 | `-wind x,y,z` | `0,0,0` | uniform base velocity x,y,z in m/s |
 

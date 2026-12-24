@@ -27,7 +27,7 @@ func TestSmokesimEngineNSGo(t *testing.T) {
 		t.Fatal("-engine nsgo changed the flipbook")
 	}
 	r := doc.NSGo
-	if r == nil || r.Scene != filepath.Join(dir, "fire.scene.yaml") || r.Domain != smokensgo.DomainID || r.Grid != doc.Grid || r.Resolution != 16 || r.StepRate != 24 || len(r.Rates) != 1 || !(r.FireIntensity > 0) {
+	if r == nil || r.Scene != filepath.Join(dir, "fire.scene.yaml") || r.Domain != smokensgo.DomainID || r.Grid != doc.Grid || r.Resolution != 16 || r.StepRate != 24 || len(r.Densities) != 1 || !(r.FireIntensity > 0) {
 		t.Fatalf("nsgo report %+v", r)
 	}
 	if r.Fog == nil || r.Fog.Frame != "2" || r.Fog.Object != smokensgo.FogID || len(r.Fog.ShapeErrors) != 3 {
@@ -69,7 +69,7 @@ func TestSmokesimEngineNSGo(t *testing.T) {
 	if code := cliassetgraph.Run([]string{"smokesim", "-o", filepath.Join(dir, "text.png"), "-resolution", "16", "-frames", "3", "-cell-size", "16", "-engine", "nsgo"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	if text := stdout.String(); !strings.Contains(text, "text.scene.yaml (smokeDomain \"smoke\"") || !strings.Contains(text, "-pressure-iters 64 (dropped)") {
+	if text := stdout.String(); !strings.Contains(text, "text.scene.yaml (smokeDomain \"smoke\"") || !strings.Contains(text, "source density [") || strings.Contains(text, "-pressure-iters") {
 		t.Fatalf("text output:\n%s", text)
 	}
 }

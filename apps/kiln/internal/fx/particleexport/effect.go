@@ -2,7 +2,6 @@
 package particleexport
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -26,7 +25,7 @@ type Effect struct {
 	// Name names the effect's node, prefab and files.
 	Name   string
 	Config particles.Emitter3DConfig
-	// Shape is Config.Shape's kind and size, which particles.Shape3D keeps unexported, plus the inner radius of a ring, which it has none of.
+	// Shape is Config.Shape's kind and size, as the Godot and Unity writers read them.
 	Shape Shape
 	// Burst is how many particles the effect emits at once when it starts, beside its rate.
 	Burst int
@@ -64,45 +63,24 @@ type Bounds struct {
 
 // FromConfig is the Effect of an NSGo Game emitter configuration, read from a scene's particles3d file: continuous and looping, with no burst. It errors when the configuration does not encode, as NSGo Game would refuse to save it.
 func FromConfig(name string, cfg particles.Emitter3DConfig) (*Effect, error) {
-	s, err := ShapeOf(cfg)
-	if err != nil {
-		return nil, err
+	if _, err := particles.MarshalConfig3DJSON(cfg); err != nil {
+		return nil, fmt.Errorf("particleexport: %w", err)
 	}
-	// NSGo Game's ring emits on its circumference alone.
-	if s.Kind == "ring" {
-		s.InnerRadius = s.Radius
-	}
-	return &Effect{Name: name, Config: cfg, Shape: s, Looping: true}, nil
+	return &Effect{Name: name, Config: cfg, Shape: ShapeOf(cfg), Looping: true}, nil
 }
 
-// ShapeOf reads cfg.Shape's kind and size through NSGo Game's own encoding, since particles.Shape3D has no accessors for them (https://github.com/nsgo-dev/nsgo-game/issues/4114).
-func ShapeOf(cfg particles.Emitter3DConfig) (Shape, error) {
-	data, err := particles.MarshalConfig3DJSON(cfg)
-	if err != nil {
-		return Shape{}, fmt.Errorf("particleexport: %w", err)
+// ShapeOf is cfg.Shape's kind and size. A ring without an inner radius emits on its circumference, so its inner radius is its radius.
+func ShapeOf(cfg particles.Emitter3DConfig) Shape {
+	sh := cfg.Shape
+	s := Shape{Kind: sh.Kind().String(), Radius: f32(float64(sh.Radius())), Angle: f32(float64(sh.Angle())), Width: f32(float64(sh.Width())), Height: f32(float64(sh.Height())), Depth: f32(float64(sh.Depth()))}
+	if sh.Kind() == particles.Shape3DRing {
+		inner, ok := sh.InnerRadius()
+		if !ok {
+			inner = sh.Radius()
+		}
+		s.InnerRadius = f32(float64(min(max(inner, 0), sh.Radius())))
 	}
-	var doc struct {
-		Shape *struct {
-			Kind   string  `json:"kind"`
-			Radius float64 `json:"radius"`
-			Angle  float64 `json:"angle"`
-			Width  float64 `json:"width"`
-			Height float64 `json:"height"`
-			Depth  float64 `json:"depth"`
-		} `json:"shape"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return Shape{}, fmt.Errorf("particleexport: read the emitter shape: %w", err)
-	}
-	if doc.Shape == nil {
-		return Shape{Kind: "point"}, nil
-	}
-	d := doc.Shape
-	kind := d.Kind
-	if kind == "" {
-		kind = "point"
-	}
-	return Shape{Kind: kind, Radius: f32(d.Radius), Angle: f32(d.Angle), Width: f32(d.Width), Height: f32(d.Height), Depth: f32(d.Depth)}, nil
+	return s
 }
 
 // Files returns e's files for engine: Godot <stem>.particles.tscn, Unity <stem>.particles.unity.json and the editor script <stem>.particles.unity.cs, NSGo Game <stem>.particles3d.yaml, and the notes on what that engine's files approximate or leave out.

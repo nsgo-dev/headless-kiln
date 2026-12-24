@@ -129,7 +129,7 @@ func TestVectorfieldCLISourcesAndNormalize(t *testing.T) {
 	}
 }
 
-// TestVectorfieldCLINSGo writes the NSGo Game emitter and reads it back with NSGo Game: its field is the grid on the cell centres and its strength and drag are -tightness.
+// TestVectorfieldCLINSGo writes the NSGo Game emitter and reads it back with NSGo Game: its field is the grid on the cell centres and its attractor is tight at -tightness per second, with no drag.
 func TestVectorfieldCLINSGo(t *testing.T) {
 	out := t.TempDir()
 	res := clitest3.RunVectorfield(t, "-wind", "1,0,0", "-vortex", "0,0,0,0,1,0,1,0.5", "-resolution", "8,4,6", "-bounds", "-1,0,-1,1,1,2", "-format", "nsgo", "-tightness", "2.5", "-preview", "none", "-o", out)
@@ -140,7 +140,7 @@ func TestVectorfieldCLINSGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Attractors) != 1 || cfg.Attractors[0].Kind != particles.Attractor3DVectorField || cfg.Attractors[0].Strength != 2.5 || cfg.Drag != 2.5 {
+	if len(cfg.Attractors) != 1 || cfg.Attractors[0].Kind != particles.Attractor3DVectorField || cfg.Attractors[0].Strength != 1 || cfg.Drag != 0 || math.Abs(float64(cfg.Attractors[0].Tightness)+math.Expm1(-2.5/60)) > 1e-6 {
 		t.Fatalf("emitter = %+v", cfg)
 	}
 	vf := cfg.Attractors[0].VectorField

@@ -189,3 +189,40 @@ func TestEmitterRejects(t *testing.T) {
 		t.Error("a short distance list accepted")
 	}
 }
+
+// TestMovedColliderMovesMesh moves the emitter and its collider 2 m along X, clear of where the grid was baked, and expects the particles to land on the moved box, read back from the file.
+func TestMovedColliderMovesMesh(t *testing.T) {
+	v := testVolume()
+	cfg, err := Emitter(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shift := math3d.Vec3{X: 2}
+	cfg.Position = cfg.Position.Add(shift)
+	cfg.Colliders[0].Position = shift
+	data, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := particles.UnmarshalConfig3DYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := particles.NewEmitter3D(back)
+	for range 150 {
+		e.Step(time.Second / 60)
+	}
+	top := float32(boxCentre[1] + boxHalf[1])
+	var landed, resting int
+	for _, p := range e.Particles() {
+		if p.Age > time.Second {
+			landed++
+			if math.Abs(float64(p.Position.Y-top)) < 1.0/16 && p.Velocity.Len() < 0.2 {
+				resting++
+			}
+		}
+	}
+	if landed < 50 || resting < landed*3/4 {
+		t.Errorf("only %d of %d landed particles rest on the moved box's top", resting, landed)
+	}
+}

@@ -28,7 +28,7 @@ const (
 	DefaultUnitsPerMetre = 32
 	// DefaultSpriteSize is the size in world units of the particle frame a game draws at a particle size of 1.
 	DefaultSpriteSize = 8
-	// DefaultEmit is how long a one-shot cue's emitter keeps up its continuous rate, as repeated bursts.
+	// DefaultEmit is how long a one-shot cue's emitter keeps up its continuous rate.
 	DefaultEmit = 300 * time.Millisecond
 	// DefaultFlashRate is how many times a second the photosensitivity check fires a flash when the manifest gives no rate.
 	DefaultFlashRate = 1
@@ -346,7 +346,7 @@ func Format() (*formspec.Format, error) {
 			"Particles.file":     {Doc: "kiln emitter .json, or .particles.yaml or .effect.yaml to copy"},
 			"Particles.seed":     {Default: "1"},
 			"Particles.scale":    {Default: "1", Doc: "kiln emitter -scale"},
-			"Particles.emit":     {Default: "300ms", Doc: "once: how long the rate keeps up, as bursts"},
+			"Particles.emit":     {Default: "300ms", Doc: "once: how long the rate keeps up"},
 			"Particles.attach":   {Doc: "target attach point"},
 			"Sound.preset":       {Enum: SoundPresets(), Doc: "kiln sfx preset"},
 			"Sound.file":         {Doc: "kiln sfx params .json, or a clip or .sound.yaml to copy"},

@@ -441,7 +441,7 @@ func f32(v [3]float64) math3d.Vec3 {
 
 // furScene writes the groom as NSGo Game strand fur: for a model, a new scene of two objects, the model with the fur seen up to lod and the shells beyond it; for a scene object, the input scene with the fur on the object and the shells as its child.
 //
-// NSGo Game has no LOD switch between strand fur and other geometry, and the fur takes its object's visibilityRange (nsgo-game pkg/scenemodel/fur.go buildFur), so the strands cannot be culled apart from the mesh they grow on: the object carrying them ends at lod and the shells, whose base layer stands in for the mesh, begin there, each fading over a tenth of lod. https://github.com/nsgo-dev/nsgo-game/issues/4174
+// The object carrying the strands ends at lod and the shells, whose base layer stands in for the mesh, begin there, each fading over a tenth of lod. The fur's own visibilityRange could end the strands alone, but the mesh would then draw under the shells' base beyond lod.
 func furScene(src *furSource, out string, glb []byte, lod float64, o furshell.Options, worldArea float64, rootColor, tipColor string, masked bool, doc *FurResult) error {
 	fur, want := furshell.FurDoc(o, worldArea, strings.ToLower(rootColor), strings.ToLower(tipColor))
 	doc.FurCount, doc.FurWanted, doc.LODDistance = fur.Count, want, lod
@@ -452,18 +452,11 @@ func furScene(src *furSource, out string, glb []byte, lod float64, o furshell.Op
 			Fix:     "lower -density, or keep the shells closer with a smaller -lod-distance",
 		})
 	}
-	var unmapped []string
-	if o.Comb != ([3]float64{}) {
-		unmapped = append(unmapped, "-comb")
-	}
 	if masked {
-		unmapped = append(unmapped, "-density-map and -length-map")
-	}
-	if len(unmapped) > 0 {
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning, Code: diag.CodeFurUnmapped, Stage: diag.StageMesh, Object: src.object,
-			Message: fmt.Sprintf("NSGo Game's strand fur has no counterpart for %s, so only the shells show them", strings.Join(unmapped, " or ")),
-			Fix:     "use -format glb for the shells alone, or leave those out for strands and shells that match",
+			Message: "NSGo Game's strand fur reads its masks from an image's channel at a path from the project root or from a linear vertex channel, not as kiln's -density-map and -length-map do, so only the shells show them",
+			Fix:     "use -format glb for the shells alone, or leave the masks out for strands and shells that match",
 		})
 	}
 	dir := filepath.Dir(out)

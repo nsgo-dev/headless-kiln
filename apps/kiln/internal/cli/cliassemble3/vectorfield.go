@@ -53,7 +53,7 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&fromSmoke, "from-smokesim", "", "bake the velocity of a kiln smokesim -volume `directory` (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources")
 	fs.Float64Var(&strength, "strength", 1, "`factor` multiplying the whole field, or with -normalize its largest speed")
 	fs.BoolVar(&normalize, "normalize", false, "scale the field so its largest speed is -strength")
-	fs.Float64Var(&tightness, "tightness", vectorfieldnsgo.DefaultTightness, "`rate` in 1/s at which the nsgo output's particles take up the field's velocity: its attractor strength and drag")
+	fs.Float64Var(&tightness, "tightness", vectorfieldnsgo.DefaultTightness, "`rate` in 1/s at which the nsgo output's particles take up the field's velocity, as its attractor's tightness")
 	fs.StringVar(&formatStr, "format", "fga,vf,slices-png", "comma-separated `outputs`: "+strings.Join(clispatial.VectorfieldFormats, ", "))
 	fs.StringVar(&previewAxis, "preview", "y", "middle slice drawn to preview.png with speed and arrows, across `axis` x, y or z, or none")
 	fs.StringVar(&out, "o", "", "output `directory` (default out/vectorfield, or out/<mesh>-vectorfield)")

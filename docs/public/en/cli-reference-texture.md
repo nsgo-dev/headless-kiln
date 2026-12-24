@@ -1262,14 +1262,14 @@ kiln texies [flags] <file.ies>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-latlong WxH` | `256x128` | lat-long profile WxH in pixels |
 | `-layout layout` | `hcross` | cubemap cookie layout: hcross, vcross, strip or faces, as texcubemap writes them |
-| `-light id` |  | id of the spot light in -scene |
+| `-light id` |  | id of the spot or point light in -scene |
 | `-linear` |  | write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit |
 | `-name name` |  | base name of the output files (default: the IES file's name) |
 | `-out-dir directory` |  | output directory for \<name>\_\<output>.png (required) |
 | `-outputs outputs` | `all` | comma-separated outputs: profile (1D, vertical angle), latlong (horizontal by vertical angle), spot (spot cookie), cube (point cubemap cookie), preview (floor and wall lit by the profile), or all |
 | `-preview WxH` | `512x256` | preview WxH in pixels |
 | `-profile-width pixels` | `256` | 1D profile width in pixels |
-| `-scene file` |  | scene file to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it |
+| `-scene file` |  | scene file to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it, and a point light gets the cube cookie |
 | `-spot-angle degrees` |  | spot cookie half angle in degrees, 1..85 (0 = the profile's 1% cutoff, kept within 5..80) |
 | `-spot-size pixels` | `256` | spot cookie side in pixels |
 

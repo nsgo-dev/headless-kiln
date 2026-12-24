@@ -392,3 +392,47 @@ func TestSheet(t *testing.T) {
 		t.Error("the sheet differs between runs")
 	}
 }
+
+// TestOnceKeepsRate fires a one-shot cue whose fire preset has a rate and no burst: the cue file states the emission window, and NSGo Game's runner keeps emitting at the rate through it and stops after it, rather than emitting one burst.
+func TestOnceKeepsRate(t *testing.T) {
+	dir := t.TempDir()
+	build(t, &File{Version: FormatVersion, Cues: []Cue{{Tag: "cue.flame", Particles: &Particles{Preset: "fire", Emit: "300ms"}}}}, dir, "")
+	data, err := os.ReadFile(filepath.Join(dir, "game.cues.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := cues.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := set.Cues[0].Particles; p == nil || time.Duration(p.Duration) != 300*time.Millisecond {
+		t.Fatalf("cue particles %+v, want a 300ms emission window", p)
+	}
+	r, err := cuefx.NewRunner(set, cuefx.Config{FS: os.DirFS(dir), OnError: func(ev cues.Event, err error) { t.Errorf("%s: %v", ev.Tag, err) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Dispatch(cues.Event{Tag: "cue.flame", Target: "hero", Instance: "1", Kind: cues.EventExecuted, Step: 1})
+	count := func() int {
+		n := 0
+		r.ForEachEmitter(func(e *particles.Emitter) { n += e.Count() })
+		return n
+	}
+	var at []int
+	for range 3 {
+		for range 6 {
+			r.Update(time.Second / 60)
+		}
+		at = append(at, count())
+	}
+	// The fire preset emits 85 a second and its particles live at least 0.6 s, so the count grows by about 8 each 0.1 s while it emits.
+	if at[0] < 4 || at[1] < at[0]+4 || at[2] < at[1]+4 {
+		t.Fatalf("live particles after 0.1, 0.2 and 0.3 s: %v, want the rate to keep emitting", at)
+	}
+	for range 18 {
+		r.Update(time.Second / 60)
+	}
+	if n := count(); n > at[2]+4 {
+		t.Errorf("%d particles at 0.6 s after %d at 0.3 s: the emitter kept emitting past its window", n, at[2])
+	}
+}

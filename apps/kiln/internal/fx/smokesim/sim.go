@@ -246,7 +246,7 @@ func (s *Sim) Step() {
 	s.Steps++
 }
 
-// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence. It writes the grids itself because fluid3d sources add at a rate; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4036 lands.
+// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence. It writes the grids itself: fluid3d's EmitReplace holds density and heat the same way, but its fuel is a rate it adds (pkg/fluid3d/config.go:192), it has no reaction field, and it injects inside Step after advecting velocity, blending the velocity in at 10 per second with its own seeded jitter (pkg/fluid3d/domain.go:676-684).
 func (s *Sim) emit() {
 	dens, heat := s.D.Density(), s.D.Temperature()
 	smoke := s.o.Flow != FlowFire
@@ -333,7 +333,7 @@ func (s *Sim) emitting() bool {
 	return false
 }
 
-// burn is Mantaflow's processBurn: fuel burns at the reaction speed, the reaction coordinate falls with it, the flame is its square root, burning fuel gives off smoke and a flame heats its cell between the ignition and maximum temperature. It lives here because fluid3d has no fuel or flame fields; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4035 lands.
+// burn is Mantaflow's processBurn: fuel burns at the reaction speed, the reaction coordinate falls with it, the flame is its square root, burning fuel gives off smoke and a flame heats its cell between the ignition and maximum temperature. It lives here because fluid3d's burn is a different model: fuel above the ignition burns at a fixed rate into smoke and heat it adds, with no reaction coordinate and no flame temperature to heat towards (pkg/fluid3d/domain.go:1787-1823).
 func (s *Sim) burn(dt float64) {
 	rate := s.o.Burn * dt
 	if rate <= 0 {

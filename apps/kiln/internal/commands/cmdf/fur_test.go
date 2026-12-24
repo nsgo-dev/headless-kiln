@@ -152,8 +152,8 @@ func TestFurNSGoModel(t *testing.T) {
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("exit %d %+v\n%s", code, doc, stderr)
 	}
-	if !hasCode(doc.Diagnostics, diag.CodeFurUnmapped) || hasCode(doc.Diagnostics, diag.CodeFurCountClamped) {
-		t.Fatalf("diagnostics %+v, want fur-unmapped for -comb alone", doc.Diagnostics)
+	if hasCode(doc.Diagnostics, diag.CodeFurUnmapped) || hasCode(doc.Diagnostics, diag.CodeFurCountClamped) {
+		t.Fatalf("diagnostics %+v, want none: -comb carries over", doc.Diagnostics)
 	}
 	if doc.FurCount != doc.Strands || doc.FurCount < 50000 || doc.FurCount > 70000 {
 		t.Fatalf("%d strands of %d, want about 2/cm² over π m²", doc.FurCount, doc.Strands)
@@ -172,6 +172,9 @@ func TestFurNSGoModel(t *testing.T) {
 	}
 	if len(built.Furs) != 1 || built.Furs[0].Strands.Count() != doc.FurCount || built.Furs[0].Object != "fox" {
 		t.Fatalf("built %d furs", len(built.Furs))
+	}
+	if f := sdoc.Layers[0].Objects[0].Fur; f == nil || f.Comb != (sceneformat.FurComb{1, 0, 0}) || f.CombSpace != "" {
+		t.Fatalf("fur %+v, want -comb 1,0,0 in object space", f)
 	}
 	if vr := built.Furs[0].VisibilityRange; vr.End != 12 || vr.Begin != 0 {
 		t.Fatalf("the strands are seen over %+v, want up to 12 m", vr)

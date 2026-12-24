@@ -127,8 +127,8 @@ func TestFieldMatchesKilnSampler(t *testing.T) {
 func TestParticlesFollowField(t *testing.T) {
 	_, g := testField(t)
 	cfg, data := parsed(t, g)
-	if cfg.Drag != DefaultTightness || cfg.Attractors[0].Strength != DefaultTightness || cfg.Simulation != "cpu" {
-		t.Fatalf("drag %v, strength %v, simulation %q", cfg.Drag, cfg.Attractors[0].Strength, cfg.Simulation)
+	if a := cfg.Attractors[0]; cfg.Drag != 0 || a.Strength != 1 || math.Abs(float64(a.Tightness)-(1-math.Exp(-DefaultTightness/60.0))) > 1e-7 || cfg.Simulation != "cpu" {
+		t.Fatalf("drag %v, strength %v, tightness %v, simulation %q", cfg.Drag, a.Strength, a.Tightness, cfg.Simulation)
 	}
 	vf := cfg.Attractors[0].VectorField
 	run := func() []particles.Particle3D {
@@ -143,7 +143,7 @@ func TestParticlesFollowField(t *testing.T) {
 		t.Fatalf("%d live particles after 2.5 s", len(ps))
 	}
 	var checked int
-	var sumCos float64
+	var sumCos, sumRatio float64
 	for _, p := range ps {
 		v, ok := vf.Sample(p.Position)
 		// Particles 0.75 s old have had three time constants to take up the flow.
@@ -156,6 +156,7 @@ func TestParticlesFollowField(t *testing.T) {
 			t.Errorf("particle at %v moves %v against the field %v", p.Position, p.Velocity, v)
 		}
 		sumCos += cos
+		sumRatio += float64(p.Velocity.Len() / v.Len())
 	}
 	if checked < 20 {
 		t.Fatalf("only %d of %d particles are 0.75 s old inside the field", checked, len(ps))
@@ -163,6 +164,10 @@ func TestParticlesFollowField(t *testing.T) {
 	t.Logf("%d of %d particles checked, mean cosine %.4f", checked, len(ps), sumCos/float64(checked))
 	if mean := sumCos / float64(checked); mean < 0.9 {
 		t.Errorf("mean cosine between particle velocity and field %.3f, want them aligned", mean)
+	}
+	// A tight attractor sets the velocity: particles move at about the field's speed, which an acceleration alone would overshoot.
+	if mean := sumRatio / float64(checked); mean < 0.8 || mean > 1.2 {
+		t.Errorf("mean particle speed %.3f of the field's, want about 1", mean)
 	}
 	again := run()
 	if len(again) != len(ps) {

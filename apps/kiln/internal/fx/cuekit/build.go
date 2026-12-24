@@ -323,7 +323,7 @@ func (b *builder) particles(tag string, p *Particles, once bool) (*cues.Particle
 	if emit == 0 {
 		emit = DefaultEmit
 	}
-	eo := emitterOptions{unitsPerMetre: b.units(), spriteSize: b.res.SpriteSize, once: once, emit: emit}
+	eo := emitterOptions{unitsPerMetre: b.units(), spriteSize: b.res.SpriteSize}
 	var def scenevfx.EmitterDefinition
 	rep := &ParticlesReport{}
 	switch {
@@ -361,6 +361,10 @@ func (b *builder) particles(tag string, p *Particles, once bool) (*cues.Particle
 	}
 	b.res.Assets = append(b.res.Assets, Asset{disk, data})
 	out.File, rep.File, rep.Notes = rel, rel, notes
+	if once && cfg.Rate > 0 {
+		// A one-shot emits its rate for emit and then stops.
+		out.Duration = cues.Duration(emit)
+	}
 	rep.Bursts, rep.Rate = len(cfg.Bursts), float64(cfg.Rate)
 	return out, rep, nil
 }

@@ -80,7 +80,7 @@ type RigidContact struct {
 	Normal   [3]float64 `json:"normal"`
 	// Speed is how fast the two surfaces closed along the normal at the contact point in the substep before it began, in m/s.
 	Speed float64 `json:"speed"`
-	// Impulse is the momentum the bodies gained along the normal over that substep, gravity aside, in N*s; other contacts that began in the same substep share it, an estimate until NSGo Game reports the solver's impulse (https://github.com/nsgo-dev/nsgo-game/issues/4108).
+	// Impulse is the normal impulse NSGo Game's solver applied to the pair over that substep, in N*s.
 	Impulse float64 `json:"impulse"`
 	// Coalesced counts the later begins of the pair folded into this event; Speed and Impulse are the hardest of them.
 	Coalesced int `json:"coalesced,omitempty"`
@@ -95,7 +95,7 @@ type RigidContactReport struct {
 	Dropped   int `json:"dropped"`
 }
 
-// rigidContactBody is a body contact events can name, with its velocity before the current substep.
+// rigidContactBody is a body or passive mesh collider contact events can name, with its velocity before the current substep; a mesh collider has no body and stays at rest.
 type rigidContactBody struct {
 	body    *physics3d.Body
 	name    string
@@ -112,13 +112,12 @@ type rigidPairState struct {
 	event int
 }
 
-// rigidContacts turns physics3d's contact begins into events: physics3d reports where and along which normal two bodies began touching, and the approach speed and impulse come from each body's velocity before and after that substep.
+// rigidContacts turns physics3d's contact begins into events: physics3d reports where and along which normal two bodies began touching and the impulse its solver applied, and the approach speed comes from each body's velocity before that substep.
 type rigidContacts struct {
-	opts    RigidContactOptions
-	gravity physics3d.Vec3
-	h       float64
-	bodies  []rigidContactBody
-	index   map[*physics3d.Body]int
+	opts   RigidContactOptions
+	bodies []rigidContactBody
+	index  map[*physics3d.Body]int
+	meshes map[*physics3d.TriMeshCollider]int
 	// surfaces are the surface of each sim's node.
 	surfaces   map[*rigidSim]string
 	events     []RigidContact
@@ -127,8 +126,8 @@ type rigidContacts struct {
 	rep        RigidContactReport
 }
 
-func newRigidContacts(b *scenemodel.Built, opts RigidContactOptions, sims []*rigidSim, ground *physics3d.Body, gravity physics3d.Vec3, h float64) *rigidContacts {
-	c := &rigidContacts{opts: opts, gravity: gravity, h: h, index: map[*physics3d.Body]int{}, surfaces: map[*rigidSim]string{}, last: map[[2]int]rigidPairState{}}
+func newRigidContacts(b *scenemodel.Built, opts RigidContactOptions, sims []*rigidSim, ground *physics3d.Body) *rigidContacts {
+	c := &rigidContacts{opts: opts, index: map[*physics3d.Body]int{}, meshes: map[*physics3d.TriMeshCollider]int{}, surfaces: map[*rigidSim]string{}, last: map[[2]int]rigidPairState{}}
 	tags := rigidPartSurfaces(b)
 	for _, s := range sims {
 		surface := s.set.Surface
@@ -136,6 +135,11 @@ func newRigidContacts(b *scenemodel.Built, opts RigidContactOptions, sims []*rig
 			surface = s.rn.dominantSurface(tags)
 		}
 		c.surfaces[s] = surface
+		if s.mesh != nil {
+			c.meshes[s.mesh] = len(c.bodies)
+			c.bodies = append(c.bodies, rigidContactBody{name: s.rn.name, surface: surface})
+			continue
+		}
 		if s.body == nil {
 			continue
 		}
@@ -195,6 +199,9 @@ func (rn *rigidNode) dominantSurface(tags map[*scenemodel.Part]string) string {
 func (c *rigidContacts) before() {
 	for i := range c.bodies {
 		b := &c.bodies[i]
+		if b.body == nil {
+			continue
+		}
 		b.vel, b.angVel, b.com = b.body.Vel, b.body.AngVel, b.body.WorldCenterOfMass()
 	}
 }
@@ -202,12 +209,6 @@ func (c *rigidContacts) before() {
 // pointVel is b's velocity before the substep at world point p.
 func (b *rigidContactBody) pointVel(p physics3d.Vec3) physics3d.Vec3 {
 	return b.vel.Add(b.angVel.Cross(p.Sub(b.com)))
-}
-
-// normalImpulse is the momentum b gained along n over the substep, less what gravity gave it: NSGo Game's ContactEvent carries no impulse (https://github.com/nsgo-dev/nsgo-game/issues/4108).
-func (c *rigidContacts) normalImpulse(b *rigidContactBody, n physics3d.Vec3) float64 {
-	dv := float64(b.body.Vel.Sub(b.vel).Dot(n)) - float64(c.gravity.Dot(n))*c.h
-	return float64(b.body.Mass) * dv
 }
 
 // after turns the contact begins of the substep that ended at t, in frame, into events.
@@ -218,6 +219,9 @@ func (c *rigidContacts) after(evs []physics3d.ContactEvent, t float64, frame int
 		}
 		ia, okA := c.index[ev.BodyA]
 		ib, okB := c.index[ev.BodyB]
+		if ev.BodyB == nil {
+			ib, okB = c.meshes[ev.TriMesh]
+		}
 		if !okA || !okB {
 			continue
 		}
@@ -234,11 +238,7 @@ func (c *rigidContacts) after(evs []physics3d.ContactEvent, t float64, frame int
 			c.rep.Slow++
 			continue
 		}
-		impulse := c.normalImpulse(a, n)
-		if b.dynamic {
-			impulse = (impulse - c.normalImpulse(b, n)) / 2
-		}
-		impulse = max(impulse, 0)
+		impulse := max(float64(ev.NormalImpulse), 0)
 		key := [2]int{ia, ib}
 		if st, ok := c.last[key]; ok && t-st.at <= c.opts.Window+1e-9 {
 			st.at = t

@@ -11,14 +11,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 )
 
-// burstInterval is the spacing of the repeated bursts that carry a one-shot emitter's rate.
-const burstInterval = 50 * time.Millisecond
-
-// emitterOptions are how a kiln emitter becomes a 2D NSGo Game emitter. once makes a one-shot emitter: NSGo Game's cuefx runner turns off a one-shot's rate and stops it after its last burst, so the initial burst and emit of the rate become bursts.
+// emitterOptions are how a kiln emitter becomes a 2D NSGo Game emitter.
 type emitterOptions struct {
 	unitsPerMetre, spriteSize float64
-	once                      bool
-	emit                      time.Duration
 }
 
 // emitter2D converts a kiln emitter definition, which simulates in 3D metres with Y up, into NSGo Game's 2D emitter configuration in world units with Y down, seen from the front: X and Y keep their meaning and Z is dropped. It returns the notes on what the 2D emitter approximates or leaves out.
@@ -97,21 +92,9 @@ func emitter2D(def scenevfx.EmitterDefinition, o emitterOptions) (particles.Conf
 		cfg.ColorCurve = append(cfg.ColorCurve, particles.ColorStop{T: f(st.T), Color: rgba8(st.RGBA)})
 	}
 
-	rate := def.Emission.Rate
-	if o.once {
-		if b := def.Emission.Burst; b > 0 {
-			cfg.Bursts = append(cfg.Bursts, particles.Burst{Count: min(b, max(1, cfg.MaxParticles))})
-		}
-		if rate > 0 && o.emit > 0 {
-			count := max(1, int(math.Round(rate*burstInterval.Seconds())))
-			cycles := max(1, int(math.Round(o.emit.Seconds()/burstInterval.Seconds())))
-			cfg.Bursts = append(cfg.Bursts, particles.Burst{Count: count, Cycles: cycles, Interval: burstInterval})
-		}
-	} else {
-		cfg.Rate = f(rate)
-		if b := def.Emission.Burst; b > 0 {
-			cfg.Bursts = append(cfg.Bursts, particles.Burst{Count: min(b, max(1, cfg.MaxParticles))})
-		}
+	cfg.Rate = f(def.Emission.Rate)
+	if b := def.Emission.Burst; b > 0 {
+		cfg.Bursts = append(cfg.Bursts, particles.Burst{Count: min(b, max(1, cfg.MaxParticles))})
 	}
 	return cfg, notes
 }

@@ -187,15 +187,8 @@ func TestSpriteshatterNSGoLandsOnFloor(t *testing.T) {
 	for _, s := range doc.Sheet.Shards {
 		start[s.Name] = float64(rigidOf(t, ps, s.Name).Y)
 	}
-	held := map[string][3]float32{}
 	for i := range 360 {
 		ps.Step(time.Second / 60)
-		if i == 299 {
-			for _, s := range doc.Sheet.Shards {
-				rb := rigidOf(t, ps, s.Name)
-				held[s.Name] = [3]float32{rb.X, rb.Y, rb.Angle}
-			}
-		}
 		if i == 29 && frames != nil {
 			f, _ := drawShards(t, built, doc.Sheet, atlas, x0, y0, fw*scale, fh*scale, scale)
 			frames = append(frames, f)
@@ -218,19 +211,6 @@ func TestSpriteshatterNSGoLandsOnFloor(t *testing.T) {
 		rb := rigidOf(t, ps, s.Name)
 		if float64(rb.Y) <= start[s.Name] {
 			t.Fatalf("%s ends at y %v, not below where it started at %v", s.Name, rb.Y, start[s.Name])
-		}
-		// NSGo Game v0.7.0's continuous collision pins a thin body that lands on a vertex at a few pixels a step: from then on every step's sweep finds it touching the floor and driven into it more than half its thickness, so it puts the body back where the step began (pkg/physics/rigid_ccd.go:454-461) while the impact response (resolveImpact) turns its fall into ever faster spin, and its pose never changes again as its velocity grows. Such a shard has landed, hovering at the sweep's target separation, so it is checked for that instead of for rest (https://github.com/nsgo-dev/nsgo-game/issues/4238).
-		if p := held[s.Name]; p == [3]float32{rb.X, rb.Y, rb.Angle} && math.Hypot(float64(rb.VX), float64(rb.VY)) > 2 {
-			ws := rb.WorldShape()
-			low := math.Inf(-1)
-			for _, v := range ws.Polygon.Vertices[:ws.Polygon.Count] {
-				low = max(low, float64(v.Y))
-			}
-			if math.Abs(low-floorTop) > 0.2 {
-				t.Fatalf("%s is frozen at y %v with its lowest point at %v, off the floor at %v", s.Name, rb.Y, low, floorTop)
-			}
-			t.Logf("%s is pinned on the floor by NSGo Game's continuous collision, moving %v,%v without moving", s.Name, rb.VX, rb.VY)
-			continue
 		}
 		if math.Hypot(float64(rb.VX), float64(rb.VY)) > 2 {
 			t.Fatalf("%s ends at y %v (from %v) moving %v,%v, not resting below where it started", s.Name, rb.Y, start[s.Name], rb.VX, rb.VY)

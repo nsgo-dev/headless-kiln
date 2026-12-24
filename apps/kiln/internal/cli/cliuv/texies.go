@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/lightcookie"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 var TexiesCommand = &cliassemble2.Command{
@@ -47,8 +48,8 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&layout, "layout", "hcross", "cubemap cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&preview, "preview", "512x256", "preview `WxH` in pixels")
 	fs.BoolVar(&linear, "linear", false, "write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit")
-	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
-	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it, and a point light gets the cube cookie")
+	fs.StringVar(&light, "light", "", "`id` of the spot or point light in -scene")
 	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out-dir (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,20 +102,33 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if assetRoot != "" && scene == "" {
 			return clicore.Usagef("-asset-root needs -scene")
 		}
-		if scene != "" && !slices.Contains(outs, lightcookie.OutSpot) {
-			return clicore.Usagef("-scene needs the spot output in -outputs: NSGo Game projects cookies only from spot lights")
-		}
 		if scene != "" && linear {
 			return clicore.Usagef("-scene cannot take -linear: NSGo Game loads a projector as sRGB")
 		}
 		var spotRoll float64
+		cookieOut := lightcookie.OutSpot
 		if scene != "" {
-			// The light and the cookie's place under the asset root are checked, and the cookie turned to the light's frame, before anything is written.
-			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: lightcookie.IESFile(outDir, name, lightcookie.OutSpot), AssetRoot: assetRoot}); err != nil {
+			kind, err := lightcookie.LightKind(scene, light)
+			if err != nil {
 				return err
 			}
-			if spotRoll, err = lightcookie.SpotCookieRoll(scene, light); err != nil {
+			if kind == string(sceneformat.LightPoint) {
+				cookieOut = lightcookie.OutCube
+				if l == "faces" {
+					return clicore.Usagef("-scene with a point light needs -layout hcross, vcross or strip: NSGo Game reads a point light's cubemap from one image")
+				}
+			}
+			if !slices.Contains(outs, cookieOut) {
+				return clicore.Usagef("-scene needs the %s output in -outputs for the %s light %q", cookieOut, kind, light)
+			}
+			// The light and the cookie's place under the asset root are checked, and a spot cookie turned to the light's frame, before anything is written.
+			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: lightcookie.IESFile(outDir, name, cookieOut), AssetRoot: assetRoot, Point: cookieOut == lightcookie.OutCube}); err != nil {
 				return err
+			}
+			if cookieOut == lightcookie.OutSpot {
+				if spotRoll, err = lightcookie.SpotCookieRoll(scene, light); err != nil {
+					return err
+				}
 			}
 		}
 		rep, err := lightcookie.WriteIES(args[0], lightcookie.IESOptions{
@@ -129,11 +143,15 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if scene != "" {
 			cookie := ""
 			for _, o := range rep.Outputs {
-				if o.Kind == lightcookie.OutSpot {
+				if o.Kind == cookieOut {
 					cookie = o.Files[0]
 				}
 			}
-			att, err := lightcookie.AttachProjector(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: cookie, AssetRoot: assetRoot, HalfAngle: rep.SpotAngle})
+			opts := lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: cookie, AssetRoot: assetRoot, HalfAngle: rep.SpotAngle}
+			if cookieOut == lightcookie.OutCube {
+				opts.Point, opts.HalfAngle = true, 0
+			}
+			att, err := lightcookie.AttachProjector(opts)
 			if err != nil {
 				return err
 			}
@@ -151,8 +169,10 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			for _, e := range rep.Engines {
 				fmt.Fprintf(a.Stdout, "  %s: %s\n", e.Engine, e.Note)
 			}
-			if att := doc.Attached; att != nil {
+			if att := doc.Attached; att != nil && att.OuterCone != nil {
 				fmt.Fprintf(a.Stdout, "%s: %s projects %s, cone %g degrees (inner %g)\n", att.Scene, att.Light, att.Projector, *att.OuterCone, *att.InnerCone)
+			} else if att != nil {
+				fmt.Fprintf(a.Stdout, "%s: %s projects %s\n", att.Scene, att.Light, att.Projector)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
