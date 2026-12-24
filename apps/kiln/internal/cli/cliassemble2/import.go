@@ -239,6 +239,10 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 				rep = &blendRep
 			}
 			glb, r, err := convert(absModel)
+			if err == nil && climesh.IsBlend(absModel) && !r.Draws() {
+				// The scene is staged around the model, which a .blend file of cameras, lights and empties alone does not give.
+				err = sceneimport.ErrBlendDrawsNothing
+			}
 			if err != nil {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}

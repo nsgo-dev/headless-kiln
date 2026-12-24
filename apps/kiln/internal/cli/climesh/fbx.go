@@ -187,7 +187,7 @@ func ConvertBlendFile(path string, opts sceneimport.BlendOptions) ([]byte, scene
 	return sceneimport.ConvertBlend(data, os.DirFS(filepath.Dir(path)), ".", opts)
 }
 
-// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.
+// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. A .blend file that draws nothing, which kiln convert writes as a GLB of its nodes, is sceneimport.ErrBlendDrawsNothing, as the callers need a model. ok is false for a .glb or .gltf, which a caller reads as it is.
 func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	switch {
 	case IsMap(path):
@@ -207,7 +207,10 @@ func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	case Is3MF(path):
 		glb, _, err = Convert3MFFile(path)
 	case IsBlend(path):
-		glb, _, err = ConvertBlendFile(path, sceneimport.BlendOptions{})
+		var rep sceneimport.Report
+		if glb, rep, err = ConvertBlendFile(path, sceneimport.BlendOptions{}); err == nil && !rep.Draws() {
+			glb, err = nil, sceneimport.ErrBlendDrawsNothing
+		}
 	case isOBJOrSTL(path):
 		glb, err = assetSceneGLB(path)
 	default:
