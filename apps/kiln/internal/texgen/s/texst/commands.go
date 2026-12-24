@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	TexstonewallCommand,
 	TexstripesCommand,
 	TexstuccoCommand,
-	TexstuccowallCommand,
 }
 
 // Tools are the package's commands that work on an input image; kiln's command table lists them.
