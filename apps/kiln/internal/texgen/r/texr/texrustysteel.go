@@ -146,11 +146,11 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
-	fs.StringVar(&styleStr, "style", string(trstsStyleHull), "corroded steel surface `style` ("+strings.Join(trstsStyles, ", ")+")")
-	fs.IntVar(&size, "size", trstsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trstsMinSize, trstsMaxSize))
-	fs.IntVar(&repeat, "repeat", trstsDefaultRepeat, fmt.Sprintf("integer periodic plate/pattern `repeat` count per tile (%d..%d)", trstsMinRepeat, trstsMaxRepeat))
-	fs.StringVar(&tint, "tint", "oxide", "oxide or industrial paint `tint` ("+strings.Join(trstsNamedTints, ", ")+" or #RRGGBB)")
-	fs.Float64Var(&wear, "wear", trstsDefaultWear, fmt.Sprintf("corrosion, pitting, rust bleed-through, and paint flaking `wear` coverage (%g..%g)", trstsMinWear, trstsMaxWear))
+	fs.StringVar(&styleStr, "style", string(trstsStyleHull), "corroded steel surface `style` ("+strings.Join(trstsStyles, ", ")+"), or a steel plate grid with a hex -tint: hull-plate (weathered ship-hull plates), peeling (peeling painted bulkhead) or flaked (flaked oxide scale)")
+	fs.IntVar(&size, "size", trstsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d with hull-plate, peeling or flaked)", trstsMinSize, trstsMaxSize, trstpMinSize, trstpMaxSize))
+	fs.IntVar(&repeat, "repeat", trstsDefaultRepeat, fmt.Sprintf("integer periodic plate/pattern `repeat` count per tile (%d..%d; with hull-plate, peeling or flaked %d by default and %d..%d)", trstsMinRepeat, trstsMaxRepeat, trstpDefaultRepeat, trstpMinRepeat, trstpMaxRepeat))
+	fs.StringVar(&tint, "tint", "oxide", "oxide or industrial paint `tint` ("+strings.Join(trstsNamedTints, ", ")+" or #RRGGBB; with hull-plate, peeling or flaked only #RRGGBB, unset by default)")
+	fs.Float64Var(&wear, "wear", trstsDefaultWear, fmt.Sprintf("corrosion, pitting, rust bleed-through, and paint flaking `wear` coverage (%g..%g; the style's own default with hull-plate, peeling or flaked)", trstsMinWear, trstsMaxWear))
 	fs.Int64Var(&seed, "seed", trstsDefaultSeed, "deterministic integer `seed` for corrosion pits, rust flakes, drips, and blisters")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -161,6 +161,11 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
 			return clikit.Usagef("gen tex rustysteel requires -o <prefix>")
+		}
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); trstsPlateStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return trstpRun(a, set, outPrefix, key, size, repeat, tint, wear, seed, asJSON)
 		}
 
 		style, err := trstsParseStyle(styleStr)
@@ -249,7 +254,7 @@ func trstsParseStyle(s string) (trstsStyle, error) {
 	case string(trstsStyleBlistered):
 		return trstsStyleBlistered, nil
 	default:
-		return "", fmt.Errorf("unknown style %q (want one of: %s)", s, strings.Join(trstsStyles, ", "))
+		return "", fmt.Errorf("unknown style %q (want one of: %s, hull-plate, peeling, flaked)", s, strings.Join(trstsStyles, ", "))
 	}
 }
 

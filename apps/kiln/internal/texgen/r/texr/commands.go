@@ -15,7 +15,6 @@ var Generators = []*clikit.Command{
 	TexrubbermatCommand,
 	TexruneCommand,
 	TexrustCommand,
-	TexrustplateCommand,
 	TexrustysteelCommand,
 }
 

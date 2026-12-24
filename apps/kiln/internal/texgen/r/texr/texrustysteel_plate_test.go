@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestTexRustPlateStylesAndMetrics(t *testing.T) {
+func TestTexRustySteelPlateStylesAndMetrics(t *testing.T) {
 	roughByStyle := make(map[string]float64, len(trstpStyleNames))
 	rustByStyle := make(map[string]float64, len(trstpStyleNames))
 
@@ -97,7 +97,7 @@ func TestTexRustPlateStylesAndMetrics(t *testing.T) {
 	}
 }
 
-func TestTexRustPlateSeamlessTileability(t *testing.T) {
+func TestTexRustySteelPlateSeamlessTileability(t *testing.T) {
 	for _, style := range trstpStyleNames {
 		t.Run(style, func(t *testing.T) {
 			maps := trstpSynthesize(trstpConfig{
@@ -122,7 +122,7 @@ func TestTexRustPlateSeamlessTileability(t *testing.T) {
 	}
 }
 
-func TestTexRustPlateDeterminismWearAndTint(t *testing.T) {
+func TestTexRustySteelPlateDeterminismWearAndTint(t *testing.T) {
 	dir1 := filepath.Join(t.TempDir(), "run1")
 	dir2 := filepath.Join(t.TempDir(), "run2")
 	dir3 := filepath.Join(t.TempDir(), "run3")
@@ -212,7 +212,7 @@ func TestTexRustPlateDeterminismWearAndTint(t *testing.T) {
 	}
 }
 
-func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
+func TestTexRustySteelPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "hull_maps")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -221,7 +221,7 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "rustplate",
+		"gen", "tex", "rustysteel", "-style", "hull-plate",
 		"-o", outDir,
 		"-style", "peeling",
 		"-size", "64",
@@ -284,7 +284,7 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "rustplate",
+		"gen", "tex", "rustysteel", "-style", "hull-plate",
 		"-o", pngPrefix,
 		"-style", "flaked",
 		"-size", "32",
@@ -311,21 +311,21 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	}
 }
 
-func TestTexRustPlateCLIValidationErrors(t *testing.T) {
+func TestTexRustySteelPlateCLIValidationErrors(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "rust")
 	cases := [][]string{
-		{"gen", "tex", "rustplate"},
-		{"gen", "tex", "rustplate", "extra", "-o", outPath},
-		{"gen", "tex", "rustplate", "-o", outPath, "-style", "unknown"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-size", "16"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-size", "4096"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-repeat", "0"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-repeat", "32"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-wear", "-0.1"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-wear", "1.5"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-tint", "not-a-hex"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-tint", "#12345"},
-		{"gen", "tex", "rustplate", "-o", outPath, "-tint", "#zzzzzz"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "extra", "-o", outPath},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-style", "unknown"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-size", "16"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-size", "4096"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-repeat", "0"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-repeat", "32"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-wear", "-0.1"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-wear", "1.5"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-tint", "not-a-hex"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-tint", "#12345"},
+		{"gen", "tex", "rustysteel", "-style", "hull-plate", "-o", outPath, "-tint", "#zzzzzz"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

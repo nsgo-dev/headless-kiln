@@ -1,7 +1,6 @@
 package texr
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -34,11 +33,8 @@ var trstpStyleNames = []string{
 	"flaked",
 }
 
-var TexrustplateCommand = &clikit.Command{
-	Name:    "texrustplate",
-	Summary: "Synthesize seamless procedural weathered ship-hull steel plate, peeling painted bulkhead, and flaked oxide corrosion PBR maps",
-	Define:  trstpDefine,
-}
+// trstsPlateStyles maps the -style values of gen tex rustysteel that draw what kiln gen tex rustplate drew, before it was merged into rustysteel, to that command's -style values.
+var trstsPlateStyles = map[string]string{"hull-plate": "hull", "peeling": "peeling", "flaked": "flaked"}
 
 type trstpConfig struct {
 	Style   string
@@ -102,111 +98,74 @@ type trstpMaps struct {
 	report    trstpReport
 }
 
-func trstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
+// trstpRun draws the -style values in trstsPlateStyles, the generator kiln gen tex rustplate ran before it was merged into rustysteel: -repeat and -tint take its defaults when unset, and -wear its style's default.
+func trstpRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = trstpDefaultRepeat
+	}
+	if !set["tint"] {
+		tint = ""
+	}
+	if !set["wear"] {
+		wear = trstpDefaultWear
+	}
+	style := trstsPlateStyles[mergedStyle]
+	if err := trstpCheckIntRange("size", size, trstpMinSize, trstpMaxSize); err != nil {
+		return err
+	}
+	if err := trstpCheckIntRange("repeat", repeat, trstpMinRepeat, trstpMaxRepeat); err != nil {
+		return err
+	}
+	if err := trstpCheckFloatRange("wear", wear, trstpMinWear, trstpMaxWear); err != nil {
+		return err
+	}
 
-	fs.StringVar(&out, "o", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
-	fs.StringVar(&style, "style", trstpDefaultStyle, "corroded steel plate `style` ("+strings.Join(trstpStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", trstpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", trstpMinSize, trstpMaxSize))
-	fs.IntVar(&repeat, "repeat", trstpDefaultRepeat, fmt.Sprintf("plate grid tile `repeat` count across U and V (%d..%d)", trstpMinRepeat, trstpMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for base steel or paint")
-	fs.Float64Var(&wear, "wear", trstpDefaultWear, fmt.Sprintf("corrosion, rust-bleed, paint peeling, and pitting `intensity` (%g..%g; uses style default when omitted)", trstpMinWear, trstpMaxWear))
-	fs.Int64Var(&seed, "seed", trstpDefaultSeed, "deterministic integer `seed` for plate variation, rust streaks, and oxide scales")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex rustplate takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex rustplate requires -o <dir-or-prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !trstpIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(trstpStyleNames, ", "), style)
-		}
-		if err := trstpCheckIntRange("size", size, trstpMinSize, trstpMaxSize); err != nil {
-			return err
-		}
-		if err := trstpCheckIntRange("repeat", repeat, trstpMinRepeat, trstpMaxRepeat); err != nil {
-			return err
-		}
-		if err := trstpCheckFloatRange("wear", wear, trstpMinWear, trstpMaxWear); err != nil {
-			return err
-		}
-
-		tint = strings.TrimSpace(tint)
-		var tintRGB trstpRGB
-		hasTint := false
-		if tint != "" {
-			parsed, normHex, err := trstpParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			tintRGB = parsed
-			tint = normHex
-			hasTint = true
-		}
-
-		wearSet := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearSet = true
-			}
-		})
-		if !wearSet {
-			wear = trstpStyleDefaultWear(style)
-		}
-
-		cfg := trstpConfig{
-			Style:   style,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    tint,
-			TintRGB: tintRGB,
-			HasTint: hasTint,
-			Wear:    wear,
-			WearSet: wearSet,
-			Seed:    seed,
-		}
-
-		report, err := trstpGenerateFiles(out, cfg)
+	tint = strings.TrimSpace(tint)
+	var tintRGB trstpRGB
+	hasTint := false
+	if tint != "" {
+		parsed, normHex, err := trstpParseHexColor(tint)
 		if err != nil {
-			return err
+			return clikit.Usagef("-tint: %v", err)
 		}
-
-		doc := trstpResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texrustplate"},
-			trstpReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, rust=%.3f, seam=%.4f)\n",
-				report.Maps.Albedo, report.Size, report.Size, report.Style, report.Repeat,
-				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
-				report.RustCoverage, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+		tintRGB = parsed
+		tint = normHex
+		hasTint = true
 	}
-}
 
-func trstpIsValidStyle(s string) bool {
-	for _, name := range trstpStyleNames {
-		if name == s {
-			return true
-		}
+	wearSet := set["wear"]
+	if !wearSet {
+		wear = trstpStyleDefaultWear(style)
 	}
-	return false
+
+	cfg := trstpConfig{
+		Style:   style,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    tint,
+		TintRGB: tintRGB,
+		HasTint: hasTint,
+		Wear:    wear,
+		WearSet: wearSet,
+		Seed:    seed,
+	}
+
+	report, err := trstpGenerateFiles(out, cfg)
+	if err != nil {
+		return err
+	}
+
+	doc := trstpResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texrustysteel"},
+		trstpReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, rust=%.3f, seam=%.4f)\n",
+			report.Maps.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
+			report.RustCoverage, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func trstpStyleDefaultWear(style string) float64 {
