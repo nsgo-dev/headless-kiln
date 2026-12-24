@@ -145,7 +145,8 @@ func TestTexSandDunesDuneSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			spec, _ := tsndnLookupStyle(style)
 			m := tsndnSynthesize(tsndnOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 6,
 				Wear:   spec.defaultWear,
@@ -178,7 +179,8 @@ func TestTexSandDunesDuneSeamlessTileability(t *testing.T) {
 
 func TestTexSandDunesDuneDeterminismAndSeedVariation(t *testing.T) {
 	opts := tsndnOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "mars",
 		Repeat: 6,
 		Wear:   0.5,
@@ -219,8 +221,8 @@ func TestTexSandDunesDuneTintAndWearEffects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse hex: %v", err)
 	}
-	untinted := tsndnSynthesize(tsndnOptions{Size: 64, Style: "sahara", Repeat: 4, Wear: 0.35, Seed: 42})
-	tinted := tsndnSynthesize(tsndnOptions{Size: 64, Style: "sahara", Repeat: 4, HasTint: true, Tint: "#3080d0", TintRGB: tintRGB, Wear: 0.35, Seed: 42})
+	untinted := tsndnSynthesize(tsndnOptions{Width: 64, Height: 64, Style: "sahara", Repeat: 4, Wear: 0.35, Seed: 42})
+	tinted := tsndnSynthesize(tsndnOptions{Width: 64, Height: 64, Style: "sahara", Repeat: 4, HasTint: true, Tint: "#3080d0", TintRGB: tintRGB, Wear: 0.35, Seed: 42})
 
 	var sumBUntinted, sumBTinted float64
 	for i := 0; i < len(untinted.Albedo.Pix); i += 4 {
@@ -232,8 +234,8 @@ func TestTexSandDunesDuneTintAndWearEffects(t *testing.T) {
 	}
 
 	// Higher wear on beach increases pooled water film, lowering mean roughness.
-	dryBeach := tsndnSynthesize(tsndnOptions{Size: 64, Style: "beach", Repeat: 4, Wear: 0.05, Seed: 42})
-	wetBeach := tsndnSynthesize(tsndnOptions{Size: 64, Style: "beach", Repeat: 4, Wear: 0.95, Seed: 42})
+	dryBeach := tsndnSynthesize(tsndnOptions{Width: 64, Height: 64, Style: "beach", Repeat: 4, Wear: 0.05, Seed: 42})
+	wetBeach := tsndnSynthesize(tsndnOptions{Width: 64, Height: 64, Style: "beach", Repeat: 4, Wear: 0.95, Seed: 42})
 	if wetBeach.MeanRoughness >= dryBeach.MeanRoughness-0.08 {
 		t.Fatalf("expected high-wear beach roughness (%.4f) < low-wear beach roughness (%.4f)",
 			wetBeach.MeanRoughness, dryBeach.MeanRoughness)

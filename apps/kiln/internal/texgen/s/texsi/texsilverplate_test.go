@@ -143,7 +143,8 @@ func TestTexSilverPlateSeamlessAndDeterministic(t *testing.T) {
 	for _, style := range tslvpStyles {
 		opts := tslvpOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   17,
@@ -225,14 +226,16 @@ func TestTexSilverPlateWearAndTintVariations(t *testing.T) {
 	// Wear variation: higher wear increases roughness on sterling and tarnished.
 	lowWear := tslvpSynthesize(tslvpOptions{
 		Style:  tslvpStyleTarnished,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   42,
 	})
 	highWear := tslvpSynthesize(tslvpOptions{
 		Style:  tslvpStyleTarnished,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   42,

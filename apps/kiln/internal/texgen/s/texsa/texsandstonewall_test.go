@@ -189,7 +189,8 @@ func TestTexSandstoneWallExactPeriodicity(t *testing.T) {
 	for _, style := range tsndwValidStyles {
 		opts := tsndwOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.5,
 			Seed:   123,
@@ -224,11 +225,11 @@ func TestTexSandstoneWallExactPeriodicity(t *testing.T) {
 func TestTexSandstoneWallWearAndTintVariations(t *testing.T) {
 	// Verify -wear increases erosion and mortar recession across all styles.
 	for _, style := range tsndwValidStyles {
-		lowWear, err := tsndwSynthesize(tsndwOptions{Style: style, Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+		lowWear, err := tsndwSynthesize(tsndwOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 		if err != nil {
 			t.Fatalf("%s lowWear: %v", style, err)
 		}
-		highWear, err := tsndwSynthesize(tsndwOptions{Style: style, Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+		highWear, err := tsndwSynthesize(tsndwOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 		if err != nil {
 			t.Fatalf("%s highWear: %v", style, err)
 		}
@@ -243,11 +244,11 @@ func TestTexSandstoneWallWearAndTintVariations(t *testing.T) {
 	}
 
 	// Verify -tint shifts albedo toward the requested hue.
-	baseAshlar, err := tsndwSynthesize(tsndwOptions{Style: "ashlar", Size: 48, Repeat: 4, Wear: 0.35, Seed: 5})
+	baseAshlar, err := tsndwSynthesize(tsndwOptions{Style: "ashlar", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Seed: 5})
 	if err != nil {
 		t.Fatalf("baseAshlar: %v", err)
 	}
-	blueAshlar, err := tsndwSynthesize(tsndwOptions{Style: "ashlar", Size: 48, Repeat: 4, Wear: 0.35, Tint: "#2266CC", Seed: 5})
+	blueAshlar, err := tsndwSynthesize(tsndwOptions{Style: "ashlar", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Tint: "#2266CC", Seed: 5})
 	if err != nil {
 		t.Fatalf("blueAshlar: %v", err)
 	}

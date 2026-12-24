@@ -122,7 +122,8 @@ func TestTexShojiSeamlessTileability(t *testing.T) {
 	for _, style := range tshojStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tshojSynthesize(tshojOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "cedar",
@@ -156,7 +157,8 @@ func TestTexShojiSeamlessTileability(t *testing.T) {
 
 func TestTexShojiDeterminismAndSeedVariation(t *testing.T) {
 	opts := tshojOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "asanoha",
 		Repeat: 2,
 		Tint:   "hinoki",
@@ -191,15 +193,15 @@ func TestTexShojiDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexShojiTintsAndWear(t *testing.T) {
-	ebony := tshojSynthesize(tshojOptions{Size: 64, Style: "koshi", Repeat: 2, Tint: "ebony", Wear: 0.1, Seed: 42})
-	ivory := tshojSynthesize(tshojOptions{Size: 64, Style: "koshi", Repeat: 2, Tint: "ivory", Wear: 0.1, Seed: 42})
+	ebony := tshojSynthesize(tshojOptions{Width: 64, Height: 64, Style: "koshi", Repeat: 2, Tint: "ebony", Wear: 0.1, Seed: 42})
+	ivory := tshojSynthesize(tshojOptions{Width: 64, Height: 64, Style: "koshi", Repeat: 2, Tint: "ivory", Wear: 0.1, Seed: 42})
 	if ebony.MeanLuminance >= ivory.MeanLuminance-0.2 {
 		t.Fatalf("expected ebony koshi luminance (%.4f) to be clearly darker than ivory (%.4f)",
 			ebony.MeanLuminance, ivory.MeanLuminance)
 	}
 
-	fresh := tshojSynthesize(tshojOptions{Size: 64, Style: "grid", Repeat: 2, Tint: "hinoki", Wear: 0.0, Seed: 42})
-	aged := tshojSynthesize(tshojOptions{Size: 64, Style: "grid", Repeat: 2, Tint: "hinoki", Wear: 0.9, Seed: 42})
+	fresh := tshojSynthesize(tshojOptions{Width: 64, Height: 64, Style: "grid", Repeat: 2, Tint: "hinoki", Wear: 0.0, Seed: 42})
+	aged := tshojSynthesize(tshojOptions{Width: 64, Height: 64, Style: "grid", Repeat: 2, Tint: "hinoki", Wear: 0.9, Seed: 42})
 	if aged.MeanLuminance >= fresh.MeanLuminance {
 		t.Fatalf("expected high wear luminance (%.4f) to be darker than fresh (%.4f)",
 			aged.MeanLuminance, fresh.MeanLuminance)

@@ -18,7 +18,8 @@ func TestTexSciFiPresetsAndMetrics(t *testing.T) {
 		t.Run(preset, func(t *testing.T) {
 			maps, err := txsfSynthesize(txsfConfig{
 				Preset:   preset,
-				Size:     64,
+				Width:    64,
+				Height:   64,
 				Panels:   4,
 				Bevel:    0.04,
 				Emissive: true,
@@ -85,7 +86,8 @@ func TestTexSciFiDeterminismAndSeedVariation(t *testing.T) {
 
 	cfg := txsfConfig{
 		Preset:   "hull",
-		Size:     64,
+		Width:    64,
+		Height:   64,
 		Panels:   4,
 		Bevel:    0.035,
 		Wear:     0.35,

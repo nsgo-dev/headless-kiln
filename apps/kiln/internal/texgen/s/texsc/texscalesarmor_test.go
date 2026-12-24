@@ -112,7 +112,8 @@ func TestTexScalesArmorAllStyles(t *testing.T) {
 	for _, style := range styles {
 		m, err := tsclaSynthesize(tsclaOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.45,
 			Seed:   42,
@@ -202,7 +203,8 @@ func TestTexScalesArmorDeterministicAndSeamless(t *testing.T) {
 	for _, style := range []string{"steel", "dragon", "bronze"} {
 		m, err := tsclaSynthesize(tsclaOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.35,
 			Seed:   7,
@@ -227,7 +229,8 @@ func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
 	// Wear variation on bronze should measurably change roughness and albedo (patina + edge polish).
 	lowWear, err := tsclaSynthesize(tsclaOptions{
 		Style:  "bronze",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.05,
 		Seed:   42,
@@ -237,7 +240,8 @@ func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tsclaSynthesize(tsclaOptions{
 		Style:  "bronze",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -256,7 +260,8 @@ func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
 	// Tint variation on steel should shift channel balance toward the requested tint.
 	baseSteel, err := tsclaSynthesize(tsclaOptions{
 		Style:  "steel",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.25,
 		Seed:   42,
@@ -266,7 +271,8 @@ func TestTexScalesArmorWearAndTintVariations(t *testing.T) {
 	}
 	blueTint, err := tsclaSynthesize(tsclaOptions{
 		Style:  "steel",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#2040B0",
 		Wear:   0.25,
