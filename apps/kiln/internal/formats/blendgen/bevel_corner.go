@@ -25,6 +25,12 @@ func (b *beveller) buildPatches(vcorners [][]int32) error {
 	}
 	b.vmesh = map[int32]*vpatch{}
 	for v, cs := range vcorners {
+		if mv := b.mitres[int32(v)]; mv != nil {
+			if err := b.buildMitrePatch(int32(v), mv); err != nil {
+				return err
+			}
+			continue
+		}
 		if len(cs) < 3 {
 			continue
 		}

@@ -267,6 +267,103 @@ obj("PyramidSeg3", pyramid("PyramidSeg3"), limit_method="NONE", segments=3, widt
 obj("CubeVertices3", cube("CubeVertices3"), limit_method="NONE", affect="VERTICES", segments=3)
 
 
+
+def weigh(me, pairs, weight=1.0, rest=0.0):
+    """Gives mesh me's edges between the vertex pairs given the bevel weight weight and every other edge rest."""
+    bw = me.attributes.get("bevel_weight_edge") or me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+    want = [sorted(x) for x in pairs]
+    for e in me.edges:
+        bw.data[e.index].value = weight if sorted(e.vertices) in want else rest
+    return me
+
+
+def lprism(name, diagonal=False):
+    """An L-shaped prism 1.5 m tall, whose top and bottom have a reflex corner at vertices 3 and 9; with diagonal its top is split by an edge from that corner to the opposite one, vertex 6."""
+    L = [(0, 0), (2, 0), (2, 1), (1, 1), (1, 2), (0, 2)]
+    me = bpy.data.meshes.new(name)
+    v = [(x, y, z) for z in (0, 1.5) for x, y in L]
+    faces = [(5, 4, 3, 2, 1, 0)] + [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)]
+    faces += [(6, 7, 8, 9), (9, 10, 11, 6)] if diagonal else [(6, 7, 8, 9, 10, 11)]
+    me.from_pydata(v, [], faces)
+    me.update()
+    return me
+
+
+# Miters: Inner Arc on a box's corners (a hexagon patch in one segment) and on two edges meeting at a corner, whose face beside the vertical edge takes the arc; Outer Patch and Arc at the L's reflex corners; and the patches of two and four segments they bound, which Blender fills as any corner of more edges.
+obj("CubeMiterInner1", cube("CubeMiterInner1"), limit_method="NONE", segments=1, miter_inner="MITER_ARC", spread=0.05)
+obj("CubeTwoEdgesMiter1", cube("CubeTwoEdgesMiter1", {0: 1.0, 1: 1.0}), limit_method="WEIGHT", segments=1, miter_inner="MITER_ARC", spread=0.1)
+for seg, outer, inner, shape in ((1, "PATCH", "ARC", 0.5), (1, "ARC", "SHARP", 0.5), (2, "PATCH", "ARC", 0.5), (2, "ARC", "ARC", 0.5), (4, "ARC", "SHARP", 0.3), (4, "PATCH", "ARC", 0.8)):
+    name = "LMiter%s%s%d" % (outer.title(), inner.title(), seg)
+    obj(name, lprism(name), limit_method="NONE", segments=seg, width=0.15, profile=shape, miter_outer="MITER_" + outer, miter_inner="MITER_" + inner, spread=0.05)
+obj("CubeMiterInner2", cube("CubeMiterInner2"), limit_method="NONE", segments=2, miter_inner="MITER_ARC", spread=0.05)
+
+
+def star(name):
+    """A prism 1.5 m tall on a five-pointed star, whose tips are sharp and whose inner corners are reflex."""
+    pts = [((2.5 if i % 2 == 0 else 1.1) * math.cos(math.pi * i / 5), (2.5 if i % 2 == 0 else 1.1) * math.sin(math.pi * i / 5)) for i in range(10)]
+    me = bpy.data.meshes.new(name)
+    v = [(x, y, z) for z in (0, 1.5) for x, y in pts]
+    me.from_pydata(v, [], [tuple(range(9, -1, -1)), tuple(range(10, 20))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)])
+    me.update()
+    return me
+
+
+obj("StarMiter1", star("StarMiter1"), limit_method="NONE", segments=1, width=0.15, miter_outer="MITER_ARC", miter_inner="MITER_ARC", spread=0.05)
+obj("StarMiter2", star("StarMiter2"), limit_method="NONE", segments=2, width=0.15, miter_outer="MITER_PATCH", miter_inner="MITER_ARC", spread=0.05)
+obj("CubeTwoEdgesMiter4", cube("CubeTwoEdgesMiter4", {0: 1.0, 1: 1.0}), limit_method="WEIGHT", segments=4, profile=0.3, miter_inner="MITER_ARC", spread=0.1)
+# Miters kiln reports: a patch of three segments, an outer Arc of two segments whose arms differ (the L's top edge from its reflex corner narrower), an inner Arc on a diagonal that slides at both ends with Sharp outer miters, where Blender moves the offsets, and a patch of the square profile.
+obj("LMiterSeg3", lprism("LMiterSeg3"), unsupported=True, limit_method="NONE", segments=3, width=0.15, miter_outer="MITER_PATCH", miter_inner="MITER_ARC")
+me = lprism("LMiterArcWeights2")
+weigh(me, [(8, 9)], 0.6, 1.0)
+obj("LMiterArcWeights2", me, unsupported=True, limit_method="WEIGHT", segments=2, width=0.15, miter_outer="MITER_ARC")
+me = lprism("LDiagMiter", diagonal=True)
+weigh(me, [(6, 9)], 0.0, 1.0)
+obj("LDiagMiter", me, unsupported=True, limit_method="WEIGHT", segments=1, width=0.15, miter_inner="MITER_ARC")
+obj("CubeMiterSquare", cube("CubeMiterSquare"), unsupported=True, limit_method="NONE", segments=2, profile=1.0, miter_inner="MITER_ARC")
+
+
+def custom(ob, pts, types, straight=False, even=False):
+    """Gives ob's Bevel the custom profile through the inner points pts, its points' handles of the types given, both handles of a point alike."""
+    md = ob.modifiers["Bevel"]
+    md.profile_type = "CUSTOM"
+    cp = md.custom_profile
+    for x, y in pts:
+        cp.points.add(x, y)
+    for i, t in enumerate(types):
+        for p in cp.points:
+            p.select = False
+        cp.points[i].select = True
+        cp.points[i].handle_type_1 = t
+        cp.points[i].select = False
+    cp.use_sample_straight_edges, cp.use_sample_even_lengths = straight, even
+    cp.update()
+    return ob
+
+
+# The custom profile along one edge, oriented from its lower offset point, on a box and a rotated box; through a vertex of two bevelled edges and round the box's top, whose chains share one orientation; round a cylinder's rims; and in one segment at a box's corners. Kiln reports its corner patches of more segments.
+custom(obj("CubeOneEdgeCustom4", cube("CubeOneEdgeCustom4", {0: 1.0}), limit_method="WEIGHT", segments=4), [(0.8, 0.8)], ["AUTO"] * 3)
+me = cube("RotatedOneEdgeCustom3", {0: 1.0})
+rot = (0.3, -0.7, 1.1)
+for vert in me.vertices:
+    x, y, z = vert.co
+    for axis, a in enumerate(rot):
+        c, s = math.cos(a), math.sin(a)
+        if axis == 0:
+            y, z = c * y - s * z, s * y + c * z
+        elif axis == 1:
+            x, z = c * x + s * z, -s * x + c * z
+        else:
+            x, y = c * x - s * y, s * x + c * y
+    vert.co = (x, y, z)
+custom(obj("RotatedOneEdgeCustom3", me, limit_method="WEIGHT", segments=3), [(0.9, 0.3)], ["VECTOR"] * 3)
+custom(obj("CubeTwoEdgesCustom3", cube("CubeTwoEdgesCustom3", {0: 1.0, 1: 1.0}), limit_method="WEIGHT", segments=3), [(0.8, 0.4), (0.5, 0.45), (0.2, 0.9)], ["AUTO", "VECTOR", "AUTO", "VECTOR", "AUTO"])
+me = weigh(cube("CubeTopCustom5"), [(1, 3), (3, 7), (7, 5), (5, 1)])
+custom(obj("CubeTopCustom5", me, limit_method="WEIGHT", segments=5), [(0.75, 0.15), (0.6, 0.6), (0.15, 0.75)], ["AUTO"] * 5, even=True)
+custom(obj("CylinderCustom3", cylinder("CylinderCustom3"), segments=3, width=0.15), [(0.8, 0.4), (0.3, 0.7)], ["VECTOR", "AUTO", "AUTO", "VECTOR"], straight=True)
+custom(obj("CubeCustom1", cube("CubeCustom1"), limit_method="NONE", segments=1), [(0.8, 0.8)], ["AUTO"] * 3)
+custom(obj("CubeCustom2", cube("CubeCustom2"), unsupported=True, limit_method="NONE", segments=2), [(0.8, 0.8)], ["AUTO"] * 3)
+
+
 dg = bpy.context.evaluated_depsgraph_get()
 for ob in bpy.data.objects:
     if ob.name in golden["unsupported"]:
