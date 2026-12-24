@@ -1721,7 +1721,7 @@ kiln footprint [flags] <model.glb|scene.yaml|sprite.png>...
 
 ## kiln rtsmap
 
-Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels, start and resource locations and vision blockers, written as a Tiled map, its pkg/fog snapshot and a top-down minimap.
+Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels and ramps, start and resource locations and vision blockers, written as an rts.Map, its pkg/fog snapshot, a top-down minimap and optionally a Tiled map.
 
 ```sh
 kiln rtsmap [flags] <level.glb|scene.yaml>
@@ -1734,17 +1734,18 @@ kiln rtsmap [flags] <level.glb|scene.yaml>
 | `-build-slope degrees` | `12` | steepest buildable ground in degrees |
 | `-cell units` | `1` | cell side in world units; X is the column and Z the row |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-level-height height` | `2` | height of one cliff level |
+| `-level-height height` | `2` | height of one cliff level; the ground may rise at most 127 levels above its lowest cell |
 | `-minimap-cell pixels` | `4` | minimap pixels per cell (1-64) |
 | `-name name` |  | file name of the outputs (default the input's file name without its extensions) |
 | `-navmesh file` |  | kiln navmesh -o JSON file: a cell is walkable only when its centre lies on the navigation mesh |
-| `-o dir` | `.` | output dir for \<name>.tmj, \<name>.fog.json and \<name>.minimap.png |
+| `-o dir` | `.` | output dir for \<name>.rts.yaml, \<name>.fog.json and \<name>.minimap.png |
 | `-obstacle-height height` | `0.3` | height above the ground at which geometry blocks a cell |
 | `-resources globs` | `resource,resource_*,resource.*,resource-*` | comma-separated node name globs, matched case-insensitively, that mark resource locations |
 | `-samples int` | `3` | vertical rays along each side of a cell (1-8) |
 | `-starts globs` | `start,start_*,start.*,start-*,player_start*,playerstart*` | comma-separated node name globs, matched case-insensitively, that mark start locations |
 | `-step height` | `0.4` | tallest height between neighbouring rays a unit steps up, as on stairs |
 | `-terrain globs` |  | comma-separated object name globs, matched case-insensitively, that are the ground: their highest upward face is the ground and every other object stands on it, so a raised plateau is a cliff level rather than an obstacle (default none: the lowest upward face is the ground) |
+| `-tiled` |  | also write \<name>.tmj, the grid as a Tiled map whose tile flags and properties a game turns into a pathfind.Grid itself |
 | `-walk-slope degrees` | `40` | steepest walkable ground in degrees; steeper ground, and steps taller than -step and steeper than this, are cliffs |
 
 ## kiln vehiclerig
