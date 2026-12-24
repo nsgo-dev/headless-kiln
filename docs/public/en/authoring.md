@@ -218,6 +218,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex knit` | `texknitwool` |
 | `gen tex parquet` | `texparquetwood` |
 | `gen tex roof` | `texroofing` and `texslateroof` |
+| `gen tex barkbirch` | `texbirch` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

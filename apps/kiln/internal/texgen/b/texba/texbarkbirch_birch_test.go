@@ -1,4 +1,4 @@
-package texbi
+package texba
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexBirchAllStylesAndPBRMaps(t *testing.T) {
+func TestTexBarkbirchBorealStylesAllStylesAndPBRMaps(t *testing.T) {
 	peelByStyle := make(map[string]float64)
 	mossByStyle := make(map[string]float64)
 	roughByStyle := make(map[string]float64)
@@ -24,9 +24,9 @@ func TestTexBirchAllStylesAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "birch",
+				"gen", "tex", "barkbirch",
 				"-o", outPrefix,
-				"-style", style,
+				"-style", tbrchBarkbirchStyle(style),
 				"-size", "64",
 				"-repeat", "2",
 				"-seed", "101",
@@ -132,7 +132,7 @@ func tbrchHasNonTrivialVariance(img image.Image) bool {
 	return maxV-minV > 1500
 }
 
-func TestTexBirchDeterminismAndSeedVariation(t *testing.T) {
+func TestTexBarkbirchBorealStylesDeterminismAndSeedVariation(t *testing.T) {
 	dir1 := t.TempDir()
 	dir2 := t.TempDir()
 	dir3 := t.TempDir()
@@ -140,9 +140,9 @@ func TestTexBirchDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "birch",
+			"gen", "tex", "barkbirch",
 			"-o", out,
-			"-style", "paper",
+			"-style", "chalk-white",
 			"-size", "64",
 			"-repeat", "2",
 			"-wear", "0.55",
@@ -190,7 +190,7 @@ func TestTexBirchDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexBirchTileabilityContinuity(t *testing.T) {
+func TestTexBarkbirchBorealStylesTileabilityContinuity(t *testing.T) {
 	for _, style := range tbrchStyleList {
 		t.Run(style, func(t *testing.T) {
 			spec, err := tbrchLookupStyle(style)
@@ -233,7 +233,7 @@ func TestTexBirchTileabilityContinuity(t *testing.T) {
 	}
 }
 
-func TestTexBirchTintAndWearParameters(t *testing.T) {
+func TestTexBarkbirchBorealStylesTintAndWearParameters(t *testing.T) {
 	paperSpec, err := tbrchLookupStyle("paper")
 	if err != nil {
 		t.Fatalf("lookup paper: %v", err)
@@ -300,12 +300,12 @@ func TestTexBirchTintAndWearParameters(t *testing.T) {
 	}
 }
 
-func TestTexBirchOutputPathModesAndTextOutput(t *testing.T) {
+func TestTexBarkbirchBorealStylesOutputPathModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "birch",
+		"gen", "tex", "barkbirch",
 		"-o", dir,
 		"-style", "silver",
 		"-size", "32",
@@ -325,7 +325,29 @@ func TestTexBirchOutputPathModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexBirchCLIValidationErrors(t *testing.T) {
+func TestTexBarkbirchBorealStylesWxH(t *testing.T) {
+	dir := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "barkbirch", "-style", "mossy", "-size", "64x32", "-o", dir}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit=%d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		f, err := os.Open(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := png.DecodeConfig(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 64 || cfg.Height != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", name, cfg.Width, cfg.Height)
+		}
+	}
+}
+
+func TestTexBarkbirchBorealStylesCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "birch.png")
 
@@ -334,16 +356,16 @@ func TestTexBirchCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "birch", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "birch", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "birch", "-o", out, "-style", "pine", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "birch", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "birch", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "birch", "-o", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"gen", "tex", "birch", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"gen", "tex", "birch", "-o", out, "-repeat", "16", "-json"}, ExitUsage},
-		{"wear-negative", []string{"gen", "tex", "birch", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"gen", "tex", "birch", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "barkbirch", "-o", out, "-style", "pine", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-repeat", "16", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "barkbirch", "-style", "chalk-white", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -366,4 +388,14 @@ func TestTexBirchCLIValidationErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// tbrchBarkbirchStyle returns the barkbirch -style value that draws the birch style.
+func tbrchBarkbirchStyle(birch string) string {
+	for value, style := range tbrchStyleValues {
+		if style == birch {
+			return value
+		}
+	}
+	return birch
 }

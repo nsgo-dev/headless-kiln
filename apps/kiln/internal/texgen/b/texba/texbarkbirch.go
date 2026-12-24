@@ -35,7 +35,7 @@ var tbrkbValidStyles = []string{tbrkbStylePaper, tbrkbStylePeeling, tbrkbStyleMa
 
 var TexbarkbirchCommand = &clikit.Command{
 	Name:    "texbarkbirch",
-	Summary: "Synthesize seamless procedural white paper-birch, peeling silver-birch, and mature fissured birch bark PBR texture maps",
+	Summary: "Synthesize seamless procedural white paper-birch, peeling silver-birch, mature fissured, chalk-white peeling, silver, and mossy boreal birch bark PBR texture maps",
 	Define:  tbrkbDefine,
 }
 
@@ -111,18 +111,24 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", tbrkbStylePaper, "birch bark `style` ("+strings.Join(tbrkbValidStyles, ", ")+")")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height), or with the boreal birch styles an albedo PNG path with suffixed companions, a directory, or a prefix (required)")
+	fs.StringVar(&styleStr, "style", tbrkbStylePaper, "birch bark `style` ("+strings.Join(tbrkbValidStyles, ", ")+"), or the boreal birch styles "+strings.Join(tbrchStyleNames, ", "))
 	size := clikit.SizeVar(fs, tbrkbDefaultSize, tbrkbMinSize, tbrkbMaxSize)
-	fs.IntVar(&repeat, "repeat", tbrkbDefaultRepeat, fmt.Sprintf("seamless pattern `repeat` count per tile (%d..%d)", tbrkbMinRepeat, tbrkbMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for bark tint")
-	fs.Float64Var(&wear, "wear", tbrkbDefaultWear, fmt.Sprintf("weathering, peel, and fissure `wear` intensity (%g..%g)", tbrkbMinWear, tbrkbMaxWear))
+	fs.IntVar(&repeat, "repeat", tbrkbDefaultRepeat, fmt.Sprintf("seamless pattern `repeat` count per tile (%d..%d; %d..%d, default %d, with the boreal birch styles)", tbrkbMinRepeat, tbrkbMaxRepeat, tbrchMinRepeat, tbrchMaxRepeat, tbrchDefaultRepeat))
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for bark tint, or with the boreal birch styles a named tint ("+strings.Join(tbrchTintList, ", ")+"; default "+tbrchDefaultTint+")")
+	fs.Float64Var(&wear, "wear", tbrkbDefaultWear, fmt.Sprintf("weathering, peel, and fissure `wear` intensity (%g..%g; the style's own default with the boreal birch styles)", tbrkbMinWear, tbrkbMaxWear))
 	fs.Int64Var(&seed, "seed", tbrkbDefaultSeed, "deterministic integer `seed` for lenticels, scars, and bark variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex barkbirch takes no positional arguments, got %d", len(args))
+		}
+		key := strings.ToLower(strings.TrimSpace(styleStr))
+		if birch, ok := tbrchStyleValues[key]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tbrchRun(a, set, birch, tbrkbArgs{style: key, out: outDir, size: size, repeat: repeat, tint: tintHex, wear: wear, seed: seed, asJSON: asJSON})
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
@@ -226,13 +232,30 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
+// tbrkbArgs are the barkbirch flags the boreal birch styles read.
+type tbrkbArgs struct {
+	style, out, tint string
+	size             *clikit.Size
+	repeat           int
+	wear             float64
+	seed             int64
+	asJSON           bool
+}
+
+func tbrkbPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
 func tbrkbParseStyle(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
 	case tbrkbStylePaper, tbrkbStylePeeling, tbrkbStyleMature:
 		return s, nil
 	default:
-		return "", fmt.Errorf("expected %s, got %q", strings.Join(tbrkbValidStyles, ", "), raw)
+		return "", fmt.Errorf("expected %s, or %s, got %q", strings.Join(tbrkbValidStyles, ", "), strings.Join(tbrchStyleNames, ", "), raw)
 	}
 }
 
