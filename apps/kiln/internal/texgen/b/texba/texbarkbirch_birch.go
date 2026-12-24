@@ -1,7 +1,6 @@
-package texbi
+package texba
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -13,11 +12,15 @@ import (
 	"strings"
 )
 
-var TexbirchCommand = &clikit.Command{
-	Name:    "texbirch",
-	Summary: "Synthesize seamless procedural peeling paper birch, silver birch, and mossy boreal birch bark PBR textures",
-	Define:  tbrchDefine,
+// tbrchStyleValues maps the -style values of gen tex barkbirch that draw the bark kiln gen tex birch drew, before it was merged into barkbirch, to the birch style each draws.
+var tbrchStyleValues = map[string]string{
+	"chalk-white": "paper",
+	"silver":      "silver",
+	"mossy":       "mossy",
 }
+
+// tbrchStyleNames lists tbrchStyleValues in help order.
+var tbrchStyleNames = []string{"chalk-white", "silver", "mossy"}
 
 const (
 	tbrchDefaultStyle  = "paper"
@@ -119,110 +122,93 @@ type tbrchStyleSpec struct {
 	creviceDarken   float64
 }
 
-func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&style, "style", tbrchDefaultStyle, "birch bark `style` ("+strings.Join(tbrchStyleList, ", ")+")")
-	size := clikit.SizeVar(fs, tbrchDefaultSize, tbrchMinSize, tbrchMaxSize)
-	fs.IntVar(&repeat, "repeat", tbrchDefaultRepeat, fmt.Sprintf("periodic bark pattern `repeat` count per tile (%d..%d)", tbrchMinRepeat, tbrchMaxRepeat))
-	fs.StringVar(&tint, "tint", tbrchDefaultTint, "bark color `tint` ("+strings.Join(tbrchTintList, ", ")+")")
-	fs.Float64Var(&wear, "wear", tbrchDefaultWear, "peeling, fissure, and weathering `wear` intensity (0..1; uses style default when omitted)")
-	fs.Int64Var(&seed, "seed", tbrchDefaultSeed, "deterministic integer `seed` for bark features and variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex birch takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex birch requires -o <path>")
-		}
-
-		spec, err := tbrchLookupStyle(style)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		tintKey, err := tbrchValidateTint(tint)
-		if err != nil {
-			return clikit.Usagef("-tint: %v", err)
-		}
-		if err := size.Check(); err != nil {
-			return err
-		}
-		if err := tbrchCheckIntRange("repeat", repeat, tbrchMinRepeat, tbrchMaxRepeat); err != nil {
-			return err
-		}
-		if err := tbrchCheckFloatRange("wear", wear, 0, 1); err != nil {
-			return err
-		}
-
-		wearExplicit := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearExplicit = true
-			}
-		})
-		effectiveWear := wear
-		if !wearExplicit {
-			effectiveWear = spec.defaultWear
-		}
-
-		opts := tbrchOptions{
-			Style:  spec.name,
-			Width:  size.W,
-			Height: size.H,
-			Repeat: repeat,
-			Tint:   tintKey,
-			Wear:   effectiveWear,
-			Seed:   seed,
-		}
-
-		paths := tbrchResolveOutputPaths(out)
-		maps, report := tbrchGenerate(opts, spec)
-		report.Output = paths.Albedo
-		report.OutAlbedo = paths.Albedo
-		report.OutNormal = paths.Normal
-		report.OutRoughness = paths.Roughness
-		report.OutAO = paths.AO
-		report.OutHeight = paths.Height
-
-		if err := tbrchWritePNG(paths.Albedo, maps.albedo); err != nil {
-			return err
-		}
-		if err := tbrchWritePNG(paths.Normal, maps.normal); err != nil {
-			return err
-		}
-		if err := tbrchWritePNG(paths.Roughness, maps.roughness); err != nil {
-			return err
-		}
-		if err := tbrchWritePNG(paths.AO, maps.ao); err != nil {
-			return err
-		}
-		if err := tbrchWritePNG(paths.Height, maps.height); err != nil {
-			return err
-		}
-
-		doc := tbrchResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texbirch"},
-			tbrchReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, peel=%.3f, moss=%.3f, seam=%.4f)\n",
-				report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
-				report.Wear, report.Seed, report.PeelCoverage, report.MossCoverage, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tbrchRun draws a birch style with birch's generator, writing its five maps where its -o put them (a .png albedo path with suffixed companions, a directory, or a prefix); -tint takes its named tints, -wear takes the style's own default when unset, and -size, -repeat, -tint and -seed take its defaults and ranges when unset, so every output birch wrote is written byte for byte.
+func tbrchRun(a *clikit.IO, set map[string]bool, styleKey string, v tbrkbArgs) error {
+	out := strings.TrimSpace(v.out)
+	if out == "" {
+		return clikit.Usagef("gen tex barkbirch requires -o <path>")
 	}
+	w, h := tbrchDefaultSize, tbrchDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
+	repeat := tbrkbPickInt(set, "repeat", v.repeat, tbrchDefaultRepeat)
+	tint := tbrchDefaultTint
+	if set["tint"] {
+		tint = v.tint
+	}
+	seed := v.seed
+	if !set["seed"] {
+		seed = tbrchDefaultSeed
+	}
+
+	spec, err := tbrchLookupStyle(styleKey)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	tintKey, err := tbrchValidateTint(tint)
+	if err != nil {
+		return clikit.Usagef("-tint with -style %s: %v", v.style, err)
+	}
+	if w < tbrchMinSize || w > tbrchMaxSize || h < tbrchMinSize || h > tbrchMaxSize {
+		return clikit.Usagef("-size sides must be between %d and %d with -style %s, got %s", tbrchMinSize, tbrchMaxSize, v.style, v.size)
+	}
+	if err := tbrchCheckIntRange("repeat", repeat, tbrchMinRepeat, tbrchMaxRepeat); err != nil {
+		return err
+	}
+	effectiveWear := spec.defaultWear
+	if set["wear"] {
+		if err := tbrchCheckFloatRange("wear", v.wear, 0, 1); err != nil {
+			return err
+		}
+		effectiveWear = v.wear
+	}
+
+	opts := tbrchOptions{
+		Style:  spec.name,
+		Width:  w,
+		Height: h,
+		Repeat: repeat,
+		Tint:   tintKey,
+		Wear:   effectiveWear,
+		Seed:   seed,
+	}
+
+	paths := tbrchResolveOutputPaths(out)
+	maps, report := tbrchGenerate(opts, spec)
+	report.Output = paths.Albedo
+	report.OutAlbedo = paths.Albedo
+	report.OutNormal = paths.Normal
+	report.OutRoughness = paths.Roughness
+	report.OutAO = paths.AO
+	report.OutHeight = paths.Height
+
+	if err := tbrchWritePNG(paths.Albedo, maps.albedo); err != nil {
+		return err
+	}
+	if err := tbrchWritePNG(paths.Normal, maps.normal); err != nil {
+		return err
+	}
+	if err := tbrchWritePNG(paths.Roughness, maps.roughness); err != nil {
+		return err
+	}
+	if err := tbrchWritePNG(paths.AO, maps.ao); err != nil {
+		return err
+	}
+	if err := tbrchWritePNG(paths.Height, maps.height); err != nil {
+		return err
+	}
+
+	doc := tbrchResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texbarkbirch"},
+		tbrchReport: report,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, peel=%.3f, moss=%.3f, seam=%.4f)\n",
+			report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
+			report.Wear, report.Seed, report.PeelCoverage, report.MossCoverage, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func tbrchCheckIntRange(name string, v, lo, hi int) error {

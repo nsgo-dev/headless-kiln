@@ -8,7 +8,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/a/texa"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/b/texba"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/b/texbi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/b/texbo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/b/texbr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/b/texbu"
@@ -62,7 +61,6 @@ import (
 var texGenerators = slices.Concat(
 	texa.Generators,
 	texba.Generators,
-	texbi.Generators,
 	texbo.Generators,
 	texbr.Generators,
 	texbu.Generators,
