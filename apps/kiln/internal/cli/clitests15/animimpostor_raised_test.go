@@ -85,27 +85,26 @@ func bakeCharacterImpostor(t *testing.T, frame int) characterImpostor {
 	return c
 }
 
-// cameras returns the orthographic camera framing the bounds sphere along dir raised by elevation degrees, in the impostor's scene and in the character's.
-func (c characterImpostor) cameras(dir math3d.Vec3, elevation, aspect float64) (impostor, direct *scene3d.Camera) {
-	return clitest4.RaisedImpostorCamera(c.center.Add(c.toImpostor), c.radius, dir, elevation, aspect), clitest4.RaisedImpostorCamera(c.center.Add(c.toDirect), c.radius, dir, elevation, aspect)
+// cameras returns the orthographic camera along dir raised by elevation degrees, about the bounds sphere's center, in the impostor's scene and in the character's, its view span times the sphere's diameter high.
+func (c characterImpostor) cameras(dir math3d.Vec3, elevation float64, span float32) (impostor, direct *scene3d.Camera) {
+	return clitest4.SpanImpostorCamera(c.center.Add(c.toImpostor), c.radius, dir, elevation, 1, span), clitest4.SpanImpostorCamera(c.center.Add(c.toDirect), c.radius, dir, elevation, 1, span)
 }
 
 // TestAnimimpostorShaderSceneRaised draws a walking character's animated hemisphere impostor in NSGo Game through the animated WGSL shader on the CPU and holds its silhouette to a direct render of the character in the same pose, from cameras raised 15 and 30 degrees off four baked views and off the directions halfway to their neighbours, where the shader's ray-march through each blended view's depth must keep the limbs without drawing where the character is not.
 func TestAnimimpostorShaderSceneRaised(t *testing.T) {
 	c := bakeCharacterImpostor(t, 1)
-	const size = 128
+	// The masks' pixels are the cells' texels, the finest detail the impostor holds, so the bounds sphere is about 56 pixels across, and a stray pixel lies more than one texel off the figure. The CPU interprets the card's ray-march for each pixel the card covers (https://github.com/nsgo-dev/nsgo/issues/5821), so the sphere sits in the middle of a frame that is otherwise empty and costs nothing, but large enough, 128x128, for NSGo's software rasterizer to shade its rows in parallel (https://github.com/nsgo-dev/nsgo/issues/5822).
+	const size, grow = 128, 1
+	span := float32(size * c.m.Cell.WorldHeight / float64(c.m.Cell.Height) / (2 * float64(c.radius)))
+	impostor, direct := clitest4.CPUMasks(t, c.impostor, size), clitest4.CPUMasks(t, c.direct, size)
 	for i, v := range c.views {
-		imp, direct := c.cameras(v, 0, 1)
-		got, _ := clitest4.OpaqueMask(clitest4.RenderCPU(t, c.impostor, imp, size, size))
-		want, _ := clitest4.OpaqueMask(clitest4.RenderCPU(t, c.direct, direct, size, size))
-		if iou := clitest4.MaskIoU(got, want); iou < 0.8 {
+		imp, dir := c.cameras(v, 0, span)
+		if iou := clitest4.MaskIoU(impostor(imp), direct(dir)); iou < 0.8 {
 			t.Errorf("view %d %v: silhouette IoU %.3f against the character, want at least 0.8", i, v, iou)
 		}
 	}
-	clitest4.CheckImpostorFits(t, "character", clitest4.ImpostorProbes(c.views, c.next), size, 2, func(p clitest4.ImpostorProbe) (got, want []bool) {
-		imp, direct := c.cameras(p.Dir, p.Elevation, 1)
-		got, _ = clitest4.OpaqueMask(clitest4.RenderCPU(t, c.impostor, imp, size, size))
-		want, _ = clitest4.OpaqueMask(clitest4.RenderCPU(t, c.direct, direct, size, size))
-		return got, want
+	clitest4.CheckImpostorFits(t, "character", clitest4.ImpostorProbes(c.views, c.next), size, grow, func(p clitest4.ImpostorProbe) (got, want []bool) {
+		imp, dir := c.cameras(p.Dir, p.Elevation, span)
+		return impostor(imp), direct(dir)
 	}, map[float64]float64{15: 0.9, 30: 0.91}, map[float64]float64{15: 0.01, 30: 0.01})
 }

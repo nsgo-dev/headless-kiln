@@ -9,34 +9,14 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
-
-// cpuMasks opens one render session of s, size pixels square, on the CPU for the rest of the test and returns a function that renders it through a camera and returns the opaque mask.
-func cpuMasks(t *testing.T, s *sceneclothedit1.Scene, size int) func(*scene3d.Camera) []bool {
-	t.Helper()
-	sess, err := renderanime.NewSession(s.Built, clitest4.CPURenderOptions(size, size))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sess.Close() })
-	return func(cam *scene3d.Camera) []bool {
-		img, _, err := sess.Frame(cam)
-		if err != nil {
-			t.Fatal(err)
-		}
-		mask, _ := clitest4.OpaqueMask(img)
-		return mask
-	}
-}
 
 // treeImpostor is a tree baked by kiln billboard -mode octahedral with its -shader wgsl, drawn in NSGo Game, next to the tree itself.
 type treeImpostor struct {
@@ -107,9 +87,9 @@ func bakeTreeImpostor(t *testing.T, atlas int) treeImpostor {
 func TestBillboardShaderSceneRaised(t *testing.T) {
 	const atlas = 512
 	tr := bakeTreeImpostor(t, atlas)
-	// The masks draw the bounding sphere as many pixels across as the 8x8 atlas's cells, the finest detail the impostor holds, and a stray pixel lies more than one of them, a 64th of the sphere's diameter, off the tree. The CPU interprets the card's ray-march for each pixel the card covers, about half a millisecond each, so the sphere fills the middle half of a frame twice as wide: the empty border costs nothing, and the frame is large enough for NSGo's software rasterizer to shade its rows in parallel (rasterParallelMinPixels, 128x128, in nsgo's internal/driver/gpu_software.go).
+	// The masks draw the bounding sphere as many pixels across as the 8x8 atlas's cells, the finest detail the impostor holds, and a stray pixel lies more than one of them, a 64th of the sphere's diameter, off the tree. The CPU interprets the card's ray-march for each pixel the card covers, about half a millisecond each (https://github.com/nsgo-dev/nsgo/issues/5821), so the sphere fills the middle half of a frame twice as wide: the empty border costs nothing, and the frame is large enough, 128x128, for NSGo's software rasterizer to shade its rows in parallel (https://github.com/nsgo-dev/nsgo/issues/5822).
 	const size, span, grow = 2 * atlas / 8, 2, 1
-	impostor, direct := cpuMasks(t, tr.impostor, size), cpuMasks(t, tr.direct, size)
+	impostor, direct := clitest4.CPUMasks(t, tr.impostor, size), clitest4.CPUMasks(t, tr.direct, size)
 	for i, v := range tr.views {
 		// From the baked view itself the impostor is the tree's own silhouette.
 		level := clitest4.SpanImpostorCamera(tr.center, tr.radius, v, 0, 1, span)
