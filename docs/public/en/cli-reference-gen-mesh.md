@@ -256,7 +256,7 @@ kiln gen mesh alchemyvat [flags]
 
 ## kiln gen mesh altar
 
-Generate procedural RPG temple altars, enchanting pedestals, gothic shrines and runic slabs.
+Generate procedural RPG temple altars, enchanting pedestals, gothic shrines, runic slabs, standing-stone, cathedral and obsidian altars, and rune altars.
 
 ```sh
 kiln gen mesh altar [flags]
@@ -267,35 +267,18 @@ kiln gen mesh altar [flags]
 | `-accent-color color` | `#D4AF37` | trim metal and emissive glow hex color (#RRGGBB) |
 | `-candles` | `true` | add wax pillar candles with flame tips at the altar corners |
 | `-cloth-color color` | `#7A1F2B` | altar cloth or offering wood hex color (#RRGGBB) |
-| `-depth metres` | `0.9` | overall altar depth in metres |
-| `-height metres` | `1.05` | overall altar height in metres |
+| `-depth metres` | `0.9` | overall altar depth in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
+| `-glow-intensity intensity` | `1` | emissive rune and crystal intensity multiplier with -lit and arcane-enchanting, druidic-table, obsidian-shrine (>= 0) |
+| `-height metres` | `1.05` | overall altar height in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on runes, flames and arcane focus |
 | `-o .glb` |  | output .glb file (required) |
+| `-pillars int` |  | number of surrounding pillars, monoliths or braziers with arcane-enchanting, druidic-table, obsidian-shrine (2..8; 0 uses style default) |
 | `-seed seed` | `1` | deterministic RNG seed for stone and candle variation |
 | `-steps` | `true` | add a stepped stone dais base underneath the altar |
 | `-stone-color color` | `#8A867E` | primary carved stone hex color (#RRGGBB) |
-| `-style style` | `temple` | altar preset style: temple, runic, enchant, shrine, gothic |
-| `-width metres` | `1.8` | overall altar width in metres |
-
-## kiln gen mesh altarstone
-
-Generate procedural druid standing-stone altar, gothic marble cathedral high altar, and obsidian ritual altar GLBs.
-
-```sh
-kiln gen mesh altarstone [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall altar depth in meters (0 uses style default) |
-| `-height height` |  | overall altar height in meters (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing ritual runes, candle flames, and brazier embers |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for rock weathering, moss, and rune variation |
-| `-style style` | `druid` | altar style: druid, cathedral, or obsidian |
-| `-width width` |  | overall altar width in meters (0 uses style default) |
+| `-style style` | `temple` | altar preset style: temple, runic, enchant, shrine, gothic, one of druid, cathedral, obsidian, the druid standing-stone, gothic marble cathedral and obsidian ritual altars, or one of arcane-enchanting, druidic-table, obsidian-shrine, the arcane enchanting, druidic standing-stone table and obsidian shrine rune altars with pillars |
+| `-width metres` | `1.8` | overall altar width in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
 
 ## kiln gen mesh ambulance
 
@@ -409,7 +392,7 @@ kiln gen mesh antenna [flags]
 
 ## kiln gen mesh anvil
 
-Generate procedural RPG blacksmith anvils, stump forge blocks, dwarven runic anvils, and stake anvils.
+Generate procedural RPG blacksmith anvils, stump forge blocks, dwarven runic anvils, stake anvils, and anvil stations with tools.
 
 ```sh
 kiln gen mesh anvil [flags]
@@ -417,37 +400,20 @@ kiln gen mesh anvil [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` |  | overall Z depth in metres with blacksmith, runic-plinth, camp (0 uses style default; else in \[0.2, 20\]) |
 | `-face-color #rrggbb` | `#b8bfc8` | polished hardened steel top face sRGB #rrggbb colour |
 | `-hammer` |  | place a resting blacksmith cross-peen hammer on the anvil face |
-| `-height metres` |  | total prop height in metres (0 uses 0.35 bare or 0.85 with stand/stump/stake) |
+| `-height metres` |  | total prop height in metres (0 uses 0.35 bare or 0.85 with stand/stump/stake), or 0 for the style default or in \[0.2, 20\] with blacksmith, runic-plinth, camp |
 | `-iron-color #rrggbb` | `#34383e` | forged iron body sRGB #rrggbb colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `0.72` | overall horn-to-heel anvil length in metres (> 0) |
+| `-length metres` | `0.72` | overall horn-to-heel anvil length in metres (> 0), or 0 for the style default or in \[0.2, 20\] with blacksmith, runic-plinth, camp |
+| `-lit` | `true` | enable glowing red-hot billet and forge ember accents with blacksmith, runic-plinth, camp |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle organic variation |
 | `-stand` |  | mount the anvil on a banded wooden tree-stump stand block |
-| `-style style` | `london` | anvil style: london, continental, dwarven, stump, or stake |
+| `-style style` | `london` | anvil style: london, continental, dwarven, stump, stake, or one of blacksmith, runic-plinth, camp, the London-pattern oak-stump, dwarven runic stone-plinth and camp field anvil stations |
+| `-tools` | `true` | include cross-peen hammer, iron tongs and forged steel billet on the anvil face with blacksmith, runic-plinth, camp |
 | `-wood-color #rrggbb` | `#6b472a` | timber stump and hammer handle sRGB #rrggbb colour |
-
-## kiln gen mesh anvilforge
-
-Generate procedural blacksmith anvil crafting station GLBs (London-pattern oak-stump anvil, Dwarven runic stone-plinth anvil, and camp field anvil).
-
-```sh
-kiln gen mesh anvilforge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall Z depth in metres (0 uses style default; else in \[0.2, 20\]) |
-| `-height height` |  | overall Y height in metres (0 uses style default; else in \[0.2, 20\]) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing red-hot forged steel billet and forge ember accents |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for bark, coal, and surface variation |
-| `-style style` | `blacksmith` | anvil forge station style: blacksmith, dwarven, camp |
-| `-tools` | `true` | include blacksmith cross-peen hammer, iron tongs, and forged steel billet on the anvil face |
-| `-width width` |  | overall X width in metres (0 uses style default; else in \[0.2, 20\]) |
 
 ## kiln gen mesh apothecary
 
@@ -584,25 +550,6 @@ kiln gen mesh arch [flags]
 | `-span span` | `3` | clear inner opening span between piers in meters (> 0) |
 | `-style style` | `roman` | archway style: roman, gothic, torii, ruin, or scifi |
 | `-trim-color color` |  | optional trim/keystone/glow color override in #RRGGBB hex |
-
-## kiln gen mesh archbridge
-
-Generate procedural pedestrian arch bridge GLBs (medieval stone humpback, japanese taiko-bashi, venetian marble canal footbridge).
-
-```sh
-kiln gen mesh archbridge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth meters` | `3.2` | bridge walkway breadth along Z in meters (1.2..10) |
-| `-height meters` | `3.2` | arch crown height in meters (1.2..10) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lamps` | `true` | include bridgehead lanterns or canal lamp posts with emissive glow |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic variation seed |
-| `-style style` | `medieval` | arch bridge style: medieval, japanese, or venetian |
-| `-width meters` | `10` | bridge span length along X in meters (4..30) |
 
 ## kiln gen mesh archery
 
@@ -1763,7 +1710,7 @@ kiln gen mesh birdhouse [flags]
 
 ## kiln gen mesh blacksmithforge
 
-Generate procedural medieval, dwarven, and portable field blacksmith hearth forge GLBs.
+Generate procedural medieval, dwarven, and portable field blacksmith hearth forge GLBs, stone and smelter hearths, and smithy forge stations.
 
 ```sh
 kiln gen mesh blacksmithforge [flags]
@@ -1772,16 +1719,16 @@ kiln gen mesh blacksmithforge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bellows` | `true` | include side double-chamber pleated leather bellows or hand-crank blower |
-| `-depth depth` | `1.45` | hearth body depth in meters (0.7..4.0) |
-| `-height height` | `3.1` | total chimney or hood height in meters (1.2..7.0) |
+| `-depth depth` | `1.45` | hearth body depth in meters (0.7..4.0; 0.5..4.5 and default 1.2 with stone-arch, vaulted-smelter, portable; > 0 and default 2.2 with village, armorer, subterranean) |
+| `-height height` | `3.1` | total chimney or hood height in meters (1.2..7.0; 1.0..8.0 and default 2.8 with stone-arch, vaulted-smelter, portable; > 0 and default 2.6 with village, armorer, subterranean) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing hot charcoal embers and incandescent heating sword billet |
 | `-material preset` |  | material preset: stone, brick, basalt, or castiron (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal bed, firewood, and stone variation |
-| `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, or field |
+| `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, field, one of stone-arch, vaulted-smelter, portable, the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of village, armorer, subterranean, the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack |
 | `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
-| `-width width` | `2.2` | hearth body width in meters (0.9..6.0) |
+| `-width width` | `2.2` | hearth body width in meters (0.9..6.0; 0.6..6.0 and default 1.8 with stone-arch, vaulted-smelter, portable; > 0 and default 3.2 with village, armorer, subterranean) |
 
 ## kiln gen mesh bleachers
 
@@ -2301,7 +2248,7 @@ kiln gen mesh brazier [flags]
 
 ## kiln gen mesh bridgearch
 
-Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs.
+Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs, and medieval, taiko and Venetian footbridges.
 
 ```sh
 kiln gen mesh bridgearch [flags]
@@ -2310,15 +2257,15 @@ kiln gen mesh bridgearch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-arches count` |  | arch span count (1..6; 0 uses style default) |
-| `-height height` |  | bridge height along Y in meters (0 uses style default) |
+| `-height height` |  | bridge height along Y in meters (0 uses style default; 1.2..10, default 3.2, with medieval, taiko-footbridge, venetian) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall bridge length along X in meters (0 uses style default) |
-| `-lit` |  | add bridge lanterns with warm emissive glow |
+| `-length length` |  | overall bridge length along X in meters (0 uses style default; 4..30, default 10, with medieval, taiko-footbridge, venetian) |
+| `-lit` |  | add bridge lanterns with warm emissive glow (default true with medieval, taiko-footbridge, venetian) |
 | `-material preset` |  | material preset: granite, sandstone, weathered, riveted, rusted, vermilion, or cedar (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, plank, and weathering variation |
-| `-style style` | `stone` | bridge style: stone, steel, or timber |
-| `-width width` |  | roadway width along Z in meters (0 uses style default) |
+| `-style style` | `stone` | bridge style: stone, steel, timber, or one of medieval, taiko-footbridge, venetian, the medieval stone humpback, Japanese taiko-bashi and Venetian marble canal footbridges |
+| `-width width` |  | roadway width along Z in meters (0 uses style default; 1.2..10, default 3.2, with medieval, taiko-footbridge, venetian) |
 
 ## kiln gen mesh bridgecrane
 
@@ -2783,7 +2730,7 @@ kiln gen mesh canal [flags]
 
 ## kiln gen mesh candelabra
 
-Generate procedural candelabra, floor candlestand, gothic sconce, menorah, and melted-wax candle cluster GLBs.
+Generate procedural candelabra, floor candlestand, gothic sconce, menorah, melted-wax candle cluster, and standing baluster candelabra GLBs.
 
 ```sh
 kiln gen mesh candelabra [flags]
@@ -2791,13 +2738,18 @@ kiln gen mesh candelabra [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-arms arms` | `5` | number of candle arms (3, 5, or 7) |
+| `-arms arms` | `5` | number of candle arms (3, 5, or 7; 4..16 and default 8 with -preset baluster) |
+| `-candle-color #RRGGBB` | `#f2ead6` | wax candle sRGB #RRGGBB base color with -preset baluster |
 | `-drips` | `true` | include melted wax drip ridges |
+| `-drop height` | `1.4` | standing height in metres with -preset baluster (> 0) |
 | `-finish finish` | `brass` | metal finish: brass, silver, iron, gilded, or weathered |
+| `-frame-color #RRGGBB` |  | frame sRGB #RRGGBB base color with -preset baluster (empty uses #c49e52) |
+| `-glow-color #RRGGBB` | `#ff9e3d` | emissive flame sRGB #RRGGBB glow color with -preset baluster |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive teardrop candle flames |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `table` | candelabra preset: table, floor, gothic, wall, menorah, or melted |
+| `-preset preset` | `table` | candelabra preset: table, floor, gothic, wall, menorah, melted, or baluster, the standing candelabra with a pedestal base, baluster stem and S-curved branches |
+| `-radius radius` | `0.9` | branch radius in metres with -preset baluster (> 0) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for candle height and wax drip variation |
 
@@ -3459,7 +3411,7 @@ kiln gen mesh chaiselounge [flags]
 
 ## kiln gen mesh chandelier
 
-Generate procedural overhead chandelier and candelabra lighting fixtures (wheel, gothic, crystal, candelabra, industrial) with PBR frame, wax, and emissive flame materials.
+Generate procedural overhead chandelier lighting fixtures (wheel, gothic, crystal, industrial, iron, baroque-crystal, antler) with PBR frame, wax, and emissive flame materials.
 
 ```sh
 kiln gen mesh chandelier [flags]
@@ -3468,37 +3420,20 @@ kiln gen mesh chandelier [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-candle-color #RRGGBB` | `#f2ead6` | wax candle or lamp diffuser sRGB #RRGGBB base color |
-| `-drop drop` | `1.4` | suspension drop height in metres (> 0; standing height for candelabra) |
+| `-depth depth` |  | overall chandelier depth along Z in meters with iron, baroque-crystal, antler (0 = style default; else 0.5..5) |
+| `-drop drop` | `1.4` | suspension drop height in metres (> 0) |
 | `-frame-color #RRGGBB` |  | frame material sRGB #RRGGBB base color (empty uses style default) |
 | `-glow-color #RRGGBB` | `#ff9e3d` | emissive flame or bulb sRGB #RRGGBB glow color |
+| `-height height` |  | overall chandelier height along +Y in meters with iron, baroque-crystal, antler (0 = style default; else 0.5..5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights lights` | `8` | number of candles or pendant lights around the fixture (4..16) |
+| `-lights lights` | `8` | number of candles or pendant lights around the fixture (4..16; default 8 with iron, baroque-crystal, antler) |
 | `-lit` | `true` | generate glowing emissive flames or bulbs (false for unlit fixture) |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.9` | outer ring radius in metres (> 0) |
 | `-seed seed` | `1` | random seed for deterministic candle and cord height variation |
-| `-style style` | `wheel` | fixture style: wheel, gothic, crystal, candelabra, or industrial |
+| `-style style` | `wheel` | fixture style: wheel, gothic, crystal, industrial, or one of iron, baroque-crystal, antler, the medieval wrought-iron wheel, Baroque crystal palace and rustic antler lodge chandeliers (kiln gen mesh candelabra -preset baluster builds the standing candelabra) |
 | `-tiers tiers` | `1` | number of stacked rings for gothic and crystal tiers (1..3) |
-
-## kiln gen mesh chandeliers
-
-Generate procedural hanging ceiling chandeliers (medieval wrought-iron wheel, Baroque crystal palace, and rustic antler lodge).
-
-```sh
-kiln gen mesh chandeliers [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-candles int` | `8` | number of candle holders around the main tier (4..16) |
-| `-depth depth` |  | overall chandelier depth along Z in meters (0 = style default) |
-| `-height height` |  | overall chandelier height along +Y in meters (0 = style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | add glowing teardrop flames above candle wicks |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for candle heights, wax drips, and organic variation |
-| `-style style` | `iron` | chandelier style: iron, crystal, or antler |
-| `-width width` |  | overall chandelier width along X in meters (0 = style default) |
+| `-width width` |  | overall chandelier width along X in meters with iron, baroque-crystal, antler (0 = style default; else 0.5..5) |
 
 ## kiln gen mesh chariot
 
@@ -4539,6 +4474,26 @@ kiln gen mesh crabtrap [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for slat, rope, and ballast variation |
 | `-style style` | `lobster` | trap style: lobster, kingcrab, or creel |
 | `-width metres` |  | trap width along X in metres (0 uses style default) |
+
+## kiln gen mesh craftstation
+
+Generate procedural RPG blacksmith crafting station GLBs (quench, grindstone, weaponrack, tanning, alchemy).
+
+```sh
+kiln gen mesh craftstation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | style accent color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | forged hardware base color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-scale scale` | `1` | overall size scale multiplier (0.5..2.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry and placement variation |
+| `-stocked` | `true` | populate station with props (blades, glowing flasks, resting tongs/ingots, tools) |
+| `-style style` | `quench` | station style: quench, grindstone, weaponrack, tanning, or alchemy (kiln gen mesh grindstone builds full sharpening wheels) |
+| `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh crane
 
@@ -6215,7 +6170,7 @@ kiln gen mesh fireplace [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone, coal, and flame variation |
 | `-stone-color color` |  | stone/body material base color in #RRGGBB hex (empty uses style default) |
-| `-style style` | `stone` | fireplace style: stone, victorian, stove, forge, or modern |
+| `-style style` | `stone` | fireplace style: stone, victorian, stove, forge, or modern (forge is a fireplace-sized hearth; kiln gen mesh blacksmithforge builds full blacksmith forge stations) |
 | `-trim-color color` |  | mantel/trim material base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `1.8` | overall fireplace width in meters (> 0; auto-scaled compact for stove when unset) |
 
@@ -6581,46 +6536,6 @@ kiln gen mesh forcefield [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for panel and emitter micro-detail |
 | `-style style` | `gate` | forcefield style: gate, cover, or lasergrid |
 | `-width width` |  | overall barrier width in meters (0 uses style default) |
-
-## kiln gen mesh forge
-
-Generate procedural RPG blacksmith crafting station GLBs (grindstone, quench, weaponrack, tanning, alchemy).
-
-```sh
-kiln gen mesh forge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-accent-color color` |  | style accent color in #RRGGBB hex (empty uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metal-color color` |  | forged hardware base color in #RRGGBB hex (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-scale scale` | `1` | overall size scale multiplier (0.5..2.0) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry and placement variation |
-| `-stocked` | `true` | populate station with props (blades, glowing flasks, resting tongs/ingots, tools) |
-| `-style style` | `grindstone` | station style: grindstone, quench, weaponrack, tanning, or alchemy |
-| `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
-
-## kiln gen mesh forgehearth
-
-Generate procedural blacksmith forge hearth, leather bellows, and quench barrel GLBs (medieval, dwarven, portable).
-
-```sh
-kiln gen mesh forgehearth [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bellows` | `true` | include side bellows or centrifugal blower assembly |
-| `-depth depth` | `1.2` | hearth body depth in meters (0.5..4.5) |
-| `-height height` | `2.8` | total chimney height in meters (1.0..8.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | include glowing forge coals and red-hot steel blade blank |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for masonry and coal variation |
-| `-style style` | `medieval` | forge hearth style: medieval, dwarven, or portable |
-| `-width width` | `1.8` | hearth body width in meters (0.6..6.0) |
 
 ## kiln gen mesh forklift
 
@@ -7038,7 +6953,7 @@ kiln gen mesh garbage [flags]
 
 ## kiln gen mesh gargoyle
 
-Generate procedural gothic stone gargoyle statue, waterspout grotesque, winged sentinel, gatepost guardian, awakened boss, and corbel bust GLBs.
+Generate procedural gothic stone gargoyle statue, waterspout grotesque, winged sentinel, gatepost guardian, awakened boss, corbel bust, and gargoyle perch GLBs.
 
 ```sh
 kiln gen mesh gargoyle [flags]
@@ -7046,35 +6961,19 @@ kiln gen mesh gargoyle [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth metres` |  | target overall depth along Z in metres with horned, chimera, mossy-abbey (0 uses preset default) |
 | `-finish finish` | `limestone` | stone/metal finish: limestone, granite, mossy, obsidian, or bronze |
+| `-height metres` |  | target overall height along Y in metres with horned, chimera, mossy-abbey (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | include glowing sentinel eyes and rune accents |
+| `-lit` |  | include glowing sentinel eyes and rune accents, or glowing eye sockets and corbel lantern with horned, chimera, mossy-abbey |
 | `-moss` |  | include weathered moss caps on plinth and shoulders |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `perched` | gargoyle preset: perched, waterspout, winged, guardian, awakened, or bust |
+| `-preset preset` | `perched` | gargoyle preset: perched, waterspout, winged, guardian, awakened, bust, or one of horned, chimera, mossy-abbey, the horned perch, dragon-chimera parapet waterspout and mossy abbey statue sized by -width, -depth and -height |
 | `-scale float` | `1` | uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
+| `-width metres` |  | target overall width along X in metres with horned, chimera, mossy-abbey (0 uses preset default) |
+| `-wings factor` | `0.65` | wing opening factor from 0 (folded) to 1 (wide open) with horned, chimera, mossy-abbey; the other presets take -wingspan |
 | `-wingspan float` | `1` | wing spread multiplier (0.6..1.8) |
-
-## kiln gen mesh gargoyleperch
-
-Generate procedural gothic stone gargoyle perches, dragon-chimera parapet waterspouts, and mossy abbey statues.
-
-```sh
-kiln gen mesh gargoyleperch [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | target overall depth along Z in metres (0 uses style default) |
-| `-height metres` |  | target overall height along Y in metres (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | enable eerie glowing eye sockets and perched corbel lantern glow |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for weathering, moss, and stone variation |
-| `-style style` | `horned` | gargoyle perch style: horned, chimera, or mossy |
-| `-width metres` |  | target overall width along X in metres (0 uses style default) |
-| `-wings factor` | `0.65` | wing spread opening factor from 0.0 (folded) to 1.0 (wide open) |
 
 ## kiln gen mesh gasmask
 
@@ -7535,30 +7434,9 @@ kiln gen mesh granary [flags]
 | `-style style` | `staddle` | granary style: staddle, takayuka, or corncrib |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
-## kiln gen mesh grandfather
-
-Generate procedural tall-case grandfather clock GLBs (Georgian mahogany, Gothic mansion, and steampunk observatory).
-
-```sh
-kiln gen mesh grandfather [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall clock plinth depth in meters (0 = style default) |
-| `-height height` |  | overall clock height in meters (0 = style default) |
-| `-hour hours` | `10.15` | clock hand time position in hours (0.0..12.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable softly backlit moonphase, clock dial, and vacuum tube glow |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for chime weight stagger and mechanical details |
-| `-style style` | `georgian` | clock style: georgian, gothic, or steampunk |
-| `-swing degrees` | `8` | pendulum swing angle in degrees (-15..15) |
-| `-width width` |  | overall clock plinth width in meters (0 = style default) |
-
 ## kiln gen mesh grandfatherclock
 
-Generate procedural longcase pendulum grandfather clock GLBs with chime weights and moonphase dial (colonial, gothic, modern).
+Generate procedural longcase pendulum grandfather clock GLBs with chime weights and moonphase dial (colonial, gothic, modern, georgian, gothic-mansion, steampunk).
 
 ```sh
 kiln gen mesh grandfatherclock [flags]
@@ -7566,17 +7444,17 @@ kiln gen mesh grandfatherclock [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth depth` | `0.34` | cabinet depth in meters (0.15..1.5) |
-| `-height height` | `2.15` | overall height in meters (0.8..5.0) |
-| `-hour hour` | `10` | clock hour hand position (0..12) |
+| `-depth depth` | `0.34` | cabinet depth in meters (0.15..1.5; 0 for the style default or 0.22..0.90 with georgian, gothic-mansion, steampunk) |
+| `-height height` | `2.15` | overall height in meters (0.8..5.0; 0 for the style default or 1.40..4.20 with georgian, gothic-mansion, steampunk) |
+| `-hour hour` | `10` | clock hour hand position (0..12; default 10.15 with georgian, gothic-mansion, steampunk) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable warm backlit dial and interior cabinet glow |
 | `-minute minute` | `10` | clock minute hand position (0..60) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for weight heights and moonphase angle |
-| `-style style` | `colonial` | grandfather clock style: colonial, gothic, or modern |
-| `-swing swing` | `0.25` | pendulum swing deflection (-1..1) |
-| `-width width` | `0.56` | cabinet width in meters (0.25..2.0) |
+| `-style style` | `colonial` | grandfather clock style: colonial, gothic, modern, or one of georgian, gothic-mansion, steampunk, the Georgian mahogany, Gothic mansion and steampunk observatory tall-case clocks |
+| `-swing swing` | `0.25` | pendulum swing deflection (-1..1), or angle in degrees (-15..15, default 8) with georgian, gothic-mansion, steampunk |
+| `-width width` | `0.56` | cabinet width in meters (0.25..2.0; 0 for the style default or 0.35..1.40 with georgian, gothic-mansion, steampunk) |
 
 ## kiln gen mesh grandpiano
 
@@ -10360,32 +10238,9 @@ kiln gen mesh mechhead [flags]
 | `-style style` | `gundam` | mecha head style: gundam, cyclops, or titan |
 | `-width width` |  | overall head width in meters (0 uses style default) |
 
-## kiln gen mesh mechleg
-
-Generate procedural giant mech leg assembly GLBs (chicken, heavy, spider).
-
-```sh
-kiln gen mesh mechleg [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-armor` | `true` | include outer chamfered armor plates, kneecap shields, and thigh shrouds |
-| `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
-| `-finish finish` |  | armor paint finish: olive, gunmetal, desert, arctic, or industrial (empty uses style default) |
-| `-height meters` |  | optional target height along Y in meters (0 uses style default) |
-| `-hydraulics` | `true` | include hydraulic shock pistons and rubber cable conduits |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for mechanical bolt phase and conduit variation |
-| `-segments segments` | `16` | radial segments for cylindrical drums, pistons, and cables (8..32) |
-| `-side side` | `right` | leg side: right or left (mirrors geometry across X) |
-| `-style style` | `chicken` | mech leg style: chicken (reverse-joint), heavy (assault walker), or spider (quadruped strut) |
-| `-width meters` |  | optional target width along X in meters (0 uses style default) |
-
 ## kiln gen mesh mechlegs
 
-Generate procedural bipedal and quadruped mech lower-chassis walker legs GLBs (reverse, biped, quad).
+Generate procedural bipedal and quadruped mech lower-chassis walker legs GLBs (reverse, biped, quad), or a single leg with -side.
 
 ```sh
 kiln gen mesh mechlegs [flags]
@@ -10393,13 +10248,17 @@ kiln gen mesh mechlegs [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-armor` | `true` | include armor plates, kneecap shields and thigh shrouds with -side |
 | `-depth depth` |  | overall stance depth in meters (0 uses style default; otherwise 0.5..40.0) |
 | `-height height` |  | overall mech legs height to turret ring in meters (0 uses style default; otherwise 0.5..40.0) |
+| `-hydraulics` | `true` | include hydraulic shock pistons and cable conduits with -side |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing servo status rings and chassis warning indicators |
-| `-material preset` |  | armor material preset: military, industrial, desert, arctic, stealth, or crimson (default depends on style) |
+| `-material preset` |  | armor material preset: military, industrial, desert, arctic, stealth, or crimson, or olive, gunmetal, desert, arctic or industrial paint with -side (default depends on style) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for armor panel and conduit variation |
+| `-segments segments` | `16` | radial segments for drums, pistons and cables with -side (8..32) |
+| `-side right` |  | build a single leg, right or left (mirrored across X), instead of the whole chassis: the reverse-joint chicken leg, heavy assault walker leg or spider strut for reverse, biped and quad |
 | `-stride stride` |  | walking stride pose offset in \[0.0, 1.0\] (0 = neutral stance, 1 = full stride) |
 | `-style style` | `reverse` | mech legs style: reverse, biped, or quad |
 | `-width width` |  | overall stance width in meters (0 uses style default; otherwise 0.5..40.0) |
@@ -13556,27 +13415,6 @@ kiln gen mesh ruinedwall [flags]
 | `-style style` | `castle` | ruined wall style: castle, concrete, or temple |
 | `-width width` | `6` | wall section width along X in meters (1.5..30.0) |
 
-## kiln gen mesh runealtar
-
-Generate procedural RPG rune altar GLBs (enchanting, druidic, obsidian).
-
-```sh
-kiln gen mesh runealtar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | altar footprint depth in meters (0 uses style default) |
-| `-glow-intensity intensity` | `1` | emissive rune and crystal intensity multiplier with -lit (>= 0) |
-| `-height height` |  | overall altar height in meters (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | light the runes and crystals with emissive glow |
-| `-o file` |  | output GLB file (required) |
-| `-pillars int` |  | number of surrounding pillars, monoliths, or braziers (2..8; 0 uses style default) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-style style` | `enchanting` | altar style: enchanting, druidic, or obsidian |
-| `-width width` |  | altar footprint width in meters (0 uses style default) |
-
 ## kiln gen mesh runestone
 
 Generate procedural RPG waystone, Nordic runestone, shattered arcane pillar, Celtic druid stone, obsidian stele, and shrine GLBs.
@@ -14792,25 +14630,6 @@ kiln gen mesh smith [flags]
 | `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (preset default if empty) |
 | `-width width` | `4.6` | workshop width along Z in meters (> 0) |
 | `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (preset default if empty) |
-
-## kiln gen mesh smithy
-
-Generate procedural medieval blacksmith forge, field armorer anvil station, and dwarven great forge GLBs (village, field, dwarven).
-
-```sh
-kiln gen mesh smithy [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` | `2.2` | overall station depth in metres (> 0) |
-| `-height metres` | `2.6` | overall station height in metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable emissive glow on hot forge coals and molten crucible |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for coal, stone, and prop variation |
-| `-style style` | `village` | smithy style: village, field, or dwarven |
-| `-width metres` | `3.2` | overall station width in metres (> 0) |
 
 ## kiln gen mesh smokehouse
 
