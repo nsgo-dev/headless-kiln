@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
@@ -27,6 +28,7 @@ func thcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	var asJSON bool
 	fs.IntVar(&o.Width, "width", mediatrimsheet.DefaultTexHairCardWidth, fmt.Sprintf("atlas `width` in pixels (%d..%d)", mediatrimsheet.MinTexHairCardDim, mediatrimsheet.MaxTexHairCardDim))
 	fs.IntVar(&o.Height, "height", mediatrimsheet.DefaultTexHairCardHeight, fmt.Sprintf("atlas `height` in pixels (%d..%d)", mediatrimsheet.MinTexHairCardDim, mediatrimsheet.MaxTexHairCardDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &o.Width, &o.Height, mediatrimsheet.MinTexHairCardDim, mediatrimsheet.MaxTexHairCardDim)
 	fs.IntVar(&o.Tiles, "tiles", mediatrimsheet.DefaultTexHairCardTiles, fmt.Sprintf("equal-width strand tiles `N` side by side (%d..%d); pass the same N to haircard -atlas-tiles", mediatrimsheet.MinTexHairCardTiles, mediatrimsheet.MaxTexHairCardTiles))
 	fs.IntVar(&o.Strands, "strands", mediatrimsheet.DefaultTexHairCardStrands, fmt.Sprintf("strands `N` per tile (%d..%d)", mediatrimsheet.MinTexHairCardStrands, mediatrimsheet.MaxTexHairCardStrands))
 	fs.IntVar(&o.Clumps, "clumps", mediatrimsheet.DefaultTexHairCardClumps, fmt.Sprintf("clumps `N` per tile (%d..%d)", mediatrimsheet.MinTexHairCardClumps, mediatrimsheet.MaxTexHairCardClumps))
@@ -51,6 +53,9 @@ func thcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clicore.Usagef("gen tex haircard takes no positional arguments, got %d", len(args))
 		}
