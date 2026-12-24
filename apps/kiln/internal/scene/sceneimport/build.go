@@ -161,6 +161,8 @@ type ixMesh struct {
 	points []int
 	// uvSets are the UV sets after uv, written as TEXCOORD_1 on, v up as uv.
 	uvSets [][][2]float64
+	// cols are the colour sets after col, written as COLOR_1 on, over a white COLOR_0 in a part whose material does not draw col.
+	cols [][][4]float64
 	// targets are the mesh's morph targets, which an ixDraw's morph names.
 	targets []ixTarget
 	// custom are the mesh's custom vertex attributes, written as glTF attributes of their names.
@@ -642,6 +644,13 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 				c := m.col[v]
 				colors = append(colors, math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: float32(c[3])})
 			}
+			for i, set := range m.cols {
+				if i == len(mesh.ExtraColors) {
+					mesh.ExtraColors = append(mesh.ExtraColors, make([]math3d.Vec4, 0, len(used)))
+				}
+				c := set[v]
+				mesh.ExtraColors[i] = append(mesh.ExtraColors[i], math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: float32(c[3])})
+			}
 		}
 		for _, c := range m.custom {
 			a := render3d.VertexAttribute{Format: c.format, Components: c.comps, Data: make([]float32, 0, len(used)*c.comps)}
@@ -660,6 +669,9 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 		useColor := colors != nil && (mi < 0 || d.colorMats[mi])
 		if useColor {
 			mesh.LinearColors = colors
+		} else if mesh.ExtraColors != nil {
+			// glTF numbers colour sets from COLOR_0; a white one leaves the material drawing as it does without colours.
+			mesh.LinearColors = slices.Repeat([]math3d.Vec4{{X: 1, Y: 1, Z: 1, W: 1}}, len(mesh.Positions))
 		}
 		if mesh.Normals == nil {
 			if d.skin != nil || d.morph != nil {
