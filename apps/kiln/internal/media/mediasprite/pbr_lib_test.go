@@ -40,7 +40,8 @@ func TestBakePBRMaterialAll16SeamlessNormalsAndStats(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			res, err := BakePBRMaterial(PBRBakeOptions{
 				Material:       mat,
-				Size:           64,
+				Width:          64,
+				Height:         64,
 				Scale:          1,
 				Wear:           0.0,
 				NormalStrength: 2.5,
@@ -129,7 +130,8 @@ func TestBakePBRMaterialPhysicalProperties(t *testing.T) {
 		t.Helper()
 		res, err := BakePBRMaterial(PBRBakeOptions{
 			Material: mat,
-			Size:     64,
+			Width:    64,
+			Height:   64,
 			Scale:    1,
 			Wear:     wear,
 			Seed:     1,
@@ -189,7 +191,8 @@ func TestBakePBRMaterialPhysicalProperties(t *testing.T) {
 func TestBakePBRMaterialDeterminismAndSeedVariation(t *testing.T) {
 	opts := PBRBakeOptions{
 		Material:       PBRMaterialCobblestone,
-		Size:           64,
+		Width:          64,
+		Height:         64,
 		Scale:          2,
 		Wear:           0.25,
 		NormalStrength: 3.0,
@@ -226,8 +229,10 @@ func TestBakePBRMaterialValidation(t *testing.T) {
 		opts PBRBakeOptions
 	}{
 		{"bad material", PBRBakeOptions{Material: "obsidian"}},
-		{"size too small", PBRBakeOptions{Material: PBRMaterialBrick, Size: 8}},
-		{"size too large", PBRBakeOptions{Material: PBRMaterialBrick, Size: 8192}},
+		{"size too small", PBRBakeOptions{Material: PBRMaterialBrick, Width: 8, Height: 8}},
+		{"size too large", PBRBakeOptions{Material: PBRMaterialBrick, Width: 8192, Height: 8192}},
+		{"width too small", PBRBakeOptions{Material: PBRMaterialBrick, Width: 8, Height: 64}},
+		{"height too large", PBRBakeOptions{Material: PBRMaterialBrick, Width: 64, Height: 8192}},
 		{"scale negative", PBRBakeOptions{Material: PBRMaterialBrick, Scale: -1}},
 		{"scale too large", PBRBakeOptions{Material: PBRMaterialBrick, Scale: 32}},
 		{"wear negative", PBRBakeOptions{Material: PBRMaterialBrick, Wear: -0.1}},

@@ -110,7 +110,8 @@ func pbrMaterialDescription(m PBRMaterial) string {
 // PBRBakeOptions configures seamless tileable procedural PBR material synthesis.
 type PBRBakeOptions struct {
 	Material       PBRMaterial // material preset (empty defaults to DefaultPBRMaterial)
-	Size           int         // square output resolution in pixels (0 defaults to DefaultPBRSize)
+	Width          int         // output width in pixels (0 defaults to DefaultPBRSize)
+	Height         int         // output height in pixels (0 defaults to DefaultPBRSize)
 	Scale          int         // integer tiling repeat count >= 1 (0 defaults to DefaultPBRScale)
 	Wear           float64     // weathering/grime/roughness boost in [0, 1]
 	NormalStrength float64     // tangent-space normal slope multiplier (0 defaults to DefaultPBRNormalStrength)
@@ -128,7 +129,8 @@ type PBRChannelStats struct {
 type PBRMaterialManifest struct {
 	Material         PBRMaterial     `json:"material"`
 	Description      string          `json:"description"`
-	Size             int             `json:"size"`
+	Size             int             `json:"size,omitempty"`       // side of a square bake
+	Resolution       []int           `json:"resolution,omitempty"` // width and height of a non-square bake
 	Scale            int             `json:"scale"`
 	Wear             float64         `json:"wear"`
 	NormalStrength   float64         `json:"normalStrength"`
@@ -147,7 +149,7 @@ type PBRMaterialManifest struct {
 type PBRBakeResult struct {
 	Material         PBRMaterial
 	Description      string
-	Size             int
+	Resolution       [2]int // width and height in pixels
 	Scale            int
 	Wear             float64
 	NormalStrength   float64
@@ -185,12 +187,15 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 		}
 	}
 
-	size := opts.Size
-	if size == 0 {
-		size = DefaultPBRSize
+	w, h := opts.Width, opts.Height
+	if w == 0 {
+		w = DefaultPBRSize
 	}
-	if size < MinPBRSize || size > MaxPBRSize {
-		return nil, fmt.Errorf("size must be between %d and %d, got %d", MinPBRSize, MaxPBRSize, size)
+	if h == 0 {
+		h = DefaultPBRSize
+	}
+	if w < MinPBRSize || w > MaxPBRSize || h < MinPBRSize || h > MaxPBRSize {
+		return nil, fmt.Errorf("size must be between %d and %d per side, got %dx%d", MinPBRSize, MaxPBRSize, w, h)
 	}
 
 	scale := opts.Scale
@@ -214,27 +219,28 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 		return nil, fmt.Errorf("normal-strength must be > 0, got %v", opts.NormalStrength)
 	}
 
-	albedo := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normal := image.NewNRGBA(image.Rect(0, 0, size, size))
-	orm := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewGray(image.Rect(0, 0, size, size))
-	heights := make([]float64, size*size)
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normal := image.NewNRGBA(image.Rect(0, 0, w, h))
+	orm := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	heights := make([]float64, w*h)
 
 	baseSeed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	aoMin, aoMax, aoSum := 1.0, 0.0, 0.0
 	rMin, rMax, rSum := 1.0, 0.0, 0.0
 	mMin, mMax, mSum := 1.0, 0.0, 0.0
 
-	for y := range size {
-		v := (float64(y) + 0.5) * invSize
+	for y := range h {
+		v := (float64(y) + 0.5) * invH
 		aRow := y * albedo.Stride
 		oRow := y * orm.Stride
 		hRow := y * heightImg.Stride
-		fRow := y * size
-		for x := range size {
-			u := (float64(x) + 0.5) * invSize
+		fRow := y * w
+		for x := range w {
+			u := (float64(x) + 0.5) * invW
 			s := evalPBRMaterial(mat, u, v, scale, baseSeed)
 			if wear > 0 {
 				s = applyPBRWear(s, u, v, scale, wear, baseSeed)
@@ -288,14 +294,14 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 		}
 	}
 
-	writePeriodicNormals(normal, size, heights, normalStrength)
-	tileErr := computeTileabilityError(albedo, orm, heights, size)
+	writePeriodicNormals(normal, w, h, heights, normalStrength)
+	tileErr := computeTileabilityError(albedo, orm, heights, w, h)
 
-	invN := 1.0 / float64(size*size)
+	invN := 1.0 / float64(w*h)
 	return &PBRBakeResult{
 		Material:         mat,
 		Description:      pbrMaterialDescription(mat),
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Scale:            scale,
 		Wear:             wear,
 		NormalStrength:   normalStrength,
@@ -325,18 +331,20 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 
 // writePeriodicNormals computes OpenGL (+Y-up) tangent-space unit normals from heights
 // using a 3x3 Sobel kernel that wraps periodically in both X and Y.
-func writePeriodicNormals(dst *image.NRGBA, size int, heights []float64, strength float64) {
-	slopeScale := strength * float64(size) / 256.0
-	for y := range size {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		rowM := ym * size
-		rowC := y * size
-		rowP := yp * size
+func writePeriodicNormals(dst *image.NRGBA, w, h int, heights []float64, strength float64) {
+	// Each axis spans one tile, so the slope along it scales with that side.
+	slopeScaleX := strength * float64(w) / 256.0
+	slopeScaleY := strength * float64(h) / 256.0
+	for y := range h {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		rowM := ym * w
+		rowC := y * w
+		rowP := yp * w
 		dstRow := y * dst.Stride
-		for x := range size {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+		for x := range w {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			tl := heights[rowM+xm]
 			tc := heights[rowM+x]
@@ -350,8 +358,8 @@ func writePeriodicNormals(dst *image.NRGBA, size int, heights []float64, strengt
 			gx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25
 			gy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25
 
-			nx := -gx * slopeScale
-			ny := gy * slopeScale // OpenGL +Y up (image y increases downward)
+			nx := -gx * slopeScaleX
+			ny := gy * slopeScaleY // OpenGL +Y up (image y increases downward)
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -370,8 +378,8 @@ func writePeriodicNormals(dst *image.NRGBA, size int, heights []float64, strengt
 // computeTileabilityError measures excess discontinuity across the X and Y wrap seams
 // compared to the mean interior 1-pixel gradient across albedo, ORM and height channels.
 // A perfectly seamless texture yields a value close to 0.
-func computeTileabilityError(albedo, orm *image.NRGBA, heights []float64, size int) float64 {
-	if size < 2 {
+func computeTileabilityError(albedo, orm *image.NRGBA, heights []float64, w, h int) float64 {
+	if w < 2 || h < 2 {
 		return 0
 	}
 	pixelDiff := func(x0, y0, x1, y1 int) float64 {
@@ -383,29 +391,29 @@ func computeTileabilityError(albedo, orm *image.NRGBA, heights []float64, size i
 		d += math.Abs(float64(orm.Pix[o0+0])-float64(orm.Pix[o1+0])) / 255.0
 		d += math.Abs(float64(orm.Pix[o0+1])-float64(orm.Pix[o1+1])) / 255.0
 		d += math.Abs(float64(orm.Pix[o0+2])-float64(orm.Pix[o1+2])) / 255.0
-		d += math.Abs(heights[y0*size+x0] - heights[y1*size+x1])
+		d += math.Abs(heights[y0*w+x0] - heights[y1*w+x1])
 		return d / 7.0
 	}
 
 	var seamX, interiorX float64
-	for y := range size {
-		seamX += pixelDiff(0, y, size-1, y)
-		for x := range size - 1 {
+	for y := range h {
+		seamX += pixelDiff(0, y, w-1, y)
+		for x := range w - 1 {
 			interiorX += pixelDiff(x, y, x+1, y)
 		}
 	}
-	seamX /= float64(size)
-	interiorX /= float64(size * (size - 1))
+	seamX /= float64(h)
+	interiorX /= float64(h * (w - 1))
 
 	var seamY, interiorY float64
-	for x := range size {
-		seamY += pixelDiff(x, 0, x, size-1)
-		for y := range size - 1 {
+	for x := range w {
+		seamY += pixelDiff(x, 0, x, h-1)
+		for y := range h - 1 {
 			interiorY += pixelDiff(x, y, x, y+1)
 		}
 	}
-	seamY /= float64(size)
-	interiorY /= float64(size * (size - 1))
+	seamY /= float64(w)
+	interiorY /= float64(w * (h - 1))
 
 	excessX := math.Max(0, seamX-interiorX)
 	excessY := math.Max(0, seamY-interiorY)

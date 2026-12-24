@@ -34,7 +34,8 @@ type texbakeResult struct {
 	clikit.Result
 	Material         mediasprite.PBRMaterial     `json:"material"`
 	Description      string                      `json:"description"`
-	Size             int                         `json:"size"`
+	Size             int                         `json:"size,omitempty"`
+	Resolution       [2]int                      `json:"resolution"`
 	Scale            int                         `json:"scale"`
 	Wear             float64                     `json:"wear"`
 	NormalStrength   float64                     `json:"normalStrength"`
@@ -65,8 +66,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&materialRaw, "material", string(mediasprite.DefaultPBRMaterial),
 		fmt.Sprintf("PBR material `preset`: %s", strings.Join(mediasprite.PBRMaterials(), ", ")))
-	// Square only: mediasprite.BakePBRMaterial, shared with the solidify swatches and scene assembly, takes one side.
-	size := clikit.SquareSizeVar(fs, mediasprite.DefaultPBRSize, mediasprite.MinPBRSize, mediasprite.MaxPBRSize)
+	size := clikit.SizeVar(fs, mediasprite.DefaultPBRSize, mediasprite.MinPBRSize, mediasprite.MaxPBRSize)
 	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRScale,
 		fmt.Sprintf("integer tiling repeat `count` (%d-%d)", mediasprite.MinPBRScale, mediasprite.MaxPBRScale))
 	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRWear, "weathering, grime and roughness boost `amount` (0-1)")
@@ -123,7 +123,8 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		res, err := mediasprite.BakePBRMaterial(mediasprite.PBRBakeOptions{
 			Material:       mat,
-			Size:           size.W,
+			Width:          size.W,
+			Height:         size.H,
 			Scale:          scale,
 			Wear:           wear,
 			NormalStrength: normalStrength,
@@ -159,7 +160,6 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		manifest := mediasprite.PBRMaterialManifest{
 			Material:         res.Material,
 			Description:      res.Description,
-			Size:             res.Size,
 			Scale:            res.Scale,
 			Wear:             res.Wear,
 			NormalStrength:   res.NormalStrength,
@@ -172,6 +172,12 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			AO:               res.AO,
 			Roughness:        res.Roughness,
 			Metallic:         res.Metallic,
+		}
+		// A square bake keeps the material.json it always wrote; a non-square one records both sides instead of size.
+		if res.Resolution[0] == res.Resolution[1] {
+			manifest.Size = res.Resolution[0]
+		} else {
+			manifest.Resolution = res.Resolution[:]
 		}
 		var buf bytes.Buffer
 		enc := json.NewEncoder(&buf)
@@ -192,7 +198,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			},
 			Material:         res.Material,
 			Description:      res.Description,
-			Size:             res.Size,
+			Resolution:       res.Resolution,
 			Scale:            res.Scale,
 			Wear:             res.Wear,
 			NormalStrength:   res.NormalStrength,
@@ -208,9 +214,12 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Roughness:        res.Roughness,
 			Metallic:         res.Metallic,
 		}
+		if res.Resolution[0] == res.Resolution[1] {
+			doc.Size = res.Resolution[0]
+		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			fmt.Fprintf(w, "baked %s PBR material (%dx%d px, scale=%d, wear=%.2f, seed=%d, seamErr=%.4f, rough=%.2f, metal=%.2f) -> %s (albedo.png, normal.png, orm.png, height.png, material.json)\n",
-				res.Material, res.Size, res.Size, res.Scale, res.Wear, res.Seed, res.TileabilityError, res.Roughness.Mean, res.Metallic.Mean, outDir)
+				res.Material, res.Resolution[0], res.Resolution[1], res.Scale, res.Wear, res.Seed, res.TileabilityError, res.Roughness.Mean, res.Metallic.Mean, outDir)
 		})
 	}
 }
