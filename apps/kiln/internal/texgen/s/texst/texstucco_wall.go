@@ -1,7 +1,6 @@
 package texst
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -30,11 +29,14 @@ const (
 
 var tstcwStyles = []string{"mediterranean", "adobe", "peeling"}
 
-var TexstuccowallCommand = &clikit.Command{
-	Name:    "texstuccowall",
-	Summary: "Synthesize seamless procedural Mediterranean lime stucco, sun-baked adobe plaster, and peeling colonial wall PBR texture sets",
-	Define:  tstcwDefine,
-}
+// tstcWallPresets maps the -preset values of gen tex stucco that draw what kiln gen tex stuccowall drew, before it was merged into stucco, to that command's -style values.
+var tstcWallPresets = map[string]string{"lime-stucco": "mediterranean", "sunbaked-adobe": "adobe", "peeling": "peeling"}
+
+// tstcWallNames are the keys of tstcWallPresets in kiln gen tex stuccowall's order of its styles.
+var tstcWallNames = []string{"lime-stucco", "sunbaked-adobe", "peeling"}
+
+// tstcOwnOnly are the stucco flags that the presets in tstcWallPresets reject: they write five square maps in the -o directory.
+var tstcOwnOnly = []string{"mode", "width", "height", "scale", "trowel", "grit", "cracks", "out-normal", "out-roughness", "out-height", "out-ao"}
 
 type tstcwOptions struct {
 	OutDir string
@@ -96,126 +98,103 @@ type tstcwStraw struct {
 	depth  float64
 }
 
-func tstcwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
+// tstcwRun draws the -preset values in tstcWallPresets with the generator kiln gen tex stuccowall ran before it was merged into stucco: -o is the directory of its maps, its -wear is -weathering, and -weathering and -seed take its defaults when unset.
+func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["weathering"] {
+		wear = tstcwDefaultWear
+	}
+	if !set["seed"] {
+		seed = tstcwDefaultSeed
+	}
+	styleNorm, err := tstcwParseStyle(tstcWallPresets[mergedPreset])
+	if err != nil {
+		return clikit.Usagef("-preset: %v", err)
+	}
+	if size < tstcwMinSize || size > tstcwMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tstcwMinSize, tstcwMaxSize, size)
+	}
+	if repeat < tstcwMinRepeat || repeat > tstcwMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tstcwMinRepeat, tstcwMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tstcwMinWear || wear > tstcwMaxWear {
+		return clikit.Usagef("-weathering must be between %g and %g, got %v", tstcwMinWear, tstcwMaxWear, wear)
+	}
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required)")
-	fs.StringVar(&style, "style", tstcwDefaultStyle, "stucco wall `style` ("+strings.Join(tstcwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tstcwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tstcwMinSize, tstcwMaxSize))
-	fs.IntVar(&repeat, "repeat", tstcwDefaultRepeat, fmt.Sprintf("macro plaster pattern `repeat` count per tile (%d..%d)", tstcwMinRepeat, tstcwMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base plaster tint `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tstcwDefaultWear, fmt.Sprintf("weathering, flaking, cracking, and pitting `intensity` (%g..%g)", tstcwMinWear, tstcwMaxWear))
-	fs.Int64Var(&seed, "seed", tstcwDefaultSeed, "deterministic integer `seed` for plaster strokes, cracks, and weathering")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	tint = strings.TrimSpace(tint)
+	if tint != "" {
+		if _, err := tstcwParseHexColor(tint); err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+	}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex stuccowall takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex stuccowall requires -o <directory>")
-		}
+	opts := tstcwOptions{
+		OutDir: outDir,
+		Style:  styleNorm,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
 
-		styleNorm, err := tstcwParseStyle(style)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if size < tstcwMinSize || size > tstcwMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tstcwMinSize, tstcwMaxSize, size)
-		}
-		if repeat < tstcwMinRepeat || repeat > tstcwMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tstcwMinRepeat, tstcwMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tstcwMinWear || wear > tstcwMaxWear {
-			return clikit.Usagef("-wear must be between %g and %g, got %v", tstcwMinWear, tstcwMaxWear, wear)
-		}
+	maps, err := tstcwSynthesize(opts)
+	if err != nil {
+		return err
+	}
 
-		tint = strings.TrimSpace(tint)
-		if tint != "" {
-			if _, err := tstcwParseHexColor(tint); err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-		}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fmt.Errorf("create output directory %s: %w", outDir, err)
+	}
 
-		opts := tstcwOptions{
-			OutDir: outDir,
-			Style:  styleNorm,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
+	albedoPath := filepath.Join(outDir, "albedo.png")
+	normalPath := filepath.Join(outDir, "normal.png")
+	roughPath := filepath.Join(outDir, "roughness.png")
+	aoPath := filepath.Join(outDir, "ao.png")
+	heightPath := filepath.Join(outDir, "height.png")
 
-		maps, err := tstcwSynthesize(opts)
-		if err != nil {
+	outputs := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{albedoPath, maps.Albedo},
+		{normalPath, maps.Normal},
+		{roughPath, maps.Roughness},
+		{aoPath, maps.AO},
+		{heightPath, maps.Height},
+	}
+	for _, item := range outputs {
+		if err := tstcwWritePNG(item.path, item.img); err != nil {
 			return err
 		}
-
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
-		}
-
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
-
-		outputs := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{albedoPath, maps.Albedo},
-			{normalPath, maps.Normal},
-			{roughPath, maps.Roughness},
-			{aoPath, maps.AO},
-			{heightPath, maps.Height},
-		}
-		for _, item := range outputs {
-			if err := tstcwWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tstcwResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texstuccowall"},
-			OutDir:           outDir,
-			Albedo:           albedoPath,
-			Normal:           normalPath,
-			Roughness:        roughPath,
-			AO:               aoPath,
-			Height:           heightPath,
-			Style:            opts.Style,
-			Size:             opts.Size,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			ContrastStdDev:   maps.ContrastStdDev,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			MeanHeight:       maps.MeanHeight,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+
+	doc := tstcwResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texstucco"},
+		OutDir:           outDir,
+		Albedo:           albedoPath,
+		Normal:           normalPath,
+		Roughness:        roughPath,
+		AO:               aoPath,
+		Height:           heightPath,
+		Style:            opts.Style,
+		Size:             opts.Size,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		ContrastStdDev:   maps.ContrastStdDev,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		MeanHeight:       maps.MeanHeight,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tstcwParseStyle(s string) (string, error) {

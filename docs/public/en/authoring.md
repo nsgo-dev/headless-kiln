@@ -259,6 +259,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex sanddunes` | `texsanddune` |
 | `gen tex mossyrock` | `texmossrock` |
 | `gen tex terracotta` | `texterracottatile` |
+| `gen tex stucco` | `texstuccowall` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
