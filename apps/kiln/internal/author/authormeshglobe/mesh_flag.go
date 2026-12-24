@@ -55,6 +55,8 @@ type MeshFlagOptions struct {
 	WindColors bool
 	PoleColor  string
 	ClothColor string
+	// ClothMaxDistance adds the cloth's MeshFlagMaxDistanceAttribute vertex attribute: 0 along the edge the cloth is attached by, which pins it there in -engine nsgo's cloth3d, and 1 elsewhere.
+	ClothMaxDistance bool
 }
 
 // DefaultMeshFlagOptions returns the default fluttering flag generator options.
@@ -94,9 +96,9 @@ type mflgNormalizedOpts struct {
 	flagHeight float64
 	waveAmp    float64
 	windColors bool
+	maxDist    bool
 	poleColor  [3]float64
 	clothColor [3]float64
-	clothHex   string
 }
 
 func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
@@ -163,9 +165,9 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 		flagHeight: flagH,
 		waveAmp:    opts.WaveAmp,
 		windColors: opts.WindColors,
+		maxDist:    opts.ClothMaxDistance,
 		poleColor:  poleCol,
 		clothColor: clothCol,
-		clothHex:   "#" + strings.ToLower(strings.TrimPrefix(clothHex, "#")),
 	}, nil
 }
 
@@ -178,11 +180,9 @@ type mflgBuilder struct {
 	panel     mflgPanel
 }
 
-// mflgPanel is the flat rectangle a style's cloth spans, which -engine nsgo simulates as a cloth3d grid: centred at center in the model's space, in the XY plane, cols by rows quads, pinned along its pin edge ("left", the hoist at the pole, or "top", the rod it hangs from).
+// mflgPanel is the rectangle around a style's cloth, width by height in the model's XY plane, and the edge the cloth is attached along: "left", the hoist at the pole, or "top", the rod it hangs from. -engine nsgo pins the cloth along that edge.
 type mflgPanel struct {
-	center        [3]float64
 	width, height float64
-	cols, rows    int
 	pin           string
 }
 
@@ -402,6 +402,19 @@ func (b *mflgBuilder) computeSmoothNormals() {
 	}
 }
 
+// pinned reports, for each vertex of a cloth b, whether it lies on the edge the cloth is attached by: the hoist column (U = 0) of a "left" panel or the top row (V = 0) of a "top" one, which every style writes as exact zeros.
+func (b *mflgBuilder) pinned() []bool {
+	out := make([]bool, len(b.uvs))
+	for i, uv := range b.uvs {
+		if b.panel.pin == "left" {
+			out[i] = uv.X == 0
+		} else {
+			out[i] = uv.Y == 0
+		}
+	}
+	return out
+}
+
 func mflgClothWave(t, s, amp float64) float64 {
 	if amp == 0 || t == 0 {
 		return 0
@@ -430,7 +443,7 @@ func mflgBuildFlagpole(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 		yTop = yBot + cfg.flagHeight
 	}
 	xAttach := rTop + 0.005
-	cloth.panel = mflgPanel{center: [3]float64{xAttach + cfg.flagWidth/2, (yTop + yBot) / 2, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgFlagpoleSubdivX, rows: mflgFlagpoleSubdivY, pin: "left"}
+	cloth.panel = mflgPanel{width: cfg.flagWidth, height: yTop - yBot, pin: "left"}
 
 	// Two attachment rings at top and bottom of hoist edge.
 	ringR := rTop * 1.35
@@ -502,7 +515,7 @@ func mflgBuildBanner(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	yTop := yBar - barR
 	yBot := yTop - cfg.flagHeight
 	notchDepth := 0.22 * cfg.flagHeight
-	cloth.panel = mflgPanel{center: [3]float64{0, yTop - cfg.flagHeight/2, 0}, width: cfg.flagWidth, height: cfg.flagHeight, cols: mflgBannerSubdivX, rows: mflgBannerSubdivY, pin: "top"}
+	cloth.panel = mflgPanel{width: cfg.flagWidth, height: cfg.flagHeight, pin: "top"}
 
 	sx, sy := mflgBannerSubdivX, mflgBannerSubdivY
 	stride := uint32(sx + 1)
@@ -556,7 +569,7 @@ func mflgBuildPennant(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	}
 	yMid := 0.5 * (yTop + yBot)
 	xAttach := rTop + 0.005
-	cloth.panel = mflgPanel{center: [3]float64{xAttach + cfg.flagWidth/2, yMid, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgPennantSubdivX, rows: mflgPennantSubdivY, pin: "left"}
+	cloth.panel = mflgPanel{width: cfg.flagWidth, height: yTop - yBot, pin: "left"}
 
 	// Attachment rings.
 	ringR := rTop * 1.35
@@ -622,7 +635,7 @@ func mflgBuildTapestry(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	rodR := mflgClamp(cfg.flagWidth*0.028, 0.016, 0.04)
 	yRod := yTop + rodR
 	rodHalf := cfg.flagWidth*0.5 + 0.14
-	cloth.panel = mflgPanel{center: [3]float64{0, (yTop + yBot) / 2, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgTapestrySubdivX, rows: mflgTapestrySubdivY, pin: "top"}
+	cloth.panel = mflgPanel{width: cfg.flagWidth, height: yTop - yBot, pin: "top"}
 
 	// Horizontal gilded wall rod with ornate endcap spheres.
 	pole.AddCylinderX(-rodHalf, rodHalf, yRod, 0, rodR, rodR, 14, true, true)
@@ -725,7 +738,7 @@ func mflgBuildStand(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	yTop := yBar - barR
 	yBot := yTop - cfg.flagHeight
 	pointDepth := 0.22 * cfg.flagHeight
-	cloth.panel = mflgPanel{center: [3]float64{0, yTop - cfg.flagHeight/2, 0}, width: cfg.flagWidth, height: cfg.flagHeight, cols: mflgStandSubdivX, rows: mflgStandSubdivY, pin: "top"}
+	cloth.panel = mflgPanel{width: cfg.flagWidth, height: cfg.flagHeight, pin: "top"}
 
 	sx, sy := mflgStandSubdivX, mflgStandSubdivY
 	stride := uint32(sx + 1)
@@ -783,7 +796,6 @@ func mflgBuildParts(cfg mflgNormalizedOpts) (*mflgBuilder, *mflgBuilder) {
 		for i := range cloth.positions {
 			cloth.positions[i].Y += shiftY
 		}
-		cloth.panel.center[1] += float64(shiftY)
 	}
 	return &pole, &cloth
 }
@@ -839,6 +851,15 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	if cfg.windColors {
 		clothMesh.LinearColors = slices.Clone(cloth.colors)
 	}
+	if cfg.maxDist {
+		data := make([]float32, len(cloth.positions))
+		for i, pinned := range cloth.pinned() {
+			if !pinned {
+				data[i] = 1
+			}
+		}
+		clothMesh.Custom = map[string]render3d.VertexAttribute{MeshFlagMaxDistanceAttribute: {Format: render3d.VertexAttributeUnorm8, Components: 1, Data: data}}
+	}
 
 	polePart := scenemodel.Part{
 		Mesh:       poleMesh,
@@ -855,8 +876,8 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	}
 
 	root := scene3d.NewNode("main")
-	poleNode := scene3d.NewNode("flag_pole")
-	clothNode := scene3d.NewNode("flag_cloth")
+	poleNode := scene3d.NewNode(MeshFlagPoleNode)
+	clothNode := scene3d.NewNode(MeshFlagClothNode)
 	if err := root.AddChild(poleNode); err != nil {
 		return nil, MeshFlagReport{}, fmt.Errorf("gen mesh flag: build scene graph: %w", err)
 	}
@@ -867,18 +888,18 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	built := &scenemodel.Built{
 		Layers: map[string]*scene3d.Node{"main": root},
 		Objects: map[string]*scene3d.Node{
-			"flag_pole":  poleNode,
-			"flag_cloth": clothNode,
+			MeshFlagPoleNode:  poleNode,
+			MeshFlagClothNode: clothNode,
 		},
 		Drawables: []*scenemodel.Drawable{
 			{
 				Node:   poleNode,
-				Object: "flag_pole",
+				Object: MeshFlagPoleNode,
 				Parts:  []scenemodel.Part{polePart},
 			},
 			{
 				Node:   clothNode,
-				Object: "flag_cloth",
+				Object: MeshFlagClothNode,
 				Parts:  []scenemodel.Part{clothPart},
 			},
 		},
