@@ -37,7 +37,7 @@ func TestMeshHockeyAllPresetsAndValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "hockey",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-width", "1.83",
 				"-goal-height", "1.22",
 				"-depth", "1.12",
@@ -159,7 +159,7 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hockey", "-o", out, "-preset", "crease", "-sticks", "3", "-pucks", "6", "-seed", "99",
+			"gen", "mesh", "hockey", "-o", out, "-style", "crease", "-sticks", "3", "-pucks", "6", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -180,10 +180,10 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	outNetOn := filepath.Join(dir, "net_on.glb")
 	outNetOff := filepath.Join(dir, "net_off.glb")
 	var out1, out2, errBuf bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "hockey", "-o", outNetOn, "-preset", "goal", "-net=true", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out1, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-o", outNetOn, "-style", "goal", "-net=true", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out1, &errBuf); code != ExitOK {
 		t.Fatalf("net=true failed: %s", errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "hockey", "-o", outNetOff, "-preset", "goal", "-net=false", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out2, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-o", outNetOff, "-style", "goal", "-net=false", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out2, &errBuf); code != ExitOK {
 		t.Fatalf("net=false failed: %s", errBuf.String())
 	}
 	var rOn, rOff mhckResult
@@ -202,7 +202,7 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	outGlassOff := filepath.Join(dir, "boards_noglass.glb")
 	out1.Reset()
 	errBuf.Reset()
-	if code := Run([]string{"gen", "mesh", "hockey", "-o", outGlassOff, "-preset", "boards", "-glass=false", "-sticks", "0", "-pucks", "0"}, nil, &out1, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-o", outGlassOff, "-style", "boards", "-glass=false", "-sticks", "0", "-pucks", "0"}, nil, &out1, &errBuf); code != ExitOK {
 		t.Fatalf("boards glass=false failed: %s", errBuf.String())
 	}
 	if !strings.Contains(out1.String(), "preset=boards") || !strings.Contains(out1.String(), "glass=false") {
@@ -230,7 +230,7 @@ func TestMeshHockeyUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hockey"},
 		{"gen", "mesh", "hockey", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hockey", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "hockey", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "hockey", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "hockey", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "hockey", "-goal-height", "0", "-o", outPath},

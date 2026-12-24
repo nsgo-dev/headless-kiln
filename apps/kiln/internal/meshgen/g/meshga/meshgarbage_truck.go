@@ -56,7 +56,7 @@ type mgrbtResult struct {
 	mgrbtReport
 }
 
-// mgrbtStyles maps the -preset values of gen mesh garbage that build the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck kiln gen mesh garbagetruck made, before it was merged into garbage, to that builder's own style names.
+// mgrbtStyles maps the -style values of gen mesh garbage that build the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck kiln gen mesh garbagetruck made, before it was merged into garbage, to that builder's own style names.
 var mgrbtStyles = map[string]string{"rear-compactor": "rearloader", "front-dumpster": "frontloader", "sideloader": "sideloader"}
 
 // mgrbtOnly are the flags that only those presets read.
@@ -69,8 +69,8 @@ type mgrbtFlags struct {
 }
 
 func (f *mgrbtFlags) define(fs *flag.FlagSet) {
-	fs.BoolVar(&f.active, "active", false, "with -preset rear-compactor, front-dumpster or sideloader, deploy the rear hopper blade, front forks or side grabber arm")
-	fs.BoolVar(&f.lit, "lit", true, "with -preset rear-compactor, front-dumpster or sideloader, light the headlights, taillights and amber roof strobe beacons")
+	fs.BoolVar(&f.active, "active", false, "with -style rear-compactor, front-dumpster or sideloader, deploy the rear hopper blade, front forks or side grabber arm")
+	fs.BoolVar(&f.lit, "lit", true, "with -style rear-compactor, front-dumpster or sideloader, light the headlights, taillights and amber roof strobe beacons")
 }
 
 // mgrbtArgs are the garbage flags those presets read besides their own.
@@ -90,11 +90,11 @@ func mgrbtPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mgrbtRun builds -preset rear-compactor, front-dumpster or sideloader with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, and seed 1.
+// mgrbtRun builds -style rear-compactor, front-dumpster or sideloader with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, and seed 1.
 func mgrbtRun(a *clikit.IO, set map[string]bool, v mgrbtArgs) error {
 	for _, name := range []string{"tailgate-angle", "arm-angle", "wheel-radius", "segments", "cab-color", "body-color", "steel-color", "tire-color", "glass-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width := mgrbtPick(set, "width", v.width, 0)
@@ -103,13 +103,13 @@ func mgrbtRun(a *clikit.IO, set map[string]bool, v mgrbtArgs) error {
 	seed := mgrbtPick(set, "seed", v.seed, mgrbtDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-		return clikit.Usagef("-width must be finite and >= 0 with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-width must be finite and >= 0 with -style %s, got %v", v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-		return clikit.Usagef("-length must be finite and >= 0 with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-length must be finite and >= 0 with -style %s, got %v", v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return clikit.Usagef("-height must be finite and >= 0 with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-height must be finite and >= 0 with -style %s, got %v", v.preset, height)
 	}
 
 	opts := mgrbtOptions{

@@ -22,7 +22,7 @@ func TestMeshGargoyleAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "gargoyle",
-				"-preset", preset,
+				"-style", preset,
 				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -132,7 +132,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "gargoyle",
-			"-preset", "perched",
+			"-style", "perched",
 			"-finish", finish,
 			"-o", outPath,
 			"-json",
@@ -157,7 +157,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	if code := Run([]string{
-		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "0.7", "-scale", "1.0", "-json", "-o", narrowOut,
+		"gen", "mesh", "gargoyle", "-style", "winged", "-wingspan", "0.7", "-scale", "1.0", "-json", "-o", narrowOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("narrow winged exit %d: %s", code, stderr.String())
 	}
@@ -169,7 +169,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "1.6", "-scale", "2.0", "-lit", "-moss", "-seed", "42", "-json", "-o", wideOut,
+		"gen", "mesh", "gargoyle", "-style", "winged", "-wingspan", "1.6", "-scale", "2.0", "-lit", "-moss", "-seed", "42", "-json", "-o", wideOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("wide winged exit %d: %s", code, stderr.String())
 	}
@@ -193,7 +193,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"gen", "mesh", "gargoyle", "-preset", "awakened", "-wingspan", "1.25", "-moss", "-seed", "99", "-o", p,
+			"gen", "mesh", "gargoyle", "-style", "awakened", "-wingspan", "1.25", "-moss", "-seed", "99", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run %s failed: %s", p, stderr.String())
 		}
@@ -222,7 +222,7 @@ func TestMeshGargoyleCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "gargoyle"},
 		{"gen", "mesh", "gargoyle", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "gargoyle", "-o", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "gargoyle", "-preset", "dragon", "-o", outPath},
+		{"gen", "mesh", "gargoyle", "-style", "dragon", "-o", outPath},
 		{"gen", "mesh", "gargoyle", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "gargoyle", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "gargoyle", "-scale", "25", "-o", outPath},

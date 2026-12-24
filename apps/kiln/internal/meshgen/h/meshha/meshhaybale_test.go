@@ -34,7 +34,7 @@ func TestMeshHayBalePresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "haybale",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "haybale",
-		"-preset", "round",
+		"-style", "round",
 		"-count", "5",
 		"-scale", "1.5",
 		"-twine=false",
@@ -125,7 +125,7 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "haybale",
-			"-preset", "rectangular",
+			"-style", "rectangular",
 			"-finish", fin,
 			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -155,8 +155,8 @@ func TestMeshHayBaleDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "haybale", "-style", "wagon", "-count", "4", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "haybale", "-style", "wagon", "-count", "4", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -188,7 +188,7 @@ func TestMeshHayBaleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "haybale"},
 		{"gen", "mesh", "haybale", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "haybale", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "haybale", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "haybale", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "haybale", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "haybale", "-scale", "101", "-o", outPath},

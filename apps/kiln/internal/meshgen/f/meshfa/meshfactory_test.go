@@ -19,7 +19,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "factory",
-		"-preset", "brick",
+		"-style", "brick",
 		"-length", "26",
 		"-width", "15",
 		"-height", "10",
@@ -70,7 +70,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "factory",
-		"-preset", "foundry",
+		"-style", "foundry",
 		"-stacks", "3",
 		"-o", outFoundry,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshFactoryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "factory"},
 		{"gen", "mesh", "factory", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "factory", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "factory", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "factory", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "factory", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "factory", "-height", "0", "-o", outPath},

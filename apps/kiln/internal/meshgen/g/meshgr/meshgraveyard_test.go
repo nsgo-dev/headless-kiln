@@ -18,7 +18,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "graveyard",
-		"-preset", "gothic",
+		"-style", "gothic",
 		"-width", "14",
 		"-depth", "12",
 		"-graves", "10",
@@ -66,7 +66,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "graveyard",
-		"-preset", "japanese",
+		"-style", "japanese",
 		"-graves", "8",
 		"-fence=false",
 		"-o", outJP,
@@ -85,7 +85,7 @@ func TestMeshGraveyardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "graveyard"},
 		{"gen", "mesh", "graveyard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "graveyard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "graveyard", "-width", "2", "-o", outPath},
 		{"gen", "mesh", "graveyard", "-depth", "100", "-o", outPath},
 		{"gen", "mesh", "graveyard", "-graves", "1", "-o", outPath},

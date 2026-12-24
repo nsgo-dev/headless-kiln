@@ -63,11 +63,11 @@ func mhdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", "nyc", "vendor cart `preset`: nyc, pretzel, icecream, coffee, boardwalk, or taco")
+	fs.StringVar(&preset, "style", "nyc", "vendor cart `style`: nyc, pretzel, icecream, coffee, boardwalk, or taco")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&umbrella, "umbrella", true, "include tall striped octagonal vendor umbrella or canopy")
 	fs.BoolVar(&condiments, "condiments", true, "include ketchup/mustard bottles, napkin box, and beverage cooler")
-	fs.StringVar(&colorTheme, "color", "", "umbrella and accent `color` theme: nyc, red, yellow, pink, or green (empty uses preset default)")
+	fs.StringVar(&colorTheme, "color", "", "umbrella and accent `color` theme: nyc, red, yellow, pink, or green (empty uses style default)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -84,7 +84,7 @@ func mhdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "nyc", "pretzel", "icecream", "coffee", "boardwalk", "taco":
 		default:
-			return clikit.Usagef("-preset must be nyc, pretzel, icecream, coffee, boardwalk, or taco, got %q", preset)
+			return clikit.Usagef("-style must be nyc, pretzel, icecream, coffee, boardwalk, or taco, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1259,7 +1259,7 @@ func mhdcBuildScene(opts mhdcOptions) (*scenemodel.Built, mhdcResult, error) {
 	case "taco":
 		mhdcBuildTaco(b, opts, rng)
 	default:
-		return nil, mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: unknown preset %q", opts.preset)
+		return nil, mhdcResult{}, fmt.Errorf("gen mesh hotdogcart: unknown style %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

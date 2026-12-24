@@ -20,7 +20,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "hovercraft",
-		"-preset", "military",
+		"-style", "military",
 		"-length", "22.0",
 		"-width", "11.5",
 		"-height", "5.0",
@@ -69,7 +69,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hovercraft",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh hovercraft scifi exit %d, stderr=%s", code, stderr.String())
@@ -86,7 +86,7 @@ func TestMeshHovercraftCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hovercraft"},
 		{"gen", "mesh", "hovercraft", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hovercraft", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hovercraft", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "hovercraft", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "hovercraft", "-height", "-1", "-o", outPath},

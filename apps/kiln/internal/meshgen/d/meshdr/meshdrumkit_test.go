@@ -20,7 +20,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "drumkit",
-		"-preset", "rock",
+		"-style", "rock",
 		"-scale", "1.0",
 		"-bass-radius", "0.28",
 		"-toms", "3",
@@ -70,7 +70,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "drumkit",
-		"-preset", "taiko",
+		"-style", "taiko",
 		"-throne=false",
 		"-o", outTaiko,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshDrumkitCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "drumkit"},
 		{"gen", "mesh", "drumkit", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "drumkit", "-preset", "symphony", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-style", "symphony", "-o", outPath},
 		{"gen", "mesh", "drumkit", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "drumkit", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "drumkit", "-bass-radius", "-0.1", "-o", outPath},

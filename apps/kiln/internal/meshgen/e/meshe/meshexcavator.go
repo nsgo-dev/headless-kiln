@@ -45,22 +45,22 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&presetStr, "preset", authormeshfiretruck.DefaultMeshExcavatorPreset,
-		fmt.Sprintf("excavator `preset`: %s", strings.Join(authormeshfiretruck.MeshExcavatorPresets(), ", ")))
-	fs.Float64Var(&length, "length", 0, "undercarriage length in `meters` (0 uses preset default)")
-	fs.Float64Var(&width, "width", 0, "undercarriage width in `meters` (0 uses preset default)")
-	fs.Float64Var(&height, "height", 0, "cab/house height in `meters` (0 uses preset default)")
-	fs.Float64Var(&boomAngle, "boom-angle", defaults.BoomAngle, "boom elevation `degrees` (-15..85; omit for preset default)")
-	fs.Float64Var(&stickAngle, "stick-angle", defaults.StickAngle, "stick pitch relative to boom in `degrees` (-150..30; omit for preset default)")
-	fs.Float64Var(&bucketAngle, "bucket-angle", defaults.BucketAngle, "bucket/breaker curl relative to stick in `degrees` (-140..60; omit for preset default)")
+	fs.StringVar(&presetStr, "style", authormeshfiretruck.DefaultMeshExcavatorPreset,
+		fmt.Sprintf("excavator `style`: %s", strings.Join(authormeshfiretruck.MeshExcavatorPresets(), ", ")))
+	fs.Float64Var(&length, "length", 0, "undercarriage length in `meters` (0 uses style default)")
+	fs.Float64Var(&width, "width", 0, "undercarriage width in `meters` (0 uses style default)")
+	fs.Float64Var(&height, "height", 0, "cab/house height in `meters` (0 uses style default)")
+	fs.Float64Var(&boomAngle, "boom-angle", defaults.BoomAngle, "boom elevation `degrees` (-15..85; omit for style default)")
+	fs.Float64Var(&stickAngle, "stick-angle", defaults.StickAngle, "stick pitch relative to boom in `degrees` (-150..30; omit for style default)")
+	fs.Float64Var(&bucketAngle, "bucket-angle", defaults.BucketAngle, "bucket/breaker curl relative to stick in `degrees` (-140..60; omit for style default)")
 	fs.Float64Var(&cabYaw, "cab-yaw", 0, "upper house turret yaw in `degrees` (-360..360)")
 	fs.IntVar(&segments, "segments", authormeshfiretruck.DefaultMeshExcavatorSegments, "radial `segments` for cylinders, wheels and beacons (6..48)")
 	fs.Int64Var(&seed, "seed", authormeshfiretruck.DefaultMeshExcavatorSeed, "deterministic PRNG `seed` for subtle hardware detail")
-	fs.StringVar(&paintColor, "paint-color", "", "painted body/boom sRGB `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&trackColor, "track-color", "", "tracks/tires/undercarriage sRGB `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&steelColor, "steel-color", "", "chrome piston rods/teeth/rims sRGB `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass sRGB `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive beacon/work-light sRGB `#RRGGBB` color (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", "", "painted body/boom sRGB `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&trackColor, "track-color", "", "tracks/tires/undercarriage sRGB `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&steelColor, "steel-color", "", "chrome piston rods/teeth/rims sRGB `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass sRGB `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive beacon/work-light sRGB `#RRGGBB` color (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := authormeshfiretruck.ParseMeshExcavatorPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

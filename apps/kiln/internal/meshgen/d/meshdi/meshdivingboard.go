@@ -82,13 +82,13 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdvbDefaultPreset, "diving prop `preset`: springboard, tower, backyard, startingblock, or waterpark; kiln gen mesh lifeguardchair makes lifeguard chairs")
+	fs.StringVar(&preset, "style", mdvbDefaultPreset, "diving prop `style`: springboard, tower, backyard, startingblock, or waterpark; kiln gen mesh lifeguardchair makes lifeguard chairs")
 	fs.Float64Var(&scale, "scale", mdvbDefaultScale, "uniform scale `factor` (> 0)")
-	fs.Float64Var(&platformHeight, "platform-height", 0, "platform or board elevation `height` in meters (0 uses preset default)")
-	fs.IntVar(&tiers, "tiers", mdvbDefaultTiers, "number of diving platform `tiers` for tower preset (1..3)")
+	fs.Float64Var(&platformHeight, "platform-height", 0, "platform or board elevation `height` in meters (0 uses style default)")
+	fs.IntVar(&tiers, "tiers", mdvbDefaultTiers, "number of diving platform `tiers` for tower style (1..3)")
 	fs.BoolVar(&rails, "rails", mdvbDefaultRails, "include safety handrails and guardrails")
 	fs.BoolVar(&fulcrum, "fulcrum", mdvbDefaultFulcrum, "include adjustable fulcrum wheel or track-start wedge adjuster")
-	fs.StringVar(&material, "material", mdvbDefaultMaterial, "primary structural `material`: concrete, steel, fiberglass, or wood (empty uses preset default)")
+	fs.StringVar(&material, "material", mdvbDefaultMaterial, "primary structural `material`: concrete, steel, fiberglass, or wood (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mdvbDefaultSeed, "deterministic PRNG `seed` for subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,10 +103,10 @@ func mdvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if preset == "lifeguard" {
-			return clikit.Usagef("-preset lifeguard is now its own generator: run kiln gen mesh lifeguardchair")
+			return clikit.Usagef("-style lifeguard is now its own generator: run kiln gen mesh lifeguardchair")
 		}
 		if !mdvbValidPreset(preset) {
-			return clikit.Usagef("-preset must be springboard, tower, backyard, startingblock, or waterpark, got %q", preset)
+			return clikit.Usagef("-style must be springboard, tower, backyard, startingblock, or waterpark, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -217,7 +217,7 @@ func mdvbResolveConfig(opts mdvbOptions) (mdvbConfig, error) {
 		preset = mdvbDefaultPreset
 	}
 	if !mdvbValidPreset(preset) {
-		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: unknown preset %q", preset)
+		return mdvbConfig{}, fmt.Errorf("gen mesh divingboard: unknown style %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
@@ -1236,7 +1236,7 @@ func mdvbBuild(opts mdvbOptions) (*scenemodel.Built, mdvbReport, error) {
 	case "waterpark":
 		mdvbBuildWaterpark(ms, cfg, rng)
 	default:
-		return nil, mdvbReport{}, fmt.Errorf("gen mesh divingboard: unsupported preset %q", cfg.preset)
+		return nil, mdvbReport{}, fmt.Errorf("gen mesh divingboard: unsupported style %q", cfg.preset)
 	}
 
 	ms.applyScaleAndGround(cfg.scale)

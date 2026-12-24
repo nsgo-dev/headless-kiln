@@ -83,13 +83,13 @@ func mfsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfsbDefaultPreset, "foosball table `preset`: tournament, pub, modern, retro, outdoor, or mini")
+	fs.StringVar(&preset, "style", mfsbDefaultPreset, "foosball table `style`: tournament, pub, modern, retro, outdoor, or mini")
 	fs.Float64Var(&scale, "scale", mfsbDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.IntVar(&rods, "rods", 0, "number of steel player `rods`: 4, 6, or 8 (0 uses preset default: 4 for mini, 8 otherwise)")
+	fs.IntVar(&rods, "rods", 0, "number of steel player `rods`: 4, 6, or 8 (0 uses style default: 4 for mini, 8 otherwise)")
 	fs.BoolVar(&glass, "glass", false, "include tempered glass top cover (enabled by default for pub unless -glass=false)")
 	fs.IntVar(&scoreA, "score-a", 0, "Team A abacus `score` beads on scored side (0..10)")
 	fs.IntVar(&scoreB, "score-b", 0, "Team B abacus `score` beads on scored side (0..10)")
-	fs.StringVar(&finish, "finish", "", "cabinet `finish`: wood, black, chrome, or arcade (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "cabinet `finish`: wood, black, chrome, or arcade (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mfsbDefaultSeed, "deterministic PRNG `seed` for rod poses and ball placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func mfsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tournament", "pub", "modern", "retro", "outdoor", "mini":
 		default:
-			return clikit.Usagef("-preset must be tournament, pub, modern, retro, outdoor, or mini, got %q", preset)
+			return clikit.Usagef("-style must be tournament, pub, modern, retro, outdoor, or mini, got %q", preset)
 		}
 
 		if !mfsbIsFinite(scale) || scale <= 0 {
@@ -114,7 +114,7 @@ func mfsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if rods != 0 && rods != 4 && rods != 6 && rods != 8 {
-			return clikit.Usagef("-rods must be 4, 6, or 8 (or 0 for preset default), got %d", rods)
+			return clikit.Usagef("-rods must be 4, 6, or 8 (or 0 for style default), got %d", rods)
 		}
 
 		if scoreA < 0 || scoreA > mfsbMaxScore {
@@ -207,7 +207,7 @@ func mfsbNormalizeConfig(opts mfsbOptions) (mfsbConfig, error) {
 	switch preset {
 	case "tournament", "pub", "modern", "retro", "outdoor", "mini":
 	default:
-		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: unsupported preset %q", preset)
+		return mfsbConfig{}, fmt.Errorf("gen mesh foosball: unsupported style %q", preset)
 	}
 
 	if !mfsbIsFinite(opts.Scale) || opts.Scale <= 0 {

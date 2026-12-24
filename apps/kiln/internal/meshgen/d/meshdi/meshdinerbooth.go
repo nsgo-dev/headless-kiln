@@ -74,11 +74,11 @@ func mdnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdnbDefaultPreset, "booth `preset`: retro, curved, cafe, fastfood, noir, or cyber")
+	fs.StringVar(&preset, "style", mdnbDefaultPreset, "booth `style`: retro, curved, cafe, fastfood, noir, or cyber")
 	fs.Float64Var(&scale, "scale", mdnbDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.BoolVar(&props, "props", true, "populate tabletop with napkin dispenser, condiments, mugs, or wallbox")
 	fs.BoolVar(&lamp, "lamp", true, "include warm tabletop, wall, or neon booth lamp")
-	fs.StringVar(&color, "color", "", "upholstery `color` override: red, teal, burgundy, tan, black, or cyber (empty = preset default)")
+	fs.StringVar(&color, "color", "", "upholstery `color` override: red, teal, burgundy, tan, black, or cyber (empty = style default)")
 	fs.Int64Var(&seed, "seed", mdnbDefaultSeed, "deterministic PRNG `seed` for tabletop prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -93,7 +93,7 @@ func mdnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mdnbValidPreset(preset) {
-			return clikit.Usagef("-preset must be retro, curved, cafe, fastfood, noir, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be retro, curved, cafe, fastfood, noir, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mdnbMinScale || scale > mdnbMaxScale {
@@ -1198,7 +1198,7 @@ func mdnbMaterialsForPreset(preset, colorName string) [8]scenemodel.Material {
 
 func mdnbBuild(opts mdnbOptions) (*scenemodel.Built, mdnbReport, error) {
 	if !mdnbValidPreset(opts.preset) {
-		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid preset %q", opts.preset)
+		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid style %q", opts.preset)
 	}
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale < mdnbMinScale || opts.scale > mdnbMaxScale {
 		return nil, mdnbReport{}, fmt.Errorf("gen mesh dinerbooth: invalid scale %v", opts.scale)

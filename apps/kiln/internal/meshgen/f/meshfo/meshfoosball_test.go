@@ -198,7 +198,7 @@ func TestMeshFoosballCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "foosball",
-		"-preset", "pub",
+		"-style", "pub",
 		"-scale", "1.0",
 		"-rods", "8",
 		"-score-a", "6",
@@ -240,7 +240,7 @@ func TestMeshFoosballCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "foosball",
-		"-preset", "mini",
+		"-style", "mini",
 		"-finish", "wood",
 		"-o", outMini,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -258,7 +258,7 @@ func TestMeshFoosballCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "foosball"},
 		{"gen", "mesh", "foosball", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "foosball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "foosball", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "foosball", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "foosball", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "foosball", "-rods", "5", "-o", outPath},

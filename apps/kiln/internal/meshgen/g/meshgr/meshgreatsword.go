@@ -78,9 +78,9 @@ func mgswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgswDefaultPreset, "greatsword `preset`: claymore, zweihander, colossal, flamberge, runeblade, or pedestal")
+	fs.StringVar(&preset, "style", mgswDefaultPreset, "greatsword `style`: claymore, zweihander, colossal, flamberge, runeblade, or pedestal")
 	fs.Float64Var(&scale, "scale", mgswDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&bladeLen, "blade-len", 0, "blade `length` in meters (0 uses preset default)")
+	fs.Float64Var(&bladeLen, "blade-len", 0, "blade `length` in meters (0 uses style default)")
 	fs.BoolVar(&fuller, "fuller", true, "include recessed central fuller or rune channel")
 	fs.BoolVar(&glow, "lit", false, "include emissive rune and edge accents")
 	fs.StringVar(&finish, "finish", mgswDefaultFinish, "metal and grip `finish`: steel, darkiron, gilded, weathered, or arcane")
@@ -98,7 +98,7 @@ func mgswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mgswValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be claymore, zweihander, colossal, flamberge, runeblade, or pedestal, got %q", preset)
+			return clikit.Usagef("-style must be claymore, zweihander, colossal, flamberge, runeblade, or pedestal, got %q", preset)
 		}
 
 		finishNorm := strings.ToLower(strings.TrimSpace(finish))
@@ -408,7 +408,7 @@ func mgswBuildPalette(finish, preset string) mgswPalette {
 
 func mgswBuild(opts mgswOptions) (*scenemodel.Built, mgswReport, error) {
 	if !mgswValidPreset(opts.preset) {
-		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: unsupported preset %q", opts.preset)
+		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: unsupported style %q", opts.preset)
 	}
 	if !mgswValidFinish(opts.finish) {
 		return nil, mgswReport{}, fmt.Errorf("gen mesh greatsword: unsupported finish %q", opts.finish)

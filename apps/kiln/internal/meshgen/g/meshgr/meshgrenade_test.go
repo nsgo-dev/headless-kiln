@@ -153,7 +153,7 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "grenade",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-finish", "scifi",
 		"-scale", "1.5",
 		"-count", "4",
@@ -194,7 +194,7 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "grenade",
-		"-preset", "stick",
+		"-style", "stick",
 		"-count", "2",
 		"-o", outStick,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -212,7 +212,7 @@ func TestMeshGrenadeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "grenade"},
 		{"gen", "mesh", "grenade", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "grenade", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grenade", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "grenade", "-finish", "chrome", "-o", outPath},
 		{"gen", "mesh", "grenade", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "grenade", "-scale", "-1", "-o", outPath},

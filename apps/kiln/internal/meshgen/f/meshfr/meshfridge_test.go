@@ -193,7 +193,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "fridge",
-		"-preset", "store",
+		"-style", "store",
 		"-color", "black",
 		"-scale", "1.0",
 		"-open", "1",
@@ -236,7 +236,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "fridge",
-		"-preset", "commercial",
+		"-style", "commercial",
 		"-open", "1",
 		"-o", outCommercial,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -254,7 +254,7 @@ func TestMeshFridgeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "fridge"},
 		{"gen", "mesh", "fridge", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fridge", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fridge", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "fridge", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "fridge", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "fridge", "-color", "neon", "-o", outPath},

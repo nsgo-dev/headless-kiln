@@ -44,7 +44,7 @@ func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "hospital `preset`: modern, historic, field, asylum, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "hospital `style`: modern, historic, field, asylum, or scifi")
 	fs.Float64Var(&width, "width", defaults.Width, "building `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "building `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main building `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&canopy, "canopy", defaults.Canopy, "include ER ambulance canopy, entrance portico, or triage awning")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and curve `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for roof and facade variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall facade `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window and atrium glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&crossColor, "cross-color", defaults.CrossColor, "medical cross emblem `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof, trim, and HVAC steel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive canopy light and beacon `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall facade `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window and atrium glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&crossColor, "cross-color", defaults.CrossColor, "medical cross emblem `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof, trim, and HVAC steel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive canopy light and beacon `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "modern", "historic", "field", "asylum", "scifi":
 		default:
-			return clikit.Usagef("-preset must be modern, historic, field, asylum, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be modern, historic, field, asylum, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

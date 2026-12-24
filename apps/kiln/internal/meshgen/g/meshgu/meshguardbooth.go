@@ -93,12 +93,12 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgdbPresetMilitary, "guard booth `preset`: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding")
+	fs.StringVar(&preset, "style", mgdbPresetMilitary, "guard booth `style`: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&gate, "gate", true, "include adjacent striped drop-arm barrier gate (defaults false for sentry unless set)")
 	fs.Float64Var(&gateOpen, "gate-open", 0, "barrier arm raise `fraction` in [0, 1]: 1 raises the arm fully and turns the lane signals to open")
 	fs.BoolVar(&lit, "lit", true, "enable emissive interior desk light, warning beacon, and status strips")
-	fs.StringVar(&finish, "finish", "", "material `finish`: olive, white, wood, industrial, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: olive, white, wood, industrial, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for subtle procedural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	shack.define(fs)
@@ -119,11 +119,11 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return mgrdsRun(a, set, mgrdsArgs{preset: preset, finish: finish, lit: lit, seed: seed, out: outPath, asJSON: asJSON, flags: shack})
 		}
 		if !mgdbValidPreset(preset) {
-			return clikit.Usagef("-preset must be military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage, got %q", preset)
+			return clikit.Usagef("-style must be military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage, got %q", preset)
 		}
 		for _, name := range mgrdsOnly {
 			if set[name] {
-				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 			}
 		}
 
@@ -339,7 +339,7 @@ func mgdbBuild(opts mgdbOptions) (*scenemodel.Built, mgdbReport, error) {
 		preset = mgdbPresetMilitary
 	}
 	if !mgdbValidPreset(preset) {
-		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: unsupported preset %q", opts.preset)
+		return nil, mgdbReport{}, fmt.Errorf("gen mesh guardbooth: unsupported style %q", opts.preset)
 	}
 
 	scale := opts.scale

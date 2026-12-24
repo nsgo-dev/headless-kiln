@@ -163,7 +163,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	}
 
 	// JSON output run.
-	code, stdout, stderr := runArgs(outA, "-preset", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "11", "-json")
+	code, stdout, stderr := runArgs(outA, "-style", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "11", "-json")
 	if code != ExitOK {
 		t.Fatalf("gen mesh djbooth club exit %d, stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -194,7 +194,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	}
 
 	// Determinism: identical args produce byte-identical GLB.
-	if code, _, stderr := runArgs(outB, "-preset", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "11"); code != ExitOK {
+	if code, _, stderr := runArgs(outB, "-style", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "11"); code != ExitOK {
 		t.Fatalf("second run failed: exit %d stderr=%s", code, stderr)
 	}
 	bytesB, err := os.ReadFile(outB)
@@ -206,7 +206,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	}
 
 	// Different seed produces distinct GLB.
-	if code, _, stderr := runArgs(outDiffSeed, "-preset", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "99"); code != ExitOK {
+	if code, _, stderr := runArgs(outDiffSeed, "-style", "club", "-color", "neon", "-scale", "1.1", "-lit=true", "-monitors=true", "-laptop=true", "-seed", "99"); code != ExitOK {
 		t.Fatalf("diff seed run failed: exit %d stderr=%s", code, stderr)
 	}
 	bytesDiff, err := os.ReadFile(outDiffSeed)
@@ -219,7 +219,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 
 	// Plain text output run for festival preset.
 	outFest := filepath.Join(dir, "festival.glb")
-	code, stdout, stderr = runArgs(outFest, "-preset", "festival", "-color", "magenta")
+	code, stdout, stderr = runArgs(outFest, "-style", "festival", "-color", "magenta")
 	if code != ExitOK {
 		t.Fatalf("festival run failed: exit %d stderr=%s", code, stderr)
 	}
@@ -235,7 +235,7 @@ func TestMeshDJBoothCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "djbooth"},
 		{"gen", "mesh", "djbooth", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "djbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "djbooth", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "djbooth", "-color", "rainbow", "-o", outPath},
 		{"gen", "mesh", "djbooth", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "djbooth", "-scale", "-1.5", "-o", outPath},

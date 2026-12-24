@@ -95,7 +95,7 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhltPresetPlanet, "holo-table `preset`: planet, tactical, fleet, city, relic, or off, or starmap, terrain or citygrid for the war-room hologram tables, which take -width, -depth and -height, -finish titanium, obsidian, military, cyber or brass, and default to each style's own size and chassis")
+	fs.StringVar(&preset, "style", mhltPresetPlanet, "holo-table `style`: planet, tactical, fleet, city, relic, or off, or starmap, terrain or citygrid for the war-room hologram tables, which take -width, -depth and -height, -finish titanium, obsidian, military, cyber or brass, and default to each style's own size and chassis")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.StringVar(&holoColor, "holo-color", mhltColorCyan, "hologram emission `color`: cyan, amber, emerald, crimson, or violet")
 	fs.BoolVar(&lit, "lit", true, "include glowing holographic projection and illuminated perimeter UI pads")
@@ -121,11 +121,11 @@ func mhltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return mhlgtRun(a, set, mhlgtArgs{preset: preset, finish: finish, lit: lit, seed: seed, out: outPath, asJSON: asJSON, flags: hologram})
 		}
 		if !mhltValidPreset(preset) {
-			return clikit.Usagef("-preset must be planet, tactical, fleet, city, relic, off, starmap, terrain, or citygrid, got %q", preset)
+			return clikit.Usagef("-style must be planet, tactical, fleet, city, relic, off, starmap, terrain, or citygrid, got %q", preset)
 		}
 		for _, name := range mhlgtOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset starmap, terrain, or citygrid only", name)
+				return clikit.Usagef("-%s applies to -style starmap, terrain, or citygrid only", name)
 			}
 		}
 
@@ -1370,7 +1370,7 @@ func mhltBuildRelicHologram(bs *mhltBuffers, deckTopY float64, rings bool, rng *
 
 func mhltBuild(opts mhltOptions) (*scenemodel.Built, mhltReport, error) {
 	if !mhltValidPreset(opts.Preset) {
-		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown preset %q", opts.Preset)
+		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown style %q", opts.Preset)
 	}
 	if !mhltValidHoloColor(opts.HoloColor) {
 		return nil, mhltReport{}, fmt.Errorf("gen mesh holotable: unknown holo-color %q", opts.HoloColor)
@@ -1407,7 +1407,7 @@ func mhltBuild(opts mhltOptions) (*scenemodel.Built, mhltReport, error) {
 		case mhltPresetRelic:
 			mhltBuildRelicHologram(&bs, deckTopY, opts.Rings, rng)
 		case mhltPresetOff:
-			// Explicit -preset off -lit=true emits a minimal diagnostic calibration projection.
+			// Explicit -style off -lit=true emits a minimal diagnostic calibration projection.
 			mhltAddProjectionBase(&bs, deckTopY, 0.52)
 			if opts.Rings {
 				bs.hologram.addTorus(mhltVec3{0, deckTopY + 0.34, 0}, 0.42, 0.008, 36, 6, 0, 0, 0)

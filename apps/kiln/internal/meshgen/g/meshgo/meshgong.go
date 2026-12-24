@@ -82,7 +82,7 @@ func mgngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgngDefaultPreset, "gong `preset`: temple, dojo, symphonic, gamelan, tabletop, or war")
+	fs.StringVar(&preset, "style", mgngDefaultPreset, "gong `style`: temple, dojo, symphonic, gamelan, tabletop, or war")
 	fs.Float64Var(&scale, "scale", mgngDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&mallet, "mallet", mgngDefaultMallet, "include padded felt and wood striking mallet")
 	fs.BoolVar(&boss, "boss", mgngDefaultBoss, "raise a hammered central dome boss (false for flat tam-tam face)")
@@ -104,7 +104,7 @@ func mgngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "temple", "dojo", "symphonic", "gamelan", "tabletop", "war":
 		default:
-			return clikit.Usagef("-preset must be temple, dojo, symphonic, gamelan, tabletop, or war, got %q", preset)
+			return clikit.Usagef("-style must be temple, dojo, symphonic, gamelan, tabletop, or war, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -379,7 +379,7 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 	case "war":
 		mgngBuildWar(b, opts, rng)
 	default:
-		return nil, mgngReport{}, fmt.Errorf("gen mesh gong: unknown preset %q", preset)
+		return nil, mgngReport{}, fmt.Errorf("gen mesh gong: unknown style %q", preset)
 	}
 
 	// Apply uniform scale to all positions (unit normals are preserved under uniform scale).

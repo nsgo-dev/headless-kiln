@@ -78,12 +78,12 @@ func mgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgrsDefaultPreset, "grindstone `preset`: medieval, handcrank, seated, electric, dwarven, or millstone")
+	fs.StringVar(&preset, "style", mgrsDefaultPreset, "grindstone `style`: medieval, handcrank, seated, electric, dwarven, or millstone")
 	fs.Float64Var(&scale, "scale", mgrsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&trough, "trough", mgrsDefaultTrough, "include water-cooling wooden/iron trough or quenching basin")
 	fs.BoolVar(&weapon, "weapon", mgrsDefaultWeapon, "include leaning sword, axe, or dagger awaiting sharpening")
 	fs.BoolVar(&treadle, "treadle", mgrsDefaultTreadle, "include foot-treadle pedal and crank linkage")
-	fs.StringVar(&finish, "finish", "", "material `finish`: oak, weathered, iron, dwarven, or industrial (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: oak, weathered, iron, dwarven, or industrial (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgrsDefaultSeed, "deterministic PRNG `seed` for surface wear and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "medieval", "handcrank", "seated", "electric", "dwarven", "millstone":
 		default:
-			return clikit.Usagef("-preset must be medieval, handcrank, seated, electric, dwarven, or millstone, got %q", preset)
+			return clikit.Usagef("-style must be medieval, handcrank, seated, electric, dwarven, or millstone, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -161,7 +161,7 @@ func mgrsNormalizeOptions(opts mgrsOptions) (mgrsNormalizedOpts, error) {
 	switch preset {
 	case "medieval", "handcrank", "seated", "electric", "dwarven", "millstone":
 	default:
-		return mgrsNormalizedOpts{}, fmt.Errorf("gen mesh grindstone: unsupported preset %q", opts.Preset)
+		return mgrsNormalizedOpts{}, fmt.Errorf("gen mesh grindstone: unsupported style %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {

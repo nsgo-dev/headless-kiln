@@ -77,7 +77,7 @@ func mdpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdpcDefaultPreset, "display case `preset`: museum, jewelry, trophy, bakery, broken, or scifi")
+	fs.StringVar(&preset, "style", mdpcDefaultPreset, "display case `style`: museum, jewelry, trophy, bakery, broken, or scifi")
 	fs.Float64Var(&scale, "scale", mdpcDefaultScale, "uniform scale `factor` (0.05..25)")
 	fs.BoolVar(&lit, "lit", mdpcDefaultLit, "include interior spotlight, LED strip, alarm laser, or holographic emitter")
 	fs.StringVar(&artifact, "artifact", "", "optional exhibit `artifact` override: diamond, crown, vase, trophies, or pastries")
@@ -98,7 +98,7 @@ func mdpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "museum", "jewelry", "trophy", "bakery", "broken", "scifi":
 		default:
-			return clikit.Usagef("-preset must be museum, jewelry, trophy, bakery, broken, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be museum, jewelry, trophy, bakery, broken, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mdpcMinScale || scale > mdpcMaxScale {
@@ -170,7 +170,7 @@ func mdpcResolveConfig(opts mdpcOptions) (mdpcResolvedConfig, error) {
 	switch preset {
 	case "museum", "jewelry", "trophy", "bakery", "broken", "scifi":
 	default:
-		return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: unknown preset %q", preset)
+		return mdpcResolvedConfig{}, fmt.Errorf("gen mesh displaycase: unknown style %q", preset)
 	}
 
 	scale := opts.Scale

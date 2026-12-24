@@ -34,7 +34,7 @@ func TestMeshGuardBoothAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "guardbooth",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -202,7 +202,7 @@ func TestMeshGuardBoothFlagsAndOptions(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "guardbooth",
-			"-preset", "sentry",
+			"-style", "sentry",
 			"-finish", fin,
 			"-gate=true",
 			"-gate-open=1",
@@ -225,8 +225,8 @@ func TestMeshGuardBoothDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outA}
-	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outB}
+	argsA := []string{"gen", "mesh", "guardbooth", "-style", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outA}
+	argsB := []string{"gen", "mesh", "guardbooth", "-style", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -258,7 +258,7 @@ func TestMeshGuardBoothCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "guardbooth"},
 		{"gen", "mesh", "guardbooth", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "guardbooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "guardbooth", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "guardbooth", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "guardbooth", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "guardbooth", "-scale", "-1", "-o", outPath},

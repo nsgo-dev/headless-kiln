@@ -206,7 +206,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "garbage", "-preset", "sideloader",
+		"gen", "mesh", "garbage", "-style", "sideloader",
 		"-width", "2.55",
 		"-length", "8.90",
 		"-height", "3.30",
@@ -246,7 +246,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "garbage", "-preset", "rear-compactor",
+		"gen", "mesh", "garbage", "-style", "rear-compactor",
 		"-o", outRear,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh garbage rearloader exit %d, stderr=%s", code, stderr.String())
@@ -261,14 +261,14 @@ func TestMeshGarbageTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "garbage", "-preset", "rear-compactor"},
-		{"gen", "mesh", "garbage", "-preset", "rear-compactor", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "compactor", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "rear-compactor", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "rear-compactor", "-length", "-0.5", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "rear-compactor", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "sideloader", "-arm-angle", "30", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "rearloader", "-active", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "rear-compactor"},
+		{"gen", "mesh", "garbage", "-style", "rear-compactor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "compactor", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "rear-compactor", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "rear-compactor", "-length", "-0.5", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "rear-compactor", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "sideloader", "-arm-angle", "30", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "rearloader", "-active", "-o", outPath},
 	}
 
 	for _, args := range cases {

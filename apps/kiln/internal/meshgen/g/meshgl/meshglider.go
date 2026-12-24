@@ -44,19 +44,19 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "glider `preset`: sailplane, hangglider, rpg, davinci, or scifi, or competition, vintage, or trike for the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike, which take -height and -bank")
-	fs.Float64Var(&wingspan, "wingspan", defaults.Wingspan, "overall wingspan in `meters` (0 uses preset default, otherwise 0.5..40.0)")
-	fs.Float64Var(&length, "length", defaults.Length, "overall length in `meters` (0 uses preset default, otherwise 0.3..25.0)")
+	fs.StringVar(&preset, "style", defaults.Preset, "glider `style`: sailplane, hangglider, rpg, davinci, or scifi, or competition, vintage, or trike for the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike, which take -height and -bank")
+	fs.Float64Var(&wingspan, "wingspan", defaults.Wingspan, "overall wingspan in `meters` (0 uses style default, otherwise 0.5..40.0)")
+	fs.Float64Var(&length, "length", defaults.Length, "overall length in `meters` (0 uses style default, otherwise 0.3..25.0)")
 	fs.Float64Var(&dihedral, "dihedral", defaults.Dihedral, "wing dihedral angle in `degrees` (-20..40)")
 	fs.Float64Var(&sweepAngle, "sweep-angle", defaults.SweepAngle, "wing sweep angle in `degrees` (-15..55)")
 	fs.BoolVar(&winglets, "winglets", defaults.Winglets, "add upturned winglets, tip fins, or wingtip flourishes")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and airfoil subdivision `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle aerodynamic and cloth variation")
-	fs.StringVar(&wingColor, "wing-color", defaults.WingColor, "primary wing or armor `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent stripe, trim, ribbon, or brass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "structural frame, spar, or wood `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted canopy or visor glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive sci-fi plasma wing and thruster `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wingColor, "wing-color", defaults.WingColor, "primary wing or armor `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent stripe, trim, ribbon, or brass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "structural frame, spar, or wood `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted canopy or visor glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive sci-fi plasma wing and thruster `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	plane.define(fs)
 
@@ -80,11 +80,11 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "sailplane", "hangglider", "rpg", "davinci", "scifi":
 		default:
-			return clikit.Usagef("-preset must be sailplane, hangglider, rpg, davinci, scifi, competition, vintage, or trike, got %q", preset)
+			return clikit.Usagef("-style must be sailplane, hangglider, rpg, davinci, scifi, competition, vintage, or trike, got %q", preset)
 		}
 		for _, name := range mgldpOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset competition, vintage, or trike only", name)
+				return clikit.Usagef("-%s applies to -style competition, vintage, or trike only", name)
 			}
 		}
 

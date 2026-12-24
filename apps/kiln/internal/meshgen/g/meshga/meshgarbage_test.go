@@ -19,7 +19,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "garbage",
-		"-preset", "rearloader",
+		"-style", "rearloader",
 		"-length", "8.6",
 		"-width", "2.55",
 		"-height", "3.4",
@@ -71,7 +71,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "garbage",
-		"-preset", "recycling",
+		"-style", "recycling",
 		"-arm-angle", "45",
 		"-o", outRecycle,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshGarbageCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "garbage"},
 		{"gen", "mesh", "garbage", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "garbage", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "garbage", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "garbage", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "garbage", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "garbage", "-height", "0", "-o", outPath},

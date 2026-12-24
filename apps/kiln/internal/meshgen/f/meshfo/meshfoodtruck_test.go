@@ -187,7 +187,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "foodtruck",
-		"-preset", "taco",
+		"-style", "taco",
 		"-scale", "1.1",
 		"-open=1",
 		"-lit=true",
@@ -231,7 +231,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "foodtruck",
-		"-preset", "coffee",
+		"-style", "coffee",
 		"-color", "mint",
 		"-o", outCoffee,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -249,7 +249,7 @@ func TestMeshFoodTruckCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "foodtruck"},
 		{"gen", "mesh", "foodtruck", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "foodtruck", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "foodtruck", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "foodtruck", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "foodtruck", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "foodtruck", "-color", "purple", "-o", outPath},

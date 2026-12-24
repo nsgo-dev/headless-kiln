@@ -20,7 +20,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "gramophone",
-		"-preset", "victorian",
+		"-style", "victorian",
 		"-base-width", "0.38",
 		"-base-height", "0.19",
 		"-horn-length", "0.52",
@@ -71,7 +71,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "gramophone",
-		"-preset", "steampunk",
+		"-style", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh gramophone steampunk exit %d, stderr=%s", code, stderr.String())
@@ -88,7 +88,7 @@ func TestMeshGramophoneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gramophone"},
 		{"gen", "mesh", "gramophone", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gramophone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gramophone", "-base-width", "0", "-o", outPath},
 		{"gen", "mesh", "gramophone", "-base-height", "-0.2", "-o", outPath},
 		{"gen", "mesh", "gramophone", "-horn-length", "0", "-o", outPath},

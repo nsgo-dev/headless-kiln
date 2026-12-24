@@ -19,7 +19,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "forklift",
-		"-preset", "warehouse",
+		"-style", "warehouse",
 		"-mast-height", "2.60",
 		"-fork-height", "0.45",
 		"-fork-spread", "0.58",
@@ -68,7 +68,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "forklift",
-		"-preset", "container",
+		"-style", "container",
 		"-o", outContainer,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh forklift container exit %d, stderr=%s", code, stderr.String())
@@ -85,7 +85,7 @@ func TestMeshForkliftCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "forklift"},
 		{"gen", "mesh", "forklift", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "forklift", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "forklift", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "forklift", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "forklift", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "forklift", "-height", "-1", "-o", outPath},

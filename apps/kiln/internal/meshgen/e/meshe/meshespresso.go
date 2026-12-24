@@ -102,12 +102,12 @@ func mespDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mespDefaultPreset, "espresso prop `preset`: commercial, vintage, barista, home, diner, or scifi")
+	fs.StringVar(&preset, "style", mespDefaultPreset, "espresso prop `style`: commercial, vintage, barista, home, diner, or scifi")
 	fs.Float64Var(&scale, "scale", mespDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&groups, "groups", mespDefaultGroups, "number of brew `groups` or warming stations (1..3)")
 	fs.IntVar(&cups, "cups", mespDefaultCups, "number of stacked porcelain `cups` on warmer or counter (0..8)")
 	fs.BoolVar(&grinder, "grinder", mespDefaultGrinder, "include adjacent bean-hopper burr grinder")
-	fs.StringVar(&color, "color", mespDefaultColor, "chassis finish `color`: chrome, red, black, brass, or teal (empty uses preset default)")
+	fs.StringVar(&color, "color", mespDefaultColor, "chassis finish `color`: chrome, red, black, brass, or teal (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mespDefaultSeed, "deterministic PRNG `seed` for cup placement and bean pile variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -124,7 +124,7 @@ func mespDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "commercial", "vintage", "barista", "home", "diner", "scifi":
 		default:
-			return clikit.Usagef("-preset must be commercial, vintage, barista, home, diner, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be commercial, vintage, barista, home, diner, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -197,7 +197,7 @@ func mespResolveConfig(opts mespOptions) (mespResolvedConfig, error) {
 	switch preset {
 	case "commercial", "vintage", "barista", "home", "diner", "scifi":
 	default:
-		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: invalid preset %q", preset)
+		return mespResolvedConfig{}, fmt.Errorf("gen mesh espresso: invalid style %q", preset)
 	}
 
 	scale := opts.Scale

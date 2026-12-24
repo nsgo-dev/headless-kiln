@@ -20,7 +20,7 @@ func TestMeshDungeonCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "dungeon",
-		"-preset", "hall",
+		"-style", "hall",
 		"-length", "10.0",
 		"-width", "6.4",
 		"-height", "4.8",
@@ -70,7 +70,7 @@ func TestMeshDungeonCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "dungeon",
-		"-preset", "flooded",
+		"-style", "flooded",
 		"-length", "8.5",
 		"-width", "5.0",
 		"-height", "3.8",
@@ -92,7 +92,7 @@ func TestMeshDungeonCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "dungeon"},
 		{"gen", "mesh", "dungeon", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dungeon", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dungeon", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "dungeon", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "dungeon", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "dungeon", "-height", "0", "-o", outPath},

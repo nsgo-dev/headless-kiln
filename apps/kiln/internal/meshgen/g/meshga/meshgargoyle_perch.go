@@ -60,7 +60,7 @@ type mgrgpResult struct {
 	mgrgpReport
 }
 
-// mgrgpPresets are the -preset values of gen mesh gargoyle that build the perches kiln gen mesh gargoyleperch built before it was merged into gargoyle, each naming the gargoyleperch style it builds.
+// mgrgpPresets are the -style values of gen mesh gargoyle that build the perches kiln gen mesh gargoyleperch built before it was merged into gargoyle, each naming the gargoyleperch style it builds.
 var mgrgpPresets = map[string]string{
 	"horned":      "horned",
 	"chimera":     "chimera",
@@ -84,7 +84,7 @@ type mgrgpArgs struct {
 func mgrgpRun(a *clikit.IO, set map[string]bool, v mgrgpArgs) error {
 	for _, name := range []string{"scale", "wingspan", "moss", "finish"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width, depth, height, wings := mgrgpDefaultWidth, mgrgpDefaultDepth, mgrgpDefaultHeight, mgrgpDefaultWings

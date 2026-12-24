@@ -95,7 +95,7 @@ func mhlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "polearm `preset`: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial")
+	fs.StringVar(&preset, "style", defaults.Preset, "polearm `style`: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", defaults.Length, "total polearm `length` in meters (> 0)")
 	fs.BoolVar(&tassel, "tassel", defaults.Tassel, "include cloth tassel/pennant below the head")
@@ -117,7 +117,7 @@ func mhlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "swiss", "poleaxe", "bardiche", "glaive", "guandao", "ceremonial":
 		default:
-			return clikit.Usagef("-preset must be swiss, poleaxe, bardiche, glaive, guandao, or ceremonial, got %q", preset)
+			return clikit.Usagef("-style must be swiss, poleaxe, bardiche, glaive, guandao, or ceremonial, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -568,7 +568,7 @@ func mhlbBuildHalberd(opts mhlbOptions) (*scenemodel.Built, mhlbReport, error) {
 	switch preset {
 	case "swiss", "poleaxe", "bardiche", "glaive", "guandao", "ceremonial":
 	default:
-		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: unsupported preset %q", opts.Preset)
+		return nil, mhlbReport{}, fmt.Errorf("gen mesh halberd: unsupported style %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	switch finish {

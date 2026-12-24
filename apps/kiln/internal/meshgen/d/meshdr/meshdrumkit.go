@@ -42,19 +42,19 @@ func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "drum kit `preset`: rock, metal, jazz, electronic, or taiko")
+	fs.StringVar(&preset, "style", defaults.Preset, "drum kit `style`: rock, metal, jazz, electronic, or taiko")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall kit `scale` multiplier (> 0)")
-	fs.Float64Var(&bassRadius, "bass-radius", defaults.BassRadius, "bass or main drum `radius` in meters (0 uses preset default)")
-	fs.IntVar(&toms, "toms", defaults.Toms, "number of `toms` or secondary drums (0 uses preset default, 1..8)")
-	fs.IntVar(&cymbals, "cymbals", defaults.Cymbals, "number of `cymbals` including hi-hat (0 uses preset default, 1..8)")
+	fs.Float64Var(&bassRadius, "bass-radius", defaults.BassRadius, "bass or main drum `radius` in meters (0 uses style default)")
+	fs.IntVar(&toms, "toms", defaults.Toms, "number of `toms` or secondary drums (0 uses style default, 1..8)")
+	fs.IntVar(&cymbals, "cymbals", defaults.Cymbals, "number of `cymbals` including hi-hat (0 uses style default, 1..8)")
 	fs.BoolVar(&throne, "throne", defaults.Throne, "include cushioned drummer throne or performer stool")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for drum shells and cymbals (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware and stick variation")
-	fs.StringVar(&shellColor, "shell-color", defaults.ShellColor, "drum shell or barrel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&headColor, "head-color", defaults.HeadColor, "drumhead, mesh, or hide `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome hardware, rack, or trestle `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&cymbalColor, "cymbal-color", defaults.CymbalColor, "spun-bronze cymbal or brass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "throne leather, rope, or accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&shellColor, "shell-color", defaults.ShellColor, "drum shell or barrel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&headColor, "head-color", defaults.HeadColor, "drumhead, mesh, or hide `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome hardware, rack, or trestle `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&cymbalColor, "cymbal-color", defaults.CymbalColor, "spun-bronze cymbal or brass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "throne leather, rope, or accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "rock", "metal", "jazz", "electronic", "taiko":
 		default:
-			return clikit.Usagef("-preset must be rock, metal, jazz, electronic, or taiko, got %q", preset)
+			return clikit.Usagef("-style must be rock, metal, jazz, electronic, or taiko, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

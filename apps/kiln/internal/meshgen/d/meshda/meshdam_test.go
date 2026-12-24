@@ -19,7 +19,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "dam",
-		"-preset", "arch",
+		"-style", "arch",
 		"-width", "54",
 		"-height", "24",
 		"-thickness", "6.5",
@@ -69,7 +69,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "dam",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-spillways", "3",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,7 +87,7 @@ func TestMeshDamCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "dam"},
 		{"gen", "mesh", "dam", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dam", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dam", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "dam", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "dam", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "dam", "-thickness", "0", "-o", outPath},

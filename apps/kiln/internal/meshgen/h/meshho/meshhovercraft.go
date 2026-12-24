@@ -42,18 +42,18 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "hovercraft `preset`: military, rescue, swamp, ferry, scifi, or one of "+strings.Join(mhvcrPresetNames, ", ")+", the coast-guard patrol hovercraft, the olive-drab assault landing craft and the civilian passenger ferry")
-	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 uses preset default)")
-	fs.Float64Var(&skirtHeight, "skirt-height", defaults.SkirtHeight, "air-cushion skirt `height` in meters (0 uses preset default)")
-	fs.IntVar(&fanCount, "fan-count", defaults.FanCount, "number of rear propulsion `fans` or thrusters (1..4, 0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "hovercraft `style`: military, rescue, swamp, ferry, scifi, or one of "+strings.Join(mhvcrPresetNames, ", ")+", the coast-guard patrol hovercraft, the olive-drab assault landing craft and the civilian passenger ferry")
+	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 uses style default)")
+	fs.Float64Var(&skirtHeight, "skirt-height", defaults.SkirtHeight, "air-cushion skirt `height` in meters (0 uses style default)")
+	fs.IntVar(&fanCount, "fan-count", defaults.FanCount, "number of rear propulsion `fans` or thrusters (1..4, 0 uses style default)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for shrouds and skirt (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware variation")
-	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "painted hull and superstructure `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&skirtColor, "skirt-color", defaults.SkirtColor, "pleated rubber skirt `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cabin glass `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "trim stripe and emissive accent `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "painted hull and superstructure `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&skirtColor, "skirt-color", defaults.SkirtColor, "pleated rubber skirt `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted cabin glass `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "trim stripe and emissive accent `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	own.define(fs)
 
@@ -74,13 +74,13 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range mhvcrOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(mhvcrPresetNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(mhvcrPresetNames, ", "))
 			}
 		}
 		switch preset {
 		case "military", "rescue", "swamp", "ferry", "scifi":
 		default:
-			return clikit.Usagef("-preset must be military, rescue, swamp, ferry, scifi, or %s, got %q", strings.Join(mhvcrPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be military, rescue, swamp, ferry, scifi, or %s, got %q", strings.Join(mhvcrPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

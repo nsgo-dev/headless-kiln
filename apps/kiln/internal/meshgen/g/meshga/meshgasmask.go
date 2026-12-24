@@ -77,7 +77,7 @@ func mgsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgsmDefaultPreset, "gas mask `preset`: tactical, vintage, industrial, plague, scifi, or stand")
+	fs.StringVar(&preset, "style", mgsmDefaultPreset, "gas mask `style`: tactical, vintage, industrial, plague, scifi, or stand")
 	fs.Float64Var(&scale, "scale", mgsmDefaultScale, "uniform scale `factor` (> 0, <= 100)")
 	fs.IntVar(&filters, "filters", mgsmDefaultFilters, "number of filter `canisters`: 1 or 2 (default 1 for vintage, 2 for others)")
 	fs.BoolVar(&hose, "hose", false, "include corrugated breathing hose (default true for vintage, false for others)")
@@ -98,7 +98,7 @@ func mgsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tactical", "vintage", "industrial", "plague", "scifi", "stand":
 		default:
-			return clikit.Usagef("-preset must be tactical, vintage, industrial, plague, scifi, or stand, got %q", preset)
+			return clikit.Usagef("-style must be tactical, vintage, industrial, plague, scifi, or stand, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > mgsmMaxScale {
@@ -1263,7 +1263,7 @@ func mgsmBuild(opts mgsmOptions) (*scenemodel.Built, mgsmReport, error) {
 	case "stand":
 		mgsmBuildStand(rig, opts, rng)
 	default:
-		return nil, mgsmReport{}, fmt.Errorf("gen mesh gasmask: unknown preset %q", opts.Preset)
+		return nil, mgsmReport{}, fmt.Errorf("gen mesh gasmask: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.

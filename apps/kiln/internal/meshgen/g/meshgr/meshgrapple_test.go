@@ -34,7 +34,7 @@ func TestMeshGrapplePresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "grapple",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -124,7 +124,7 @@ func TestMeshGrappleFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "grapple",
-			"-preset", "steampunk",
+			"-style", "steampunk",
 			"-prongs", "5",
 			"-finish", "brass",
 			"-scale", "1.5",
@@ -209,7 +209,7 @@ func TestMeshGrappleFlagsAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"iron", "tactical", "brass", "scifi", "weathered"} {
 		outFin := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "grapple", "-preset", "launcher", "-finish", fin, "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "grapple", "-style", "launcher", "-finish", fin, "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed (%d): %s", fin, code, stderr.String())
 		}
 	}
@@ -222,7 +222,7 @@ func TestMeshGrappleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "grapple"},
 		{"gen", "mesh", "grapple", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "grapple", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "grapple", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "grapple", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "grapple", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "grapple", "-prongs", "2", "-o", outPath},

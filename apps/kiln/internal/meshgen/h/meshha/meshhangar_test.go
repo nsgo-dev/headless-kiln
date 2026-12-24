@@ -20,7 +20,7 @@ func TestMeshHangarCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "hangar",
-		"-preset", "arched",
+		"-style", "arched",
 		"-length", "26",
 		"-width", "22",
 		"-height", "10",
@@ -70,7 +70,7 @@ func TestMeshHangarCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hangar",
-		"-preset", "starship",
+		"-style", "starship",
 		"-door-open", "0.8",
 		"-o", outStarship,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshHangarCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hangar"},
 		{"gen", "mesh", "hangar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hangar", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hangar", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hangar", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "hangar", "-width", "-5", "-o", outPath},
 		{"gen", "mesh", "hangar", "-height", "0", "-o", outPath},

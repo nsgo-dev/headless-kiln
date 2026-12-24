@@ -44,7 +44,7 @@ func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "harvester `preset`: combine, corn, forestry, spice, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "harvester `style`: combine, corn, forestry, spice, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle body `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "chassis body `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -74,7 +74,7 @@ func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "combine", "corn", "forestry", "spice", "scifi":
 		default:
-			return clikit.Usagef("-preset must be combine, corn, forestry, spice, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be combine, corn, forestry, spice, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

@@ -87,11 +87,11 @@ func mgchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgchDefaultPreset, "dispenser `preset`: bank, single, gumball, triple, mini, or cyber")
+	fs.StringVar(&preset, "style", mgchDefaultPreset, "dispenser `style`: bank, single, gumball, triple, mini, or cyber")
 	fs.Float64Var(&scale, "scale", mgchDefaultScale, "uniform scale `multiplier` (0.05..20)")
 	fs.IntVar(&cols, "cols", mgchDefaultCols, "side-by-side gacha `columns` (1..4)")
 	fs.IntVar(&capsules, "capsules", mgchDefaultCapsules, "visible prize `capsules` or gumballs per hopper (6..24)")
-	fs.StringVar(&color, "color", "", "cabinet `color` theme: white, red, yellow, pink, blue, or cyber (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "cabinet `color` theme: white, red, yellow, pink, blue, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgchDefaultSeed, "deterministic PRNG `seed` for capsule packing and dial variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -108,7 +108,7 @@ func mgchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bank", "single", "gumball", "triple", "mini", "cyber":
 		default:
-			return clikit.Usagef("-preset must be bank, single, gumball, triple, mini, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be bank, single, gumball, triple, mini, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mgchMinScale || scale > mgchMaxScale {
@@ -346,7 +346,7 @@ func mgchBuildScene(opts mgchOptions) (*scenemodel.Built, mgchReport, error) {
 	case "cyber":
 		mgchBuildCyber(effCols, opts.Capsules, rng, p)
 	default:
-		return nil, mgchReport{}, fmt.Errorf("gen mesh gachapon: unsupported preset %q", opts.Preset)
+		return nil, mgchReport{}, fmt.Errorf("gen mesh gachapon: unsupported style %q", opts.Preset)
 	}
 
 	allSubs := []*mgchSubmesh{

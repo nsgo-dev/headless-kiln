@@ -68,7 +68,7 @@ func mfengStyleDefaults(style string) (width, depth, height float64) {
 	}
 }
 
-// mfengStyles maps the -preset values of gen mesh firetruck that build the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender kiln gen mesh fireengine made, before it was merged into firetruck, to that builder's own style names.
+// mfengStyles maps the -style values of gen mesh firetruck that build the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender kiln gen mesh fireengine made, before it was merged into firetruck, to that builder's own style names.
 var mfengStyles = map[string]string{"turntable": "ladder", "deck-gun": "pumper", "crash": "crash"}
 
 // mfengOnly are the flags that only those presets read.
@@ -80,7 +80,7 @@ type mfengFlags struct {
 }
 
 func (f *mfengFlags) define(fs *flag.FlagSet) {
-	fs.BoolVar(&f.lit, "lit", mfengDefaultLit, "with -preset turntable, deck-gun or crash, light the headlights, taillights and red/white emergency lightbar")
+	fs.BoolVar(&f.lit, "lit", mfengDefaultLit, "with -style turntable, deck-gun or crash, light the headlights, taillights and red/white emergency lightbar")
 }
 
 // mfengArgs are the firetruck flags those presets read besides their own.
@@ -100,11 +100,11 @@ func mfengPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mfengRun builds -preset turntable, deck-gun or crash with those builds' own defaults for every flag left unset: each build's own size, a ladder or monitor raised 25 degrees and seed 1.
+// mfengRun builds -style turntable, deck-gun or crash with those builds' own defaults for every flag left unset: each build's own size, a ladder or monitor raised 25 degrees and seed 1.
 func mfengRun(a *clikit.IO, set map[string]bool, v mfengArgs) error {
 	for _, name := range []string{"ladder-extend", "ladder-yaw", "segments", "paint-color", "stripe-color", "chrome-color", "tire-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := mfengStyles[v.preset]
@@ -116,16 +116,16 @@ func mfengRun(a *clikit.IO, set map[string]bool, v mfengArgs) error {
 	seed := mfengPick(set, "seed", v.seed, mfengDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return clikit.Usagef("-width must be finite and > 0 with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-width must be finite and > 0 with -style %s, got %v", v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return clikit.Usagef("-length must be finite and > 0 with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-length must be finite and > 0 with -style %s, got %v", v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return clikit.Usagef("-height must be finite and > 0 with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-height must be finite and > 0 with -style %s, got %v", v.preset, height)
 	}
 	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < 0 || elev > 70 {
-		return clikit.Usagef("-ladder-angle must be finite and between 0 and 70 degrees with -preset %s, got %v", v.preset, elev)
+		return clikit.Usagef("-ladder-angle must be finite and between 0 and 70 degrees with -style %s, got %v", v.preset, elev)
 	}
 
 	opts := mfengOptions{

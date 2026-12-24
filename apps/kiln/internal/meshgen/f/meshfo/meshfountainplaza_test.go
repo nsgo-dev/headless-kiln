@@ -22,7 +22,7 @@ func TestMeshFountainPlazaAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "fountainplaza",
-				"-preset", preset,
+				"-style", preset,
 				"-benches", "4",
 				"-lamps", "4",
 				"-water=true",
@@ -115,7 +115,7 @@ func TestMeshFountainPlazaFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "fountainplaza",
-			"-preset", "european",
+			"-style", "european",
 			"-finish", fin,
 			"-json",
 			"-o", outPath,
@@ -168,7 +168,7 @@ func TestMeshFountainPlazaDeterminismAndPlainOutput(t *testing.T) {
 	outC := filepath.Join(dir, "c.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "42", "-o", outA}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-style", "courtyard", "-seed", "42", "-o", outA}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run A failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outA) || !strings.Contains(stdout.String(), "preset=courtyard") {
@@ -177,13 +177,13 @@ func TestMeshFountainPlazaDeterminismAndPlainOutput(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "42", "-o", outB}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-style", "courtyard", "-seed", "42", "-o", outB}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run B failed: %s", stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "99", "-o", outC}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-style", "courtyard", "-seed", "99", "-o", outC}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run C failed: %s", stderr.String())
 	}
 
@@ -215,7 +215,7 @@ func TestMeshFountainPlazaCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "fountainplaza"},
 		{"gen", "mesh", "fountainplaza", "extra", "-o", outPath},
 		{"gen", "mesh", "fountainplaza", "-o", filepath.Join(dir, "plaza.obj")},
-		{"gen", "mesh", "fountainplaza", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fountainplaza", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "fountainplaza", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "fountainplaza", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "fountainplaza", "-benches", "-1", "-o", outPath},

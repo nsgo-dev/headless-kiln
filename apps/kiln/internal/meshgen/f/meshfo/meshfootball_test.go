@@ -32,7 +32,7 @@ func TestMeshFootballAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "football",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -134,7 +134,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "football",
-			"-preset", "endzone",
+			"-style", "endzone",
 			"-width", "6.2",
 			"-crossbar", "3.2",
 			"-upright", "8.0",
@@ -164,10 +164,10 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	outSled2 := filepath.Join(dir, "sled2.glb")
 	outSled6 := filepath.Join(dir, "sled6.glb")
 	var out2, out6, errBuf bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "2", "-json", "-o", outSled2}, nil, &out2, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-style", "sled", "-pads", "2", "-json", "-o", outSled2}, nil, &out2, &errBuf); code != ExitOK {
 		t.Fatalf("sled2 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "6", "-json", "-o", outSled6}, nil, &out6, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-style", "sled", "-pads", "6", "-json", "-o", outSled6}, nil, &out6, &errBuf); code != ExitOK {
 		t.Fatalf("sled6 exit %d: %s", code, errBuf.String())
 	}
 	var doc2, doc6 mfblResult
@@ -186,7 +186,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "football",
-		"-preset", "endzone",
+		"-style", "endzone",
 		"-pylons=false",
 		"-balls", "0",
 		"-json",
@@ -210,7 +210,7 @@ func TestMeshFootballCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "football"},
 		{"gen", "mesh", "football", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "football", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "football", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "football", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "football", "-crossbar", "-0.5", "-o", outPath},
 		{"gen", "mesh", "football", "-upright", "-2", "-o", outPath},

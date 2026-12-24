@@ -20,7 +20,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "excavator",
-		"-preset", "crawler",
+		"-style", "crawler",
 		"-length", "4.6",
 		"-width", "2.9",
 		"-height", "3.2",
@@ -72,7 +72,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "excavator",
-		"-preset", "wheeled",
+		"-style", "wheeled",
 		"-o", outWheeled,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh excavator wheeled exit %d, stderr=%s", code, stderr.String())
@@ -89,7 +89,7 @@ func TestMeshExcavatorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "excavator"},
 		{"gen", "mesh", "excavator", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "excavator", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "excavator", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "excavator", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "excavator", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "excavator", "-height", "-3", "-o", outPath},

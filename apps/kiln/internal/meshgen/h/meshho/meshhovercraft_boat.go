@@ -63,7 +63,7 @@ type mhvcrResult struct {
 	mhvcrReport
 }
 
-// mhvcrPresets are the -preset values of gen mesh hovercraft that build the hovercraft kiln gen mesh hovercraftboat built before it was merged into hovercraft, each naming the hovercraftboat style it builds.
+// mhvcrPresets are the -style values of gen mesh hovercraft that build the hovercraft kiln gen mesh hovercraftboat built before it was merged into hovercraft, each naming the hovercraftboat style it builds.
 var mhvcrPresets = map[string]string{
 	"patrol":          "patrol",
 	"landing-craft":   "military",
@@ -102,7 +102,7 @@ type mhvcrArgs struct {
 func mhvcrRun(a *clikit.IO, set map[string]bool, v mhvcrArgs) error {
 	for _, name := range []string{"skirt-height", "fan-count", "segments", "hull-color", "skirt-color", "glass-color", "accent-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	pickFloat := func(name string, flagValue float64) float64 {
@@ -120,13 +120,13 @@ func mhvcrRun(a *clikit.IO, set map[string]bool, v mhvcrArgs) error {
 		seed = v.seed
 	}
 	if !mhvcrIsFinite(width) || (width != 0 && (width < mhvcrMinWidth || width > mhvcrMaxWidth)) {
-		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinWidth, mhvcrMaxWidth, v.preset, width)
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -style %s, got %v", mhvcrMinWidth, mhvcrMaxWidth, v.preset, width)
 	}
 	if !mhvcrIsFinite(depth) || (depth != 0 && (depth < mhvcrMinDepth || depth > mhvcrMaxDepth)) {
-		return clikit.Usagef("-length must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinDepth, mhvcrMaxDepth, v.preset, depth)
+		return clikit.Usagef("-length must be 0 or in [%v, %v] with -style %s, got %v", mhvcrMinDepth, mhvcrMaxDepth, v.preset, depth)
 	}
 	if !mhvcrIsFinite(height) || (height != 0 && (height < mhvcrMinHeight || height > mhvcrMaxHeight)) {
-		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", mhvcrMinHeight, mhvcrMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -style %s, got %v", mhvcrMinHeight, mhvcrMaxHeight, v.preset, height)
 	}
 	if !mhvcrIsFinite(rudder) || rudder < mhvcrMinRudder || rudder > mhvcrMaxRudder {
 		return clikit.Usagef("-rudder must be in [%v, %v], got %v", mhvcrMinRudder, mhvcrMaxRudder, rudder)

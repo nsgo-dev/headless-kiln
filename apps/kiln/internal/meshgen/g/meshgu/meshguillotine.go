@@ -101,12 +101,12 @@ func mgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgltDefaultPreset, "guillotine `preset`: classic, scaffold, dungeon, compact, halifax, or weathered")
+	fs.StringVar(&preset, "style", mgltDefaultPreset, "guillotine `style`: classic, scaffold, dungeon, compact, halifax, or weathered")
 	fs.Float64Var(&scale, "scale", mgltDefaultScale, "uniform prop `scale` multiplier (0.1..10.0)")
 	fs.Float64Var(&bladePos, "blade-pos", mgltDefaultBladePos, "blade drop `position` along guide rails (0.0=rested at lunette, 1.0=raised to crossbeam)")
-	fs.BoolVar(&scaffold, "scaffold", true, "include raised wooden platform and stairs (default follows preset when unset)")
-	fs.BoolVar(&basket, "basket", true, "include woven wicker catch basket (default follows preset when unset)")
-	fs.StringVar(&finish, "finish", "", "material `finish`: oak, darkwood, iron, or weathered (empty uses preset default)")
+	fs.BoolVar(&scaffold, "scaffold", true, "include raised wooden platform and stairs (default follows style when unset)")
+	fs.BoolVar(&basket, "basket", true, "include woven wicker catch basket (default follows style when unset)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: oak, darkwood, iron, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgltDefaultSeed, "deterministic PRNG `seed` for plank jitter and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -122,7 +122,7 @@ func mgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		spec, ok := mgltPresetSpec(preset)
 		if !ok {
-			return clikit.Usagef("-preset must be classic, scaffold, dungeon, compact, halifax, or weathered, got %q", preset)
+			return clikit.Usagef("-style must be classic, scaffold, dungeon, compact, halifax, or weathered, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mgltMinScale || scale > mgltMaxScale {

@@ -44,7 +44,7 @@ func mgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "gramophone `preset`: victorian, cylinder, victrola, portable, or steampunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "gramophone `style`: victorian, cylinder, victrola, portable, or steampunk")
 	fs.Float64Var(&baseWidth, "base-width", defaults.BaseWidth, "plinth or cabinet `width` in meters (> 0)")
 	fs.Float64Var(&baseHeight, "base-height", defaults.BaseHeight, "plinth or cabinet `height` in meters (> 0)")
 	fs.Float64Var(&hornLength, "horn-length", defaults.HornLength, "acoustic horn `length` in meters (> 0)")
@@ -73,7 +73,7 @@ func mgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "victorian", "cylinder", "victrola", "portable", "steampunk":
 		default:
-			return clikit.Usagef("-preset must be victorian, cylinder, victrola, portable, or steampunk, got %q", preset)
+			return clikit.Usagef("-style must be victorian, cylinder, victrola, portable, or steampunk, got %q", preset)
 		}
 
 		if math.IsNaN(baseWidth) || math.IsInf(baseWidth, 0) || baseWidth <= 0 {

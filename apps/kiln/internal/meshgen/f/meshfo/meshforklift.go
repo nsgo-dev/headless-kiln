@@ -54,26 +54,26 @@ func mfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "forklift `preset`: warehouse, reach, terrain, container, or pallet; counterbalance, high-bay, or telehandler for the warehouse counterbalance forklift, narrow-aisle reach truck and telehandler that take -lift, -pallet and -lit and default to 1.25 x 3.1 x 2.25 m; or electric, yard, or scifi for the electric, rough-terrain yard and sci-fi exoloader forklifts that take -lift, -material and -lit and keep their own size unless -width, -length or -height is set")
-	fs.Float64Var(&length, "length", 0, "overall chassis `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", 0, "overall vehicle `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", 0, "overall cab/ROPS `height` in meters (0 uses preset default)")
-	fs.Float64Var(&mastHeight, "mast-height", 0, "vertical lifting mast `height` in meters (0 uses preset default)")
-	fs.Float64Var(&forkHeight, "fork-height", 0, "fork carriage `elevation` in meters (0 uses preset default)")
-	fs.Float64Var(&forkSpread, "fork-spread", 0, "center-to-center fork `spacing` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "forklift `style`: warehouse, reach, terrain, container, or pallet; counterbalance, high-bay, or telehandler for the warehouse counterbalance forklift, narrow-aisle reach truck and telehandler that take -lift, -pallet and -lit and default to 1.25 x 3.1 x 2.25 m; or electric, yard, or scifi for the electric, rough-terrain yard and sci-fi exoloader forklifts that take -lift, -material and -lit and keep their own size unless -width, -length or -height is set")
+	fs.Float64Var(&length, "length", 0, "overall chassis `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", 0, "overall vehicle `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", 0, "overall cab/ROPS `height` in meters (0 uses style default)")
+	fs.Float64Var(&mastHeight, "mast-height", 0, "vertical lifting mast `height` in meters (0 uses style default)")
+	fs.Float64Var(&forkHeight, "fork-height", 0, "fork carriage `elevation` in meters (0 uses style default)")
+	fs.Float64Var(&forkSpread, "fork-spread", 0, "center-to-center fork `spacing` in meters (0 uses style default)")
 	fs.Float64Var(&tiltAngle, "tilt-angle", defaults.TiltAngle, "mast tilt `degrees` (-20..20, negative tilts back)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for tires and cylinders (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware variation")
-	fs.StringVar(&paintColor, "paint-color", "", "painted chassis/counterweight `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&steelColor, "steel-color", "", "forged steel mast/cage/forks `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", "", "rubber tire `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", "", "operator seat and grip `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive beacon and floodlight `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", "", "painted chassis/counterweight `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&steelColor, "steel-color", "", "forged steel mast/cage/forks `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", "", "rubber tire `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", "", "operator seat and grip `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive beacon and floodlight `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.Float64Var(&lift, "lift", mfklfDefaultLift, "with -preset counterbalance, high-bay, telehandler, electric, yard or scifi, fork carriage or telescopic boom elevation `ratio` (0..1)")
-	fs.BoolVar(&pallet, "pallet", true, "with -preset counterbalance, high-bay or telehandler, place a weathered wooden shipping pallet and strapped crate on the forks")
-	fs.BoolVar(&lit, "lit", mflkpDefaultLit, "with -preset counterbalance, high-bay, telehandler, electric, yard or scifi, light the work lights and amber warning beacon")
-	fs.StringVar(&material, "material", mflkpDefaultMaterial, "with -preset electric, yard or scifi, body finish `preset`: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses the preset's own)")
+	fs.Float64Var(&lift, "lift", mfklfDefaultLift, "with -style counterbalance, high-bay, telehandler, electric, yard or scifi, fork carriage or telescopic boom elevation `ratio` (0..1)")
+	fs.BoolVar(&pallet, "pallet", true, "with -style counterbalance, high-bay or telehandler, place a weathered wooden shipping pallet and strapped crate on the forks")
+	fs.BoolVar(&lit, "lit", mflkpDefaultLit, "with -style counterbalance, high-bay, telehandler, electric, yard or scifi, light the work lights and amber warning beacon")
+	fs.StringVar(&material, "material", mflkpDefaultMaterial, "with -style electric, yard or scifi, body finish `preset`: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses the style's own)")
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -100,11 +100,11 @@ func mfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "warehouse", "reach", "terrain", "container", "pallet":
 		default:
-			return clikit.Usagef("-preset must be warehouse, reach, terrain, container, pallet, counterbalance, high-bay, telehandler, electric, yard, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be warehouse, reach, terrain, container, pallet, counterbalance, high-bay, telehandler, electric, yard, or scifi, got %q", preset)
 		}
 		for _, name := range mfrkDetailedFlags {
 			if set[name] {
-				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 			}
 		}
 

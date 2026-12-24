@@ -61,7 +61,7 @@ func TestMeshGantryCraneAllStylesAndValidity(t *testing.T) {
 
 	for _, style := range styles {
 		t.Run(style, func(t *testing.T) {
-			// gen mesh harborcrane -preset seaport and yard-rtg run the seaport and rtg styles; its tests check them through the command line.
+			// gen mesh harborcrane -style seaport and yard-rtg run the seaport and rtg styles; its tests check them through the command line.
 			if style == "factory" {
 				outPath := filepath.Join(dir, style+".glb")
 				var stdout, stderr bytes.Buffer
@@ -296,8 +296,8 @@ func TestMeshGantryCraneUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "gantrycrane"}, "needs -o"},
 		{"bad_style", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "tower"}, "-style must be"},
-		{"moved_seaport", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "seaport"}, "kiln gen mesh harborcrane -preset seaport"},
-		{"moved_rtg", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "rtg"}, "kiln gen mesh harborcrane -preset yard-rtg"},
+		{"moved_seaport", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "seaport"}, "kiln gen mesh harborcrane -style seaport"},
+		{"moved_rtg", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "rtg"}, "kiln gen mesh harborcrane -style yard-rtg"},
 		{"bad_width_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "2.0"}, "-width must be"},
 		{"bad_width_high", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "100.0"}, "-width must be"},
 		{"bad_depth_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-depth", "1.0"}, "-depth must be"},

@@ -78,12 +78,12 @@ func mhybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhybDefaultPreset, "hay bale `preset`: round, rectangular, stack, haystack, silage, or wagon")
+	fs.StringVar(&preset, "style", mhybDefaultPreset, "hay bale `style`: round, rectangular, stack, haystack, silage, or wagon")
 	fs.Float64Var(&scale, "scale", mhybDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.IntVar(&count, "count", mhybDefaultCount, "number of bales in stack/cluster `count` (1..9; defaults per preset when omitted)")
+	fs.IntVar(&count, "count", mhybDefaultCount, "number of bales in stack/cluster `count` (1..9; defaults per style when omitted)")
 	fs.BoolVar(&twine, "twine", true, "include sisal baling twine wraps or wrap bands")
 	fs.BoolVar(&fork, "fork", false, "include leaning wooden pitchfork with forged iron tines (default true for stack)")
-	fs.StringVar(&finish, "finish", "", "straw/wrap `finish`: golden, dry, weathered, silage, or autumn (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "straw/wrap `finish`: golden, dry, weathered, silage, or autumn (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhybDefaultSeed, "deterministic PRNG `seed` for organic straw, lump, and placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mhybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "round", "rectangular", "stack", "haystack", "silage", "wagon":
 		default:
-			return clikit.Usagef("-preset must be round, rectangular, stack, haystack, silage, or wagon, got %q", preset)
+			return clikit.Usagef("-style must be round, rectangular, stack, haystack, silage, or wagon, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > 100 {
@@ -275,7 +275,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 	case "wagon":
 		mhybBuildWagonPreset(straw, twine, wood, iron, pumpkin, glow, opts, rng)
 	default:
-		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: unknown preset %q", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: unknown style %q", opts.Preset)
 	}
 
 	pal := mhybPaletteForFinish(opts.Finish)
@@ -305,13 +305,13 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 		}
 	}
 	if len(activeBuilders) == 0 {
-		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: preset %q produced no geometry", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: style %q produced no geometry", opts.Preset)
 	}
 
 	// Ground cleanly at Y = 0 and apply uniform scale.
 	bMin, bMax := mhybCombinedBounds(activeBuilders...)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: degenerate geometry for preset %q", opts.Preset)
+		return nil, mhybReport{}, fmt.Errorf("gen mesh haybale: degenerate geometry for style %q", opts.Preset)
 	}
 	shiftY := -bMin[1]
 	for _, b := range activeBuilders {

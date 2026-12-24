@@ -33,7 +33,7 @@ func TestMeshGurneyPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "gurney",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -123,7 +123,7 @@ func TestMeshGurneyFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "gurney",
-			"-preset", "abandoned",
+			"-style", "abandoned",
 			"-finish", "rusted",
 			"-scale", "1.0",
 			"-rails=true",
@@ -263,7 +263,7 @@ func TestMeshGurneyCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gurney"},
 		{"gen", "mesh", "gurney", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gurney", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gurney", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gurney", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "gurney", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "gurney", "-scale", "-1.5", "-o", outPath},

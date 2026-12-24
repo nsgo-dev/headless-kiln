@@ -81,12 +81,12 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhbcDefaultPreset, "harbor crane `preset`: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color")
+	fs.StringVar(&preset, "style", mhbcDefaultPreset, "harbor crane `style`: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color")
 	fs.Float64Var(&scale, "scale", mhbcDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&container, "container", true, "include suspended cargo container or crate on spreader")
-	fs.Float64Var(&boomAngle, "boom-angle", 0, "jib elevation `degrees` on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the preset default (45, 32, 42)")
+	fs.Float64Var(&boomAngle, "boom-angle", 0, "jib elevation `degrees` on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the style default (45, 32, 42)")
 	fs.Float64Var(&trolley, "trolley", mhbcDefaultTrolley, "trolley travel along the boom, `fraction` 0..1, on gantry, rtg and scifi")
-	fs.StringVar(&color, "color", "", "structural `color` theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "structural `color` theme: red, blue, yellow, green, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhbcDefaultSeed, "deterministic PRNG `seed` for cargo and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	port.define(fs)
@@ -111,7 +111,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if preset == "seaport" || preset == "yard-rtg" {
 			for _, name := range []string{"scale", "color", "container", "boom-angle"} {
 				if set[name] {
-					return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+					return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 				}
 			}
 			return meshga.RunGantryCrane(a, meshga.GantryCraneArgs{
@@ -119,11 +119,11 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 		if !mhbcValidPreset(preset) {
-			return clikit.Usagef("-preset must be gantry, rtg, jib, wooden, derrick, scifi, wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg, got %q", preset)
+			return clikit.Usagef("-style must be gantry, rtg, jib, wooden, derrick, scifi, wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg, got %q", preset)
 		}
 		for _, name := range mhbcPortOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg only", name)
+				return clikit.Usagef("-%s applies to -style wharf-gantry, wharf-jib, treadwheel, seaport, or yard-rtg only", name)
 			}
 		}
 
@@ -132,14 +132,14 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if lo, hi, luffing := mhbcBoomRange(preset); luffing {
 			if set["trolley"] {
-				return clikit.Usagef("-preset %s has a luffing jib, not a trolley: set its elevation with -boom-angle %g..%g degrees", preset, lo, hi)
+				return clikit.Usagef("-style %s has a luffing jib, not a trolley: set its elevation with -boom-angle %g..%g degrees", preset, lo, hi)
 			}
 			if set["boom-angle"] && (!mhbcIsFinite(boomAngle) || boomAngle < lo || boomAngle > hi) {
-				return clikit.Usagef("-boom-angle on -preset %s must be in [%g, %g] degrees, got %v", preset, lo, hi, boomAngle)
+				return clikit.Usagef("-boom-angle on -style %s must be in [%g, %g] degrees, got %v", preset, lo, hi, boomAngle)
 			}
 		} else {
 			if set["boom-angle"] {
-				return clikit.Usagef("-preset %s has a trolley, not a luffing jib: set its travel with -trolley 0..1", preset)
+				return clikit.Usagef("-style %s has a trolley, not a luffing jib: set its travel with -trolley 0..1", preset)
 			}
 			if !mhbcIsFinite(trolley) || trolley < 0 || trolley > 1 {
 				return clikit.Usagef("-trolley must be finite and in [0, 1], got %v", trolley)
@@ -1424,7 +1424,7 @@ func mhbcBuildScene(opts mhbcOptions) (*scenemodel.Built, mhbcReport, error) {
 		preset = mhbcDefaultPreset
 	}
 	if !mhbcValidPreset(preset) {
-		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: invalid preset %q", preset)
+		return nil, mhbcReport{}, fmt.Errorf("gen mesh harborcrane: invalid style %q", preset)
 	}
 	scale := opts.Scale
 	if !mhbcIsFinite(scale) || scale <= 0 {

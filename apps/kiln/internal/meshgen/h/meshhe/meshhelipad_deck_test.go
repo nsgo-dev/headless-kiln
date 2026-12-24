@@ -33,7 +33,7 @@ func TestMeshHelipadPropStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "helipad",
-				"-preset", tc.style+"-deck",
+				"-style", tc.style + "-deck",
 				"-shape", tc.shape,
 				"-material", tc.material,
 				"-radius", "8",
@@ -144,7 +144,7 @@ func TestMeshHelipadPropDeterminismAndVariations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "helipad",
-			"-preset", "military-deck",
+			"-style", "military-deck",
 			"-shape", "octagon",
 			"-radius", "9",
 			"-width", "20",
@@ -232,16 +232,16 @@ func TestMeshHelipadPropValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "bad.glb")
 
 	badCases := [][]string{
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "extra-arg"},
-		{"gen", "mesh", "helipad", "-o", out, "-preset", "unknown"},
-		{"gen", "mesh", "helipad", "-o", out, "-preset", "scifi-deck", "-segments", "12"},
-		{"gen", "mesh", "helipad", "-o", out, "-preset", "rooftop", "-shape", "circle"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-shape", "hex"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-material", "wood"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-radius", "1.0"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-width", "50.0"},
-		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-deck-height", "0.05"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "extra-arg"},
+		{"gen", "mesh", "helipad", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "helipad", "-o", out, "-style", "scifi-deck", "-segments", "12"},
+		{"gen", "mesh", "helipad", "-o", out, "-style", "rooftop", "-shape", "circle"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "-shape", "hex"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "-material", "wood"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "-radius", "1.0"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "-width", "50.0"},
+		{"gen", "mesh", "helipad", "-style", "rooftop-deck", "-o", out, "-deck-height", "0.05"},
 	}
 
 	for _, args := range badCases {

@@ -34,7 +34,7 @@ func TestMeshHovercraftPresetAllStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "hovercraft",
-				"-preset", tc.preset,
+				"-style", tc.preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -187,7 +187,7 @@ func TestMeshHovercraftPresetRudderLitCustomDimsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "hovercraft",
-			"-preset", "passenger-ferry",
+			"-style", "passenger-ferry",
 			"-seed", item.seed,
 			"-rudder", item.rudder,
 			"-o", item.path,
@@ -231,19 +231,19 @@ func TestMeshHovercraftPresetUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "hovercraft", "-preset", "patrol"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "extra"},
-		{"gen", "mesh", "hovercraft", "-o", out, "-preset", "unknown"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-width", "0.5"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-width", "99"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-length", "1.0"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-length", "99"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-height", "0.5"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-height", "50"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-rudder", "-35"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-rudder", "35"},
-		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-fan-count", "2"},
-		{"gen", "mesh", "hovercraft", "-preset", "military", "-o", out, "-rudder", "10"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "extra"},
+		{"gen", "mesh", "hovercraft", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-width", "99"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-length", "1.0"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-length", "99"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-height", "0.5"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-height", "50"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-rudder", "-35"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-rudder", "35"},
+		{"gen", "mesh", "hovercraft", "-style", "patrol", "-o", out, "-fan-count", "2"},
+		{"gen", "mesh", "hovercraft", "-style", "military", "-o", out, "-rudder", "10"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -190,7 +190,7 @@ func TestMeshDartboardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "dartboard",
-		"-preset", "pubwall",
+		"-style", "pubwall",
 		"-wood", "mahogany",
 		"-darts", "5",
 		"-doors", "140",
@@ -219,7 +219,7 @@ func TestMeshDartboardCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "dartboard",
-		"-preset", "electronic",
+		"-style", "electronic",
 		"-darts", "3",
 		"-o", outElec,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -237,7 +237,7 @@ func TestMeshDartboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "dartboard"},
 		{"gen", "mesh", "dartboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dartboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dartboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "dartboard", "-wood", "bamboo", "-o", outPath},
 		{"gen", "mesh", "dartboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "dartboard", "-scale", "25", "-o", outPath},

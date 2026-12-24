@@ -20,7 +20,7 @@ func TestMeshHarborCraneGantryPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "harborcrane",
-				"-preset", preset,
+				"-style", preset,
 				"-trolley", "0.60",
 				"-hoist", "0.40",
 				"-lit=true",

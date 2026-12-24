@@ -190,7 +190,7 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "drillpress",
-		"-preset", "floor",
+		"-style", "floor",
 		"-scale", "1.1",
 		"-vise=true",
 		"-guard=true",
@@ -230,7 +230,7 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "drillpress",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-vise=false",
 		"-guard=false",
 		"-o", outSciFi,
@@ -255,7 +255,7 @@ func TestMeshDrillPressCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "drillpress"}},
 		{"extra positional arg", []string{"gen", "mesh", "drillpress", "-o", out, "extra"}},
-		{"invalid preset", []string{"gen", "mesh", "drillpress", "-preset", "laser", "-o", out}},
+		{"invalid preset", []string{"gen", "mesh", "drillpress", "-style", "laser", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "drillpress", "-scale", "0", "-o", out}},
 		{"scale too large", []string{"gen", "mesh", "drillpress", "-scale", "15", "-o", out}},
 		{"invalid color", []string{"gen", "mesh", "drillpress", "-color", "purple", "-o", out}},

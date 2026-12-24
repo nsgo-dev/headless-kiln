@@ -90,12 +90,12 @@ func mhnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhnhDefaultPreset, "henhouse `preset`: coop, run, redbarn, tractor, medieval, or modern")
+	fs.StringVar(&preset, "style", mhnhDefaultPreset, "henhouse `style`: coop, run, redbarn, tractor, medieval, or modern")
 	fs.Float64Var(&scale, "scale", mhnhDefaultScale, "uniform `scale` multiplier (> 0 and <= 20)")
 	fs.BoolVar(&withRun, "run", false, "attach an enclosed wire-mesh poultry run")
 	fs.BoolVar(&ramp, "ramp", true, "include a cleated wooden chicken ramp")
 	fs.BoolVar(&eggs, "eggs", true, "include straw nesting box with eggs and feed trough")
-	fs.StringVar(&finish, "finish", "", "material `finish`: wood, redbarn, cedar, weathered, or white (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: wood, redbarn, cedar, weathered, or white (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhnhDefaultSeed, "deterministic PRNG `seed` for straw, egg, and plank variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,7 +110,7 @@ func mhnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mhnhValidPreset(preset) {
-			return clikit.Usagef("-preset must be coop, run, redbarn, tractor, medieval, or modern, got %q", preset)
+			return clikit.Usagef("-style must be coop, run, redbarn, tractor, medieval, or modern, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -334,7 +334,7 @@ func mhnhBuild(opts mhnhOptions) (*scenemodel.Built, mhnhReport, error) {
 		preset = mhnhDefaultPreset
 	}
 	if !mhnhValidPreset(preset) {
-		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: unsupported preset %q", opts.Preset)
+		return nil, mhnhReport{}, fmt.Errorf("gen mesh henhouse: unsupported style %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {

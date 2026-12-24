@@ -44,12 +44,12 @@ func mgtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "instrument `preset`: electric, acoustic, flyingv, bass, or lute")
-	fs.Float64Var(&length, "length", defaults.Length, "overall instrument `length` in meters (0 uses preset default, 0.35..3.00)")
-	fs.Float64Var(&bodyWidth, "body-width", defaults.BodyWidth, "body `width` in meters (0 uses preset default, 0.12..1.20)")
-	fs.Float64Var(&bodyDepth, "body-depth", defaults.BodyDepth, "body `depth` in meters (0 uses preset default, 0.015..0.50)")
-	fs.IntVar(&strCount, "strings", defaults.Strings, "number of `strings` (0 uses preset default, 4..12)")
-	fs.IntVar(&frets, "frets", defaults.Frets, "number of `frets` (0 uses preset default, 8..28)")
+	fs.StringVar(&preset, "style", defaults.Preset, "instrument `style`: electric, acoustic, flyingv, bass, or lute")
+	fs.Float64Var(&length, "length", defaults.Length, "overall instrument `length` in meters (0 uses style default, 0.35..3.00)")
+	fs.Float64Var(&bodyWidth, "body-width", defaults.BodyWidth, "body `width` in meters (0 uses style default, 0.12..1.20)")
+	fs.Float64Var(&bodyDepth, "body-depth", defaults.BodyDepth, "body `depth` in meters (0 uses style default, 0.015..0.50)")
+	fs.IntVar(&strCount, "strings", defaults.Strings, "number of `strings` (0 uses style default, 4..12)")
+	fs.IntVar(&frets, "frets", defaults.Frets, "number of `frets` (0 uses style default, 8..28)")
 	fs.BoolVar(&stand, "stand", defaults.Stand, "include a grounded display stand (tubular A-frame or wooden lute cradle)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curve and radial resolution `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
@@ -73,7 +73,7 @@ func mgtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "electric", "acoustic", "flyingv", "bass", "lute":
 		default:
-			return clikit.Usagef("-preset must be electric, acoustic, flyingv, bass, or lute, got %q", preset)
+			return clikit.Usagef("-style must be electric, acoustic, flyingv, bass, or lute, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 0.35 || length > 3.00)) {

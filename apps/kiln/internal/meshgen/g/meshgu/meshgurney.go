@@ -74,12 +74,12 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgnyDefaultPreset, "gurney `preset`: er, ambulance, icu, morgue, abandoned, or scifi")
+	fs.StringVar(&preset, "style", mgnyDefaultPreset, "gurney `style`: er, ambulance, icu, morgue, abandoned, or scifi")
 	fs.Float64Var(&scale, "scale", mgnyDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&rails, "rails", mgnyDefaultRails, "raise chrome or molded side safety guardrails")
 	fs.BoolVar(&iv, "iv", mgnyDefaultIV, "include attached corner IV drip pole and hanging saline bag")
 	fs.Float64Var(&incline, "incline", mgnyDefaultIncline, "backrest tilt `angle` in degrees (0..60)")
-	fs.StringVar(&finish, "finish", "", "material `finish`: hospital, chrome, orange, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: hospital, chrome, orange, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mgnyDefaultSeed, "deterministic PRNG `seed` for caster swivel and cloth/wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -96,7 +96,7 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "er", "ambulance", "icu", "morgue", "abandoned", "scifi":
 		default:
-			return clikit.Usagef("-preset must be er, ambulance, icu, morgue, abandoned, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be er, ambulance, icu, morgue, abandoned, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -326,7 +326,7 @@ func mgnyBuildScene(opts mgnyOptions) (*scenemodel.Built, mgnyResult, error) {
 	case "scifi":
 		mgnyBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mgnyResult{}, fmt.Errorf("gen mesh gurney: unsupported preset %q", opts.Preset)
+		return nil, mgnyResult{}, fmt.Errorf("gen mesh gurney: unsupported style %q", opts.Preset)
 	}
 
 	// Ground cleanly to y = 0 and apply uniform scale.

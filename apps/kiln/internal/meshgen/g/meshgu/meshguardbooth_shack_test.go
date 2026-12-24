@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// mgrdsTestPresets maps the builder's style names to the guardbooth -preset values that run them.
+// mgrdsTestPresets maps the builder's style names to the guardbooth -style values that run them.
 var mgrdsTestPresets = map[string]string{mgrdsStyleModern: "modern", mgrdsStyleMilitary: "concrete-checkpoint", mgrdsStyleVintage: "vintage"}
 
 func TestMeshGuardShackStylesAndValidity(t *testing.T) {
@@ -33,7 +33,7 @@ func TestMeshGuardShackStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "guardbooth",
-				"-preset", mgrdsTestPresets[tc.name],
+				"-style", mgrdsTestPresets[tc.name],
 				"-width", "2.6",
 				"-depth", "2.2",
 				"-height", "2.9",
@@ -145,7 +145,7 @@ func TestMeshGuardShackDeterminismAndVariations(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "guardbooth",
-			"-preset", "concrete-checkpoint",
+			"-style", "concrete-checkpoint",
 			"-finish", "steel",
 			"-width", "2.8",
 			"-depth", "2.4",
@@ -239,19 +239,19 @@ func TestMeshGuardShackUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "guardbooth", "-preset", "modern"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "extra"},
-		{"gen", "mesh", "guardbooth", "-o", out, "-preset", "unknown"},
-		{"gen", "mesh", "guardbooth", "-preset", "vintage", "-o", out, "-finish", "marble"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-width", "0.5"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-depth", "12.0"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-height", "1.0"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-open", "1.5"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-open", "-0.1"},
-		{"gen", "mesh", "guardbooth", "-preset", "modern", "-o", out, "-gate-open"},
-		{"gen", "mesh", "guardbooth", "-preset", "concrete-checkpoint", "-o", out, "-scale", "2"},
-		{"gen", "mesh", "guardbooth", "-preset", "military", "-o", out, "-open", "0.5"},
-		{"gen", "mesh", "guardbooth", "-preset", "toll", "-o", out, "-width", "3"},
+		{"gen", "mesh", "guardbooth", "-style", "modern"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "extra"},
+		{"gen", "mesh", "guardbooth", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "guardbooth", "-style", "vintage", "-o", out, "-finish", "marble"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-depth", "12.0"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-height", "1.0"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-open", "1.5"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-open", "-0.1"},
+		{"gen", "mesh", "guardbooth", "-style", "modern", "-o", out, "-gate-open"},
+		{"gen", "mesh", "guardbooth", "-style", "concrete-checkpoint", "-o", out, "-scale", "2"},
+		{"gen", "mesh", "guardbooth", "-style", "military", "-o", out, "-open", "0.5"},
+		{"gen", "mesh", "guardbooth", "-style", "toll", "-o", out, "-width", "3"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

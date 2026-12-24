@@ -145,7 +145,7 @@ func TestMeshGolfCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "golf",
-		"-preset", "green",
+		"-style", "green",
 		"-scale", "1.1",
 		"-clubs", "12",
 		"-balls", "5",
@@ -187,7 +187,7 @@ func TestMeshGolfCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "golf",
-		"-preset", "minigolf",
+		"-style", "minigolf",
 		"-color", "retro",
 		"-balls", "3",
 		"-o", outMini,
@@ -206,7 +206,7 @@ func TestMeshGolfCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "golf"},
 		{"gen", "mesh", "golf", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "golf", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "golf", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "golf", "-color", "neon", "-o", outPath},
 		{"gen", "mesh", "golf", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "golf", "-scale", "-1", "-o", outPath},

@@ -90,7 +90,7 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgntcDefaultStyle, "gantry crane `style`: factory (the seaport and rtg styles moved to kiln gen mesh harborcrane -preset seaport and yard-rtg)")
+	fs.StringVar(&style, "style", mgntcDefaultStyle, "gantry crane `style`: factory (the seaport and rtg styles moved to kiln gen mesh harborcrane -style seaport and yard-rtg)")
 	fs.Float64Var(&width, "width", mgntcDefaultWidth, "portal span `width` in meters (4.0..80.0)")
 	fs.Float64Var(&depth, "depth", mgntcDefaultDepth, "track wheelbase `depth` in meters (4.0..60.0)")
 	fs.Float64Var(&height, "height", mgntcDefaultHeight, "overall crane `height` in meters (5.0..90.0)")
@@ -111,7 +111,7 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if moved, ok := mgntcMovedStyles[style]; ok {
-			return clikit.Usagef("-style %s moved to kiln gen mesh harborcrane -preset %s", style, moved)
+			return clikit.Usagef("-style %s moved to kiln gen mesh harborcrane -style %s", style, moved)
 		}
 		if style != "factory" {
 			return clikit.Usagef("-style must be factory, got %q", style)
@@ -132,7 +132,7 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 // mgntcMovedStyles maps the styles kiln gen mesh gantrycrane no longer builds to the kiln gen mesh harborcrane presets that build them.
 var mgntcMovedStyles = map[string]string{"seaport": "seaport", "rtg": "yard-rtg"}
 
-// GantryCraneArgs are the flags of kiln gen mesh harborcrane -preset seaport and yard-rtg, which build this package's seaport ship-to-shore and rubber-tyred yard gantry cranes; Set names the flags given on the command line, and the others take this builder's own defaults (18 x 14 x 28 m, trolley 0.50, hoist 0.35, lights on, seed 1).
+// GantryCraneArgs are the flags of kiln gen mesh harborcrane -style seaport and yard-rtg, which build this package's seaport ship-to-shore and rubber-tyred yard gantry cranes; Set names the flags given on the command line, and the others take this builder's own defaults (18 x 14 x 28 m, trolley 0.50, hoist 0.35, lights on, seed 1).
 type GantryCraneArgs struct {
 	Preset               string
 	Set                  map[string]bool
@@ -144,7 +144,7 @@ type GantryCraneArgs struct {
 	JSON                 bool
 }
 
-// RunGantryCrane builds kiln gen mesh harborcrane -preset seaport or yard-rtg, which write the bytes kiln gen mesh gantrycrane -style seaport and rtg wrote.
+// RunGantryCrane builds kiln gen mesh harborcrane -style seaport or yard-rtg, which write the bytes kiln gen mesh gantrycrane -style seaport and rtg wrote.
 func RunGantryCrane(a *clikit.IO, v GantryCraneArgs) error {
 	style := "seaport"
 	if v.Preset == "yard-rtg" {

@@ -20,7 +20,7 @@ func TestMeshGymCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "gym",
-		"-preset", "powerrack",
+		"-style", "powerrack",
 		"-width", "1.50",
 		"-depth", "1.60",
 		"-height", "2.25",
@@ -70,7 +70,7 @@ func TestMeshGymCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "gym",
-		"-preset", "cardio",
+		"-style", "cardio",
 		"-bench=false",
 		"-o", outCardio,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshGymCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gym"},
 		{"gen", "mesh", "gym", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gym", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gym", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gym", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "gym", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "gym", "-height", "0", "-o", outPath},

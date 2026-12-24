@@ -41,7 +41,7 @@ func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "fortress `preset`: starfort, seafort, stockade, stronghold, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "fortress `style`: starfort, seafort, stockade, stronghold, or scifi")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "main perimeter `radius` in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "curtain wall `height` in meters (> 0)")
 	fs.IntVar(&bastionCount, "bastions", defaults.BastionCount, "number of corner `bastions` or casemate bays (3..12)")
@@ -49,10 +49,10 @@ func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&towers, "towers", defaults.Towers, "add corner watchtowers, bartizans, or perimeter turret pylons")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical towers, walls, and spires (6..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed`")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/concrete/timber/alloy `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "rampart deck, courtyard, and trim `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof, turret, and gate `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive brazier, shield-emitter, beacon, or banner `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/concrete/timber/alloy `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "rampart deck, courtyard, and trim `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof, turret, and gate `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive brazier, shield-emitter, beacon, or banner `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -68,7 +68,7 @@ func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "starfort", "seafort", "stockade", "stronghold", "scifi":
 		default:
-			return clikit.Usagef("-preset must be starfort, seafort, stockade, stronghold, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be starfort, seafort, stockade, stronghold, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

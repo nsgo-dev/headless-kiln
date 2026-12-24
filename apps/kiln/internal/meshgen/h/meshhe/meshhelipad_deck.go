@@ -121,7 +121,7 @@ func mhlpdResolveMaterial(style, mat string) string {
 	}
 }
 
-// mhlpdPresets are the -preset values of gen mesh helipad that build the elevated deck platforms kiln gen mesh helipadprop built before it was merged into helipad, each naming the helipadprop style it builds.
+// mhlpdPresets are the -style values of gen mesh helipad that build the elevated deck platforms kiln gen mesh helipadprop built before it was merged into helipad, each naming the helipadprop style it builds.
 var mhlpdPresets = map[string]string{
 	"rooftop-deck":  mhlpdStyleRooftop,
 	"military-deck": mhlpdStyleMilitary,
@@ -145,7 +145,7 @@ type mhlpdArgs struct {
 func mhlpdRun(a *clikit.IO, set map[string]bool, v mhlpdArgs) error {
 	for _, name := range []string{"light-count", "windsock", "safety-net", "segments", "deck-color", "marking-color", "steel-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	styleNorm := mhlpdPresets[v.preset]
@@ -174,13 +174,13 @@ func mhlpdRun(a *clikit.IO, set map[string]bool, v mhlpdArgs) error {
 		return clikit.Usagef("-material must be auto, concrete, steel, marston, or composite, got %q", material)
 	}
 	if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mhlpdMinDiameter || diameter > mhlpdMaxDiameter {
-		return clikit.Usagef("-radius must be finite and in [%.1f, %.1f] with -preset %s, got %v", mhlpdMinDiameter/2, mhlpdMaxDiameter/2, v.preset, diameter/2)
+		return clikit.Usagef("-radius must be finite and in [%.1f, %.1f] with -style %s, got %v", mhlpdMinDiameter/2, mhlpdMaxDiameter/2, v.preset, diameter/2)
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < mhlpdMinDiameter || width > mhlpdMaxDiameter)) {
 		return clikit.Usagef("-width must be 0 or finite in [%.1f, %.1f], got %v", mhlpdMinDiameter, mhlpdMaxDiameter, width)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mhlpdMinHeight || height > mhlpdMaxHeight {
-		return clikit.Usagef("-deck-height must be finite and in [%.2f, %.1f] with -preset %s, got %v", mhlpdMinHeight, mhlpdMaxHeight, v.preset, height)
+		return clikit.Usagef("-deck-height must be finite and in [%.2f, %.1f] with -style %s, got %v", mhlpdMinHeight, mhlpdMaxHeight, v.preset, height)
 	}
 	lit := mhlpdDefaultLit
 	if set["lit"] {

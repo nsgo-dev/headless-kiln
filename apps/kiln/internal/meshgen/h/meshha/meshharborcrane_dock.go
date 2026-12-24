@@ -86,7 +86,7 @@ func mdkcValidStyle(s string) bool {
 	}
 }
 
-// mdkcPresets maps the -preset values of gen mesh harborcrane that build the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane kiln gen mesh dockcrane made, before it was merged into harborcrane, to that builder's own style names.
+// mdkcPresets maps the -style values of gen mesh harborcrane that build the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane kiln gen mesh dockcrane made, before it was merged into harborcrane, to that builder's own style names.
 var mdkcPresets = map[string]string{"wharf-gantry": "gantry", "wharf-jib": "jib", "treadwheel": "treadwheel"}
 
 // mhbcPortOnly are the flags that only the presets of the merged dock and gantry crane builders read.
@@ -100,11 +100,11 @@ type mhbcPortFlags struct {
 }
 
 func (f *mhbcPortFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.width, "width", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `width` in metres along X (unset uses the preset default: the dock presets' own size, 18 on seaport and yard-rtg)")
-	fs.Float64Var(&f.depth, "depth", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `depth` in metres along Z (unset uses the preset default: the dock presets' own size, 14 on seaport and yard-rtg)")
-	fs.Float64Var(&f.height, "height", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `height` in metres along Y (unset uses the preset default: the dock presets' own size, 28 on seaport and yard-rtg)")
-	fs.Float64Var(&f.hoist, "hoist", 0, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, hoist drop `fraction` below the boom (0.1..0.9 and 0.45 unset on the dock presets, 0..1 and 0.35 unset on seaport and yard-rtg)")
-	fs.BoolVar(&f.lit, "lit", true, "with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, light the aviation beacons and work floodlights")
+	fs.Float64Var(&f.width, "width", 0, "with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `width` in metres along X (unset uses the style default: the dock styles' own size, 18 on seaport and yard-rtg)")
+	fs.Float64Var(&f.depth, "depth", 0, "with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `depth` in metres along Z (unset uses the style default: the dock styles' own size, 14 on seaport and yard-rtg)")
+	fs.Float64Var(&f.height, "height", 0, "with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane `height` in metres along Y (unset uses the style default: the dock styles' own size, 28 on seaport and yard-rtg)")
+	fs.Float64Var(&f.hoist, "hoist", 0, "with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, hoist drop `fraction` below the boom (0.1..0.9 and 0.45 unset on the dock styles, 0..1 and 0.35 unset on seaport and yard-rtg)")
+	fs.BoolVar(&f.lit, "lit", true, "with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, light the aviation beacons and work floodlights")
 }
 
 // mhbcPortArgs are the harbor crane flags those presets read besides their own.
@@ -126,11 +126,11 @@ func mhbcPick[T any](set map[string]bool, name string, flagValue, styleDefault T
 	return styleDefault
 }
 
-// mdkcRun builds -preset wharf-gantry, wharf-jib or treadwheel with that builder's own defaults for every flag left unset: the style's own size and boom angle, the trolley at 0.62, the hoist at 0.45, cargo and lights on and seed 1.
+// mdkcRun builds -style wharf-gantry, wharf-jib or treadwheel with that builder's own defaults for every flag left unset: the style's own size and boom angle, the trolley at 0.62, the hoist at 0.45, cargo and lights on and seed 1.
 func mdkcRun(a *clikit.IO, set map[string]bool, v mhbcPortArgs) error {
 	for _, name := range []string{"scale", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width, depth, height := v.flags.width, v.flags.depth, v.flags.height
@@ -148,13 +148,13 @@ func mdkcRun(a *clikit.IO, set map[string]bool, v mhbcPortArgs) error {
 		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 	}
 	if math.IsNaN(boomAngle) || math.IsInf(boomAngle, 0) || boomAngle < -10 || boomAngle > 70 {
-		return clikit.Usagef("-boom-angle must be finite and in [-10, 70] with -preset %s, got %v", v.preset, boomAngle)
+		return clikit.Usagef("-boom-angle must be finite and in [-10, 70] with -style %s, got %v", v.preset, boomAngle)
 	}
 	if math.IsNaN(trolley) || math.IsInf(trolley, 0) || trolley < 0.1 || trolley > 0.95 {
-		return clikit.Usagef("-trolley must be finite and in [0.1, 0.95] with -preset %s, got %v", v.preset, trolley)
+		return clikit.Usagef("-trolley must be finite and in [0.1, 0.95] with -style %s, got %v", v.preset, trolley)
 	}
 	if math.IsNaN(hoist) || math.IsInf(hoist, 0) || hoist < 0.1 || hoist > 0.9 {
-		return clikit.Usagef("-hoist must be finite and in [0.1, 0.9] with -preset %s, got %v", v.preset, hoist)
+		return clikit.Usagef("-hoist must be finite and in [0.1, 0.9] with -style %s, got %v", v.preset, hoist)
 	}
 
 	opts := mdkcOptions{

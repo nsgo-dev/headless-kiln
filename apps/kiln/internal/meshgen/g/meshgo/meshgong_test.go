@@ -34,7 +34,7 @@ func TestMeshGongAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "gong",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -125,7 +125,7 @@ func TestMeshGongFlagsFinishesAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "gong",
-			"-preset", "temple",
+			"-style", "temple",
 			"-finish", finish,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -232,7 +232,7 @@ func TestMeshGongCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gong"},
 		{"gen", "mesh", "gong", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gong", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gong", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gong", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "gong", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "gong", "-scale", "-1.5", "-o", outPath},

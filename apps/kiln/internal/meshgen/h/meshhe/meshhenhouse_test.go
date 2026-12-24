@@ -176,7 +176,7 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "henhouse",
-		"-preset", "coop",
+		"-style", "coop",
 		"-finish", "white",
 		"-scale", "1.1",
 		"-run=true",
@@ -220,7 +220,7 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "henhouse",
-		"-preset", "modern",
+		"-style", "modern",
 		"-ramp=false",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -238,7 +238,7 @@ func TestMeshHenhouseCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "henhouse"},
 		{"gen", "mesh", "henhouse", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "henhouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "henhouse", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "henhouse", "-finish", "neon", "-o", outPath},
 		{"gen", "mesh", "henhouse", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "henhouse", "-scale", "-1", "-o", outPath},

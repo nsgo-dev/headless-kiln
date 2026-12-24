@@ -42,19 +42,19 @@ func mhrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "harp `preset`: concert, celtic, lyre, elven, or laser")
-	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (0 = preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall prop `width` in meters (0 = preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "overall prop `depth` in meters (0 = preset default)")
-	fs.IntVar(&stringsCount, "strings", defaults.Strings, "number of `strings` (0 = preset default; 4..64)")
-	fs.IntVar(&pedals, "pedals", defaults.Pedals, "number of foot `pedals` (-1 = preset default: 7 for concert, 0 for others; 0..9)")
+	fs.StringVar(&preset, "style", defaults.Preset, "harp `style`: concert, celtic, lyre, elven, or laser")
+	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (0 = style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall prop `width` in meters (0 = style default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall prop `depth` in meters (0 = style default)")
+	fs.IntVar(&stringsCount, "strings", defaults.Strings, "number of `strings` (0 = style default; 4..64)")
+	fs.IntVar(&pedals, "pedals", defaults.Pedals, "number of foot `pedals` (-1 = style default: 7 for concert, 0 for others; 0..9)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and curve `segments` (6..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "frame/wood material `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded/trim material `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&stringColor, "string-color", defaults.StringColor, "string material `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&soundboardColor, "soundboard-color", defaults.SoundboardColor, "soundboard material `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive glow `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "frame/wood material `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded/trim material `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&stringColor, "string-color", defaults.StringColor, "string material `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&soundboardColor, "soundboard-color", defaults.SoundboardColor, "soundboard material `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive glow `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mhrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "concert", "celtic", "lyre", "elven", "laser":
 		default:
-			return clikit.Usagef("-preset must be concert, celtic, lyre, elven, or laser, got %q", preset)
+			return clikit.Usagef("-style must be concert, celtic, lyre, elven, or laser, got %q", preset)
 		}
 
 		setFlags := map[string]bool{}

@@ -73,7 +73,7 @@ type mhlgtResult struct {
 	mhlgtReport
 }
 
-// mhlgtOnly are the flags that only the -preset values of gen mesh holotable read that build the starmap, terrain and citygrid war-room hologram tables kiln gen mesh hologramtable made, before it was merged into holotable, under that builder's own style names, which mhlgtValidStyle accepts.
+// mhlgtOnly are the flags that only the -style values of gen mesh holotable read that build the starmap, terrain and citygrid war-room hologram tables kiln gen mesh hologramtable made, before it was merged into holotable, under that builder's own style names, which mhlgtValidStyle accepts.
 var mhlgtOnly = []string{"width", "depth", "height"}
 
 // mhlgtFlags are those presets' own flags.
@@ -84,9 +84,9 @@ type mhlgtFlags struct {
 }
 
 func (f *mhlgtFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.width, "width", 0, "with -preset starmap, terrain or citygrid, overall table `width` in meters (0 = style default; otherwise in [1.2, 6.0])")
-	fs.Float64Var(&f.depth, "depth", 0, "with -preset starmap, terrain or citygrid, overall table `depth` in meters (0 = style default; otherwise in [1.2, 6.0])")
-	fs.Float64Var(&f.height, "height", 0, "with -preset starmap, terrain or citygrid, overall table `height` in meters (0 = style default; otherwise in [0.7, 2.5])")
+	fs.Float64Var(&f.width, "width", 0, "with -style starmap, terrain or citygrid, overall table `width` in meters (0 = style default; otherwise in [1.2, 6.0])")
+	fs.Float64Var(&f.depth, "depth", 0, "with -style starmap, terrain or citygrid, overall table `depth` in meters (0 = style default; otherwise in [1.2, 6.0])")
+	fs.Float64Var(&f.height, "height", 0, "with -style starmap, terrain or citygrid, overall table `height` in meters (0 = style default; otherwise in [0.7, 2.5])")
 }
 
 // mhlgtArgs are the holotable flags those presets read besides their own.
@@ -100,11 +100,11 @@ type mhlgtArgs struct {
 	flags  mhlgtFlags
 }
 
-// mhlgtRun builds -preset starmap, terrain or citygrid; -finish defaults to the style's own chassis material for them, and -lit and -seed to true and 1 as for the holotable's own presets.
+// mhlgtRun builds -style starmap, terrain or citygrid; -finish defaults to the style's own chassis material for them, and -lit and -seed to true and 1 as for the holotable's own presets.
 func mhlgtRun(a *clikit.IO, set map[string]bool, v mhlgtArgs) error {
 	for _, name := range []string{"scale", "holo-color", "rings"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	material := ""
@@ -112,7 +112,7 @@ func mhlgtRun(a *clikit.IO, set map[string]bool, v mhlgtArgs) error {
 		material = strings.ToLower(strings.TrimSpace(v.finish))
 	}
 	if material != "" && !mhlgtValidMaterial(material) {
-		return clikit.Usagef("-finish must be titanium, obsidian, military, cyber, or brass with -preset %s, got %q", v.preset, material)
+		return clikit.Usagef("-finish must be titanium, obsidian, military, cyber, or brass with -style %s, got %q", v.preset, material)
 	}
 
 	width, depth, height := v.flags.width, v.flags.depth, v.flags.height

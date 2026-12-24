@@ -77,11 +77,11 @@ func mdlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mdlpDefaultPreset, "drill press `preset`: floor, bench, radial, mill, vintage, or scifi")
+	fs.StringVar(&preset, "style", mdlpDefaultPreset, "drill press `style`: floor, bench, radial, mill, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", mdlpDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&vise, "vise", mdlpDefaultVise, "include drill press vise and metal workpiece block on the worktable")
 	fs.BoolVar(&guard, "guard", mdlpDefaultGuard, "include flip-down transparent acrylic chuck safety shield")
-	fs.StringVar(&color, "color", "", "body paint `color`: gray, green, blue, red, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "body paint `color`: gray, green, blue, red, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mdlpDefaultSeed, "deterministic PRNG `seed` for handle angle and workshop detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mdlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "floor", "bench", "radial", "mill", "vintage", "scifi":
 		default:
-			return clikit.Usagef("-preset must be floor, bench, radial, mill, vintage, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be floor, bench, radial, mill, vintage, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mdlpMinScale || scale > mdlpMaxScale {
@@ -293,7 +293,7 @@ func mdlpBuild(opts mdlpOptions) (*scenemodel.Built, mdlpReport, error) {
 	case "scifi":
 		mdlpBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mdlpReport{}, fmt.Errorf("gen mesh drillpress: unsupported preset %q", preset)
+		return nil, mdlpReport{}, fmt.Errorf("gen mesh drillpress: unsupported style %q", preset)
 	}
 
 	// Ground cleanly on y = 0 and apply uniform scale.

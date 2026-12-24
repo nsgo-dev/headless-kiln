@@ -20,7 +20,7 @@ func TestMeshHospitalCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "hospital",
-		"-preset", "modern",
+		"-style", "modern",
 		"-width", "26",
 		"-depth", "18",
 		"-height", "18",
@@ -71,7 +71,7 @@ func TestMeshHospitalCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hospital",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-stories", "3",
 		"-helipad=false",
 		"-o", outSciFi,
@@ -90,7 +90,7 @@ func TestMeshHospitalCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "hospital"},
 		{"gen", "mesh", "hospital", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "hospital", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hospital", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "hospital", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "hospital", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "hospital", "-height", "0", "-o", outPath},

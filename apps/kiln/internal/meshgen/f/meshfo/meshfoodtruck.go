@@ -81,7 +81,7 @@ func mfdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mfdtDefaultPreset, "food truck `preset`: taco, coffee, ramen, icecream, burger, or cyber")
+	fs.StringVar(&preset, "style", mfdtDefaultPreset, "food truck `style`: taco, coffee, ramen, icecream, burger, or cyber")
 	fs.Float64Var(&scale, "scale", mfdtDefaultScale, "uniform `scale` multiplier (> 0)")
 	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: open side serving hatch and fold-down counter")
 	fs.BoolVar(&lit, "lit", true, "include warm lit serving window, headlights, lanterns, and menu sign")
@@ -101,7 +101,7 @@ func mfdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mfdtValidPreset(preset) {
-			return clikit.Usagef("-preset must be taco, coffee, ramen, icecream, burger, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be taco, coffee, ramen, icecream, burger, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1429,7 +1429,7 @@ func mfdtBuildCyber(opts mfdtOptions, rng *mfdtRNG, out *mfdtParts) {
 
 func mfdtBuildFoodTruck(opts mfdtOptions) (*scenemodel.Built, mfdtReport, error) {
 	if !mfdtValidPreset(opts.Preset) {
-		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: unsupported preset %q", opts.Preset)
+		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mfdtReport{}, fmt.Errorf("gen mesh foodtruck: scale must be finite and > 0, got %v", opts.Scale)

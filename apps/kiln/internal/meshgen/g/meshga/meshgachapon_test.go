@@ -133,7 +133,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "gachapon",
-		"-preset", "bank",
+		"-style", "bank",
 		"-cols", "4",
 		"-capsules", "16",
 		"-color", "white",
@@ -176,7 +176,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "gachapon",
-		"-preset", "gumball",
+		"-style", "gumball",
 		"-capsules", "20",
 		"-o", outGumball,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -192,7 +192,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "gachapon",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-cols", "2",
 		"-capsules", "8",
 		"-color", "cyber",
@@ -212,7 +212,7 @@ func TestMeshGachaponCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "gachapon"},
 		{"gen", "mesh", "gachapon", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "gachapon", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gachapon", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "gachapon", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "gachapon", "-scale", "25", "-o", outPath},
 		{"gen", "mesh", "gachapon", "-cols", "0", "-o", outPath},
