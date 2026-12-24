@@ -109,7 +109,8 @@ func TestTexCeramicMosaicAllStylesAndPhysicalContrast(t *testing.T) {
 	for _, style := range styles {
 		maps, err := tcrmcSynthesize(tcrmcOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.2,
 			Seed:   42,
@@ -194,7 +195,8 @@ func TestTexCeramicMosaicDeterministicAndSeamless(t *testing.T) {
 	for _, style := range []string{"zellige", "roman", "pool"} {
 		maps, err := tcrmcSynthesize(tcrmcOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 2,
 			Wear:   0.25,
 			Seed:   13,
@@ -218,7 +220,8 @@ func TestTexCeramicMosaicDeterministicAndSeamless(t *testing.T) {
 func TestTexCeramicMosaicWearAndTintVariations(t *testing.T) {
 	clean, err := tcrmcSynthesize(tcrmcOptions{
 		Style:  "zellige",
-		Size:   96,
+		Width:  96,
+		Height: 96,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   7,
@@ -228,7 +231,8 @@ func TestTexCeramicMosaicWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := tcrmcSynthesize(tcrmcOptions{
 		Style:  "zellige",
-		Size:   96,
+		Width:  96,
+		Height: 96,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   7,
@@ -243,7 +247,8 @@ func TestTexCeramicMosaicWearAndTintVariations(t *testing.T) {
 
 	basePool, err := tcrmcSynthesize(tcrmcOptions{
 		Style:  "pool",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.1,
 		Seed:   5,
@@ -253,7 +258,8 @@ func TestTexCeramicMosaicWearAndTintVariations(t *testing.T) {
 	}
 	redTintedPool, err := tcrmcSynthesize(tcrmcOptions{
 		Style:  "pool",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "#D83A3A",
 		Wear:   0.1,

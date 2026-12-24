@@ -41,7 +41,8 @@ type tcstiResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -57,7 +58,8 @@ type tcstiRGB struct {
 }
 
 type tcstiOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	TintHex string
@@ -90,7 +92,6 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir  string
 		style   string
-		size    int
 		repeat  int
 		tintHex string
 		wear    float64
@@ -100,7 +101,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "seasoned", "cast iron surface `style` ("+strings.Join(tcstiStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcstiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcstiMinSize, tcstiMaxSize))
+	size := clikit.SizeVar(fs, tcstiDefaultSize, tcstiMinSize, tcstiMaxSize)
 	fs.IntVar(&repeat, "repeat", tcstiDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcstiMinRepeat, tcstiMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for iron base tone")
 	fs.Float64Var(&wear, "wear", tcstiDefaultWear, "surface `wear`, ridge polish, and patina aging factor (0..1)")
@@ -121,8 +122,8 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcstiStyles, ", "), style)
 		}
 
-		if size < tcstiMinSize || size > tcstiMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcstiMinSize, tcstiMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tcstiMinRepeat || repeat > tcstiMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcstiMinRepeat, tcstiMaxRepeat, repeat)
@@ -146,7 +147,8 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tcstiOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			TintHex: normalizedTint,
@@ -188,7 +190,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        roughPath,
 			AO:               aoPath,
 			Height:           heightPath,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
@@ -198,9 +200,12 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				albedoPath, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				albedoPath, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -264,8 +269,8 @@ func tcstiWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcstiSynthesize(opts tcstiOptions) tcstiMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tcstiRGB, total)
@@ -285,11 +290,11 @@ func tcstiSynthesize(opts tcstiOptions) tcstiMaps {
 		tcstiApplyTint(albedoBuf, opts.TintRGB)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -298,33 +303,32 @@ func tcstiSynthesize(opts tcstiOptions) tcstiMaps {
 	case "forged":
 		normalStrength = 3.1
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.90 {
-		gradScale = 0.90
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.90)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.90)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -410,9 +414,10 @@ func tcstiSynthesizeSeasoned(
 	albedoBuf []tcstiRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	pebbleCells := rep * 4
 	pitCells := rep * 6
@@ -429,11 +434,11 @@ func tcstiSynthesizeSeasoned(
 	colExposed := tcstiRGB{0.275, 0.282, 0.296}
 	colOxide := tcstiRGB{0.215, 0.135, 0.088}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Broad sand-mold casting wave.
 			macroWave := tcstiPeriodicFBM(u, v, rep*2, rep*2, 3, opts.Seed+13)
@@ -497,10 +502,11 @@ func tcstiSynthesizeVictorian(
 	albedoBuf []tcstiRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	repF := float64(rep)
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	colSoot := tcstiRGB{0.032, 0.033, 0.038}
 	colPlate := tcstiRGB{0.088, 0.090, 0.097}
@@ -510,11 +516,11 @@ func tcstiSynthesizeVictorian(
 
 	const beadsPerEdge = 8.0
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Tile-local coordinates in [-0.5, 0.5]^2.
 			lu := math.Mod(u*repF, 1.0)
@@ -678,9 +684,10 @@ func tcstiSynthesizeForged(
 	albedoBuf []tcstiRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	primaryCells := rep * 3
 	secondaryCells := rep * 5
@@ -697,11 +704,11 @@ func tcstiSynthesizeForged(
 	colSilverRidge := tcstiRGB{0.460, 0.475, 0.502}
 	colBrightSteel := tcstiRGB{0.620, 0.635, 0.660}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Mild periodic domain warp so hammer facet boundaries feel hand-struck.
 			warpX := (tcstiPeriodicFBM(u, v, rep*3, rep*3, 2, opts.Seed+17) - 0.5) * 0.022

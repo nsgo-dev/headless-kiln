@@ -132,7 +132,8 @@ func TestTexCanvasFabricSeamlessAndDeterminism(t *testing.T) {
 		for _, rep := range []int{1, 3, 4} {
 			opts := tcnvfOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: rep,
 				Wear:   0.35,
 				Seed:   77,
@@ -196,8 +197,8 @@ func TestTexCanvasFabricSeamlessAndDeterminism(t *testing.T) {
 func TestTexCanvasFabricWearAndTintVariations(t *testing.T) {
 	// Wear variation across styles.
 	for _, style := range []tcnvfStyle{tcnvfStyleSailcloth, tcnvfStyleTent, tcnvfStyleBurlap} {
-		clean := tcnvfSynthesize(tcnvfOptions{Style: style, Size: 64, Repeat: 2, Wear: 0.0, Seed: 42})
-		worn := tcnvfSynthesize(tcnvfOptions{Style: style, Size: 64, Repeat: 2, Wear: 1.0, Seed: 42})
+		clean := tcnvfSynthesize(tcnvfOptions{Style: style, Width: 64, Height: 64, Repeat: 2, Wear: 0.0, Seed: 42})
+		worn := tcnvfSynthesize(tcnvfOptions{Style: style, Width: 64, Height: 64, Repeat: 2, Wear: 1.0, Seed: 42})
 		if bytes.Equal(clean.albedo.Pix, worn.albedo.Pix) {
 			t.Fatalf("%s: wear=0 and wear=1 produced identical albedo", style)
 		}

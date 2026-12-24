@@ -229,7 +229,8 @@ func TestTexCeramicGridSeamlessTiling(t *testing.T) {
 	for _, style := range tcrmgxStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrmgxOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "auto",
@@ -276,7 +277,8 @@ func TestTexCeramicGridDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrmgxStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrmgxOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "auto",
@@ -317,7 +319,8 @@ func TestTexCeramicGridTintsAndWear(t *testing.T) {
 	allTints = append(allTints, "#3aa8b8")
 	for _, tint := range allTints {
 		m := tcrmgxSynthesize(tcrmgxOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "subway",
 			Repeat: 2,
 			Tint:   tint,
@@ -330,8 +333,8 @@ func TestTexCeramicGridTintsAndWear(t *testing.T) {
 	}
 
 	for _, style := range tcrmgxStyles {
-		lowWear := tcrmgxSynthesize(tcrmgxOptions{Size: 48, Style: style, Repeat: 2, Tint: "auto", Wear: 0.0, Seed: 42})
-		highWear := tcrmgxSynthesize(tcrmgxOptions{Size: 48, Style: style, Repeat: 2, Tint: "auto", Wear: 0.9, Seed: 42})
+		lowWear := tcrmgxSynthesize(tcrmgxOptions{Width: 48, Height: 48, Style: style, Repeat: 2, Tint: "auto", Wear: 0.0, Seed: 42})
+		highWear := tcrmgxSynthesize(tcrmgxOptions{Width: 48, Height: 48, Style: style, Repeat: 2, Tint: "auto", Wear: 0.9, Seed: 42})
 		if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 			t.Fatalf("style %s: expected high wear to visibly change albedo", style)
 		}

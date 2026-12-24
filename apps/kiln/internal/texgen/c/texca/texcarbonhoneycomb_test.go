@@ -213,7 +213,8 @@ func TestTexCarbonHoneycombSeamlessTiling(t *testing.T) {
 		for _, repeat := range []int{3, 4} {
 			t.Run(style, func(t *testing.T) {
 				opts := tcrbhOptions{
-					Size:   128,
+					Width:  128,
+					Height: 128,
 					Style:  style,
 					Repeat: repeat,
 					Tint:   "titanium",
@@ -258,7 +259,8 @@ func TestTexCarbonHoneycombDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrbhStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrbhOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "cobalt",
@@ -297,7 +299,8 @@ func TestTexCarbonHoneycombDeterminismAndSeedVariation(t *testing.T) {
 func TestTexCarbonHoneycombTintsAndWear(t *testing.T) {
 	for _, tint := range tcrbhTints {
 		m := tcrbhSynthesize(tcrbhOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "carbon",
 			Repeat: 4,
 			Tint:   tint,
@@ -309,8 +312,8 @@ func TestTexCarbonHoneycombTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tcrbhSynthesize(tcrbhOptions{Size: 48, Style: "carbon", Repeat: 4, Tint: "graphite", Wear: 0.0, Seed: 42})
-	highWear := tcrbhSynthesize(tcrbhOptions{Size: 48, Style: "carbon", Repeat: 4, Tint: "graphite", Wear: 0.9, Seed: 42})
+	lowWear := tcrbhSynthesize(tcrbhOptions{Width: 48, Height: 48, Style: "carbon", Repeat: 4, Tint: "graphite", Wear: 0.0, Seed: 42})
+	highWear := tcrbhSynthesize(tcrbhOptions{Width: 48, Height: 48, Style: "carbon", Repeat: 4, Tint: "graphite", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change carbon albedo")
 	}

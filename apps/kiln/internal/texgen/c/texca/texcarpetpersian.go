@@ -44,7 +44,8 @@ var TexcarpetpersianCommand = &clikit.Command{
 
 type tcrppOptions struct {
 	Style   tcrppStyle
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -61,7 +62,8 @@ type tcrppReport struct {
 	AO             string  `json:"ao"`
 	Height         string  `json:"height"`
 	Style          string  `json:"style"`
-	Size           int     `json:"size"`
+	Size           int     `json:"size,omitempty"`
+	Resolution     [2]int  `json:"resolution"`
 	Repeat         int     `json:"repeat"`
 	Tint           string  `json:"tint,omitempty"`
 	Wear           float64 `json:"wear"`
@@ -102,7 +104,6 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tint     string
 		wear     float64
@@ -112,7 +113,7 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo, normal, roughness, ao, and height PNG maps (required)")
 	fs.StringVar(&styleStr, "style", string(tcrppDefaultStyle), "carpet weave and motif `style` (medallion, kilim, runner)")
-	fs.IntVar(&size, "size", tcrppDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrppMinSize, tcrppMaxSize))
+	size := clikit.SizeVar(fs, tcrppDefaultSize, tcrppMinSize, tcrppMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrppDefaultRepeat, fmt.Sprintf("pattern `repeat` count per tile (%d..%d)", tcrppMinRepeat, tcrppMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional hex `color` override for primary carpet field (e.g. #8B1E24)")
 	fs.Float64Var(&wear, "wear", tcrppDefaultWear, fmt.Sprintf("foot-traffic fading and pile `wear` intensity (%g..%g)", tcrppMinWear, tcrppMaxWear))
@@ -132,8 +133,8 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tcrppMinSize || size > tcrppMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcrppMinSize, tcrppMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tcrppMinRepeat || repeat > tcrppMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrppMinRepeat, tcrppMaxRepeat, repeat)
@@ -157,7 +158,8 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tcrppOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintClean,
 			HasTint: hasTint,
@@ -177,7 +179,7 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, height=%.4f, rough=%.4f, ao=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.MeanHeight, report.MeanRoughness, report.MeanAO)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -263,20 +265,21 @@ func tcrppWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
-	sz := opts.Size
-	n := sz * sz
+	w, h := opts.Width, opts.Height
+	n := w * h
 
 	heights := make([]float64, n)
 	roughs := make([]float64, n)
 	creviceAOs := make([]float64, n)
 	albedos := make([]tcrppRGB, n)
 
-	inv := 1.0 / float64(sz)
-	for y := 0; y < sz; y++ {
-		v := float64(y) * inv
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			u := float64(x) * inv
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tcrppEvalStyle(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -286,7 +289,7 @@ func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
 		}
 	}
 
-	rect := image.Rect(0, 0, sz, sz)
+	rect := image.Rect(0, 0, w, h)
 	maps := tcrppMaps{
 		albedo:    image.NewNRGBA(rect),
 		normal:    image.NewNRGBA(rect),
@@ -304,28 +307,28 @@ func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
 
 	var sumHeight, sumRough, sumAO, sumLum, sumLumSq float64
 	aoRadii := []int{1, 3}
-	if sz >= 256 {
+	if min(w, h) >= 256 {
 		aoRadii = []int{1, 3, 6}
 	}
 
-	for y := 0; y < sz; y++ {
-		ym := (y - 1 + sz) % sz
-		yp := (y + 1) % sz
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			xm := (x - 1 + sz) % sz
-			xp := (x + 1) % sz
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := row + x
 
 			// Tangent-space normal via toroidal 3x3 Sobel filter.
-			hTL := heights[ym*sz+xm]
-			hTC := heights[ym*sz+x]
-			hTR := heights[ym*sz+xp]
+			hTL := heights[ym*w+xm]
+			hTC := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
 			hML := heights[row+xm]
 			hMR := heights[row+xp]
-			hBL := heights[yp*sz+xm]
-			hBC := heights[yp*sz+x]
-			hBR := heights[yp*sz+xp]
+			hBL := heights[yp*w+xm]
+			hBC := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dx := (hTR + 2*hMR + hBR) - (hTL + 2*hML + hBL)
 			dy := (hBL + 2*hBC + hBR) - (hTL + 2*hTC + hTR)
@@ -342,14 +345,14 @@ func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
 			occ := 0.0
 			for _, rad := range aoRadii {
 				var ringSum float64
-				ringSum += heights[((y-rad+sz)%sz)*sz+x]
-				ringSum += heights[((y+rad)%sz)*sz+x]
-				ringSum += heights[row+(x-rad+sz)%sz]
-				ringSum += heights[row+(x+rad)%sz]
-				ringSum += heights[((y-rad+sz)%sz)*sz+(x-rad+sz)%sz]
-				ringSum += heights[((y-rad+sz)%sz)*sz+(x+rad)%sz]
-				ringSum += heights[((y+rad)%sz)*sz+(x-rad+sz)%sz]
-				ringSum += heights[((y+rad)%sz)*sz+(x+rad)%sz]
+				ringSum += heights[((y-rad+h)%h)*w+x]
+				ringSum += heights[((y+rad)%h)*w+x]
+				ringSum += heights[row+(x-rad+w)%w]
+				ringSum += heights[row+(x+rad)%w]
+				ringSum += heights[((y-rad+h)%h)*w+(x-rad+w)%w]
+				ringSum += heights[((y-rad+h)%h)*w+(x+rad)%w]
+				ringSum += heights[((y+rad)%h)*w+(x-rad+w)%w]
+				ringSum += heights[((y+rad)%h)*w+(x+rad)%w]
 				diff := ringSum*0.125 - hCenter
 				if diff > 0 {
 					occ += diff
@@ -395,21 +398,21 @@ func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
 
 	// Measure seam MAE across opposite image boundaries.
 	var seamErr float64
-	for y := 0; y < sz; y++ {
-		a := albedos[y*sz]
-		b := albedos[y*sz+(sz-1)]
+	for y := 0; y < h; y++ {
+		a := albedos[y*w]
+		b := albedos[y*w+(w-1)]
 		seamErr += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	for x := 0; x < sz; x++ {
+	for x := 0; x < w; x++ {
 		a := albedos[x]
-		b := albedos[(sz-1)*sz+x]
+		b := albedos[(h-1)*w+x]
 		seamErr += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 	}
-	seamMAE := seamErr / float64(6*sz)
+	seamMAE := seamErr / float64(3*(w+h))
 
 	report := tcrppReport{
 		Style:          string(opts.Style),
-		Size:           opts.Size,
+		Resolution:     [2]int{opts.Width, opts.Height},
 		Repeat:         opts.Repeat,
 		Tint:           opts.Tint,
 		Wear:           opts.Wear,
@@ -420,6 +423,9 @@ func tcrppSynthesize(opts tcrppOptions) (tcrppMaps, tcrppReport) {
 		MeanLuminance:  meanLum,
 		ContrastStdDev: math.Sqrt(variance),
 		SeamMAE:        seamMAE,
+	}
+	if w == h {
+		report.Size = w
 	}
 	return maps, report
 }
