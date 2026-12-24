@@ -1,9 +1,14 @@
 package blendtests
 
 import (
+	"encoding/binary"
+	"encoding/json"
+	"maps"
 	"math"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -123,5 +128,138 @@ func TestConvertBlendScenesMatchBlender(t *testing.T) {
 		if d := vecDiff(gc.Sample(at).Translation, wc.Sample(at).Translation); d > 1e-4 {
 			t.Errorf("Mover at frame %g differs from Blender's by %g", f, d)
 		}
+	}
+}
+
+// TestConvertBlendLinkedScenes converts a scene and its linked copy, which hold the same lamp, cube and point cloud (testdata/gen/make_scenelinks_fixtures.py), with BlendOptions.Extras. Each glTF scene holds nodes of its own for the objects, and each scene's light and material clips and points land on its own nodes: the lamp's power clip animates the light of its scene's lamp node, the material clip the material its cube draws with, which the two cubes share with their mesh, and its cloud's node draws the points. The scenes, the lamp nodes, their lights, the material and the clips carry their custom properties.
+func TestConvertBlendLinkedScenes(t *testing.T) {
+	data, err := os.ReadFile("../testdata/scenelinks_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Extras: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	var js struct {
+		Scene  int
+		Scenes []struct {
+			Name   string
+			Nodes  []int
+			Extras map[string]any
+		}
+		Nodes []struct {
+			Name       string
+			Mesh       *int
+			Extras     map[string]any
+			Extensions struct {
+				Lights *struct{ Light int } `json:"KHR_lights_punctual"`
+			}
+		}
+		Meshes []struct {
+			Primitives []struct {
+				Mode     *int
+				Material *int
+			}
+		}
+		Materials  []struct{ Extras map[string]any }
+		Extensions struct {
+			Lights *struct {
+				Lights []struct{ Extras map[string]any }
+			} `json:"KHR_lights_punctual"`
+		}
+		Animations []struct {
+			Name   string
+			Extras map[string]any
+		}
+	}
+	n := binary.LittleEndian.Uint32(glb[12:16])
+	if err := json.Unmarshal(glb[20:20+n], &js); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(js.Scenes) != 2 || js.Scenes[js.Scene].Name != "Main" {
+		t.Fatalf("scenes %+v, default %d", js.Scenes, js.Scene)
+	}
+	byScene := map[string]map[string]int{}
+	var boxMeshes []int
+	for _, s := range js.Scenes {
+		if g := s.Extras["tag"]; g != strings.ToLower(s.Name) {
+			t.Errorf("scene %s extras %v", s.Name, s.Extras)
+		}
+		nodes := map[string]int{}
+		for _, r := range s.Nodes {
+			nodes[js.Nodes[r].Name] = r
+		}
+		byScene[s.Name] = nodes
+		for _, name := range []string{"Lamp", "Box", "Cloud"} {
+			if _, ok := nodes[name]; !ok {
+				t.Fatalf("scene %s has no node %s: %v", s.Name, name, nodes)
+			}
+		}
+		lamp := js.Nodes[nodes["Lamp"]]
+		if lamp.Extras["role"] != "key" || lamp.Extensions.Lights == nil {
+			t.Fatalf("scene %s: lamp node %+v", s.Name, lamp)
+		}
+		if ex := js.Extensions.Lights.Lights[lamp.Extensions.Lights.Light].Extras; ex["watts"] != 100.0 {
+			t.Errorf("scene %s: lamp light extras %v", s.Name, ex)
+		}
+		cloud := js.Nodes[nodes["Cloud"]]
+		if cloud.Mesh == nil || len(js.Meshes[*cloud.Mesh].Primitives) != 1 || js.Meshes[*cloud.Mesh].Primitives[0].Mode == nil || *js.Meshes[*cloud.Mesh].Primitives[0].Mode != 0 {
+			t.Errorf("scene %s: the cloud node draws no points: %+v", s.Name, cloud)
+		}
+		box := js.Nodes[nodes["Box"]]
+		if box.Mesh == nil {
+			t.Fatalf("scene %s: the box draws no mesh", s.Name)
+		}
+		boxMeshes = append(boxMeshes, *box.Mesh)
+	}
+	if boxMeshes[0] != boxMeshes[1] || byScene["Main"]["Box"] == byScene["Copy"]["Box"] {
+		t.Errorf("the boxes' nodes %d and %d draw meshes %v, want two nodes drawing one mesh", byScene["Main"]["Box"], byScene["Copy"]["Box"], boxMeshes)
+	}
+	mat := *js.Meshes[boxMeshes[0]].Primitives[0].Material
+	if js.Materials[mat].Extras["finish"] != "matte" {
+		t.Errorf("material extras %v", js.Materials[mat].Extras)
+	}
+	// Each clip of the fixture is written once for each scene, animating what that scene draws: the lamp clips the two lamp nodes' lights, the material clips the one material.
+	want := map[string][]string{"BoxMatAction": {}, "LampAction": {}}
+	for _, s := range js.Scenes {
+		light := js.Nodes[byScene[s.Name]["Lamp"]].Extensions.Lights.Light
+		want["LampAction"] = append(want["LampAction"], "/extensions/KHR_lights_punctual/lights/"+strconv.Itoa(light)+"/intensity")
+		want["BoxMatAction"] = append(want["BoxMatAction"], "/materials/"+strconv.Itoa(mat)+"/pbrMetallicRoughness/baseColorFactor")
+	}
+	got := map[string][]string{}
+	values := map[string][]float32{}
+	for ai, a := range doc.Animations {
+		if a.Name == "LampAction" && js.Animations[ai].Extras["take"] != 3.0 {
+			t.Errorf("clip %d %s extras %v", ai, a.Name, js.Animations[ai].Extras)
+		}
+		if len(a.Pointers) != 1 {
+			t.Errorf("clip %d %s has %d pointer channels", ai, a.Name, len(a.Pointers))
+			continue
+		}
+		p := a.Pointers[0]
+		got[a.Name] = append(got[a.Name], p.Pointer)
+		if v, ok := values[a.Name]; ok && !slices.Equal(v, p.Values) {
+			t.Errorf("the two %s clips key %v and %v", a.Name, v, p.Values)
+		}
+		values[a.Name] = p.Values
+	}
+	for name, w := range want {
+		g := got[name]
+		slices.Sort(g)
+		slices.Sort(w)
+		if !slices.Equal(g, w) {
+			t.Errorf("clips %s animate %v, want %v", name, g, w)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("clips %v, want %v", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
 	}
 }

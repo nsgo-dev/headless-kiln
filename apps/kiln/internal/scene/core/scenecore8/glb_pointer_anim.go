@@ -19,6 +19,25 @@ import (
 // WritePointerAnimationGLB adds tracks to the clip named clip of glb, creating it when the file has none by that name, as glTF channels whose target path is "pointer" with a KHR_animation_pointer JSON pointer, the way Blender's glTF exporter writes animated material, light and camera properties. A property the file leaves out is written with the value glTF assumes for it, and a texture transform or emissive strength adds its extension to the material, so every pointer resolves and the still model looks the same. The clip's other channels, the other clips and the rest of the file are kept; a channel the clip already has for the same pointer is replaced, its old accessors left unreferenced.
 // The pointer channels are patched into the JSON because this edits an existing file in place: NSGo Game's ExportGLB rebuilds a file from a model, renumbering its materials, lights and cameras, and writes pointer channels with LINEAR interpolation only and never for lights.
 func WritePointerAnimationGLB(glb []byte, clip string, tracks []scenecore4.PointerTrack) ([]byte, scenecore4.PointerAnimationReport, error) {
+	return writePointerAnimation(glb, clip, tracks, func(ed *GlbEditor) int {
+		for i, a := range ed.Animations {
+			var name string
+			_ = json.Unmarshal(a["name"], &name)
+			if name == clip {
+				return i
+			}
+		}
+		return -1
+	}, nil)
+}
+
+// WritePointerAnimationGLBAt is WritePointerAnimationGLB writing tracks into the animation at index anim of glb, whatever its name, or, when anim is negative, into a new animation named clip that carries extras, JSON, as its extras when they are not empty. A caller writing a file of several glTF scenes picks with it which of the clips sharing a name the tracks go into.
+func WritePointerAnimationGLBAt(glb []byte, anim int, clip string, extras json.RawMessage, tracks []scenecore4.PointerTrack) ([]byte, scenecore4.PointerAnimationReport, error) {
+	return writePointerAnimation(glb, clip, tracks, func(*GlbEditor) int { return anim }, extras)
+}
+
+// writePointerAnimation writes tracks into the animation of glb pick returns the index of, or into a new animation named clip with extras when it returns a negative index.
+func writePointerAnimation(glb []byte, clip string, tracks []scenecore4.PointerTrack, pick func(ed *GlbEditor) int, extras json.RawMessage) ([]byte, scenecore4.PointerAnimationReport, error) {
 	rep := scenecore4.PointerAnimationReport{Clip: clip}
 	if strings.TrimSpace(clip) == "" {
 		return nil, rep, errors.New("clip name is empty")
@@ -57,19 +76,20 @@ func WritePointerAnimationGLB(glb []byte, clip string, tracks []scenecore4.Point
 		return nil, rep, err
 	}
 
-	ai := -1
-	for i, a := range ed.Animations {
-		var name string
-		_ = json.Unmarshal(a["name"], &name)
-		if name == clip {
-			ai = i
-			break
-		}
+	ai := pick(ed)
+	if ai >= len(ed.Animations) {
+		return nil, rep, fmt.Errorf("animation %d is out of range (the file has %d)", ai, len(ed.Animations))
 	}
 	if ai < 0 {
 		name, _ := json.Marshal(clip)
 		ed.Animations = append(ed.Animations, map[string]json.RawMessage{"name": name})
 		ai = len(ed.Animations) - 1
+		if len(extras) > 0 {
+			if !json.Valid(extras) {
+				return nil, rep, fmt.Errorf("animation %q extras are not valid JSON", clip)
+			}
+			ed.Animations[ai]["extras"] = slices.Clone(extras)
+		}
 		rep.Created = true
 	}
 	ed.hasAnims = true
