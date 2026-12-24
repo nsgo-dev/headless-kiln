@@ -13,6 +13,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
+// mmdrTestStyles maps the builder's style names to the mailbox -style values that run them.
+var mmdrTestStyles = map[string]string{"pillar": "victorian-pillar", "street": "navy-collection", "japanese": "retro-twin-slot"}
+
 func TestMeshMaildropAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
@@ -22,14 +25,14 @@ func TestMeshMaildropAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "maildrop",
-				"-style", style,
+				"gen", "mesh", "mailbox",
+				"-style", mmdrTestStyles[style],
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh maildrop %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh mailbox %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mmdrResult
@@ -126,13 +129,13 @@ func TestMeshMaildropDeterministicOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "maildrop",
-			"-style", "japanese",
+			"gen", "mesh", "mailbox",
+			"-style", "retro-twin-slot",
 			"-open-angle", "20",
 			"-seed", "1234",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh maildrop failed: exit=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh mailbox failed: exit=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=japanese") || !strings.Contains(stdout.String(), out) {
 			t.Fatalf("unexpected text output: %s", stdout.String())
@@ -160,13 +163,16 @@ func TestMeshMaildropUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "maildrop"}},
-		{"positional_arg", []string{"gen", "mesh", "maildrop", "-o", out, "extra"}},
-		{"invalid_style", []string{"gen", "mesh", "maildrop", "-o", out, "-style", "unknown"}},
-		{"negative_width", []string{"gen", "mesh", "maildrop", "-o", out, "-width", "-1"}},
-		{"too_small_depth", []string{"gen", "mesh", "maildrop", "-o", out, "-depth", "0.05"}},
-		{"too_large_height", []string{"gen", "mesh", "maildrop", "-o", out, "-height", "99"}},
-		{"open_angle_out_of_range", []string{"gen", "mesh", "maildrop", "-o", out, "-open-angle", "90"}},
+		{"missing_out", []string{"gen", "mesh", "mailbox", "-style", "victorian-pillar"}},
+		{"positional_arg", []string{"gen", "mesh", "mailbox", "-style", "victorian-pillar", "-o", out, "extra"}},
+		{"invalid_style", []string{"gen", "mesh", "mailbox", "-o", out, "-style", "unknown"}},
+		{"negative_width", []string{"gen", "mesh", "mailbox", "-style", "victorian-pillar", "-o", out, "-width", "-1"}},
+		{"too_small_depth", []string{"gen", "mesh", "mailbox", "-style", "navy-collection", "-o", out, "-depth", "0.05"}},
+		{"too_large_height", []string{"gen", "mesh", "mailbox", "-style", "retro-twin-slot", "-o", out, "-height", "99"}},
+		{"open_angle_out_of_range", []string{"gen", "mesh", "mailbox", "-style", "victorian-pillar", "-o", out, "-open-angle", "90"}},
+		{"mailbox_color", []string{"gen", "mesh", "mailbox", "-style", "navy-collection", "-o", out, "-body-color", "#ff0000"}},
+		{"postbox_material", []string{"gen", "mesh", "mailbox", "-style", "retro-twin-slot", "-o", out, "-material", "weathered"}},
+		{"depth_on_mailbox_style", []string{"gen", "mesh", "mailbox", "-style", "pillar", "-o", out, "-depth", "0.5"}},
 	}
 
 	for _, tc := range cases {

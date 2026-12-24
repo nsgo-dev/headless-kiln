@@ -17,7 +17,6 @@ var Generators = []*clikit.Command{
 	MeshportalringCommand,
 	MeshportcullisCommand,
 	MeshporticoCommand,
-	MeshpostboxpropCommand,
 	MeshpostofficeCommand,
 	MeshpotionCommand,
 	MeshpotionrackCommand,

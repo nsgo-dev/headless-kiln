@@ -227,6 +227,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh solararray` | `meshsolar` and `meshsolarpod` |
 | `gen mesh holotable` | `meshhologramtable` |
 | `gen mesh teleporter` | `meshteleporterpad` |
+| `gen mesh mailbox` | `meshmaildrop` and `meshpostboxprop` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

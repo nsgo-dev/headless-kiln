@@ -196,6 +196,8 @@ var MergedCommands = []Merged{
 	{"meshgargoyleperch", "gen mesh gargoyle", "run it with -preset horned, its default, or chimera or mossy-abbey for -style chimera and mossy, each with its own defaults for the flags left unset; -style is -preset, and -lit, -width, -depth, -height, -wings and -seed keep their names and ranges with these presets"},
 	{"meshaltarstone", "gen mesh altar", "run it with -style druid for its default, or cathedral or obsidian, each with its own defaults for the flags left unset; -width, -depth, -height, -lit and -seed keep their names and ranges with these styles"},
 	{"meshrunealtar", "gen mesh altar", "run it with -style arcane-enchanting for its default enchanting style, or druidic-table or obsidian-shrine for druidic and obsidian, each with its own defaults for the flags left unset; -width, -depth, -height, -pillars, -lit, -glow-intensity and -seed keep their names and ranges with these styles"},
+	{"meshmaildrop", "gen mesh mailbox", "run it with -style victorian-pillar for its default -style pillar, or navy-collection or retro-twin-slot for -style street and japanese; -width, -depth, -height, -open-angle and -seed keep their names, ranges and defaults with these styles"},
+	{"meshpostboxprop", "gen mesh mailbox", "run it with -style american, its default, british, or twin-slot for -style japanese; -open, the chute fraction, is -open-angle in degrees, 58, 54 or 55 times the fraction for american, british and twin-slot, and -width, -depth, -height, -material and -seed keep their names, ranges and defaults with these styles"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

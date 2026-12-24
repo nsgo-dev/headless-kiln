@@ -1,4 +1,4 @@
-package meshpo
+package meshma
 
 import (
 	"errors"
@@ -30,9 +30,8 @@ const (
 	mpstbMatVintageGreen = "vintage-green"
 	mpstbMatBrushedSteel = "brushed-steel"
 
-	mpstbDefaultStyle = mpstbStyleAmerican
-	mpstbDefaultOpen  = 0.0
-	mpstbDefaultSeed  = int64(1)
+	mpstbDefaultOpen = 0.0
+	mpstbDefaultSeed = int64(1)
 
 	mpstbMinWidth  = 0.25
 	mpstbMaxWidth  = 2.0
@@ -41,12 +40,6 @@ const (
 	mpstbMinHeight = 0.60
 	mpstbMaxHeight = 3.0
 )
-
-var MeshpostboxpropCommand = &clikit.Command{
-	Name:    "meshpostboxprop",
-	Summary: "Generate procedural street postal mailbox and pillar postbox GLBs (american, british, japanese)",
-	Define:  mpstbDefine,
-}
 
 type mpstbOptions struct {
 	Style    string
@@ -78,15 +71,6 @@ type mpstbReport struct {
 type mpstbResult struct {
 	clikit.Result
 	mpstbReport
-}
-
-func mpstbValidStyle(s string) bool {
-	switch s {
-	case mpstbStyleAmerican, mpstbStyleBritish, mpstbStyleJapanese:
-		return true
-	default:
-		return false
-	}
 }
 
 func mpstbValidMaterial(m string) bool {
@@ -130,95 +114,104 @@ func mpstbValidDim(v, lo, hi float64) bool {
 	return v == 0 || (v >= lo && v <= hi)
 }
 
-func mpstbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		width    float64
-		depth    float64
-		height   float64
-		open     float64
-		material string
-		seed     int64
-		asJSON   bool
-	)
+// mpstbStyles maps the -style values of gen mesh mailbox that build the American blue collection mailbox, British royal pillar postbox and Japanese twin-slot pedestal postbox kiln gen mesh postboxprop made, before it was merged into mailbox, to that builder's own style names.
+var mpstbStyles = map[string]string{"american": mpstbStyleAmerican, "british": mpstbStyleBritish, "twin-slot": mpstbStyleJapanese}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mpstbDefaultStyle, "postbox `style`: american, british, or japanese")
-	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters (0 = style default; 0.25..2.0)")
-	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters (0 = style default; 0.25..2.0)")
-	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters (0 = style default; 0.60..3.0)")
-	fs.Float64Var(&open, "open", mpstbDefaultOpen, "articulated pull-down mail drop chute opening `fraction` in [0.0, 1.0]")
-	fs.StringVar(&material, "material", mpstbMatDefault, "material `preset`: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel")
-	fs.Int64Var(&seed, "seed", mpstbDefaultSeed, "deterministic PRNG `seed` for bolt rotation and hardware detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mpstbOpenDegrees is the chute or flap angle in degrees that each style opens to at the builder's open fraction 1, so -open-angle d is the fraction d/mpstbOpenDegrees.
+var mpstbOpenDegrees = map[string]float64{mpstbStyleAmerican: 58, mpstbStyleBritish: 54, mpstbStyleJapanese: 55}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh postboxprop takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh postboxprop needs -o <output.glb>")
-		}
+// mpstbFlags are those styles' own flags besides -width and -depth.
+type mpstbFlags struct {
+	material string
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mpstbValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be american, british, or japanese, got %q", style)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if !mpstbValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel, got %q", material)
-		}
-		if !mpstbValidDim(width, mpstbMinWidth, mpstbMaxWidth) {
-			return clikit.Usagef("-width must be 0 or in [%.2f, %.2f], got %v", mpstbMinWidth, mpstbMaxWidth, width)
-		}
-		if !mpstbValidDim(depth, mpstbMinDepth, mpstbMaxDepth) {
-			return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f], got %v", mpstbMinDepth, mpstbMaxDepth, depth)
-		}
-		if !mpstbValidDim(height, mpstbMinHeight, mpstbMaxHeight) {
-			return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", mpstbMinHeight, mpstbMaxHeight, height)
-		}
-		if math.IsNaN(open) || math.IsInf(open, 0) || open < 0.0 || open > 1.0 {
-			return clikit.Usagef("-open must be finite and in [0.0, 1.0], got %v", open)
-		}
+func (f *mpstbFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.material, "material", mpstbMatDefault, "with -style american, british or twin-slot, material `preset`: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel")
+}
 
-		defW, defD, defH := mpstbDefaultDims(styleNorm)
-		if width == 0 {
-			width = defW
-		}
-		if depth == 0 {
-			depth = defD
-		}
-		if height == 0 {
-			height = defH
-		}
+// mpstbArgs are the mailbox flags those styles read besides their own.
+type mpstbArgs struct {
+	style     string
+	width     float64
+	depth     float64
+	height    float64
+	openAngle float64
+	seed      int64
+	out       string
+	asJSON    bool
+	flags     mpstbFlags
+}
 
-		opts := mpstbOptions{
-			Style:    styleNorm,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Open:     open,
-			Material: mpstbResolveMaterial(styleNorm, matNorm),
-			Seed:     seed,
+// mpstbRun builds -style american, british or twin-slot with that builder's own defaults for the flags left unset: the style's own size, a closed chute and -seed 1; -open-angle takes 0 to the style's full opening, 58 degrees for american, 54 for british and 55 for twin-slot.
+func mpstbRun(a *clikit.IO, set map[string]bool, v mpstbArgs) error {
+	for _, name := range []string{"flag-up", "body-color", "post-color", "flag-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		rep, err := mpstbWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mpstbResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshpostboxprop"},
-			mpstbReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, open=%.2f, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	styleNorm := mpstbStyles[v.style]
+	width, depth := v.width, v.depth
+	height := mmdrPick(set, "height", v.height, 0)
+	seed := mmdrPick(set, "seed", v.seed, mpstbDefaultSeed)
+	open := mpstbDefaultOpen
+	maxDeg := mpstbOpenDegrees[styleNorm]
+	if set["open-angle"] {
+		if math.IsNaN(v.openAngle) || math.IsInf(v.openAngle, 0) || v.openAngle < 0 || v.openAngle > maxDeg {
+			return clikit.Usagef("-open-angle must be in [0, %v] with -style %s, got %v", maxDeg, v.style, v.openAngle)
+		}
+		open = v.openAngle / maxDeg
+	}
+
+	material := v.flags.material
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if !mpstbValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel, got %q", material)
+	}
+	if !mpstbValidDim(width, mpstbMinWidth, mpstbMaxWidth) {
+		return clikit.Usagef("-width must be 0 or in [%.2f, %.2f] with -style %s, got %v", mpstbMinWidth, mpstbMaxWidth, v.style, width)
+	}
+	if !mpstbValidDim(depth, mpstbMinDepth, mpstbMaxDepth) {
+		return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f] with -style %s, got %v", mpstbMinDepth, mpstbMaxDepth, v.style, depth)
+	}
+	if !mpstbValidDim(height, mpstbMinHeight, mpstbMaxHeight) {
+		return clikit.Usagef("-height must be 0 or in [%.2f, %.2f] with -style %s, got %v", mpstbMinHeight, mpstbMaxHeight, v.style, height)
+	}
+
+	defW, defD, defH := mpstbDefaultDims(styleNorm)
+	if width == 0 {
+		width = defW
+	}
+	if depth == 0 {
+		depth = defD
+	}
+	if height == 0 {
+		height = defH
+	}
+
+	opts := mpstbOptions{
+		Style:    styleNorm,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Open:     open,
+		Material: mpstbResolveMaterial(styleNorm, matNorm),
+		Seed:     seed,
+	}
+
+	rep, err := mpstbWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mpstbResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshmailbox"},
+		mpstbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2f, open=%.2f, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
