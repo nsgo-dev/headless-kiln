@@ -102,12 +102,12 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+")")
+	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height), or their file prefix or directory with quartz-sahara, beach and pebbled-mars (required)")
+	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+"), or quartz-sahara (golden quartz-flecked desert ripples), beach (wet tide ripples with glossy troughs and shell specks) or pebbled-mars (red dunes with a dark basalt pebble lag)")
 	fs.IntVar(&size, "size", tsndnsDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsndnsMinSize, tsndnsMaxSize))
-	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d)", tsndnsMinRepeat, tsndnsMaxRepeat))
+	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d; %d..%d, %d by default, with quartz-sahara, beach and pebbled-mars)", tsndnsMinRepeat, tsndnsMaxRepeat, tsndnMinRepeat, tsndnMaxRepeat, tsndnDefaultRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base sand `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tsndnsDefaultWear, fmt.Sprintf("wind scour, trough sediment, shell, or gravel `intensity` (%g..%g)", tsndnsMinWear, tsndnsMaxWear))
+	fs.Float64Var(&wear, "wear", tsndnsDefaultWear, fmt.Sprintf("wind scour, trough sediment, shell, or gravel `intensity` (%g..%g; the style's own default with quartz-sahara, beach and pebbled-mars)", tsndnsMinWear, tsndnsMaxWear))
 	fs.Int64Var(&seed, "seed", tsndnsDefaultSeed, "deterministic integer `seed` for ripples, grains, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -118,6 +118,11 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
 			return clikit.Usagef("gen tex sanddunes requires -o <directory>")
+		}
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); tsndnsDuneStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tsndnRun(a, set, outDir, key, size, repeat, tintHex, wear, seed, asJSON)
 		}
 
 		style, err := tsndnsParseStyle(styleStr)
@@ -208,7 +213,7 @@ func tsndnsParseStyle(raw string) (string, error) {
 			return s, nil
 		}
 	}
-	return "", fmt.Errorf("unknown style %q (want %s)", raw, strings.Join(tsndnsStyles, ", "))
+	return "", fmt.Errorf("unknown style %q (want %s, %s)", raw, strings.Join(tsndnsStyles, ", "), strings.Join(tsndnsDuneNames, ", "))
 }
 
 func tsndnsParseHexColor(raw string) (tsndnsRGB, string, error) {

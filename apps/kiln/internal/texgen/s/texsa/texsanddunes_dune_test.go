@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexSandDuneCLIJSONAndAllStyles(t *testing.T) {
+func TestTexSandDunesDuneCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanRoughByStyle := make(map[string]float64, len(tsndnStyles))
 	meanLumaByStyle := make(map[string]float64, len(tsndnStyles))
@@ -23,9 +23,9 @@ func TestTexSandDuneCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "dune_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "sanddune",
+				"gen", "tex", "sanddunes",
 				"-o", prefix,
-				"-style", style,
+				"-style", tsndnsDuneStyleOf[style],
 				"-size", "64",
 				"-repeat", "4",
 				"-seed", "101",
@@ -140,7 +140,7 @@ func TestTexSandDuneCLIJSONAndAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexSandDuneSeamlessTileability(t *testing.T) {
+func TestTexSandDunesDuneSeamlessTileability(t *testing.T) {
 	for _, style := range tsndnStyles {
 		t.Run(style, func(t *testing.T) {
 			spec, _ := tsndnLookupStyle(style)
@@ -176,7 +176,7 @@ func TestTexSandDuneSeamlessTileability(t *testing.T) {
 	}
 }
 
-func TestTexSandDuneDeterminismAndSeedVariation(t *testing.T) {
+func TestTexSandDunesDuneDeterminismAndSeedVariation(t *testing.T) {
 	opts := tsndnOptions{
 		Size:   64,
 		Style:  "mars",
@@ -214,7 +214,7 @@ func TestTexSandDuneDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexSandDuneTintAndWearEffects(t *testing.T) {
+func TestTexSandDunesDuneTintAndWearEffects(t *testing.T) {
 	tintRGB, _, err := tsndnParseHexColor("#3080d0")
 	if err != nil {
 		t.Fatalf("parse hex: %v", err)
@@ -240,7 +240,7 @@ func TestTexSandDuneTintAndWearEffects(t *testing.T) {
 	}
 }
 
-func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
+func TestTexSandDunesDuneOutputPathModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -250,7 +250,7 @@ func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "sanddune",
+		"gen", "tex", "sanddunes",
 		"-o", outDir,
 		"-style", "beach",
 		"-size", "32",
@@ -275,7 +275,7 @@ func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "sanddune",
+		"gen", "tex", "sanddunes", "-style", "quartz-sahara",
 		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -288,7 +288,7 @@ func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexSandDuneCLIValidationErrors(t *testing.T) {
+func TestTexSandDunesDuneCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "dune")
 
@@ -297,17 +297,17 @@ func TestTexSandDuneCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "sanddune", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "sanddune", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "sanddune", "-o", out, "-style", "glacier", "-json"}, ExitUsage},
-		{"bad-tint-len", []string{"gen", "tex", "sanddune", "-o", out, "-tint", "#fff", "-json"}, ExitUsage},
-		{"bad-tint-hex", []string{"gen", "tex", "sanddune", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "sanddune", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "sanddune", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "sanddune", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "sanddune", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "sanddune", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "sanddune", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-style", "glacier", "-json"}, ExitUsage},
+		{"bad-tint-len", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-tint", "#fff", "-json"}, ExitUsage},
+		{"bad-tint-hex", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "sanddunes", "-style", "quartz-sahara", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -336,3 +336,6 @@ func tsndnReadPNG(t *testing.T, path string) *image.NRGBA {
 	t.Helper()
 	return clikittest.ReadNRGBA(t, path)
 }
+
+// tsndnsDuneStyleOf maps kiln gen tex sanddune's former -style values to the gen tex sanddunes values that draw them.
+var tsndnsDuneStyleOf = map[string]string{"sahara": "quartz-sahara", "beach": "beach", "mars": "pebbled-mars"}

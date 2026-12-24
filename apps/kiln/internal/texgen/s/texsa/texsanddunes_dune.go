@@ -1,7 +1,6 @@
 package texsa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -28,11 +27,11 @@ const (
 
 var tsndnStyles = []string{"sahara", "beach", "mars"}
 
-var TexsandduneCommand = &clikit.Command{
-	Name:    "texsanddune",
-	Summary: "Synthesize seamless procedural wind-rippled desert sand dunes, wet beach tide ripples, and Martian red dune PBR textures",
-	Define:  tsndnDefine,
-}
+// tsndnsDuneStyles maps the -style values of gen tex sanddunes that draw what kiln gen tex sanddune drew, before it was merged into sanddunes, to that command's -style values.
+var tsndnsDuneStyles = map[string]string{"quartz-sahara": "sahara", "beach": "beach", "pebbled-mars": "mars"}
+
+// tsndnsDuneNames are the keys of tsndnsDuneStyles in kiln gen tex sanddune's order of its styles.
+var tsndnsDuneNames = []string{"quartz-sahara", "beach", "pebbled-mars"}
 
 type tsndnResult struct {
 	clikit.Result
@@ -103,131 +102,99 @@ type tsndnStyleSpec struct {
 	troughRough    float64
 }
 
-func tsndnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tsndnDefaultStyle, "sand terrain `style` ("+strings.Join(tsndnStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsndnDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsndnMinSize, tsndnMaxSize))
-	fs.IntVar(&repeat, "repeat", tsndnDefaultRepeat, fmt.Sprintf("primary ripple wave `repeats` per tile (%d..%d)", tsndnMinRepeat, tsndnMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint blended over the style palette")
-	fs.Float64Var(&wear, "wear", tsndnDefaultWear, "surface erosion, trough debris, or water-film `intensity` (0..1; uses style default when omitted)")
-	fs.Int64Var(&seed, "seed", tsndnDefaultSeed, "deterministic integer `seed` for dune ripples and grain variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex sanddune takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex sanddune requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		spec, ok := tsndnLookupStyle(style)
-		if !ok {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tsndnStyles, ", "), style)
-		}
-
-		if size < tsndnMinSize || size > tsndnMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tsndnMinSize, tsndnMaxSize, size)
-		}
-		if repeat < tsndnMinRepeat || repeat > tsndnMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tsndnMinRepeat, tsndnMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		var tintRGB tsndnRGB
-		hasTint := false
-		tint = strings.TrimSpace(tint)
-		if tint != "" {
-			parsed, norm, err := tsndnParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			tint = norm
-			tintRGB = parsed
-			hasTint = true
-		}
-
-		wearExplicit := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearExplicit = true
-			}
-		})
-		if !wearExplicit {
-			wear = spec.defaultWear
-		}
-
-		opts := tsndnOptions{
-			Size:    size,
-			Style:   spec.name,
-			Repeat:  repeat,
-			Tint:    tint,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tsndnSynthesize(opts)
-		paths := tsndnResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tsndnWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tsndnResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texsanddune"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tsndnRun draws the -style values in tsndnsDuneStyles with the generator kiln gen tex sanddune ran before it was merged into sanddunes: -o is the file prefix or directory of its maps, -repeat takes its default when unset and -wear its style's default.
+func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	style := tsndnsDuneStyles[mergedStyle]
+	if !set["repeat"] {
+		repeat = tsndnDefaultRepeat
 	}
+	spec, ok := tsndnLookupStyle(style)
+	if !ok {
+		return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tsndnStyles, ", "), style)
+	}
+
+	if size < tsndnMinSize || size > tsndnMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tsndnMinSize, tsndnMaxSize, size)
+	}
+	if repeat < tsndnMinRepeat || repeat > tsndnMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tsndnMinRepeat, tsndnMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	var tintRGB tsndnRGB
+	hasTint := false
+	tint = strings.TrimSpace(tint)
+	if tint != "" {
+		parsed, norm, err := tsndnParseHexColor(tint)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		tint = norm
+		tintRGB = parsed
+		hasTint = true
+	}
+
+	if !set["wear"] {
+		wear = spec.defaultWear
+	}
+
+	opts := tsndnOptions{
+		Size:    size,
+		Style:   spec.name,
+		Repeat:  repeat,
+		Tint:    tint,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tsndnSynthesize(opts)
+	paths := tsndnResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tsndnWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tsndnResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texsanddunes"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tsndnLookupStyle(name string) (tsndnStyleSpec, bool) {
