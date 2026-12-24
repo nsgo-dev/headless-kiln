@@ -350,3 +350,39 @@ func TestMeshInsetErrors(t *testing.T) {
 		t.Fatalf("expected error for empty output path")
 	}
 }
+
+// TestMeshInsetDropsStaleDetailLevelMorphTargets checks that an inset, which adds vertices, drops a coarser detail level's own morph targets as it drops the part's, rather than leaving targets with one delta per vertex the level no longer has.
+func TestMeshInsetDropsStaleDetailLevelMorphTargets(t *testing.T) {
+	b := minsTestBoxBuilt(0.5)
+	d := b.Drawables[0]
+	p := &d.Parts[0]
+	lift := func(m render3d.Mesh) []scenemodel.MorphTarget {
+		dz := make([]math3d.Vec3, len(m.Positions))
+		for i := range dz {
+			dz[i] = math3d.Vec3{Z: 0.1}
+		}
+		return []scenemodel.MorphTarget{{Name: "lift", Positions: dz}}
+	}
+	for range 2 {
+		p.LODs = append(p.LODs, scenemodel.PartLOD{Mesh: minsTestBoxMesh(0.5)})
+	}
+	if err := d.SetMorphTargets(0, lift(p.Mesh)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetLODMorphTargets(0, 1, lift(p.LODs[1].Mesh)); err != nil {
+		t.Fatal(err)
+	}
+	before := len(p.LODs[1].Mesh.Positions)
+	if _, err := InsetBuilt(b, InsetOptions{Thickness: 0.25}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(d.Parts[0].LODs[1].Mesh.Positions); n == before {
+		t.Fatalf("detail level 1 kept %d vertices, the test needs an inset that adds vertices", n)
+	}
+	if targets := d.LODMorphTargets(0, 1); targets != nil {
+		t.Fatalf("detail level 1 kept %d stale morph targets", len(targets))
+	}
+	if targets := d.MorphTargets(0); targets != nil {
+		t.Fatalf("part kept %d stale morph targets", len(targets))
+	}
+}

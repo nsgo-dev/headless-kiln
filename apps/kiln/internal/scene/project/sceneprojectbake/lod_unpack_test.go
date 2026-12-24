@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -44,5 +45,47 @@ func TestPackLODDrawables(t *testing.T) {
 	}
 	if c := scenelod.UnpackPartLODs(b); !slices.Equal(c.Bases, []string{"Board"}) || c.Levels != 2 {
 		t.Errorf("UnpackPartLODs after packing: %+v, want Board with 2 levels", c)
+	}
+}
+
+// TestUnpackPartLODsKeepsLevelMaterialAndMorphs checks that a level UnpackPartLODs lays out draws with the level's own material and morph targets and the drawable's weights, not its finest part's.
+func TestUnpackPartLODsKeepsLevelMaterialAndMorphs(t *testing.T) {
+	root := scene3d.NewNode("root")
+	n := scene3d.NewNode("Board")
+	if err := root.AddChild(n); err != nil {
+		t.Fatal(err)
+	}
+	fine, coarse := gridMesh(4, 1, 1, 1), gridMesh(1, 1, 1, 1)
+	card := scenemodel.Material{Name: "Card"}
+	d := &scenemodel.Drawable{Node: n, Object: "Board", Parts: []scenemodel.Part{{Mesh: fine, MeshID: 1, MaterialID: 1, Material: scenemodel.Material{Name: "Wood"}, LODs: []scenemodel.PartLOD{{Mesh: fine, MeshID: 1}, {Mesh: coarse, MeshID: 2, Material: &card, MaterialID: 2}}}}}
+	b := &scenemodel.Built{Objects: map[string]*scene3d.Node{"Board": n}, Drawables: []*scenemodel.Drawable{d}}
+	lift := func(count int, dz float32) []scenemodel.MorphTarget {
+		return []scenemodel.MorphTarget{{Name: "lift", Positions: slices.Repeat([]math3d.Vec3{{Z: dz}}, count)}}
+	}
+	if err := d.SetMorphTargets(0, lift(len(fine.Positions), 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetLODMorphTargets(0, 1, lift(len(coarse.Positions), 2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetMorphWeights([]float32{0.5}); err != nil {
+		t.Fatal(err)
+	}
+	if c := scenelod.UnpackPartLODs(b); c.Levels != 2 || len(b.Drawables) != 2 {
+		t.Fatalf("UnpackPartLODs: %+v with %d drawables, want Board with 2 levels", c, len(b.Drawables))
+	}
+	lv := b.Drawables[1]
+	if p := lv.Parts[0]; p.MaterialID != 2 || p.Material.Name != "Card" {
+		t.Errorf("level draws material %d %q, want the level's Card", p.MaterialID, p.Material.Name)
+	}
+	targets := lv.MorphTargets(0)
+	if len(targets) != 1 || targets[0].Name != "lift" || len(targets[0].Positions) != len(coarse.Positions) || targets[0].Positions[0].Z != 2 {
+		t.Fatalf("level morph targets %+v, want the level's own lift", targets)
+	}
+	if w := lv.MorphWeights(); !slices.Equal(w, []float32{0.5}) {
+		t.Errorf("level weights %v, want the drawable's [0.5]", w)
+	}
+	if w := d.MorphWeights(); !slices.Equal(w, []float32{0.5}) {
+		t.Errorf("finest weights %v, want [0.5] kept", w)
 	}
 }

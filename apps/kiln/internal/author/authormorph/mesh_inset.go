@@ -291,10 +291,17 @@ func InsetBuilt(b *scenemodel.Built, opts InsetOptions) (InsetReport, error) {
 
 			for li := range p.LODs {
 				lod := &p.LODs[li]
-				if len(lod.Mesh.Positions) == 0 {
+				lodN := len(lod.Mesh.Positions)
+				if lodN == 0 {
 					continue
 				}
 				minsInsetPart(&lod.Mesh, &lod.VertexColors, &lod.Skin, opts)
+				// A coarser level's own targets no longer fit its mesh once the inset adds vertices, so they are dropped as the part's are.
+				if li > 0 && len(lod.Mesh.Positions) != lodN && len(d.LODMorphTargets(pi, li)) > 0 {
+					if err := d.SetLODMorphTargets(pi, li, nil); err != nil {
+						return rep, err
+					}
+				}
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
 				}

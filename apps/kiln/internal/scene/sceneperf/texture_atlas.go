@@ -239,6 +239,8 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		for li := range p.LODs {
 			lm := &p.LODs[li].Mesh
 			scenelod.RemapPartUVsToTile(lm, u0, v0, u1, v1)
+			// A level with a material of its own now reads the part's tile, so it draws the atlas material as the part does.
+			p.LODs[li].Material, p.LODs[li].MaterialID = nil, 0
 			if err := sceneuvpack.RegeneratePartTangents(lm); err != nil {
 				return res, fmt.Errorf("atlas: %s part %d LOD %d tangents: %w", e.d.Object, e.pi, li, err)
 			}

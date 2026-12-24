@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD. UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it, because Kiln's LOD tools edit levels that way; NSGo Game's PartLOD.Material and Drawable.SetLODMorphTargets now carry a level's own material and morph targets, so the tools could move to Part.LODs.
+// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD. UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it, because Kiln's LOD tools write levels Part.LODs cannot hold: a level split into more primitives than its finest drawable has parts, as kiln glbopt -max-verts splits one, loses the extra primitives on load and export (https://github.com/nsgo-dev/nsgo-game/issues/5097), and a level drawn with a skin of fewer joints, as kiln lodgen's bone LOD gives one, would be written with its finest level's skin (https://github.com/nsgo-dev/nsgo-game/issues/5098).
 const LodLevelMark = "~kiln-level"
 
 // GLBLODChains are the LOD chains of a binary glTF that UnpackGLBLODs read back, for RepackGLBLODs to write in the same layout.
@@ -36,7 +36,7 @@ func (c GLBLODChains) Member(name string) bool {
 	return strings.Contains(name, LodLevelMark) || slices.Contains(c.Bases, name)
 }
 
-// UnpackGLBLODs returns glb with every LOD chain laid out as AddLODSiblings lays one out before it is written, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged. NSGo Game now reads MSFT_lod alternates into Part.LODs itself, but Kiln's LOD tools still edit the levels as drawables of their own.
+// UnpackGLBLODs returns glb with every LOD chain laid out as AddLODSiblings lays one out before it is written, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged. NSGo Game reads MSFT_lod alternates into Part.LODs itself, but Kiln's LOD tools edit the levels as drawables of their own for the reasons LodLevelMark gives.
 func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 	var c GLBLODChains
 	doc, bin, err := GlbParts(glb)
@@ -335,7 +335,7 @@ func LODPaletteName(name string, k int) string {
 	return LodName(base+suffix, lv) + LodLevelMark
 }
 
-// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: the level's geometry, influences and colors with its part's material, without morph targets, since a PartLOD's own targets are unexported. It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AddLODSiblings leaves it.
+// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: the level's geometry, influences, colors, material (Part.LODMaterial) and morph targets (Drawable.LODMorphTargets). It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AddLODSiblings leaves it.
 func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 	var c GLBLODChains
 	if b == nil {
@@ -379,15 +379,20 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 		}
 		for k := 1; k < count; k++ {
 			var parts []scenemodel.Part
-			for _, p := range d.Parts {
+			// from holds the index in d.Parts of each of parts.
+			var from []int
+			for pi, p := range d.Parts {
 				if k >= len(p.LODs) {
 					continue
 				}
 				lv := p.LODs[k]
 				q := p
 				q.Mesh, q.MeshID, q.VertexColors, q.Skin, q.Lightmap, q.LODs = lv.Mesh, next, lv.VertexColors, lv.Skin, nil, nil
+				m, id := p.LODMaterial(k)
+				q.Material, q.MaterialID = *m, id
 				next++
 				parts = append(parts, q)
+				from = append(from, pi)
 			}
 			if len(parts) == 0 {
 				continue
@@ -400,10 +405,7 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			}
 			nd := *d
 			nd.Node, nd.Parts = sib, parts
-			for pi := range parts {
-				// A level copied its part's morph targets, which do not fit its geometry; its own targets (PartLOD.morph) are unexported.
-				_ = nd.SetMorphTargets(pi, nil)
-			}
+			setLevelMorphTargets(d, &nd, from, k)
 			b.Drawables = append(b.Drawables, &nd)
 			if id, ok := objectOf[d.Node]; ok {
 				b.Objects[uniqueKey(b.Objects, LodName(id, k)+LodLevelMark)] = sib
@@ -418,6 +420,26 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 		}
 	}
 	return c
+}
+
+// setLevelMorphTargets gives the parts of nd, level k of d as UnpackPartLODs copied it, each from the part of d that from names, the morph targets that level of that part has of its own (Drawable.LODMorphTargets), in place of the part's targets the copies carry, which do not fit their geometry, and keeps d's weights. A level whose target count differs from d's, which d's weights do not drive, gets none.
+func setLevelMorphTargets(d, nd *scenemodel.Drawable, from []int, k int) {
+	for pi := range nd.Parts {
+		_ = nd.SetMorphTargets(pi, nil)
+	}
+	names := d.MorphTargetNames()
+	if len(names) == 0 {
+		return
+	}
+	set := false
+	for pi, src := range from {
+		if targets := d.LODMorphTargets(src, k); len(targets) == len(names) && nd.SetMorphTargets(pi, targets) == nil {
+			set = true
+		}
+	}
+	if set {
+		_ = nd.SetMorphWeights(d.MorphWeights())
+	}
 }
 
 // PackLODDrawables is the inverse of UnpackPartLODs for what UnpackGLBLODs loaded: each coarser level of a chain, a drawable of its own (LODChainDrawables), becomes Part.LODs of its finest drawable's parts again and leaves b, so a pass over parts, such as BuildMaterialAtlas, treats the levels as levels of their part; UnpackPartLODs lays them out once more. A level's parts pair with the finest drawable's by position and must use the same materials and skin joints; a chain with a missing level or parts that do not pair loses its coarser levels instead, and PackLODDrawables returns its finest drawables' objects. Part.LODs carry no morph targets, so a level drops its own, as UnpackPartLODs writes a level.

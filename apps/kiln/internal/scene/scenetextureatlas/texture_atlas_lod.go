@@ -41,6 +41,8 @@ func (lp RebakeLODPart) Restore() error {
 			}
 		}
 		levels[li].Mesh = lm
+		// The level reads the atlas through the finest level's UVs, so it draws the part's material rather than one of its own.
+		levels[li].Material, levels[li].MaterialID = nil, 0
 	}
 	p.LODs = levels
 	return nil

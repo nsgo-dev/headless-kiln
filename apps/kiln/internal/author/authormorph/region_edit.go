@@ -102,9 +102,11 @@ func (o *RegionEditOptions) normalize() error {
 
 // rgnPart is one mesh a region edit rewrites, with its place in the welded world-space selection mesh.
 type rgnPart struct {
-	d     *scenemodel.Drawable
-	pi    int
-	lod   bool
+	d   *scenemodel.Drawable
+	pi  int
+	lod bool
+	// level is the index in Part.LODs of the detail level a lod part edits.
+	level int
 	mesh  *render3d.Mesh
 	vcols *[]math3d.Vec4
 	skin  **scenemodel.PartSkin
@@ -266,6 +268,7 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 			p := &l.d.Parts[l.pi]
 			lod := &p.LODs[li]
 			g.parts = append(g.parts, rgnNewPart(l.d, l.pi, &lod.Mesh, &lod.VertexColors, &lod.Skin, int(p.MaterialID), true))
+			g.parts[len(g.parts)-1].level = li
 		}
 		if g.topo, err = rgnBuildTopo(g.parts, opts); err != nil {
 			return rep, err
@@ -839,9 +842,19 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 		cp.Weights = rgnGather(cp.Weights, n, src)
 		*p.skin = &cp
 	}
-	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, though NSGo Game's Drawable.SetLODMorphTargets could now set them.
 	var targets []scenemodel.MorphTarget
 	var weights, posedAt []float32
+	if p.lod && p.level > 0 && p.d != nil {
+		// A coarser detail level's own targets are rebuilt on its edited mesh as the part's are; the part's weights drive them, so they are left as they are.
+		targets = p.d.LODMorphTargets(p.pi, p.level)
+		if len(targets) != len(p.d.MorphTargetNames()) {
+			// A level loaded with another target count than the drawable's, which its weights do not drive, keeps none on its edited mesh.
+			targets = nil
+			if err := p.d.SetLODMorphTargets(p.pi, p.level, nil); err != nil {
+				return err
+			}
+		}
+	}
 	if !p.lod && p.d != nil {
 		targets = p.d.MorphTargets(p.pi)
 		weights = p.d.MorphWeights()
@@ -869,6 +882,12 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 	}
 	if hadTan {
 		minsRefreshTangents(m)
+	}
+	if p.lod {
+		if err := p.d.SetLODMorphTargets(p.pi, p.level, targets); err != nil {
+			return fmt.Errorf("region edit: morph targets of %q part %d detail level %d: %w", p.d.Object, p.pi, p.level, err)
+		}
+		return nil
 	}
 	if err := p.d.SetMorphTargets(p.pi, targets); err != nil {
 		return fmt.Errorf("region edit: morph targets of %q part %d: %w", p.d.Object, p.pi, err)
