@@ -51,7 +51,7 @@ func (c Cycle) Params(limit int, indexFile, paletteFile string) ShaderParams {
 	return p
 }
 
-// WGSL returns an NSGo Game custom material that cycles p on the GPU: it reads each texel's palette index from the cycle_index texture, looks the cycled colour up in the cycle_palette texture at the float param cycle_time, and draws it unlit, discarding colours less than half opaque.
+// WGSL returns an NSGo Game custom material that cycles p on the GPU: it reads each texel's palette index from the cycle_index texture, looks the cycled colour up in the cycle_palette texture at cycle_offset + cycle_speed * the scene time (frame.time), and draws it unlit, discarding colours less than half opaque.
 func WGSL(p ShaderParams) ([]byte, error) { return execute("colorcycle.wgsl.tmpl", p) }
 
 // Godot returns a Godot 4 canvas_item shader that cycles p on the GPU, reading palette indices from the node's texture and colours from the cycle_palette uniform.

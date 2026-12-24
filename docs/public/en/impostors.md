@@ -78,7 +78,7 @@ An instance plays clip `Clip` at `TimeOffset + Speed × Time` seconds, so one ma
 | Unity | `Time` input from the Time node | `Clip`, `TimeOffset`, `Speed` from a `MaterialPropertyBlock` or instanced properties |
 | Unreal | `Time` input from the Time node | `PerInstanceCustomData` 0, 1 and 2 of an Instanced Static Mesh, or Custom Primitive Data |
 | Godot | `TIME` | `instance uniform`s `kiln_clip`, `kiln_time_offset`, `kiln_speed`, set with `set_instance_shader_parameter` |
-| NSGo Game | the object's `tint` | `kiln_clip`, `kiln_time_offset`, `kiln_speed` material params |
+| NSGo Game | scene time (`frame.time`) | `kiln_clip`, `kiln_time_offset`, `kiln_speed` material params, set per object in `shaderParams` |
 
-- `impostor.scene.yaml` draws one card per clip in NSGo Game with `shaders/kiln_anim_impostor.wgsl` through `impostor.material.yaml`. The game sets each card's playhead in its `tint`: red is the clip index, and green × 256 + blue is the time in milliseconds. A white tint plays `kiln_clip` at `kiln_time`. The WGSL binds each page as its own texture, up to 16 in all.
-- `-scene-sprites` writes the older scene instead, which plays each clip's front view from `strips/` as a `sprite3d`. It plays without the game setting a playhead, but shows the front view from every direction.
+- `impostor.scene.yaml` draws one card per clip in NSGo Game with `shaders/kiln_anim_impostor.wgsl` through `impostor.material.yaml`, each card's `shaderParams` picking its clip. The cards play with the scene time and need no game code; set `kiln_time_offset` or `kiln_speed` in an object's `shaderParams`, or with `Built.SetShaderParam`, to stagger it. The WGSL binds each page as its own texture, up to 16 in all.
+- `-scene-sprites` writes the older scene instead, which plays each clip's front view from `strips/` as a `sprite3d` and so shows the front view from every direction.

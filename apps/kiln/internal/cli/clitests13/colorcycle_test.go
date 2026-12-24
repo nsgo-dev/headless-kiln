@@ -3,6 +3,7 @@ package clitests13
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -13,10 +14,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdco"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
@@ -303,5 +309,80 @@ func TestColorcycleRGBWithPalette(t *testing.T) {
 				t.Fatalf("at %d,%d the indexed scene gives %v, the RGB one %v", x, y, ca, cb)
 			}
 		}
+	}
+}
+
+// TestColorcycleRuntimeScene plays the -runtime WGSL in an NSGo Game scene with no game code: two cards share its material, the picture cycles with the scene time, and an object's cycle_offset shaderParam shifts its card's cycle by that many seconds.
+func TestColorcycleRuntimeScene(t *testing.T) {
+	scene := colorcycleScenePath(t)
+	dir := t.TempDir()
+	doc := runColorcycle(t, append([]string{scene, "-runtime", dir}, colorcycleRanges...)...)
+	files := doc.RuntimeFiles
+	if files == nil {
+		t.Fatal("no runtime files")
+	}
+	material := fmt.Sprintf("type: material\nversion: 1\nname: Colour cycle\nshader: %s\ndoubleSided: true\nfilter: nearest\nrepeat: false\nparams:\n  float:\n    cycle_offset: 0\n    cycle_speed: 1\n  texture:\n    cycle_index: %s\n    cycle_palette: %s\n", files.WGSL, files.Index, files.Palette)
+	card := func(id string, x float64) string {
+		return fmt.Sprintf("      - id: %s\n        x: %g\n        rotX: 1.5707963\n        mesh: plane\n        material: cave.material.yaml\n", id, x)
+	}
+	sceneYAML := "version: 4\nname: Colour cycle\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 2.2\n        camera:\n          fov: 35\n          current: true\n" + card("a", -0.6) + card("b", 0.6)
+	for name, data := range map[string]string{"cave.material.yaml": material, "cave.scene.yaml": sceneYAML} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, ds, err := sceneclothedit1.Load(filepath.Join(dir, "cave.scene.yaml"), scenecore2.LoadOptions{})
+	if err != nil || s == nil || s.Built == nil {
+		t.Fatalf("load scene: %v %v", err, ds)
+	}
+	// half returns the left (card a) or right (card b) half of img.
+	half := func(img *image.RGBA, right bool) []byte {
+		var out []byte
+		for y := range img.Rect.Dy() {
+			row := img.Pix[y*img.Stride:][:img.Stride]
+			if right {
+				out = append(out, row[img.Stride/2:]...)
+			} else {
+				out = append(out, row[:img.Stride/2]...)
+			}
+		}
+		return out
+	}
+	cam, ok := s.Built.ActiveCamera(64.0 / 36)
+	if !ok {
+		t.Fatal("scene has no camera")
+	}
+	sess, err := renderanime.NewSession(s.Built, rendercore.Options{W: 64, H: 36, SS: 1, MSAA: 4, Device: rendercore.DeviceCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	// at renders the scene through its camera at sec seconds of scene time.
+	at := func(sec float64) *image.RGBA {
+		s.Built.SeekTime(time.Duration(sec * float64(time.Second)))
+		img, _, err := sess.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	// Times between steps of every range (10, 4 and 3 steps a second), so float rounding cannot move a step.
+	const t0, d = 0.03, 0.55
+	first, later := at(t0), at(t0+d)
+	if bytes.Equal(half(first, false), half(later, false)) {
+		t.Fatal("the card shows the same picture at two scene times")
+	}
+	if err := s.Built.SetShaderParam("b", "cycle_offset", d); err != nil {
+		t.Fatal(err)
+	}
+	shifted := at(t0)
+	if !bytes.Equal(half(shifted, false), half(first, false)) {
+		t.Error("card b's offset changed card a")
+	}
+	if !bytes.Equal(half(shifted, true), half(later, true)) {
+		t.Errorf("card b offset by %g s at %g s does not show its picture at %g s", d, t0, t0+d)
+	}
+	if bytes.Equal(half(shifted, true), half(first, true)) {
+		t.Error("card b's offset did not change its picture")
 	}
 }

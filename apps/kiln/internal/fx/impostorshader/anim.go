@@ -16,10 +16,9 @@ const (
 	LayoutOcta = "octa"
 )
 
-// Anim shader parameters every target exposes per instance, named as the WGSL material params and the Godot instance uniforms are.
+// Anim shader parameters every target exposes per instance, named as the WGSL material params and the Godot instance uniforms are: an instance plays clip ParamClip at ParamTimeOffset + ParamSpeed * the clock, NSGo Game's scene time or Godot's TIME.
 const (
 	ParamClip       = "kiln_clip"
-	ParamTime       = "kiln_time"
 	ParamTimeOffset = "kiln_time_offset"
 	ParamSpeed      = "kiln_speed"
 )
@@ -214,17 +213,6 @@ func AnimFrame(c AnimClip, t float64) int {
 		f = math.Max(0, math.Min(f, n-1))
 	}
 	return c.FirstFrame + int(f)
-}
-
-// PlayheadTint returns the "#rrggbb" object tint the WGSL shader reads as an NSGo Game instance's playhead: clip in red and t, in whole milliseconds from 0 to 65534, in green * 256 + blue. Clip 255 with t 65535 ms is white, which means no playhead.
-func PlayheadTint(clip int, t float64) string {
-	clip = max(0, min(clip, 255))
-	ms := int(math.Round(t * 1000))
-	ms = max(0, min(ms, 65535))
-	if clip == 255 && ms == 65535 {
-		ms = 65534
-	}
-	return fmt.Sprintf("#%02x%02x%02x", clip, ms>>8, ms&0xff)
 }
 
 // Animated reports whether the templates write an animated impostor's shaders, for the HLSL helpers both share.

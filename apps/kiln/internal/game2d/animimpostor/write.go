@@ -44,7 +44,7 @@ type WriteOptions struct {
 	AlphaCutoff float64
 	// KTX2 also writes every page as a UASTC KTX2 texture.
 	KTX2 bool
-	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's tint is its playhead (impostorshader.PlayheadTint). It needs a Mesh. The game sets the playheads; NSGo Game now gives custom shaders frame.time and objects shaderParams (pkg/render3d/frame.go:18, docs/public/en/scenemodel.md custom shader materials), which this scene does not use yet (https://github.com/nsgo-dev/nsgo-game/issues/4130).
+	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's shaderParams pick its clip, and every card plays at the scene time (frame.time, pkg/render3d/frame.go:18). It needs a Mesh.
 	Scene bool
 	// SceneSprites writes the scene with sprite3d flipbooks of each clip's front view instead, each clip's strip under strips/, which play by themselves but show the front view from every direction; sprite3d now takes a range and view directions (pkg/sceneformat/format.go:1757-1764), which this scene does not use yet (https://github.com/nsgo-dev/nsgo-game/issues/4127).
 	SceneSprites bool
@@ -273,12 +273,12 @@ func (m *Metadata) sceneYAML(objs []sceneSprite) string {
 	return b.String()
 }
 
-// cardSceneYAML returns an NSGo Game scene with one card per clip, side by side on the ground with its pivot at the object's position, drawn with MaterialFile and tinted with its clip's playhead at time 0.
+// cardSceneYAML returns an NSGo Game scene with one card per clip, side by side on the ground with its pivot at the object's position, drawn with MaterialFile and playing its clip, which its shaderParams set, at the scene time.
 func (m *Metadata) cardSceneYAML() string {
 	b, place := m.sceneHead(len(m.Clips))
 	for ci, c := range m.Clips {
-		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        model: %s\n        material: %s\n        tint: \"%s\"\n        castShadow: \"off\"\n        extraCullMargin: %s\n",
-			clipObjectID(ci, c.Name), num(place(ci)), m.Mesh, MaterialFile, impostorshader.PlayheadTint(ci, 0), num(2*m.Bounds.Radius))
+		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        model: %s\n        material: %s\n        shaderParams:\n          float:\n            %s: %d\n        castShadow: \"off\"\n        extraCullMargin: %s\n",
+			clipObjectID(ci, c.Name), num(place(ci)), m.Mesh, MaterialFile, impostorshader.ParamClip, ci, num(2*m.Bounds.Radius))
 	}
 	return b.String()
 }

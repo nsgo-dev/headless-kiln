@@ -29,10 +29,12 @@ func compileCheck(src string) error {
 		Params: []render3d.ShaderParamDesc{
 			{Name: "cycle_index", Kind: render3d.ParamTexture},
 			{Name: "cycle_palette", Kind: render3d.ParamTexture},
-			{Name: "cycle_time", Kind: render3d.ParamFloat},
+			{Name: "cycle_speed", Kind: render3d.ParamFloat},
+			{Name: "cycle_offset", Kind: render3d.ParamFloat},
 		},
 		CameraLayout: &sentinel,
 		DrawLayout:   &sentinel,
+		Frame:        true,
 	})
 }
 
