@@ -32,7 +32,7 @@ var tdnmtStyleOrder = []string{"indigo", "stonewash", "charcoal"}
 
 var TexdenimtwillCommand = &clikit.Command{
 	Name:    "texdenimtwill",
-	Summary: "Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, and heavy charcoal workwear)",
+	Summary: "Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, heavy charcoal workwear, raw selvedge, faded stonewash, and duck canvas)",
 	Define:  tdnmtDefine,
 }
 
@@ -176,11 +176,11 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+")")
+	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+"), or the dyed fabrics "+strings.Join(tdnmfStyleNames, ", ")+", which write -o as a PNG path, prefix or directory")
 	fs.IntVar(&size, "size", tdnmtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdnmtMinSize, tdnmtMaxSize))
 	fs.IntVar(&repeat, "repeat", tdnmtDefaultRepeat, fmt.Sprintf("twill weave pattern `repeat` count per tile (%d..%d)", tdnmtMinRepeat, tdnmtMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color override for warp yarn dyeing")
-	fs.Float64Var(&wear, "wear", tdnmtDefaultWear, fmt.Sprintf("fading, whiskering, and abrasion `wear` intensity (%g..%g)", tdnmtMinWear, tdnmtMaxWear))
+	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color override for warp yarn dyeing; with "+strings.Join(tdnmfStyleNames, ", ")+", a fabric dye ("+strings.Join(tdnmfTintList, ", ")+", default "+tdnmfDefaultTint+")")
+	fs.Float64Var(&wear, "wear", tdnmtDefaultWear, fmt.Sprintf("fading, whiskering, and abrasion `wear` intensity (%g..%g; 0..1 with the dyed fabrics, each defaulting to its own)", tdnmtMinWear, tdnmtMaxWear))
 	fs.Int64Var(&seed, "seed", tdnmtDefaultSeed, "deterministic integer `seed` for slub, fiber, and distress variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -194,9 +194,14 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleKey := strings.ToLower(strings.TrimSpace(styleStr))
+		if r, ok := tdnmfStyleValues[styleKey]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tdnmfRun(a, set, r, tdnmtArgs{style: styleKey, out: outDir, size: size, repeat: repeat, tint: tintStr, wear: wear, seed: seed, asJSON: asJSON})
+		}
 		spec, ok := tdnmtStyles[styleKey]
 		if !ok {
-			return clikit.Usagef("-style: unknown denim twill style %q (want one of %s)", styleStr, strings.Join(tdnmtStyleOrder, ", "))
+			return clikit.Usagef("-style: unknown denim twill style %q (want one of %s)", styleStr, strings.Join(append(append([]string{}, tdnmtStyleOrder...), tdnmfStyleNames...), ", "))
 		}
 		if err := tdnmtCheckIntRange("size", size, tdnmtMinSize, tdnmtMaxSize); err != nil {
 			return err
@@ -291,6 +296,22 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// tdnmtArgs are the denimtwill flags the merged denimfabric styles read.
+type tdnmtArgs struct {
+	style, out, tint string
+	size, repeat     int
+	wear             float64
+	seed             int64
+	asJSON           bool
+}
+
+func tdnmtPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
 }
 
 func tdnmtCheckIntRange(name string, v, lo, hi int) error {

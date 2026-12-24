@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexdamascusCommand,
 	TexdecalCommand,
 	TexdenimCommand,
-	TexdenimfabricCommand,
 	TexdenimtwillCommand,
 	TexdiamondCommand,
 	TexdirtCommand,

@@ -18,14 +18,14 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 	lumaByStyle := make(map[string]float64)
 	roughByStyle := make(map[string]float64)
 
-	for _, style := range tdnmfStyleList {
+	for _, style := range tdnmfStyleNames {
 		t.Run(style, func(t *testing.T) {
 			dir := t.TempDir()
 			outPrefix := filepath.Join(dir, "denim_"+style)
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "denimfabric",
+				"gen", "tex", "denimtwill", "-style", "selvedge",
 				"-o", outPrefix,
 				"-style", style,
 				"-size", "64",
@@ -62,7 +62,7 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style=%s: unmarshal JSON: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tdnmfStyleValues[style] || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
 				t.Fatalf("style=%s: unexpected JSON report: %+v", style, doc)
 			}
 			if doc.MeanLuminance < 0.08 || doc.MeanLuminance > 0.80 {
@@ -146,9 +146,9 @@ func TestTexDenimFabricDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "denimfabric",
+			"gen", "tex", "denimtwill", "-style", "selvedge",
 			"-o", out,
-			"-style", "stonewash",
+			"-style", "faded",
 			"-size", "64",
 			"-repeat", "2",
 			"-wear", "0.60",
@@ -306,9 +306,9 @@ func TestTexDenimFabricOutputPathModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "denimfabric",
+		"gen", "tex", "denimtwill", "-style", "selvedge",
 		"-o", dir,
-		"-style", "workwear",
+		"-style", "duck-canvas",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "aged",
@@ -316,8 +316,8 @@ func TestTexDenimFabricOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("dir mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=workwear") || !strings.Contains(stdout.String(), "wear=0.42") || !strings.Contains(stdout.String(), "tint=aged") {
-		t.Fatalf("expected style=workwear, default wear=0.42, tint=aged in text output, got: %s", stdout.String())
+	if !strings.Contains(stdout.String(), "style=duck-canvas") || !strings.Contains(stdout.String(), "wear=0.42") || !strings.Contains(stdout.String(), "tint=aged") {
+		t.Fatalf("expected style=duck-canvas, default wear=0.42, tint=aged in text output, got: %s", stdout.String())
 	}
 	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
@@ -335,16 +335,16 @@ func TestTexDenimFabricCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "denimfabric", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "denimfabric", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "denimfabric", "-o", out, "-style", "silk", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "denimfabric", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"gen", "tex", "denimfabric", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"gen", "tex", "denimfabric", "-o", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"gen", "tex", "denimfabric", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"gen", "tex", "denimfabric", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"wear-negative", []string{"gen", "tex", "denimfabric", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"gen", "tex", "denimfabric", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-style", "silk", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "denimtwill", "-style", "selvedge", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

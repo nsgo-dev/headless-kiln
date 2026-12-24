@@ -1,7 +1,6 @@
 package texd
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -13,11 +12,15 @@ import (
 	"strings"
 )
 
-var TexdenimfabricCommand = &clikit.Command{
-	Name:    "texdenimfabric",
-	Summary: "Synthesize seamless procedural raw selvedge indigo twill denim, stonewashed faded denim, and heavy workwear duck-canvas PBR textures",
-	Define:  tdnmfDefine,
+// tdnmfStyleValues maps the -style values of gen tex denimtwill that draw the fabrics kiln gen tex denimfabric drew, before it was merged into denimtwill, to the denimfabric style each draws.
+var tdnmfStyleValues = map[string]string{
+	"selvedge":    "raw",
+	"faded":       "stonewash",
+	"duck-canvas": "workwear",
 }
+
+// tdnmfStyleNames lists tdnmfStyleValues in help order.
+var tdnmfStyleNames = []string{"selvedge", "faded", "duck-canvas"}
 
 const (
 	tdnmfDefaultStyle  = "raw"
@@ -115,110 +118,87 @@ type tdnmfStyleSpec struct {
 	weaveWeftScale  float64
 }
 
-func tdnmfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&style, "style", tdnmfDefaultStyle, "denim fabric `style` ("+strings.Join(tdnmfStyleList, ", ")+")")
-	fs.IntVar(&size, "size", tdnmfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tdnmfMinSize, tdnmfMaxSize))
-	fs.IntVar(&repeat, "repeat", tdnmfDefaultRepeat, fmt.Sprintf("periodic weave `repeat` count per tile (%d..%d)", tdnmfMinRepeat, tdnmfMaxRepeat))
-	fs.StringVar(&tint, "tint", tdnmfDefaultTint, "fabric dye `tint` ("+strings.Join(tdnmfTintList, ", ")+")")
-	fs.Float64Var(&wear, "wear", tdnmfDefaultWear, "fading, whiskering, abrasion, and lint `wear` intensity (0..1; uses style default when omitted)")
-	fs.Int64Var(&seed, "seed", tdnmfDefaultSeed, "deterministic integer `seed` for yarn slubs, fading, and surface variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex denimfabric takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex denimfabric requires -o <path>")
-		}
-
-		spec, err := tdnmfLookupStyle(style)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		tintKey, err := tdnmfValidateTint(tint)
-		if err != nil {
-			return clikit.Usagef("-tint: %v", err)
-		}
-		if err := tdnmfCheckIntRange("size", size, tdnmfMinSize, tdnmfMaxSize); err != nil {
-			return err
-		}
-		if err := tdnmfCheckIntRange("repeat", repeat, tdnmfMinRepeat, tdnmfMaxRepeat); err != nil {
-			return err
-		}
-		if err := tdnmfCheckFloatRange("wear", wear, 0, 1); err != nil {
-			return err
-		}
-
-		wearExplicit := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearExplicit = true
-			}
-		})
-		effectiveWear := wear
-		if !wearExplicit {
-			effectiveWear = spec.defaultWear
-		}
-
-		opts := tdnmfOptions{
-			Style:  spec.name,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tintKey,
-			Wear:   effectiveWear,
-			Seed:   seed,
-		}
-
-		paths := tdnmfResolveOutputPaths(out)
-		maps, report := tdnmfGenerate(opts, spec)
-		report.Output = paths.Albedo
-		report.OutAlbedo = paths.Albedo
-		report.OutNormal = paths.Normal
-		report.OutRoughness = paths.Roughness
-		report.OutAO = paths.AO
-		report.OutHeight = paths.Height
-
-		if err := tdnmfWritePNG(paths.Albedo, maps.albedo); err != nil {
-			return err
-		}
-		if err := tdnmfWritePNG(paths.Normal, maps.normal); err != nil {
-			return err
-		}
-		if err := tdnmfWritePNG(paths.Roughness, maps.roughness); err != nil {
-			return err
-		}
-		if err := tdnmfWritePNG(paths.AO, maps.ao); err != nil {
-			return err
-		}
-		if err := tdnmfWritePNG(paths.Height, maps.height); err != nil {
-			return err
-		}
-
-		doc := tdnmfResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdenimfabric"},
-			tdnmfReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, fade=%.3f, weft=%.3f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
-				report.Wear, report.Seed, report.FadeCoverage, report.WeftExposure, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tdnmfRun draws a denimfabric style with denimfabric's generator; -size, -repeat, -tint and -seed take denimfabric's defaults and ranges when unset, -tint is one of its named dyes and an unset -wear is the style's own default, so every output denimfabric wrote is written byte for byte.
+func tdnmfRun(a *clikit.IO, set map[string]bool, style string, v tdnmtArgs) error {
+	out := v.out
+	size := tdnmtPickInt(set, "size", v.size, tdnmfDefaultSize)
+	repeat := tdnmtPickInt(set, "repeat", v.repeat, tdnmfDefaultRepeat)
+	tint := tdnmfDefaultTint
+	if set["tint"] {
+		tint = v.tint
 	}
+	seed := tdnmfDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	asJSON := v.asJSON
+
+	spec, err := tdnmfLookupStyle(style)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	tintKey, err := tdnmfValidateTint(tint)
+	if err != nil {
+		return clikit.Usagef("-tint: %v", err)
+	}
+	if err := tdnmfCheckIntRange("size", size, tdnmfMinSize, tdnmfMaxSize); err != nil {
+		return err
+	}
+	if err := tdnmfCheckIntRange("repeat", repeat, tdnmfMinRepeat, tdnmfMaxRepeat); err != nil {
+		return err
+	}
+	effectiveWear := spec.defaultWear
+	if set["wear"] {
+		if err := tdnmfCheckFloatRange("wear", v.wear, 0, 1); err != nil {
+			return err
+		}
+		effectiveWear = v.wear
+	}
+
+	opts := tdnmfOptions{
+		Style:  spec.name,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tintKey,
+		Wear:   effectiveWear,
+		Seed:   seed,
+	}
+
+	paths := tdnmfResolveOutputPaths(out)
+	maps, report := tdnmfGenerate(opts, spec)
+	report.Output = paths.Albedo
+	report.OutAlbedo = paths.Albedo
+	report.OutNormal = paths.Normal
+	report.OutRoughness = paths.Roughness
+	report.OutAO = paths.AO
+	report.OutHeight = paths.Height
+
+	if err := tdnmfWritePNG(paths.Albedo, maps.albedo); err != nil {
+		return err
+	}
+	if err := tdnmfWritePNG(paths.Normal, maps.normal); err != nil {
+		return err
+	}
+	if err := tdnmfWritePNG(paths.Roughness, maps.roughness); err != nil {
+		return err
+	}
+	if err := tdnmfWritePNG(paths.AO, maps.ao); err != nil {
+		return err
+	}
+	if err := tdnmfWritePNG(paths.Height, maps.height); err != nil {
+		return err
+	}
+
+	doc := tdnmfResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdenimtwill"},
+		tdnmfReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, fade=%.3f, weft=%.3f, seam=%.4f)\n",
+			report.Output, report.Size, report.Size, v.style, report.Repeat, report.Tint,
+			report.Wear, report.Seed, report.FadeCoverage, report.WeftExposure, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tdnmfCheckIntRange(name string, v, lo, hi int) error {
