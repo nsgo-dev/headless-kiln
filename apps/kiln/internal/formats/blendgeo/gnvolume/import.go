@@ -81,6 +81,9 @@ func vdbGrid(vg *render3d.OpenVDBGrid) (*gn.Grid, error) {
 		background = gn.GridValue{float64(bg[0]), float64(bg[1]), float64(bg[2])}
 	}
 	g := gn.NewGrid(t, background)
+	if c, ok := vg.Metadata["class"].StringValue(); ok && c == "level set" {
+		g.LevelSet = true
+	}
 	for i, v := range vg.TransformInfo.Matrix {
 		g.Transform[i] = float64(v)
 	}

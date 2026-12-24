@@ -266,6 +266,7 @@ func gridClip(x *gn.Exec) error {
 	}
 	out := gn.NewGrid(g.Type, g.Background)
 	out.Transform = g.Transform
+	out.LevelSet = g.LevelSet
 	var err2 error
 	n := 0
 	g.Each(func(c [3]int32, v *gn.GridValue, on bool) {

@@ -228,6 +228,7 @@ func (a *advection) run(h float64, scheme, limiter int32) (*gn.Grid, error) {
 	}
 	out := gn.NewGrid(a.g.Type, bg)
 	out.Transform = a.g.Transform
+	out.LevelSet = a.g.LevelSet
 	for c := range topo {
 		v, _ := res.Get(c)
 		if limiter != limitNone && hat != nil {

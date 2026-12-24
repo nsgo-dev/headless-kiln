@@ -1,6 +1,6 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Cube Grid Topology, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid; Mesh to SDF Grid, Points to SDF Grid, Points to Volume and SDF Grid Boolean; Distribute Points in Grid and in Volume; Grid Advect; and Import VDB, through NSGo Game's OpenVDB reader.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Cube Grid Topology, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid; Mesh to SDF Grid, Points to SDF Grid, Points to Volume and SDF Grid Boolean; SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet; Distribute Points in Grid and in Volume; Grid Advect; and Import VDB, through NSGo Game's OpenVDB reader.
 //
-// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/volume/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py, make_volume_mesh_fixtures.py, make_volume_sdf_fixtures.py, make_volume_distribute_fixtures.py and make_volume_import_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/volume/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py, make_volume_mesh_fixtures.py, make_volume_sdf_fixtures.py, make_volume_sdffilter_fixtures.py, make_volume_distribute_fixtures.py and make_volume_import_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
 
 import (
@@ -44,6 +44,12 @@ func Nodes() gn.Registry {
 		"GeometryNodePointsToSDFGrid":          {Exec: pointsToSDFGrid},
 		"GeometryNodePointsToVolume":           {Exec: pointsToVolume},
 		"GeometryNodeSDFGridBoolean":           {Exec: sdfGridBoolean},
+		"GeometryNodeSDFGridOffset":            {Exec: sdfGridOffset},
+		"GeometryNodeSDFGridMean":              {Exec: sdfGridMean},
+		"GeometryNodeSDFGridMedian":            {Exec: sdfGridMedian},
+		"GeometryNodeSDFGridLaplacian":         {Exec: sdfGridLaplacian},
+		"GeometryNodeSDFGridMeanCurvature":     {Exec: sdfGridMeanCurvature},
+		"GeometryNodeSDFGridFillet":            {Exec: sdfGridFillet},
 		"GeometryNodeGridAdvect":               {Exec: gridAdvect},
 		"GeometryNodeDistributePointsInGrid":   {Exec: distributePointsInGrid},
 		"GeometryNodeDistributePointsInVolume": {Exec: distributePointsInVolume},
@@ -51,11 +57,14 @@ func Nodes() gn.Registry {
 	}
 }
 
-// grid returns the grid input key carries, nil for none.
+// grid returns the grid input key carries, nil for none; a field that varies, which Blender shows as an invalid link into a grid socket, is an error.
 func grid(x *gn.Exec, key string) (*gn.Grid, error) {
 	v, err := x.In(key)
 	if err != nil {
 		return nil, err
+	}
+	if v.Grid == nil && v.Field != nil && !v.Field.IsSingle() {
+		return nil, fmt.Errorf("the input %s is a %s field, not a %s grid", key, v.Type, v.Type)
 	}
 	return v.Grid, nil
 }

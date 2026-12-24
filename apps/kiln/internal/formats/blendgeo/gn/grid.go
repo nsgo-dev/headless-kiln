@@ -19,8 +19,10 @@ type Grid struct {
 	Transform [16]float64
 	// Background is the value of every voxel the grid does not hold.
 	Background GridValue
-	leaves     map[[3]int32]*gridLeaf
-	tiles      map[gridTile]tileValue
+	// LevelSet is set for a signed distance field, OpenVDB's level set class: Mesh to SDF Grid, Points to SDF Grid, SDF Grid Boolean and Import VDB of a level set make one, and the nodes that change a grid keep the class, while Field to Grid and the fog volume nodes make grids of none. The SDF Grid filters read no other grid.
+	LevelSet bool
+	leaves   map[[3]int32]*gridLeaf
+	tiles    map[gridTile]tileValue
 }
 
 // The tile levels: a tile of level l covers TileExtent(l) voxels a side, from an origin that is a multiple of it.
