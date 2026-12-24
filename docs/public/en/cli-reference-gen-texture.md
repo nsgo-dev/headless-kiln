@@ -42,7 +42,7 @@ kiln gen tex agedconcrete [flags]
 | `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height), the directory with board, snap-tie and ribbed (required) |
 | `-repeat repeat` | `4` | periodic concrete panel or slab repeat count per tile (1..8; 1..32, 3 by default, with board, snap-tie and ribbed) |
 | `-seed seed` | `42` | deterministic integer seed for concrete features and variation |
-| `-size size` | `512` | square texture size in pixels (32..2048; 16..4096 with board, snap-tie and ribbed) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 (16..4096 with board, snap-tie and ribbed) |
 | `-style style` | `formwork` | aged concrete style (formwork, bunker, warehouse), or formwork-cast concrete: board (board-formed timber plank imprints), snap-tie (smooth panels with snap-tie cone holes) or ribbed (fluted corduroy facade) |
 | `-tint tint` | `natural` | concrete color tint (natural, warm, cool, aged; with board, snap-tie and ribbed an optional #RRGGBB, unset by default) |
 | `-wear wear` | `0.45` | spalling, cracking, and staining wear intensity (0..1; uses style default when omitted, 0.3 with board, snap-tie and ribbed) |
@@ -61,7 +61,7 @@ kiln gen tex anodized [flags]
 | `-o directory` |  | output directory where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required) |
 | `-repeat repeat` | `3` | machined panel or rib tiling repeat count (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for grain, scratches, and heat-tint variation |
-| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `gunmetal` | anodized metal style (gunmetal, titanium, cobalt) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the anodized alloy dye |
 | `-wear wear` | `0.35` | edge abrasion and micro-scratch wear intensity (0..1) |
@@ -80,7 +80,7 @@ kiln gen tex ashground [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
 | `-repeat repeat` | `3` | tiling pattern repeat frequency per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for ash, ember, and cinder variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `volcanic` | ash ground style (volcanic, embers, wildfire) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base ash and soot tone |
 | `-wear wear` | `0.35` | erosion, ash buildup, and surface wear (0..1) |
@@ -109,7 +109,7 @@ kiln gen tex asphalt [flags]
 | `-repeat repeats` | `2` | with centerline, zebra and parking, lane or stripe pattern repeats per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed (42 by default with centerline, zebra and parking) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk), or striped road asphalt that writes five square maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines) |
+| `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk), or striped road asphalt that writes five maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines) |
 | `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1; 0.3 by default with centerline, zebra and parking) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -127,7 +127,7 @@ kiln gen tex astroturf [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeat` | `4` | pattern tiling repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for blade, infill, and wear variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `stadium` | synthetic turf style (stadium, golf, backyard) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex grass color tint override |
 | `-wear wear` | `0.25` | surface foot-traffic and scuff wear intensity (0..1) |
@@ -146,7 +146,7 @@ kiln gen tex azulejo [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | tile repeats per axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for brushwork and kiln variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `lisbon` | azulejo ceramic style (lisbon, moorish, talavera) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex glaze tint for primary pigment |
 | `-wear amount` | `0.18` | glaze craquelure, chipping, and grout aging amount (0..1) |
@@ -168,7 +168,7 @@ kiln gen tex bake [flags]
 | `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list) |
 | `-scale count` | `1` | integer tiling repeat count (1-16) |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (16-4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-wear amount` |  | weathering, grime and roughness boost amount (0-1) |
 
 ## kiln gen tex bamboo
@@ -213,7 +213,7 @@ kiln gen tex bamboofloor [flags]
 | `-o prefix` |  | output file prefix, PNG path, or directory for PBR maps (required) |
 | `-repeat repeats` | `4` | bamboo plank, parquet block, or weave repeats per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed for culm fiber, node placement, and weathering variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `plank` | bamboo flooring style (plank, parquet, woven) |
 | `-tint tint` |  | optional base color tint (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut) |
 | `-wear intensity` | `0.25` | surface scuffing, varnish dulling, and seam grime intensity (0..1) |
@@ -232,7 +232,7 @@ kiln gen tex bamboomat [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
 | `-repeat repeat` | `3` | periodic pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for fiber, node, and wear variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `woven` | bamboo mat material style (woven, charred, reed) |
 | `-tint tint` |  | optional hex color tint override (e.g. #d4a259) |
 | `-wear wear` | `0.2` | aging, scuffing, and weathering wear intensity (0..1) |
@@ -251,7 +251,7 @@ kiln gen tex barbedwire [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeats` | `2` | wire run repeats per tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for weathering and variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `twisted` | barbed wire style (twisted, razor, rusted) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for wire tint |
 | `-wear wear` | `0.35` | corrosion, grime, and scratch wear intensity (0..1) |
@@ -292,7 +292,7 @@ kiln gen tex barkbirch [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
 | `-repeat repeat` | `3` | seamless pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for lenticels, scars, and bark variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `paper` | birch bark style (paper, peeling, mature) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for bark tint |
 | `-wear wear` | `0.35` | weathering, peel, and fissure wear intensity (0..1) |
@@ -311,7 +311,7 @@ kiln gen tex barkpine [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
 | `-repeat repeats` | `3` | pattern tiling repeats across tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, mossy) |
 | `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color tint override |
 | `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1) |
@@ -330,7 +330,7 @@ kiln gen tex basalt [flags]
 | `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
 | `-repeat repeats` | `4` | periodic pattern repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-style style` | `columnar` | volcanic basalt terrain style (columnar, vesicular, cliff) |
 | `-tint tint` | `charcoal` | basalt mineral tint (charcoal, obsidian, iron, ash, mossy) |
 | `-wear wear` | `0.35` | surface chipping, lichen, and weathering wear factor (0..1) |
@@ -349,7 +349,7 @@ kiln gen tex basaltcolumn [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeat` | `4` | hexagonal column repeat count per tile axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for column layout, stepping, and surface detail |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `causeway` | basalt column style (causeway, coastal, rift) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt color override |
 | `-wear intensity` | `0.35` | weathering, edge chipping, and surface wear intensity (0..1) |
@@ -368,7 +368,7 @@ kiln gen tex birch [flags]
 | `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
 | `-repeat repeat` | `2` | periodic bark pattern repeat count per tile (1..8) |
 | `-seed seed` | `42` | deterministic integer seed for bark features and variation |
-| `-size size` | `512` | square texture size in pixels (32..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
 | `-style style` | `paper` | birch bark style (paper, silver, mossy) |
 | `-tint tint` | `natural` | bark color tint (natural, warm, cool, aged) |
 | `-wear wear` | `0.45` | peeling, fissure, and weathering wear intensity (0..1; uses style default when omitted) |
@@ -443,7 +443,7 @@ kiln gen tex brassplate [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `riveted` | brass plate surface style (riveted, perlage, naval) |
 | `-tint tint` | `antique` | brass finish tint (antique, polished, naval, bronze, verdigris) |
 | `-wear wear` | `0.35` | tarnish, verdigris patina, and surface scratch wear intensity (0..1) |
@@ -462,7 +462,7 @@ kiln gen tex brickherringbone [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
 | `-repeat repeat` | `4` | periodic herringbone repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for brick firing, chipping, and mortar variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `redclay` | herringbone brick paver style (redclay, charcoal, terracotta) |
 | `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | weathering, edge chipping, and joint sand/grime wear (0..1) |
@@ -517,7 +517,7 @@ kiln gen tex brushedsteel [flags]
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
 | `-repeat repeat` | `4` | integer periodic pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for micro-striations, scratches, and smudges |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `linear` | machined metal surface style (linear, perlage, milled) |
 | `-tint tint` | `steel` | metal alloy tint (steel, chrome, titanium, aluminum, bronze, gunmetal or #RRGGBB) |
 | `-wear wear` | `0.3` | smudge, scuff, oxidation, and scratch wear intensity (0..1) |
@@ -536,7 +536,7 @@ kiln gen tex brushedtitanium [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `linear` | brushed titanium surface style (linear, heattint, beadblast) |
 | `-tint tint` | `raw` | titanium alloy finish tint (raw, gunmetal, anodized, champagne, stealth) |
 | `-wear wear` | `0.25` | surface micro-scratch, scuff, and oxide wear intensity (0..1) |
@@ -555,7 +555,7 @@ kiln gen tex burlap [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `8` | plain-weave cycle repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for yarn slub, twist, stray fibers, and patina |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `sack` | coarse burlap fabric style (sack, sandbag, striped) |
 | `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto the fabric albedo |
 | `-wear wear` | `0.35` | fraying, stray fiber fuzz, dust, and age-stain wear (0..1) |
@@ -1182,7 +1182,7 @@ kiln gen tex cookie [flags]
 | `-rows int` |  | window panes down (0 = the preset's own) |
 | `-scene file` |  | scene file to edit in place, rewritten with two-space indents and its comments kept: the spot light -light, or with -kind point the point light, gets the cookie as its projector, so kiln render and NSGo Game project it |
 | `-seed seed` | `1` | random seed of the foliage, caustics and stained-glass patterns |
-| `-size pixels` |  | spot cookie or cubemap face side in pixels, 16..4096 (default 256 for spot, 128 for point) |
+| `-size N` | `256` | spot cookie or cubemap face side N in pixels, 16..4096 (128 for point unless given); square only |
 | `-softness float` |  | edge softness, 0 (crisp) to 1 (very soft), as from a large or distant light |
 
 ## kiln gen tex copper
@@ -4367,7 +4367,7 @@ kiln gen tex slateroof [flags]
 | `-o directory` |  | output directory for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeat` | `4` | shingle column repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `rectangular` | slate roof shingle style (rectangular, scalloped, mossy) |
 | `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex color override |
 | `-wear wear` | `0.35` | weathering, chipping, and moss/lichen wear intensity (0..1) |
