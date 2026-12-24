@@ -19,7 +19,8 @@ func TestTexLeatherStitchStylesAndMetrics(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps := tlthsSynthesize(tlthsConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 2,
 				Wear:   tlthsStyleDefaultWear(style),
 				Seed:   42,
@@ -111,7 +112,8 @@ func TestTexLeatherStitchSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps := tlthsSynthesize(tlthsConfig{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Wear:   tlthsStyleDefaultWear(style),
 				Seed:   99,
@@ -138,7 +140,8 @@ func TestTexLeatherStitchDeterminismWearAndTint(t *testing.T) {
 
 	cfg := tlthsConfig{
 		Style:   "saddle",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Wear:    0.35,
 		WearSet: true,
@@ -186,8 +189,8 @@ func TestTexLeatherStitchDeterminismWearAndTint(t *testing.T) {
 	}
 
 	// Higher wear should increase wear coverage and mean roughness on vintage flight jacket.
-	lowWear := tlthsSynthesize(tlthsConfig{Style: "vintage", Size: 64, Repeat: 2, Wear: 0.10, WearSet: true, Seed: 7})
-	highWear := tlthsSynthesize(tlthsConfig{Style: "vintage", Size: 64, Repeat: 2, Wear: 0.90, WearSet: true, Seed: 7})
+	lowWear := tlthsSynthesize(tlthsConfig{Style: "vintage", Width: 64, Height: 64, Repeat: 2, Wear: 0.10, WearSet: true, Seed: 7})
+	highWear := tlthsSynthesize(tlthsConfig{Style: "vintage", Width: 64, Height: 64, Repeat: 2, Wear: 0.90, WearSet: true, Seed: 7})
 	if highWear.report.WearCoverage <= lowWear.report.WearCoverage+0.20 {
 		t.Fatalf("expected high wear wearCoverage (%.4f) > low wear (%.4f)", highWear.report.WearCoverage, lowWear.report.WearCoverage)
 	}
@@ -202,7 +205,8 @@ func TestTexLeatherStitchDeterminismWearAndTint(t *testing.T) {
 	}
 	tinted := tlthsSynthesize(tlthsConfig{
 		Style:   "saddle",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  2,
 		Tint:    tintHex,
 		TintRGB: tintRGB,

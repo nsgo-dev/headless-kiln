@@ -186,8 +186,8 @@ func TestTexLimestoneFilePrefixTintAndTextOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve honey tint: %v", err)
 	}
-	mBlue := tlmstSynthesize(tlmstOptions{Style: "ashlar", Size: 32, Repeat: 2, Tint: hexTint, Wear: 0.2, Seed: 42}, spec)
-	mHoney := tlmstSynthesize(tlmstOptions{Style: "ashlar", Size: 32, Repeat: 2, Tint: honeyTint, Wear: 0.2, Seed: 42}, spec)
+	mBlue := tlmstSynthesize(tlmstOptions{Style: "ashlar", Width: 32, Height: 32, Repeat: 2, Tint: hexTint, Wear: 0.2, Seed: 42}, spec)
+	mHoney := tlmstSynthesize(tlmstOptions{Style: "ashlar", Width: 32, Height: 32, Repeat: 2, Tint: honeyTint, Wear: 0.2, Seed: 42}, spec)
 	if bytes.Equal(mBlue.albedo.Pix, mHoney.albedo.Pix) {
 		t.Fatal("expected different tints to produce different albedo maps")
 	}
@@ -247,7 +247,8 @@ func TestTexLimestoneSeamlessPeriodicity(t *testing.T) {
 		}
 		opts := tlmstOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Tint:   tint,
 			Wear:   0.5,
@@ -286,7 +287,7 @@ func TestTexLimestoneSeamlessPeriodicity(t *testing.T) {
 		}
 
 		// Verify normal map is strictly shift-invariant under toroidal wrap.
-		n := opts.Size
+		n := opts.Width
 		heightBuf := make([]float64, n*n)
 		shiftedHeight := make([]float64, n*n)
 		shift := n / 2
@@ -301,8 +302,8 @@ func TestTexLimestoneSeamlessPeriodicity(t *testing.T) {
 				shiftedHeight[sy*n+sx] = h
 			}
 		}
-		normA := tlmstComputeNormals(heightBuf, n, spec.normalStrength)
-		normB := tlmstComputeNormals(shiftedHeight, n, spec.normalStrength)
+		normA := tlmstComputeNormals(heightBuf, n, n, spec.normalStrength)
+		normB := tlmstComputeNormals(shiftedHeight, n, n, spec.normalStrength)
 		for y := 0; y < n; y++ {
 			sy := (y + shift) % n
 			for x := 0; x < n; x++ {

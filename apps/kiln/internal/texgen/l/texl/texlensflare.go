@@ -24,7 +24,6 @@ type tlflResult struct {
 func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out         string
-		size        int
 		presetStr   string
 		colorHex    string
 		rays        int
@@ -36,7 +35,7 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output lens-flare PNG `file` (required)")
-	fs.IntVar(&size, "size", mediatexmagic.DefaultTexLensFlareSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize))
+	size := clikit.SquareSizeVar(fs, mediatexmagic.DefaultTexLensFlareSize, mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize)
 	fs.StringVar(&presetStr, "preset", mediatexmagic.DefaultTexLensFlarePreset, "optical flare `preset` ("+strings.Join(mediatexmagic.ListTexLensFlarePresets(), ", ")+")")
 	fs.StringVar(&colorHex, "color", "", "optional `#RRGGBB` primary tint override")
 	fs.IntVar(&rays, "rays", mediatexmagic.DefaultTexLensFlareRays, fmt.Sprintf("diffraction starburst `count` for sun and sparkle (%d..%d)", mediatexmagic.MinTexLensFlareRays, mediatexmagic.MaxTexLensFlareRays))
@@ -53,8 +52,8 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex lensflare requires -o <output.png>")
 		}
-		if size < mediatexmagic.MinTexLensFlareSize || size > mediatexmagic.MaxTexLensFlareSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		preset, err := mediatexmagic.ParseTexLensFlarePreset(presetStr)
 		if err != nil {
@@ -77,7 +76,7 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexmagic.TexLensFlareOptions{
-			Size:          size,
+			Size:          size.W,
 			Preset:        preset,
 			Color:         strings.TrimSpace(colorHex),
 			Rays:          rays,

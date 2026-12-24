@@ -160,7 +160,8 @@ func TestTexLeafTileabilityContinuity(t *testing.T) {
 	}
 	maps, rep := txlfGenerate(txlfOptions{
 		Preset:  "hedge",
-		Size:    128,
+		Width:   128,
+		Height:  128,
 		Density: 120,
 		Wet:     0.2,
 		Veins:   0.7,
@@ -199,7 +200,8 @@ func TestTexLeafWetAndVeinsParameters(t *testing.T) {
 	}
 	_, repDry := txlfGenerate(txlfOptions{
 		Preset:  "autumn",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Density: 80,
 		Wet:     0.0,
 		Veins:   0.7,
@@ -207,7 +209,8 @@ func TestTexLeafWetAndVeinsParameters(t *testing.T) {
 	}, spec)
 	_, repWet := txlfGenerate(txlfOptions{
 		Preset:  "autumn",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Density: 80,
 		Wet:     0.9,
 		Veins:   0.7,
@@ -227,7 +230,8 @@ func TestTexLeafWetAndVeinsParameters(t *testing.T) {
 	}
 	mapsNoVeins, _ := txlfGenerate(txlfOptions{
 		Preset:  "tropical",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Density: 80,
 		Wet:     0.4,
 		Veins:   0.0,
@@ -235,7 +239,8 @@ func TestTexLeafWetAndVeinsParameters(t *testing.T) {
 	}, tropSpec)
 	mapsStrongVeins, _ := txlfGenerate(txlfOptions{
 		Preset:  "tropical",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Density: 80,
 		Wet:     0.4,
 		Veins:   1.0,
