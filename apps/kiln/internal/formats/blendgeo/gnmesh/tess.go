@@ -13,7 +13,7 @@ type tri struct {
 	f int32
 }
 
-// tessellate splits m's faces into triangles as Blender 5.2 does for sampling: a triangle as it is, a quad along its first and third corners, and a larger face by clipping ears (clipEars).
+// tessellate splits m's faces into triangles as Blender 5.2 does for sampling and scattering: a triangle as it is, a quad along its first and third corners unless the two triangles that makes face opposite ways, when it goes along its second and fourth as corners (0, 1, 3) and (1, 2, 3), and a larger face by clipping ears (clipEars). The quads were observed through the points Distribute Points on Faces scatters on non-planar and concave quads.
 func tessellate(m *gn.Mesh, ps [][3]float64) []tri {
 	var out []tri
 	for f := range m.Faces() {
@@ -23,6 +23,15 @@ func tessellate(m *gn.Mesh, ps [][3]float64) []tri {
 		case 3:
 			out = append(out, tri{[3]int32{s, s + 1, s + 2}, int32(f)})
 		case 4:
+			var p [4][3]float64
+			for k := range p {
+				p[k] = ps[m.CornerVerts[s+int32(k)]]
+			}
+			d := sub3(p[2], p[0])
+			if dot(crossv(sub3(p[1], p[0]), d), crossv(d, sub3(p[3], p[0]))) < 0 {
+				out = append(out, tri{[3]int32{s, s + 1, s + 3}, int32(f)}, tri{[3]int32{s + 1, s + 2, s + 3}, int32(f)})
+				continue
+			}
 			out = append(out, tri{[3]int32{s, s + 1, s + 2}, int32(f)}, tri{[3]int32{s, s + 2, s + 3}, int32(f)})
 		default:
 			for _, t := range clipEars(m, ps, f) {

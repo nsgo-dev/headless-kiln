@@ -259,6 +259,61 @@ func mix(out *Array, i int, a *Array, g []int32, all bool) {
 	}
 }
 
+// MixWeighted sets out[i] to the values of a at elements idx mixed by weights w, which sum to one, as Blender 5.2 interpolates attributes inside a triangle: numbers, vectors and colours mixed linearly; integers mixed and rounded; a boolean true when the weights of its true values add up to more than one half; rotations by the mix of their exponential maps; and matrices by the mix of their translations and scales, their rotations mixed as rotations are. Values of other types are the first element's.
+func MixWeighted(out *Array, i int, a *Array, idx []int, w []float64) {
+	switch a.Type {
+	case TFloat, TVector, TColor:
+		c := a.Type.Comps()
+		for k := range c {
+			var s float64
+			for q, j := range idx {
+				s += w[q] * float64(a.F[a.at(j)*c+k])
+			}
+			out.F[i*c+k] = float32(s)
+		}
+	case TInt, TIntVector:
+		c := a.Type.Comps()
+		for k := range c {
+			var s float64
+			for q, j := range idx {
+				s += w[q] * float64(a.I[a.at(j)*c+k])
+			}
+			out.I[i*c+k] = int32(roundHalfAway(s))
+		}
+	case TBool:
+		var s float64
+		for q, j := range idx {
+			if a.Bool(j) {
+				s += w[q]
+			}
+		}
+		out.B[i] = s > 0.5
+	case TRotation:
+		var s [3]float64
+		for q, j := range idx {
+			e := quatToExpMap(a.Quat(j))
+			for k := range s {
+				s[k] += w[q] * e[k]
+			}
+		}
+		out.SetQuat(i, expMapToQuat(s))
+	case TMatrix:
+		var loc, scale, rot [3]float64
+		for q, j := range idx {
+			l, r, sc := Decompose(a.Mat(j))
+			e := quatToExpMap(EulerToQuat(Mat3ToEuler(r)))
+			for k := range 3 {
+				loc[k] += w[q] * l[k]
+				scale[k] += w[q] * sc[k]
+				rot[k] += w[q] * e[k]
+			}
+		}
+		out.SetMat(i, Recompose(loc, expMapToQuat(rot), scale))
+	default:
+		out.Copy(i, a, idx[0])
+	}
+}
+
 // halfway gives each edge the rotation or transform halfway between its two vertices' values, as Blender interpolates them from points to edges: a rotation halfway along the shorter way, and a transform with the mean of their translations and scales and its rotation so.
 func halfway(a *Array, edges [][2]int32) *Array {
 	out := NewArray(a.Type, len(edges))
