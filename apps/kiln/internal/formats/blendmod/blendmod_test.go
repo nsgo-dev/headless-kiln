@@ -18,9 +18,7 @@ func TestDeformMatchesBlender(t *testing.T) {
 	if len(want) == 0 {
 		t.Fatal("deform_b52 has no deformed meshes in golden.json")
 	}
-	reported := map[string]string{
-		"WarpVolume": "preserving volume",
-	}
+	reported := map[string]string{}
 	seen := 0
 	for _, o := range sc.Objects {
 		if o.Mesh == nil {

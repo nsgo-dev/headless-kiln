@@ -598,6 +598,7 @@ def build_deform():
     ob = link(bpy.data.objects.new("Wavy", grid_mesh("WavyMesh", 4, 2.0)))
     ob.location = (15, 0, 0)
     ob.modifiers.new("Wave", "WAVE")
+    # A warp preserving volume, once reported and now evaluated; blendmod/testdata/gen/make_warpvolume.py covers it further.
     ob = link(bpy.data.objects.new("WarpVolume", grid_mesh("WarpVolumeMesh", 4, 2.0)))
     ob.location = (15, 3, 0)
     m = ob.modifiers.new("Warp", "WARP")

@@ -391,25 +391,15 @@ func unbake(t *testing.T, parts map[string][]glbPart, names ...string) {
 	}
 }
 
-// TestConvertBlendDeformMatchesBlenderGLTF converts the deform fixture, whose objects run the Simple Deform, Cast, Smooth, Hook, Lattice and Warp modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The two objects whose modifier settings kiln does not evaluate are reported and left out of the comparison, as is the shape-keyed one: Blender's exporter writes a mesh with shape keys from its undeformed keys, where kiln deforms each key as Blender shows it (blendmod's TestDeformShapeKeys).
+// TestConvertBlendDeformMatchesBlenderGLTF converts the deform fixture, whose objects run the Simple Deform, Cast, Smooth, Hook, Lattice and Warp modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. Nothing is reported, and the shape-keyed object is left out of the comparison: Blender's exporter writes a mesh with shape keys from its undeformed keys, where kiln deforms each key as Blender shows it (blendmod's TestDeformShapeKeys).
 func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform/deform_b52")
-	unevaluated := map[string]bool{"WarpVolume": false}
 	for _, d := range rep.Dropped {
 		if d.Kind == "object_type" && strings.HasSuffix(d.Target, "Cage") {
 			// The lattices themselves are not drawn.
 			continue
 		}
-		if _, ok := unevaluated[d.Target]; !ok || d.Kind != "modifier" {
-			t.Errorf("dropped %+v", d)
-			continue
-		}
-		unevaluated[d.Target] = true
-	}
-	for name, dropped := range unevaluated {
-		if !dropped {
-			t.Errorf("%s's modifier is not reported", name)
-		}
+		t.Errorf("dropped %+v", d)
 	}
 	_, got := loadGLBParts(t, glb)
 	want, err := os.ReadFile(blendTestdata + "deform/deform_b52.glb")
@@ -421,10 +411,8 @@ func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 	if keyed := got["Keyed"]; len(keyed) != 1 || !slices.Equal(keyed[0].targets, []string{"Swell"}) {
 		t.Errorf("Keyed: %+v, want one part with the morph target Swell", keyed)
 	}
-	for _, name := range []string{"WarpVolume", "Keyed"} {
-		delete(got, name)
-		delete(wantParts, name)
-	}
+	delete(got, "Keyed")
+	delete(wantParts, "Keyed")
 	compareGLBParts(t, got, wantParts)
 }
 
