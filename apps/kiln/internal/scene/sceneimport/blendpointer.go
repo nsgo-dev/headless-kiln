@@ -2,10 +2,13 @@ package sceneimport
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -503,19 +506,128 @@ func (bi *blendImport) cameraPointers(o *blend.Object, a *blend.Action, curves [
 	}
 }
 
-// addPointerClips writes clips into glb.
-func addPointerClips(glb []byte, clips []pointerClip) ([]byte, error) {
+// addPointerClips writes clips, the light, camera and material clips of a scene, into glb: each into the first clip of its name, or into a new clip that carries actions' custom properties of the action of its name. In a GLB of several glTF scenes, scope holds the nodes of the scene's own: a clip goes into the clip of its name that animates its nodes, and each target is looked for among those nodes and the materials their meshes draw with, where a material renamed for another scene's of the same name (Name.001) is found by its own name.
+func addPointerClips(glb []byte, clips []pointerClip, scope map[int]bool, actions map[string]json.RawMessage) ([]byte, error) {
 	for _, c := range clips {
 		c.tracks = slices.DeleteFunc(c.tracks, func(t scenecore4.PointerTrack) bool { return len(t.Times) == 0 })
 		if len(c.tracks) == 0 {
 			continue
 		}
-		var err error
-		if glb, _, err = scenecore8.WritePointerAnimationGLB(glb, c.name, c.tracks); err != nil {
+		g, err := splitGLB(glb)
+		if err != nil {
+			return nil, err
+		}
+		var doc pointerScope
+		for key, dst := range map[string]any{"nodes": &doc.Nodes, "meshes": &doc.Meshes, "materials": &doc.Materials, "animations": &doc.Animations} {
+			if raw, ok := g.doc[key]; ok {
+				if err := json.Unmarshal(raw, dst); err != nil {
+					return nil, fmt.Errorf("GLB %s: %w", key, err)
+				}
+			}
+		}
+		tracks := c.tracks
+		if scope != nil {
+			tracks = doc.scoped(tracks, scope)
+		}
+		if glb, _, err = scenecore8.WritePointerAnimationGLBAt(glb, doc.clip(c.name, scope), c.name, actions[c.name], tracks); err != nil {
 			return nil, err
 		}
 	}
 	return glb, nil
+}
+
+// pointerScope holds what addPointerClips looks a clip and its targets up by in a GLB.
+type pointerScope struct {
+	Nodes []struct {
+		Name string
+		Mesh *int
+	}
+	Meshes []struct {
+		Primitives []struct{ Material *int }
+	}
+	Materials []struct{ Name string }
+	// Animations holds the clips' names and the nodes their channels animate.
+	Animations []struct {
+		Name     string
+		Channels []struct {
+			Target struct{ Node *int }
+		}
+	}
+}
+
+// clip returns the index of the first clip named name, among those that animate a node of scope when it is not nil, -1 for none.
+func (d *pointerScope) clip(name string, scope map[int]bool) int {
+	for i, a := range d.Animations {
+		if a.Name != name {
+			continue
+		}
+		if scope == nil {
+			return i
+		}
+		for _, c := range a.Channels {
+			if c.Target.Node != nil && scope[*c.Target.Node] {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// renamed matches the name ExportGLB gives a material whose name another took first, its own with a dot and three digits.
+var renamed = regexp.MustCompile(`\.[0-9]{3}$`)
+
+// scoped returns tracks with each target that one node of scope, or one material its meshes draw with, answers to named by its index, as scenecore2.PickByName reads "#<index>"; a target that none or several answer to keeps its name.
+func (d *pointerScope) scoped(tracks []scenecore4.PointerTrack, scope map[int]bool) []scenecore4.PointerTrack {
+	mats := map[int]bool{}
+	for i := range scope {
+		if i < len(d.Nodes) && d.Nodes[i].Mesh != nil && *d.Nodes[i].Mesh < len(d.Meshes) {
+			for _, p := range d.Meshes[*d.Nodes[i].Mesh].Primitives {
+				if p.Material != nil {
+					mats[*p.Material] = true
+				}
+			}
+		}
+	}
+	// one returns the only index of set whose name name gives answers to, -1 when none or several do.
+	one := func(set map[int]bool, name func(int) string, match func(string) bool) int {
+		found := -1
+		for _, i := range slices.Sorted(maps.Keys(set)) {
+			if match(name(i)) {
+				if found >= 0 {
+					return -1
+				}
+				found = i
+			}
+		}
+		return found
+	}
+	out := slices.Clone(tracks)
+	for k, tr := range out {
+		i := -1
+		switch tr.Target.Kind {
+		case scenecore2.PointerMaterial:
+			name := func(i int) string {
+				if i < len(d.Materials) {
+					return d.Materials[i].Name
+				}
+				return ""
+			}
+			if i = one(mats, name, func(s string) bool { return s == tr.Target.Name }); i < 0 {
+				i = one(mats, name, func(s string) bool { return renamed.MatchString(s) && s[:len(s)-4] == tr.Target.Name })
+			}
+		case scenecore2.PointerLight, scenecore2.PointerCamera:
+			i = one(scope, func(i int) string {
+				if i < len(d.Nodes) {
+					return d.Nodes[i].Name
+				}
+				return ""
+			}, func(s string) bool { return s == tr.Target.Name })
+		}
+		if i >= 0 {
+			out[k].Target.Name = "#" + strconv.Itoa(i)
+		}
+	}
+	return out
 }
 
 // driveData sets on the data of the scene's lights, cameras and materials the values their drivers give at frame, as Blender's exporter evaluates them: a light's power, exposure, colour and spot cone, a camera's focal length, sensor and clip range, the viewport colour, metallic and roughness of a material without nodes, and the default values of the sockets of a material's own nodes, which its node tree is then evaluated with. Other driven data and drivers kiln cannot evaluate are reported, keeping their saved values.

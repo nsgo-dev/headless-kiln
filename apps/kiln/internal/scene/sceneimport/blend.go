@@ -1,7 +1,6 @@
 package sceneimport
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -52,7 +51,7 @@ type BlendOptions struct {
 	PointCloud string
 	// FileName is the .blend's own file name, such as scene.blend, which names the directory Blender keeps a simulation's disk cache in (blendcache_scene); without it such caches are not found.
 	FileName string
-	// Extras writes the custom properties of the file's objects, mesh data, materials, cameras, lights, bones, actions and scenes to the extras of the nodes, meshes, materials, cameras, lights, joints, animations and scenes made from them, as Blender's glTF exporter does with its Custom Properties option (addExtras).
+	// Extras writes the custom properties of the file's objects, mesh data, materials, cameras, lights, bones, actions and scenes to the extras of the nodes, meshes, materials, cameras, lights, joints, animations and scenes made from them, as Blender's glTF exporter does with its Custom Properties option (setExtras).
 	Extras bool
 	// Evaluate is which of its settings the file is evaluated with: EvaluateViewport (or empty), the viewport's, as Blender's glTF exporter evaluates it; or EvaluateRender, those Blender renders with: each modifier on or off as in renders, the Subdivision Surface, Multiresolution, Screw and Ocean modifiers' render levels, steps and resolutions, the curves', surfaces', texts' and metaballs' render resolutions and the Geometry Nodes Is Viewport node off, and the objects and collections disabled in renders drawing nothing (blend.Options.Render).
 	Evaluate string
@@ -186,66 +185,67 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	return b, anims, rep, bi, err
 }
 
-// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (joinScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
+// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (exportBlendScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
 func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
 	opts.anyScene = true
-	glb, rep, sc, err := convertBlendScene(data, fsys, dir, opts)
+	active, err := readBlendScene(data, fsys, dir, opts)
 	if err != nil {
-		return nil, rep, err
+		return nil, active.rep, err
 	}
+	sc := active.bi.sc
+	parts := []*blendScene{active}
+	for _, name := range sc.Scenes {
+		if len(sc.Scenes) < 2 || name == sc.Name {
+			continue
+		}
+		o := opts
+		o.scene = name
+		p, err := readBlendScene(data, fsys, dir, o)
+		if err != nil {
+			return nil, active.rep, fmt.Errorf("%w (scene %s)", err, name)
+		}
+		parts = append(parts, p)
+	}
+	glb, err := exportBlendScenes(parts, sc.Scenes)
+	if err != nil {
+		return nil, active.rep, err
+	}
+	rep := active.rep
 	draws := rep.draws()
-	parts := []blendScenePart{{name: sc.Name, glb: glb}}
-	if len(sc.Scenes) > 1 {
+	if len(parts) > 1 {
 		rep.Scenes = sc.Scenes
 		var others []sceneReport
-		for _, name := range sc.Scenes {
-			if name == sc.Name {
-				continue
-			}
-			o := opts
-			o.scene = name
-			g, r, _, err := convertBlendScene(data, fsys, dir, o)
-			if err != nil {
-				return nil, rep, fmt.Errorf("%w (scene %s)", err, name)
-			}
-			parts = append(parts, blendScenePart{name: name, glb: g})
-			others = append(others, sceneReport{name: name, rep: r})
-			draws = draws || r.draws()
+		for _, p := range parts[1:] {
+			others = append(others, sceneReport{name: p.name, rep: p.rep})
+			draws = draws || p.rep.draws()
 		}
 		addSceneReports(&rep, others)
 	}
 	if !draws {
 		return nil, rep, errors.New("scene: the .blend file draws no triangles")
 	}
-	if glb, err = joinScenes(parts, sc.Scenes); err != nil {
-		return nil, rep, fmt.Errorf("scene: write the .blend's scenes: %w", err)
-	}
 	return glb, rep, nil
 }
 
-// convertBlendScene converts one scene of a .blend file, opts.scene or the active one, to a GLB of its own.
-func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, *blend.Scene, error) {
+// readBlendScene reads one scene of a .blend file, opts.scene or the active one, for exportBlendScenes.
+func readBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*blendScene, error) {
 	b, anims, rep, bi, err := readBlend(data, fsys, dir, opts)
+	p := &blendScene{b: b, anims: anims, rep: rep, bi: bi}
 	if err != nil {
-		return nil, rep, nil, err
+		return p, err
 	}
-	sources := bi.tex.sources
-	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
-	var buf bytes.Buffer
+	p.name = bi.sc.Name
 	optimizeChannels(anims, bi.bd.chans)
-	// A skinned mesh stays on its object's node, under its name and parent, as Blender's glTF exporter writes it.
-	exportOpts := scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true, KeepSkinnedInPlace: true}
 	// Every object keeps its node, as Blender's glTF exporter writes an empty, a speaker or anything else without geometry as a plain node, and the nodes that carry point clouds draw nothing ExportGLB knows of.
-	keep := map[*scene3d.Node]bool{}
+	p.keep = map[*scene3d.Node]bool{}
 	for _, n := range bi.nodes {
 		if n.node != nil {
-			keep[n.node] = true
+			p.keep[n.node] = true
 		}
 	}
-	for _, p := range bi.bd.points {
-		keep[p.node] = true
+	for _, pt := range bi.bd.points {
+		p.keep[pt.node] = true
 	}
-	exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
 	// A skinned mesh node without children has no transform, as Blender's glTF exporter writes it and glTF 2.0 ignores it anyway; one with children or that is a joint, as the mesh's own node is for the vertices no bone weighs on, keeps the transform they follow.
 	joint := map[*scene3d.Node]bool{}
 	for _, sk := range bi.bd.skins {
@@ -254,31 +254,17 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 		}
 	}
 	for _, n := range bi.bd.inPlace {
-		if !joint[n] && !slices.ContainsFunc(n.Children(), func(c *scene3d.Node) bool { return keep[c] }) {
+		if !joint[n] && !slices.ContainsFunc(n.Children(), func(c *scene3d.Node) bool { return p.keep[c] }) {
 			n.SetLocal(math3d.TransformIdentity())
 		}
 	}
-	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
-	}
-	glb, err := keepSourceImages(buf.Bytes(), sources)
-	if err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
-	}
-	glb, drops, err := addPointPrimitives(glb, bi.bd.points, bi.bd.point)
-	if err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
-	}
-	rep.Dropped = append(rep.Dropped, drops...)
-	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
-	}
 	if opts.Extras {
-		if glb, err = addExtras(glb, bi); err != nil {
-			return nil, rep, nil, fmt.Errorf("scene: add the .blend's custom properties: %w", err)
+		p.extras = &blendExtras{}
+		if *p.extras, err = setExtras(bi, b, anims); err != nil {
+			return p, fmt.Errorf("scene: the .blend's custom properties: %w", err)
 		}
 	}
-	return glb, rep, bi.sc, nil
+	return p, nil
 }
 
 type blendImport struct {

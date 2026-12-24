@@ -2,9 +2,12 @@ package sceneimport
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // extrasBlackList holds the custom properties Blender's glTF exporter leaves out of extras, and _RNA_UI, where Blender before 3.0 kept the other properties' settings.
@@ -204,136 +207,120 @@ func idRef(v blend.Value) map[string]any {
 	return out
 }
 
-// addExtras writes to glb the custom properties of what bi converted, as Blender's glTF exporter writes them with its Custom Properties option: each object's on its nodes, the copies a collection instances among them, a mesh object's mesh data's on its mesh, beside the morph targets' names ExportGLB writes there (targetNames), each material's on the materials made from it, a camera's and a light's data's on its camera and light, each bone's on its joint, each action's on the clip named after it and the scene's on the scene.
-func addExtras(glb []byte, bi *blendImport) ([]byte, error) {
-	g, err := splitGLB(glb)
-	if err != nil {
-		return nil, err
-	}
-	doc, err := decodeGLTF(g.doc)
-	if err != nil {
-		return nil, err
-	}
+// blendExtras are the custom properties ConvertBlend writes for a scene of a .blend file outside what setExtras puts on its built scene: the scene's own, on its glTF scene, and each action's by name, on the clips addPointerClips makes.
+type blendExtras struct {
+	scene   json.RawMessage
+	actions map[string]json.RawMessage
+}
+
+// setExtras gives b, what bi built, and its clips anims the custom properties Blender's glTF exporter writes with its Custom Properties option, for ExportGLB to write with ExportOptions.NodeExtras and ResourceExtras: each object's on its nodes, the copies a collection instances among them, a mesh object's mesh data's on the mesh of its node, beside the morph targets' names ExportGLB writes there (targetNames), each material's on the materials made from it, a camera's and a light's data's on its camera and light, each bone's on its joint and each action's on the clip named after it. It returns the scene's and the actions'.
+func setExtras(bi *blendImport, b *scenemodel.Built, anims []scenemodel.GLBAnimation) (blendExtras, error) {
 	f := bi.sc.Value.File()
 	objects := map[string]blend.Value{}
-	for _, b := range f.BlocksByCode(blend.IDCode("OB")) {
-		v := f.View(b)
+	for _, blk := range f.BlocksByCode(blend.IDCode("OB")) {
+		v := f.View(blk)
 		if _, ok := objects[v.IDName()]; !ok && v.Sub("id").Ptr("lib") == 0 {
 			objects[v.IDName()] = v
 		}
 	}
-	nodes := glbObjects(glbList(doc, "nodes"))
-	meshes, cameras, lights := glbList(doc, "meshes"), glbList(doc, "cameras"), glbList(doc, "lights")
-	set := func(m map[string]any, ex map[string]any) {
-		if len(ex) == 0 {
-			return
+	var err error
+	raw := func(ex map[string]any) json.RawMessage {
+		if len(ex) == 0 || err != nil {
+			return nil
 		}
-		have, _ := m["extras"].(map[string]any)
-		if have == nil {
-			have = map[string]any{}
-		}
-		for k, v := range ex {
-			if _, ok := have[k]; !ok {
-				have[k] = v
-			}
-		}
-		m["extras"] = have
+		var out []byte
+		out, err = json.Marshal(ex)
+		return out
 	}
-	at := func(l []any, v any) map[string]any {
-		if v == nil {
-			return nil
+	var nodes []*scene3d.Node
+	var collect func(n *scene3d.Node)
+	collect = func(n *scene3d.Node) {
+		nodes = append(nodes, n)
+		for _, c := range n.Children() {
+			collect(c)
 		}
-		i := glbIndex(v)
-		if i < 0 || i >= len(l) {
-			return nil
-		}
-		m, _ := l[i].(map[string]any)
-		return m
+	}
+	for _, n := range b.Layers["main"].Children() {
+		collect(n)
 	}
 	// A node named after a bone of an armature, below the armature's node or another such joint, is the bone's joint.
-	joint := map[int]bool{}
-	var walk func(i int, bones map[string]blend.Value)
-	walk = func(i int, bones map[string]blend.Value) {
-		kids, _ := nodes[i]["children"].([]any)
-		for _, c := range kids {
-			ci := glbIndex(c)
-			if ci < 0 || ci >= len(nodes) || joint[ci] {
+	joint := map[*scene3d.Node]bool{}
+	var walk func(n *scene3d.Node, bones map[string]blend.Value)
+	walk = func(n *scene3d.Node, bones map[string]blend.Value) {
+		for _, c := range n.Children() {
+			bone, ok := bones[c.Name]
+			if !ok || joint[c] {
 				continue
 			}
-			name, _ := nodes[ci]["name"].(string)
-			bone, ok := bones[name]
-			if !ok {
-				continue
+			joint[c] = true
+			if ex := raw(propExtras(bone.Get("prop"), bone.Get("system_properties"))); ex != nil {
+				c.SetAttachment(scenemodel.ExtrasAttachmentKey, ex)
 			}
-			joint[ci] = true
-			set(nodes[ci], propExtras(bone.Get("prop"), bone.Get("system_properties")))
-			walk(ci, bones)
+			walk(c, bones)
 		}
 	}
-	for i, n := range nodes {
-		name, _ := n["name"].(string)
-		o, ok := objects[name]
-		if ok && o.Int("type") == objArmature {
-			walk(i, armatureBones(o.Get("data")))
+	for _, n := range nodes {
+		if o, ok := objects[n.Name]; ok && o.Int("type") == objArmature {
+			walk(n, armatureBones(o.Get("data")))
 		}
 	}
-	for i, n := range nodes {
-		name, _ := n["name"].(string)
-		o, ok := objects[name]
-		if !ok || joint[i] {
-			continue
+	// object returns the object node n is made from, of type typ, false for a joint.
+	object := func(n *scene3d.Node, typ int64) (blend.Value, bool) {
+		if n == nil || joint[n] {
+			return blend.Value{}, false
 		}
-		set(n, idExtras(o))
-		data := o.Get("data")
-		if !data.Valid() {
-			continue
-		}
-		if m := at(meshes, n["mesh"]); m != nil && o.Int("type") == objMesh {
-			set(m, idExtras(data))
-		}
-		if c := at(cameras, n["camera"]); c != nil && o.Int("type") == objCamera {
-			set(c, idExtras(data))
-		}
-		if ext, ok := n["extensions"].(map[string]any); ok && o.Int("type") == objLight {
-			if lp, ok := ext["KHR_lights_punctual"].(map[string]any); ok {
-				if l := at(lights, lp["light"]); l != nil {
-					set(l, idExtras(data))
-				}
+		o, ok := objects[n.Name]
+		return o, ok && (typ < 0 || o.Int("type") == typ)
+	}
+	for _, n := range nodes {
+		if o, ok := object(n, -1); ok {
+			if ex := raw(idExtras(o)); ex != nil {
+				n.SetAttachment(scenemodel.ExtrasAttachmentKey, ex)
 			}
 		}
 	}
-	mats := map[string]*blend.Material{}
+	for _, d := range b.Drawables {
+		if o, ok := object(d.Node, objMesh); ok {
+			d.MeshExtras = raw(idExtras(o.Get("data")))
+		}
+	}
+	for _, c := range b.Cameras {
+		if o, ok := object(c.Node, objCamera); ok {
+			c.Extras = string(raw(idExtras(o.Get("data"))))
+		}
+	}
+	for _, l := range b.Lights {
+		if o, ok := object(l.Node, objLight); ok {
+			l.Extras = string(raw(idExtras(o.Get("data"))))
+		}
+	}
+	mats := map[uint32]string{}
 	for key, i := range bi.mats {
-		if key.m != nil && i < len(bi.ix.mats) {
-			mats[bi.ix.mats[i].Name] = key.m
+		if key.m != nil && i < len(bi.bd.matIDs) {
+			mats[bi.bd.matIDs[i]] = string(raw(idExtras(key.m.Value)))
 		}
 	}
-	for _, m := range glbObjects(glbList(doc, "materials")) {
-		name, _ := m["name"].(string)
-		if mt := mats[name]; mt != nil {
-			set(m, idExtras(mt.Value))
+	for _, d := range b.Drawables {
+		for pi := range d.Parts {
+			if ex, ok := mats[d.Parts[pi].MaterialID]; ok {
+				d.Parts[pi].Material.Extras = ex
+			}
 		}
 	}
-	actions := map[string]blend.Value{}
-	for _, b := range f.BlocksByCode(blend.IDCode("AC")) {
-		v := f.View(b)
-		if _, ok := actions[v.IDName()]; !ok {
-			actions[v.IDName()] = v
+	out := blendExtras{scene: raw(idExtras(bi.sc.Value)), actions: map[string]json.RawMessage{}}
+	for _, blk := range f.BlocksByCode(blend.IDCode("AC")) {
+		v := f.View(blk)
+		if _, ok := out.actions[v.IDName()]; !ok {
+			out.actions[v.IDName()] = raw(idExtras(v))
 		}
 	}
-	for _, a := range glbObjects(glbList(doc, "animations")) {
-		name, _ := a["name"].(string)
-		if v, ok := actions[name]; ok {
-			set(a, idExtras(v))
-		}
+	for i := range anims {
+		anims[i].Extras = out.actions[anims[i].Name]
 	}
-	if scs := glbObjects(glbList(doc, "scenes")); len(scs) > 0 {
-		set(scs[0], idExtras(bi.sc.Value))
-	}
-	return encodeGLTF(doc, g.bin)
+	return out, err
 }
 
-// The object types (Object.type) addExtras tells apart.
+// The object types (Object.type) setExtras tells apart.
 const (
 	objMesh     = 1
 	objLight    = 10

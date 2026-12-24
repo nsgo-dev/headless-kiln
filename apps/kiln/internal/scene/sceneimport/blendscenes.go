@@ -2,18 +2,33 @@ package sceneimport
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"hash"
 	"maps"
+	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// blendScenePart is one Blender scene converted to a GLB of its own.
-type blendScenePart struct {
-	name string
-	glb  []byte
+// blendScene is one scene of a .blend file as readBlendScene reads it.
+type blendScene struct {
+	name  string
+	b     *scenemodel.Built
+	anims []scenemodel.GLBAnimation
+	rep   Report
+	bi    *blendImport
+	// keep holds the nodes the export keeps though they draw nothing.
+	keep map[*scene3d.Node]bool
+	// extras are the custom properties written outside the built scene, nil without BlendOptions.Extras.
+	extras *blendExtras
 }
 
 // sceneReport is the report of a scene of a .blend file other than the active one.
@@ -63,487 +78,245 @@ func addSceneReports(rep *Report, others []sceneReport) {
 	}
 }
 
-// glbKinds are the arrays of a glTF document whose elements others index or that join of several scenes concatenates; lights and variants stand for the arrays of the KHR_lights_punctual and KHR_materials_variants root extensions.
-var glbKinds = []string{"nodes", "animations", "skins", "meshes", "materials", "textures", "images", "samplers", "accessors", "bufferViews", "cameras", "lights", "variants"}
-
-// shared are the kinds joinScenes writes once when two scenes hold identical elements of them, as Blender's glTF exporter writes the mesh, material, camera or light data of an object two scenes share once, each after the kinds its elements index, so elements that differed only in which copy of an identical element they indexed become identical too; nodes, skins and animations stay one per scene, as the exporter writes them.
-var shared = []string{"bufferViews", "accessors", "images", "samplers", "textures", "materials", "variants", "meshes", "cameras", "lights"}
-
-// joinScenes writes the scenes of a .blend file, each converted to a GLB of its own, as one GLB with a glTF scene for each, named after it and in the order of order, Blender's, as Blender's glTF exporter writes every scene of a file by default (io_scene_gltf2/blender/exp/gather.py, gather_gltf2); the first part, the active scene, is its default scene. The parts' elements follow one another in the order of parts, so the first part keeps its indices, and the meshes, materials, textures, images, samplers, accessors, buffer views, cameras, lights and material variants two parts hold identically are written once. NSGo Game's ExportGLB writes a single glTF scene named "Scene" (scenemodel/export_glb.go, exportGLTFRoot.Scenes), which joinScenes renames after the Blender scene also when the file has one.
-func joinScenes(parts []blendScenePart, order []string) ([]byte, error) {
-	if len(parts) == 1 {
-		return renameScene(parts[0].glb, parts[0].name)
+// exportBlendScenes writes the scenes of a .blend file, parts, the active one first, as one GLB with a glTF scene for each, named after it, in the order of order, Blender's, as Blender's glTF exporter writes every scene of a file by default (io_scene_gltf2/blender/exp/gather.py, gather_gltf2); the active scene is its default scene, and an empty scene is written with its name alone. The scenes share the meshes and materials they hold alike (shareParts), as the exporter writes the mesh and material data of an object two scenes share once. The points of each scene's point clouds and curves and its light, camera and material clips are added to the written GLB, among the nodes of its own glTF scene.
+func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
+	scenes := parts
+	b := parts[0].b
+	if len(parts) > 1 {
+		scenes = nil
+		for _, name := range order {
+			if i := slices.IndexFunc(parts, func(p *blendScene) bool { return p.name == name }); i >= 0 {
+				scenes = append(scenes, parts[i])
+			}
+		}
+		b = mergeScenes(parts)
 	}
-	out := map[string]any{}
-	lists := map[string][]any{}
-	var bin []byte
-	var sceneNodes [][]any
-	var sceneExtras []any
-	used, required := map[string]bool{}, map[string]bool{}
-	for pi, p := range parts {
-		g, err := splitGLB(p.glb)
-		if err != nil {
+	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them; a skinned mesh stays on its object's node, under its name and parent, as Blender's glTF exporter writes it.
+	opts := scenemodel.ExportOptions{Cameras: true, Lights: true, KeepSkinnedInPlace: true}
+	for i, p := range scenes {
+		if p == parts[0] {
+			opts.DefaultScene = i
+		}
+		s := scenemodel.GLBScene{Name: p.name, Nodes: p.b.Layers["main"].Children()}
+		if p.extras != nil {
+			s.Extras = p.extras.scene
+		}
+		opts.Scenes = append(opts.Scenes, s)
+	}
+	keep := map[*scene3d.Node]bool{}
+	sources := map[string][]byte{}
+	for _, p := range parts {
+		opts.Animations = append(opts.Animations, p.anims...)
+		maps.Copy(keep, p.keep)
+		for name, data := range p.bi.tex.sources {
+			if _, ok := sources[name]; !ok {
+				sources[name] = data
+			}
+		}
+		if p.extras != nil {
+			opts.NodeExtras, opts.ResourceExtras = true, true
+		}
+	}
+	opts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
+	var buf bytes.Buffer
+	if err := scenemodel.ExportGLB(b, &buf, opts); err != nil {
+		return nil, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
+	}
+	glb, err := keepSourceImages(buf.Bytes(), sources)
+	if err != nil {
+		return nil, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
+	}
+	var scopes []map[int]bool
+	if len(scenes) > 1 {
+		if scopes, err = sceneNodes(glb); err != nil {
 			return nil, err
 		}
-		doc, err := decodeGLTF(g.doc)
-		if err != nil {
-			return nil, err
+	}
+	for i, p := range scenes {
+		var scope map[int]bool
+		if scopes != nil {
+			scope = scopes[i]
 		}
-		if pi == 0 {
-			for k, v := range doc {
-				switch k {
-				case "scene", "scenes", "buffers", "extensionsUsed", "extensionsRequired":
-				default:
-					out[k] = v
-				}
-			}
+		var drops []Drop
+		if glb, drops, err = addPointPrimitives(glb, p.bi.bd.points, p.bi.bd.point, scope); err != nil {
+			return nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
 		}
-		for _, k := range glbKinds {
-			off := len(lists[k])
-			remapRefs(doc, k, func(i int) int { return i + off })
+		p.rep.Dropped = append(p.rep.Dropped, drops...)
+		var actions map[string]json.RawMessage
+		if p.extras != nil {
+			actions = p.extras.actions
 		}
-		// The binary chunk is padded to 16 bytes, so every buffer view keeps its alignment.
-		for len(bin)%16 != 0 {
-			bin = append(bin, 0)
-		}
-		base := len(bin)
-		bin = append(bin, g.bin...)
-		for _, bv := range glbList(doc, "bufferViews") {
-			if v, ok := bv.(map[string]any); ok {
-				v["byteOffset"] = json.Number(strconv.Itoa(glbIndex(v["byteOffset"]) + base))
-				v["buffer"] = json.Number("0")
-			}
-		}
-		for _, k := range glbKinds {
-			lists[k] = append(lists[k], glbList(doc, k)...)
-		}
-		var roots, extras any
-		if scs := glbList(doc, "scenes"); len(scs) > 0 {
-			if sc, ok := scs[0].(map[string]any); ok {
-				roots, extras = sc["nodes"], sc["extras"]
-			}
-		}
-		l, _ := roots.([]any)
-		sceneNodes = append(sceneNodes, l)
-		sceneExtras = append(sceneExtras, extras)
-		for _, k := range glbStrings(doc["extensionsUsed"]) {
-			used[k] = true
-		}
-		for _, k := range glbStrings(doc["extensionsRequired"]) {
-			required[k] = true
+		if glb, err = addPointerClips(glb, p.bi.ptrClips, scope, actions); err != nil {
+			return nil, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
 		}
 	}
-	for k, l := range lists {
-		setGLBList(out, k, l)
-	}
-	for _, k := range shared {
-		shareIdentical(out, k, bin)
-	}
-	bin = packBufferViews(out, bin)
-	var scenes []any
-	active := 0
-	for _, name := range order {
-		pi := slices.IndexFunc(parts, func(p blendScenePart) bool { return p.name == name })
-		if pi < 0 {
-			continue
-		}
-		if pi == 0 {
-			active = len(scenes)
-		}
-		sc := map[string]any{"name": name}
-		// Blender's glTF exporter writes an empty scene without nodes, as glTF requires at least one where it has the property.
-		if len(sceneNodes[pi]) > 0 {
-			sc["nodes"] = sceneNodes[pi]
-		}
-		if sceneExtras[pi] != nil {
-			sc["extras"] = sceneExtras[pi]
-		}
-		scenes = append(scenes, sc)
-	}
-	out["scenes"] = scenes
-	out["scene"] = json.Number(strconv.Itoa(active))
-	if len(bin) > 0 {
-		out["buffers"] = []any{map[string]any{"byteLength": json.Number(strconv.Itoa(len(bin)))}}
-	} else {
-		delete(out, "buffers")
-	}
-	if len(used) > 0 {
-		out["extensionsUsed"] = slices.Sorted(maps.Keys(used))
-	}
-	if len(required) > 0 {
-		out["extensionsRequired"] = slices.Sorted(maps.Keys(required))
-	}
-	return encodeGLTF(out, bin)
+	return glb, nil
 }
 
-// renameScene names glb's default scene name.
-func renameScene(glb []byte, name string) ([]byte, error) {
-	if name == "" {
-		return glb, nil
+// mergeScenes returns one built scene holding the scenes parts were built into apart, for ExportGLB to write with a glTF scene for each: every scene's node tree a layer of its own, and the meshes and materials of their parts numbered anew over all of them (shareParts).
+func mergeScenes(parts []*blendScene) *scenemodel.Built {
+	out := &scenemodel.Built{Layers: map[string]*scene3d.Node{}, Objects: map[string]*scene3d.Node{}}
+	for i, p := range parts {
+		out.Layers[strconv.Itoa(i)] = p.b.Layers["main"]
+		for _, id := range slices.Sorted(maps.Keys(p.b.Objects)) {
+			if _, ok := out.Objects[id]; !ok {
+				out.Objects[id] = p.b.Objects[id]
+			}
+		}
+		out.Drawables = append(out.Drawables, p.b.Drawables...)
+		out.Cameras = append(out.Cameras, p.b.Cameras...)
+		out.Lights = append(out.Lights, p.b.Lights...)
+		out.Meshes += p.b.Meshes
 	}
+	shareParts(out.Drawables)
+	return out
+}
+
+// shareParts numbers the meshes and materials of the parts of ds, built for scenes read apart, so that parts whose meshes or materials hold the same values share a MeshID or MaterialID, which ExportGLB writes one mesh and material for.
+func shareParts(ds []*scenemodel.Drawable) {
+	ids := map[[sha256.Size]byte]uint32{}
+	id := func(kind byte, v any) uint32 {
+		h := sha256.New()
+		h.Write([]byte{kind})
+		hashValue(h, reflect.ValueOf(v))
+		var key [sha256.Size]byte
+		h.Sum(key[:0])
+		if i, ok := ids[key]; ok {
+			return i
+		}
+		ids[key] = uint32(len(ids) + 1)
+		return ids[key]
+	}
+	for _, d := range ds {
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			p.MeshID = id('m', p.Mesh)
+			p.MaterialID = id('t', p.Material)
+		}
+	}
+}
+
+// hashValue writes the value v holds to h, following pointers and interfaces, so values built apart that hold the same data write the same bytes; a function or channel writes its address.
+func hashValue(h hash.Hash, v reflect.Value) {
+	var buf [8]byte
+	put := func(x uint64) {
+		binary.LittleEndian.PutUint64(buf[:], x)
+		h.Write(buf[:])
+	}
+	switch v.Kind() {
+	case reflect.Invalid:
+		put(0)
+	case reflect.Bool:
+		if v.Bool() {
+			put(1)
+		} else {
+			put(0)
+		}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		put(uint64(v.Int()))
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		put(v.Uint())
+	case reflect.Float32, reflect.Float64:
+		put(math.Float64bits(v.Float()))
+	case reflect.Complex64, reflect.Complex128:
+		put(math.Float64bits(real(v.Complex())))
+		put(math.Float64bits(imag(v.Complex())))
+	case reflect.String:
+		put(uint64(v.Len()))
+		h.Write([]byte(v.String()))
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			put(math.MaxUint64)
+			return
+		}
+		put(uint64(v.Len()))
+		if v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8 {
+			h.Write(v.Bytes())
+			return
+		}
+		if v.CanInterface() && binary.Size(reflect.Zero(v.Type().Elem()).Interface()) > 0 {
+			_ = binary.Write(h, binary.LittleEndian, v.Interface())
+			return
+		}
+		for i := range v.Len() {
+			hashValue(h, v.Index(i))
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			put(math.MaxUint64)
+			return
+		}
+		put(uint64(v.Len()))
+		type entry struct {
+			key []byte
+			val reflect.Value
+		}
+		var entries []entry
+		for it := v.MapRange(); it.Next(); {
+			kh := sha256.New()
+			hashValue(kh, it.Key())
+			entries = append(entries, entry{kh.Sum(nil), it.Value()})
+		}
+		slices.SortFunc(entries, func(a, b entry) int { return bytes.Compare(a.key, b.key) })
+		for _, e := range entries {
+			h.Write(e.key)
+			hashValue(h, e.val)
+		}
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			put(0)
+			return
+		}
+		put(1)
+		if v.Kind() == reflect.Interface {
+			h.Write([]byte(v.Elem().Type().String()))
+		}
+		hashValue(h, v.Elem())
+	case reflect.Struct:
+		for i := range v.NumField() {
+			hashValue(h, v.Field(i))
+		}
+	default:
+		put(uint64(v.Pointer()))
+	}
+}
+
+// sceneNodes returns the indices of the nodes under the roots of each glTF scene of glb.
+func sceneNodes(glb []byte) ([]map[int]bool, error) {
 	g, err := splitGLB(glb)
 	if err != nil {
 		return nil, err
 	}
-	var scenes []map[string]json.RawMessage
-	if err := json.Unmarshal(g.doc["scenes"], &scenes); err != nil || len(scenes) == 0 {
-		return glb, nil
+	var scenes []struct {
+		Nodes []int `json:"nodes"`
 	}
-	raw, err := json.Marshal(name)
-	if err != nil {
-		return nil, err
+	var nodes []struct {
+		Children []int `json:"children"`
 	}
-	scenes[0]["name"] = raw
-	if g.doc["scenes"], err = json.Marshal(scenes); err != nil {
-		return nil, err
-	}
-	return g.join()
-}
-
-// decodeGLTF decodes a glTF document's top-level properties, keeping numbers as they were written.
-func decodeGLTF(doc map[string]json.RawMessage) (map[string]any, error) {
-	out := make(map[string]any, len(doc))
-	for k, raw := range doc {
-		d := json.NewDecoder(bytes.NewReader(raw))
-		d.UseNumber()
-		var v any
-		if err := d.Decode(&v); err != nil {
-			return nil, fmt.Errorf("GLB %s: %w", k, err)
+	for key, dst := range map[string]any{"scenes": &scenes, "nodes": &nodes} {
+		if raw, ok := g.doc[key]; ok {
+			if err := json.Unmarshal(raw, dst); err != nil {
+				return nil, fmt.Errorf("GLB %s: %w", key, err)
+			}
 		}
-		out[k] = v
+	}
+	out := make([]map[int]bool, len(scenes))
+	for si, s := range scenes {
+		in := map[int]bool{}
+		var mark func(i int)
+		mark = func(i int) {
+			if i < 0 || i >= len(nodes) || in[i] {
+				return
+			}
+			in[i] = true
+			for _, c := range nodes[i].Children {
+				mark(c)
+			}
+		}
+		for _, r := range s.Nodes {
+			mark(r)
+		}
+		out[si] = in
 	}
 	return out, nil
-}
-
-func encodeGLTF(doc map[string]any, bin []byte) ([]byte, error) {
-	g := &glbChunks{doc: map[string]json.RawMessage{}, bin: bin}
-	for k, v := range doc {
-		raw, err := json.Marshal(v)
-		if err != nil {
-			return nil, err
-		}
-		g.doc[k] = raw
-	}
-	return g.join()
-}
-
-// glbList returns the elements of kind in doc, a top-level array or that of a root extension.
-func glbList(doc map[string]any, kind string) []any {
-	switch kind {
-	case "lights", "variants":
-		ext, _ := doc["extensions"].(map[string]any)
-		name := map[string]string{"lights": "KHR_lights_punctual", "variants": "KHR_materials_variants"}[kind]
-		e, _ := ext[name].(map[string]any)
-		l, _ := e[kind].([]any)
-		return l
-	}
-	l, _ := doc[kind].([]any)
-	return l
-}
-
-func setGLBList(doc map[string]any, kind string, l []any) {
-	switch kind {
-	case "lights", "variants":
-		name := map[string]string{"lights": "KHR_lights_punctual", "variants": "KHR_materials_variants"}[kind]
-		ext, _ := doc["extensions"].(map[string]any)
-		if len(l) == 0 {
-			if ext != nil {
-				delete(ext, name)
-				if len(ext) == 0 {
-					delete(doc, "extensions")
-				}
-			}
-			return
-		}
-		if ext == nil {
-			ext = map[string]any{}
-			doc["extensions"] = ext
-		}
-		e, _ := ext[name].(map[string]any)
-		if e == nil {
-			e = map[string]any{}
-			ext[name] = e
-		}
-		e[kind] = l
-		return
-	}
-	if len(l) == 0 {
-		delete(doc, kind)
-		return
-	}
-	doc[kind] = l
-}
-
-func glbStrings(v any) []string {
-	l, _ := v.([]any)
-	var out []string
-	for _, s := range l {
-		if s, ok := s.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// glbIndex reads an index or byte offset, 0 when absent.
-func glbIndex(v any) int {
-	n, _ := v.(json.Number)
-	i, _ := strconv.Atoi(string(n))
-	return i
-}
-
-func glbObjects(l []any) []map[string]any {
-	out := make([]map[string]any, 0, len(l))
-	for _, v := range l {
-		if m, ok := v.(map[string]any); ok {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-func glbObject(m map[string]any, keys ...string) map[string]any {
-	for _, k := range keys {
-		m, _ = m[k].(map[string]any)
-	}
-	return m
-}
-
-// remapRefs replaces every index doc holds into its elements of kind with what f returns for it.
-func remapRefs(doc map[string]any, kind string, f func(int) int) {
-	one := func(m map[string]any, key string) {
-		if m == nil {
-			return
-		}
-		if _, ok := m[key].(json.Number); ok {
-			m[key] = json.Number(strconv.Itoa(f(glbIndex(m[key]))))
-		}
-	}
-	many := func(m map[string]any, key string) {
-		if m == nil {
-			return
-		}
-		l, _ := m[key].([]any)
-		for i, v := range l {
-			if _, ok := v.(json.Number); ok {
-				l[i] = json.Number(strconv.Itoa(f(glbIndex(v))))
-			}
-		}
-	}
-	values := func(m map[string]any) {
-		for k := range m {
-			one(m, k)
-		}
-	}
-	nodes := glbObjects(glbList(doc, "nodes"))
-	meshes := glbObjects(glbList(doc, "meshes"))
-	var prims []map[string]any
-	for _, m := range meshes {
-		prims = append(prims, glbObjects(asList(m["primitives"]))...)
-	}
-	anims := glbObjects(glbList(doc, "animations"))
-	switch kind {
-	case "nodes":
-		for _, s := range glbObjects(glbList(doc, "scenes")) {
-			many(s, "nodes")
-		}
-		for _, n := range nodes {
-			many(n, "children")
-		}
-		for _, s := range glbObjects(glbList(doc, "skins")) {
-			many(s, "joints")
-			one(s, "skeleton")
-		}
-		for _, a := range anims {
-			for _, c := range glbObjects(asList(a["channels"])) {
-				one(glbObject(c, "target"), "node")
-			}
-		}
-	case "meshes":
-		for _, n := range nodes {
-			one(n, "mesh")
-		}
-	case "skins":
-		for _, n := range nodes {
-			one(n, "skin")
-		}
-	case "cameras":
-		for _, n := range nodes {
-			one(n, "camera")
-		}
-	case "lights":
-		for _, n := range nodes {
-			one(glbObject(n, "extensions", "KHR_lights_punctual"), "light")
-		}
-	case "accessors":
-		for _, p := range prims {
-			values(glbObject(p, "attributes"))
-			one(p, "indices")
-			for _, t := range glbObjects(asList(p["targets"])) {
-				values(t)
-			}
-		}
-		for _, s := range glbObjects(glbList(doc, "skins")) {
-			one(s, "inverseBindMatrices")
-		}
-		for _, a := range anims {
-			for _, s := range glbObjects(asList(a["samplers"])) {
-				one(s, "input")
-				one(s, "output")
-			}
-		}
-	case "materials":
-		for _, p := range prims {
-			one(p, "material")
-			for _, mp := range glbObjects(asList(glbObject(p, "extensions", "KHR_materials_variants")["mappings"])) {
-				one(mp, "material")
-			}
-		}
-	case "variants":
-		for _, p := range prims {
-			for _, mp := range glbObjects(asList(glbObject(p, "extensions", "KHR_materials_variants")["mappings"])) {
-				many(mp, "variants")
-			}
-		}
-	case "textures":
-		// Every texture reference of a material, its core properties' and its extensions', is a textureInfo under a key ending in Texture.
-		var walk func(v any)
-		walk = func(v any) {
-			switch v := v.(type) {
-			case map[string]any:
-				for k, c := range v {
-					if m, ok := c.(map[string]any); ok && strings.HasSuffix(k, "Texture") {
-						one(m, "index")
-					}
-					walk(c)
-				}
-			case []any:
-				for _, c := range v {
-					walk(c)
-				}
-			}
-		}
-		for _, m := range glbObjects(glbList(doc, "materials")) {
-			walk(m)
-		}
-	case "images":
-		for _, t := range glbObjects(glbList(doc, "textures")) {
-			one(t, "source")
-			for _, e := range glbObject(t, "extensions") {
-				if e, ok := e.(map[string]any); ok {
-					one(e, "source")
-				}
-			}
-		}
-	case "samplers":
-		for _, t := range glbObjects(glbList(doc, "textures")) {
-			one(t, "sampler")
-		}
-	case "bufferViews":
-		for _, a := range glbObjects(glbList(doc, "accessors")) {
-			one(a, "bufferView")
-			one(glbObject(a, "sparse", "indices"), "bufferView")
-			one(glbObject(a, "sparse", "values"), "bufferView")
-		}
-		for _, im := range glbObjects(glbList(doc, "images")) {
-			one(im, "bufferView")
-		}
-	}
-	// KHR_animation_pointer channels name what they animate by a JSON pointer, its first index that of the element.
-	prefix := map[string]string{"nodes": "/nodes/", "meshes": "/meshes/", "materials": "/materials/", "cameras": "/cameras/", "lights": "/extensions/KHR_lights_punctual/lights/"}[kind]
-	if prefix == "" {
-		return
-	}
-	for _, a := range anims {
-		for _, c := range glbObjects(asList(a["channels"])) {
-			e := glbObject(c, "target", "extensions", "KHR_animation_pointer")
-			p, _ := e["pointer"].(string)
-			if !strings.HasPrefix(p, prefix) {
-				continue
-			}
-			rest := p[len(prefix):]
-			end := strings.IndexByte(rest, '/')
-			if end < 0 {
-				end = len(rest)
-			}
-			if i, err := strconv.Atoi(rest[:end]); err == nil {
-				e["pointer"] = prefix + strconv.Itoa(f(i)) + rest[end:]
-			}
-		}
-	}
-}
-
-func asList(v any) []any {
-	l, _ := v.([]any)
-	return l
-}
-
-// shareIdentical writes the elements of kind in doc that are identical once, keeping the first, and points what indexed the others at it; a buffer view is identical to another when its bytes in bin and its other properties are.
-func shareIdentical(doc map[string]any, kind string, bin []byte) {
-	l := glbList(doc, kind)
-	if len(l) < 2 {
-		return
-	}
-	first := map[string]int{}
-	to := make([]int, len(l))
-	var kept []any
-	for i, v := range l {
-		key, err := json.Marshal(v)
-		if err != nil {
-			to[i] = len(kept)
-			kept = append(kept, v)
-			continue
-		}
-		if kind == "bufferViews" {
-			if m, ok := v.(map[string]any); ok {
-				off, n := glbIndex(m["byteOffset"]), glbIndex(m["byteLength"])
-				c := make(map[string]any, len(m))
-				for k, x := range m {
-					if k != "byteOffset" {
-						c[k] = x
-					}
-				}
-				key, _ = json.Marshal(c)
-				if off >= 0 && n >= 0 && off+n <= len(bin) {
-					key = append(key, bin[off:off+n]...)
-				}
-			}
-		}
-		if j, ok := first[string(key)]; ok {
-			to[i] = j
-			continue
-		}
-		first[string(key)] = len(kept)
-		to[i] = len(kept)
-		kept = append(kept, v)
-	}
-	if len(kept) == len(l) {
-		return
-	}
-	remapRefs(doc, kind, func(i int) int {
-		if i >= 0 && i < len(to) {
-			return to[i]
-		}
-		return i
-	})
-	setGLBList(doc, kind, kept)
-}
-
-// packBufferViews returns bin holding only the bytes doc's buffer views take, each at an offset that is a multiple of 16, and sets their offsets to match.
-func packBufferViews(doc map[string]any, bin []byte) []byte {
-	var out []byte
-	for _, v := range glbObjects(glbList(doc, "bufferViews")) {
-		off, n := glbIndex(v["byteOffset"]), glbIndex(v["byteLength"])
-		for len(out)%16 != 0 {
-			out = append(out, 0)
-		}
-		v["byteOffset"] = json.Number(strconv.Itoa(len(out)))
-		if off >= 0 && n >= 0 && off+n <= len(bin) {
-			out = append(out, bin[off:off+n]...)
-		}
-	}
-	for len(out)%4 != 0 {
-		out = append(out, 0)
-	}
-	return out
 }

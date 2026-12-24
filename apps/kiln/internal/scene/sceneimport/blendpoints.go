@@ -191,8 +191,8 @@ func icosphere() ([][3]float32, [][3]int32) {
 
 // addPointPrimitives works around ExportGLB writing no points or lines (https://github.com/nsgo-dev/nsgo-game/issues/4867): scenemodel.Built.PointClouds and Built.Lines, from nsgo-game#4257, are read from glTF but not written. Drop it once ExportGLB writes them.
 //
-// addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points, or for curves one LINES primitive (mode 1) joining them by its indices: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh.
-func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) math3d.Vec3) ([]byte, []Drop, error) {
+// addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points, or for curves one LINES primitive (mode 1) joining them by its indices: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh. In a GLB of several glTF scenes, the nodes are looked for among scope, those of the scene pts was built for.
+func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) math3d.Vec3, scope map[int]bool) ([]byte, []Drop, error) {
 	if len(pts) == 0 {
 		return glb, nil, nil
 	}
@@ -212,7 +212,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 	free := map[string][]int{}
 	for i, n := range nodes {
 		var name string
-		if _, ok := n["mesh"]; ok || json.Unmarshal(n["name"], &name) != nil {
+		if _, ok := n["mesh"]; ok || scope != nil && !scope[i] || json.Unmarshal(n["name"], &name) != nil {
 			continue
 		}
 		free[name] = append(free[name], i)
