@@ -1409,7 +1409,7 @@ kiln gen tex damage [flags]
 | `-o file` |  | output transparent RGBA PNG file (required) |
 | `-radius radius` | `0.75` | normalized decal spread radius in (0.1..0.95\] |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size size` | `256` | square decal size in pixels (32..2048) |
+| `-size N` | `256` | output size N in pixels (32..2048); square only |
 | `-style style` | `bullet` | damage decal style (bullet, scorch, crack, slash, splatter) |
 
 ## kiln gen tex damagedplaster
@@ -1426,7 +1426,7 @@ kiln gen tex damagedplaster [flags]
 | `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
 | `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-style style` | `brick` | damaged plaster material style (brick, lath, stucco) |
 | `-tint tint` | `natural` | plaster color tint (natural, ochre, terracotta, chalk, sage, slate, or #RRGGBB) |
 | `-wear wear` | `0.38` | plaster spalling and peeling wear factor (0..1) |
@@ -1522,7 +1522,7 @@ kiln gen tex denimtwill [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeat` | `4` | twill weave pattern repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for slub, fiber, and distress variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal), or the dyed fabrics selvedge, faded, duck-canvas, which write -o as a PNG path, prefix or directory |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing; with selvedge, faded, duck-canvas, a fabric dye (natural, warm, cool, aged, default natural) |
 | `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1; 0..1 with the dyed fabrics, each defaulting to its own) |
@@ -1543,7 +1543,7 @@ kiln gen tex diamond [flags]
 | `-preset preset` | `aluminum` | diamond-plate material preset (aluminum, steel, rusted, painted, rubber, fivebar), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings) |
 | `-relief relief` | `1` | normal map bump depth and height relief (0..2) |
 | `-seed seed` | `42` | deterministic integer seed for scratches, grain, and weathering |
-| `-size pixels` | `512` | square texture resolution pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-tint tint` |  | with the merged plate presets, optional metal tint: #RRGGBB, #RGB with gunmetal-deck, mirror-fivebar or rusted-catwalk, or with teardrop, fivebar-checker or studded one of steel, aluminum, gunmetal, galvanized, safety-yellow, oxide |
 | `-wear contrast` | `0.35` | crest polish, paint-chip, grime, and rust contrast (0..1; 0.3 by default with the merged plate presets) |
 
@@ -1614,7 +1614,7 @@ kiln gen tex dryearth [flags]
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
 | `-repeat repeat` | `4` | periodic pattern repeat multiplier per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for terrain micro-detail and stone scatter |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `steppe` | dry earth terrain style (steppe, trail, hardpan) |
 | `-tint #RRGGBB` |  | optional base soil #RRGGBB hex tint override |
 | `-wear intensity` | `0.45` | fracture, erosion, and weathering intensity (0..1) |
@@ -1657,7 +1657,7 @@ kiln gen tex fabricvelvet [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
 | `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for pile, mottling, and crease variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `royal` | velvet fabric style (royal, damask, crushed) |
 | `-tint override` |  | optional hex color override (e.g. #8B1A2B or 1A6B3C) |
 | `-wear wear` | `0.15` | fabric rubbing, fray, and aging wear intensity (0..1) |
@@ -1755,7 +1755,7 @@ kiln gen tex fleece [flags]
 | `-o path` |  | output directory, file prefix, or PNG path for synthesized PBR maps (required) |
 | `-repeat repeats` | `4` | periodic pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for tufts, fibers, and pilling |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `sherpa` | fleece and wool fabric style (sherpa, felt, polar) |
 | `-tint tint` | `natural` | wool dye tint (natural, cream, oatmeal, charcoal, forest, navy, burgundy, camel, or #RRGGBB hex) |
 | `-wear intensity` | `0.25` | surface matting, pilling, and wear intensity (0..1) |
@@ -1849,7 +1849,7 @@ kiln gen tex foammat [flags]
 | `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
 | `-repeat repeat` | `3` | pattern repeat count across the tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation and wear |
-| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
 | `-style style` | `puzzle` | mat surface style (puzzle, dojo, wrestling) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for primary mat tint |
 | `-wear wear` | `0.25` | surface scuffs, traffic polish, and chalk wear intensity (0..1) |
@@ -1896,7 +1896,7 @@ kiln gen tex forestfloor [flags]
 | `-o directory` |  | output directory, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required) |
 | `-repeat repeat` | `4` | base pattern tiling repeat density (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for organic scatter and noise |
-| `-size size` | `512` | square texture size in pixels (32..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
 | `-style style` | `autumn` | woodland terrain style (autumn, needles, humus) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex albedo color tint |
 | `-wear intensity` | `0.35` | decay, moisture, and weathering intensity (0..1) |
@@ -1961,7 +1961,7 @@ kiln gen tex glacier [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | structural fracture and ridge repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for fracture and frost variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `blueice` | glacial ice style (blueice, crevasse, frozenlake) |
 | `-tint tint` | `glacial` | ice color tint (glacial, arctic, cobalt, turquoise, midnight, or #RRGGBB) |
 | `-wear wear` | `0.35` | frost dust, snowpack drift, and scuff wear intensity (0..1) |
@@ -2026,7 +2026,7 @@ kiln gen tex goldleaf [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
 | `-repeat repeats` | `3` | tileable pattern repeats across each axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for leaf variation, hammer dimples, and craquelure |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `baroque` | gold-leaf gilding style (baroque, hammered, antique) |
 | `-tint #RRGGBB` |  | optional hex #RRGGBB color tint override for the gold foil |
 | `-wear intensity` | `0.3` | rubbing, tarnish, and bole exposure intensity (0..1) |
@@ -2071,7 +2071,7 @@ kiln gen tex graffitiwall [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
 | `-repeat repeat` | `2` | integer tile repeat count for panels, bricks, or tiles (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for tags, drips, and surface distress |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `concrete` | graffiti wall style (concrete, brick, subway) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for graffiti accent palette |
 | `-wear intensity` | `0.35` | weathering, flaking paint, grime streaks, and crack intensity (0..1) |
@@ -2090,7 +2090,7 @@ kiln gen tex granite [flags]
 | `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
 | `-repeat repeats` | `4` | tileable pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-style style` | `polished` | granite surface style (polished, hammered, ashlar) |
 | `-tint tint` | `gray` | mineral palette tint (gray, rose, charcoal, ivory, emerald) |
 | `-wear wear` | `0.25` | surface micro-pitting, grime, and edge chipping wear factor (0..1) |
@@ -2109,7 +2109,7 @@ kiln gen tex granitepolish [flags]
 | `-o directory` |  | output directory for polished granite PBR PNG maps (required) |
 | `-repeat repeat` | `3` | crystal pattern tile repeat frequency (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for crystal grain and mineralization |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `grey` | polished granite style (grey, rose, labradorite) |
 | `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
 | `-wear intensity` | `0.15` | surface polish wear, micro-scratches, and pitting intensity (0..1) |
@@ -2178,7 +2178,7 @@ kiln gen tex gravelroad [flags]
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
 | `-repeat repeats` | `8` | periodic primary stone cell repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for stone layout and mineral variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `driveway` | gravel aggregate style (driveway, pea, ballast) |
 | `-tint #RRGGBB` |  | optional stone aggregate #RRGGBB hex tint override |
 | `-wear wear` | `0.35` | tire-track dust, pebble polish, or rail-rust wear intensity (0..1) |
@@ -2283,7 +2283,7 @@ kiln gen tex herringbone [flags]
 | `-o directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear |
-| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
 | `-style style` | `parquet` | herringbone material style (parquet, brick, tile, tweed) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the base material palette |
 | `-wear intensity` | `0.25` | surface wear, grime, chipping, or abrasion intensity (0..1; uses style default when omitted) |
@@ -2327,7 +2327,7 @@ kiln gen tex hexmesh [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
 | `-repeat repeats` | `4` | hexagonal cell repeats across tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, wear, and cell variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `grating` | hexagonal mesh style (grating, honeycomb, scifi) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override |
 | `-wear intensity` | `0.35` | surface wear, scratches, and edge abrasion intensity (0..1) |
@@ -2346,7 +2346,7 @@ kiln gen tex hexpaver [flags]
 | `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
 | `-repeat repeat` | `4` | periodic hex grid repeat count per tile (2..16) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-style style` | `concrete` | hexagonal paver style (concrete, terracotta, mossy) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex paver albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
@@ -2391,7 +2391,7 @@ kiln gen tex hologrid [flags]
 | `-o directory` |  | output directory for synthesized PBR PNG maps (required) |
 | `-repeat repeat` | `4` | grid pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for circuit routing, noise, and wear |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `tactical` | holographic grid style (tactical, cyber, alien) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for energy grid and glow |
 | `-wear intensity` | `0.25` | surface scuffing, micro-scratch, and wear intensity (0..1) |
@@ -2413,7 +2413,7 @@ kiln gen tex honeycomb [flags]
 | `-o file` |  | output albedo PNG file or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required) |
 | `-preset preset` | `armor` | honeycomb material preset (armor, beeswax, vent, cyber, aerospace, tile) |
 | `-seed seed` | `42` | deterministic integer seed for cell and micro-surface variation |
-| `-size pixels` | `512` | output texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 
 ## kiln gen tex houndstooth
 
@@ -2481,7 +2481,7 @@ kiln gen tex icecrack [flags]
 | `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
 | `-repeat repeat` | `3` | periodic fracture cell repeat count per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for fracture and crystal variation |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `glacier` | cracked ice style (glacier, lake, frosted) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint color override |
 | `-wear intensity` | `0.35` | fracture weathering, frost, and scratch intensity (0..1) |
@@ -2500,7 +2500,7 @@ kiln gen tex iceglacier [flags]
 | `-o prefix` |  | output directory or file prefix for 5-map PBR PNG set (required) |
 | `-repeat density` | `4` | fracture, bubble, or sastrugi repeat density per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for fracture, bubble, and drift variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `glacier` | ice/snow terrain style (glacier, frozenlake, sastrugi) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint overriding style base ice tone |
 | `-wear wear` | `0.35` | surface frost, crack crazing, and wind-scour wear factor (0..1; uses style default when omitted) |
@@ -2519,7 +2519,7 @@ kiln gen tex kevlarweave [flags]
 | `-o directory` |  | output directory or file prefix for 5-map PBR PNG output (required) |
 | `-repeat repeats` | `4` | periodic weave pattern repeats per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for fiber striations, dye jitter, and wear |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `ballistic` | tactical fabric weave style (ballistic, aramid, ripstop) |
 | `-tint override` |  | optional hex color override (#RRGGBB) for primary fabric fibers |
 | `-wear intensity` | `0.2` | tactical scuffing, crest abrasion, and dust intensity (0..1) |
@@ -2589,7 +2589,7 @@ kiln gen tex knurling [flags]
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG output (required) |
 | `-repeat repeats` | `16` | periodic knurling pitch repeats per tile (2..128) |
 | `-seed seed` | `42` | deterministic integer seed for lathe striations, tool chatter, and wear |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `diamond` | machined knurling pattern style (diamond, straight, annular) |
 | `-tint tint` | `steel` | metal alloy finish tint (steel, gunmetal, brass, titanium, anodized, copper, or #RRGGBB) |
 | `-wear intensity` | `0.3` | peak burnishing, edge wear, and oiled crevice grime intensity (0..1) |
