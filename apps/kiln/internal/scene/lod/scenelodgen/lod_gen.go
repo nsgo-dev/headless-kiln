@@ -85,6 +85,7 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 		var removeSiblings func()
 		sib, removeSiblings = scenelod.AddLODSiblings(b, coarse, false)
 		defer removeSiblings()
+		// A level of fewer joints keeps a drawable of its own with its own skin, which Part.LODs cannot hold (https://github.com/nsgo-dev/nsgo-game/issues/5098).
 		for d, levels := range sib.Drawables {
 			for k, nd := range levels {
 				if s := chain.Levels[k+1].Skins[d]; nd != nil && s != nil {

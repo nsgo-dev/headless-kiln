@@ -437,6 +437,49 @@ func TestRegionEditCarriesMorphTargets(t *testing.T) {
 	}
 }
 
+// TestRegionEditRebuildsDetailLevelMorphTargets checks that a coarser detail level's own morph targets are rebuilt on its edited mesh, each new vertex taking its source vertex's delta, as the part's are.
+func TestRegionEditRebuildsDetailLevelMorphTargets(t *testing.T) {
+	sel, _ := ParseFaceSelector(rgnTestPatch)
+	b := rgnTestBuilt(rgnTestGridBox(5))
+	d := b.Drawables[0]
+	p := &d.Parts[0]
+	lift := func(m render3d.Mesh) []scenemodel.MorphTarget {
+		dz := make([]math3d.Vec3, len(m.Positions))
+		for i, v := range m.Positions {
+			dz[i] = math3d.Vec3{Z: v.X}
+		}
+		return []scenemodel.MorphTarget{{Name: "lift", Positions: dz}}
+	}
+	for range 2 {
+		lm := p.Mesh
+		lm.Positions, lm.Normals, lm.Indices = slices.Clone(p.Mesh.Positions), slices.Clone(p.Mesh.Normals), slices.Clone(p.Mesh.Indices)
+		p.LODs = append(p.LODs, scenemodel.PartLOD{Mesh: lm})
+	}
+	if err := d.SetMorphTargets(0, lift(p.Mesh)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetLODMorphTargets(0, 1, lift(p.LODs[1].Mesh)); err != nil {
+		t.Fatal(err)
+	}
+	before := len(p.LODs[1].Mesh.Positions)
+	if _, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1}); err != nil {
+		t.Fatal(err)
+	}
+	m := d.Parts[0].LODs[1].Mesh
+	if len(m.Positions) == before {
+		t.Fatal("detail level 1 vertex count unchanged, the test needs an edit that adds vertices")
+	}
+	targets := d.LODMorphTargets(0, 1)
+	if len(targets) != 1 || targets[0].Name != "lift" || len(targets[0].Positions) != len(m.Positions) {
+		t.Fatalf("detail level 1 morph targets %+v, want lift with %d deltas", targets, len(m.Positions))
+	}
+	for i, v := range m.Positions {
+		if dz := float64(targets[0].Positions[i].Z); math.Abs(dz-float64(v.X)) > 1e-6 {
+			t.Fatalf("detail level 1 vertex %d at x=%v has morph delta %v", i, v.X, dz)
+		}
+	}
+}
+
 func TestRegionEditGLBKeepsDefaultMorphWeights(t *testing.T) {
 	b := rgnTestBuilt(rgnTestGridBox(5))
 	d := b.Drawables[0]
