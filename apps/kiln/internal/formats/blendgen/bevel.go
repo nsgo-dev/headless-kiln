@@ -27,9 +27,12 @@ const (
 	bevelDepth    = 2
 	bevelPercent  = 3
 	bevelAbsolute = 4
+
+	bevelSuperellipse = 0
+	bevelCustom       = 1
 )
 
-// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, with Mark Seam, Mark Sharp and Harden Normals, or on vertices as bevelVertices describes, as BevelMesh bevels them. Other settings are errors naming them.
+// Bevel is Blender's Bevel modifier on edges, with the Superellipse or Custom profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, with Mark Seam, Mark Sharp and Harden Normals and Sharp, Patch and Arc miters, or on vertices as bevelVertices describes, as BevelMesh bevels them. Other settings are errors naming them, as are the miters and custom profiles BevelMesh does not evaluate.
 func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	out, err := bevelModifier(o, m, md)
 	if err != nil {
@@ -38,7 +41,7 @@ func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 	return out.Mesh, nil
 }
 
-// bevelModifier is Bevel, with the kinds of the faces it makes.
+// bevelModifier is Bevel, with the kinds of the faces it makes. It reads the modifier's miters and spread, and its custom profile from the CurveProfile its custom_profile points to (readCurveProfile).
 func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
 	v := md.Value
 	switch {
@@ -46,18 +49,27 @@ func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled
 		return nil, fmt.Errorf("bevel: the affect type %d is not evaluated", v.Int("affect_type"))
 	case v.Int("val_flags") < bevelOffset || v.Int("val_flags") > bevelAbsolute:
 		return nil, fmt.Errorf("bevel: the width type %d is not evaluated", v.Int("val_flags"))
-	case v.Int("profile_type") != 0:
-		return nil, errors.New("bevel: the custom profile is not evaluated")
+	case v.Int("profile_type") != bevelSuperellipse && v.Int("profile_type") != bevelCustom:
+		return nil, fmt.Errorf("bevel: the profile type %d is not evaluated", v.Int("profile_type"))
 	case v.Int("edge_flags")&^(bevelMarkSeam|bevelMarkSharp) != 0:
 		return nil, fmt.Errorf("bevel: the edge flags %d are not evaluated", v.Int("edge_flags"))
 	case v.Int("face_str_mode") != 0:
 		return nil, errors.New("bevel: face strength is not evaluated")
-	case v.Int("miter_inner") != 0 || v.Int("miter_outer") != 0:
-		return nil, errors.New("bevel: miters other than Sharp are not evaluated")
+	case v.Int("miter_inner") != BevelMiterSharp && v.Int("miter_inner") != BevelMiterArc:
+		return nil, fmt.Errorf("bevel: the inner miter %d is not evaluated", v.Int("miter_inner"))
+	case v.Int("miter_outer") < BevelMiterSharp || v.Int("miter_outer") > BevelMiterArc:
+		return nil, fmt.Errorf("bevel: the outer miter %d is not evaluated", v.Int("miter_outer"))
 	case v.Int("vmesh_method") != 0:
 		return nil, errors.New("bevel: the Cutoff vertex mesh is not evaluated")
 	}
-	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0}
+	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0, MiterInner: int(v.Int("miter_inner")), MiterOuter: int(v.Int("miter_outer")), Spread: v.Float("spread")}
+	if v.Int("profile_type") == bevelCustom {
+		cp, err := readCurveProfile(v.Get("custom_profile"))
+		if err != nil {
+			return nil, err
+		}
+		opts.Custom = cp
+	}
 	if v.Int("affect_type") == bevelAffectVerts {
 		return bevelVertices(o, m, md, opts)
 	}
@@ -206,6 +218,11 @@ type BevelOptions struct {
 	VertexSlides map[[2]int32]float64
 	// CopyPoints gives each new vertex the point attributes of the vertex it is made from, as the Mesh Bevel node does, rather than interpolating them as the modifier does.
 	CopyPoints bool
+	// MiterOuter and MiterInner are the miters of the outer and inner angles between bevelled edges, BevelMiterSharp, BevelMiterPatch (outer only) or BevelMiterArc, and Spread how far an inner Arc spreads its ends along the edges; bevel_miter.go describes them.
+	MiterOuter, MiterInner int
+	Spread                 float64
+	// Custom, when set, is the profile in place of Shape's superellipse, as bevel_profile.go describes.
+	Custom *CurveProfile
 }
 
 // Kinds of the faces BevelMesh makes.
@@ -227,6 +244,8 @@ type Bevelled struct {
 // BevelMesh bevels edges of m as Blender 5.2's Bevel does with the Superellipse profile, written from the manual and Blender's observed output: each face along a bevelled edge gives up a strip as wide as the width, a run of Segments faces across a superellipse profile joins the two faces, and where three bevelled edges meet a corner patch closes the gap. It also returns each face's kind, an original face, a face of an edge's bevel or of a vertex's corner patch, and the edges along the sides and the middle of each bevel.
 //
 // A vertex at an end of a bevelled edge must join three faces, or more if each meets it by a bevelled edge; where only some of its edges are bevelled, the new vertices slide along the others, and two faces must slide a vertex to the same place. A corner patch of one segment is a face through its corners, one of two segments on a corner whose profiles share their centre, such as a box's, a patch of a sphere about it, and any other patch of two or more segments the sector grids bevel_vmesh.go builds: the box corner's patch mapped onto any corner of three edges of equal widths, and on other corners of up to eight edges of equal widths, at a power of two segments, the patch of Blender's fallback rule. The profile's points divide the superellipse into chords of equal length, as Blender's do, but where a profile ends on a patch of the box corner's kind it is the patch's boundary, which differs for a number of segments other than a power of two. The new vertices and faces follow the kept ones, in kiln's own order. Each face takes the face attributes, flat shading and material slot among them, of the face it comes from: a strip's faces the face along the edge each lies nearer, the middle one of an odd number the edge's right face, a two-segment patch's quads the face of their corner and a one-segment patch the last face along its vertex's first edge, as Blender's do while no UV map has a seam there. The other attributes carry over as carry describes.
+//
+// MiterOuter, MiterInner and Spread replace the points where offsets meet at a vertex of two or more bevelled edges by chains of points (bevel_miter.go), closed in one segment by a face through their ring and in more by a patch of the corner kind, for a number of segments that is a power of two and a profile other than the square one; an outer Arc of two segments whose arms differ, an inner Arc on an edge that also slides at its other end, miters with Clamp Overlap narrowing the bevel, with Mark Seam, Mark Sharp or Harden Normals, or with the custom profile are errors. Custom replaces the superellipse by a CurveProfile sampled and oriented as Blender does (bevel_profile.go), along edges and chains of edges and at corners of three or more bevelled edges in one segment; its corner patches of more segments, a vertex bevel and Harden Normals with it are errors.
 func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	if opts.Segments < 1 {
 		return nil, fmt.Errorf("bevel: %d segments", opts.Segments)
@@ -234,11 +253,17 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	if opts.Shape <= 0 || opts.Shape > 1 {
 		return nil, fmt.Errorf("bevel: profile shape %v is outside (0, 1]", opts.Shape)
 	}
+	if opts.Custom != nil && (opts.VertexSlides != nil || opts.HardenNormals) {
+		return nil, errors.New("bevel: the custom profile on a vertex bevel or with Harden Normals is not evaluated")
+	}
 	b := newBeveller(m, opts)
 	if err := b.run(); err != nil {
 		return nil, err
 	}
 	if f := b.clampFactor(); opts.Clamp && f < 1 {
+		if len(b.mitres) > 0 {
+			return nil, errors.New("bevel: Clamp Overlap narrowing a bevel with miters is not evaluated")
+		}
 		opts.Width *= f
 		if opts.VertexSlides != nil {
 			slides := make(map[[2]int32]float64, len(opts.VertexSlides))
@@ -257,6 +282,9 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 		if err := b.run(); err != nil {
 			return nil, err
 		}
+	}
+	if len(b.mitres) > 0 && (opts.MarkSeam || opts.MarkSharp || opts.HardenNormals) {
+		return nil, errors.New("bevel: Mark Seam, Mark Sharp and Harden Normals with miters are not evaluated")
 	}
 	res := b.carry()
 	if opts.MarkSeam {
@@ -331,6 +359,13 @@ type beveller struct {
 	// vmesh holds the corner patches buildPatches makes, by vertex, and stripMean the two faces of a bevel either side of each point inside its profiles.
 	vmesh     map[int32]*vpatch
 	stripMean map[int32][2]int32
+	// mitres holds the vertices whose miters add points, chains the points each face corner at such a vertex becomes, in its face's winding order, and starts the end of each profile of the custom profile its first point lies at, by the profile's two ends.
+	mitres map[int32]*mitreVertex
+	chains map[int32][]int32
+	starts map[[2]int32]int32
+	// samples are the custom profile's points, once worked out, and fn the faces' normals.
+	samples [][2]float64
+	fn      []vec3
 }
 
 // reached records that a new vertex made at v reaches d along its edge to vertex to.
@@ -355,7 +390,7 @@ func (b *beveller) clampFactor() float64 {
 }
 
 func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
-	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, reach: map[[2]int32]float64{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
+	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, reach: map[[2]int32]float64{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, chains: map[int32][]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
 	for _, p := range m.Positions {
 		b.pos = append(b.pos, f64(p))
 	}
@@ -493,6 +528,14 @@ func (b *beveller) run() error {
 			}
 		}
 	}
+	if err := b.mitreAll(vcorners); err != nil {
+		return err
+	}
+	if b.opts.Custom != nil {
+		if err := b.orientProfiles(); err != nil {
+			return err
+		}
+	}
 	if err := b.buildPatches(vcorners); err != nil {
 		return err
 	}
@@ -533,7 +576,7 @@ func (b *beveller) run() error {
 			case !touched[v]:
 				vs = append(vs, index[v])
 			case b.hasAt(int32(c)):
-				vs = append(vs, b.at[int32(c)])
+				vs = append(vs, b.chainOf(int32(c))...)
 			default:
 				// A face that meets the vertex by two edges that are not bevelled takes the profile between their slides.
 				p, n := m.CornerVerts[b.prev[c]], m.CornerVerts[b.next[c]]
@@ -580,11 +623,11 @@ func (b *beveller) run() error {
 		cs := b.corners[k]
 		c1, c2 := cs[0], cs[1]
 		u, v := b.vert(c1), b.vert(b.next[c1])
-		pu, err := b.edgeEnd(u, k, b.at[c1], b.at[b.next[c2]])
+		pu, err := b.edgeEnd(u, k, b.lastOf(c1), b.firstOf(b.next[c2]))
 		if err != nil {
 			return err
 		}
-		pv, err := b.edgeEnd(v, k, b.at[b.next[c1]], b.at[c2])
+		pv, err := b.edgeEnd(v, k, b.firstOf(b.next[c1]), b.lastOf(c2))
 		if err != nil {
 			return err
 		}
@@ -789,6 +832,13 @@ func (b *beveller) cornerPoint(v, c int32) error {
 	switch {
 	case bi && bo:
 		s, t := wo/sin, wi/sin
+		// At a reflex corner the offsets meet behind the vertex, as Blender's do (an L's inner corner).
+		if b.fn == nil {
+			b.fn = faceNormals(b.m)
+		}
+		if dot3(cross3(a, d), b.fn[b.face[c]]) > 0 {
+			s, t = -s, -t
+		}
 		off := add3(scale3(a, s), scale3(d, t))
 		// Each offset reaches along the other edge as far as its side crosses it, or at an obtuse corner as far as the point where they meet lies along it.
 		b.reached(v, p, math.Min(s, dot3(off, a)))
@@ -849,6 +899,13 @@ func (b *beveller) profile(x, y, src int32, mid vec3) ([]int32, error) {
 		key, flip = [2]int32{y, x}, true
 	}
 	ids, ok := b.profiles[key]
+	if !ok && b.opts.Custom != nil && n > 1 {
+		var err error
+		if ids, err = b.customProfile(key, src, mid); err != nil {
+			return nil, err
+		}
+		b.profiles[key], ok = ids, true
+	}
 	if !ok {
 		A, B := b.position(key[0]), b.position(key[1])
 		C := sub3(add3(A, B), mid)
@@ -870,6 +927,10 @@ func (b *beveller) profile(x, y, src int32, mid vec3) ([]int32, error) {
 func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []vec3, []int32)) error {
 	if b.vmesh[v] != nil {
 		b.emitPatch(v, emit)
+		return nil
+	}
+	if mv := b.mitres[v]; mv != nil {
+		b.mitrePatch(v, mv, emit)
 		return nil
 	}
 	for _, c := range cs {
