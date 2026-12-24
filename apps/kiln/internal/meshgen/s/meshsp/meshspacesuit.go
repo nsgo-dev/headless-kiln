@@ -49,7 +49,7 @@ type msspOptions struct {
 	Depth     float64
 	Height    float64
 	Accent    string
-	VisorOpen bool
+	VisorOpen float64
 	Segments  int
 	Seed      int64
 }
@@ -61,7 +61,7 @@ type msspReport struct {
 	Width     float64    `json:"width"`
 	Depth     float64    `json:"depth"`
 	Height    float64    `json:"height"`
-	VisorOpen bool       `json:"visorOpen"`
+	VisorOpen float64    `json:"visorOpen"`
 	Segments  int        `json:"segments"`
 	Seed      int64      `json:"seed"`
 	Vertices  int        `json:"vertices"`
@@ -85,7 +85,7 @@ func msspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		depth     float64
 		height    float64
 		accent    string
-		visorOpen bool
+		visorOpen float64
 		segments  int
 		seed      int64
 		asJSON    bool
@@ -97,7 +97,7 @@ func msspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", msspDefaultDepth, "base or locker bay `depth` in meters (0.5..4.0)")
 	fs.Float64Var(&height, "height", msspDefaultHeight, "overall rig `height` in meters (1.2..4.0)")
 	fs.StringVar(&accent, "accent", msspDefaultAccent, "mission stripe `accent` palette: orange, blue, red, or gold")
-	fs.BoolVar(&visorOpen, "visor-open", false, "raise the gold EVA sun visor shield")
+	fs.Float64Var(&visorOpen, "visor-open", 0, "sun visor raise `fraction` in [0, 1]: 1 raises the gold EVA visor shield fully")
 	fs.IntVar(&segments, "segments", msspDefaultSegments, "radial subdivision `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", msspDefaultSeed, "deterministic PRNG `seed` for hose routing and locker detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -134,6 +134,9 @@ func msspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !msspIsFinite(height) || height < msspMinHeight || height > msspMaxHeight {
 			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", msspMinHeight, msspMaxHeight, height)
 		}
+		if !msspIsFinite(visorOpen) || visorOpen < 0 || visorOpen > 1 {
+			return clikit.Usagef("-visor-open must be in [0, 1], got %v", visorOpen)
+		}
 		if segments < msspMinSegments || segments > msspMaxSegments {
 			return clikit.Usagef("-segments must be in [%d, %d], got %d", msspMinSegments, msspMaxSegments, segments)
 		}
@@ -159,7 +162,7 @@ func msspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			msspReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, accent=%s, width=%.2f, depth=%.2f, height=%.2f, visorOpen=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			fmt.Fprintf(a.Stdout, "%s (style=%s, accent=%s, width=%.2f, depth=%.2f, height=%.2f, visorOpen=%g, verts=%d, tris=%d, submeshes=%d)\n",
 				rep.Output, rep.Style, rep.Accent, rep.Width, rep.Depth, rep.Height, rep.VisorOpen, rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -690,7 +693,7 @@ type msspSuitConfig struct {
 	baseY     float64
 	scale     float64
 	heavy     bool
-	visorOpen bool
+	visorOpen float64
 	segs      int
 	rng       *msspRNG
 }
@@ -878,10 +881,10 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 	mats.fabric.addBox(0, helmetY+helmetR*0.96, -0.01*s, 0.11*s, 0.042*s, 0.18*s)
 	mats.accent.addBox(0, helmetY+helmetR*1.05, -0.01*s, 0.042*s, 0.016*s, 0.16*s)
 
-	// Spherical gold-coated sun visor (tilted up when visorOpen is true).
+	// Spherical gold-coated sun visor, tilted up by the -visor-open fraction.
 	visorTilt := 0.0
-	if cfg.visorOpen {
-		visorTilt = -0.92
+	if cfg.visorOpen > 0 {
+		visorTilt = -0.92 * cfg.visorOpen
 	}
 	mats.visor.addVisorDome(0, helmetY, 0.018*s, helmetR*0.99, helmetR*0.98, helmetR*0.99, segs, segs/2, visorTilt)
 

@@ -39,7 +39,7 @@ type mrcpOptions struct {
 	preset    string
 	scale     float64
 	cover     bool
-	coverOpen bool
+	coverOpen float64
 	records   int
 	finish    string
 	seed      int64
@@ -51,7 +51,7 @@ type mrcpReport struct {
 	Finish      string     `json:"finish"`
 	Scale       float64    `json:"scale"`
 	Cover       bool       `json:"cover"`
-	CoverOpen   bool       `json:"coverOpen"`
+	CoverOpen   float64    `json:"coverOpen"`
 	Records     int        `json:"records"`
 	Seed        int64      `json:"seed"`
 	HasEmissive bool       `json:"hasEmissive"`
@@ -74,7 +74,7 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		preset    string
 		scale     float64
 		cover     bool
-		coverOpen bool
+		coverOpen float64
 		records   int
 		finish    string
 		seed      int64
@@ -85,7 +85,7 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mrcpDefaultPreset, "record player `preset`: hifi, console, suitcase, dj, audiophile, or crate")
 	fs.Float64Var(&scale, "scale", mrcpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&cover, "cover", mrcpDefaultCover, "include hinged clear tinted acrylic dust cover (or suitcase speaker lid)")
-	fs.BoolVar(&coverOpen, "cover-open", false, "prop the hinged dust cover open at 45 degrees")
+	fs.Float64Var(&coverOpen, "cover-open", 0, "dust cover opening `fraction` in [0, 1]: 1 props the hinged cover open at 45 degrees")
 	fs.IntVar(&records, "records", mrcpDefaultRecords, "number of upright vinyl LP sleeves in console or crate (0..12)")
 	fs.StringVar(&finish, "finish", "", "body and cabinet `finish`: walnut, black, silver, teal, or red (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mrcpDefaultSeed, "deterministic PRNG `seed` for vinyl sleeve order, colors, and subtle variation")
@@ -109,6 +109,9 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
+		}
+		if math.IsNaN(coverOpen) || math.IsInf(coverOpen, 0) || coverOpen < 0 || coverOpen > 1 {
+			return clikit.Usagef("-cover-open must be in [0, 1], got %v", coverOpen)
 		}
 		if records < mrcpMinRecords || records > mrcpMaxRecords {
 			return clikit.Usagef("-records must be in [%d, %d], got %d", mrcpMinRecords, mrcpMaxRecords, records)
@@ -143,7 +146,7 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			mrcpReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, cover=%t, open=%t, records=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, cover=%t, open=%g, records=%d, verts=%d, tris=%d, submeshes=%d)\n",
 				rep.Output, rep.Preset, rep.Finish, rep.Scale, rep.Cover, rep.CoverOpen, rep.Records,
 				rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
@@ -715,8 +718,8 @@ func mrcpBuildSuitcase(b *mrcpBuilders, opts mrcpOptions, rng *mrcpRNG) {
 	// Open hinged speaker lid on rear edge.
 	if opts.cover {
 		lidAngle := 96.0
-		if opts.coverOpen {
-			lidAngle = 45.0
+		if opts.coverOpen > 0 {
+			lidAngle = 96.0 + (45.0-96.0)*opts.coverOpen
 		}
 		rad := -lidAngle * math.Pi / 180.0
 		hingeY := deckY
@@ -922,7 +925,7 @@ func mrcpBuildCrate(b *mrcpBuilders, opts mrcpOptions, rng *mrcpRNG) {
 // Shared sub-assembly builders
 // -----------------------------------------------------------------------------
 
-func mrcpAddTurntableDeck(b *mrcpBuilders, cx, baseY, cz float64, cover, coverOpen, djMode bool, rng *mrcpRNG) {
+func mrcpAddTurntableDeck(b *mrcpBuilders, cx, baseY, cz float64, cover bool, coverOpen float64, djMode bool, rng *mrcpRNG) {
 	const (
 		footH   = 0.014
 		plinthW = 0.44
@@ -992,8 +995,8 @@ func mrcpAddTurntableDeck(b *mrcpBuilders, cx, baseY, cz float64, cover, coverOp
 			b.brass.addBox(hx, hingeY+0.008, hingeZ-0.006, 0.032, 0.020, 0.014)
 		}
 		rad := 0.0
-		if coverOpen {
-			rad = -45.0 * math.Pi / 180.0
+		if coverOpen > 0 {
+			rad = -45.0 * math.Pi / 180.0 * coverOpen
 		}
 		covW := plinthW - 0.006
 		covD := plinthD - 0.010

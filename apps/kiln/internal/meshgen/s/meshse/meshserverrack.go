@@ -45,12 +45,12 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "server rack `preset`: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots")
+	fs.StringVar(&preset, "preset", defaults.Preset, "server rack `preset`: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 uses preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (0 uses preset default)")
 	fs.IntVar(&units, "units", defaults.Units, "rack unit `count` U in [4, 48] (0 uses preset default)")
-	fs.Float64Var(&doorOpen, "door-open", defaults.DoorOpen, "front door opening `angle` in degrees [0, 135]")
+	fs.Float64Var(&doorOpen, "door-open-angle", defaults.DoorOpen, "front door opening `angle` in degrees [0, 135]")
 	fs.BoolVar(&cables, "cables", defaults.Cables, "include patch cables, conduits, or liquid-coolant tubes")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylinders, reels, and cables (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for blade layout, LEDs, and cables")
@@ -103,7 +103,7 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-units must be 0 or in [4, 48], got %d", units)
 		}
 		if math.IsNaN(doorOpen) || math.IsInf(doorOpen, 0) || doorOpen < 0 || doorOpen > 135 {
-			return clikit.Usagef("-door-open must be finite and in [0, 135], got %v", doorOpen)
+			return clikit.Usagef("-door-open-angle must be finite and in [0, 135], got %v", doorOpen)
 		}
 		if segments < 6 || segments > 48 {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)

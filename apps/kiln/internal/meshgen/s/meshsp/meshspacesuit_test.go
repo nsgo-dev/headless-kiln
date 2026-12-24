@@ -17,12 +17,12 @@ func TestMeshSpacesuitStylesAndValidity(t *testing.T) {
 		name      string
 		style     string
 		accent    string
-		visorOpen bool
+		visorOpen float64
 	}{
-		{"eva_orange", "eva", "orange", false},
-		{"eva_visor_open", "eva", "blue", true},
-		{"locker_red", "locker", "red", false},
-		{"heavy_gold", "heavy", "gold", true},
+		{"eva_orange", "eva", "orange", 0},
+		{"eva_visor_open", "eva", "blue", 1},
+		{"locker_red", "locker", "red", 0},
+		{"heavy_gold", "heavy", "gold", 1},
 	}
 
 	for _, tc := range cases {
@@ -150,7 +150,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 		"-width", "1.2",
 		"-depth", "1.0",
 		"-height", "2.1",
-		"-visor-open",
+		"-visor-open", "1",
 		"-segments", "20",
 		"-seed", "9",
 		"-json",
@@ -164,7 +164,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "gen" || doc.Output != outEVA ||
-		doc.Style != "eva" || doc.Accent != "orange" || !doc.VisorOpen ||
+		doc.Style != "eva" || doc.Accent != "orange" || doc.VisorOpen != 1 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
 	}

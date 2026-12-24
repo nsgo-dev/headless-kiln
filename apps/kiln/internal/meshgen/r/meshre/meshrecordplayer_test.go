@@ -87,7 +87,7 @@ func TestMeshRecordPlayerFlagsAndMeshValidity(t *testing.T) {
 			preset:    "hifi",
 			scale:     1.5,
 			cover:     true,
-			coverOpen: true,
+			coverOpen: 1,
 			records:   6,
 			finish:    fin,
 			seed:      42,
@@ -133,11 +133,11 @@ func TestMeshRecordPlayerFlagsAndMeshValidity(t *testing.T) {
 	}
 
 	// Cover open increases overall height compared to closed cover.
-	_, closedRep, err := mrcpBuild(mrcpOptions{preset: "hifi", scale: 1, cover: true, coverOpen: false, seed: 1})
+	_, closedRep, err := mrcpBuild(mrcpOptions{preset: "hifi", scale: 1, cover: true, coverOpen: 0, seed: 1})
 	if err != nil {
 		t.Fatalf("closed cover build: %v", err)
 	}
-	_, openRep, err := mrcpBuild(mrcpOptions{preset: "hifi", scale: 1, cover: true, coverOpen: true, seed: 1})
+	_, openRep, err := mrcpBuild(mrcpOptions{preset: "hifi", scale: 1, cover: true, coverOpen: 1, seed: 1})
 	if err != nil {
 		t.Fatalf("open cover build: %v", err)
 	}
@@ -173,8 +173,8 @@ func TestMeshRecordPlayerDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "1", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "1", "-seed", "99", "-o", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {

@@ -141,11 +141,11 @@ func TestMeshGuardBoothFlagsAndOptions(t *testing.T) {
 	}
 
 	// Test gate-open raises the barrier arm significantly in +Y.
-	_, repClosed, err := mgdbBuild(mgdbOptions{preset: "parking", scale: 1.0, gate: true, gateOpen: false, lit: true, seed: 1})
+	_, repClosed, err := mgdbBuild(mgdbOptions{preset: "parking", scale: 1.0, gate: true, gateOpen: 0, lit: true, seed: 1})
 	if err != nil {
 		t.Fatalf("gate closed build failed: %v", err)
 	}
-	_, repOpen, err := mgdbBuild(mgdbOptions{preset: "parking", scale: 1.0, gate: true, gateOpen: true, lit: true, seed: 1})
+	_, repOpen, err := mgdbBuild(mgdbOptions{preset: "parking", scale: 1.0, gate: true, gateOpen: 1, lit: true, seed: 1})
 	if err != nil {
 		t.Fatalf("gate open build failed: %v", err)
 	}
@@ -205,7 +205,7 @@ func TestMeshGuardBoothFlagsAndOptions(t *testing.T) {
 			"-preset", "sentry",
 			"-finish", fin,
 			"-gate=true",
-			"-gate-open=true",
+			"-gate-open=1",
 			"-lit=false",
 			"-scale", "1.25",
 			"-o", outPath,
@@ -225,8 +225,8 @@ func TestMeshGuardBoothDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-o", outA}
-	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-o", outB}
+	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outA}
+	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=0", "-lit=true", "-seed", "123", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
